@@ -1,8 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, it, expect, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { orderPaymentState, refundBankRef } from '@/lib/checkout-helpers';
 import { PaymentCard, type RefundView } from '@/app/(customer)/orders/[id]/payment-card';
+import { OrderTrackerClient } from '@/app/(customer)/orders/[id]/tracker-client';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 const pay = (status: string, method = 'RAZORPAY') => ({ status, method });
 
@@ -11,7 +15,7 @@ describe('orderPaymentState', () => {
     expect(orderPaymentState({ status: 'RECEIVED', paymentMethod: 'RAZORPAY', payments: [pay('FAILED'), pay('CAPTURED'), pay('REFUNDED')] })).toBe('PAID');
   });
   it('pending and unpaid', () => {
-    expect(orderPaymentState({ status: 'PAYMENT_PENDING', paymentMethod: 'RAZORPAY', payments: [pay('PENDING')] })).toBe('CONFIRMING');
+    expect(orderPaymentState({ status: 'PAYMENT_PENDING', paymentMethod: 'RAZORPAY', payments: [pay('PENDING')] })).toBe('UNCONFIRMED');
     expect(orderPaymentState({ status: 'PAYMENT_FAILED', paymentMethod: 'RAZORPAY', payments: [pay('AUTHORIZED')] })).toBe('CONFIRMING');
     expect(orderPaymentState({ status: 'PAYMENT_FAILED', paymentMethod: 'RAZORPAY', payments: [pay('FAILED')] })).toBe('UNPAID');
   });
@@ -34,7 +38,7 @@ describe('refundBankRef', () => {
 describe('PaymentCard', () => {
   const refund: RefundView = { id: 'r1', amount: 200, destination: 'ORIGINAL_PAYMENT', status: 'PENDING', createdAt: '2026-12-27T10:00:00.000Z', bankRef: null };
   const html = (r: Partial<RefundView>[] , status = 'REFUND_INITIATED') =>
-    renderToStaticMarkup(createElement(PaymentCard, { order: { id: 'o1', status, paymentMethod: 'RAZORPAY', payments: [pay('CAPTURED')] }, refunds: r.map((x) => ({ ...refund, ...x })) }));
+    renderToStaticMarkup(createElement(PaymentCard, { order: { id: 'o1', status, paymentMethod: 'RAZORPAY', payments: [pay('CAPTURED')] }, refunds: r.map((x) => ({ ...refund, ...x })), noRefund: !r.length }));
 
   it('shows amount, destination, progress and bank reference', () => {
     expect(html([{}])).toMatch(/Refund on its way.*₹\s?200.*method you paid with/);
@@ -42,7 +46,63 @@ describe('PaymentCard', () => {
     expect(html([{ status: 'COMPLETED', destination: 'WALLET' }])).toContain('wallet');
     expect(html([{ status: 'FAILED' }])).toContain('contact support');
   });
-  it('a cancelled paid order says where a refund will appear, without promising one', () => {
-    expect(html([], 'CANCELLED_BY_RESTAURANT')).toContain('Any refund for this order will show here');
+  it('a cancelled paid order without a refund says that, and where to ask', () => {
+    for (const status of ['CANCELLED_BY_RESTAURANT', 'REFUND_PENDING']) {
+      expect(html([], status)).toMatch(/We have your payment, and no refund is under way.*href="\/help\?order=o1"/);
+    }
+    expect(html([], 'RECEIVED')).not.toContain('refund');
+    expect(html([{}], 'CANCELLED_BY_RESTAURANT')).not.toContain('no refund is under way');
+  });
+  it('shows refunds to the paisa', () => {
+    expect(html([{ amount: 50.5 }])).toMatch(/₹\s?50\.50/);
+  });
+  it('the Paid online badge reaches 4.5:1 on its tint, light and dark', () => {
+    expect(html([], 'RECEIVED')).toMatch(/bg-success\/10 text-foreground">Paid online/);
+    const css = readFileSync('src/styles/globals.css', 'utf8');
+    const rgb = (name: string, theme: number) => {
+      const [h, s, l] = [...css.matchAll(new RegExp(`--${name}: ([\\d.]+) ([\\d.]+)% ([\\d.]+)%`, 'g'))][theme]!.slice(1).map(Number) as [number, number, number];
+      const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+      return [0, 8, 4].map((n) => l / 100 - a * Math.max(-1, Math.min((n + h / 30) % 12 - 3, 9 - ((n + h / 30) % 12), 1)));
+    };
+    const luminance = (c: number[]) => c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    for (const theme of [0, 1]) {
+      const tint = rgb('card', theme).map((v, i) => v * 0.9 + rgb('success', theme)[i]! * 0.1);
+      const [hi, lo] = [luminance(tint), luminance(rgb('foreground', theme))].sort((a, b) => b - a) as [number, number];
+      expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('order page', () => {
+  const page = (o: object, noRefund = false) =>
+    renderToStaticMarkup(createElement(OrderTrackerClient, {
+      noRefund,
+      order: {
+        id: 'o1', code: 'ORD-1', status: 'PAYMENT_PENDING', paymentMethod: 'RAZORPAY', fulfillmentType: 'PICKUP', placedAt: '2026-12-27T10:00:00.000Z',
+        items: [{ id: 'i1', name: 'Tikka', quantity: 1, unitPrice: '150' }], subtotal: '150', discountAmount: '0', walletApplied: '0', loyaltyApplied: '0',
+        taxAmount: '4.5', packagingFee: '0', deliveryFee: '0', total: '154.5', payments: [pay('PENDING')], statusEvents: [], ...o,
+      },
+    }));
+
+  it('an open attempt: one message, with Pay now and a way to check, and no claim that money is arriving', () => {
+    const html = page({});
+    expect(html.match(/No payment confirmed yet/g)).toHaveLength(2); // banner and payment card
+    expect(html).not.toContain('Waiting for confirmation');
+    expect(html).toContain('Check your payment');
+    expect(html).toMatch(/Pay now · ₹\s?154\.50/);
+    expect(html).toMatch(/Tax.*₹\s?4\.50.*Total.*₹\s?154\.50/);
+  });
+  it('money already held by the bank: waiting, and no second payment offered', () => {
+    const html = page({ payments: [pay('AUTHORIZED')] });
+    expect(html).toContain('Waiting for confirmation');
+    expect(html).not.toContain('Pay now');
+  });
+  it('a cancelled paid order waiting for our review is not called a pending refund', () => {
+    const order = { status: 'REFUND_PENDING', payments: [pay('CAPTURED')], statusEvents: ['CANCELLED_BY_RESTAURANT', 'REFUND_PENDING'].map((status) => ({ status, createdAt: '2026-12-27T10:00:00.000Z' })) };
+    const html = page(order, true);
+    expect(html).toContain('Cancelled by Restaurant');
+    expect(html).toContain('no refund is under way');
+    expect(html).not.toContain('Refund Under Review');
+    expect(page(order)).toContain('Refund Under Review');
   });
 });

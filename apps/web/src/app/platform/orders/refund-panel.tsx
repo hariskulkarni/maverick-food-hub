@@ -2,8 +2,7 @@
 import { useState } from 'react';
 import { CreditCard, Loader2, Undo2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
-import { StatusBadge } from '@/components/razorpay/parts';
-import { Button } from '@/components/ui/button';
+import { BusyButton, StatusBadge } from '@/components/razorpay/parts';
 import { Input } from '@/components/ui/input';
 import { money } from '@/lib/utils';
 
@@ -14,20 +13,50 @@ interface RefundableOrder {
   id: string;
   status: string;
   total: number | string;
-  payments?: { id?: string; status: string; providerName: string | null; credentialOwnerId?: string | null; extraCapturedAt?: string | null }[];
+  walletApplied?: number | string;
+  paymentMethod: string;
+  payments?: { id?: string; status: string; providerName: string | null; credentialOwnerId?: string | null; extraCapturedAt?: string | null; gatewayPaymentId?: string | null; providerRef?: string | null }[];
   refunds?: { amount: number | string; status: string; paymentId?: string | null }[];
 }
 
 const rupees = (n: number) => money(n, { decimal: true });
 
-/** Whose account holds the money: the restaurant's own, Flavrly's, or not recorded. */
-export function collectedBy(order: Pick<RefundableOrder, 'payments'>): 'RESTAURANT' | 'FLAVRLY' | 'UNKNOWN' | null {
+type Holder = 'RESTAURANT' | 'FLAVRLY' | 'UNKNOWN' | 'CASH' | 'WALLET' | 'NO_GATEWAY' | 'UNPAID';
+
+/** Who holds the money the customer paid. UNKNOWN is only for gateway payments: cash and wallet never had an account. */
+export function collectedBy(order: Pick<RefundableOrder, 'payments' | 'paymentMethod'>): Holder {
   const paid = order.payments?.find((p) => p.status === 'CAPTURED' && !p.extraCapturedAt);
-  if (!paid) return null;
-  if (paid.providerName === 'youpi') return 'RESTAURANT';
-  if (!paid.credentialOwnerId) return 'UNKNOWN';
-  return paid.credentialOwnerId === 'platform' ? 'FLAVRLY' : 'RESTAURANT';
+  if (!paid) return order.paymentMethod === 'COD' ? 'CASH' : 'UNPAID';
+  switch (paid.providerName) {
+    case 'youpi': return 'RESTAURANT';
+    case 'cod': return 'CASH';
+    case 'wallet': return 'WALLET';
+    case 'razorpay':
+    case 'phonepe':
+      return !paid.credentialOwnerId ? 'UNKNOWN' : paid.credentialOwnerId === 'platform' ? 'FLAVRLY' : 'RESTAURANT';
+    default: return 'NO_GATEWAY';
+  }
 }
+
+/** The destinations refundOrder() accepts for this order. */
+export function destinations(order: Pick<RefundableOrder, 'payments'>): Destination[] {
+  const paid = order.payments?.find((p) => p.status === 'CAPTURED' && !p.extraCapturedAt);
+  // Direct UPI: the restaurant's bank has the money, and wallet credit is refused.
+  if (paid ? paid.providerName === 'youpi' : order.payments?.some((p) => p.providerName === 'youpi')) return ['ORIGINAL_PAYMENT'];
+  const reversible =
+    paid?.providerName === 'razorpay' ? !!paid.gatewayPaymentId || !!paid.providerRef?.startsWith('pay_')
+    : paid?.providerName === 'phonepe' ? !!paid.providerRef
+    : !!paid && (!paid.providerName || paid.providerName === 'mock');
+  return reversible ? ['ORIGINAL_PAYMENT', 'WALLET'] : ['WALLET'];
+}
+
+const HOLDER_NOTE: Partial<Record<Holder, string>> = {
+  UNKNOWN: 'We have no record of whose account collected this payment. Check that first, then choose. If the restaurant collected it, a wallet refund makes Flavrly owe the money.',
+  CASH: 'This is a cash order, so no online payment can be returned. The refund goes to the wallet. Check that the cash was really paid.',
+  WALLET: 'The customer paid from their Flavrly wallet, so the refund goes back there.',
+  NO_GATEWAY: 'No payment gateway is recorded for this payment. A refund to the original payment is only written down here, and no money moves.',
+  UNPAID: 'No completed payment is recorded for this order. Check that the customer really paid before you refund.',
+};
 
 /** A gateway refund is not finished until the gateway confirms it; Flavrly PG refunds are sent by hand. */
 export function RefundStatus({ status, manual }: { status: string; manual: boolean }) {
@@ -42,17 +71,25 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
   const live = (order.refunds ?? []).filter((r) => r.status !== 'FAILED' && !(r.paymentId && extra.has(r.paymentId)));
   const alreadyRefunded = live.reduce((s, r) => s + Number(r.amount), 0);
   const waiting = live.some((r) => r.status === 'PENDING');
-  const remaining = Math.max(0, Math.round((Number(order.total) - alreadyRefunded) * 100) / 100);
   const holder = collectedBy(order);
+  // A wallet order has a total of 0. Its money is still out only while the order was never cancelled: cancelling gives it back.
+  const paid = holder === 'WALLET' && ['DELIVERED', 'DELIVERY_FAILED'].includes(order.status) ? Number(order.walletApplied ?? 0) : Number(order.total);
+  const remaining = Math.max(0, Math.round((paid - alreadyRefunded) * 100) / 100);
   const manual = !!order.payments?.some((p) => p.status === 'CAPTURED' && p.providerName === 'youpi');
 
   const [amount, setAmount] = useState<number>(remaining);
-  const [destination, setDestination] = useState<Destination>(holder === 'RESTAURANT' ? 'ORIGINAL_PAYMENT' : 'WALLET');
+  const accepted = destinations(order);
+  // Choose for the operator only when we know who holds the money.
+  const [destination, setDestination] = useState<Destination | null>(() => {
+    const usual = holder === 'RESTAURANT' ? 'ORIGINAL_PAYMENT' : 'WALLET';
+    return !['UNKNOWN', 'NO_GATEWAY', 'UNPAID'].includes(holder) && accepted.includes(usual) ? usual : null;
+  });
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ status: string; text: string } | null>(null);
 
   async function submit() {
+    if (!destination) return;
     if (!(amount > 0) || amount > remaining) {
       toast.error(`Enter an amount up to ${rupees(remaining)}.`);
       return;
@@ -99,7 +136,7 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
     return (
       <div className="space-y-3 p-4 text-sm text-muted-foreground">
         {outcome}
-        <p>{waiting ? 'The full amount has been requested. It is complete once every refund above is confirmed.' : 'Fully refunded. Nothing left to refund.'}</p>
+        <p>{holder === 'WALLET' && order.status.startsWith('CANCELLED') ? 'The customer paid from their Flavrly wallet. Cancelling the order puts that money back by itself, so there is nothing to refund here.' : waiting ? 'The full amount has been requested. It is complete once every refund above is confirmed.' : 'Fully refunded. Nothing left to refund.'}</p>
       </div>
     );
   }
@@ -108,8 +145,8 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
   }
 
   const options: { id: Destination; icon: typeof Wallet; title: string; hint: string; disabled?: boolean }[] = [
-    { id: 'ORIGINAL_PAYMENT', icon: CreditCard, title: 'Original payment', hint: holder ? 'Back to how the customer paid' : 'No online payment to return', disabled: !holder },
-    { id: 'WALLET', icon: Wallet, title: 'Customer wallet', hint: 'Instant Flavrly credit' },
+    { id: 'ORIGINAL_PAYMENT', icon: CreditCard, title: 'Original payment', hint: accepted.includes('ORIGINAL_PAYMENT') ? 'Back to how the customer paid' : 'No online payment to return', disabled: !accepted.includes('ORIGINAL_PAYMENT') },
+    { id: 'WALLET', icon: Wallet, title: 'Customer wallet', hint: accepted.includes('WALLET') ? 'Instant Flavrly credit' : 'Not possible for direct UPI', disabled: !accepted.includes('WALLET') },
   ];
 
   return (
@@ -140,10 +177,8 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
             : 'The restaurant collected this money in its own account, so the refund comes from there.'}
         </p>
       )}
-      {holder === 'UNKNOWN' && (
-        <p className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
-          We have no record of whose account collected this payment. Check that first. If the restaurant collected it, a wallet refund makes Flavrly owe the money.
-        </p>
+      {HOLDER_NOTE[holder] && (
+        <p className={`rounded-lg border p-3 text-sm ${holder === 'CASH' || holder === 'WALLET' ? 'bg-muted/30' : 'border-warning/50 bg-warning/10'}`}>{HOLDER_NOTE[holder]}</p>
       )}
 
       <div className="grid gap-2 sm:grid-cols-2">
@@ -154,10 +189,10 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
           <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className="mt-1 h-11" />
         </label>
       </div>
-      <Button disabled={busy} onClick={submit} className="h-11 w-full">
+      <BusyButton busy={busy} disabled={!destination} onClick={submit} className="w-full">
         {busy ? <Loader2 className="animate-spin" /> : <Undo2 />}
-        Refund {rupees(amount || 0)} {destination === 'WALLET' ? 'to wallet' : 'to original payment'}
-      </Button>
+        {destination ? <>Refund {rupees(amount || 0)} {destination === 'WALLET' ? 'to wallet' : 'to original payment'}</> : 'Choose where to send the money'}
+      </BusyButton>
     </div>
   );
 }

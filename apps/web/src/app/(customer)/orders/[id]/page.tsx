@@ -4,7 +4,7 @@ import { prisma } from '@/server/db';
 import { findFeedbackByOrder, FEEDBACK_WINDOW_MS } from '@/server/feedback';
 import { resolveGoogleReviewUrl } from '@/server/reviews/acquisition';
 import { OrderTrackerClient } from './tracker-client';
-import { refundBankRef } from '@/lib/checkout-helpers';
+import { moneyBack, refundBankRef } from '@/lib/checkout-helpers';
 import { CUSTOMER_ORDER_INCLUDE } from '@/server/customer-order-view';
 
 export const metadata = { title: 'Order' };
@@ -29,7 +29,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   // post-delivery "Review us on Google" block — shown the same at every rating.
   // Resolved up front so the block appears when the live tracker flips to DELIVERED.
   // The customer view's branch select is explicit (no restaurantId), so look it up server-side.
-  const [google, reviewRequest, refunds] = await Promise.all([
+  const [google, reviewRequest, refunds, payments] = await Promise.all([
     (async (): Promise<{ url: string | null }> => {
       const b = await prisma.branch.findUnique({ where: { id: o.branch.id }, select: { restaurantId: true } });
       return b ? resolveGoogleReviewUrl(b.restaurantId) : { url: null };
@@ -38,8 +38,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     prisma.refund.findMany({
       where: { orderId: id },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, amount: true, destination: true, status: true, createdAt: true, providerData: true }
-    })
+      select: { id: true, amount: true, destination: true, status: true, createdAt: true, providerData: true, paymentId: true }
+    }),
+    prisma.payment.findMany({ where: { orderId: id }, select: { id: true, status: true, extraCapturedAt: true } })
   ]);
 
   return (
@@ -54,6 +55,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         createdAt: r.createdAt.toISOString(),
         bankRef: refundBankRef(r.providerData)
       }))}
+      noRefund={moneyBack(payments, refunds) === 'NOT_REFUNDED'}
       existingFeedback={feedback ? JSON.parse(JSON.stringify(feedback)) : null}
       deliveredAt={delivered ? delivered.toISOString() : null}
       feedbackWindowEndsAt={windowEndsAt ? windowEndsAt.toISOString() : null}

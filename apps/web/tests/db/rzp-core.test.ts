@@ -441,6 +441,30 @@ describe('recovery', () => {
     expect(await statusAnswer(orderId)).toBe('REFUNDING');
   });
 
+  it('cancelled after it was paid: no refund is claimed until one exists, and a finished one is not on its way', async () => {
+    const { afterRestaurantCancel } = await import('@/app/api/admin/orders/_staff-transition');
+    const { refundOrder } = await import('@/server/refunds');
+    const answer = async (id: string) => (await statusRoute(new Request(`http://x/?orderId=${id}`) as never)).json();
+    const { orderId, rzpOrder, paymentId } = await opened(await shop());
+    rzp.pay(rzpOrder);
+    await reconcileRazorpayPayment(paymentId, 't');
+    expect(await answer(orderId)).toEqual({ state: 'PAID' });
+
+    await transitionOrder(orderId, 'CANCELLED_BY_RESTAURANT');
+    expect(await afterRestaurantCancel(orderId, undefined, undefined)).toBe(true);
+    await runRazorpaySweep();
+    expect([await status(orderId), await prisma.refund.count({ where: { orderId } })]).toEqual(['REFUND_PENDING', 0]);
+    expect(await answer(orderId)).toEqual({ state: 'NOT_REFUNDED' });
+
+    rzp.refundsSettleAs('pending');
+    const { refundId } = await refundOrder({ orderId, amount: 300, destination: 'ORIGINAL_PAYMENT' } as never);
+    expect(await answer(orderId)).toEqual({ state: 'REFUNDING', refundSent: false });
+    await prisma.refund.update({ where: { id: refundId }, data: { status: 'FAILED' } });
+    expect(await answer(orderId)).toEqual({ state: 'NOT_REFUNDED' });
+    await prisma.refund.update({ where: { id: refundId }, data: { status: 'COMPLETED' } });
+    expect(await answer(orderId)).toEqual({ state: 'REFUNDING', refundSent: true });
+  });
+
   it('P1-15: failing an order while its capture is being recorded never leaves a paid order failed', async () => {
     const s = await shop();
     for (let i = 0; i < 5; i++) {

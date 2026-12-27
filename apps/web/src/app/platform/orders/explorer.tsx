@@ -155,23 +155,22 @@ export function OrdersExplorer({ initial, restaurants, filters }: { initial: Ord
         </CardContent>
       </Card>
 
-      {activeId && <OrderDrawer id={activeId} onClose={() => setActiveId(null)} />}
+      {activeId && <OrderDrawer key={activeId} id={activeId} onClose={() => setActiveId(null)} />}
     </>
   );
 }
 
 function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
   const load = useCallback(() => {
-    setLoading(true);
     return fetch(`/api/platform/orders/${id}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { setData(d); setLoading(false); });
+      // Keep the order on screen while it reloads or if that fails: the refund panel below shows the result of a refund.
+      .then((d) => { if (d) setData(d); });
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
-  if (loading || !data) {
+  if (!data) {
     return (
       <DetailDrawer open onOpenChange={(v) => !v && onClose()} title="Loading…">
         <div className="grid place-items-center h-40"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>

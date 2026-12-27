@@ -4,8 +4,8 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AttentionSummary, RazorpayConsole, recheckMessage, table } from '@/components/razorpay/console';
 import { disconnectWarning, RazorpaySetup, SetupView } from '@/components/razorpay/setup';
-import { BLOCKER_STEP, deadline, firstOpenStep, getJson, inr, ownWebhookUrl, stepStates, whenIst } from '@/components/razorpay/shared';
-import { collectedBy, RefundPanel, resultText } from '@/app/platform/orders/refund-panel';
+import { BLOCKER_STEP, deadline, firstOpenStep, getJson, inr, ownWebhookUrl, readiness, stepStates, whenIst } from '@/components/razorpay/shared';
+import { collectedBy, destinations, RefundPanel, resultText } from '@/app/platform/orders/refund-panel';
 import { WhoHoldsMoney } from '@/app/platform/settlements/who-holds-money';
 import { computeSettlementLine } from '@/server/settlement';
 import type { RzpPaymentRow, RzpRefundRow, RzpSetupStatus } from '@/lib/razorpay-types';
@@ -71,6 +71,27 @@ describe('setup', () => {
     expect(stepStates(ready)).toEqual({ keys: 'done', test: 'done', webhook: 'done', secret: 'done', website: 'check', ready: 'done' });
     expect(stepStates({ ...ready, acceptingPayments: false }).ready).toBe('todo');
     expect(view(ready)).toContain('Customers can pay with Razorpay');
+  });
+  it('step states agree with the readiness rows and with the fix links', () => {
+    const failed: RzpSetupStatus = { ...ready, connection: 'FAILED', acceptingPayments: false, blockers: [{ code: 'KEYS_FAILED', message: 'x' }] };
+    const variants: RzpSetupStatus[] = [
+      none, saved, ready, failed, { ...ready, mode: 'test' }, { ...ready, lastWebhookAt: null },
+      { ...saved, lastWebhookAt: ready.lastWebhookAt }, { ...ready, mode: 'test', acceptingPayments: false, blockers: [{ code: 'TEST_KEYS_IN_PRODUCTION', message: 'x' }] },
+    ];
+    for (const s of variants) {
+      expect(stepStates(s).ready === 'done').toBe(readiness(s).every((row) => row.ok));
+      for (const b of s.blockers) {
+        expect(stepStates(s)[BLOCKER_STEP[b.code]!]).not.toBe('done');
+        expect(firstOpenStep(s)).toBe(BLOCKER_STEP[b.code]);
+      }
+    }
+    // Added in Razorpay, but only a first message proves it.
+    expect(stepStates({ ...ready, lastWebhookAt: null }).webhook).toBe('check');
+    expect(readiness(failed)[0]).toEqual({ ok: false, text: 'Razorpay does not accept the saved keys' });
+    expect(readiness({ ...failed, inherited: true, owner: { id: 'p', name: 'Bowl Group' } })[0].text).toBe('Razorpay does not accept the keys of Bowl Group');
+  });
+  it('warns that typed keys are lost when the page is left', () => {
+    expect(view({ ...ready, connection: 'FAILED', blockers: [{ code: 'KEYS_FAILED', message: 'x' }] })).toContain('or you will need to paste them again');
   });
   it('does not present test mode as live', () => {
     const html = view({ ...ready, mode: 'test' });
@@ -157,20 +178,43 @@ describe('console', () => {
 });
 
 describe('refund panel', () => {
-  const order = (credentialOwnerId: string | null, refunds: { amount: number; status: string }[] = []) =>
-    ({ id: 'o1', status: 'CANCELLED', total: '500.50', payments: [{ status: 'CAPTURED', providerName: 'razorpay', credentialOwnerId }], refunds });
+  const order = (credentialOwnerId: string | null, refunds: { amount: number; status: string }[] = [], over: object = {}) =>
+    ({ id: 'o1', status: 'CANCELLED', total: '500.50', paymentMethod: 'RAZORPAY', payments: [{ status: 'CAPTURED', providerName: 'razorpay', credentialOwnerId, gatewayPaymentId: 'pay_1' }], refunds, ...over });
+  const by = (providerName: string | null, over: object = {}) => order(null, [], { payments: [{ status: 'CAPTURED', providerName, providerRef: 'ref' }], ...over });
   const panel = (o: ReturnType<typeof order>) => renderToStaticMarkup(h(RefundPanel, { order: o, onDone: () => {} }));
 
   it('knows who collected the money', () => {
     expect(collectedBy(order('r1'))).toBe('RESTAURANT');
     expect(collectedBy(order('platform'))).toBe('FLAVRLY');
     expect(collectedBy(order(null))).toBe('UNKNOWN');
-    expect(collectedBy({ payments: [] })).toBeNull();
+    expect(collectedBy(by('phonepe'))).toBe('UNKNOWN');
+    expect(collectedBy(by('cod'))).toBe('CASH');
+    expect(collectedBy(by('wallet'))).toBe('WALLET');
+    expect(collectedBy(by('mock'))).toBe('NO_GATEWAY');
+    expect(collectedBy({ paymentMethod: 'COD', payments: [] })).toBe('CASH');
+    expect(collectedBy({ paymentMethod: 'RAZORPAY', payments: [] })).toBe('UNPAID');
   });
-  it('preselects the original method only when the restaurant collected', () => {
+  it('chooses for the operator only when the holder is known', () => {
     expect(panel(order('r1'))).toContain('Refund ₹500.50 to original payment');
     expect(panel(order('platform'))).toContain('Refund ₹500.50 to wallet');
-    expect(panel(order(null))).toContain('no record of whose account');
+    for (const o of [order(null), by('phonepe')]) {
+      expect(panel(o)).toContain('no record of whose account');
+      expect(panel(o)).not.toContain('checked=""');
+      expect(panel(o)).toMatch(/<button[^>]* disabled=""[^>]*>.*Choose where to send the money/);
+    }
+  });
+  it('offers only what the server accepts', () => {
+    expect(destinations(order(null))).toEqual(['ORIGINAL_PAYMENT', 'WALLET']);
+    expect(destinations(by('phonepe'))).toEqual(['ORIGINAL_PAYMENT', 'WALLET']);
+    expect(destinations(by('youpi'))).toEqual(['ORIGINAL_PAYMENT']);
+    for (const p of ['cod', 'wallet']) expect(destinations(by(p))).toEqual(['WALLET']);
+    expect(destinations({ payments: [] })).toEqual(['WALLET']);
+  });
+  it('says what is true for cash and wallet orders', () => {
+    for (const o of [by('cod'), by('wallet', { status: 'DELIVERED', total: 0, walletApplied: '120' })]) expect(panel(o)).not.toContain('no record of whose account');
+    expect(panel(by('cod'))).toContain('This is a cash order');
+    expect(panel(by('wallet', { status: 'DELIVERED', total: 0, walletApplied: '120' }))).toContain('Refund ₹120.00 to wallet');
+    expect(panel(by('wallet', { total: 0, walletApplied: '120' }))).toContain('puts that money back by itself');
   });
   it('keeps pending apart from refunded, and ignores failed refunds in the balance', () => {
     expect(panel(order('r1', [{ amount: 500.5, status: 'PENDING' }]))).toContain('once every refund above is confirmed');

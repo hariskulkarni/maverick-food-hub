@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { Undo2, Wallet } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { brand } from '@/lib/brand';
-import { orderPaymentState, type OrderPaymentState } from '@/lib/checkout-helpers';
-import { fmtDate, money } from '@/lib/utils';
+import { exactMoney, orderPaymentState, type OrderPaymentState } from '@/lib/checkout-helpers';
+import { fmtDate } from '@/lib/utils';
 
 export interface RefundView {
   id: string;
@@ -15,12 +15,13 @@ export interface RefundView {
 }
 
 const STATE: Record<OrderPaymentState, { text: string; tone: string }> = {
-  PAID: { text: 'Paid online', tone: 'bg-success/10 text-success' },
+  PAID: { text: 'Paid online', tone: 'bg-success/10 text-foreground' },
   CONFIRMING: { text: 'Waiting for confirmation', tone: 'bg-warning/15 text-foreground' },
+  UNCONFIRMED: { text: 'No payment confirmed yet', tone: 'bg-warning/15 text-foreground' },
   UNPAID: { text: 'Not paid', tone: 'bg-muted text-foreground' },
-  REFUNDED: { text: 'Refunded', tone: 'bg-success/10 text-success' },
+  REFUNDED: { text: 'Refunded', tone: 'bg-success/10 text-foreground' },
   CASH: { text: 'Cash', tone: 'bg-muted text-foreground' },
-  WALLET: { text: 'Covered by wallet and rewards', tone: 'bg-success/10 text-success' },
+  WALLET: { text: 'Covered by wallet and rewards', tone: 'bg-success/10 text-foreground' },
 };
 
 function refundProgress(r: RefundView): { title: string; detail: string } {
@@ -40,9 +41,9 @@ function refundProgress(r: RefundView): { title: string; detail: string } {
 }
 
 /** What was paid for this order and what is coming back. */
-export function PaymentCard({ order, refunds }: { order: any; refunds: RefundView[] }) {
+export function PaymentCard({ order, refunds, noRefund }: { order: any; refunds: RefundView[]; /** Nothing is being sent back. */ noRefund: boolean }) {
   const state = orderPaymentState(order);
-  const cancelled = String(order.status).startsWith('CANCELLED');
+  const closed = /^(CANCELLED|REFUND)/.test(order.status);
   return (
     <Card className="card-lift">
       <CardContent className="p-5">
@@ -59,7 +60,7 @@ export function PaymentCard({ order, refunds }: { order: any; refunds: RefundVie
                 <li key={r.id} className="flex items-start gap-3 text-sm">
                   <Undo2 aria-hidden className={`mt-0.5 size-4 shrink-0 ${r.status === 'FAILED' ? 'text-destructive' : 'text-success'}`} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex justify-between gap-3 font-medium"><span>{title}</span><span>{money(r.amount)}</span></div>
+                    <div className="flex justify-between gap-3 font-medium"><span>{title}</span><span>{exactMoney(r.amount)}</span></div>
                     <p className="text-muted-foreground">{detail}</p>
                     <p className="text-xs text-muted-foreground break-all">
                       {fmtDate(r.createdAt)}
@@ -72,10 +73,12 @@ export function PaymentCard({ order, refunds }: { order: any; refunds: RefundVie
           </ul>
         )}
 
-        {cancelled && state === 'PAID' && refunds.length === 0 && (
-          <p className="mt-3 text-sm text-muted-foreground">Any refund for this order will show here with its progress.</p>
+        {closed && state === 'PAID' && noRefund && refunds.length === 0 && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            This order was cancelled or couldn’t be completed. We have your payment, and no refund is under way at the moment. Please contact us and we’ll look into it.
+          </p>
         )}
-        {(refunds.length > 0 || cancelled) && (
+        {(refunds.length > 0 || closed) && (
           <p className="mt-2 text-sm">
             <Link href={`/help?order=${encodeURIComponent(order.id)}`} className="inline-flex min-h-[44px] items-center font-medium text-primary underline">
               Ask about {refunds.length > 0 ? 'this refund' : 'this payment'}

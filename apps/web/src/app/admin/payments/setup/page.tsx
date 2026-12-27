@@ -20,7 +20,7 @@ export default async function RazorpaySetupPage() {
           <h1 className="display text-2xl font-semibold sm:text-3xl">Razorpay setup</h1>
           <HelpButton appArea="admin.payments" />
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">Take UPI, card and netbanking payments for {m.restaurant.name}. Six steps, and you can stop and come back.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Take UPI, card and netbanking payments for {m.restaurant.name}. There are six steps. Your keys are saved in step 4, so do steps 2 to 4 without leaving this page.</p>
       </header>
       <RazorpaySetup key={m.restaurant.id} restaurantId={m.restaurant.id} scope="admin" />
     </div>

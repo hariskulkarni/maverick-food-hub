@@ -11,6 +11,9 @@ export type Phase =
   /** Razorpay only: the gateway says no money was taken. */
   | 'UNPAID'
   | 'REFUNDING'
+  | 'REFUND_SENT'
+  /** Razorpay only: the order is closed, the money is here and no refund is under way. */
+  | 'NOT_REFUNDED'
   /** PhonePe / Flavrly PG only. */
   | 'FAILED';
 
@@ -21,9 +24,10 @@ export const STATUS_ENDPOINT: Record<Rail, string> = {
 };
 
 /** Anything we do not recognise means "still confirming", never "failed". */
-export function phaseFrom(rail: Rail, data: { state?: unknown; indeterminate?: unknown }): Phase {
+export function phaseFrom(rail: Rail, data: { state?: unknown; refundSent?: unknown; indeterminate?: unknown }): Phase {
   if (rail === 'razorpay') {
-    return data.state === 'PAID' || data.state === 'UNPAID' || data.state === 'REFUNDING' ? data.state : 'CONFIRMING';
+    if (data.state === 'REFUNDING') return data.refundSent === true ? 'REFUND_SENT' : 'REFUNDING';
+    return data.state === 'PAID' || data.state === 'UNPAID' || data.state === 'NOT_REFUNDED' ? data.state : 'CONFIRMING';
   }
   if (data.state === 'COMPLETED') return 'PAID';
   // `indeterminate`: PhonePe could not be reached, so the payment may well have worked.
@@ -91,7 +95,7 @@ export function watchPayment(o: {
     }
     o.onUpdate(update);
     if (phase === 'PAID') o.onLeave(1400);
-    return phase === 'PAID' || phase === 'FAILED' || phase === 'REFUNDING';
+    return phase !== 'CONFIRMING' && phase !== 'UNPAID';
   };
 
   const poll = async () => {

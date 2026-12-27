@@ -36,6 +36,10 @@ export interface RzpSetupStatus {
   openPayments: number;
 }
 
+/** Filters behind the attention cards, accepted by the lists in place of a status. */
+export type RzpPaymentFilter = 'EXTRA' | 'WRONG_AMOUNT';
+export type RzpRefundFilter = 'OWED';
+
 export interface RzpPaymentRow {
   id: string;
   orderId: string;

@@ -118,7 +118,8 @@ export const STATUS_LABELS: Record<string, string> = {
   CANCELLED_BY_CUSTOMER: 'Cancelled by Customer',
   CANCELLED_BY_RESTAURANT: 'Cancelled by Restaurant',
   CANCELLED_BY_ADMIN: 'Cancelled by Support',
-  REFUND_PENDING: 'Refund Pending',
+  // Cancelling a paid order lands here before anyone has decided on a refund, so do not promise one.
+  REFUND_PENDING: 'Refund Under Review',
   REFUND_INITIATED: 'Refund Initiated',
   REFUNDED: 'Refunded'
 };

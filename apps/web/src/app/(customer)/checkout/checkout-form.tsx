@@ -9,12 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useCart } from '../cart-context';
-import { money } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
 import { launchPayment } from '@/lib/launch-payment';
 import { loadRazorpay } from '@/lib/razorpay-checkout';
-import { apiErrorMessage, checkoutAttempt, submitMethod, type CheckoutAttempt } from '@/lib/checkout-helpers';
+import { apiErrorMessage, checkoutAttempt, exactMoney, lostReplyMessage, submitMethod, type CheckoutAttempt } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 
 interface Addr { id: string; label: string; line1: string; line2?: string | null; city: string; postalCode: string; isDefault?: boolean; }
@@ -273,11 +272,13 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       try { attempt.current ??= JSON.parse(window.sessionStorage.getItem('flavrly_checkout_attempt') ?? 'null'); } catch {}
       attempt.current = checkoutAttempt(attempt.current, JSON.stringify(order));
       try { window.sessionStorage.setItem('flavrly_checkout_attempt', JSON.stringify(attempt.current)); } catch {}
+      const message = lostReplyMessage(attempt.current);
+      const lost = () => { throw new Error(message); };
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...order, clientRequestId: attempt.current.id })
-      });
+      }).catch(lost);
       if (res.status === 403) {
         // No verified mobile yet → the phone step, then back to checkout.
         const gate = await res.clone().json().catch(() => null);
@@ -291,7 +292,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         // P2-17: show the reason, never the raw JSON body.
         throw new Error(apiErrorMessage(await res.text().catch(() => ''), 'Failed to place order'));
       }
-      const data = await res.json();
+      const data = await res.json().catch(lost);
       // The order exists now: whatever happens next, this form must not submit again.
       leaving = true;
       placedOrderId = data.orderId;
@@ -331,7 +332,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       if (next.notice) toast[next.notice.tone](next.notice.text);
       router.push(next.href);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error((e as Error).message, { duration: 10_000 });
       if (placedOrderId) router.push(`/orders/${placedOrderId}`);
     } finally {
       // Stay disabled while navigating away.
@@ -436,7 +437,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 engine), since codes like TEST99 live in the Offer engine and
                 never set the legacy couponApplied flag. */}
             {appliedCoupon && pricing && pricing.discountAmount > 0 && (
-              <p className="mt-2 text-sm text-success">✓ Discount applied — you saved {money(pricing.discountAmount)}</p>
+              <p className="mt-2 text-sm text-success">✓ Discount applied — you saved {exactMoney(pricing.discountAmount)}</p>
             )}
             {appliedCoupon && pricing && pricing.discountAmount === 0 && (
               <p className="mt-2 text-sm text-destructive">Code "{appliedCoupon}" doesn't apply to this order.</p>
@@ -448,7 +449,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
           <CardContent className="p-5 space-y-3">
             <h3 className="font-semibold">Use rewards</h3>
             <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="flex items-center gap-2"><Wallet className="size-4" /><div className="text-sm">Wallet — {money(walletBalance)} available</div></div>
+              <div className="flex items-center gap-2"><Wallet className="size-4" /><div className="text-sm">Wallet — {exactMoney(walletBalance)} available</div></div>
               <Switch checked={walletApply} onCheckedChange={setWalletApply} />
             </label>
             <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
@@ -523,27 +524,27 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
               {lines.map((l) => (
                 <li key={l.id} className="flex justify-between">
                   <span className="truncate">{l.quantity}× {l.name}</span>
-                  <span>{money(l.unitPrice * l.quantity)}</span>
+                  <span>{exactMoney(l.unitPrice * l.quantity)}</span>
                 </li>
               ))}
             </ul>
             {pricing && (
               <dl className="mt-4 space-y-1 text-sm border-t pt-3">
-                <Row label="Subtotal" value={money(pricing.subtotal)} />
-                {pricing.discountAmount > 0 && <Row label="Discount" value={'−' + money(pricing.discountAmount)} />}
-                {pricing.walletApplied > 0 && <Row label="Wallet" value={'−' + money(pricing.walletApplied)} />}
-                {pricing.loyaltyApplied > 0 && <Row label="Loyalty" value={'−' + money(pricing.loyaltyApplied)} />}
-                <Row label={`Tax (${pricing.taxRatePct ?? ''}%)`} value={money(pricing.taxAmount)} />
+                <Row label="Subtotal" value={exactMoney(pricing.subtotal)} />
+                {pricing.discountAmount > 0 && <Row label="Discount" value={'−' + exactMoney(pricing.discountAmount)} />}
+                {pricing.walletApplied > 0 && <Row label="Wallet" value={'−' + exactMoney(pricing.walletApplied)} />}
+                {pricing.loyaltyApplied > 0 && <Row label="Loyalty" value={'−' + exactMoney(pricing.loyaltyApplied)} />}
+                <Row label={`Tax (${pricing.taxRatePct ?? ''}%)`} value={exactMoney(pricing.taxAmount)} />
                 {pricing.packagingFee > 0 && (
-                  <Row label="Restaurant Packaging" value={money(pricing.packagingFee)} />
+                  <Row label="Restaurant Packaging" value={exactMoney(pricing.packagingFee)} />
                 )}
                 {isDelivery && (
-                  <Row label={`Delivery${pricing.distanceKm ? ` (~${pricing.distanceKm} km)` : ''}`} value={pricing.deliveryFee === 0 && pricing.zone ? 'Free' : money(pricing.deliveryFee)} />
+                  <Row label={`Delivery${pricing.distanceKm ? ` (~${pricing.distanceKm} km)` : ''}`} value={pricing.deliveryFee === 0 && pricing.zone ? 'Free' : exactMoney(pricing.deliveryFee)} />
                 )}
                 {isDelivery && pricing.zone && (
                   <p className="text-xs text-muted-foreground">
                     Arrives in ~{pricing.zone.etaMinutes} min
-                    {pricing.zone.minOrderPaise > 0 ? ` · Minimum order ${money(pricing.zone.minOrderPaise / 100)}` : ''}
+                    {pricing.zone.minOrderPaise > 0 ? ` · Minimum order ${exactMoney(pricing.zone.minOrderPaise / 100)}` : ''}
                   </p>
                 )}
                 {isDelivery && zoneBlock && (
@@ -552,7 +553,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                   </div>
                 )}
                 <div className="flex justify-between border-t pt-2 mt-2 font-semibold text-base">
-                  <span>Total</span><span>{money(pricing.total)}</span>
+                  <span>Total</span><span>{exactMoney(pricing.total)}</span>
                 </div>
                 {freebie?.qualifying && (
                   <div className="mt-2 flex items-start gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
@@ -563,7 +564,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 {!freebie?.qualifying && freebie?.nextThreshold && (
                   <div className="mt-2 flex items-start gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
                     <Gift className="size-4 shrink-0 mt-0.5 text-primary" />
-                    <span>Spend {money(freebie.nextThreshold.amountAway)} more for a free <span className="font-medium text-foreground">{freebie.nextThreshold.itemName}</span>.</span>
+                    <span>Spend {exactMoney(freebie.nextThreshold.amountAway)} more for a free <span className="font-medium text-foreground">{freebie.nextThreshold.itemName}</span>.</span>
                   </div>
                 )}
               </dl>
@@ -574,7 +575,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
               </div>
             )}
             <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
-              {busy ? 'Placing order…' : `${payingOnline && pricing?.total > 0 ? 'Pay' : 'Place order ·'} ${money(pricing?.total ?? 0)}`}
+              {busy ? 'Placing order…' : `${payingOnline && pricing?.total > 0 ? 'Pay' : 'Place order ·'} ${exactMoney(pricing?.total ?? 0)}`}
             </Button>
             <p className="mt-2 text-xs text-muted-foreground text-center">By placing this order you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/refunds" className="underline">Refund Policy</Link>.</p>
           </CardContent>

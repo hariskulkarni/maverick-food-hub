@@ -17,6 +17,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: wh
 
 import { prisma } from '@/server/db';
 import { saveRazorpayKeys } from '@/server/payments/razorpay-creds';
+import { NOT_ACCEPTED } from '@/server/payments/razorpay-reconcile';
 import { buildSettlementReport } from '@/server/settlement';
 import { refundOrder } from '@/server/refunds';
 import { applyRazorpayRefundEntity, autoRefundRazorpay, recheckRazorpayRefund, refundRazorpayPayment, sweepRazorpayRefunds } from '@/server/razorpay/refunds';
@@ -410,6 +411,59 @@ describe('read routes', () => {
     expect(await (await adminAttention()).json()).toMatchObject({ openDisputes: 1, deadLetteredEvents: 0, extraCaptures: 0, nextDisputeDeadline: expect.any(String) });
     as(Y);
     expect(await (await adminAttention()).json()).toMatchObject({ openDisputes: 1, deadLetteredEvents: 1 });
+  });
+
+  it('the attention filters list exactly what the cards count, inside one restaurant for admins', async () => {
+    const [mine, other] = [await shop(), await shop()];
+    const seed = async (s: Shop, n: number) => {
+      const want = { EXTRA: [] as string[], WRONG_AMOUNT: [] as string[], OWED: [] as string[] };
+      const pay = async (data: object = {}) => {
+        const o = await order(s, 'CANCELLED');
+        return prisma.payment.create({ data: { orderId: o.id, method: 'RAZORPAY', amount: 300, providerName: 'razorpay', status: 'CAPTURED', ...data } });
+      };
+      const failed = (p: { id: string; orderId: string }) =>
+        prisma.refund.create({ data: { orderId: p.orderId, paymentId: p.id, amount: 300, destination: 'ORIGINAL_PAYMENT', status: 'FAILED' } });
+      for (let i = 0; i < n; i++) {
+        want.EXTRA.push((await pay({ extraCapturedAt: new Date() })).id);
+        want.WRONG_AMOUNT.push((await pay({ status: 'PENDING', errorMessage: `${NOT_ACCEPTED}wrong amount.` })).id);
+        want.OWED.push((await failed(await pay())).id);
+      }
+      // Near misses: settled since, failed for another reason, plainly paid.
+      await pay({ extraCapturedAt: new Date(), status: 'REFUNDED' });
+      await failed(await pay({ status: 'REFUNDED' }));
+      await pay({ status: 'FAILED', errorMessage: 'Card declined' });
+      return want;
+    };
+    const want = await seed(mine, 26); // more than one page
+    const others = await seed(other, 1);
+    const idsOf = async (route: typeof adminList, list: string, query: string) => {
+      const out: string[] = [];
+      for (let cursor: string | null = ''; cursor !== null; ) {
+        const { body }: Awaited<ReturnType<typeof call>> = await call(route, list, `${query}&cursor=${cursor}`);
+        out.push(...body.rows.map((r) => r.id));
+        cursor = body.nextCursor;
+      }
+      return out.sort();
+    };
+    const kinds = [['EXTRA', 'payments', 'extraCaptures'], ['WRONG_AMOUNT', 'payments', 'amountMismatches'], ['OWED', 'refunds', 'failedRefunds']] as const;
+
+    as(mine);
+    const cards = await (await adminAttention()).json();
+    for (const [filter, list, card] of kinds) {
+      const rows = await idsOf(adminList, list, `status=${filter}&restaurantId=${other.restaurantId}`);
+      expect(rows).toEqual([...want[filter]].sort());
+      expect(cards[card]).toBe(rows.length);
+    }
+    who.session = { user: { id: mine.ownerUserId, role: 'SUPER_ADMIN' } };
+    const all = await (await platformAttention(new Request('http://x/'))).json();
+    for (const [filter, list, card] of kinds) {
+      const rows = await idsOf(platformList, list, `status=${filter}`);
+      expect(rows).toEqual(expect.arrayContaining([...want[filter], ...others[filter]]));
+      expect(all[card]).toBe(rows.length);
+    }
+    for (const [list, status] of [['payments', 'OWED'], ['refunds', 'EXTRA'], ['payments', 'extra'], ['disputes', 'EXTRA'], ['settlements', 'WRONG_AMOUNT']]) {
+      expect((await call(platformList, list!, `status=${status}`)).status).toBe(400);
+    }
   });
 
   it('disputes: open ones by nearest deadline, then the rest newest first, stable across pages', async () => {

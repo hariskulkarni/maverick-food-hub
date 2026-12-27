@@ -41,6 +41,20 @@ describe('payment status card', () => {
     expect(html).toContain('Your refund is on its way');
     expect(html).not.toContain('<button');
   });
+  it('closed, paid and not refunded: says so, promises nothing, and offers help', () => {
+    const html = card({ phase: 'NOT_REFUNDED', closed: true });
+    expect(html).toContain('No refund is under way');
+    expect(html).toContain('href="/help?order=o1"');
+    expect(html).not.toMatch(/on its way|sending your money|Pay now/);
+  });
+  it('a finished refund does not read as still on its way', () => {
+    const html = card({ phase: 'REFUND_SENT' });
+    expect(html).toContain('Your refund has been sent');
+    expect(html).not.toMatch(/on its way|We’re sending/);
+  });
+  it('shows paise', () => {
+    expect(card({ phase: 'UNPAID', amount: 154.5 })).toMatch(/Pay now · ₹\s?154\.50/);
+  });
   it('Flavrly PG failure: retry only when the server says it is safe', () => {
     const p = { rail: 'youpi' as Rail, phase: 'FAILED' as const, message: 'Payment not confirmed.' };
     expect(card(p)).not.toContain('Try payment again');
@@ -50,8 +64,11 @@ describe('payment status card', () => {
 });
 
 describe('phaseFrom', () => {
-  it('treats anything unknown as confirming', () => {
+  it('knows the refund states and treats anything unknown as confirming', () => {
     for (const state of [undefined, null, 'FAILED', 'whatever']) expect(phaseFrom('razorpay', { state })).toBe('CONFIRMING');
+    expect(phaseFrom('razorpay', { state: 'REFUNDING', refundSent: false })).toBe('REFUNDING');
+    expect(phaseFrom('razorpay', { state: 'REFUNDING', refundSent: true })).toBe('REFUND_SENT');
+    expect(phaseFrom('razorpay', { state: 'NOT_REFUNDED' })).toBe('NOT_REFUNDED');
     expect(phaseFrom('phonepe', { state: 'FAILED', indeterminate: true })).toBe('CONFIRMING');
     expect(phaseFrom('phonepe', { state: 'FAILED' })).toBe('FAILED');
     expect(phaseFrom('youpi', { state: 'COMPLETED' })).toBe('PAID');

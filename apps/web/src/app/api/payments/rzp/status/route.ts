@@ -17,5 +17,5 @@ export async function GET(req: NextRequest) {
   if (!orderId) return Response.json({ error: 'orderId is required' }, { status: 400 });
   const order = await prisma.order.findUnique({ where: { id: orderId }, select: { customerId: true } });
   if (!order || order.customerId !== session.user.id) return new Response('Not found', { status: 404 });
-  return Response.json({ state: await razorpayOrderState(orderId, 'poll') }, { headers: { 'Cache-Control': 'no-store' } });
+  return Response.json(await razorpayOrderState(orderId, 'poll'), { headers: { 'Cache-Control': 'no-store' } });
 }

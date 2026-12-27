@@ -16,7 +16,7 @@ If your restaurant belongs to a group, open **Payments > Razorpay setup** first.
 ## The six steps
 
 1. **Get your keys.** In Razorpay open **Account & Settings > API Keys** and generate a key. The Key Secret is shown only once, so keep the page open until step 4 is done.
-2. **Paste and test.** In Flavrly open **Payments > Razorpay setup**, paste the Key ID and Key Secret, and tap **Test these keys**. Nothing is saved yet.
+2. **Paste and test.** In Flavrly open **Payments > Razorpay setup**, paste the Key ID and Key Secret, and tap **Test these keys**. Nothing is saved yet, so stay on the page until step 4 is done. If you leave, you paste the keys again.
 3. **Add the webhook.** A webhook is how Razorpay tells Flavrly that a payment or refund went through. In Razorpay open **Account & Settings > Webhooks > Add New Webhook**. Copy the URL and the secret from step 3 on our page, and tick every event in the list.
 4. **Save and connect.** Check that step 4 has the same secret you used in Razorpay, then tap **Save and connect**. Online payments stay off until you do this.
 5. **Website approval.** Razorpay must approve the website where customers pay. Give it the website address shown in step 5 and the links to the Terms, Privacy, Refund and Contact pages.

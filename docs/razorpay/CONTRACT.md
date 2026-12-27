@@ -64,7 +64,7 @@ Screens' API (MONEY; types in `src/lib/razorpay-types.ts`):
 Admin routes are bound to `currentRestaurant()` and ignore `restaurantId`. Platform routes need SUPER_ADMIN. Writes are audited.
 
 Checkout session additions (`OnlinePaymentSession`): `prefill?: { name?, email?, contact? }`, `callbackUrl?: string`. Callback route `POST /api/payments/rzp/callback` (CORE) accepts Razorpay's form post, reconciles, and redirects 303 to `/checkout/payment-status?orderId=`. It never trusts the form for state.
-Customer status: GET `/api/payments/rzp/status?orderId=` (CORE) returns `{ state: 'PAID' | 'CONFIRMING' | 'UNPAID' | 'REFUNDING' }`, owner only.
+Customer status: GET `/api/payments/rzp/status?orderId=` (CORE) returns `{ state: 'PAID' | 'CONFIRMING' | 'UNPAID' | 'REFUNDING' | 'NOT_REFUNDED', refundSent?: boolean }`, owner only. `NOT_REFUNDED`: the order is closed, the money is captured and no refund is under way. `refundSent` comes with `REFUNDING` and means the refund is complete.
 
 ## Ownership
 | Agent | Files |

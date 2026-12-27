@@ -1,6 +1,7 @@
 /**
  * Pure checkout helpers shared by the checkout form and the order tracker (no DOM, unit-tested).
  */
+import { money } from './utils';
 
 export type CheckoutMethod = 'RAZORPAY' | 'PHONEPE' | 'COD' | 'WALLET';
 
@@ -51,6 +52,18 @@ export function checkoutAttempt(prev: CheckoutAttempt | null, request: string, n
   return { id: crypto.randomUUID?.(), request, at: now };
 }
 
+/** What to say when the answer to "place order" never arrived: the order may exist. */
+export function lostReplyMessage(attempt: CheckoutAttempt): string {
+  const may = 'We lost the connection, so your order may already be saved.';
+  // Without an id the server cannot tell a second press from a second order.
+  return attempt.id
+    ? `${may} It’s safe to press the button again: the same cart won’t be ordered twice.`
+    : `${may} Please check your orders before you try again.`;
+}
+
+/** An amount the customer pays or gets back, to the paisa: it has to match what the gateway charges. */
+export const exactMoney = (n: number) => money(n, { decimal: true });
+
 /** Order statuses from which the customer can (re)start an online payment. */
 export const PAYABLE_ORDER_STATUSES = ['PAYMENT_PENDING', 'PAYMENT_FAILED'] as const;
 
@@ -61,7 +74,7 @@ export function canPayNow(order: { status: string; paymentMethod?: string | null
   );
 }
 
-export type OrderPaymentState = 'PAID' | 'CONFIRMING' | 'UNPAID' | 'REFUNDED' | 'CASH' | 'WALLET';
+export type OrderPaymentState = 'PAID' | 'CONFIRMING' | 'UNCONFIRMED' | 'UNPAID' | 'REFUNDED' | 'CASH' | 'WALLET';
 
 /** How the order page describes the money for an order, from the rows it already loads. */
 export function orderPaymentState(order: {
@@ -76,7 +89,21 @@ export function orderPaymentState(order: {
   if (order.paymentMethod === 'COD') return 'CASH';
   if (order.paymentMethod === 'WALLET') return 'WALLET';
   if (online.some((p) => p.status === 'AUTHORIZED')) return 'CONFIRMING';
-  return order.status === 'PAYMENT_PENDING' && online.some((p) => p.status === 'PENDING') ? 'CONFIRMING' : 'UNPAID';
+  // An open attempt proves neither that money was taken nor that it was not.
+  return canPayNow(order) && online.some((p) => p.status === 'PENDING') ? 'UNCONFIRMED' : 'UNPAID';
+}
+
+export type MoneyBack = 'REFUNDING' | 'REFUND_SENT' | 'NOT_REFUNDED';
+
+/** Where the money of a closed, paid order stands. Cancelling alone sends nothing back: a person decides that. */
+export function moneyBack(
+  payments: { id: string; status: string; extraCapturedAt: Date | null }[],
+  refunds: { paymentId: string | null; status: string }[]
+): MoneyBack {
+  if (refunds.some((r) => r.status === 'PENDING')) return 'REFUNDING';
+  // Late and extra payments go back by themselves, once. After a refusal a person has to send the refund again.
+  if (payments.some((p) => p.extraCapturedAt && p.status !== 'REFUNDED' && !refunds.some((r) => r.paymentId === p.id))) return 'REFUNDING';
+  return refunds.some((r) => r.status === 'COMPLETED') || payments.some((p) => p.status === 'REFUNDED') ? 'REFUND_SENT' : 'NOT_REFUNDED';
 }
 
 /** Bank reference the customer can quote, from Refund.providerData. Null when the gateway has not sent one. */

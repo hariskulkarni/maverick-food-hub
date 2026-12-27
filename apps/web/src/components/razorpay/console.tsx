@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { RzpAttention, RzpDisputeRow, RzpPage, RzpPaymentRow, RzpRefundRow, RzpSettlementRow } from '@/lib/razorpay-types';
-import { LoadError, StatusBadge, type Tone } from './parts';
+import type { RzpAttention, RzpDisputeRow, RzpPage, RzpPaymentFilter, RzpPaymentRow, RzpRefundFilter, RzpRefundRow, RzpSettlementRow } from '@/lib/razorpay-types';
+import { BusyButton, LoadError, StatusBadge, type Tone } from './parts';
 import { deadline, getJson, inr, needsAttention, whenIst } from './shared';
 
 type Scope = 'admin' | 'platform';
@@ -21,7 +21,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'disputes', label: 'Disputes' }, { id: 'settlements', label: 'Settlements' },
 ];
 
-/** Every status we show, in words. Also the filter options for each tab. */
+/** Every status we show, in words. Also the filter options for each tab, with ATTENTION_FILTERS. */
 const STATUS: Record<Tab, Record<string, [string, Tone]>> = {
   payments: {
     CAPTURED: ['Paid', 'success'], PENDING: ['Waiting for payment', 'muted'], AUTHORIZED: ['Approved, not collected yet', 'warning'],
@@ -38,6 +38,12 @@ const STATUS: Record<Tab, Record<string, [string, Tone]>> = {
     created: ['Being prepared', 'muted'], processed: ['Sent to bank', 'success'], failed: ['Failed', 'destructive'],
   },
 };
+const ATTENTION_FILTERS: { payments: Record<RzpPaymentFilter, string>; refunds: Record<RzpRefundFilter, string>; disputes: object; settlements: object } = {
+  payments: { EXTRA: 'Extra payments to send back', WRONG_AMOUNT: 'Wrong amount taken' },
+  refunds: { OWED: 'Failed and still owed' },
+  disputes: {},
+  settlements: {},
+};
 const EMPTY: Record<Tab, string> = {
   payments: 'No Razorpay payments yet. They appear here as soon as a customer starts paying.',
   refunds: 'No refunds sent through Razorpay yet.',
@@ -49,11 +55,19 @@ export function RazorpayConsole({ scope, restaurants = [] }: { scope: Scope; res
   const [tab, setTab] = useState<Tab>('payments');
   const [status, setStatus] = useState('');
   const [restaurantId, setRestaurantId] = useState('');
+  /** Bumped after every recheck or refund, so the cards above the list never show old counts. */
+  const [changes, setChanges] = useState(0);
+  /** The filter was cleared for the operator, so the new list takes the focus its button had. */
+  const [takeFocus, setTakeFocus] = useState(false);
   const tabs = useRef<HTMLDivElement>(null);
 
+  function pick(nextStatus: string, focusList = false) {
+    setStatus(nextStatus);
+    setTakeFocus(focusList);
+  }
   function show(next: Tab, nextStatus = '') {
     setTab(next);
-    setStatus(nextStatus);
+    pick(nextStatus);
     setRestaurantId('');
     requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>('[role=tab][data-state=active]')?.focus());
   }
@@ -63,22 +77,23 @@ export function RazorpayConsole({ scope, restaurants = [] }: { scope: Scope; res
 
   return (
     <div className="space-y-6">
-      <Attention scope={scope} show={show} />
-      <Tabs ref={tabs} value={tab} onValueChange={(v) => { setTab(v as Tab); setStatus(''); }}>
+      <Attention scope={scope} show={show} changes={changes} />
+      <Tabs ref={tabs} value={tab} onValueChange={(v) => { setTab(v as Tab); pick(''); }}>
         <TabsList className="grid h-auto grid-cols-2 sm:grid-cols-4">
           {TABS.map((t) => <TabsTrigger key={t.id} value={t.id} className="min-h-11">{t.label}</TabsTrigger>)}
         </TabsList>
         <TabsContent value={tab} className="space-y-4">
           <div className="grid gap-3 sm:max-w-2xl sm:grid-cols-2">
             <label className="text-xs font-medium">Status
-              <select className={select} value={status} onChange={(e) => setStatus(e.target.value)}>
+              <select className={select} value={status} onChange={(e) => pick(e.target.value)}>
                 <option value="">All</option>
                 {Object.entries(STATUS[tab]).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
+                {Object.entries(ATTENTION_FILTERS[tab]).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
               </select>
             </label>
             {scope === 'platform' && (
               <label className="text-xs font-medium">Restaurant
-                <select className={select} value={restaurantId} onChange={(e) => setRestaurantId(e.target.value)}>
+                <select className={select} value={restaurantId} onChange={(e) => { setRestaurantId(e.target.value); setTakeFocus(false); }}>
                   <option value="">All restaurants</option>
                   {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
@@ -91,14 +106,15 @@ export function RazorpayConsole({ scope, restaurants = [] }: { scope: Scope; res
               <a className="inline-flex min-h-11 items-center gap-1 text-foreground underline underline-offset-4" href="https://dashboard.razorpay.com/app/disputes" target="_blank" rel="noreferrer">Open Razorpay disputes <ExternalLink className="size-3.5" aria-hidden /></a>
             </p>
           )}
-          <Rows key={url} tab={tab} url={url} scope={scope} filtered={!!query} />
+          <Rows key={url} tab={tab} url={url} scope={scope} filtered={!!query} takeFocus={takeFocus}
+            onChanged={() => setChanges((n) => n + 1)} showAll={status ? () => pick('', true) : undefined} />
         </TabsContent>
       </Tabs>
     </div>
   );
 }
 
-function Attention({ scope, show }: { scope: Scope; show: (tab: Tab, status?: string) => void }) {
+function Attention({ scope, show, changes }: { scope: Scope; show: (tab: Tab, status?: string) => void; changes: number }) {
   const [data, setData] = useState<RzpAttention | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -109,7 +125,7 @@ function Attention({ scope, show }: { scope: Scope; show: (tab: Tab, status?: st
       setError((e as Error).message);
     }
   }, [scope]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, changes]);
 
   if (error) return <LoadError message={`We could not check what needs attention. ${error}`} onRetry={load} />;
   if (!data) return <div role="status"><span className="sr-only">Checking what needs attention</span><Skeleton className="h-28 rounded-xl" /></div>;
@@ -130,12 +146,12 @@ export function AttentionSummary({ data, scope, show }: { data: RzpAttention; sc
       detail: data.nextDisputeDeadline ? `Next deadline: ${deadline(data.nextDisputeDeadline).text}` : 'Answer in the Razorpay Dashboard',
       go: () => show('disputes', 'open'),
     },
-    { n: data.failedRefunds, title: 'Refunds that failed', detail: 'The customer has not received this money', go: () => show('refunds', 'FAILED') },
-    { n: data.extraCaptures, title: 'Extra payments', detail: 'Paid twice, or paid after cancelling. This money must go back.', go: () => show('payments', 'CAPTURED') },
+    { n: data.failedRefunds, title: 'Refunds that failed', detail: 'The customer has not received this money', go: () => show('refunds', 'OWED') },
+    { n: data.extraCaptures, title: 'Extra payments', detail: 'Paid twice, or paid after cancelling. This money must go back.', go: () => show('payments', 'EXTRA') },
     {
       n: data.amountMismatches, title: 'Wrong amount taken',
       detail: `Razorpay took money that does not match the order, so the order is not paid. Open the payment in the Razorpay Dashboard and refund it there${scope === 'platform' ? ', then press Recheck' : ''}.`,
-      go: () => show('payments'),
+      go: () => show('payments', 'WRONG_AMOUNT'),
     },
     {
       n: data.deadLetteredEvents, title: 'Razorpay messages not processed',
@@ -158,34 +174,68 @@ export function AttentionSummary({ data, scope, show }: { data: RzpAttention; sc
   );
 }
 
-function Rows({ tab, url, scope, filtered }: { tab: Tab; url: string; scope: Scope; filtered: boolean }) {
+/** Focus one visible row of the table (or card list on phones), or the list itself when there is no such row. */
+function focusRow(list: HTMLElement | null, index: number) {
+  const shown = [...(list?.querySelectorAll<HTMLElement>('tbody > tr, ul > li') ?? [])].filter((el) => el.offsetParent !== null);
+  const target = shown[index] ?? list;
+  if (target && target !== list) target.tabIndex = -1;
+  target?.focus();
+}
+
+function Rows({ tab, url, scope, filtered, takeFocus, onChanged, showAll }: {
+  tab: Tab; url: string; scope: Scope; filtered: boolean; takeFocus: boolean; onChanged: () => void; showAll?: () => void;
+}) {
   const [rows, setRows] = useState<RowOf[Tab][] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  /** Runs once the new rows are on the page; before that there is nothing to focus. */
+  const afterRows = useRef<(() => void) | null>(null);
+  useEffect(() => { afterRows.current?.(); afterRows.current = null; }, [rows]);
 
-  const load = useCallback(async (after?: string) => {
+  /** Pages from `after` until `atLeast` rows are read, so a refresh keeps the rows already loaded with Load more. */
+  const read = useCallback(async (before: RowOf[Tab][], after: string | null, atLeast: number, focus?: (all: RowOf[Tab][]) => void) => {
     setBusy(true);
     setError(null);
     try {
-      const page = await getJson<RzpPage<RowOf[Tab]>>(after ? `${url}&cursor=${encodeURIComponent(after)}` : url);
-      setRows((prev) => (after && prev ? [...prev, ...page.rows] : page.rows));
-      setCursor(page.nextCursor);
+      const all = [...before];
+      let next = after;
+      do {
+        const page = await getJson<RzpPage<RowOf[Tab]>>(next ? `${url}&cursor=${encodeURIComponent(next)}` : url);
+        all.push(...page.rows);
+        next = page.nextCursor;
+      } while (next && all.length < atLeast);
+      afterRows.current = focus ? () => focus(all) : null;
+      setRows(all);
+      setCursor(next);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }, [url]);
-  useEffect(() => { void load(); }, [load]);
+
+  const open = useCallback((focus: boolean) => read([], null, 0, focus ? () => focusRow(list.current, 0) : undefined), [read]);
+  // Only the first render decides about focus: the list is remounted whenever the filter changes.
+  const focusOnOpen = useRef(takeFocus);
+  useEffect(() => { void open(focusOnOpen.current); }, [open]);
+
+  const more = () => read(rows ?? [], cursor, 0, () => focusRow(list.current, rows?.length ?? 0));
+
+  /** Reload in place. The pressed button may be gone afterwards; then its row takes the focus, or the list. */
+  const refresh = (id: string) => read([], null, rows?.length ?? 0, (all) => {
+    if (document.activeElement === document.body) focusRow(list.current, all.findIndex((r) => r.id === id));
+  });
 
   async function recheck(id: string) {
     setChecking(id);
     try {
       const r = await getJson<{ state?: string; status?: string }>(`/api/platform/razorpay/${tab}/${encodeURIComponent(id)}/recheck`, { method: 'POST' });
       toast.message(recheckMessage(r.state ?? r.status ?? ''));
-      await load();
+      onChanged();
+      await refresh(id);
     } catch (e) {
       toast.error('Recheck did not finish', { description: (e as Error).message });
     } finally {
@@ -196,33 +246,36 @@ function Rows({ tab, url, scope, filtered }: { tab: Tab; url: string; scope: Sco
   async function retry(id: string) {
     if (!window.confirm('Send this refund to the customer again? We first check with Razorpay that it was not already paid back.')) return;
     setChecking(id);
+    let result = '';
     try {
-      const { status } = await getJson<{ status: string }>(`/api/platform/razorpay/refunds/${encodeURIComponent(id)}/retry`, { method: 'POST' });
-      if (status === 'FAILED') toast.error('Razorpay refused the refund again. The reason is in the list.');
-      else toast.success(status === 'COMPLETED' ? 'The refund was made.' : 'Refund sent. Waiting for Razorpay to confirm it.');
+      result = (await getJson<{ status: string }>(`/api/platform/razorpay/refunds/${encodeURIComponent(id)}/retry`, { method: 'POST' })).status;
+      if (result === 'FAILED') toast.error('Razorpay refused the refund again. The reason is in the list.');
+      else toast.success(result === 'COMPLETED' ? 'The refund was made.' : 'Refund sent. Waiting for Razorpay to confirm it.');
     } catch (e) {
       toast.error('We cannot confirm this refund was sent', { description: (e as Error).message });
-    } finally {
-      await load();
-      setChecking(null);
     }
+    onChanged();
+    // The new attempt has another status, so a status filter would hide it.
+    if (result !== 'FAILED' && showAll) return showAll();
+    await refresh(id);
+    setChecking(null);
   }
 
   if (!rows) {
-    return error ? <LoadError message={error} onRetry={() => load()} /> : (
+    return error ? <LoadError message={error} onRetry={() => open(true)} /> : (
       <div role="status" className="space-y-2"><span className="sr-only">Loading {tab}</span>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}</div>
     );
   }
   const { columns, rows: tableRows } = table(tab, rows, scope, (id, again) => (
-    <Button variant="outline" className="h-11" disabled={checking !== null} onClick={() => (again ? retry(id) : recheck(id))}>
-      {checking === id ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />} {again ? 'Send refund again' : 'Recheck'}
-    </Button>
+    <BusyButton variant="outline" busy={checking !== null} onClick={() => (again ? retry(id) : recheck(id))}>
+      {checking === id ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />} {again ? 'Send again' : 'Recheck'}
+    </BusyButton>
   ));
   return (
-    <div className="space-y-3" aria-busy={busy}>
+    <div ref={list} tabIndex={-1} role="group" aria-label={TABS.find((t) => t.id === tab)?.label} className="space-y-3" aria-busy={busy}>
       <ResponsiveTable columns={columns} rows={tableRows} emptyState={filtered ? 'Nothing matches this filter.' : EMPTY[tab]} />
-      {error && <LoadError message={`The list may be incomplete. ${error}`} onRetry={() => load(cursor ?? undefined)} />}
-      {cursor && !error && <Button variant="outline" className="h-11 w-full sm:w-auto" disabled={busy} onClick={() => load(cursor)}>{busy && <Loader2 className="animate-spin" />} Load more</Button>}
+      {error && <LoadError message={`The list may be incomplete. ${error}`} onRetry={more} />}
+      {cursor && !error && <BusyButton variant="outline" className="w-full sm:w-auto" busy={busy} onClick={more}>{busy && <Loader2 className="animate-spin" />} Load more</BusyButton>}
     </div>
   );
 }
@@ -245,6 +298,8 @@ function badge(tab: Tab, status: string) {
   const [label, tone] = STATUS[tab][status] ?? [status.replace(/_/g, ' '), 'muted' as Tone];
   return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
+/** Dates and order codes read as one word, so they never break over two lines. */
+const line = (v: string) => <span className="whitespace-nowrap">{v}</span>;
 const mono = (v: string | null) => (v ? <span className="break-all font-mono text-xs">{v}</span> : undefined);
 
 /** One table definition per tab. A missing value shows as a dash, never as zero. */
@@ -253,8 +308,8 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
   const order = (code: string | null, name: string) => (
     <span className="block">
       {code === null ? 'No order linked'
-        : platform ? <Link className="inline-flex min-h-11 items-center font-mono underline underline-offset-4 md:min-h-0" href={`/platform/orders?q=${encodeURIComponent(code)}&period=all`}>{code}</Link>
-        : <span className="font-mono">{code}</span>}
+        : platform ? <Link className="inline-flex min-h-11 items-center whitespace-nowrap font-mono underline underline-offset-4 md:min-h-0" href={`/platform/orders?q=${encodeURIComponent(code)}&period=all`}>{code}</Link>
+        : <span className="whitespace-nowrap font-mono">{code}</span>}
       {platform && <span className="block text-xs font-normal text-muted-foreground">{name}</span>}
     </span>
   );
@@ -265,7 +320,7 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
   const action: RTColumn[] = platform ? [{ key: 'action', header: 'Action', className: '!overflow-visible' }] : [];
 
   if (tab === 'payments') return {
-    columns: [first, status, amount, { key: 'fee', header: 'Razorpay fee', className: MONEY }, { key: 'ref', header: 'Payment ID', className: WRAP }, { key: 'utr', header: 'Bank reference', className: WRAP }, when, ...action],
+    columns: [first, status, amount, { key: 'fee', header: 'Razorpay fee', className: MONEY }, { key: 'ref', header: 'Payment ID', className: WRAP }, { key: 'utr', header: 'Bank ref.', className: WRAP }, when, ...action],
     rows: (data as RzpPaymentRow[]).map((p) => {
       const returned = p.refundedPaise >= p.amountPaise;
       return {
@@ -284,14 +339,14 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
           fee: p.feePaise === null ? undefined : inr(p.feePaise),
           ref: mono(p.gatewayPaymentId),
           utr: mono(p.settlementUtr),
-          when: whenIst(p.createdAt),
+          when: line(whenIst(p.createdAt)),
           action: ['PENDING', 'AUTHORIZED', 'FAILED'].includes(p.status) ? recheck(p.id) : undefined,
         },
       };
     }),
   };
   if (tab === 'refunds') return {
-    columns: [first, status, amount, { key: 'ref', header: 'Refund ID', className: WRAP }, { key: 'arn', header: 'Bank reference (ARN)', className: WRAP }, when, ...action],
+    columns: [first, status, amount, { key: 'ref', header: 'Refund ID', className: WRAP }, { key: 'arn', header: 'Bank ref.', className: WRAP }, when, ...action],
     rows: (data as RzpRefundRow[]).map((r) => ({
       id: r.id,
       cells: {
@@ -300,7 +355,7 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
         amount: inr(r.amountPaise),
         ref: mono(r.gatewayRefundId),
         arn: mono(r.arn),
-        when: whenIst(r.createdAt),
+        when: line(whenIst(r.createdAt)),
         action: r.status === 'COMPLETED' ? undefined : recheck(r.id, r.canRetry),
       },
     })),
@@ -316,7 +371,7 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
         cells: {
           order: order(d.orderCode, d.restaurantName),
           status: <span className="block space-y-1">{badge(tab, d.status.toLowerCase())}<span className="block text-xs text-muted-foreground">{d.phase.replace(/_/g, ' ')}</span></span>,
-          by: open ? <span className={due.urgent ? 'font-semibold text-destructive' : ''}>{due.text}</span> : undefined,
+          by: open ? <span className={due.urgent ? 'font-semibold text-destructive' : ''}>{line(due.date)}{due.left && <span className="block">{due.left}</span>}</span> : undefined,
           amount: inr(d.amountPaise),
           why: d.reasonCode?.replace(/_/g, ' '),
           ref: mono(d.id),
@@ -325,11 +380,11 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
     }),
   };
   return {
-    columns: [{ key: 'when', header: 'Date', primary: true }, ...(platform ? [{ key: 'who', header: 'Restaurant', className: WRAP }] : []), status, amount, { key: 'fee', header: 'Fees', className: MONEY }, { key: 'tax', header: 'Tax', className: MONEY }, { key: 'utr', header: 'Bank reference (UTR)', className: WRAP }],
+    columns: [{ key: 'when', header: 'Date', primary: true }, ...(platform ? [{ key: 'who', header: 'Restaurant', className: WRAP }] : []), status, amount, { key: 'fee', header: 'Fees', className: MONEY }, { key: 'tax', header: 'Tax', className: MONEY }, { key: 'utr', header: 'Bank ref.', className: WRAP }],
     rows: (data as RzpSettlementRow[]).map((s) => ({
       id: s.id,
       cells: {
-        when: whenIst(s.createdAt), who: s.restaurantName, status: badge(tab, s.status.toLowerCase()), amount: inr(s.amountPaise),
+        when: line(whenIst(s.createdAt)), who: s.restaurantName, status: badge(tab, s.status.toLowerCase()), amount: inr(s.amountPaise),
         fee: inr(s.feesPaise), tax: inr(s.taxPaise), utr: mono(s.utr),
       },
     })),

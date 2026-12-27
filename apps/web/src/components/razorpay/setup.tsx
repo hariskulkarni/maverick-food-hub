@@ -11,8 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { RzpSetupStatus } from '@/lib/razorpay-types';
 import { cn } from '@/lib/utils';
-import { LoadError, StatusBadge } from './parts';
-import { BLOCKER_STEP, firstOpenStep, getJson, hasOwnKeys, ownWebhookUrl, stepStates, whenIst, type StepId, type StepState } from './shared';
+import { BusyButton, LoadError, StatusBadge } from './parts';
+import { BLOCKER_STEP, firstOpenStep, getJson, hasOwnKeys, ownWebhookUrl, readiness, stepStates, whenIst, type StepId, type StepState } from './shared';
 
 /** Guided Razorpay connection, shared by the restaurant admin and the super admin (`scope="platform"`). */
 export function RazorpaySetup({ restaurantId, scope }: { restaurantId: string; scope: 'admin' | 'platform' }) {
@@ -82,6 +82,7 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const disconnectButton = useRef<HTMLButtonElement>(null);
   const headers = useRef<Partial<Record<StepId, HTMLButtonElement | null>>>({});
 
   function goTo(id: StepId) {
@@ -94,6 +95,7 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
   }
 
   const typedKeys = `${keyId.trim()} ${keySecret.trim()}`;
+  const passed = tested !== '' && tested === typedKeys;
   const typedMode = keyId.trim().startsWith('rzp_test_') ? 'test' : 'live';
 
   /** Step 2 tests only. Step 4 saves, because Razorpay and Flavrly need the same webhook secret first. */
@@ -115,6 +117,7 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
         if (!r.ok) throw new Error(`Razorpay did not accept these keys. ${r.error ?? ''}`);
         setWebhookSecret(secret);
         setTested(typedKeys);
+        toast.success('Razorpay accepted your keys. They are saved in step 4.');
         goTo('webhook');
         return;
       }
@@ -147,9 +150,9 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
     </>
   );
   const submitButton = (action: 'test' | 'save', label: string) => (
-    <Button className="h-11 w-full sm:w-auto" disabled={saving} onClick={() => submit(action)}>
+    <BusyButton className="w-full sm:w-auto" busy={saving} onClick={() => submit(action)}>
       {saving ? <><Loader2 className="animate-spin" /> Testing with Razorpay...</> : label}
-    </Button>
+    </BusyButton>
   );
 
   const panels: Record<StepId, React.ReactNode> = {
@@ -171,13 +174,14 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
       <>
         {own && <p className="text-sm">Connected with key <span className="font-mono">{status.keyIdMasked}</span>. Fill this in only to change keys. The change is saved in step 4.</p>}
         {keyFields('rzp')}
-        <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden /> We test your keys with Razorpay now and save them in step 4, encrypted. After that we never show the secret again. Keep this page open until then.</p>
+        <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden /> We test your keys with Razorpay now and save them in step 4, encrypted. Keep this page open until then, or you will need to paste them again. Once saved, we never show the secret again.</p>
         {errorBox}
         {submitButton('test', 'Test these keys')}
       </>
     ),
     webhook: (
       <>
+        {passed && <p className="flex items-start gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden /> Razorpay accepted your keys. They are not saved yet, so keep this page open until step 4 is done.</p>}
         <p className="text-sm">A webhook is how Razorpay tells us that a payment or refund went through. In Razorpay open <b>Account &amp; Settings</b>, <b>Webhooks</b>, <b>Add New Webhook</b> and fill in these three things.</p>
         {(keyId || (own && status.mode)) && <p className="text-sm">Switch the Razorpay Dashboard to <b>{(keyId ? typedMode : status.mode) === 'test' ? 'Test' : 'Live'} Mode</b> first, to match your keys. Each mode has its own webhooks.</p>}
         {webhookUrl
@@ -234,14 +238,10 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
     ready: (
       <>
         <ul className="space-y-2 text-sm">
-          <ReadyRow ok={own || status.inherited} text={own ? 'Keys work' : status.inherited ? `Uses the keys of ${status.owner?.name}` : 'No keys saved'} />
-          <ReadyRow ok={status.webhookSecretSet} text={status.webhookSecretSet ? 'Webhook secret saved' : 'Webhook secret missing'} />
-          <ReadyRow ok={!!status.lastWebhookAt} text={status.lastWebhookAt ? `Last message from Razorpay: ${whenIst(status.lastWebhookAt)}` : 'No message from Razorpay yet. One arrives after your first payment.'} />
-          <ReadyRow ok={status.mode === 'live'} text={status.mode === 'live' ? 'Live keys: real payments' : status.mode === 'test' ? 'Test keys: no real money' : 'No mode yet'} />
-          <ReadyRow ok={status.acceptingPayments} text={status.acceptingPayments ? 'Customers can pay through Razorpay' : 'Customers cannot pay through Razorpay yet'} />
+          {readiness(status).map((r) => <ReadyRow key={r.text} {...r} />)}
         </ul>
         <p className="text-sm text-muted-foreground">Once everything is ready, place one small order yourself, pay it, refund it, and follow that payment to your bank statement.</p>
-        <Button variant="outline" className="h-11" disabled={busy} onClick={reload}><RefreshCw className={busy ? 'animate-spin' : ''} /> Check again</Button>
+        <BusyButton variant="outline" busy={busy} onClick={reload}><RefreshCw className={busy ? 'animate-spin' : ''} /> Check again</BusyButton>
       </>
     ),
   };
@@ -270,7 +270,7 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">{title}</span>
-                    <span className="block text-xs text-muted-foreground">{STATE_LABEL[states[id]]}</span>
+                    <span className="block text-xs text-muted-foreground">{id === 'test' && passed ? 'Passed, not saved yet' : STATE_LABEL[states[id]]}</span>
                   </span>
                   <ChevronDown aria-hidden className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
                 </button>
@@ -284,9 +284,10 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
       </ol>
 
       {(own || (status.connection === 'FAILED' && !status.inherited)) && (
-        <Button variant="outline" className="h-11" onClick={() => setConfirming(true)}>Disconnect Razorpay</Button>
+        <Button ref={disconnectButton} variant="outline" className="h-11" onClick={() => setConfirming(true)}>Disconnect Razorpay</Button>
       )}
-      <DisconnectDialog open={confirming} onOpenChange={setConfirming} openPayments={status.openPayments} qs={qs} onDone={reload} />
+      <DisconnectDialog open={confirming} onOpenChange={setConfirming} openPayments={status.openPayments} qs={qs} opener={disconnectButton}
+        onDone={async () => { await reload(); goTo('keys'); }} />
     </div>
   );
 }
@@ -312,7 +313,7 @@ function StatusCard({ status: s, busy, reload, goTo, gatewaysHref }: { status: R
       <CardContent className="space-y-4 bg-gradient-to-br from-primary/5 via-card to-card p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 className="display text-xl font-semibold" aria-live="polite">{headline}</h2>
-          <Button variant="outline" className="h-11" disabled={busy} onClick={reload}><RefreshCw className={busy ? 'animate-spin' : ''} /> Check again</Button>
+          <BusyButton variant="outline" busy={busy} onClick={reload}><RefreshCw className={busy ? 'animate-spin' : ''} /> Check again</BusyButton>
         </div>
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           {facts.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-medium">{v}</dd></div>)}
@@ -345,8 +346,8 @@ function StatusCard({ status: s, busy, reload, goTo, gatewaysHref }: { status: R
   );
 }
 
-function DisconnectDialog({ open, onOpenChange, openPayments, qs, onDone }: {
-  open: boolean; onOpenChange: (v: boolean) => void; openPayments: number; qs: string; onDone: () => Promise<void>;
+function DisconnectDialog({ open, onOpenChange, openPayments, qs, opener, onDone }: {
+  open: boolean; onOpenChange: (v: boolean) => void; openPayments: number; qs: string; opener: React.RefObject<HTMLButtonElement | null>; onDone: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -366,7 +367,7 @@ function DisconnectDialog({ open, onOpenChange, openPayments, qs, onDone }: {
   }
   return (
     <Dialog open={open} onOpenChange={(v) => { setError(null); onOpenChange(v); }}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus(); }}>
         <DialogHeader>
           <DialogTitle>Disconnect Razorpay?</DialogTitle>
           <DialogDescription>{disconnectWarning(openPayments)}</DialogDescription>
@@ -375,7 +376,7 @@ function DisconnectDialog({ open, onOpenChange, openPayments, qs, onDone }: {
         {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">{error}</p>}
         <DialogFooter className="gap-2">
           <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>Keep it connected</Button>
-          <Button variant="destructive" className="h-11" disabled={busy} onClick={disconnect}>{busy && <Loader2 className="animate-spin" />} Disconnect</Button>
+          <BusyButton variant="destructive" busy={busy} onClick={disconnect}>{busy && <Loader2 className="animate-spin" />} Disconnect</BusyButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -428,7 +429,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 }
 
 function ReadyRow({ ok, text }: { ok: boolean; text: string }) {
-  return <li className="flex items-start gap-2"><StatusBadge tone={ok ? 'success' : 'warning'}>{ok ? 'OK' : 'Not yet'}</StatusBadge> <span className="min-w-0 pt-0.5">{text}</span></li>;
+  return <li className="flex items-start gap-2"><span className="shrink-0 whitespace-nowrap"><StatusBadge tone={ok ? 'success' : 'warning'}>{ok ? 'OK' : 'Not yet'}</StatusBadge></span> <span className="min-w-0 pt-0.5">{text}</span></li>;
 }
 
 function newSecret(): string {
