@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { resolveGatewayKey } from '@/server/payments';
 import { Role } from '@prisma/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,11 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
     );
   }
 
+  // Razorpay deposits are off for launch, so only PhonePe (or the dev/demo mock) offers one online.
+  const gateway = await resolveGatewayKey(restaurant.id);
+  const mockAllowed = process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
+  const onlineDeposit = gateway === 'PHONEPE' || (gateway === null && mockAllowed);
+
   return (
     <div className="container max-w-2xl py-8 md:py-12">
       <div className="mb-6">
@@ -88,6 +94,7 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
         slug={slug}
         restaurantName={restaurant.name}
         isAuthedCustomer={isAuthedCustomer}
+        onlineDeposit={onlineDeposit}
         depositAmount={Number(restaurant.reservationDeposit)}
         discountPct={restaurant.reservationDiscountPct}
         defaultDurationMin={restaurant.reservationDurationMin}

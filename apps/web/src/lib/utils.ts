@@ -99,16 +99,28 @@ export function normalizeOtp(s: string | null | undefined): string {
 }
 
 export const STATUS_LABELS: Record<string, string> = {
+  PAYMENT_PENDING: 'Awaiting Payment',
+  PAYMENT_FAILED: 'Payment Failed',
   RECEIVED: 'Order Received',
   ACCEPTED: 'Accepted',
   PREPARING: 'Preparing',
   READY: 'Ready for Pickup',
+  RIDER_ASSIGNED: 'Rider Assigned',
+  RIDER_REACHED_RESTAURANT: 'Rider at Restaurant',
+  PICKED_UP: 'Picked Up',
   OUT_FOR_DELIVERY: 'Out for Delivery',
+  RIDER_REACHED_CUSTOMER: 'Rider at Your Door',
+  DELIVERY_OTP_FAILED: 'Delivery Code Failed',
+  CUSTOMER_UNREACHABLE: 'Customer Unreachable',
+  DELIVERY_FAILED: 'Delivery Failed',
   DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
+  CANCELLED_BY_CUSTOMER: 'Cancelled by Customer',
+  CANCELLED_BY_RESTAURANT: 'Cancelled by Restaurant',
+  CANCELLED_BY_ADMIN: 'Cancelled by Support',
+  REFUND_PENDING: 'Refund Pending',
   REFUND_INITIATED: 'Refund Initiated',
-  REFUNDED: 'Refunded',
-  PAYMENT_FAILED: 'Payment Failed'
+  REFUNDED: 'Refunded'
 };
 
 export const STATUS_PROGRESSION = ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;

@@ -17,6 +17,8 @@ import { checkTextlocalBalance, sendTextlocal } from '../notifications/textlocal
 import { checkTwoFactorBalance } from '../notifications/twofactor';
 import { verifyZohoSmtp } from '../notifications/smtp-zoho';
 import { verifyBrevoSmtp } from '../notifications/smtp-brevo';
+import { RAZORPAY_WEBHOOK_EVENTS } from '../payments/razorpay-creds';
+import { razorpayRequest } from '../payments/razorpay-api';
 import { testLlmKey, LLM_MODELS, type LlmProvider } from '@/server/reviews/llm';
 
 export type ProviderKey =
@@ -90,25 +92,23 @@ const Razorpay: ProviderDef = {
       key: 'webhookSecret',
       label: 'Webhook signing secret',
       type: 'password',
+      required: true,
       secret: true,
       hint:
-        'In Razorpay Dashboard → Settings → Webhooks, add this URL: ' +
-        `${WEBHOOK_BASE}/api/payments/razorpay/webhook  —  subscribe to the events ` +
-        'payment.captured, payment.failed, refund.created, refund.processed, refund.failed, ' +
-        'then paste the signing secret here so refund & payment notifications are verified.'
+        'Choose a long random secret. In Razorpay Dashboard → Account & Settings → Webhooks, add the URL ' +
+        `${WEBHOOK_BASE}/api/payments/rzp/webhook/<your restaurant id> (the exact URL is on the Razorpay payments screen) ` +
+        `with the same secret, and subscribe to: ${RAZORPAY_WEBHOOK_EVENTS.join(', ')}. ` +
+        'Online payments stay off until this is set.'
     }
   ],
   buildSummary: (c) => ({ keyId: c.keyId, keySecret: maskSecret(c.keySecret), webhookSecret: c.webhookSecret ? maskSecret(c.webhookSecret) : '(not set)' }),
   async test(c) {
     try {
-      const Razorpay = (await import('razorpay')).default as any;
-      const instance = new Razorpay({ key_id: c.keyId, key_secret: c.keySecret });
-      // List a single order — fastest read-only call that exercises auth.
-      const res = await instance.orders.all({ count: 1 });
-      return { ok: true, detail: `Authenticated. Account has ${res.count ?? 0} recent orders.` };
-    } catch (e: any) {
-      const msg = e?.error?.description || e?.message || String(e);
-      return { ok: false, error: msg };
+      // List a single order: the fastest read-only call that exercises auth.
+      await razorpayRequest({ keyId: c.keyId, keySecret: c.keySecret }, 'GET', '/orders?count=1');
+      return { ok: true, detail: c.keyId.startsWith('rzp_live_') ? 'Live keys accepted by Razorpay.' : 'Test keys accepted by Razorpay. They cannot take real payments.' };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
     }
   }
 };
@@ -617,12 +617,7 @@ export const PROVIDERS: Record<ProviderKey, ProviderDef> = {
 
 export const PROVIDER_LIST: ProviderDef[] = [
   PhonePe,
-  // H17: Razorpay is hidden from the admin integration wizard. Its customer
-  // browser handoff is not implemented (checkout-form.tsx just routes away
-  // without charging), so an admin enabling it created a rail no customer could
-  // complete. The PROVIDERS registry entry and razorpay.ts stay so any existing
-  // stored credential still resolves and can be removed. Re-add here once the
-  // browser handoff is built and QA'd against Razorpay test mode.
+  Razorpay,
   TwoFactor, Msg91, Fast2Sms, TextLocal, TwilioSMS,
   TwilioWhatsApp,
   MetaWhatsApp,

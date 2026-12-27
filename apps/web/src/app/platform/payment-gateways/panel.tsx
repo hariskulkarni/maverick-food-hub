@@ -6,6 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { IntegrationsSection } from '../../admin/settings/integrations-section';
+import { RazorpaySetup } from '@/components/razorpay/setup';
 import { CreditCard, CornerDownRight, Info } from 'lucide-react';
 
 interface Row {
@@ -98,7 +99,16 @@ export function PaymentGatewaysPanel() {
         </CardContent>
       </Card>
 
-      {selected && <IntegrationsSection key={selected} restaurantId={selected} />}
+      {selected && (
+        <>
+          <section id="razorpay-setup" aria-label="Razorpay setup" className="scroll-mt-20">
+            <RazorpaySetup key={selected} restaurantId={selected} scope="platform" />
+          </section>
+          <section id="gateways" aria-label="All integrations" className="scroll-mt-20">
+            <IntegrationsSection key={selected} restaurantId={selected} />
+          </section>
+        </>
+      )}
     </div>
   );
 }

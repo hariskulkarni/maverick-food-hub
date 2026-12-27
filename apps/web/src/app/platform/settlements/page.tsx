@@ -4,6 +4,7 @@ import { buildSettlementReport, type SettlementReport } from '@/server/settlemen
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
 import { SettlementControls } from './controls';
+import { WhoHoldsMoney } from './who-holds-money';
 import { Wallet, Receipt, MinusCircle, Banknote } from 'lucide-react';
 
 export const metadata = { title: 'Platform · Settlements' };
@@ -67,6 +68,8 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
             <Kpi icon={Banknote} label="Net payout (E)" value={money(report.summary.netPayout)} tone="primary" big />
           </div>
 
+          <WhoHoldsMoney report={report} />
+
           {/* Payout Breakup */}
           <Section title="Payout Breakup">
             <div className="overflow-x-auto">
@@ -76,7 +79,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
               </tr></thead>
               <tbody className="divide-y">
                 {report.payoutBreakup.map((b) => {
-                  const bold = ['A', 'B', 'C', 'D', 'E'].includes(b.sno);
+                  const bold = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].includes(b.sno);
                   return (
                     <tr key={b.sno + b.particular} className={bold ? 'bg-muted/30 font-semibold' : ''}>
                       <td className="px-3 py-2 text-muted-foreground">{b.sno}</td>
@@ -97,8 +100,8 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
             <div className="overflow-x-auto">
               <table className="w-full text-xs whitespace-nowrap">
                 <thead className="bg-muted/40 border-b"><tr>
-                  {['Order ID','Date','Status','Pay','Construct','Subtotal','Pack','Delivery','Promo','Bonus','GST','Net (A)','Comm.','Pay fee','GST/fee','TCS','TDS','Deduct (C)','Payout (E)']
-                    .map((h, i) => <Th key={h} align={i >= 5 ? 'right' : 'left'}>{h}</Th>)}
+                  {['Order ID','Date','Status','Pay','Collected by','Construct','Subtotal','Pack','Delivery','Promo','Bonus','GST','Net (A)','Comm.','Pay fee','GST/fee','TCS','TDS','Deduct (C)','Payout (E)']
+                    .map((h, i) => <Th key={h} align={i >= 6 ? 'right' : 'left'}>{h}</Th>)}
                 </tr></thead>
                 <tbody className="divide-y">
                   {report.lines.map((l) => (
@@ -107,12 +110,13 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
                       <td className="px-2 py-1.5">{l.date}</td>
                       <td className="px-2 py-1.5">{l.delivered ? l.status : <span className="text-destructive">{l.status}</span>}</td>
                       <td className="px-2 py-1.5">{l.paymentMethod}</td>
+                      <td className="px-2 py-1.5">{l.needsCheck ? <strong>Check first</strong> : !l.delivered ? '—' : l.settlementMode === 'DIRECT_TO_MERCHANT' ? 'Restaurant' : 'Flavrly'}</td>
                       <td className="px-2 py-1.5">{l.discountConstruct}</td>
                       {[l.subtotal,l.packaging,l.delivery,l.discountPromo,l.discountBonus,l.gstCollected,l.netOrderValue,l.commission,l.paymentFee,l.gstOnFee,l.tcs,l.tds,l.netDeductions,l.payout]
                         .map((v, i) => <td key={i} className="px-2 py-1.5 text-right tabular-nums">{money(v)}</td>)}
                     </tr>
                   ))}
-                  {report.lines.length === 0 && <tr><td colSpan={19} className="p-8 text-center text-muted-foreground">No orders in this period.</td></tr>}
+                  {report.lines.length === 0 && <tr><td colSpan={20} className="p-8 text-center text-muted-foreground">No orders in this period.</td></tr>}
                 </tbody>
               </table>
             </div>

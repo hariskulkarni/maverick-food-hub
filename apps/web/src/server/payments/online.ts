@@ -14,11 +14,13 @@
 
 import { prisma } from '../db';
 import { log } from '../log';
-import { paymentProvider, youpiEnabledForRestaurant, type ProviderOrder } from './index';
+import { paymentProvider, youpiEnabledForRestaurant, type PaymentProvider, type ProviderOrder } from './index';
 import { brand } from '@/lib/brand';
-import { PaymentMethod, PaymentStatus } from '@prisma/client';
+import { OrderStatus, PaymentMethod, PaymentStatus } from '@prisma/client';
+import { PAYABLE_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
+import { RAZORPAY_MIN_PAISE } from './razorpay';
 import { createPgAttempt, precheckPgAttempt, PgAttemptError } from '../pg/attempts';
-import { decimalToPaise } from '../pg/money';
+import { decimalToPaise, paiseToInrString } from '../pg/money';
 
 /** Payment methods that open a gateway checkout rather than settling in-app. */
 export const ONLINE_METHODS: PaymentMethod[] = [PaymentMethod.RAZORPAY, PaymentMethod.PHONEPE];
@@ -51,7 +53,14 @@ export interface OnlinePaymentSession {
   checkoutScriptUrl?: string;
   env?: string;
   expireAt?: number;
+  /** Razorpay: customer details already known, so the checkout does not ask again. */
+  prefill?: { name?: string; email?: string; contact?: string };
+  /** Razorpay: where its redirect mode posts back to. */
+  callbackUrl?: string;
 }
+
+/** What the customer reads when a gateway refuses. The gateway's own words go to the Payment row and the log only. */
+const START_FAILED = 'We could not open the payment window. No money was taken. Please try again in a moment.';
 
 function toSession(paymentId: string, p: ProviderOrder): OnlinePaymentSession {
   return {
@@ -114,6 +123,15 @@ export async function startOnlinePayment(
     return startYoupiSession(order, opts);
   }
 
+  let provider: PaymentProvider;
+  try {
+    provider = await paymentProvider(order.branch.restaurantId);
+  } catch (e) {
+    log.error({ err: (e as Error).message, orderId: order.id }, 'no payment gateway for order');
+    throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);
+  }
+  if (provider.name === 'razorpay') return startRazorpaySession(order, provider, amount);
+
   // C7: mark any prior non-terminal online attempt as superseded before minting
   // a new PayPage. This is informational — a late capture on an abandoned
   // attempt is still caught by the reconciler's order-level over-collection
@@ -127,7 +145,6 @@ export async function startOnlinePayment(
     });
   }
 
-  const provider = await paymentProvider(order.branch.restaurantId);
   const method = opts.method ?? (order.paymentMethod as PaymentMethod);
 
   // Attempt number = existing online payment rows + 1. Used to mint a unique
@@ -150,6 +167,7 @@ export async function startOnlinePayment(
       currency: order.currency || 'INR',
       providerName: provider.name,
       providerRef: merchantOrderId,
+      credentialOwnerId: provider.credentialOwnerId ?? null,
       providerData: { _merchantOrderId: merchantOrderId, _attempt: attempt } as any,
     },
   });
@@ -172,10 +190,7 @@ export async function startOnlinePayment(
     await prisma.payment
       .update({ where: { id: payment.id }, data: { status: PaymentStatus.FAILED, errorMessage: (e as Error).message } })
       .catch(() => {});
-    throw new OnlinePaymentError(
-      `Could not start the payment: ${(e as Error).message}`,
-      502,
-    );
+    throw new OnlinePaymentError(START_FAILED, 502);
   }
 
   await prisma.payment.update({
@@ -195,6 +210,123 @@ export async function startOnlinePayment(
   });
 
   return toSession(payment.id, providerOrder);
+}
+
+const OPENING_MS = 20_000; // longer than one gateway call may take
+
+/**
+ * Razorpay session. Every "Pay now" on an order shares one open Razorpay order while the amount and the
+ * account stay the same, so two tabs cannot pay twice: Razorpay accepts one payment per order.
+ */
+async function startRazorpaySession(
+  order: {
+    id: string;
+    code: string;
+    paymentMethod: PaymentMethod | string;
+    customer: { name: string | null; phone: string | null; email: string | null };
+    branch: { id: string; restaurantId: string };
+    payments: { id: string; status: PaymentStatus; providerName: string | null }[];
+  },
+  provider: PaymentProvider,
+  amount: number,
+): Promise<OnlinePaymentSession> {
+  const amountPaise = decimalToPaise(amount.toFixed(2));
+  if (amountPaise < RAZORPAY_MIN_PAISE) throw new OnlinePaymentError('Online payment needs an order of at least ₹1.');
+
+  // An earlier attempt may have gone through without us hearing about it. Ask before taking money again.
+  for (const p of order.payments) {
+    if (p.providerName !== 'razorpay') continue;
+    const { state } = await reconcileRazorpayPayment(p.id, 'retry');
+    if (state === 'CAPTURED') throw new OnlinePaymentError('This order is already paid.', 409);
+    if (state === 'UNKNOWN' && p.status === PaymentStatus.AUTHORIZED) {
+      throw new OnlinePaymentError('Your earlier payment is still being confirmed. Please wait a few minutes.', 409);
+    }
+  }
+
+  const session = (paymentId: string, providerOrderId: string): OnlinePaymentSession => ({
+    paymentId,
+    providerName: 'razorpay',
+    providerOrderId,
+    amount: amountPaise / 100,
+    currency: 'INR',
+    publicKey: provider.gatewayKeyId,
+    prefill: {
+      name: order.customer.name ?? undefined,
+      email: order.customer.email ?? undefined,
+      contact: order.customer.phone ?? undefined,
+    },
+    callbackUrl: `${brand.url}/api/payments/rzp/callback?orderId=${encodeURIComponent(order.id)}`,
+  });
+
+  /** The open attempt to share, or a new row that this caller must open at the gateway. */
+  const claim = () =>
+    prisma.$transaction(
+      async (tx) => {
+        const [locked] = await tx.$queryRaw<{ status: OrderStatus }[]>`SELECT "status" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+        const rows = await tx.payment.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'desc' } });
+        if (rows.some((p) => p.status === PaymentStatus.CAPTURED)) throw new OnlinePaymentError('This order is already paid.', 409);
+        if (!PAYABLE_STATUSES.includes(locked.status)) throw new OnlinePaymentError('This order can no longer be paid.', 409);
+        if (rows.some((p) => p.providerName === 'razorpay' && p.status === PaymentStatus.AUTHORIZED)) {
+          throw new OnlinePaymentError('Your earlier payment is still being confirmed. Please wait a few minutes.', 409);
+        }
+        const open = rows.find(
+          (p) =>
+            p.providerName === 'razorpay' &&
+            p.status === PaymentStatus.PENDING &&
+            !p.gatewayLinkId &&
+            p.credentialOwnerId === provider.credentialOwnerId &&
+            p.gatewayKeyId === provider.gatewayKeyId &&
+            decimalToPaise(p.amount) === amountPaise,
+        );
+        if (open?.providerRef?.startsWith('order_')) return { row: open, mine: false };
+        if (open && Date.now() - open.createdAt.getTime() < OPENING_MS) return { row: open, mine: false };
+        const row = await tx.payment.create({
+          data: {
+            orderId: order.id,
+            method: isOnlineMethod(order.paymentMethod) ? (order.paymentMethod as PaymentMethod) : PaymentMethod.RAZORPAY,
+            status: PaymentStatus.PENDING,
+            amount: paiseToInrString(amountPaise),
+            currency: 'INR',
+            providerName: 'razorpay',
+            credentialOwnerId: provider.credentialOwnerId,
+            gatewayKeyId: provider.gatewayKeyId,
+          },
+        });
+        return { row, mine: true };
+      },
+      { isolationLevel: 'ReadCommitted' }, // reads after the lock must see what the previous holder committed
+    );
+
+  // Another tab may be opening the same attempt right now: wait for its Razorpay order instead of making a second.
+  const giveUp = Date.now() + OPENING_MS;
+  let claimed = await claim();
+  while (!claimed.mine && !claimed.row.providerRef?.startsWith('order_')) {
+    if (Date.now() > giveUp) throw new OnlinePaymentError(START_FAILED, 503);
+    await new Promise((r) => setTimeout(r, 300));
+    claimed = await claim();
+  }
+  const { row, mine } = claimed;
+  if (!mine) return session(row.id, row.providerRef!);
+
+  try {
+    const { providerOrderId } = await provider.createOrder({
+      orderId: order.id,
+      orderCode: order.code,
+      amount: amountPaise / 100,
+      currency: 'INR',
+      customer: {},
+      merchantOrderId: row.id,
+    });
+    await prisma.payment.update({ where: { id: row.id }, data: { providerRef: providerOrderId } });
+    return session(row.id, providerOrderId);
+  } catch (e) {
+    // Even if Razorpay did open the order, no browser ever received its id, so nobody can pay it.
+    log.error({ err: (e as Error).message, orderId: order.id, paymentId: row.id }, 'razorpay: could not open an order');
+    await prisma.payment
+      .updateMany({ where: { id: row.id, status: PaymentStatus.PENDING }, data: { status: PaymentStatus.FAILED, errorMessage: (e as Error).message } })
+      .catch(() => {});
+    throw new OnlinePaymentError(START_FAILED, 502);
+  }
 }
 
 /**

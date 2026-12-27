@@ -1,14 +1,11 @@
-/**
- * H17 — Razorpay must not appear in the admin integration wizard (its customer
- * browser handoff is unimplemented). It stays in the PROVIDERS registry so a
- * stored credential still resolves.
- */
+/** H17 hid Razorpay while its checkout was unfinished. It is offered again, after PhonePe. */
 import { describe, it, expect } from 'vitest';
 import { PROVIDER_LIST, PROVIDERS } from '@/server/integrations/providers';
 
-describe('H17: Razorpay hidden from the wizard', () => {
-  it('PROVIDER_LIST does not include Razorpay', () => {
-    expect(PROVIDER_LIST.some((p) => p.key === 'RAZORPAY')).toBe(false);
+describe('payment gateways in the wizard', () => {
+  it('offers Razorpay, and asks for the webhook secret it cannot work without', () => {
+    expect(PROVIDER_LIST.some((p) => p.key === 'RAZORPAY')).toBe(true);
+    expect(PROVIDERS.RAZORPAY.fields.find((f) => f.key === 'webhookSecret')?.required).toBe(true);
   });
   it('PhonePe remains available in the wizard', () => {
     expect(PROVIDER_LIST.some((p) => p.key === 'PHONEPE')).toBe(true);

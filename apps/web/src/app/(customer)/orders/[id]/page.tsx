@@ -4,6 +4,7 @@ import { prisma } from '@/server/db';
 import { findFeedbackByOrder, FEEDBACK_WINDOW_MS } from '@/server/feedback';
 import { resolveGoogleReviewUrl } from '@/server/reviews/acquisition';
 import { OrderTrackerClient } from './tracker-client';
+import { refundBankRef } from '@/lib/checkout-helpers';
 import { CUSTOMER_ORDER_INCLUDE } from '@/server/customer-order-view';
 
 export const metadata = { title: 'Order' };
@@ -28,17 +29,31 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   // post-delivery "Review us on Google" block — shown the same at every rating.
   // Resolved up front so the block appears when the live tracker flips to DELIVERED.
   // The customer view's branch select is explicit (no restaurantId), so look it up server-side.
-  const [google, reviewRequest] = await Promise.all([
+  const [google, reviewRequest, refunds] = await Promise.all([
     (async (): Promise<{ url: string | null }> => {
       const b = await prisma.branch.findUnique({ where: { id: o.branch.id }, select: { restaurantId: true } });
       return b ? resolveGoogleReviewUrl(b.restaurantId) : { url: null };
     })().catch(() => ({ url: null })),
-    prisma.reviewRequest.findUnique({ where: { orderId: id }, select: { token: true } }).catch(() => null)
+    prisma.reviewRequest.findUnique({ where: { orderId: id }, select: { token: true } }).catch(() => null),
+    prisma.refund.findMany({
+      where: { orderId: id },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, amount: true, destination: true, status: true, createdAt: true, providerData: true }
+    })
   ]);
 
   return (
     <OrderTrackerClient
       order={JSON.parse(JSON.stringify(o))}
+      // providerData stays on the server; only the bank reference goes to the browser.
+      refunds={refunds.map((r) => ({
+        id: r.id,
+        amount: Number(r.amount),
+        destination: r.destination,
+        status: r.status,
+        createdAt: r.createdAt.toISOString(),
+        bankRef: refundBankRef(r.providerData)
+      }))}
       existingFeedback={feedback ? JSON.parse(JSON.stringify(feedback)) : null}
       deliveredAt={delivered ? delivered.toISOString() : null}
       feedbackWindowEndsAt={windowEndsAt ? windowEndsAt.toISOString() : null}

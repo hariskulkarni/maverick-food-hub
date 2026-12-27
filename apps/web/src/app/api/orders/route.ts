@@ -4,6 +4,9 @@ import { auth } from '@/server/auth';
 import { placeOrder, PgUnavailableError, CheckoutRejectedError } from '@/server/orders';
 import { BenefitUnavailableError } from '@/server/order-benefits';
 import { PaymentMethod, FulfillmentType } from '@prisma/client';
+import { prisma } from '@/server/db';
+import { paymentProvider } from '@/server/payments';
+import { isOnlineMethod } from '@/server/payments/online';
 import { log } from '@/server/log';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { phoneGateResponse } from '@/server/customer-phone';
@@ -48,6 +51,17 @@ export async function POST(req: NextRequest) {
   if (parsed instanceof Response) return parsed;
   const body = parsed;
 
+  // Refuse before the order exists and holds the customer's coupon, wallet and points. (Flavrly PG has its own check.)
+  if (isOnlineMethod(body.paymentMethod) && body.paymentRail !== 'youpi') {
+    try {
+      const branch = await prisma.branch.findUnique({ where: { id: body.branchId }, select: { restaurantId: true } });
+      if (branch) await paymentProvider(branch.restaurantId);
+    } catch (e) {
+      log.error({ err: (e as Error).message, branchId: body.branchId }, 'order refused: no gateway can take the payment');
+      return Response.json({ error: 'Online payment is not available for this restaurant right now. Please choose another way to pay.' }, { status: 409 });
+    }
+  }
+
   try {
     const result = await placeOrder({
       branchId: body.branchId,
@@ -89,6 +103,6 @@ export async function POST(req: NextRequest) {
     if (err instanceof CheckoutRejectedError || err instanceof BenefitUnavailableError) {
       return Response.json({ error: message }, { status: 400 });
     }
-    return Response.json({ error: 'Failed to place order', detail: message }, { status: 500 });
+    return Response.json({ error: 'Failed to place order' }, { status: 500 });
   }
 }

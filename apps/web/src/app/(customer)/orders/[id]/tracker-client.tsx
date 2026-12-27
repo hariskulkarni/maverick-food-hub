@@ -12,8 +12,10 @@ import DeliveryMap from './delivery-map';
 import { ReorderButton } from './reorder-button';
 import { FeedbackDialog, type FeedbackLite } from '../feedback-dialog';
 import { useRouter } from 'next/navigation';
-import { canPayNow, apiErrorMessage } from '@/lib/checkout-helpers';
-import { launchPayment } from '@/lib/launch-payment';
+import Link from 'next/link';
+import { canPayNow } from '@/lib/checkout-helpers';
+import { usePayNow } from '../use-pay-now';
+import { PaymentCard, type RefundView } from './payment-card';
 import { GoogleReviewBlock } from '@/components/reviews/google-review-button';
 
 // Equirectangular distance approximation in km between two lat/lng points.
@@ -31,6 +33,7 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
 
 export function OrderTrackerClient({
   order: initial,
+  refunds = [],
   existingFeedback: initialFeedback = null,
   deliveredAt = null,
   feedbackWindowEndsAt = null,
@@ -38,13 +41,17 @@ export function OrderTrackerClient({
   reviewToken = null
 }: {
   order: any;
+  refunds?: RefundView[];
   existingFeedback?: FeedbackLite | null;
   deliveredAt?: string | null;
   feedbackWindowEndsAt?: string | null;
   googleReviewUrl?: string | null;
   reviewToken?: string | null;
 }) {
+  const router = useRouter();
   const [order, setOrder] = useState(initial);
+  // router.refresh() sends a new server render; keep live-only fields such as riderLocation.
+  useEffect(() => setOrder((o: any) => ({ ...o, ...initial })), [initial]);
   const [feedback, setFeedback] = useState<FeedbackLite | null>(initialFeedback);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const feedbackWindowClosed = feedbackWindowEndsAt
@@ -64,6 +71,8 @@ export function OrderTrackerClient({
     onMessage: (evt: any) => {
       if (evt.kind === 'status') {
         setOrder((o: any) => ({ ...o, status: evt.status, statusEvents: [...(o.statusEvents ?? []), { status: evt.status, createdAt: evt.at }] }));
+        // Payment and refund details are not in the event, so load them.
+        if (/^(PAYMENT|RECEIVED|CANCELLED|REFUND)/.test(evt.status)) router.refresh();
         // Push-style toast on RIDER_REACHED_CUSTOMER — fires once per order.
         if (evt.status === 'RIDER_REACHED_CUSTOMER' && !reachedFiredRef.current.has(order.id)) {
           reachedFiredRef.current.add(order.id);
@@ -123,7 +132,7 @@ export function OrderTrackerClient({
   }, [riderPos, dropPoint, order.status]);
 
   const idx = STATUS_PROGRESSION.indexOf(order.status as any);
-  const isTerminal = ['CANCELLED', 'REFUNDED'].includes(order.status);
+  const isTerminal = /^(CANCELLED|REFUND)/.test(order.status);
   const isDelivered = order.status === 'DELIVERED';
 
   // ETA — naive client estimate based on remaining stages
@@ -319,6 +328,8 @@ export function OrderTrackerClient({
         </Card>
 
         <div className="space-y-4">
+          <PaymentCard order={order} refunds={refunds} />
+
           {order.address && (
             <Card className="card-lift">
               <CardContent className="p-5">
@@ -864,47 +875,28 @@ function Confetti() {
  */
 function PayNowCard({ order }: { order: any }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, payNow } = usePayNow(order.id, order.branch?.name ?? brand.name);
   const failed = order.status === 'PAYMENT_FAILED';
-  async function payNow() {
-    if (busy) return;
-    setBusy(true);
-    let navigating = false;
-    try {
-      const r = await fetch(`/api/orders/${order.id}/pay`, { method: 'POST' });
-      if (!r.ok) {
-        toast.error(apiErrorMessage(await r.text().catch(() => ''), 'Could not start the payment. Please try again.'));
-        return;
-      }
-      const j = await r.json();
-      const next = await launchPayment(order.id, j.payment, { merchantName: order.branch?.name ?? brand.name });
-      if (next.kind === 'redirected') {
-        navigating = true;
-        return;
-      }
-      if (next.notice) toast[next.notice.tone === 'success' ? 'success' : next.notice.tone === 'error' ? 'error' : 'message'](next.notice.text);
-      if (next.href === `/orders/${order.id}`) router.refresh();
-      else router.push(next.href);
-    } catch {
-      toast.error('Could not start the payment. Please try again.');
-    } finally {
-      if (!navigating) setBusy(false);
-    }
+  async function pay() {
+    const href = await payNow();
+    if (!href) return;
+    if (href === `/orders/${order.id}`) router.refresh();
+    else router.push(href);
   }
   return (
     <Card className={`mb-6 ${failed ? 'border-destructive/30 bg-destructive/5' : 'border-warning/30 bg-warning/5'}`}>
       <CardContent className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <div className="font-semibold">{failed ? 'Payment not completed' : 'Waiting for your payment'}</div>
+          <h2 className="font-semibold">{failed ? 'Payment not completed' : 'Waiting for your payment'}</h2>
           <p className="text-sm text-muted-foreground break-words">
-            {failed
-              ? 'Your payment did not go through, so the restaurant has not received this order yet. You can try again.'
-              : 'The restaurant receives this order as soon as your payment of '}
-            {!failed && <span className="font-medium text-foreground">{money(Number(order.total))}</span>}
-            {!failed && ' is confirmed. If you already paid, this updates automatically.'}
+            {failed ? 'We haven’t received a payment for this order, so the restaurant hasn’t started on it.' : 'The restaurant gets this order as soon as your payment is confirmed.'}{' '}
+            Already paid? Please don’t pay again.{' '}
+            <Link href={`/checkout/payment-status?orderId=${encodeURIComponent(order.id)}`} className="inline-flex min-h-[44px] items-center font-medium text-primary underline sm:min-h-0">
+              Check your payment
+            </Link>
           </p>
         </div>
-        <Button className="w-full sm:w-auto h-11 sm:h-9" onClick={payNow} disabled={busy}>
+        <Button size="lg" className="w-full shrink-0 sm:w-auto" onClick={pay} disabled={busy}>
           {busy ? 'Opening payment…' : `Pay now · ${money(Number(order.total))}`}
         </Button>
       </CardContent>

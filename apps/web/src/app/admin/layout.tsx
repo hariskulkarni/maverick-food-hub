@@ -6,7 +6,7 @@ import {
   LayoutDashboard, ScrollText, CalendarClock, Armchair, Radio, Building2,
   Bike, ShieldAlert, MessagesSquare, BarChart3, History, MessageSquare,
   Settings, Paintbrush, Star, MapPinned, LifeBuoy, Rocket, GraduationCap,
-  Landmark, Plug,
+  Landmark, Plug, CreditCard,
 } from 'lucide-react';
 import { LogoutButton } from '../(customer)/profile/logout-button';
 import { RestaurantSwitcher } from './restaurant-switcher';
@@ -37,6 +37,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/admin/safety',         icon: <ShieldAlert className={ICON} />,     label: 'Rider Safety' },
       { href: '/admin/messages',       icon: <MessagesSquare className={ICON} />,  label: 'Messages' },
       { href: '/admin/reports',        icon: <BarChart3 className={ICON} />,       label: 'Reports' },
+      { href: '/admin/payments',       icon: <CreditCard className={ICON} />,      label: 'Payments' },
       { href: '/admin/flavrly-pg',     icon: <Landmark className={ICON} />,        label: 'Flavrly PG' },
       { href: '/admin/integrations',   icon: <Plug className={ICON} />,            label: 'POS integration' },
       { href: '/admin/activity',       icon: <History className={ICON} />,         label: 'Activity' },

@@ -3,7 +3,7 @@
  * Body: { status: 'PAID' | 'FAILED'; reference?: string; note?: string }
  *
  * Settles a rider withdrawal request. Only REQUESTED / PROCESSING payouts can
- * be moved to a terminal state; stamps `processedAt`. Audited.
+ * be moved to a terminal state; PAID needs the bank's UTR in `reference`. Stamps `processedAt`. Audited.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -15,6 +15,9 @@ import { clientIp } from '@/server/http/client-ip';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+/** Bank transfer reference: 12 digits for UPI/IMPS, 16 characters for NEFT, 22 for RTGS. */
+const UTR = /^[A-Za-z0-9]{12,22}$/;
 
 const Body = z.object({
   status: z.enum(['PAID', 'FAILED']),
@@ -29,7 +32,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'status must be PAID or FAILED' }, { status: 400 });
-  const data = parsed.data;
+  const data = { ...parsed.data, reference: parsed.data.reference?.trim() || null };
+  if (data.status === 'PAID' && !UTR.test(data.reference ?? '')) {
+    return Response.json({ error: 'Enter the bank UTR (12 to 22 letters and digits) to mark this payout as paid.' }, { status: 400 });
+  }
 
   const before = await prisma.riderPayout.findUnique({ where: { id } });
   if (!before) return new Response('Not found', { status: 404 });

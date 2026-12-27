@@ -1,6 +1,20 @@
 /** Shapes shared by the Razorpay API routes and their screens. Money is integer paise; dates are ISO strings. */
 export type RzpMode = 'test' | 'live';
 
+export type RzpBlockerCode =
+  | 'NOT_CONNECTED'
+  | 'KEYS_FAILED'
+  | 'TEST_KEYS_IN_PRODUCTION'
+  | 'WEBHOOK_SECRET_MISSING'
+  | 'PHONEPE_ACTIVE'
+  | 'PAYMENTS_PAUSED';
+
+export interface RzpBlocker {
+  code: RzpBlockerCode;
+  /** Plain-language sentence for the screen. */
+  message: string;
+}
+
 export interface RzpSetupStatus {
   connection: 'CONNECTED' | 'DISCONNECTED' | 'FAILED';
   /** Restaurant whose keys are used; differs from the viewed one when inherited. Null when none. */
@@ -17,8 +31,8 @@ export interface RzpSetupStatus {
   lastError: string | null;
   /** True only when a customer can pay through Razorpay now. */
   acceptingPayments: boolean;
-  /** Plain-language reasons why not; empty when acceptingPayments. */
-  blockers: string[];
+  /** Why not; empty when acceptingPayments. */
+  blockers: RzpBlocker[];
   openPayments: number;
 }
 

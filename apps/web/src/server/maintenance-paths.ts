@@ -58,7 +58,7 @@ export function isMaintenanceExemptPath(path: string): boolean {
   if (path === '/api/system/health' || path === '/api/ready') return true;
 
   // Payment and provider callbacks — never dropped.
-  if (path.includes('/webhook')) return true;
+  if (path.includes('/webhook') || path === '/api/payments/rzp/callback') return true;
 
   // Asset pipeline, uploaded media, and the rider APK download.
   if (

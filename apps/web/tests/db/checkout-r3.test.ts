@@ -36,7 +36,6 @@ import { placeOrder, transitionOrder } from '@/server/orders';
 import { refundOrder } from '@/server/refunds';
 import { markOrderPaymentFailed } from '@/server/payments/reconcile';
 import { sweepUnpaidOnlineOrders } from '@/server/jobs/unpaid-online-orders-sweep';
-import { POST as razorpayWebhook } from '@/app/api/payments/razorpay/webhook/route';
 
 const uid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
@@ -241,43 +240,6 @@ describe('P0-4 online orders wait in PAYMENT_PENDING until capture', () => {
     expect(await status(order.id)).toBe('PAYMENT_PENDING');
   });
 
-  it('Razorpay webhook payment.captured (signed) moves the order to RECEIVED and announces it once', async () => {
-    const t = await tenant();
-    const { order } = await place(t, { paymentMethod: 'RAZORPAY' });
-    const pay = await prisma.payment.create({
-      data: { orderId: order.id, method: 'RAZORPAY', amount: order.total, providerName: 'razorpay', providerRef: `order_${uid()}` },
-    });
-    process.env.RAZORPAY_WEBHOOK_SECRET = 'fake-rzp-webhook-secret';
-    const body = JSON.stringify({
-      event: 'payment.captured',
-      payload: { payment: { entity: { id: `pay_${uid()}`, order_id: pay.providerRef, status: 'captured', amount: Math.round(Number(order.total) * 100) } } },
-    });
-    const sig = crypto.createHmac('sha256', 'fake-rzp-webhook-secret').update(body).digest('hex');
-    h.publish.mockClear();
-    const res = await razorpayWebhook(new Request('http://x', { method: 'POST', body, headers: { 'x-razorpay-signature': sig, 'x-razorpay-event-id': `evt_${uid()}` } }) as any);
-    expect(res.status).toBe(200);
-    expect((await prisma.payment.findUniqueOrThrow({ where: { id: pay.id } })).status).toBe('CAPTURED');
-    expect(await status(order.id)).toBe('RECEIVED');
-    expect(h.publish.mock.calls.filter(([ch, ev]) => ch === `branch:${t.branchId}:orders` && (ev as any).kind === 'order:new')).toHaveLength(1);
-  });
-
-  it('Razorpay webhook with a mismatched amount does not capture', async () => {
-    const t = await tenant();
-    const { order } = await place(t, { paymentMethod: 'RAZORPAY' });
-    const pay = await prisma.payment.create({
-      data: { orderId: order.id, method: 'RAZORPAY', amount: order.total, providerName: 'razorpay', providerRef: `order_${uid()}` },
-    });
-    process.env.RAZORPAY_WEBHOOK_SECRET = 'fake-rzp-webhook-secret';
-    const body = JSON.stringify({
-      event: 'payment.captured',
-      payload: { payment: { entity: { id: `pay_${uid()}`, order_id: pay.providerRef, status: 'captured', amount: 100 } } },
-    });
-    const sig = crypto.createHmac('sha256', 'fake-rzp-webhook-secret').update(body).digest('hex');
-    await razorpayWebhook(new Request('http://x', { method: 'POST', body, headers: { 'x-razorpay-signature': sig, 'x-razorpay-event-id': `evt_${uid()}` } }) as any);
-    expect((await prisma.payment.findUniqueOrThrow({ where: { id: pay.id } })).status).toBe('PENDING');
-    expect(await status(order.id)).toBe('PAYMENT_PENDING');
-  });
-
   it('payment failure: PAYMENT_FAILED keeps benefits held (retry possible); cancel releases them', async () => {
     const t = await tenant();
     await prisma.wallet.create({ data: { userId: t.customerId, balance: 50 as any } });
@@ -305,7 +267,7 @@ describe('P0-4 online orders wait in PAYMENT_PENDING until capture', () => {
     const past = new Date(Date.now() - 2 * 3_600_000);
     await prisma.order.update({ where: { id: old.id }, data: { createdAt: past } });
     await prisma.orderStatusEvent.updateMany({ where: { orderId: old.id }, data: { createdAt: past } });
-    await prisma.payment.create({ data: { orderId: old.id, method: 'RAZORPAY', amount: old.total, providerName: 'razorpay', providerRef: `order_${uid()}`, createdAt: past } });
+    await prisma.payment.create({ data: { orderId: old.id, method: 'RAZORPAY', amount: old.total, providerName: 'razorpay', createdAt: past } }); // checkout never opened; paid/unknown cases are in rzp-core
 
     await sweepUnpaidOnlineOrders({ limit: 500 });
     expect(await status(old.id)).toBe('PAYMENT_FAILED');

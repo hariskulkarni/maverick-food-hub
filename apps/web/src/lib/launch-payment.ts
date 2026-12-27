@@ -3,7 +3,8 @@
  * POST /api/orders/[id]/pay (browser only). Shared by checkout and the order tracker's "Pay now".
  *
  * Nothing here decides that an order is paid: PhonePe and Flavrly PG are reconciled server-side
- * and the status page only polls; Razorpay's handler signature is verified by /api/payments/verify.
+ * and the status page only polls; Razorpay's handler signature is verified by /api/payments/verify,
+ * and every Razorpay outcome short of "paid" goes to the status page, which asks the server.
  */
 import { openPhonePeCheckout } from './phonepe-checkout';
 import { openRazorpayCheckout } from './razorpay-checkout';
@@ -16,6 +17,9 @@ export interface PaymentSessionLike {
   redirectUrl?: string | null;
   publicKey?: string | null;
   checkoutScriptUrl?: string | null;
+  /** Razorpay: known customer details, and where its redirect mode posts back to. */
+  prefill?: { name?: string; email?: string; contact?: string };
+  callbackUrl?: string;
 }
 
 export type LaunchResult =
@@ -54,18 +58,26 @@ export async function launchPayment(orderId: string, payment: PaymentSessionLike
       amount: payment.amount ?? 0,
       currency: payment.currency ?? 'INR',
       name: opts.merchantName,
+      prefill: payment.prefill,
+      callbackUrl: payment.callbackUrl,
     });
-    switch (outcome) {
+    switch (outcome.kind) {
       case 'PAID':
         return { kind: 'route', href: orderHref, notice: { tone: 'success', text: 'Payment received. Your order is confirmed.' } };
-      case 'PENDING':
-        return { kind: 'route', href: orderHref, notice: { tone: 'info', text: 'Payment is being confirmed. This page updates automatically.' } };
-      case 'DISMISSED':
-        return { kind: 'route', href: orderHref, notice: { tone: 'info', text: 'Payment not completed. You can pay from your order page.' } };
+      case 'CONFIRMING':
+        return { kind: 'route', href: statusHref };
+      case 'CLOSED':
+        return {
+          kind: 'route',
+          href: statusHref,
+          notice: outcome.reason ? { tone: 'info', text: `That attempt didn’t go through. ${outcome.reason}` } : undefined,
+        };
       case 'LOAD_FAILED':
-        return { kind: 'route', href: orderHref, notice: { tone: 'error', text: 'Could not load the payment window. Use “Pay now” on your order page.' } };
-      default:
-        return { kind: 'route', href: orderHref, notice: { tone: 'error', text: 'Payment failed. You can try again from your order page.' } };
+        return {
+          kind: 'route',
+          href: orderHref,
+          notice: { tone: 'error', text: 'The payment window didn’t load. Check your connection, then use “Pay now” on your order page.' },
+        };
     }
   }
 

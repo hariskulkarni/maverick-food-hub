@@ -28,9 +28,11 @@ export async function POST(req: NextRequest) {
     session?.user?.role === 'SUPER_ADMIN';
   if (!allowed) return new Response('Forbidden', { status: 403 });
 
-  const result = await runPhonePeReconcileSweep();
+  // One sweep failing must not stop the other. The failure is still reported at the end, for the job monitor.
+  const [phonepe] = await Promise.allSettled([runPhonePeReconcileSweep()]);
   // Online orders wait in PAYMENT_PENDING; Razorpay (no expiry signal) and orders whose gateway session
   // never opened are failed / closed here so their held wallet/points/coupon come back.
   const unpaidOrders = await sweepUnpaidOnlineOrders();
-  return Response.json({ ok: true, ...result, unpaidOrders, at: new Date().toISOString() });
+  if (phonepe.status === 'rejected') throw phonepe.reason;
+  return Response.json({ ok: true, ...phonepe.value, unpaidOrders, at: new Date().toISOString() });
 }

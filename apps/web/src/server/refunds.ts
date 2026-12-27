@@ -18,8 +18,6 @@ import { prisma } from './db';
 import { audit } from './audit';
 import { transitionOrder } from './orders';
 import { log } from './log';
-import { getConfigInherited } from './integrations';
-import { razorpayProvider } from './payments/razorpay';
 import { phonepeProvider, resolvePhonePeConfig } from './payments/phonepe';
 import { isWithinRefundWindow, REFUND_WINDOW_DAYS } from './payments/phonepe-events';
 import { toMerchantId } from './payments/phonepe-api';
@@ -27,6 +25,9 @@ import { OrderStatus, RefundDestination } from '@prisma/client';
 import { nanoid } from 'nanoid';
 import { requestPgRefund, PgRefundError, walletRefundAllowed } from './pg/refunds';
 import { decimalToPaise } from './pg/money';
+import { RefundError } from './refund-error';
+import { gatewayPaymentIdOf } from './razorpay/shared';
+import { COUNTS_TOWARDS_ORDER_CAP, isOutsideOrder, lockOrder, razorpayReceived, refundRazorpayPayment } from './razorpay/refunds';
 import { walletRestoredForOrder } from './order-benefits';
 
 export type RefundDest = 'WALLET' | 'ORIGINAL_PAYMENT';
@@ -51,32 +52,7 @@ export interface RefundResult {
   note?: string;
 }
 
-export class RefundError extends Error {
-  status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
-
-/**
- * The restaurant's Razorpay credentials for the branch this order belongs to, or
- * null when none are configured (dev/mock). Failures are swallowed → mock path.
- */
-async function resolveRazorpayCreds(branchId?: string | null) {
-  if (!branchId) return null;
-  try {
-    const branch = await prisma.branch.findUnique({ where: { id: branchId }, select: { restaurantId: true } });
-    if (!branch) return null;
-    const cfg = (await getConfigInherited(branch.restaurantId, 'RAZORPAY'))?.config;
-    if (cfg?.keyId && cfg?.keySecret) {
-      return { keyId: cfg.keyId, keySecret: cfg.keySecret, webhookSecret: cfg.webhookSecret };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
+export { RefundError };
 
 /** The restaurant that owns a branch, or null. */
 async function restaurantIdForBranch(branchId?: string | null): Promise<string | null> {
@@ -161,10 +137,21 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
   // total PLUS the wallet amount debited at checkout (order.total is net of it), unless the cancel
   // give-back already returned that wallet amount.
   const walletPart = (await walletRestoredForOrder(prisma, order.id)) ? 0 : Number(order.walletApplied ?? 0);
-  const refundBase = Number(order.total) + walletPart;
-  const alreadyRefunded = order.refunds.reduce((s, r) => s + Number(r.amount), 0);
+  // Razorpay orders: never give back more than Razorpay really collected (a cancelled unpaid order collected nothing).
+  const received = razorpayReceived(order);
+  const refundBase = Math.min(Number(order.total), received ?? Infinity) + walletPart;
+  // A FAILED refund returned no money, and refunds of a duplicate payment are not this order's money.
+  const countedRefunds = order.refunds.filter(
+    (r) => r.status !== 'FAILED' && !isOutsideOrder(order.payments.find((p) => p.id === r.paymentId))
+  );
+  const alreadyRefunded = countedRefunds.reduce((s, r) => s + Number(r.amount), 0);
   const remaining = Math.round((refundBase - alreadyRefunded) * 100) / 100;
-  if (remaining <= 0) throw new RefundError('This order is already fully refunded.');
+  if (remaining <= 0) {
+    if (order.payments.some((p) => p.extraCapturedAt && p.status !== 'REFUNDED')) {
+      throw new RefundError('This payment arrived after the order was closed and is refunded automatically. If that refund failed, send it from the Razorpay Dashboard.', 409);
+    }
+    throw new RefundError(received === 0 ? 'No payment was received for this order, so there is nothing to refund.' : 'This order is already fully refunded.');
+  }
   if (amount > remaining) {
     throw new RefundError(`Refund exceeds the refundable balance (₹${remaining.toFixed(2)} left).`);
   }
@@ -175,14 +162,43 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
 
   let result: RefundResult;
 
+  if (input.destination === 'ORIGINAL_PAYMENT' && capturedPayment?.providerName === 'razorpay' && gatewayPaymentIdOf(capturedPayment)) {
+    const gw = await refundRazorpayPayment({
+      paymentId: capturedPayment.id,
+      amountPaise: decimalToPaise(amount.toFixed(2)),
+      reason: input.reason ?? null,
+      actorId: input.actorId ?? null
+    });
+    await audit('order.refund', {
+      actorId: input.actorId,
+      actorRole: input.actorRole,
+      entityType: 'Order',
+      entityId: order.id,
+      after: { refundId: gw.refundId, amount, destination: 'ORIGINAL_PAYMENT', status: gw.status, fullRefund: amount >= remaining },
+      ipAddress: input.ipAddress
+    }).catch(() => {});
+    if (gw.status === 'FAILED') throw new RefundError(`Razorpay refused the refund: ${gw.error}`, 502);
+    return {
+      refundId: gw.refundId,
+      destination: 'ORIGINAL_PAYMENT',
+      status: gw.status,
+      amount,
+      walletCredited: 0,
+      ...(gw.status === 'PENDING' ? { note: 'Refund sent, waiting for confirmation from Razorpay. Do not send it again.' } : {})
+    };
+  }
+
   if (input.destination === 'WALLET') {
+    // Razorpay refunds hold the cap under the Order lock, so a wallet refund of such an order must take it too.
+    const viaRazorpay = order.payments.some((p) => p.providerName === 'razorpay');
     const refund = await prisma.$transaction(async (tx) => {
+      if (viaRazorpay) await lockOrder(tx, order.id);
       // H7: re-check the cap INSIDE the transaction. `remaining` above was read
       // outside any transaction and Refund has no natural unique key, so a
       // double-click could create two refunds that together exceed the order
       // total. Re-sum here (and the Serializable isolation below makes two
       // concurrent refunds conflict rather than both committing).
-      const priorAgg = await tx.refund.aggregate({ where: { orderId: order.id }, _sum: { amount: true } });
+      const priorAgg = await tx.refund.aggregate({ where: { orderId: order.id, ...COUNTS_TOWARDS_ORDER_CAP }, _sum: { amount: true } });
       const remainingNow = Math.round((refundBase - Number(priorAgg._sum.amount ?? 0)) * 100) / 100;
       if (amount > remainingNow) {
         throw new RefundError(`Refund exceeds the refundable balance (₹${remainingNow.toFixed(2)} left).`);
@@ -212,7 +228,7 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
           createdById: input.actorId ?? null
         }
       });
-    }, { isolationLevel: 'Serializable' });
+    }, { isolationLevel: viaRazorpay ? 'ReadCommitted' : 'Serializable' });
     result = { refundId: refund.id, destination: 'WALLET', status: 'COMPLETED', amount, walletCredited: amount };
   } else {
     // ORIGINAL_PAYMENT — reverse the charge on the gateway. Requires a captured
@@ -221,8 +237,8 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
       throw new RefundError('No captured online payment to refund — use the wallet instead.');
     }
     // The gateway can only reverse what it captured; the wallet share goes back to the wallet.
-    const origRefunded = order.refunds
-      .filter((r) => r.destination === RefundDestination.ORIGINAL_PAYMENT && r.status !== 'FAILED')
+    const origRefunded = countedRefunds
+      .filter((r) => r.destination === RefundDestination.ORIGINAL_PAYMENT)
       .reduce((s, r) => s + Number(r.amount), 0);
     const capturedLeft = Math.round((Number(capturedPayment.amount) - origRefunded) * 100) / 100;
     if (amount > capturedLeft) {
@@ -230,40 +246,17 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
         `Only ₹${Math.max(0, capturedLeft).toFixed(2)} of the captured payment can be returned to the original method; refund the rest to the wallet.`
       );
     }
-    // Real gateway refund when this is a Razorpay payment with a stored gateway
-    // payment id AND the restaurant has Razorpay credentials. The refund then
-    // stays PENDING until Razorpay confirms via the refund.processed webhook
-    // (which flips it to COMPLETED and marks the payment REFUNDED). When no
-    // credentials are configured (dev/mock), it settles immediately so the flow
-    // stays end-to-end usable.
+    // Razorpay is handled above. PhonePe stays PENDING until its webhook or sweep confirms. When no
+    // credentials are configured (dev/mock), it settles immediately so the flow stays end-to-end usable.
     let gatewayRefundId: string | null = null;
     let providerRefundKey: string | null = null;
     let gatewayName: string | null = null;
     // C5: the failure path is the default. Only a confirmed gateway outcome may
-    // flip this true (PhonePe COMPLETED), and Razorpay stays false pending its
-    // webhook. Previously this started true, so a skipped gateway block wrote a
+    // flip this true (PhonePe COMPLETED). Previously this started true, so a skipped gateway block wrote a
     // COMPLETED refund with a fabricated reference and no money moved.
     let settledNow = false;
 
-    if (capturedPayment.providerName === 'razorpay' && capturedPayment.providerRef) {
-      const creds = await resolveRazorpayCreds(order.branchId);
-      if (creds) {
-        try {
-          const provider = razorpayProvider(creds);
-          const gw = await provider.refund({
-            providerPaymentId: capturedPayment.providerRef,
-            amount,
-            reason: input.reason ?? undefined
-          });
-          gatewayRefundId = gw.providerRefundId ?? null;
-          providerRefundKey = gatewayRefundId;
-          gatewayName = 'razorpay';
-          // stays PENDING (settledNow=false) — confirmed asynchronously by the webhook
-        } catch (e) {
-          throw new RefundError(`Gateway refund failed: ${(e as Error).message}`, 502);
-        }
-      }
-    } else if (capturedPayment.providerName === 'phonepe' && capturedPayment.providerRef) {
+    if (capturedPayment.providerName === 'phonepe' && capturedPayment.providerRef) {
       // PhonePe hard-caps refunds at 3 months from the original transaction.
       // Fail here with a clear message rather than eating a
       // REFUND_FOR_TXN_OLDER_THAN_LIMIT round-trip.
@@ -321,7 +314,7 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
     const providerRef = providerRefundKey ?? `rfnd_${Math.random().toString(36).slice(2, 12)}`;
     const refund = await prisma.$transaction(async (tx) => {
       // H7: re-check the cap inside the transaction (see WALLET path).
-      const priorAgg = await tx.refund.aggregate({ where: { orderId: order.id }, _sum: { amount: true } });
+      const priorAgg = await tx.refund.aggregate({ where: { orderId: order.id, ...COUNTS_TOWARDS_ORDER_CAP }, _sum: { amount: true } });
       const remainingNow = Math.round((refundBase - Number(priorAgg._sum.amount ?? 0)) * 100) / 100;
       if (amount > remainingNow) {
         throw new RefundError(`Refund exceeds the refundable balance (₹${remainingNow.toFixed(2)} left).`);

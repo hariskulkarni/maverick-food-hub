@@ -47,3 +47,27 @@ export function canPayNow(order: { status: string; paymentMethod?: string | null
     (order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'PHONEPE')
   );
 }
+
+export type OrderPaymentState = 'PAID' | 'CONFIRMING' | 'UNPAID' | 'REFUNDED' | 'CASH' | 'WALLET';
+
+/** How the order page describes the money for an order, from the rows it already loads. */
+export function orderPaymentState(order: {
+  status: string;
+  paymentMethod?: string | null;
+  payments?: { status: string; method: string }[];
+}): OrderPaymentState {
+  // An online payment row outranks the order's method: cash orders can be paid online at the door.
+  const online = (order.payments ?? []).filter((p) => p.method === 'RAZORPAY' || p.method === 'PHONEPE');
+  if (online.some((p) => p.status === 'CAPTURED')) return 'PAID';
+  if (online.some((p) => p.status === 'REFUNDED')) return 'REFUNDED';
+  if (order.paymentMethod === 'COD') return 'CASH';
+  if (order.paymentMethod === 'WALLET') return 'WALLET';
+  if (online.some((p) => p.status === 'AUTHORIZED')) return 'CONFIRMING';
+  return order.status === 'PAYMENT_PENDING' && online.some((p) => p.status === 'PENDING') ? 'CONFIRMING' : 'UNPAID';
+}
+
+/** Bank reference the customer can quote, from Refund.providerData. Null when the gateway has not sent one. */
+export function refundBankRef(providerData: unknown): string | null {
+  const arn = (providerData as { arn?: unknown } | null)?.arn;
+  return typeof arn === 'string' && arn ? arn : null;
+}

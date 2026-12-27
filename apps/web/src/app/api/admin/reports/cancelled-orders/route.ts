@@ -28,7 +28,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
       cancelReason: true,
       cancellationReason: true,
       customer: { select: { name: true, phone: true } },
-      refunds: { select: { amount: true } }
+      refunds: { where: { status: { not: 'FAILED' } }, select: { amount: true } }
     },
     orderBy: { cancelledAt: 'desc' }
   });

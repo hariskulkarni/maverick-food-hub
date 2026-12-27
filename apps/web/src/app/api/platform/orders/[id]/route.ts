@@ -24,7 +24,9 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     }
   });
   if (!order) return new Response('Not found', { status: 404 });
-  return Response.json(order);
+  // Raw gateway payloads stay on the server.
+  const bare = <T extends { providerData: unknown }>({ providerData: _, ...rest }: T) => rest;
+  return Response.json({ ...order, payments: order.payments.map(bare), refunds: order.refunds.map(bare) });
 }
 
 const RefundBody = z.object({

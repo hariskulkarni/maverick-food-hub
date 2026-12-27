@@ -1,0 +1,215 @@
+/** Razorpay setup states, money and deadline wording, console rows, and refund states. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AttentionSummary, RazorpayConsole, recheckMessage, table } from '@/components/razorpay/console';
+import { disconnectWarning, RazorpaySetup, SetupView } from '@/components/razorpay/setup';
+import { BLOCKER_STEP, deadline, firstOpenStep, getJson, inr, ownWebhookUrl, stepStates, whenIst } from '@/components/razorpay/shared';
+import { collectedBy, RefundPanel, resultText } from '@/app/platform/orders/refund-panel';
+import { WhoHoldsMoney } from '@/app/platform/settlements/who-holds-money';
+import { computeSettlementLine } from '@/server/settlement';
+import type { RzpPaymentRow, RzpRefundRow, RzpSetupStatus } from '@/lib/razorpay-types';
+
+const none: RzpSetupStatus = {
+  connection: 'DISCONNECTED', owner: null, inherited: false, activeGateway: null, mode: null, keyIdMasked: null,
+  webhookUrl: null, webhookSecretSet: false, webhookEvents: [], lastWebhookAt: null, lastError: null,
+  acceptingPayments: false, blockers: [{ code: 'NOT_CONNECTED', message: 'Razorpay is not connected.' }], openPayments: 0,
+};
+const saved: RzpSetupStatus = {
+  ...none, connection: 'CONNECTED', owner: { id: 'r1', name: 'Spice Garden' }, activeGateway: 'RAZORPAY', mode: 'live',
+  keyIdMasked: 'rzp_live_****9xYz', webhookUrl: 'https://flavrly.example/api/payments/rzp/webhook/c1',
+  webhookEvents: ['payment.captured', 'refund.processed'], blockers: [{ code: 'WEBHOOK_SECRET_MISSING', message: 'The webhook signing secret is missing.' }],
+};
+const ready: RzpSetupStatus = { ...saved, webhookSecretSet: true, lastWebhookAt: '2026-12-27T06:30:00.000Z', acceptingPayments: true, blockers: [] };
+const view = (status: RzpSetupStatus) => renderToStaticMarkup(h(SetupView, { status, restaurantId: 'r1', reload: async () => {} }));
+
+vi.mock('@/server/db', () => ({ prisma: {} }));
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('money and dates', () => {
+  it('formats paise with Indian grouping and never drops them', () => {
+    expect(inr(12345678)).toBe('₹1,23,456.78');
+    expect(inr(5)).toBe('₹0.05');
+    expect(inr(0)).toBe('₹0.00');
+  });
+  it('shows India time on any device', () => {
+    expect(whenIst('2026-12-27T06:30:00.000Z')).toMatch(/27 Dec 2026.*12:00/);
+  });
+  it('words a dispute deadline', () => {
+    const now = Date.parse('2026-12-27T00:00:00Z');
+    expect(deadline('2026-12-27T05:00:00Z', now)).toMatchObject({ urgent: true, text: expect.stringContaining('5 hours left') });
+    expect(deadline('2026-12-26T00:00:00Z', now).text).toContain('deadline passed');
+    expect(deadline('2027-01-10T00:00:00Z', now)).toMatchObject({ urgent: false, text: expect.stringContaining('14 days left') });
+    expect(deadline(null, now).text).toBe('No deadline given');
+  });
+});
+
+describe('setup', () => {
+  it('starts at the keys when nothing is connected', () => {
+    expect(firstOpenStep(none)).toBe('keys');
+    const html = view(none);
+    expect(html).toContain('Razorpay is not connected yet');
+    expect(html).toContain('Razorpay is not connected.');
+    expect(html).toContain('Fix in step 1');
+    expect(html).not.toContain('Disconnect Razorpay');
+  });
+  it('asks for the webhook next, with the address and events from the server', () => {
+    expect(firstOpenStep(saved)).toBe('webhook');
+    const html = view(saved);
+    expect(html).toContain('connected, but not taking payments');
+    expect(html).toContain(saved.webhookUrl!);
+    expect(html).toContain('payment.captured');
+    expect(html).toContain('Fix in step 3');
+  });
+  it('gives a restaurant that leaves its parent its own webhook address', () => {
+    const parent = { ...saved, webhookUrl: 'https://flavrly.example/api/payments/rzp/webhook/parent' };
+    expect(ownWebhookUrl({ ...parent, inherited: true }, 'child')).toBe('https://flavrly.example/api/payments/rzp/webhook/child');
+    expect(ownWebhookUrl(parent, 'parent')).toBe(parent.webhookUrl);
+  });
+  it('is ready only when the server says so, and never claims website approval', () => {
+    expect(stepStates(ready)).toEqual({ keys: 'done', test: 'done', webhook: 'done', secret: 'done', website: 'check', ready: 'done' });
+    expect(stepStates({ ...ready, acceptingPayments: false }).ready).toBe('todo');
+    expect(view(ready)).toContain('Customers can pay with Razorpay');
+  });
+  it('does not present test mode as live', () => {
+    const html = view({ ...ready, mode: 'test' });
+    expect(html).toContain('Razorpay is working in Test Mode');
+    expect(html).not.toContain('Customers can pay with Razorpay');
+    expect(html).toContain('Test: no real money');
+  });
+  it('names the parent account, and does not offer to edit or disconnect it', () => {
+    const html = view({ ...saved, inherited: true, owner: { id: 'p', name: 'Bowl Group' } });
+    expect(html).toContain('Bowl Group&#x27;s Razorpay account. This restaurant uses their connection.');
+    expect(html).toContain('Ask Bowl Group to fix this');
+    expect(html).not.toContain('Disconnect Razorpay');
+  });
+  it('says PhonePe is used when both are connected', () => {
+    expect(view({ ...ready, activeGateway: 'PHONEPE' })).toContain('PhonePe is used and Razorpay waits');
+  });
+  it('offers a fix step for blockers the restaurant can clear, and another way out for the rest', () => {
+    expect(BLOCKER_STEP.KEYS_FAILED).toBe('test');
+    const html = view({ ...saved, blockers: [
+      { code: 'TEST_KEYS_IN_PRODUCTION', message: 'Live keys needed.' },
+      { code: 'PHONEPE_ACTIVE', message: 'Another gateway goes first.' },
+      { code: 'PAYMENTS_PAUSED', message: 'Paused.' },
+    ] });
+    expect(html).toContain('Live keys needed.');
+    expect(html).toContain('Fix in step 5');
+    expect(html).toContain('Open payment gateways');
+    expect(html).toContain('Contact Flavrly support');
+  });
+  it('warns with the number of open payments', () => {
+    expect(disconnectWarning(0)).toBe('No payments are open right now.');
+    expect(disconnectWarning(1)).toContain('1 payment is still open');
+    expect(disconnectWarning(4)).toContain('4 payments are still open');
+  });
+  it('announces loading', () => {
+    expect(renderToStaticMarkup(h(RazorpaySetup, { restaurantId: 'r1', scope: 'admin' }))).toContain('Checking your Razorpay connection');
+  });
+});
+
+describe('console', () => {
+  const pay: RzpPaymentRow = {
+    id: 'p1', orderId: 'o1', orderCode: 'ORD-1', restaurantName: 'Spice Garden', status: 'CAPTURED', extra: true, amountPaise: 45050,
+    feePaise: null, refundedPaise: 0, gatewayPaymentId: null, settlementUtr: null, error: null, createdAt: '2026-12-27T06:30:00.000Z',
+  };
+  const recheck = (id: string) => `recheck ${id}`;
+  const html = (cell: unknown) => renderToStaticMarkup(h('div', null, cell as string));
+
+  it('flags money that must go back, and leaves unknown fees blank', () => {
+    const [row] = table('payments', [pay], 'admin', recheck).rows;
+    expect(html(row.cells.status)).toContain('must go back');
+    expect(row.cells.fee).toBeUndefined();
+    const [returned] = table('payments', [{ ...pay, refundedPaise: 45050 }], 'admin', recheck).rows;
+    expect(html(returned.cells.status)).toContain('sent back');
+  });
+  it('offers rechecks to the platform only, and only on unfinished rows', () => {
+    const refund: RzpRefundRow = { id: 'f1', orderId: 'o', orderCode: 'ORD-1', restaurantName: 'R', status: 'PENDING', amountPaise: 100, gatewayRefundId: null, arn: null, error: null, createdAt: pay.createdAt };
+    expect(table('refunds', [refund], 'admin', recheck).columns.map((c) => c.key)).not.toContain('action');
+    const rows = table('refunds', [refund, { ...refund, id: 'f2', status: 'COMPLETED' }], 'platform', recheck).rows;
+    expect(rows.map((r) => r.cells.action)).toEqual(['recheck f1', undefined]);
+    expect(html(rows[0].cells.status)).toContain('Sent, waiting for confirmation');
+  });
+  it('flags dead-lettered events, and says when all is clear', () => {
+    const clear = { openDisputes: 0, nextDisputeDeadline: null, failedRefunds: 0, extraCaptures: 0, deadLetteredEvents: 0 };
+    const show = () => {};
+    expect(renderToStaticMarkup(h(AttentionSummary, { data: clear, scope: 'admin', show }))).toContain('Nothing needs your attention');
+    const dead = renderToStaticMarkup(h(AttentionSummary, { data: { ...clear, deadLetteredEvents: 2 }, scope: 'platform', show }));
+    expect(dead).toContain('Razorpay messages not processed');
+    expect(dead).not.toContain('Refunds that failed');
+  });
+  it('shows the restaurant filter to the platform only', () => {
+    const restaurants = [{ id: 'r1', name: 'Spice Garden' }];
+    expect(renderToStaticMarkup(h(RazorpayConsole, { scope: 'platform', restaurants }))).toContain('All restaurants');
+    expect(renderToStaticMarkup(h(RazorpayConsole, { scope: 'admin' }))).not.toContain('All restaurants');
+  });
+  it('treats an unclear recheck as no change', () => {
+    expect(recheckMessage('UNKNOWN')).toContain('Nothing changed');
+  });
+});
+
+describe('refund panel', () => {
+  const order = (credentialOwnerId: string | null, refunds: { amount: number; status: string }[] = []) =>
+    ({ id: 'o1', status: 'CANCELLED', total: '500.50', payments: [{ status: 'CAPTURED', providerName: 'razorpay', credentialOwnerId }], refunds });
+  const panel = (o: ReturnType<typeof order>) => renderToStaticMarkup(h(RefundPanel, { order: o, onDone: () => {} }));
+
+  it('knows who collected the money', () => {
+    expect(collectedBy(order('r1'))).toBe('RESTAURANT');
+    expect(collectedBy(order('platform'))).toBe('FLAVRLY');
+    expect(collectedBy(order(null))).toBe('UNKNOWN');
+    expect(collectedBy({ payments: [] })).toBeNull();
+  });
+  it('preselects the original method only when the restaurant collected', () => {
+    expect(panel(order('r1'))).toContain('Refund ₹500.50 to original payment');
+    expect(panel(order('platform'))).toContain('Refund ₹500.50 to wallet');
+    expect(panel(order(null))).toContain('no record of whose account');
+  });
+  it('keeps pending apart from refunded, and ignores failed refunds in the balance', () => {
+    expect(panel(order('r1', [{ amount: 500.5, status: 'PENDING' }]))).toContain('once every refund above is confirmed');
+    expect(panel(order('r1', [{ amount: 500.5, status: 'COMPLETED' }]))).toContain('Fully refunded');
+    expect(panel(order('r1', [{ amount: 500.5, status: 'FAILED' }]))).toContain('Refund ₹500.50');
+    expect(resultText('PENDING', 'ORIGINAL_PAYMENT', '₹1.00')).toContain('not final yet');
+    expect(resultText('FAILED', 'ORIGINAL_PAYMENT', '₹1.00')).toContain('No money was returned');
+  });
+});
+
+describe('settlements: who holds the money', () => {
+  const line = (over: object) => computeSettlementLine({
+    id: 'o', code: 'ORD-9', placedAt: new Date('2026-12-20'), status: 'DELIVERED', paymentMethod: 'RAZORPAY', fulfillmentType: 'DELIVERY', discountConstruct: 'None',
+    subtotal: 1000, packagingFee: 0, deliveryFee: 0, discountAmount: 0, signupBonusApplied: 0, taxAmount: 0, ...over,
+  } as Parameters<typeof computeSettlementLine>[0], { commissionPct: 10, paymentFeePct: 2 });
+  const summary = { directToMerchantOrders: 0, needsCheckOrders: 0, payoutHeld: 0, collectedByMerchant: 0, commissionReceivable: 0 };
+  const html = (over: object, lines: ReturnType<typeof line>[]) =>
+    renderToStaticMarkup(h(WhoHoldsMoney, { report: { summary: { ...summary, ...over }, lines } as unknown as Parameters<typeof WhoHoldsMoney>[0]['report'] }));
+
+  it('stays out of the way when Flavrly collected everything', () => {
+    expect(html({}, [line({})])).toBe('');
+  });
+  it('tells the operator not to pay twice', () => {
+    const out = html({ directToMerchantOrders: 1, collectedByMerchant: 1000, commissionReceivable: 138 }, [line({ directToMerchant: true })]);
+    expect(out).toContain('₹1,000.00');
+    expect(out).toContain('do not pay them out again');
+  });
+  it('lists orders held back until someone checks who collected them', () => {
+    const held = { ...line({}), needsCheck: true, payoutHeld: 862 };
+    const out = html({ needsCheckOrders: 1, payoutHeld: 862 }, [held, line({ id: 'o2', code: 'ORD-10' })]);
+    expect(out).toContain('1 order needs an ownership check');
+    expect(out).toContain('₹862.00');
+    expect(out).toContain('ORD-9');
+    expect(out).not.toContain('ORD-10');
+  });
+});
+
+describe('getJson', () => {
+  it('turns failures into plain sentences', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('x', { status: 403 }))
+      .mockResolvedValueOnce(new Response('{"error":"Key is wrong"}', { status: 422 }))
+      .mockResolvedValueOnce(new Response('<html>stack</html>', { status: 500 }))
+      .mockRejectedValueOnce(new TypeError('fetch failed')));
+    await expect(getJson('/a')).rejects.toThrow('does not have access');
+    await expect(getJson('/a')).rejects.toThrow('Key is wrong');
+    await expect(getJson('/a')).rejects.toThrow('wrong on our side');
+    await expect(getJson('/a')).rejects.toThrow('internet connection');
+  });
+});

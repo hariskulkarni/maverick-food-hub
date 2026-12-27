@@ -13,6 +13,9 @@ describe('isAuthRateLimitPath', () => {
       expect(isAuthRateLimitPath(p)).toBe(true);
     }
   });
+  it('checking a payment is not a login attempt', () => {
+    expect(isAuthRateLimitPath('/api/payments/verify')).toBe(false);
+  });
   it('super-admin platform actions are not', () => {
     for (const p of ['/api/platform/users/u1/reset-password', '/api/platform/users/u1/admin', '/api/platform/security/totp/verify', '/api/platform/users/u1/reset-totp']) {
       expect(isAuthRateLimitPath(p)).toBe(false);

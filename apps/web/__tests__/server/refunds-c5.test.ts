@@ -14,15 +14,13 @@ const db: any = vi.hoisted(() => ({
   refund: { create: vi.fn() },
   $transaction: vi.fn()
 }));
-const getConfigInherited = vi.hoisted(() => vi.fn());
-const razorpayRefund = vi.hoisted(() => vi.fn());
+const refundRazorpayPayment = vi.hoisted(() => vi.fn());
 
 vi.mock('@/server/db', () => ({ prisma: db }));
 vi.mock('@/server/audit', () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/server/log', () => ({ log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 vi.mock('@/server/orders', () => ({ transitionOrder: vi.fn().mockResolvedValue({}) }));
-vi.mock('@/server/integrations', () => ({ getConfigInherited }));
-vi.mock('@/server/payments/razorpay', () => ({ razorpayProvider: () => ({ refund: razorpayRefund }) }));
+vi.mock('@/server/razorpay/refunds', async (original) => ({ ...(await original<object>()), refundRazorpayPayment }));
 vi.mock('@/server/payments/phonepe', () => ({ phonepeProvider: () => ({}), resolvePhonePeConfig: async () => null }));
 vi.mock('@/server/payments/phonepe-events', () => ({ isWithinRefundWindow: () => true, REFUND_WINDOW_DAYS: 90 }));
 vi.mock('@/server/payments/phonepe-api', () => ({ toMerchantId: (s: string) => s }));
@@ -58,7 +56,6 @@ describe('C5: ORIGINAL_PAYMENT refund gateway integrity', () => {
   it('throws in production when no gateway credentials resolve, writing no Refund', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('DEMO_MODE', '');
-    getConfigInherited.mockResolvedValue(null); // razorpay creds unresolvable
     db.order.findUnique.mockResolvedValue(orderWith('razorpay'));
 
     await expect(refundOrder({ orderId: 'o1', amount: 100, destination: 'ORIGINAL_PAYMENT' })).rejects.toBeInstanceOf(RefundError);
@@ -67,7 +64,6 @@ describe('C5: ORIGINAL_PAYMENT refund gateway integrity', () => {
 
   it('settles a mock payment immediately in development', async () => {
     vi.stubEnv('NODE_ENV', 'development');
-    getConfigInherited.mockResolvedValue(null);
     db.order.findUnique.mockResolvedValue(orderWith('mock'));
 
     const res = await refundOrder({ orderId: 'o1', amount: 100, destination: 'ORIGINAL_PAYMENT' });
@@ -77,16 +73,18 @@ describe('C5: ORIGINAL_PAYMENT refund gateway integrity', () => {
     );
   });
 
-  it('leaves a real Razorpay refund PENDING for the webhook', async () => {
+  it('hands a real Razorpay refund to the Razorpay engine and records nothing itself', async () => {
     vi.stubEnv('NODE_ENV', 'production');
-    getConfigInherited.mockResolvedValue({ config: { keyId: 'k', keySecret: 's' } });
-    razorpayRefund.mockResolvedValue({ ok: true, providerRefundId: 'rp_1' });
-    db.order.findUnique.mockResolvedValue(orderWith('razorpay'));
+    refundRazorpayPayment.mockResolvedValue({ refundId: 'rf9', status: 'PENDING' });
+    const order = orderWith('razorpay');
+    db.order.findUnique.mockResolvedValue({ ...order, payments: [{ ...order.payments[0], gatewayPaymentId: 'pay_1' }] });
 
     const res = await refundOrder({ orderId: 'o1', amount: 100, destination: 'ORIGINAL_PAYMENT' });
-    expect(res.status).toBe('PENDING');
-    expect(db.refund.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'PENDING' }) })
-    );
+    expect(refundRazorpayPayment).toHaveBeenCalledWith({ paymentId: 'pay1', amountPaise: 10000, reason: null, actorId: null });
+    expect(res).toMatchObject({ refundId: 'rf9', status: 'PENDING', note: expect.stringMatching(/waiting/i) });
+    expect(db.refund.create).not.toHaveBeenCalled();
+
+    refundRazorpayPayment.mockResolvedValue({ refundId: 'rf9', status: 'FAILED', error: 'Not enough balance' });
+    await expect(refundOrder({ orderId: 'o1', amount: 100, destination: 'ORIGINAL_PAYMENT' })).rejects.toThrow(/Not enough balance/);
   });
 });

@@ -59,8 +59,10 @@ All endpoints return JSON unless noted. RBAC enforced in `middleware.ts` and per
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/payments/verify` | Razorpay client callback. Verifies HMAC signature. |
-| POST | `/api/payments/webhook` | Razorpay server webhook. Validates `x-razorpay-signature`. |
-| POST | `/api/payments/razorpay/webhook` | Razorpay webhook (per-tenant secret, idempotent). |
+| POST | `/api/payments/rzp/webhook/[credentialId]` | Razorpay webhook, one URL per account (restaurant id, or `platform`). Signature required; stored, then processed; idempotent. |
+| POST | `/api/payments/razorpay/webhook` | Old URL of the platform account's Razorpay webhook. |
+| GET, POST | `/api/payments/rzp/callback` | Browser return from Razorpay's redirect checkout. Asks Razorpay, then redirects to the payment status page. |
+| GET | `/api/payments/rzp/status` | State of the signed-in customer's Razorpay order: `PAID`, `CONFIRMING`, `UNPAID` or `REFUNDING`. |
 | POST | `/api/orders/:id/pay` | Open a fresh gateway checkout for an unpaid order (retry / pay later). Customer-scoped. |
 
 ### PhonePe (Standard Checkout V2)

@@ -1,7 +1,7 @@
 /**
  * Rider-initiated digital collection for a cash-on-delivery order.
  *
- *   POST /api/rider/assignments/[id]/collect-online  → open a PhonePe PayPage
+ *   POST /api/rider/assignments/[id]/collect-online  → open a PhonePe PayPage or a Razorpay payment link
  *   GET  /api/rider/assignments/[id]/collect-online  → poll until it settles
  *
  * Why this exists: a large share of Indian doorstep "cash" orders end with the
@@ -26,7 +26,9 @@ import { prisma } from '@/server/db';
 import { log } from '@/server/log';
 import { rateLimit } from '@/server/http/rate-limit';
 import { startOnlinePayment, OnlinePaymentError } from '@/server/payments/online';
-import { reconcilePhonePePayment } from '@/server/payments/reconcile';
+import { checkoutGateway } from '@/server/payments';
+import { startRazorpayDoorPayment } from '@/server/payments/razorpay-link';
+import { reconcilePhonePePayment, reconcileRazorpayPayment } from '@/server/payments/reconcile';
 import { PaymentMethod, PaymentStatus } from '@prisma/client';
 
 export const runtime = 'nodejs';
@@ -47,11 +49,12 @@ async function riderAssignment(assignmentId: string, userId: string) {
           code: true,
           total: true,
           paymentMethod: true,
+          branch: { select: { restaurantId: true } },
           payments: {
-            where: { providerName: 'phonepe' },
+            where: { providerName: { in: ['phonepe', 'razorpay'] } },
             orderBy: { createdAt: 'desc' },
             take: 1,
-            select: { id: true, status: true, errorMessage: true },
+            select: { id: true, status: true, errorMessage: true, providerName: true, providerData: true },
           },
         },
       },
@@ -82,12 +85,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   try {
     // The rider never supplies the amount — it is always the order total.
-    const paySession = await startOnlinePayment(order.id, {
-      method: PaymentMethod.PHONEPE,
-      amount: Number(order.total),
-      // Shorter than web checkout: the rider is standing at the door.
-      expireAfterSec: 300,
-    });
+    const paySession =
+      (await checkoutGateway(order.branch.restaurantId)) === 'RAZORPAY'
+        ? await startRazorpayDoorPayment(order.id)
+        : await startOnlinePayment(order.id, {
+            method: PaymentMethod.PHONEPE,
+            amount: Number(order.total),
+            // Shorter than web checkout: the rider is standing at the door.
+            expireAfterSec: 300,
+          });
     log.info({ orderId: order.id, riderId: assignment.riderId }, 'rider opened digital COD collection');
     return Response.json({
       ok: true,
@@ -120,6 +126,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   if (payment.status === PaymentStatus.CAPTURED || payment.status === PaymentStatus.REFUNDED) {
     return Response.json({ state: 'COMPLETED', paymentStatus: payment.status });
+  }
+
+  if (payment.providerName === 'razorpay') {
+    const { state } = await reconcileRazorpayPayment(payment.id, 'poll');
+    const expireAt = (payment.providerData as { expireAt?: number } | null)?.expireAt ?? 0;
+    const over = state === 'UNPAID' && (payment.status === PaymentStatus.FAILED || expireAt < Date.now());
+    return Response.json({
+      state: state === 'CAPTURED' ? 'COMPLETED' : over ? 'FAILED' : 'PENDING',
+      indeterminate: state === 'UNKNOWN',
+      error: over ? 'The payment page has closed and no money was taken. Open it again, or take cash.' : undefined,
+    });
   }
 
   const outcome = await reconcilePhonePePayment(payment.id);

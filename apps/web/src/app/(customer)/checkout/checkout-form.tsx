@@ -11,8 +11,9 @@ import { Switch } from '@/components/ui/switch';
 import { useCart } from '../cart-context';
 import { money } from '@/lib/utils';
 import { toast } from 'sonner';
-import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift } from 'lucide-react';
+import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
 import { launchPayment } from '@/lib/launch-payment';
+import { loadRazorpay } from '@/lib/razorpay-checkout';
 import { apiErrorMessage, submitMethod } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 
@@ -33,9 +34,9 @@ type FulfillmentType = 'DELIVERY' | 'PICKUP';
 type Gateway = 'RAZORPAY' | 'PHONEPE' | null;
 
 /** What the online option is called, per gateway. */
-const GATEWAY_LABEL: Record<'RAZORPAY' | 'PHONEPE', { title: string; subtitle: string }> = {
-  PHONEPE: { title: 'Pay online (UPI / Card / Netbanking)', subtitle: 'Secured by PhonePe' },
-  RAZORPAY: { title: 'Pay online (UPI / Card / Wallet)', subtitle: 'Secured by Razorpay' }
+const GATEWAY_LABEL: Record<'RAZORPAY' | 'PHONEPE', { name: string; methods: string }> = {
+  PHONEPE: { name: 'PhonePe', methods: 'UPI, cards and netbanking' },
+  RAZORPAY: { name: 'Razorpay', methods: 'UPI, cards, netbanking and wallets' }
 };
 
 interface FulfillmentCtx {
@@ -77,28 +78,33 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   // Flavrly PG rides the online PaymentMethod; `paymentRail` tells the server to use it.
   const [youpiSelected, setYoupiSelected] = useState(false);
   const useYoupi = youpiEnabled && youpiSelected;
+  const payingOnline = paymentMethod !== 'COD';
   const [notes, setNotes] = useState('');
   const [pricing, setPricing] = useState<any>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Flavrly PG duplicate-click guard: a ref blocks a second click that lands
-  // before React re-renders the disabled button, and stays set while the
-  // browser redirects to the gateway so a second order/session is never started.
-  const youpiStarting = useRef(false);
-  const youpiPlacedOrderId = useRef<string | null>(null);
+  // Duplicate-click guard: a ref blocks a second click that lands before React
+  // re-renders the disabled button, and stays set while the browser redirects to
+  // the gateway so a second order/session is never started.
+  const submitting = useRef(false);
+  // Status page of the online order just placed. Also replaces the form, whose
+  // cart is already empty, while the payment window is open over it.
+  const [placedStatusHref, setPlacedStatusHref] = useState<string | null>(null);
   useEffect(() => {
     // Back button from the gateway can restore this page from bfcache. The order
     // already exists, so send the customer to its status page instead of
     // re-enabling "Place order" (which would create a second order).
     const onShow = (e: PageTransitionEvent) => {
-      const id = youpiPlacedOrderId.current;
-      if (e.persisted && id) {
-        router.replace(`/checkout/payment-status?orderId=${encodeURIComponent(id)}&provider=youpi`);
+      if (!e.persisted) return;
+      if (placedStatusHref) router.replace(placedStatusHref);
+      else {
+        submitting.current = false;
+        setBusy(false);
       }
     };
     window.addEventListener('pageshow', onShow);
     return () => window.removeEventListener('pageshow', onShow);
-  }, [router]);
+  }, [router, placedStatusHref]);
 
   // Carry a coupon applied in the cart through to checkout so its discount is
   // reflected in the real order total (the cart stashes it in localStorage).
@@ -193,6 +199,18 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     return () => { cancelled = true; };
   }, [subtotal, fulfillment.restaurantSlug]);
 
+  if (placedStatusHref) {
+    return (
+      <Card className="mx-auto max-w-md">
+        <CardContent className="p-8 text-center" role="status">
+          <Loader2 aria-hidden className="mx-auto size-10 animate-spin text-primary motion-reduce:animate-none" />
+          <h2 className="display mt-4 text-xl font-semibold">Your order is saved</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Finish the payment in the secure window. We send your order to the restaurant as soon as it’s confirmed.</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (lines.length === 0) {
     return <div>Your cart is empty. <Link className="text-primary underline" href="/menu">Browse menu</Link></div>;
   }
@@ -220,12 +238,13 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     const method = submitMethod(paymentMethod, pricing?.total);
     const goesOnline = method === 'RAZORPAY' || method === 'PHONEPE';
     const viaYoupi = useYoupi && goesOnline;
-    if (viaYoupi) {
-      if (youpiStarting.current) return;
-      youpiStarting.current = true;
-    }
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
-    let redirecting = false;
+    let leaving = false;
+    let placedOrderId: string | null = null;
+    // Fetch checkout.js while the order is being placed, so the window opens sooner.
+    if (gateway === 'RAZORPAY' && goesOnline && !viaYoupi) void loadRazorpay();
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
@@ -257,6 +276,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         // No verified mobile yet → the phone step, then back to checkout.
         const gate = await res.clone().json().catch(() => null);
         if (gate?.code === 'PHONE_VERIFICATION_REQUIRED' && typeof gate.redirectTo === 'string') {
+          leaving = true;
           window.location.href = gate.redirectTo;
           return;
         }
@@ -266,6 +286,12 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         throw new Error(apiErrorMessage(await res.text().catch(() => ''), 'Failed to place order'));
       }
       const data = await res.json();
+      // The order exists now: whatever happens next, this form must not submit again.
+      leaving = true;
+      placedOrderId = data.orderId;
+      if (goesOnline && data.payment) {
+        setPlacedStatusHref(`/checkout/payment-status?orderId=${encodeURIComponent(data.orderId)}${data.payment.providerName === 'youpi' ? '&provider=youpi' : ''}`);
+      }
       clear();
       try { window.localStorage.removeItem('flavrly_coupon'); } catch {}
       // Surface the pickup handover code immediately on a successful pickup order.
@@ -291,20 +317,17 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         return;
       }
 
-      if (payment.providerName === 'youpi') youpiPlacedOrderId.current = data.orderId;
       const next = await launchPayment(data.orderId, payment, { merchantName });
-      if (next.kind === 'redirected') {
-        redirecting = true;
-        return;
-      }
-      if (next.notice) toast[next.notice.tone === 'success' ? 'success' : next.notice.tone === 'error' ? 'error' : 'message'](next.notice.text);
+      if (next.kind === 'redirected') return;
+      if (next.notice) toast[next.notice.tone](next.notice.text);
       router.push(next.href);
     } catch (e) {
       toast.error((e as Error).message);
+      if (placedOrderId) router.push(`/orders/${placedOrderId}`);
     } finally {
-      // Stay disabled while navigating to the Flavrly PG checkout.
-      if (!redirecting) {
-        youpiStarting.current = false;
+      // Stay disabled while navigating away.
+      if (!leaving) {
+        submitting.current = false;
         setBusy(false);
       }
     }
@@ -428,29 +451,44 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
 
         <Card>
           <CardContent className="p-5">
-            <h3 className="font-semibold mb-3">Payment</h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {onlineAvailable && (
+            <fieldset>
+              <legend className="font-semibold mb-3">How would you like to pay?</legend>
+              <div className="grid gap-2">
+                {onlineAvailable && (
+                  <PaymentChoice
+                    checked={payingOnline && !useYoupi}
+                    onSelect={() => { setYoupiSelected(false); setPaymentMethod(onlineMethod); }}
+                    icon={Smartphone}
+                    title="Pay online"
+                    subtitle={GATEWAY_LABEL[onlineMethod].methods}
+                  />
+                )}
+                {youpiEnabled && (
+                  <PaymentChoice
+                    checked={useYoupi}
+                    onSelect={() => { setYoupiSelected(true); setPaymentMethod(onlineMethod); }}
+                    icon={Smartphone}
+                    title="UPI (Flavrly PG — experimental)"
+                    subtitle="Pay by UPI. Confirmed after your bank verifies it."
+                  />
+                )}
                 <PaymentChoice
-                  value={onlineMethod}
-                  current={useYoupi ? '' : paymentMethod}
-                  onChange={(v) => { setYoupiSelected(false); setPaymentMethod(v); }}
-                  title={GATEWAY_LABEL[onlineMethod].title}
-                  subtitle={GATEWAY_LABEL[onlineMethod].subtitle}
+                  checked={paymentMethod === 'COD'}
+                  onSelect={() => { setYoupiSelected(false); setPaymentMethod('COD'); }}
+                  icon={Banknote}
+                  title={isPickup ? 'Pay at pickup' : 'Cash on Delivery'}
+                  subtitle={isPickup ? 'Pay at the counter' : 'Pay the rider'}
                 />
-              )}
-              {youpiEnabled && (
-                <button
-                  type="button"
-                  onClick={() => { setYoupiSelected(true); setPaymentMethod(onlineMethod); }}
-                  className={`text-left rounded-lg border p-3 hover:bg-accent ${useYoupi ? 'border-primary bg-primary/5' : ''}`}
-                >
-                  <div className="text-sm font-medium">UPI (Flavrly PG — experimental)</div>
-                  <div className="text-xs text-muted-foreground">Pay by UPI. Confirmed after your bank verifies it.</div>
-                </button>
-              )}
-              <PaymentChoice value="COD" current={paymentMethod} onChange={(v) => { setYoupiSelected(false); setPaymentMethod(v); }} title={isPickup ? 'Pay at pickup' : 'Cash on Delivery'} subtitle={isPickup ? 'Pay at the counter' : 'Pay the rider'} />
-            </div>
+              </div>
+            </fieldset>
+            {gateway && payingOnline && !useYoupi && (
+              <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+                <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  Payment is handled by {GATEWAY_LABEL[gateway].name} on its own secure page. We never see your card number or UPI PIN.
+                </span>
+              </p>
+            )}
             {!onlineAvailable && !youpiEnabled && (
               <p className="mt-2 text-xs text-muted-foreground">Online payment is not available for this restaurant right now.</p>
             )}
@@ -527,9 +565,9 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
               </div>
             )}
             <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
-              {busy ? 'Placing order…' : `Place order · ${money(pricing?.total ?? 0)}`}
+              {busy ? 'Placing order…' : `${payingOnline && pricing?.total > 0 ? 'Pay' : 'Place order ·'} ${money(pricing?.total ?? 0)}`}
             </Button>
-            <p className="mt-2 text-xs text-muted-foreground text-center">By placing this order you agree to our Terms.</p>
+            <p className="mt-2 text-xs text-muted-foreground text-center">By placing this order you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/refunds" className="underline">Refund Policy</Link>.</p>
           </CardContent>
         </Card>
       </aside>
@@ -565,18 +603,23 @@ function FulfillmentChoice<T extends string>({ value, current, onChange, title, 
   );
 }
 
-type PayMethod = 'RAZORPAY' | 'PHONEPE' | 'COD';
-
-function PaymentChoice({ value, current, onChange, title, subtitle }: { value: PayMethod; current: string; onChange: (v: PayMethod) => void; title: string; subtitle: string }) {
-  const active = current === value;
+function PaymentChoice({ checked, onSelect, title, subtitle, icon: Icon }: {
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <button
-      type="button"
-      onClick={() => onChange(value)}
-      className={`text-left rounded-lg border p-3 hover:bg-accent ${active ? 'border-primary bg-primary/5' : ''}`}
+    <label
+      className={`flex min-h-[60px] cursor-pointer items-center gap-3 rounded-lg border p-3 hover:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${checked ? 'border-primary bg-primary/5' : ''}`}
     >
-      <div className="text-sm font-medium">{title}</div>
-      <div className="text-xs text-muted-foreground">{subtitle}</div>
-    </button>
+      <input type="radio" name="payment" className="size-4 shrink-0 accent-primary" checked={checked} onChange={onSelect} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{subtitle}</span>
+      </span>
+      <Icon className="size-5 shrink-0 text-primary" />
+    </label>
   );
 }

@@ -152,6 +152,7 @@ function SettleDialog({ row, target, onClose, onDone }: {
   const [reference, setReference] = useState(row.reference ?? '');
   const [note, setNote] = useState(row.note ?? '');
   const [busy, setBusy] = useState(false);
+  const utrMissing = target === 'PAID' && !/^[A-Za-z0-9]{12,22}$/.test(reference.trim());
 
   async function submit() {
     setBusy(true);
@@ -161,7 +162,12 @@ function SettleDialog({ row, target, onClose, onDone }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: target, reference: reference.trim() || undefined, note: note.trim() || undefined })
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) {
+        const text = await r.text();
+        let message = text;
+        try { message = JSON.parse(text).error ?? text; } catch { /* plain text reply */ }
+        throw new Error(message);
+      }
       toast.success(`Payout marked ${target.toLowerCase()}`);
       onDone();
     } catch (e) {
@@ -186,8 +192,11 @@ function SettleDialog({ row, target, onClose, onDone }: {
             <Phone className="size-3.5" /> <span className="font-mono">{row.rider.phone}</span>
           </div>
           <div>
-            <Label>Processor reference {target === 'PAID' && <span className="text-muted-foreground text-xs">(txn id)</span>}</Label>
-            <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. UPI-2026-XXXX" />
+            <Label htmlFor="payout-ref">{target === 'PAID' ? 'Bank UTR' : 'Reference'} <span className="text-muted-foreground text-xs">({target === 'PAID' ? 'required' : 'optional'})</span></Label>
+            <Input id="payout-ref" value={reference} onChange={(e) => setReference(e.target.value)} required={target === 'PAID'} aria-describedby="payout-ref-help" placeholder="e.g. 412345678901" />
+            {target === 'PAID' && (
+              <p id="payout-ref-help" className="mt-1 text-xs text-muted-foreground">The 12 to 22 letters and digits your bank or UPI app shows for this transfer.</p>
+            )}
           </div>
           <div>
             <Label>Note <span className="text-muted-foreground text-xs">(optional)</span></Label>
@@ -199,7 +208,7 @@ function SettleDialog({ row, target, onClose, onDone }: {
           <Button
             variant={target === 'PAID' ? 'success' : 'destructive'}
             onClick={submit}
-            disabled={busy}
+            disabled={busy || utrMissing}
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : null} Confirm {target.toLowerCase()}
           </Button>

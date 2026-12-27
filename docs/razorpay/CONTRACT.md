@@ -48,7 +48,7 @@ runRazorpayDaily(): Promise<Record<string, unknown>>;
 Fetched payment and refund entities stay `unknown` at the boundary and are parsed with zod.
 
 Webhook: `POST /api/payments/rzp/webhook/[credentialId]`; `platform` = env account. The old `/api/payments/razorpay/webhook` stays as an alias for `platform`. `/api/payments/webhook` is deleted. Verify HMAC on the raw body against current and previous secret, store, answer 200, process with Next `after()`; the sweep replays what is left.
-Jobs (cron, `x-internal-secret`): `/api/platform/jobs/razorpay/run` each minute (replay inbox, reconcile, heal, refunds; about 40 s budget, own lease); `/api/platform/jobs/razorpay/daily` once a day.
+Jobs (cron, `x-internal-secret`): `/api/platform/jobs/razorpay/run` each minute (replay inbox, reconcile, heal, refunds; about 40 s budget, own lease); `/api/platform/jobs/razorpay-daily/run` once a day.
 `sweepUnpaidOnlineOrders` reconciles an order's Razorpay payments itself and acts only on `UNPAID`.
 
 Screens' API (MONEY; types in `src/lib/razorpay-types.ts`):

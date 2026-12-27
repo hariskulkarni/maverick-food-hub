@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
@@ -5,7 +6,9 @@ import { paymentProvider, isPhonePePayment } from '@/server/payments';
 import { PaymentStatus } from '@prisma/client';
 import { rateLimit } from '@/server/http/rate-limit';
 import { auth } from '@/server/auth';
-import { captureRazorpayPayment, releaseOrderAfterCapture } from '@/server/payments/reconcile';
+import { reconcileRazorpayPayment, releaseOrderAfterCapture } from '@/server/payments/reconcile';
+import { razorpayKeySecrets, resolveRazorpayForPayment } from '@/server/payments/razorpay-creds';
+import { secretMatches } from '@/server/http/secret-compare';
 
 const Body = z.object({
   orderId: z.string(),
@@ -40,6 +43,19 @@ export async function POST(req: NextRequest) {
   if (payment.providerName === 'youpi') {
     return Response.json({ ok: false, error: 'This payment is verified by bank reconciliation.' }, { status: 409 });
   }
+  // Razorpay: the signature shows the browser is not inventing this, but only Razorpay's own answer, asked
+  // with the account that opened the session, says whether the money arrived.
+  if (payment.providerName === 'razorpay') {
+    const ownerId = payment.credentialOwnerId ?? (await resolveRazorpayForPayment(payment))?.ownerId;
+    const secrets = ownerId ? await razorpayKeySecrets(ownerId) : [];
+    const signed = secrets.some((s) =>
+      secretMatches(data.signature, crypto.createHmac('sha256', s).update(`${data.providerOrderId}|${data.providerPaymentId}`).digest('hex')),
+    );
+    if (secrets.length && !signed) return Response.json({ ok: false, error: 'Payment could not be verified.' }, { status: 400 });
+    const { state } = await reconcileRazorpayPayment(payment.id, 'checkout');
+    if (state === 'CAPTURED') return Response.json({ ok: true });
+    return Response.json({ ok: false, pending: true, error: 'Your payment is still being confirmed.' }, { status: 202 });
+  }
   const provider = await paymentProvider(orderRow.branch?.restaurantId);
   const verified = await provider.verifyPayment({ providerOrderId: data.providerOrderId, providerPaymentId: data.providerPaymentId, signature: data.signature });
 
@@ -67,14 +83,6 @@ export async function POST(req: NextRequest) {
   // re-capture or clobber a refunded/failed row. For PhonePe, do NOT overwrite
   // providerRef: refunds are addressed by the original merchantOrderId and
   // losing it here would strand the refund path (mirrors reconcile.ts).
-  // Razorpay checkout handler: the order|payment HMAC above authenticates the capture. The shared
-  // helper guards over-collection and moves the PAYMENT_PENDING order into the kitchen queue.
-  if (payment.providerName === 'razorpay') {
-    await captureRazorpayPayment(payment.id, { gatewayPaymentId: data.providerPaymentId, source: 'checkout' });
-    const now = await prisma.payment.findFirst({ where: { id: payment.id }, select: { status: true } });
-    return Response.json({ ok: now?.status === PaymentStatus.CAPTURED });
-  }
-
   const captured = await prisma.payment.updateMany({
     where: { id: payment.id, status: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED] } },
     data: {

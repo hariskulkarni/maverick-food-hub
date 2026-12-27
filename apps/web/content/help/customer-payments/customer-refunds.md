@@ -1,6 +1,6 @@
 ---
 title: Refunds
-summary: When refunds apply, how to ask for one, and where the money goes — your wallet by default, or sometimes your original payment method. Refunds are never automatic.
+summary: When refunds apply, how to ask for one, and where the money goes — your wallet by default, or sometimes your original payment method. Follow each refund on your order page.
 audience: CUSTOMER
 appArea: customer.payments
 tags: refund, wallet, cancellation, money back
@@ -21,7 +21,13 @@ Refunds can be full or partial. To ask for one, [report a problem with your orde
 
 ## Refunds are not automatic
 
-No refund is issued automatically – not even when an order is cancelled. Our support team reviews each case, with the restaurant where needed, and issues the refund if you are entitled to one. If a paid order was cancelled and you haven't heard from us, contact support with your order number.
+Refunds are reviewed by a person – even when an order is cancelled. Our support team reviews each case, with the restaurant where needed, and issues the refund if you are entitled to one. If a paid order was cancelled and you haven't heard from us, contact support with your order number.
+
+There is one exception. If a payment made through Razorpay arrives after your order was cancelled, or you are charged more than once for the same order, the extra payment is sent back in full to the method you paid with. You don't need to ask.
+
+## Follow your refund
+
+Open the order from **My orders** and look under **Payment**. Each refund shows its amount, where it is going, whether it is on its way or sent, and the bank reference once we have one. You can quote that reference to your bank.
 
 ## Where the money goes
 

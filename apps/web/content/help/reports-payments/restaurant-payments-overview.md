@@ -4,7 +4,7 @@ summary: Online payments, cash on delivery and wallet orders, where to connect a
 audience: RESTAURANT_ADMIN
 appArea: admin.reports
 tags: payments, cod, online payment, razorpay, phonepe, settlement, commission, payout
-related: restaurant-sales-reports, restaurant-order-statuses, restaurant-accept-orders
+related: restaurant-razorpay-setup, restaurant-sales-reports, restaurant-order-statuses, restaurant-accept-orders
 language: en
 ---
 ## Payment methods
@@ -16,7 +16,7 @@ Customers can pay in these ways:
 
 ## Connecting a payment gateway
 
-Payment gateways are set up in **Settings > Integrations** (Razorpay payments or PhonePe payments) using a guided wizard. Secrets are stored encrypted. If your restaurant is part of a group, a child restaurant can use the parent's gateway without connecting its own.
+Connect Razorpay in **Payments > Razorpay setup**. See [Connect Razorpay](help:restaurant-razorpay-setup). PhonePe is set up in **Settings > Integrations**. Secrets are stored encrypted. If your restaurant is part of a group, a child restaurant can use the parent's gateway without connecting its own.
 
 ## Seeing your payments
 

@@ -5,7 +5,7 @@
  *   listForRestaurant(restaurantId)       → status + summary for every provider
  *   saveConfig(restaurantId, provider, c) → encrypt, upsert, mark CONNECTED
  *   testAndSave(restaurantId, provider, c)→ test() first, then save with status
- *   disconnect(restaurantId, provider)    → delete row
+ *   disconnect(restaurantId, provider)    → delete row (Razorpay: keep the keys, old payments need them)
  *
  * Runtime callers (payments, notifications) use `getConfig` to prefer
  * tenant-stored creds over env. If neither exists, the adapter falls back
@@ -13,9 +13,11 @@
  */
 
 import { prisma } from '../db';
-import { decryptJSON, encryptJSON } from '../crypto';
+import { decryptJSON, encryptJSON, maskSecret } from '../crypto';
+import { audit } from '../audit';
 import { PROVIDERS, PROVIDER_LIST, ProviderKey } from './providers';
 import { wrap, invalidateTag, keys as cacheKeys } from '../cache';
+import { saveRazorpayKeys } from '../payments/razorpay-creds';
 
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED' | 'FAILED';
 
@@ -43,7 +45,9 @@ export async function getConfig(restaurantId: string, provider: ProviderKey): Pr
       });
       if (!row || row.status !== 'CONNECTED') return null;
       try {
-        return decryptJSON<Record<string, string>>(row.configEncrypted);
+        // `_history` holds replaced Razorpay keys (payments/razorpay-creds.ts); no caller here may see them.
+        const { _history, ...config } = decryptJSON<Record<string, string>>(row.configEncrypted);
+        return config;
       } catch {
         return null;
       }
@@ -77,6 +81,9 @@ export interface InheritedConfig {
  *
  * Only the id lookups are uncached (they are indexed primary-key reads); the
  * credential decrypt itself still goes through the cached getConfig above.
+ *
+ * Razorpay fails closed: a row that exists but cannot be used throws instead of
+ * sending the outlet's money to the parent's account.
  */
 export async function getConfigInherited(
   restaurantId: string,
@@ -92,6 +99,13 @@ export async function getConfigInherited(
     const config = await getConfig(currentId, provider);
     if (config) {
       return { config, ownerRestaurantId: currentId, inherited: currentId !== restaurantId };
+    }
+    if (provider === 'RAZORPAY') {
+      const row = await prisma.integrationCredential.findUnique({
+        where: { restaurantId_provider: { restaurantId: currentId, provider } },
+        select: { status: true },
+      });
+      if (row && row.status !== 'DISCONNECTED') throw new Error(`Razorpay keys of restaurant ${currentId} cannot be used`);
     }
 
     const row: { parentId: string | null } | null = await prisma.restaurant.findUnique({
@@ -161,7 +175,36 @@ export async function testConfig(provider: ProviderKey, config: Record<string, s
   return def.test(config);
 }
 
+/**
+ * Razorpay keys that fail the test are not stored: the working ones (own or inherited) keep taking payments.
+ * Keys being replaced are kept inside the encrypted blob for old payments.
+ */
+async function testAndSaveRazorpay(restaurantId: string, raw: Record<string, string>, userId?: string) {
+  const [keyId, keySecret, webhookSecret] = [raw.keyId, raw.keySecret, raw.webhookSecret].map((v) => (v ?? '').trim());
+  const result = webhookSecret
+    ? await testConfig('RAZORPAY', { keyId, keySecret, webhookSecret })
+    : { ok: false, error: 'The webhook signing secret is required.' };
+  if (result.ok) {
+    await saveRazorpayKeys(restaurantId, { keyId, keySecret, webhookSecret }, PROVIDERS.RAZORPAY.buildSummary({ keyId, keySecret, webhookSecret }) as any, userId);
+  } else {
+    await prisma.integrationCredential.updateMany({
+      where: { restaurantId, provider: 'RAZORPAY' },
+      data: { lastTestedAt: new Date(), lastError: result.error ?? 'Test failed' },
+    });
+  }
+  await invalidateTag(`integration:${restaurantId}:RAZORPAY`);
+  await audit('integration.connect', {
+    actorId: userId,
+    restaurantId,
+    entityType: 'IntegrationCredential',
+    entityId: `${restaurantId}:RAZORPAY`,
+    after: { provider: 'RAZORPAY', keyId: maskSecret(keyId), ok: result.ok },
+  });
+  return result;
+}
+
 export async function testAndSave(restaurantId: string, provider: ProviderKey, config: Record<string, string>, userId?: string) {
+  if (provider === 'RAZORPAY') return testAndSaveRazorpay(restaurantId, config, userId);
   const result = await testConfig(provider, config);
   await saveConfig(restaurantId, provider, config, {
     status: result.ok ? 'CONNECTED' : 'FAILED',
@@ -172,6 +215,12 @@ export async function testAndSave(restaurantId: string, provider: ProviderKey, c
 }
 
 export async function disconnect(restaurantId: string, provider: ProviderKey) {
-  await prisma.integrationCredential.deleteMany({ where: { restaurantId, provider: provider as any } });
+  if (provider === 'RAZORPAY') {
+    // Payments already taken still need these keys to be confirmed and refunded.
+    await prisma.integrationCredential.updateMany({ where: { restaurantId, provider }, data: { status: 'DISCONNECTED' } });
+    await audit('integration.disconnect', { restaurantId, entityType: 'IntegrationCredential', entityId: `${restaurantId}:RAZORPAY` });
+  } else {
+    await prisma.integrationCredential.deleteMany({ where: { restaurantId, provider: provider as any } });
+  }
   await invalidateTag(`integration:${restaurantId}:${provider}`);
 }

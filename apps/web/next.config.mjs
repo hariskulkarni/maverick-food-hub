@@ -11,7 +11,7 @@ const nextConfig = {
   // Don't advertise the framework (info-disclosure hardening).
   poweredByHeader: false,
   eslint: { ignoreDuringBuilds: true },
-  serverExternalPackages: ['twilio', 'nodemailer', 'pdfkit', 'argon2', 'razorpay', '@aws-sdk/client-s3'],
+  serverExternalPackages: ['twilio', 'nodemailer', 'pdfkit', 'argon2', '@aws-sdk/client-s3'],
   experimental: {
     serverActions: { bodySizeLimit: '10mb' }
   },
@@ -74,19 +74,19 @@ const nextConfig = {
       "frame-ancestors 'none'",
       // PhonePe's redirect flow POSTs the browser onward to mercury and to bank
       // ACS pages; 'self' alone would block the hand-off.
-      "form-action 'self' https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com",
+      "form-action 'self' https://*.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com",
       // mercury*.phonepe.com serves the PayPage checkout bundle (mercury-stg for
       // UAT, mercury for production); api*.phonepe.com is the PG API host the
       // bundle talks to.
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://*.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://maps.googleapis.com https://accounts.google.com https://verify.msg91.com https://control.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' data: blob: https://images.unsplash.com https://*.unsplash.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://maps.googleapis.com https://*.googleusercontent.com" +
+      "img-src 'self' data: blob: https://*.razorpay.com https://images.unsplash.com https://*.unsplash.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://maps.googleapis.com https://*.googleusercontent.com" +
         (process.env.IMAGE_CDN_HOST ? ` https://${process.env.IMAGE_CDN_HOST}` : ''),
       "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com https://api.phonepe.com https://api-preprod.phonepe.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://maps.googleapis.com https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://control.msg91.com https://verify.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com",
       // The PhonePe iframe PayPage renders inside a mercury-hosted frame; UPI
       // intent hand-offs also need the upi:// scheme to survive form-action.
-      "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://verify.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com https://www.google.com " + youpiAdminOrigin + " " + youpiAuthOrigin,
+      "frame-src 'self' https://*.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://verify.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com https://www.google.com " + youpiAdminOrigin + " " + youpiAuthOrigin,
       // Hero/carousel videos: same-origin uploads (/uploads), blob previews,
       // and pasted external direct-file URLs (CDN/S3) over https.
       "media-src 'self' blob: data: https:",
@@ -104,7 +104,7 @@ const nextConfig = {
       // opener relationship.
       { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=(self)' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")' },
       // HSTS only when actually serving over HTTPS (meaningless/ignored over HTTP). 2 years + preload.
       ...(httpsEnabled
         ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' }]
