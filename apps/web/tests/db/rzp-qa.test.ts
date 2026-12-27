@@ -110,7 +110,12 @@ async function startFront(fakeBase: string) {
       }
       const asked = req.url!.match(/\/orders\/([^/]+)\/payments/)?.[1];
       if (asked) await front.onOrderAsk?.(asked);
-      const forward = () => realFetch(`${fakeBase}/v1/${req.url!.replace(/^\/v1\//, '')}`, { method: req.method, headers, body: raw || undefined });
+      // Only the path and query come from the request: the host is always the local fake.
+      const target = new URL(fakeBase);
+      const { pathname, search } = new URL(req.url!, fakeBase);
+      target.pathname = pathname;
+      target.search = search;
+      const forward = () => realFetch(target, { method: req.method, headers, body: raw || undefined });
       if (isRefund && front.lateRefunds > 0) {
         front.lateRefunds--;
         req.socket.destroy();
