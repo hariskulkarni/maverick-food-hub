@@ -4,7 +4,7 @@ import { prisma } from '@/server/db';
 import { findFeedbackByOrder, FEEDBACK_WINDOW_MS } from '@/server/feedback';
 import { resolveGoogleReviewUrl } from '@/server/reviews/acquisition';
 import { OrderTrackerClient } from './tracker-client';
-import { moneyBack, refundBankRef } from '@/lib/checkout-helpers';
+import { moneyBack, refundBankRef, sentAgain } from '@/lib/checkout-helpers';
 import { CUSTOMER_ORDER_INCLUDE } from '@/server/customer-order-view';
 
 export const metadata = { title: 'Order' };
@@ -47,7 +47,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     <OrderTrackerClient
       order={JSON.parse(JSON.stringify(o))}
       // providerData stays on the server; only the bank reference goes to the browser.
-      refunds={refunds.map((r) => ({
+      refunds={refunds.filter((r) => !sentAgain(r, refunds)).map((r) => ({
         id: r.id,
         amount: Number(r.amount),
         destination: r.destination,

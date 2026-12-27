@@ -431,6 +431,21 @@ describe('read routes', () => {
       // Near misses: settled since, failed for another reason, plainly paid.
       await pay({ extraCapturedAt: new Date(), status: 'REFUNDED' });
       await failed(await pay({ status: 'REFUNDED' }));
+      // Sent again since: pending or paid is not owed, and a second failure counts once.
+      const again = (p: { id: string; orderId: string }, status: 'PENDING' | 'COMPLETED' | 'FAILED', amount = 300) =>
+        prisma.refund.create({ data: { orderId: p.orderId, paymentId: p.id, amount, destination: 'ORIGINAL_PAYMENT', status, createdAt: new Date(Date.now() + 60_000) } });
+      for (const status of ['PENDING', 'COMPLETED'] as const) {
+        const p = await pay();
+        await failed(p);
+        await again(p, status);
+      }
+      const twice = await pay();
+      await failed(twice);
+      want.OWED.push((await again(twice, 'FAILED')).id);
+      // A smaller refund since does not cover the one that failed.
+      const part = await pay();
+      want.OWED.push((await failed(part)).id);
+      await again(part, 'COMPLETED', 100);
       await pay({ status: 'FAILED', errorMessage: 'Card declined' });
       return want;
     };

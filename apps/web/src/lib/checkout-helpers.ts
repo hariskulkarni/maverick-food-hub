@@ -106,6 +106,11 @@ export function moneyBack(
   return refunds.some((r) => r.status === 'COMPLETED') || payments.some((p) => p.status === 'REFUNDED') ? 'REFUND_SENT' : 'NOT_REFUNDED';
 }
 
+/** A failed refund that was tried again since, for at least as much: the newer attempt tells the story. */
+export function sentAgain<R extends { paymentId: string | null; status: string; amount: unknown; createdAt: Date }>(r: R, all: R[]): boolean {
+  return r.status === 'FAILED' && !!r.paymentId && all.some((n) => n.paymentId === r.paymentId && n.createdAt > r.createdAt && Number(n.amount) >= Number(r.amount));
+}
+
 /** Bank reference the customer can quote, from Refund.providerData. Null when the gateway has not sent one. */
 export function refundBankRef(providerData: unknown): string | null {
   const arn = (providerData as { arn?: unknown } | null)?.arn;

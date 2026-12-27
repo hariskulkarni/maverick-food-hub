@@ -141,7 +141,8 @@ export function OrdersExplorer({ initial, restaurants, filters }: { initial: Ord
                     <td className="px-4 py-3"><Badge variant="muted" className="text-[10px]">{o.paymentMethod}</Badge></td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">₹{Number(o.total).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{o.assignment?.rider?.user?.name ?? '—'}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{timeAgo(o.placedAt)}</td>
+                    {/* The clock moves between server and browser, so this text may differ on load. */}
+                    <td suppressHydrationWarning className="px-4 py-3 text-xs text-muted-foreground">{timeAgo(o.placedAt)}</td>
                     <td className="px-4 py-3 text-right">
                       <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setActiveId(o.id); }}>
                         Open <ArrowUpRight className="size-3.5" />

@@ -189,9 +189,9 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
           <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className="mt-1 h-11" />
         </label>
       </div>
-      <BusyButton busy={busy} disabled={!destination} onClick={submit} className="w-full">
+      <BusyButton busy={busy} disabled={!destination || !(amount > 0)} onClick={submit} className="w-full">
         {busy ? <Loader2 className="animate-spin" /> : <Undo2 />}
-        {destination ? <>Refund {rupees(amount || 0)} {destination === 'WALLET' ? 'to wallet' : 'to original payment'}</> : 'Choose where to send the money'}
+        {destination && !(amount > 0) ? 'Enter an amount' : destination ? <>Refund {rupees(amount)} {destination === 'WALLET' ? 'to wallet' : 'to original payment'}</> : 'Choose where to send the money'}
       </BusyButton>
     </div>
   );

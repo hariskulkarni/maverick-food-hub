@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { apiErrorMessage, canPayNow, checkoutAttempt, exactMoney, lostReplyMessage, moneyBack, submitMethod } from '@/lib/checkout-helpers';
+import { apiErrorMessage, canPayNow, checkoutAttempt, exactMoney, lostReplyMessage, moneyBack, sentAgain, submitMethod } from '@/lib/checkout-helpers';
 
 describe('submitMethod (P0-1)', () => {
   it('₹0 order is settled by WALLET, otherwise the chosen method', () => {
@@ -71,5 +71,15 @@ describe('moneyBack', () => {
   it('a finished refund is sent, not on its way', () => {
     expect(moneyBack([pay()], [refund('COMPLETED', null)])).toBe('REFUND_SENT');
     expect(moneyBack([pay({ status: 'REFUNDED', extraCapturedAt: new Date() })], [refund('COMPLETED')])).toBe('REFUND_SENT');
+  });
+});
+
+describe('sentAgain', () => {
+  const r = (status: string, min: number, amount = 100, paymentId: string | null = 'p1') => ({ status, amount, paymentId, createdAt: new Date(min * 60_000) });
+  it('hides a failed refund only when a newer attempt on the same payment covers it', () => {
+    const failed = r('FAILED', 1);
+    expect(sentAgain(failed, [failed, r('COMPLETED', 2)])).toBe(true);
+    for (const other of [r('COMPLETED', 0), r('COMPLETED', 2, 50), r('COMPLETED', 2, 100, 'p2')]) expect(sentAgain(failed, [failed, other])).toBe(false);
+    expect(sentAgain(r('PENDING', 1), [r('COMPLETED', 2)])).toBe(false);
   });
 });

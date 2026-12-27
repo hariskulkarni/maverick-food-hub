@@ -10,7 +10,8 @@ import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
-import { money, fmtDate } from '@/lib/utils';
+import { exactMoney } from '@/lib/checkout-helpers';
+import { fmtDate } from '@/lib/utils';
 import { ReorderButton } from './reorder-button';
 import { FeedbackBanner } from './feedback-banner';
 import { FeedbackDialog, type FeedbackLite } from './feedback-dialog';
@@ -70,7 +71,7 @@ export function OrdersClient({ orders }: { orders: OrderRow[] }) {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-semibold">{money(o.total as any)}</div>
+                  <div className="font-semibold">{exactMoney(Number(o.total))}</div>
                   <div className="text-xs text-muted-foreground">{o.paymentMethod}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">

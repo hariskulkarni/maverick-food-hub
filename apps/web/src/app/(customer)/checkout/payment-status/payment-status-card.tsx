@@ -97,14 +97,14 @@ function copyFor(p: PaymentStatusCardProps): { title: string; body: ReactNode; n
       };
     case 'REFUND_SENT':
       return {
-        title: 'Your refund has been sent',
+        title: 'A refund has been sent',
         body: 'Your order page shows how much was sent and where it went.',
         note: 'When it shows up depends on your bank or payment provider.',
       };
     case 'NOT_REFUNDED':
       return {
         title: 'We have your payment, but this order is closed',
-        body: 'The order was cancelled or couldn’t be completed. No refund is under way at the moment.',
+        body: 'The order was cancelled or couldn’t be completed. No refund has been sent yet.',
         note: 'Please contact us with your order number and we’ll look into your payment.',
       };
     case 'FAILED':
@@ -148,7 +148,7 @@ export function PaymentStatusCard(p: PaymentStatusCardProps) {
             )}
             {p.amount !== null && (
               <div className="flex gap-1.5">
-                <dt className="text-muted-foreground">Amount</dt>
+                <dt className="text-muted-foreground">Order total</dt>
                 <dd className="font-medium">{exactMoney(p.amount)}</dd>
               </div>
             )}

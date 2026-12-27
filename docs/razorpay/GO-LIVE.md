@@ -64,7 +64,7 @@ Switch a restaurant between PhonePe and Razorpay only while it is closed.
 
 ## 5. Stop or roll back
 
-- Stop new Razorpay payments: `RAZORPAY_NEW_PAYMENTS_DISABLED="true"` in `apps/web/.env`, then `pm2 restart rm-web --update-env`. Webhooks, recovery and refunds keep running.
+- Stop new Razorpay payments: `RAZORPAY_NEW_PAYMENTS_DISABLED="true"` in `apps/web/.env`, then `pm2 restart <name> --update-env`. Get the name from `pm2 ls` first: the repo's own files disagree (`rm-web` in `scripts/go-live.sh`, `flavrly-prod` in `ecosystem.config.js`). Webhooks, recovery and refunds keep running.
 - Code rollback: `bash scripts/go-live.sh rollback <previous sha>`. The migration only adds columns, tables and indexes, so the old code runs on it. Do not roll back while Razorpay payments or refunds are open: the old code lacks the recovery job and the per-account webhook URL.
 
 ## 6. Owner inputs still missing

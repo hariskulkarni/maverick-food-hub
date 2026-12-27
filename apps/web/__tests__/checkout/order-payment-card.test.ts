@@ -48,10 +48,10 @@ describe('PaymentCard', () => {
   });
   it('a cancelled paid order without a refund says that, and where to ask', () => {
     for (const status of ['CANCELLED_BY_RESTAURANT', 'REFUND_PENDING']) {
-      expect(html([], status)).toMatch(/We have your payment, and no refund is under way.*href="\/help\?order=o1"/);
+      expect(html([], status)).toMatch(/We have your payment, and no refund has been sent yet.*href="\/help\?order=o1"/);
     }
     expect(html([], 'RECEIVED')).not.toContain('refund');
-    expect(html([{}], 'CANCELLED_BY_RESTAURANT')).not.toContain('no refund is under way');
+    expect(html([{}], 'CANCELLED_BY_RESTAURANT')).not.toContain('no refund has been sent yet');
   });
   it('shows refunds to the paisa', () => {
     expect(html([{ amount: 50.5 }])).toMatch(/₹\s?50\.50/);
@@ -101,7 +101,7 @@ describe('order page', () => {
     const order = { status: 'REFUND_PENDING', payments: [pay('CAPTURED')], statusEvents: ['CANCELLED_BY_RESTAURANT', 'REFUND_PENDING'].map((status) => ({ status, createdAt: '2026-12-27T10:00:00.000Z' })) };
     const html = page(order, true);
     expect(html).toContain('Cancelled by Restaurant');
-    expect(html).toContain('no refund is under way');
+    expect(html).toContain('no refund has been sent yet');
     expect(html).not.toContain('Refund Under Review');
     expect(page(order)).toContain('Refund Under Review');
   });

@@ -43,13 +43,13 @@ describe('payment status card', () => {
   });
   it('closed, paid and not refunded: says so, promises nothing, and offers help', () => {
     const html = card({ phase: 'NOT_REFUNDED', closed: true });
-    expect(html).toContain('No refund is under way');
+    expect(html).toContain('No refund has been sent yet');
     expect(html).toContain('href="/help?order=o1"');
     expect(html).not.toMatch(/on its way|sending your money|Pay now/);
   });
   it('a finished refund does not read as still on its way', () => {
     const html = card({ phase: 'REFUND_SENT' });
-    expect(html).toContain('Your refund has been sent');
+    expect(html).toContain('A refund has been sent');
     expect(html).not.toMatch(/on its way|We’re sending/);
   });
   it('shows paise', () => {

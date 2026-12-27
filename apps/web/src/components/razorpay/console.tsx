@@ -330,7 +330,8 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
           order: order(p.orderCode, p.restaurantName),
           status: (
             <span className="block space-y-1">
-              {badge(tab, p.status)}
+              {/* A second payment on a paid order is stored as AUTHORIZED, but the money was collected. */}
+              {badge(tab, p.extra && p.status === 'AUTHORIZED' ? 'CAPTURED' : p.status)}
               {p.extra && <span className="block text-xs font-medium">{returned ? 'Extra payment, sent back' : 'Extra payment: must go back to the customer'}</span>}
               {p.error && <span className="block text-xs text-muted-foreground">{p.error}</span>}
             </span>

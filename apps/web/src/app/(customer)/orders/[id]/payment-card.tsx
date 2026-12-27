@@ -75,7 +75,7 @@ export function PaymentCard({ order, refunds, noRefund }: { order: any; refunds:
 
         {closed && state === 'PAID' && noRefund && refunds.length === 0 && (
           <p className="mt-3 text-sm text-muted-foreground">
-            This order was cancelled or couldn’t be completed. We have your payment, and no refund is under way at the moment. Please contact us and we’ll look into it.
+            This order was cancelled or couldn’t be completed. We have your payment, and no refund has been sent yet. Please contact us and we’ll look into it.
           </p>
         )}
         {(refunds.length > 0 || closed) && (
