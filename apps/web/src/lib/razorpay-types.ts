@@ -1,0 +1,90 @@
+/** Shapes shared by the Razorpay API routes and their screens. Money is integer paise; dates are ISO strings. */
+export type RzpMode = 'test' | 'live';
+
+export interface RzpSetupStatus {
+  connection: 'CONNECTED' | 'DISCONNECTED' | 'FAILED';
+  /** Restaurant whose keys are used; differs from the viewed one when inherited. Null when none. */
+  owner: { id: string; name: string } | null;
+  inherited: boolean;
+  /** Which gateway a new checkout would use right now. */
+  activeGateway: 'RAZORPAY' | 'PHONEPE' | null;
+  mode: RzpMode | null;
+  keyIdMasked: string | null;
+  webhookUrl: string | null;
+  webhookSecretSet: boolean;
+  webhookEvents: string[];
+  lastWebhookAt: string | null;
+  lastError: string | null;
+  /** True only when a customer can pay through Razorpay now. */
+  acceptingPayments: boolean;
+  /** Plain-language reasons why not; empty when acceptingPayments. */
+  blockers: string[];
+  openPayments: number;
+}
+
+export interface RzpPaymentRow {
+  id: string;
+  orderId: string;
+  orderCode: string | null;
+  restaurantName: string;
+  status: 'PENDING' | 'AUTHORIZED' | 'CAPTURED' | 'FAILED' | 'REFUNDED';
+  /** Paid twice or paid after cancellation: money that must go back. */
+  extra: boolean;
+  amountPaise: number;
+  feePaise: number | null;
+  refundedPaise: number;
+  gatewayPaymentId: string | null;
+  settlementUtr: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface RzpRefundRow {
+  id: string;
+  orderId: string;
+  orderCode: string | null;
+  restaurantName: string;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED';
+  amountPaise: number;
+  gatewayRefundId: string | null;
+  /** Bank reference the customer can quote. */
+  arn: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface RzpDisputeRow {
+  id: string;
+  orderId: string | null;
+  orderCode: string | null;
+  restaurantName: string;
+  amountPaise: number;
+  phase: string;
+  status: string;
+  reasonCode: string | null;
+  respondBy: string | null;
+}
+
+export interface RzpSettlementRow {
+  id: string;
+  restaurantName: string;
+  amountPaise: number;
+  feesPaise: number;
+  taxPaise: number;
+  status: string;
+  utr: string | null;
+  createdAt: string;
+}
+
+export interface RzpPage<T> {
+  rows: T[];
+  nextCursor: string | null;
+}
+
+export interface RzpAttention {
+  openDisputes: number;
+  nextDisputeDeadline: string | null;
+  failedRefunds: number;
+  extraCaptures: number;
+  deadLetteredEvents: number;
+}

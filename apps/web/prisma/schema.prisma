@@ -2056,6 +2056,17 @@ model Payment {
   providerRef  String? // razorpay order/payment id
   providerData Json?
   errorMessage String?
+  // Razorpay: providerRef stays the gateway order id for good; the pay_ id lives here.
+  gatewayPaymentId  String?
+  gatewayKeyId      String?   // public key id used to open this session
+  credentialOwnerId String?   // restaurant whose keys collected the money, "platform" for env keys, null = unknown
+  gatewayLinkId     String?   // plink_ id when paid through a Payment Link (pay at door)
+  extraCapturedAt   DateTime? // real money received beyond the payment that paid the order; must be refunded
+  gatewayFeePaise   Int?      // fee reported by the gateway, tax included
+  gatewayTaxPaise   Int?
+  settlementId      String?
+  settlementUtr     String?
+  settledAt         DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -2064,7 +2075,10 @@ model Payment {
   pgAttempt PgPaymentAttempt?
 
   @@index([orderId])
+  @@unique([providerName, gatewayPaymentId])
   @@index([providerRef])
+  @@index([gatewayLinkId])
+  @@index([settlementId])
 }
 
 /// Where a refund's money goes. Platform policy: default to the customer's
@@ -5109,4 +5123,42 @@ model PlatformFlag {
   updatedBy String?
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
+}
+
+/// A Razorpay dispute, mirrored from webhooks and a daily fetch. Answered in the Razorpay Dashboard.
+model RazorpayDispute {
+  id                  String    @id // disp_...
+  credentialOwnerId   String
+  gatewayPaymentId    String
+  paymentId           String?
+  orderId             String?
+  amountPaise         Int
+  amountDeductedPaise Int       @default(0)
+  currency            String    @default("INR")
+  phase               String
+  status              String
+  reasonCode          String?
+  respondBy           DateTime?
+  alertedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([credentialOwnerId, status, respondBy])
+  @@index([paymentId])
+}
+
+/// A Razorpay settlement (bank transfer to the key owner), mirrored daily.
+model RazorpaySettlement {
+  id                String    @id // setl_...
+  credentialOwnerId String
+  amountPaise       Int
+  feesPaise         Int       @default(0)
+  taxPaise          Int       @default(0)
+  status            String
+  utr               String?
+  gatewayCreatedAt  DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([credentialOwnerId, gatewayCreatedAt])
 }
