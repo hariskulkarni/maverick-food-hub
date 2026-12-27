@@ -127,6 +127,8 @@ export interface PlaceOrderInput {
   scheduledFor?: Date | string | null;
   /** DINE_IN only — the confirmed reservation this order redeems. */
   reservationId?: string | null;
+  /** Unique per customer: a second order with the same value is refused by the database. */
+  clientRequestId?: string;
 }
 
 export async function placeOrder(input: PlaceOrderInput) {
@@ -594,6 +596,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     const o = await tx.order.create({
       data: {
         code: genOrderCode(),
+        clientRequestId: input.clientRequestId,
         branchId: branch.id,
         customerId: input.customerId,
         addressId: address?.id ?? null,
@@ -838,6 +841,8 @@ export async function transitionOrder(
     actorId?: string;
     note?: string;
     scopeRestaurantId?: string;
+    /** The status the caller decided on. If the order has moved since, nothing happens and this throws. */
+    from?: OrderStatus;
     /** Set ONLY by pg/fulfillment.ts after a bank-verified allocation (D3/D6). */
     pgRelease?: boolean;
     /** Dispatch-telemetry source for the OrderEvent row (default: ADMIN when an actor is known, else SYSTEM). */
@@ -854,6 +859,9 @@ export async function transitionOrder(
     where: opts.scopeRestaurantId ? { id: orderId, branch: { restaurantId: opts.scopeRestaurantId } } : { id: orderId },
     include: { customer: true, branch: { select: { restaurantId: true, restaurant: { select: { parentId: true } } } } }
   });
+  if (opts.from && order.status !== opts.from) {
+    throw new OrderTransitionError(`Order is ${order.status}, no longer ${opts.from}`);
+  }
   // Idempotent: a double-click or replay that targets the current state is a no-op success.
   if (order.status === next) return order;
   if (!ALLOWED_NEXT[order.status].includes(next)) {

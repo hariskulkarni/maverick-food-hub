@@ -9,6 +9,7 @@ import { auth } from '@/server/auth';
 import { reconcileRazorpayPayment, releaseOrderAfterCapture } from '@/server/payments/reconcile';
 import { razorpayKeySecrets, resolveRazorpayForPayment } from '@/server/payments/razorpay-creds';
 import { secretMatches } from '@/server/http/secret-compare';
+import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
   orderId: z.string(),
@@ -26,7 +27,8 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
 
-  const data = Body.parse(await req.json());
+  const data = parseOrJsonError(Body, await req.json().catch(() => null));
+  if (data instanceof Response) return data;
   // Look up the order's restaurant (to pick the tenant's creds) and its owner.
   const orderRow = await prisma.order.findUnique({
     where: { id: data.orderId },

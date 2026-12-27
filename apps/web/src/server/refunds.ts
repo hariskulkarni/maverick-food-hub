@@ -27,7 +27,7 @@ import { requestPgRefund, PgRefundError, walletRefundAllowed } from './pg/refund
 import { decimalToPaise } from './pg/money';
 import { RefundError } from './refund-error';
 import { gatewayPaymentIdOf } from './razorpay/shared';
-import { COUNTS_TOWARDS_ORDER_CAP, isOutsideOrder, lockOrder, razorpayReceived, refundRazorpayPayment } from './razorpay/refunds';
+import { COUNTS_TOWARDS_ORDER_CAP, isOutsideOrder, lockOrder, orderPot, razorpayReceived, refundRazorpayPayment } from './razorpay/refunds';
 import { walletRestoredForOrder } from './order-benefits';
 
 export type RefundDest = 'WALLET' | 'ORIGINAL_PAYMENT';
@@ -148,7 +148,7 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
   const remaining = Math.round((refundBase - alreadyRefunded) * 100) / 100;
   if (remaining <= 0) {
     if (order.payments.some((p) => p.extraCapturedAt && p.status !== 'REFUNDED')) {
-      throw new RefundError('This payment arrived after the order was closed and is refunded automatically. If that refund failed, send it from the Razorpay Dashboard.', 409);
+      throw new RefundError('This payment arrived after the order was closed and is refunded automatically. If that refund failed, a super admin can send it again from the Razorpay screen.', 409);
     }
     throw new RefundError(received === 0 ? 'No payment was received for this order, so there is nothing to refund.' : 'This order is already fully refunded.');
   }
@@ -199,7 +199,10 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
       // total. Re-sum here (and the Serializable isolation below makes two
       // concurrent refunds conflict rather than both committing).
       const priorAgg = await tx.refund.aggregate({ where: { orderId: order.id, ...COUNTS_TOWARDS_ORDER_CAP }, _sum: { amount: true } });
-      const remainingNow = Math.round((refundBase - Number(priorAgg._sum.amount ?? 0)) * 100) / 100;
+      // Razorpay orders are read again as a whole: a payment can turn out to be late or extra after the check above.
+      const remainingNow = viaRazorpay
+        ? (await orderPot(tx, order.id)).left / 100
+        : Math.round((refundBase - Number(priorAgg._sum.amount ?? 0)) * 100) / 100;
       if (amount > remainingNow) {
         throw new RefundError(`Refund exceeds the refundable balance (₹${remainingNow.toFixed(2)} left).`);
       }

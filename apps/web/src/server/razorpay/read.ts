@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { prisma } from '../db';
 import { decimalToPaise } from '../pg/money';
 import type { RzpAttention, RzpDisputeRow, RzpPage, RzpPaymentRow, RzpRefundRow, RzpSettlementRow } from '@/lib/razorpay-types';
+import { NOT_ACCEPTED } from '../payments/razorpay-reconcile';
 import { gatewayPaymentIdOf } from './shared';
 
 const PAGE = 25;
@@ -66,7 +67,10 @@ async function refunds(restaurantId: string | null, status?: RefundStatus, curso
     where: { ...razorpayRefund, status, order: ofOrder(restaurantId) },
     orderBy: newestFirst,
     ...after(cursor),
-    include: { order: { select: orderSelect } },
+    include: {
+      order: { select: orderSelect },
+      payment: { select: { status: true, extraCapturedAt: true, refunds: { where: { status: RefundStatus.PENDING, destination: RefundDestination.ORIGINAL_PAYMENT }, select: { id: true } } } },
+    },
   });
   return page(rows, (r) => ({
     id: r.id,
@@ -78,6 +82,7 @@ async function refunds(restaurantId: string | null, status?: RefundStatus, curso
     gatewayRefundId: r.providerRef,
     arn: text(r.providerData, 'arn'),
     error: text(r.providerData, 'error'),
+    canRetry: r.status === RefundStatus.FAILED && !!r.payment?.extraCapturedAt && r.payment.status !== PaymentStatus.REFUNDED && !r.payment.refunds.length,
     createdAt: r.createdAt.toISOString(),
   }));
 }
@@ -167,7 +172,7 @@ export async function razorpayListResponse(list: string, restaurantId: string | 
 }
 
 export async function razorpayAttention(restaurantId: string | null): Promise<RzpAttention> {
-  const [open, failedRefunds, extraCaptures, deadLetteredEvents] = await Promise.all([
+  const [open, failedRefunds, extraCaptures, amountMismatches, deadLetteredEvents] = await Promise.all([
     prisma.$queryRaw<{ n: number; next: Date | null }[]>`
       SELECT count(*)::int AS n, min(d."respondBy") FILTER (WHERE d."respondBy" > (now() AT TIME ZONE 'UTC')) AS next
       ${disputeFrom} WHERE d."status" = 'open' AND ${disputeScope(restaurantId)}`,
@@ -183,6 +188,9 @@ export async function razorpayAttention(restaurantId: string | null): Promise<Rz
     prisma.payment.count({
       where: { providerName: 'razorpay', extraCapturedAt: { not: null }, status: { not: PaymentStatus.REFUNDED }, order: ofOrder(restaurantId) },
     }),
+    prisma.payment.count({
+      where: { providerName: 'razorpay', errorMessage: { startsWith: NOT_ACCEPTED }, order: ofOrder(restaurantId) },
+    }),
     prisma.paymentWebhookEvent.count({
       where: { provider: 'razorpay', processed: false, deadLetteredAt: { not: null }, ...(restaurantId ? { restaurantId } : {}) },
     }),
@@ -192,6 +200,7 @@ export async function razorpayAttention(restaurantId: string | null): Promise<Rz
     nextDisputeDeadline: open[0]!.next?.toISOString() ?? null,
     failedRefunds,
     extraCaptures,
+    amountMismatches,
     deadLetteredEvents,
   };
 }

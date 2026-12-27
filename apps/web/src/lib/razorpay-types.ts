@@ -64,6 +64,8 @@ export interface RzpRefundRow {
   /** Bank reference the customer can quote. */
   arn: string | null;
   error: string | null;
+  /** A failed refund of a late or extra payment that a super admin can send again. */
+  canRetry: boolean;
   createdAt: string;
 }
 
@@ -100,5 +102,7 @@ export interface RzpAttention {
   nextDisputeDeadline: string | null;
   failedRefunds: number;
   extraCaptures: number;
+  /** Razorpay took money that does not match the order, so it was not accepted. */
+  amountMismatches: number;
   deadLetteredEvents: number;
 }

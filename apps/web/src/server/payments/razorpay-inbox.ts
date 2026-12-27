@@ -32,9 +32,21 @@ const KEEP: Record<string, string[]> = {
   settlement: ['id', 'status'],
 };
 
+const Wrapped = z.object({ entity: z.record(z.string(), z.unknown()) });
 const Envelope = z.object({
   event: z.string().min(1).max(100),
-  payload: z.record(z.string(), z.object({ entity: z.record(z.string(), z.unknown()) })).default({}),
+  // Some events put plain values such as created_at next to the entities.
+  payload: z
+    .record(z.string(), z.unknown())
+    .default({})
+    .transform((p) => {
+      const out: Partial<Record<string, z.infer<typeof Wrapped>>> = {};
+      for (const [kind, v] of Object.entries(p)) {
+        const e = Wrapped.safeParse(v);
+        if (e.success) out[kind] = e.data;
+      }
+      return out;
+    }),
 });
 type Entities = Partial<Record<string, Record<string, unknown>>>;
 
@@ -163,7 +175,7 @@ const CLAIMS_PAID = ['payment.captured', 'order.paid', 'payment_link.paid'];
 /** Returns a note for events that need nothing from us. Throws to be tried again. */
 async function processEvent(ev: EventRow): Promise<string | null> {
   const { payload } = Envelope.parse(ev.rawPayload);
-  const e: Entities = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, v.entity]));
+  const e: Entities = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, v?.entity]));
   const type = ev.eventType;
   const relevant = /^(payment\.(authorized|captured|failed|pending)|payment\.dispute\..+|order\.paid|payment_link\.paid|refund\..+)$/.test(type);
   if (!relevant) return null;

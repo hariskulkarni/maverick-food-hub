@@ -60,6 +60,7 @@ Screens' API (MONEY; types in `src/lib/razorpay-types.ts`):
 | GET `/api/{admin,platform}/razorpay/attention` | RzpAttention |
 | POST `/api/platform/razorpay/payments/[id]/recheck` | { state } |
 | POST `/api/platform/razorpay/refunds/[id]/recheck` | { status } |
+| POST `/api/platform/razorpay/refunds/[id]/retry` | { status }: a failed refund of a late or extra payment, sent again as a new attempt |
 Admin routes are bound to `currentRestaurant()` and ignore `restaurantId`. Platform routes need SUPER_ADMIN. Writes are audited.
 
 Checkout session additions (`OnlinePaymentSession`): `prefill?: { name?, email?, contact? }`, `callbackUrl?: string`. Callback route `POST /api/payments/rzp/callback` (CORE) accepts Razorpay's form post, reconciles, and redirects 303 to `/checkout/payment-status?orderId=`. It never trusts the form for state.

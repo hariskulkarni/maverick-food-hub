@@ -125,19 +125,26 @@ describe('console', () => {
     expect(html(returned.cells.status)).toContain('sent back');
   });
   it('offers rechecks to the platform only, and only on unfinished rows', () => {
-    const refund: RzpRefundRow = { id: 'f1', orderId: 'o', orderCode: 'ORD-1', restaurantName: 'R', status: 'PENDING', amountPaise: 100, gatewayRefundId: null, arn: null, error: null, createdAt: pay.createdAt };
+    const refund: RzpRefundRow = { id: 'f1', orderId: 'o', orderCode: 'ORD-1', restaurantName: 'R', status: 'PENDING', amountPaise: 100, gatewayRefundId: null, arn: null, error: null, canRetry: false, createdAt: pay.createdAt };
     expect(table('refunds', [refund], 'admin', recheck).columns.map((c) => c.key)).not.toContain('action');
     const rows = table('refunds', [refund, { ...refund, id: 'f2', status: 'COMPLETED' }], 'platform', recheck).rows;
     expect(rows.map((r) => r.cells.action)).toEqual(['recheck f1', undefined]);
+    const action = (id: string, again?: boolean) => `${again ? 'send again' : 'recheck'} ${id}`;
+    expect(table('refunds', [{ ...refund, status: 'FAILED', canRetry: true }], 'platform', action).rows[0].cells.action).toBe('send again f1');
     expect(html(rows[0].cells.status)).toContain('Sent, waiting for confirmation');
   });
   it('flags dead-lettered events, and says when all is clear', () => {
-    const clear = { openDisputes: 0, nextDisputeDeadline: null, failedRefunds: 0, extraCaptures: 0, deadLetteredEvents: 0 };
+    const clear = { openDisputes: 0, nextDisputeDeadline: null, failedRefunds: 0, extraCaptures: 0, amountMismatches: 0, deadLetteredEvents: 0 };
     const show = () => {};
     expect(renderToStaticMarkup(h(AttentionSummary, { data: clear, scope: 'admin', show }))).toContain('Nothing needs your attention');
     const dead = renderToStaticMarkup(h(AttentionSummary, { data: { ...clear, deadLetteredEvents: 2 }, scope: 'platform', show }));
     expect(dead).toContain('Razorpay messages not processed');
     expect(dead).not.toContain('Refunds that failed');
+    for (const scope of ['admin', 'platform'] as const) {
+      const wrong = renderToStaticMarkup(h(AttentionSummary, { data: { ...clear, amountMismatches: 1 }, scope, show }));
+      expect(wrong).toContain('Wrong amount taken');
+      expect(wrong).toContain('refund it there');
+    }
   });
   it('shows the restaurant filter to the platform only', () => {
     const restaurants = [{ id: 'r1', name: 'Spice Garden' }];

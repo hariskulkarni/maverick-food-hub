@@ -53,7 +53,6 @@ async function riderAssignment(assignmentId: string, userId: string) {
           payments: {
             where: { providerName: { in: ['phonepe', 'razorpay'] } },
             orderBy: { createdAt: 'desc' },
-            take: 1,
             select: { id: true, status: true, errorMessage: true, providerName: true, providerData: true },
           },
         },
@@ -121,10 +120,25 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const assignment = await riderAssignment(id, session.user.id);
   if (!assignment) return new Response('Not found', { status: 404 });
 
-  const payment = assignment.order.payments[0];
+  const { payments } = assignment.order;
+  const payment = payments[0];
   if (!payment) return Response.json({ state: 'NONE' });
 
-  if (payment.status === PaymentStatus.CAPTURED || payment.status === PaymentStatus.REFUNDED) {
+  // An earlier page can be paid after a newer one was opened.
+  if (payments.some((p) => p.status === PaymentStatus.CAPTURED)) {
+    return Response.json({ state: 'COMPLETED', paymentStatus: PaymentStatus.CAPTURED });
+  }
+  /** Before the rider is told to take cash, every earlier Razorpay page must be known to be unpaid. */
+  const earlier = async (): Promise<'COMPLETED' | 'PENDING' | 'FAILED'> => {
+    for (const p of payments.slice(1)) {
+      if (p.providerName !== 'razorpay') continue;
+      const { state } = await reconcileRazorpayPayment(p.id, 'poll');
+      if (state !== 'UNPAID') return state === 'CAPTURED' ? 'COMPLETED' : 'PENDING';
+    }
+    return 'FAILED';
+  };
+
+  if (payment.status === PaymentStatus.REFUNDED) {
     return Response.json({ state: 'COMPLETED', paymentStatus: payment.status });
   }
 
@@ -132,23 +146,21 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { state } = await reconcileRazorpayPayment(payment.id, 'poll');
     const expireAt = (payment.providerData as { expireAt?: number } | null)?.expireAt ?? 0;
     const over = state === 'UNPAID' && (payment.status === PaymentStatus.FAILED || expireAt < Date.now());
+    const shown = state === 'CAPTURED' ? 'COMPLETED' : over ? await earlier() : 'PENDING';
     return Response.json({
-      state: state === 'CAPTURED' ? 'COMPLETED' : over ? 'FAILED' : 'PENDING',
+      state: shown,
       indeterminate: state === 'UNKNOWN',
-      error: over ? 'The payment page has closed and no money was taken. Open it again, or take cash.' : undefined,
+      error: shown === 'FAILED' ? 'The payment page has closed and no money was taken. Open it again, or take cash.' : undefined,
     });
   }
 
   const outcome = await reconcilePhonePePayment(payment.id);
+  const shown =
+    outcome.status === PaymentStatus.CAPTURED ? 'COMPLETED' : outcome.status === PaymentStatus.FAILED ? await earlier() : 'PENDING';
   return Response.json({
-    state:
-      outcome.status === PaymentStatus.CAPTURED
-        ? 'COMPLETED'
-        : outcome.status === PaymentStatus.FAILED
-          ? 'FAILED'
-          : 'PENDING',
+    state: shown,
     paymentStatus: outcome.status,
     indeterminate: Boolean(outcome.indeterminate),
-    error: outcome.error ?? payment.errorMessage ?? undefined,
+    error: shown === 'COMPLETED' ? undefined : (outcome.error ?? payment.errorMessage ?? undefined),
   });
 }

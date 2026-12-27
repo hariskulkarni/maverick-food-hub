@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
 import { launchPayment } from '@/lib/launch-payment';
 import { loadRazorpay } from '@/lib/razorpay-checkout';
-import { apiErrorMessage, submitMethod } from '@/lib/checkout-helpers';
+import { apiErrorMessage, checkoutAttempt, submitMethod, type CheckoutAttempt } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 
 interface Addr { id: string; label: string; line1: string; line2?: string | null; city: string; postalCode: string; isDefault?: boolean; }
@@ -87,6 +87,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   // re-renders the disabled button, and stays set while the browser redirects to
   // the gateway so a second order/session is never started.
   const submitting = useRef(false);
+  const attempt = useRef<CheckoutAttempt | null>(null);
   // Status page of the online order just placed. Also replaces the form, whose
   // cart is already empty, while the payment window is open over it.
   const [placedStatusHref, setPlacedStatusHref] = useState<string | null>(null);
@@ -246,31 +247,36 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     // Fetch checkout.js while the order is being placed, so the window opens sooner.
     if (gateway === 'RAZORPAY' && goesOnline && !viaYoupi) void loadRazorpay();
     try {
+      const order = {
+        branchId,
+        // Address only travels with a delivery order.
+        addressId: isDelivery ? addressId : undefined,
+        items: lines.map((l) => ({
+          menuItemId: l.kind === 'item' ? l.refId : undefined,
+          comboId: l.kind === 'combo' ? l.refId : undefined,
+          quantity: l.quantity,
+          notes: l.notes,
+          // Variant + modifier selections — the server re-prices from these.
+          selectedVariantId: l.selectedVariantId ?? undefined,
+          selectedModifierOptionIds: l.selectedModifierOptionIds ?? undefined
+        })),
+        couponCode: appliedCoupon || undefined,
+        paymentMethod: method,
+        paymentRail: viaYoupi ? 'youpi' : undefined,
+        customerNotes: notes,
+        walletApply: walletApply ? Math.min(walletBalance, 500) : 0,
+        loyaltyApply: loyaltyApply ? Math.min(loyaltyPoints, LOYALTY_MAX_REDEEM_PER_ORDER) : 0,
+        fulfillmentType,
+        scheduledFor: scheduledForIso
+      };
+      // Kept for the tab, so a reload after a lost answer still finds the order. Storage may be blocked.
+      try { attempt.current ??= JSON.parse(window.sessionStorage.getItem('flavrly_checkout_attempt') ?? 'null'); } catch {}
+      attempt.current = checkoutAttempt(attempt.current, JSON.stringify(order));
+      try { window.sessionStorage.setItem('flavrly_checkout_attempt', JSON.stringify(attempt.current)); } catch {}
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          branchId,
-          // Address only travels with a delivery order.
-          addressId: isDelivery ? addressId : undefined,
-          items: lines.map((l) => ({
-            menuItemId: l.kind === 'item' ? l.refId : undefined,
-            comboId: l.kind === 'combo' ? l.refId : undefined,
-            quantity: l.quantity,
-            notes: l.notes,
-            // Variant + modifier selections — the server re-prices from these.
-            selectedVariantId: l.selectedVariantId ?? undefined,
-            selectedModifierOptionIds: l.selectedModifierOptionIds ?? undefined
-          })),
-          couponCode: appliedCoupon || undefined,
-          paymentMethod: method,
-          paymentRail: viaYoupi ? 'youpi' : undefined,
-          customerNotes: notes,
-          walletApply: walletApply ? Math.min(walletBalance, 500) : 0,
-          loyaltyApply: loyaltyApply ? Math.min(loyaltyPoints, LOYALTY_MAX_REDEEM_PER_ORDER) : 0,
-          fulfillmentType,
-          scheduledFor: scheduledForIso
-        })
+        body: JSON.stringify({ ...order, clientRequestId: attempt.current.id })
       });
       if (res.status === 403) {
         // No verified mobile yet → the phone step, then back to checkout.
@@ -289,6 +295,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       // The order exists now: whatever happens next, this form must not submit again.
       leaving = true;
       placedOrderId = data.orderId;
+      attempt.current = null;
+      try { window.sessionStorage.removeItem('flavrly_checkout_attempt'); } catch {}
       if (goesOnline && data.payment) {
         setPlacedStatusHref(`/checkout/payment-status?orderId=${encodeURIComponent(data.orderId)}${data.payment.providerName === 'youpi' ? '&provider=youpi' : ''}`);
       }
@@ -312,7 +320,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       // The order committed but the gateway was unreachable. Send the customer
       // to tracking, where "Pay now" mints a fresh session.
       if (!payment) {
-        toast.error(data.paymentError ? `${data.paymentError} You can pay from your order page.` : 'We couldn’t open the payment page. Use “Pay now” on your order page.');
+        // No reason given: an earlier press already placed this order and nothing is left to pay.
+        if (data.paymentError) toast.error(`${data.paymentError} You can pay from your order page.`);
         router.push(`/orders/${data.orderId}`);
         return;
       }

@@ -71,7 +71,7 @@ export async function lockOrder(tx: Tx, orderId: string): Promise<void> {
   await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
 }
 
-async function orderPot(db: Tx, orderId: string) {
+export async function orderPot(db: Tx, orderId: string) {
   const order = await db.order.findUniqueOrThrow({
     where: { id: orderId },
     include: { payments: true, refunds: { include: { payment: true } } },
@@ -122,12 +122,13 @@ async function settlePayment(tx: Tx, paymentId: string): Promise<void> {
 
 const autoRefundId = (paymentId: string) => `rzauto_${paymentId}`;
 
-/** Insert the PENDING row. `amountPaise: 'ALL'` is the automatic refund: whatever is left of this payment, once ever. */
+/** Insert the PENDING row. `amountPaise: 'ALL'` is the automatic refund: whatever is left of this payment, once ever unless a person retries it. */
 async function reserve(a: {
   paymentId: string;
   amountPaise: number | 'ALL';
   reason: string | null;
   actorId: string | null;
+  retry?: boolean;
 }): Promise<string | null> {
   const { orderId } = await prisma.payment.findUniqueOrThrow({ where: { id: a.paymentId }, select: { orderId: true } });
   return prisma.$transaction(
@@ -135,7 +136,7 @@ async function reserve(a: {
       await lockOrder(tx, orderId);
       const p = await tx.payment.findUniqueOrThrow({ where: { id: a.paymentId }, include: { refunds: true } });
       const auto = a.amountPaise === 'ALL';
-      if (auto && p.refunds.some((r) => r.id === autoRefundId(p.id))) return null;
+      if (auto && !a.retry && p.refunds.some((r) => r.id === autoRefundId(p.id))) return null;
       if (!gatewayPaymentIdOf(p) || (p.status !== PaymentStatus.CAPTURED && !(p.extraCapturedAt && p.status !== PaymentStatus.REFUNDED))) {
         if (auto && p.status === PaymentStatus.REFUNDED) return null;
         throw new RefundError('Razorpay has not collected money for this payment, so there is nothing to refund.', 409);
@@ -143,7 +144,7 @@ async function reserve(a: {
       const held = p.refunds.filter((r) => r.destination === RefundDestination.ORIGINAL_PAYMENT && r.status !== RefundStatus.FAILED);
       const left = decimalToPaise(p.amount) - held.reduce((n, r) => n + decimalToPaise(r.amount), 0);
       if (a.amountPaise === 'ALL') {
-        if (left <= 0) return null;
+        if (left <= 0 || (a.retry && held.some((r) => r.status === RefundStatus.PENDING))) return null;
       } else {
         if (held.some((r) => r.status === RefundStatus.PENDING && !r.providerRef)) {
           throw new RefundError('A refund on this payment is still waiting for an answer from Razorpay. Wait for it to finish before sending another.', 409);
@@ -156,7 +157,7 @@ async function reserve(a: {
       }
       const r = await tx.refund.create({
         data: {
-          ...(auto ? { id: autoRefundId(p.id) } : {}),
+          ...(auto ? { id: autoRefundId(p.id) + (a.retry ? `_${p.refunds.length + 1}` : '') } : {}),
           orderId,
           paymentId: p.id,
           amount: paiseToInrString(a.amountPaise === 'ALL' ? left : a.amountPaise),
@@ -214,7 +215,7 @@ async function alertFailed(refundId: string, payment: Payment, ownerId: string, 
     entityId: refundId,
     windowMin: 24 * 60,
     subject: `Razorpay refund failed for order ${order?.code ?? payment.orderId}`,
-    body: `The refund did not go through, so the customer has not been paid back.\nReason from Razorpay: ${reason}\nFix the cause (for example, top up the Razorpay balance), then ${isOutsideOrder(payment) ? 'refund this payment in the Razorpay Dashboard' : 'send the refund again'}. It is not retried automatically.`,
+    body: `The refund did not go through, so the customer has not been paid back.\nReason from Razorpay: ${reason}\nFix the cause (for example, top up the Razorpay balance), then ${isOutsideOrder(payment) ? 'a super admin can send it again from the Refunds tab of the Razorpay screen' : 'send the refund again'}. It is not retried automatically.`,
   });
 }
 
@@ -276,6 +277,15 @@ export async function applyRazorpayRefundEntity(owner: string, entity: unknown):
   if (payment) await applyEntity(payment, owner, e);
 }
 
+/** Record every refund Razorpay lists for a payment, whoever made it. Throws when the list cannot be read. */
+async function applyListed(payment: Payment, gatewayId: string, owner: RazorpayOwner): Promise<Entity[]> {
+  const { items } = z
+    .object({ items: z.array(Entity) })
+    .parse(await razorpayRequest<unknown>(owner.creds, 'GET', `/payments/${gatewayId}/refunds?count=100`));
+  for (const e of items) if (e.payment_id === gatewayId) await applyEntity(payment, owner.ownerId, e);
+  return items;
+}
+
 /** Ask Razorpay about one refund, sending it again when Razorpay has never seen it. Gateway trouble changes nothing. */
 export async function recheckRazorpayRefund(refundId: string): Promise<{ status: RefundStatus }> {
   const r = await prisma.refund.findUnique({ where: { id: refundId }, include: { payment: true } });
@@ -292,10 +302,7 @@ export async function recheckRazorpayRefund(refundId: string): Promise<{ status:
   const owner = await resolveRazorpayForPayment(payment);
   if (!owner) return { status: r.status };
   try {
-    const { items } = z
-      .object({ items: z.array(Entity) })
-      .parse(await razorpayRequest<unknown>(owner.creds, 'GET', `/payments/${gatewayId}/refunds?count=100`));
-    for (const e of items) if (e.payment_id === gatewayId) await applyEntity(payment, owner.ownerId, e);
+    const items = await applyListed(payment, gatewayId, owner);
     const now = await read();
     if (now.status === RefundStatus.PENDING && !now.providerRef && items.length < 100 && Date.now() - r.createdAt.getTime() > RESUBMIT_AFTER_MS) {
       await submit(refundId, owner);
@@ -309,6 +316,8 @@ export async function recheckRazorpayRefund(refundId: string): Promise<{ status:
 
 // ── Entry points ────────────────────────────────────────────────────────────
 
+const NO_KEYS = 'The Razorpay keys that took this payment cannot be used right now, so the refund was NOT sent. Check the Razorpay settings.';
+
 export async function refundRazorpayPayment(a: {
   paymentId: string;
   amountPaise: number;
@@ -318,9 +327,7 @@ export async function refundRazorpayPayment(a: {
   const payment = await prisma.payment.findUnique({ where: { id: a.paymentId } });
   if (payment?.providerName !== 'razorpay') throw new RefundError('Razorpay payment not found.', 404);
   const owner = await resolveRazorpayForPayment(payment);
-  if (!owner) {
-    throw new RefundError('The Razorpay keys that took this payment cannot be used right now, so the refund was NOT sent. Check the Razorpay settings.', 502);
-  }
+  if (!owner) throw new RefundError(NO_KEYS, 502);
   const refundId = (await reserve(a))!;
   await submit(refundId, owner);
   const r = await prisma.refund.findUniqueOrThrow({ where: { id: refundId } });
@@ -346,6 +353,41 @@ export async function autoRefundRazorpay(paymentId: string, cause: 'LATE_CAPTURE
     subject: `Automatic Razorpay refund for order ${payment.order.code}`,
     body: `${why}. A full refund to the customer's original payment method was started automatically. Its result is on the Razorpay refunds screen.`,
   });
+}
+
+/**
+ * A super admin sends a failed refund of a late or extra payment again, as a new attempt. Razorpay's own list is read
+ * first, so money already returned (for example from the Dashboard) is recorded and never sent twice.
+ */
+export async function retryExtraRefund(refundId: string, actorId: string): Promise<{ refundId: string; status: RefundStatus }> {
+  const r = await prisma.refund.findUnique({ where: { id: refundId }, include: { payment: true } });
+  const payment = r?.payment;
+  const gatewayId = payment && gatewayPaymentIdOf(payment);
+  if (!r || !gatewayId || payment.providerName !== 'razorpay' || r.destination !== RefundDestination.ORIGINAL_PAYMENT) {
+    throw new RefundError('Razorpay refund not found.', 404);
+  }
+  if (r.status !== RefundStatus.FAILED || !payment.extraCapturedAt) {
+    throw new RefundError('Only a failed refund of a late or extra payment can be sent again here.', 409);
+  }
+  const owner = await resolveRazorpayForPayment(payment);
+  if (!owner) throw new RefundError(NO_KEYS, 502);
+  let listed: Entity[];
+  try {
+    listed = await applyListed(payment, gatewayId, owner);
+  } catch (e) {
+    log.warn({ refundId, err: (e as Error).message }, 'razorpay refund: retry refused, earlier refunds unknown');
+    throw new RefundError('Razorpay did not answer, so nothing was sent. Try again in a few minutes.', 502);
+  }
+  // A refund we hold as FAILED may still be open at Razorpay.
+  if (listed.length >= 100 || listed.some((e) => e.status === 'pending')) {
+    throw new RefundError('Razorpay is still working on a refund of this payment. Wait for it to finish.', 409);
+  }
+  const id = await reserve({ paymentId: payment.id, amountPaise: 'ALL', reason: r.reason, actorId, retry: true });
+  if (!id) throw new RefundError('Nothing was sent: this money is already back with the customer, or a refund is already on its way.', 409);
+  await submit(id, owner);
+  await advanceOrder(payment.id, actorId);
+  const { status } = await prisma.refund.findUniqueOrThrow({ where: { id }, select: { status: true } });
+  return { refundId: id, status };
 }
 
 /** Finish refunds whose outcome is still open. Unanswered ones every 2 minutes, accepted ones every 30. */

@@ -38,6 +38,19 @@ export function apiErrorMessage(raw: string, fallback = 'Something went wrong. P
   }
 }
 
+export interface CheckoutAttempt { id: string | undefined; request: string; at: number }
+const ATTEMPT_MS = 30 * 60_000;
+
+/**
+ * The id sent with an order. The same request keeps its id, so pressing again after a lost answer finds the order
+ * already made. A changed cart gets a new one, and so does an old attempt: that is someone ordering the same again.
+ */
+export function checkoutAttempt(prev: CheckoutAttempt | null, request: string, now = Date.now()): CheckoutAttempt {
+  if (prev && prev.request === request && now - prev.at < ATTEMPT_MS) return prev;
+  // Missing in old web views; the server accepts an order without an id.
+  return { id: crypto.randomUUID?.(), request, at: now };
+}
+
 /** Order statuses from which the customer can (re)start an online payment. */
 export const PAYABLE_ORDER_STATUSES = ['PAYMENT_PENDING', 'PAYMENT_FAILED'] as const;
 

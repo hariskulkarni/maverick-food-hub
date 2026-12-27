@@ -72,7 +72,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   try {
     const paySession = await startOnlinePayment(order.id);
-    return Response.json({ ok: true, payment: paySession });
+    // The customer's name, email and phone are for the customer's own checkout only.
+    const payment = order.customerId === session.user.id ? paySession : { ...paySession, prefill: undefined };
+    return Response.json({ ok: true, payment });
   } catch (e) {
     if (e instanceof OnlinePaymentError) {
       return Response.json({ error: e.message, reason: 'payment_start_failed' }, { status: e.status });

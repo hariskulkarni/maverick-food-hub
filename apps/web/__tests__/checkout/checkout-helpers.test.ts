@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { apiErrorMessage, canPayNow, submitMethod } from '@/lib/checkout-helpers';
+import { apiErrorMessage, canPayNow, checkoutAttempt, submitMethod } from '@/lib/checkout-helpers';
 
 describe('submitMethod (P0-1)', () => {
   it('₹0 order is settled by WALLET, otherwise the chosen method', () => {
@@ -18,6 +18,16 @@ describe('apiErrorMessage (P2-17)', () => {
     expect(apiErrorMessage('Unauthorized')).toBe('Unauthorized');
     expect(apiErrorMessage('<html>oops</html>')).toMatch(/Something went wrong/);
     expect(apiErrorMessage('')).toMatch(/Something went wrong/);
+  });
+});
+
+describe('checkoutAttempt', () => {
+  it('keeps the id for the same request, and makes a new one for a changed cart or an old attempt', () => {
+    const first = checkoutAttempt(null, 'cart-a', 0);
+    expect(first.id).toMatch(/^[\w-]{8,64}$/);
+    expect(checkoutAttempt(first, 'cart-a', 60_000).id).toBe(first.id);
+    expect(checkoutAttempt(first, 'cart-b', 60_000).id).not.toBe(first.id);
+    expect(checkoutAttempt(first, 'cart-a', 31 * 60_000).id).not.toBe(first.id);
   });
 });
 

@@ -35,13 +35,15 @@ async function unsettledCaptures(): Promise<string[]> {
     SELECT p."id" FROM "Payment" p JOIN "Order" o ON o."id" = p."orderId"
     WHERE p."providerName" = 'razorpay' AND p."gatewayPaymentId" IS NOT NULL AND p."createdAt" > timezone('utc', now()) - interval '30 days'
       AND (
-        (p."extraCapturedAt" IS NOT NULL AND p."status" <> 'REFUNDED' AND NOT EXISTS (SELECT 1 FROM "Refund" r WHERE r."paymentId" = p."id"))
+        (p."extraCapturedAt" IS NOT NULL AND p."status" <> 'REFUNDED'
+          -- A failed automatic refund waits for a person; any other failed refund does not stop the automatic one.
+          AND NOT EXISTS (SELECT 1 FROM "Refund" r WHERE r."paymentId" = p."id" AND (r."status" <> 'FAILED' OR r."id" LIKE 'rzauto\\_%')))
         OR (p."status" = 'CAPTURED' AND p."extraCapturedAt" IS NULL AND (
           o."status" IN ('PAYMENT_PENDING', 'PAYMENT_FAILED')
           OR EXISTS (SELECT 1 FROM "CodCollection" c WHERE c."orderId" = o."id" AND c."status" = 'PENDING_COLLECTION')
           OR (o."status"::text LIKE 'CANCELLED%' AND o."paymentMethod" <> 'COD'
               AND NOT EXISTS (SELECT 1 FROM "OrderStatusEvent" e WHERE e."orderId" = o."id" AND e."status" = 'RECEIVED')
-              AND NOT EXISTS (SELECT 1 FROM "Refund" r WHERE r."paymentId" = p."id")))))
+              AND NOT EXISTS (SELECT 1 FROM "Refund" r WHERE r."paymentId" = p."id" AND r."status" <> 'FAILED')))))
     ORDER BY p."createdAt" LIMIT 100`;
   return rows.map((r) => r.id);
 }
@@ -68,14 +70,19 @@ export async function runRazorpaySweep(opts: { budgetMs?: number } = {}): Promis
       const counts: Record<string, number> = {};
       for (const id of await duePayments()) {
         if (Date.now() >= until) break;
-        const { state } = await reconcileRazorpayPayment(id, 'sweep');
-        counts[state] = (counts[state] ?? 0) + 1;
-        if (state === 'UNPAID') {
-          await closeUnneededLink(id);
-          await prisma.payment.updateMany({
-            where: { id, status: 'PENDING', gatewayLinkId: null, order: { status: { in: CLOSED_STATUSES } } },
-            data: { status: 'FAILED', errorMessage: 'Not paid before the order was closed.' },
-          });
+        try {
+          const { state } = await reconcileRazorpayPayment(id, 'sweep');
+          counts[state] = (counts[state] ?? 0) + 1;
+          if (state === 'UNPAID') {
+            await closeUnneededLink(id);
+            await prisma.payment.updateMany({
+              where: { id, status: 'PENDING', gatewayLinkId: null, order: { status: { in: CLOSED_STATUSES } } },
+              data: { status: 'FAILED', errorMessage: 'Not paid before the order was closed.' },
+            });
+          }
+        } catch (e) {
+          counts.failed = (counts.failed ?? 0) + 1;
+          log.error({ paymentId: id, err: (e as Error).message }, 'razorpay sweep: payment failed');
         }
       }
       return counts;

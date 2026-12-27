@@ -1219,6 +1219,8 @@ model Order {
   code       String      @unique // e.g. ORD-AB12CD
   branchId   String
   customerId String
+  // Minted once per checkout by the browser, so a retried POST /api/orders returns the first order.
+  clientRequestId String?
   addressId  String?
   status     OrderStatus @default(RECEIVED)
 
@@ -1313,6 +1315,7 @@ model Order {
   @@index([status, placedAt])
   @@index([branchId, fulfillmentType, status])
   @@index([scheduledFor])
+  @@unique([customerId, clientRequestId])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

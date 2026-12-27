@@ -120,6 +120,7 @@ export async function startOnlinePayment(
   // A retry of an order whose earlier attempt was Flavrly PG stays on Flavrly PG.
   // Flavrly PG never supersedes or re-mints blindly: createPgAttempt decides (contract D8).
   if (opts.rail === 'youpi' || order.payments.some((p) => p.providerName === 'youpi')) {
+    await refuseIfPaidOnRazorpay(order.payments, false);
     return startYoupiSession(order, opts);
   }
 
@@ -130,6 +131,7 @@ export async function startOnlinePayment(
     log.error({ err: (e as Error).message, orderId: order.id }, 'no payment gateway for order');
     throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);
   }
+  await refuseIfPaidOnRazorpay(order.payments, provider.name === 'razorpay');
   if (provider.name === 'razorpay') return startRazorpaySession(order, provider, amount);
 
   // C7: mark any prior non-terminal online attempt as superseded before minting
@@ -212,6 +214,21 @@ export async function startOnlinePayment(
   return toSession(payment.id, providerOrder);
 }
 
+/**
+ * An earlier Razorpay attempt may have gone through without us hearing about it. Ask before taking money again.
+ * Razorpay itself takes one payment per open order; another gateway knows nothing of it, so there only a clear "not paid" will do.
+ */
+async function refuseIfPaidOnRazorpay(payments: { id: string; status: PaymentStatus; providerName: string | null }[], staysOnRazorpay: boolean) {
+  for (const p of payments) {
+    if (p.providerName !== 'razorpay') continue;
+    const { state } = await reconcileRazorpayPayment(p.id, 'retry');
+    if (state === 'CAPTURED') throw new OnlinePaymentError('This order is already paid.', 409);
+    if (staysOnRazorpay ? state === 'UNKNOWN' && p.status === PaymentStatus.AUTHORIZED : state !== 'UNPAID') {
+      throw new OnlinePaymentError('Your earlier payment is still being confirmed. Please wait a few minutes.', 409);
+    }
+  }
+}
+
 const OPENING_MS = 20_000; // longer than one gateway call may take
 
 /**
@@ -232,16 +249,6 @@ async function startRazorpaySession(
 ): Promise<OnlinePaymentSession> {
   const amountPaise = decimalToPaise(amount.toFixed(2));
   if (amountPaise < RAZORPAY_MIN_PAISE) throw new OnlinePaymentError('Online payment needs an order of at least ₹1.');
-
-  // An earlier attempt may have gone through without us hearing about it. Ask before taking money again.
-  for (const p of order.payments) {
-    if (p.providerName !== 'razorpay') continue;
-    const { state } = await reconcileRazorpayPayment(p.id, 'retry');
-    if (state === 'CAPTURED') throw new OnlinePaymentError('This order is already paid.', 409);
-    if (state === 'UNKNOWN' && p.status === PaymentStatus.AUTHORIZED) {
-      throw new OnlinePaymentError('Your earlier payment is still being confirmed. Please wait a few minutes.', 409);
-    }
-  }
 
   const session = (paymentId: string, providerOrderId: string): OnlinePaymentSession => ({
     paymentId,

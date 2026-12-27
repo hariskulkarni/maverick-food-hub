@@ -80,7 +80,8 @@ export async function releaseOrderBenefitsOnCancel(
   }
 
   // Wallet / points: only when no money was captured or bank-allocated (refund flow owns that case).
-  const money = await tx.payment.count({ where: { orderId, status: { in: ['CAPTURED', 'REFUNDED'] }, method: { not: 'WALLET' } } });
+  // Late or extra Razorpay money (extraCapturedAt) goes back by itself and pays for nothing here.
+  const money = await tx.payment.count({ where: { orderId, status: { in: ['CAPTURED', 'REFUNDED'] }, method: { not: 'WALLET' }, extraCapturedAt: null } });
   const allocated = await tx.pgAllocation.count({ where: { orderId, reversedAt: null } });
   if (money > 0 || allocated > 0) return out;
 

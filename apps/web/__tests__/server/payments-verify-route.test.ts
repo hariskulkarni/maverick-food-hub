@@ -116,6 +116,11 @@ describe('Flavrly PG payments are never captured by browser verify', () => {
   });
 });
 
+it.each(['', 'not json', '{}', '{"orderId":1}'])('malformed body %j: 400, not a crash', async (body) => {
+  const res = await POST(new Request('http://x/api/payments/verify', { method: 'POST', body }) as any);
+  expect(res.status).toBe(400);
+});
+
 describe('Razorpay: the signature only opens the door, Razorpay itself is asked', () => {
   const sign = (secret: string) => crypto.createHmac('sha256', secret).update('po1|pp1').digest('hex');
   beforeEach(() => {

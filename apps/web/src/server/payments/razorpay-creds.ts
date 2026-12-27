@@ -163,12 +163,22 @@ export async function resolveRazorpayForPayment(p: {
   let same = sameAccount.get(pair);
   if (same === undefined) {
     const ref = await prisma.payment.findFirst({
-      where: { orderId: p.orderId, providerName: 'razorpay', gatewayKeyId: p.gatewayKeyId, providerRef: { startsWith: 'order_' } },
-      select: { providerRef: true },
+      where: {
+        orderId: p.orderId,
+        providerName: 'razorpay',
+        gatewayKeyId: p.gatewayKeyId,
+        OR: [{ providerRef: { startsWith: 'order_' } }, { gatewayPaymentId: { not: null } }, { gatewayLinkId: { not: null } }],
+      },
+      select: { providerRef: true, gatewayPaymentId: true, gatewayLinkId: true },
     });
     if (ref) {
+      const path = ref.providerRef?.startsWith('order_')
+        ? `/orders/${ref.providerRef}`
+        : ref.gatewayPaymentId
+          ? `/payments/${ref.gatewayPaymentId}`
+          : `/payment_links/${ref.gatewayLinkId}`;
       try {
-        await razorpayRequest(toOwner(ownerId, current, keys).creds, 'GET', `/orders/${ref.providerRef}`);
+        await razorpayRequest(toOwner(ownerId, current, keys).creds, 'GET', path);
         same = true;
       } catch (e) {
         // 401/403 says the current key is bad, not that the account differs.

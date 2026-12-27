@@ -57,3 +57,7 @@ CREATE TABLE "RazorpaySettlement" (
   CONSTRAINT "RazorpaySettlement_pkey" PRIMARY KEY ("id")
 );
 CREATE INDEX "RazorpaySettlement_credentialOwnerId_gatewayCreatedAt_idx" ON "RazorpaySettlement"("credentialOwnerId", "gatewayCreatedAt");
+
+-- A retried POST /api/orders must return the first order, not create a second one.
+ALTER TABLE "Order" ADD COLUMN "clientRequestId" TEXT;
+CREATE UNIQUE INDEX "Order_customerId_clientRequestId_key" ON "Order"("customerId", "clientRequestId");

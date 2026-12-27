@@ -47,8 +47,13 @@ async function quietOnlineOrders(status: 'PAYMENT_PENDING' | 'PAYMENT_FAILED', c
 /** Razorpay cannot confirm "not paid" (unreachable, bad keys, payment in progress): leave the order alone. */
 async function mayHaveBeenPaid(orderId: string): Promise<boolean> {
   const rows = await prisma.payment.findMany({ where: { orderId, providerName: 'razorpay' }, select: { id: true } });
-  for (const p of rows) if ((await reconcileRazorpayPayment(p.id, 'unpaid-sweep')).state !== 'UNPAID') return true;
-  return false;
+  try {
+    for (const p of rows) if ((await reconcileRazorpayPayment(p.id, 'unpaid-sweep')).state !== 'UNPAID') return true;
+    return false;
+  } catch (e) {
+    log.error({ orderId, err: (e as Error).message }, 'unpaid sweep: payment check failed, order left alone');
+    return true;
+  }
 }
 
 export async function sweepUnpaidOnlineOrders(opts: { now?: Date; limit?: number } = {}): Promise<{ failed: number; cancelled: number }> {
@@ -59,14 +64,18 @@ export async function sweepUnpaidOnlineOrders(opts: { now?: Date; limit?: number
   for (const id of await quietOnlineOrders('PAYMENT_PENDING', new Date(now.getTime() - ONLINE_ORPHAN_MS), limit)) {
     if (Date.now() > deadline) break;
     if (await mayHaveBeenPaid(id)) continue;
-    if (await markOrderPaymentFailed(id, 'Online payment not completed in time')) out.failed++;
+    try {
+      if (await markOrderPaymentFailed(id, 'Online payment not completed in time')) out.failed++;
+    } catch (e) {
+      log.error({ orderId: id, err: (e as Error).message }, 'online.unpaid_fail_failed');
+    }
   }
   const { transitionOrder } = await import('../orders');
   for (const id of await quietOnlineOrders('PAYMENT_FAILED', new Date(now.getTime() - ONLINE_UNPAID_CANCEL_MS), limit)) {
     if (Date.now() > deadline) break;
     if (await mayHaveBeenPaid(id)) continue;
     try {
-      await transitionOrder(id, 'CANCELLED_BY_ADMIN', { note: 'Unpaid online order closed automatically' });
+      await transitionOrder(id, 'CANCELLED_BY_ADMIN', { from: 'PAYMENT_FAILED', note: 'Unpaid online order closed automatically' });
       out.cancelled++;
     } catch (e) {
       log.warn({ orderId: id, err: (e as Error).message }, 'online.unpaid_cancel_failed');

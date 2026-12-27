@@ -133,6 +133,11 @@ export function AttentionSummary({ data, scope, show }: { data: RzpAttention; sc
     { n: data.failedRefunds, title: 'Refunds that failed', detail: 'The customer has not received this money', go: () => show('refunds', 'FAILED') },
     { n: data.extraCaptures, title: 'Extra payments', detail: 'Paid twice, or paid after cancelling. This money must go back.', go: () => show('payments', 'CAPTURED') },
     {
+      n: data.amountMismatches, title: 'Wrong amount taken',
+      detail: `Razorpay took money that does not match the order, so the order is not paid. Open the payment in the Razorpay Dashboard and refund it there${scope === 'platform' ? ', then press Recheck' : ''}.`,
+      go: () => show('payments'),
+    },
+    {
       n: data.deadLetteredEvents, title: 'Razorpay messages not processed',
       detail: scope === 'platform' ? 'We gave up after several tries. Recheck recent payments and refunds below, then look at System health.' : 'Contact Flavrly support so we can check your payments.',
     },
@@ -188,14 +193,29 @@ function Rows({ tab, url, scope, filtered }: { tab: Tab; url: string; scope: Sco
     }
   }
 
+  async function retry(id: string) {
+    if (!window.confirm('Send this refund to the customer again? We first check with Razorpay that it was not already paid back.')) return;
+    setChecking(id);
+    try {
+      const { status } = await getJson<{ status: string }>(`/api/platform/razorpay/refunds/${encodeURIComponent(id)}/retry`, { method: 'POST' });
+      if (status === 'FAILED') toast.error('Razorpay refused the refund again. The reason is in the list.');
+      else toast.success(status === 'COMPLETED' ? 'The refund was made.' : 'Refund sent. Waiting for Razorpay to confirm it.');
+    } catch (e) {
+      toast.error('We cannot confirm this refund was sent', { description: (e as Error).message });
+    } finally {
+      await load();
+      setChecking(null);
+    }
+  }
+
   if (!rows) {
     return error ? <LoadError message={error} onRetry={() => load()} /> : (
       <div role="status" className="space-y-2"><span className="sr-only">Loading {tab}</span>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}</div>
     );
   }
-  const { columns, rows: tableRows } = table(tab, rows, scope, (id) => (
-    <Button variant="outline" className="h-11" disabled={checking !== null} onClick={() => recheck(id)}>
-      {checking === id ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />} Recheck
+  const { columns, rows: tableRows } = table(tab, rows, scope, (id, again) => (
+    <Button variant="outline" className="h-11" disabled={checking !== null} onClick={() => (again ? retry(id) : recheck(id))}>
+      {checking === id ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />} {again ? 'Send refund again' : 'Recheck'}
     </Button>
   ));
   return (
@@ -228,7 +248,7 @@ function badge(tab: Tab, status: string) {
 const mono = (v: string | null) => (v ? <span className="break-all font-mono text-xs">{v}</span> : undefined);
 
 /** One table definition per tab. A missing value shows as a dash, never as zero. */
-export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: string) => React.ReactNode): { columns: RTColumn[]; rows: RTRow[] } {
+export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: string, again?: boolean) => React.ReactNode): { columns: RTColumn[]; rows: RTRow[] } {
   const platform = scope === 'platform';
   const order = (code: string | null, name: string) => (
     <span className="block">
@@ -281,7 +301,7 @@ export function table(tab: Tab, data: RowOf[Tab][], scope: Scope, recheck: (id: 
         ref: mono(r.gatewayRefundId),
         arn: mono(r.arn),
         when: whenIst(r.createdAt),
-        action: r.status === 'COMPLETED' ? undefined : recheck(r.id),
+        action: r.status === 'COMPLETED' ? undefined : recheck(r.id, r.canRetry),
       },
     })),
   };

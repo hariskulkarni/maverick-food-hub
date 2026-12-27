@@ -60,6 +60,16 @@ export function isMaintenanceExemptPath(path: string): boolean {
   // Payment and provider callbacks — never dropped.
   if (path.includes('/webhook') || path === '/api/payments/rzp/callback') return true;
 
+  // Finishing Razorpay payments already begun: the jobs check the cron secret, the other two the customer's session.
+  if (
+    path === '/api/platform/jobs/razorpay/run' ||
+    path === '/api/platform/jobs/razorpay-daily/run' ||
+    path === '/api/payments/verify' ||
+    path === '/api/payments/rzp/status'
+  ) {
+    return true;
+  }
+
   // Asset pipeline, uploaded media, and the rider APK download.
   if (
     path.startsWith('/_next') ||

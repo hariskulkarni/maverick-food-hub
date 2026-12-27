@@ -37,7 +37,7 @@ import {
   phonePeErrorMessage,
   toPhonePeState,
 } from './phonepe-events';
-import { OrderStatus, PaymentStatus, RefundStatus, type Payment } from '@prisma/client';
+import { OrderStatus, PaymentStatus, Prisma, RefundStatus, type Payment } from '@prisma/client';
 
 export interface ReconcileOutcome {
   /** Payment status after reconciliation. */
@@ -231,26 +231,34 @@ export async function settleCodCollection(
   paymentMode?: string | null,
   gateway = 'PhonePe',
 ): Promise<{ cashAlreadyTaken: boolean }> {
-  const cod = await prisma.codCollection.findUnique({
-    where: { orderId },
-    select: { id: true, status: true, notes: true, amountCollected: true },
-  });
+  const read = () =>
+    prisma.codCollection.findUnique({
+      where: { orderId },
+      select: { id: true, status: true, notes: true, amountCollected: true },
+    });
+  const cod = await read();
   if (!cod) return { cashAlreadyTaken: false };
   // Already handled: by an earlier run of this function (zero cash), or by a rider who took cash.
   if (cod.status !== 'PENDING_COLLECTION') return { cashAlreadyTaken: Number(cod.amountCollected ?? 0) > 0 };
 
-  await prisma.codCollection.update({
-    where: { id: cod.id },
-    data: {
-      status: 'COLLECTED',
-      // Zero cash: the rider is carrying nothing for this order.
-      amountCollected: 0 as unknown as never,
-      collectedAt: new Date(),
-      notes: [cod.notes, `Paid digitally via ${gateway}${paymentMode ? ` (${paymentMode})` : ''} — ₹${amount.toFixed(2)}, no cash collected.`]
-        .filter(Boolean)
-        .join(' '),
-    },
-  });
+  try {
+    await prisma.codCollection.update({
+      // Only while still open: the rider may record cash between the read above and this write.
+      where: { id: cod.id, status: 'PENDING_COLLECTION' },
+      data: {
+        status: 'COLLECTED',
+        // Zero cash: the rider is carrying nothing for this order.
+        amountCollected: 0 as unknown as never,
+        collectedAt: new Date(),
+        notes: [cod.notes, `Paid digitally via ${gateway}${paymentMode ? ` (${paymentMode})` : ''} — ₹${amount.toFixed(2)}, no cash collected.`]
+          .filter(Boolean)
+          .join(' '),
+      },
+    });
+  } catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2025') throw e;
+    return { cashAlreadyTaken: Number((await read())?.amountCollected ?? 0) > 0 };
+  }
   log.info({ orderId, amount }, 'COD collection settled digitally');
   return { cashAlreadyTaken: false };
 }
@@ -367,7 +375,7 @@ export async function markOrderPaymentFailed(orderId: string, note: string): Pro
   const legacyUnpaidOnline = order.status === OrderStatus.RECEIVED && (order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'PHONEPE');
   if (order.status !== OrderStatus.PAYMENT_PENDING && !legacyUnpaidOnline) return false;
   try {
-    await transitionOrder(orderId, OrderStatus.PAYMENT_FAILED, { note });
+    await transitionOrder(orderId, OrderStatus.PAYMENT_FAILED, { note, ...(legacyUnpaidOnline ? {} : { from: order.status }) });
   } catch (e) {
     log.error({ err: (e as Error).message, orderId }, 'phonepe: order → PAYMENT_FAILED failed');
     return false;

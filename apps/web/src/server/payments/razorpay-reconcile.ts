@@ -12,7 +12,8 @@ import { z } from 'zod';
 import { prisma } from '../db';
 import { log } from '../log';
 import { decimalToPaise } from '../pg/money';
-import { razorpayRequest } from './razorpay-api';
+import { releaseOrderBenefitsOnCancel } from '../order-benefits';
+import { RazorpayApiError, razorpayRequest } from './razorpay-api';
 import { resolveRazorpayForPayment, type RazorpayOwner } from './razorpay-creds';
 import { releaseOrderAfterCapture, settleCodCollection } from './reconcile';
 
@@ -30,6 +31,9 @@ export const CLOSED_STATUSES: OrderStatus[] = [
   OrderStatus.REFUND_INITIATED,
   OrderStatus.REFUNDED,
 ];
+class KeysUnusable extends Error {}
+/** Start of Payment.errorMessage while Razorpay holds money we refused to accept. The attention count looks for it. */
+export const NOT_ACCEPTED = 'Payment not accepted: ';
 const MONEY_IN: PaymentStatus[] = [PaymentStatus.CAPTURED, PaymentStatus.REFUNDED];
 
 const GatewayPayment = z.object({
@@ -73,7 +77,7 @@ export async function reconcileRazorpayPayment(paymentId: string, source: string
   let seen: GatewayPayment[];
   try {
     const owner = await resolveRazorpayForPayment(payment);
-    if (!owner) throw new Error('no usable keys for the account that took this payment');
+    if (!owner) throw new KeysUnusable('no usable keys for the account that took this payment');
     seen = await gatewayPayments(owner, payment);
     const expected = decimalToPaise(payment.amount);
     const authorized = seen.find((s) => s.status === 'authorized' && s.amount === expected && s.currency === 'INR');
@@ -86,6 +90,7 @@ export async function reconcileRazorpayPayment(paymentId: string, source: string
     }
   } catch (e) {
     log.warn({ paymentId, source, err: (e as Error).message }, 'razorpay reconcile: outcome unknown, nothing changed');
+    if (e instanceof KeysUnusable || (e instanceof RazorpayApiError && (e.status === 401 || e.status === 403))) await alertKeysUnusable(payment);
     await touch(paymentId);
     return { state: 'UNKNOWN' };
   }
@@ -104,6 +109,10 @@ export async function reconcileRazorpayPayment(paymentId: string, source: string
     mismatch ||= outcome === 'MISMATCH';
   }
 
+  if (!mismatch) {
+    // The refused money is no longer there: it was refunded in the Dashboard.
+    await prisma.payment.updateMany({ where: { id: paymentId, errorMessage: { startsWith: NOT_ACCEPTED } }, data: { errorMessage: null } });
+  }
   const row = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
   if (MONEY_IN.includes(row.status) || row.extraCapturedAt) return { state: 'CAPTURED' };
   if (seen.some((s) => s.status === 'authorized')) {
@@ -169,7 +178,7 @@ export async function captureRazorpayPayment(
             ? `Razorpay reported ${facts.amountPaise} paise ${facts.currency}, expected ${expected} paise INR`
             : null;
       if (wrong) {
-        await tx.payment.updateMany({ where: { id: paymentId, status: { notIn: MONEY_IN } }, data: { errorMessage: `Payment not accepted: ${wrong}.` } });
+        await tx.payment.updateMany({ where: { id: paymentId, status: { notIn: MONEY_IN } }, data: { errorMessage: `${NOT_ACCEPTED}${wrong}. Razorpay payment ${facts.gatewayPaymentId}.` } });
         return { outcome: 'MISMATCH' as const, id: paymentId, wrong, row };
       }
 
@@ -226,7 +235,7 @@ export async function settleRazorpayPayment(paymentId: string): Promise<void> {
 
     if (!extra && CLOSED_STATUSES.includes(p.order.status) && (await neverReleased(p))) {
       // Cancelled in the moment between recording the money and releasing the order.
-      await prisma.payment.updateMany({ where: { id: p.id, status: PaymentStatus.CAPTURED, extraCapturedAt: null }, data: { extraCapturedAt: new Date() } });
+      if (!(await markLate(p))) return;
       extra = true;
     }
     if (extra) {
@@ -250,6 +259,41 @@ export async function settleRazorpayPayment(paymentId: string): Promise<void> {
 async function neverReleased(p: { orderId: string; order: { paymentMethod: string } }): Promise<boolean> {
   if (p.order.paymentMethod === 'COD') return false;
   return (await prisma.orderStatusEvent.count({ where: { orderId: p.orderId, status: OrderStatus.RECEIVED } })) === 0;
+}
+
+/**
+ * The cancellation saw a paid order and kept the wallet and points share for the refund flow. The money goes
+ * back as a late payment instead, so that share is given back here. False when somebody already refunded this payment by hand.
+ */
+async function markLate(p: { id: string; orderId: string }): Promise<boolean> {
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${p.orderId} FOR UPDATE`;
+      if (await tx.refund.count({ where: { paymentId: p.id, status: { not: 'FAILED' } } })) return false;
+      await tx.payment.updateMany({ where: { id: p.id, status: PaymentStatus.CAPTURED, extraCapturedAt: null }, data: { extraCapturedAt: new Date() } });
+      await releaseOrderBenefitsOnCancel(tx, p.orderId);
+      return true;
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+  );
+}
+
+/** Nobody can pay, be checked or be refunded on this account until its keys are fixed. One email a day per account. */
+async function alertKeysUnusable(p: Payment): Promise<void> {
+  const ownerId = p.credentialOwnerId ?? 'platform';
+  try {
+    const { alertOperators: send } = await import('../razorpay/shared');
+    await send({
+      ownerId,
+      kind: 'keys.unusable',
+      entityId: ownerId,
+      windowMin: 24 * 60,
+      subject: 'Razorpay keys stopped working while payments are open',
+      body: 'Razorpay refuses the saved keys of this account, or they cannot be read. Orders waiting for payment on it stay open, because we cannot tell whether they were paid. Open the Razorpay settings and enter working keys of the same Razorpay account. The open payments are then checked automatically.',
+    });
+  } catch (e) {
+    log.error({ ownerId, err: (e as Error).message }, 'razorpay: keys alert failed');
+  }
 }
 
 async function alertOperators(p: Pick<Payment, 'id' | 'credentialOwnerId' | 'orderId'>, kind: string, subject: string, body: string): Promise<void> {
