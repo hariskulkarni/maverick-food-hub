@@ -110,7 +110,7 @@ async function startFront(fakeBase: string) {
       }
       const asked = req.url!.match(/\/orders\/([^/]+)\/payments/)?.[1];
       if (asked) await front.onOrderAsk?.(asked);
-      const forward = () => realFetch(fakeBase + req.url, { method: req.method, headers, body: raw || undefined });
+      const forward = () => realFetch(`${fakeBase}/v1/${req.url!.replace(/^\/v1\//, '')}`, { method: req.method, headers, body: raw || undefined });
       if (isRefund && front.lateRefunds > 0) {
         front.lateRefunds--;
         req.socket.destroy();
@@ -136,8 +136,8 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
   if (url.hostname === '127.0.0.1') return realFetch(input, init);
   front.outside.push(`${init?.method ?? 'GET'} ${url.pathname}`);
-  if (url.hostname.endsWith('phonepe.com') && url.pathname.endsWith('/oauth/token')) return Response.json({ access_token: 't', expires_at: Math.floor(Date.now() / 1000) + 3600 });
-  if (url.hostname.endsWith('phonepe.com') && url.pathname.endsWith('/checkout/v2/pay')) return Response.json({ orderId: 'OMO1', state: 'PENDING', expireAt: Date.now() + 900_000, redirectUrl: 'https://phonepe.example.test/page' });
+  if (url.hostname.endsWith('.phonepe.com') && url.pathname.endsWith('/oauth/token')) return Response.json({ access_token: 't', expires_at: Math.floor(Date.now() / 1000) + 3600 });
+  if (url.hostname.endsWith('.phonepe.com') && url.pathname.endsWith('/checkout/v2/pay')) return Response.json({ orderId: 'OMO1', state: 'PENDING', expireAt: Date.now() + 900_000, redirectUrl: 'https://phonepe.example.test/page' });
   throw new TypeError('blocked by the test: outside localhost');
 }) as typeof fetch;
 
