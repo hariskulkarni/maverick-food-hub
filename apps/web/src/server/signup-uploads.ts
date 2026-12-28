@@ -13,7 +13,12 @@ const MAX_AGE_MS = 7 * 86_400_000;
 export const SIGNUP_UPLOADS_CAP_BYTES = 1024 ** 3;
 const SIGNUP_URL = /^\/uploads\/signup\/([a-z-]+)\/([\w-]+\.(?:jpg|png|webp|gif|avif))$/;
 
-const onDisk = (url: string) => path.join(process.cwd(), 'public', url);
+function onDisk(url: string): string {
+  const pub = path.resolve(process.cwd(), 'public');
+  const file = path.resolve(pub, `.${url}`);
+  if (!file.startsWith(path.join(pub, 'uploads') + path.sep)) throw new Error('Upload path outside the uploads folder');
+  return file;
+}
 
 /** Delete expired unclaimed pictures; returns the bytes still waiting. */
 export async function pruneSignupUploads(now = Date.now()): Promise<number> {

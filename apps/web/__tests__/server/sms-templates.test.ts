@@ -59,7 +59,7 @@ describe('resolveSmsTemplate', () => {
 
   it('every row of the owner table matches the code', () => {
     const doc = readFileSync(join(process.cwd(), '../../docs/SMS-DLT-TEMPLATES.md'), 'utf8');
-    for (const t of SMS_TEMPLATES) expect(doc).toContain(`${t.text.replace(/\|/g, '\\|')} | \`${t.env}\` |`);
+    for (const t of SMS_TEMPLATES) expect(doc).toContain(`${t.text.replace(/[\\|]/g, '\\$&')} | \`${t.env}\` |`);
     expect(new Set(SMS_TEMPLATES.map((t) => t.env)).size).toBe(SMS_TEMPLATES.length);
   });
 });

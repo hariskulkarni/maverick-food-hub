@@ -36,7 +36,7 @@ const Patch = z.object({
 });
 
 function slugify(s: string) {
-  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 async function fetchOwned(id: string, restaurantId: string) {

@@ -744,7 +744,7 @@ export default function DeliveryScreen() {
                 <Text style={styles.holdTitle}>Customer unreachable</Text>
               </View>
               <Text style={styles.holdBody}>
-                This is now on the support team's list. Stay at the drop location with the
+                This is now on the support team&apos;s list. Stay at the drop location with the
                 order and check this screen for updates.
               </Text>
               <Text style={styles.holdBody}>

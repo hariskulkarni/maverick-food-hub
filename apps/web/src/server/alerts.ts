@@ -66,13 +66,14 @@ export function maskSecret(value: string | null | undefined, keep = 4): string {
 export function maskCredentials(input: any): Record<string, string> {
   if (!input) return {};
   if (typeof input !== 'object') return { value: maskSecret(String(input)) };
-  const out: Record<string, string> = {};
+  // A Map: a key such as __proto__ must stay plain data.
+  const out = new Map<string, string>();
   for (const [k, v] of Object.entries(input)) {
     const lower = k.toLowerCase();
     const sensitive = /(secret|key|token|password|credential|api[_-]?key|auth)/i.test(lower);
-    out[k] = sensitive ? maskSecret(v == null ? null : String(v)) : (v == null ? '(not set)' : String(v));
+    out.set(k, sensitive ? maskSecret(v == null ? null : String(v)) : (v == null ? '(not set)' : String(v)));
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 // ── Pure formatters ───────────────────────────────────────────────────────

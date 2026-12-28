@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
-import { promises as fs } from 'node:fs';
+import { mkdtempSync, promises as fs } from 'node:fs';
 
 const m = vi.hoisted(() => ({ active: 0, cash: 0, owed: 0, payouts: 0, docs: [] as any[], writes: {} as Record<string, any> }));
 vi.mock('@/server/db', () => {
@@ -28,7 +28,7 @@ vi.mock('@/server/platform-user-admin', () => ({ revokeAllSessions: async () => 
 
 import { deleteRiderAccount, removeKycFile } from '@/server/rider-deletion';
 
-const root = path.join(os.tmpdir(), `rider-deletion-test-${process.pid}`);
+const root = mkdtempSync(path.join(os.tmpdir(), 'rider-deletion-test-'));
 beforeEach(async () => {
   process.env.PRIVATE_UPLOADS_DIR = root;
   m.active = 0; m.cash = 0; m.owed = 0; m.payouts = 0; m.writes = {};
