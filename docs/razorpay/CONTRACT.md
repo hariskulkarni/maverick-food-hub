@@ -18,7 +18,8 @@ Background: `~/flavrly-pg-evidence/2026-12-27-razorpay/` A1 (threat model, targe
 - Late or duplicate capture: automatic full refund to source, plus operator alert.
 - Razorpay reservation deposits: off for launch; the reservation flow offers pay at restaurant. Existing deposits stay readable.
 - Pay at door: Razorpay Payment Link; capture closes the COD record like PhonePe does. PhonePe door flow unchanged.
-- `rzp_test_` keys are refused for customer checkout when NODE_ENV=production unless DEMO_MODE=true.
+- Real orders: the live site takes `rzp_live_` keys only and the demo site (`DEMO_MODE=true`) takes `rzp_test_` keys only, when saving and at checkout.
+- Test Mode on the live site: credential row `RAZORPAY_TEST`, table `RazorpayTestPayment`, webhook id `test_<restaurantId>`. It never reads or writes Order, Payment or Refund (`src/server/razorpay/test-mode.ts`).
 - `RAZORPAY_NEW_PAYMENTS_DISABLED=true` stops new sessions only; webhooks, reconcile and refunds keep running.
 - A webhook secret is required before Razorpay accepts payments.
 - Dispute accept/contest stays in the Razorpay Dashboard; we mirror and alert.
@@ -61,6 +62,9 @@ Screens' API (MONEY; types in `src/lib/razorpay-types.ts`):
 | POST `/api/platform/razorpay/payments/[id]/recheck` | { state } |
 | POST `/api/platform/razorpay/refunds/[id]/recheck` | { status } |
 | POST `/api/platform/razorpay/refunds/[id]/retry` | { status }: a failed refund of a late or extra payment, sent again as a new attempt |
+| GET, PUT, DELETE `/api/admin/razorpay/test` | RzpTestStatus; super admin adds `?restaurantId=` |
+| POST `/api/admin/razorpay/test/payments` | opens a test checkout or payment link |
+| POST `/api/admin/razorpay/test/payments/[id]` | RzpTestPayment; `check`, `confirm` or `refund` |
 Admin routes are bound to `currentRestaurant()` and ignore `restaurantId`. Platform routes need SUPER_ADMIN. Writes are audited.
 
 Checkout session additions (`OnlinePaymentSession`): `prefill?: { name?, email?, contact? }`, `callbackUrl?: string`. Callback route `POST /api/payments/rzp/callback` (CORE) accepts Razorpay's form post, reconciles, and redirects 303 to `/checkout/payment-status?orderId=`. It never trusts the form for state.

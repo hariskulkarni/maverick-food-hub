@@ -5,6 +5,7 @@ export type RzpBlockerCode =
   | 'NOT_CONNECTED'
   | 'KEYS_FAILED'
   | 'TEST_KEYS_IN_PRODUCTION'
+  | 'LIVE_KEYS_IN_DEMO'
   | 'WEBHOOK_SECRET_MISSING'
   | 'PHONEPE_ACTIVE'
   | 'PAYMENTS_PAUSED';
@@ -22,6 +23,8 @@ export interface RzpSetupStatus {
   inherited: boolean;
   /** Which gateway a new checkout would use right now. */
   activeGateway: 'RAZORPAY' | 'PHONEPE' | null;
+  /** The demo site runs whole orders on test keys and refuses live ones. */
+  site: 'live' | 'demo';
   mode: RzpMode | null;
   keyIdMasked: string | null;
   webhookUrl: string | null;
@@ -109,4 +112,25 @@ export interface RzpAttention {
   /** Razorpay took money that does not match the order, so it was not accepted. */
   amountMismatches: number;
   deadLetteredEvents: number;
+}
+
+/** One Test Mode payment. Never connected to an order. */
+export interface RzpTestPayment {
+  id: string;
+  kind: 'CHECKOUT' | 'LINK';
+  status: 'OPEN' | 'AUTHORIZED' | 'PAID' | 'FAILED';
+  amountPaise: number;
+  refundedPaise: number;
+  refundStatus: 'PENDING' | 'COMPLETED' | 'FAILED' | null;
+  gatewayPaymentId: string | null;
+  linkUrl: string | null;
+  createdAt: string;
+}
+
+export interface RzpTestStatus {
+  keyIdMasked: string | null;
+  webhookUrl: string;
+  webhookEvents: string[];
+  checks: { id: 'keys' | 'payment' | 'webhook' | 'refund' | 'refundWebhook' | 'link'; ok: boolean }[];
+  payments: RzpTestPayment[];
 }

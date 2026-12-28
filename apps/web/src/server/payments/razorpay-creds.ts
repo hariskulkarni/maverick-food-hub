@@ -37,7 +37,16 @@ type Loaded = { current: KeySet; history: KeySet[] };
 
 /** Anything that is not clearly a live key is treated as a test key. */
 const modeOf = (keyId: string): 'test' | 'live' => (keyId.startsWith('rzp_live_') ? 'live' : 'test');
-const testKeysAllowed = () => process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
+/** The demo site takes test keys only, the live site live keys only, a developer's machine both. */
+export const keyModeHere = (): 'test' | 'live' | null => (process.env.DEMO_MODE === 'true' ? 'test' : process.env.NODE_ENV === 'production' ? 'live' : null);
+/** Why a key cannot be used for real orders on this site, or null. */
+export function wrongKeyMode(keyId: string): RzpBlocker | null {
+  const here = keyModeHere();
+  if (!here || modeOf(keyId) === here) return null;
+  return here === 'live'
+    ? { code: 'TEST_KEYS_IN_PRODUCTION', message: 'These are Razorpay test keys. Live keys are needed to take real payments. Use test keys on the Test Mode tab.' }
+    : { code: 'LIVE_KEYS_IN_DEMO', message: 'This is the demo site. Use Razorpay test keys here, never live ones.' };
+}
 export const razorpayNewPaymentsDisabled = () => process.env.RAZORPAY_NEW_PAYMENTS_DISABLED === 'true';
 
 function toOwner(ownerId: string, keys: KeySet, all: Loaded): RazorpayOwner {
@@ -104,9 +113,8 @@ function keyBlockers(found: Found, keys: Loaded | null): RzpBlocker[] {
   }
   const out: RzpBlocker[] = [];
   if (!keys.current.webhookSecret) out.push({ code: 'WEBHOOK_SECRET_MISSING', message: 'The webhook signing secret is missing.' });
-  if (modeOf(keys.current.keyId) === 'test' && !testKeysAllowed()) {
-    out.push({ code: 'TEST_KEYS_IN_PRODUCTION', message: 'These are Razorpay test keys. Live keys are needed to take real payments.' });
-  }
+  const wrong = wrongKeyMode(keys.current.keyId);
+  if (wrong) out.push(wrong);
   return out;
 }
 
@@ -221,7 +229,9 @@ export async function listRazorpayOwners(): Promise<RazorpayOwner[]> {
   return out;
 }
 
-export const razorpayWebhookUrl = (ownerId: string) => `${brand.url}/api/payments/rzp/webhook/${ownerId}`;
+/** This site's own address. The demo shares the live site's build, and brand.url is fixed at build time. */
+export const razorpaySiteUrl = () => ((process.env.DEMO_MODE === 'true' && process.env.NEXTAUTH_URL) || brand.url).replace(/\/$/, '');
+export const razorpayWebhookUrl = (ownerId: string) => `${razorpaySiteUrl()}/api/payments/rzp/webhook/${ownerId}`;
 
 /** Store checked keys, moving the ones they replace into the history. */
 export async function saveRazorpayKeys(restaurantId: string, next: KeySet, summary: Prisma.InputJsonValue, userId?: string): Promise<void> {
@@ -243,7 +253,7 @@ export async function saveRazorpayKeys(restaurantId: string, next: KeySet, summa
   });
 }
 
-const maskKeyId = (id: string) => `${id.slice(0, 9)}••••${id.slice(-4)}`;
+export const maskKeyId = (id: string) => `${id.slice(0, 9)}••••${id.slice(-4)}`;
 
 /** Everything a screen needs to say whether Razorpay works for this restaurant and, if not, why. */
 export async function razorpaySetupStatus(restaurantId: string): Promise<RzpSetupStatus> {
@@ -274,6 +284,7 @@ export async function razorpaySetupStatus(restaurantId: string): Promise<RzpSetu
     owner: !has ? null : isPlatform ? { id: RAZORPAY_PLATFORM_OWNER, name: brand.name } : owner,
     inherited,
     activeGateway: activeGateway === 'RAZORPAY' && blockers.length ? null : activeGateway,
+    site: keyModeHere() === 'test' ? 'demo' : 'live',
     mode: keys ? modeOf(keys.current.keyId) : null,
     keyIdMasked: keys ? maskKeyId(keys.current.keyId) : null,
     // Not connected yet: the URL this restaurant will need, so it can be set up in the Dashboard first.

@@ -47,13 +47,13 @@ export function readiness(s: RzpSetupStatus): { ok: boolean; text: string }[] {
     { ok: working, text: s.connection === 'DISCONNECTED' ? 'No keys saved' : !working ? `Razorpay does not accept ${whose}` : s.inherited ? `Uses ${whose}` : 'Keys work' },
     { ok: s.webhookSecretSet, text: s.webhookSecretSet ? 'Webhook secret saved' : 'Webhook secret missing' },
     { ok: !!s.lastWebhookAt, text: s.lastWebhookAt ? `Last message from Razorpay: ${whenIst(s.lastWebhookAt)}` : 'No message from Razorpay yet. One arrives after your first payment.' },
-    { ok: s.mode === 'live', text: s.mode === 'live' ? 'Live keys: real payments' : s.mode === 'test' ? 'Test keys: no real money' : 'No mode yet' },
+    { ok: s.mode === (s.site === 'demo' ? 'test' : 'live'), text: s.mode === 'live' ? 'Live keys: real payments' : s.mode === 'test' ? 'Test keys: no real money' : 'No mode yet' },
     { ok: s.acceptingPayments, text: s.acceptingPayments ? 'Customers can pay through Razorpay' : 'Customers cannot pay through Razorpay yet' },
   ];
 }
 
 export function stepStates(s: RzpSetupStatus): Record<StepId, StepState> {
-  const own = hasOwnKeys(s);
+  const own = hasOwnKeys(s) && !s.blockers.some((b) => b.code === 'LIVE_KEYS_IN_DEMO');
   const secret = own && s.webhookSecretSet;
   return {
     // Keys that stopped working were still fetched once: the fix is to paste working ones in step 2.
@@ -72,6 +72,7 @@ export const BLOCKER_STEP: Record<RzpBlockerCode, StepId | null> = {
   KEYS_FAILED: 'test',
   WEBHOOK_SECRET_MISSING: 'webhook',
   TEST_KEYS_IN_PRODUCTION: 'website',
+  LIVE_KEYS_IN_DEMO: 'keys',
   PHONEPE_ACTIVE: null,
   PAYMENTS_PAUSED: null,
 };
@@ -81,7 +82,7 @@ export function firstOpenStep(s: RzpSetupStatus): StepId {
   const fix = s.inherited ? null : s.blockers.map((b) => BLOCKER_STEP[b.code]).find((step) => step !== null);
   if (fix) return fix;
   if (!hasOwnKeys(s)) return 'keys';
-  return s.mode === 'test' ? 'website' : 'ready';
+  return s.mode === 'test' && s.site === 'live' ? 'website' : 'ready';
 }
 
 export function deadline(respondBy: string | null, now = Date.now()): { date: string; left: string; text: string; urgent: boolean } {

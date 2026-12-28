@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { IntegrationsSection } from '../../admin/settings/integrations-section';
-import { RazorpaySetup } from '@/components/razorpay/setup';
+import { RazorpayModes } from '@/components/razorpay/modes';
 import { CreditCard, CornerDownRight, Info } from 'lucide-react';
 
 interface Row {
@@ -18,7 +18,7 @@ interface Row {
   depth: number;
 }
 
-export function PaymentGatewaysPanel() {
+export function PaymentGatewaysPanel({ demo }: { demo: boolean }) {
   const [restaurants, setRestaurants] = useState<Row[]>([]);
   const [selected, setSelected] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -102,7 +102,7 @@ export function PaymentGatewaysPanel() {
       {selected && (
         <>
           <section id="razorpay-setup" aria-label="Razorpay setup" className="scroll-mt-20">
-            <RazorpaySetup key={selected} restaurantId={selected} scope="platform" />
+            <RazorpayModes demo={demo} key={selected} restaurantId={selected} scope="platform" />
           </section>
           <section id="gateways" aria-label="All integrations" className="scroll-mt-20">
             <IntegrationsSection key={selected} restaurantId={selected} />

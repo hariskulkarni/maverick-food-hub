@@ -42,16 +42,31 @@ SQL
 
 Nothing takes money through Razorpay until a restaurant's keys and webhook secret are saved.
 
-## 3. Test Mode proof (staging or `DEMO_MODE`, never the live site)
+## 3. Test Mode proof
 
-Production refuses `rzp_test_` keys by design. With test keys on a non-production copy that Razorpay can reach over HTTPS, prove what the fake gateway cannot:
+Two places, for two different questions. Neither can move real money.
 
-- [ ] Card and netbanking payment: success, failure, closed window.
-- [ ] A real webhook arrives and is processed ("last webhook received" in setup).
-- [ ] Full and partial refund; refund repeated with the same key.
-- [ ] A door payment link: paid, expired, cancelled.
+**A. On flavrly.in: does Razorpay work with this account?** Payments, Razorpay setup, **Test Mode** tab (super admin: Payment gateways, pick the restaurant).
+
+- [ ] Save the test keys, add the test webhook in Razorpay's Test Mode.
+- [ ] Make a test payment, a declined one, a part refund, a full refund and a payment link.
+- [ ] Every line of the checklist says OK.
+
+This never creates an order. It works at any time, also while customers pay with live keys.
+
+**B. On demo.flavrly.in: does a whole order work?** The demo has its own database and takes test keys only.
+
+1. In `apps/web/.env.demo` check `DEMO_MODE=true`, `NEXTAUTH_URL=https://demo.flavrly.in` and a `DATABASE_URL` that is not the live one. Then run `scripts/fix-demo.sh` on the VPS, after the live deploy.
+2. On the demo, connect Razorpay with test keys in the **Demo orders** tab. Its webhook URL starts with `https://demo.flavrly.in`.
+3. Check that no PhonePe is connected there, because PhonePe is used first.
+
+- [ ] Order and pay by card and netbanking: success, failure, closed window.
+- [ ] The webhook arrives ("Last message from Razorpay" in setup).
+- [ ] Cancel a paid order and refund it, in full and in part.
 - [ ] Offers and customer-paid fees: does the charged amount change? Keep both off in the Razorpay Dashboard unless this passes.
 - [ ] Checkout opens inside the Instagram app and returns signed in.
+
+The demo has no scheduled jobs. If a webhook is lost there, open the order's payment page or press Recheck.
 
 ## 4. Each Razorpay account
 

@@ -140,10 +140,10 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
     <>
       <div className="space-y-1.5">
         <Label htmlFor={`${prefix}-key-id`}>Key ID</Label>
-        <Input id={`${prefix}-key-id`} className="h-11 font-mono" placeholder="rzp_live_..." autoComplete="off" autoCapitalize="none" spellCheck={false}
+        <Input id={`${prefix}-key-id`} className="h-11 font-mono" placeholder={status.site === 'demo' ? 'rzp_test_...' : 'rzp_live_...'} autoComplete="off" autoCapitalize="none" spellCheck={false}
           value={keyId} onChange={(e) => setKeyId(e.target.value)} />
         {keyId.trim().startsWith('rzp_test_') && (
-          <p className="text-xs text-muted-foreground">These are test keys. No real money moves. Come back with live keys before you open to customers.</p>
+          <p className="text-xs text-muted-foreground">{status.site === 'demo' ? 'These are test keys. No real money moves.' : 'These are test keys. Use them on the Test Mode tab. This page needs live keys.'}</p>
         )}
       </div>
       <SecretField id={`${prefix}-key-secret`} label="Key Secret" value={keySecret} onChange={setKeySecret} />
@@ -163,7 +163,7 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
           <li>Open <b>Account &amp; Settings</b>, then <b>API Keys</b>.</li>
           <li>Generate a key. Razorpay shows the <b>Key Secret</b> only once, so keep that page open until step 4 is done.</li>
         </ol>
-        <p className="text-sm text-muted-foreground">Live keys appear only after Razorpay has approved your business. Until then you can practise with test keys.</p>
+        <p className="text-sm text-muted-foreground">Live keys appear only after Razorpay has approved your business. {status.site === 'demo' ? 'This demo site takes test keys only: switch the Razorpay Dashboard to Test Mode.' : 'Until then, practise on the Test Mode tab.'}</p>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" className="h-11"><a href="https://dashboard.razorpay.com/app/keys" target="_blank" rel="noreferrer">Open Razorpay keys <ExternalLink /></a></Button>
           <Button className="h-11" onClick={() => goTo('test')}>I have my keys</Button>
@@ -231,7 +231,7 @@ export function SetupView({ status, restaurantId, qs = '', busy = false, reload 
           <li>Keep your FSSAI certificate, PAN and bank details ready.</li>
           <li>Razorpay may ask for a sample invoice and a test customer login.</li>
         </ul>
-        {own && status.mode === 'test' && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">You are using test keys. After approval, create live keys and repeat steps 2 to 4 in Live Mode.</p>}
+        {own && status.mode === 'test' && status.site === 'live' && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">You are using test keys. After approval, create live keys and repeat steps 2 to 4 in Live Mode.</p>}
         <Button className="h-11" onClick={() => goTo('ready')}>Continue to the ready check</Button>
       </>
     ),
@@ -389,7 +389,7 @@ export function disconnectWarning(openPayments: number): string {
   return `${n} still open. A customer may be paying right now. It is safer to wait until this reaches zero.`;
 }
 
-function SecretField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+export function SecretField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
   const [show, setShow] = useState(false);
   return (
     <div className="space-y-1.5">
@@ -406,7 +406,7 @@ function SecretField({ id, label, value, onChange }: { id: string; label: string
   );
 }
 
-function CopyRow({ label, value }: { label: string; value: string }) {
+export function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -428,10 +428,10 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ReadyRow({ ok, text }: { ok: boolean; text: string }) {
+export function ReadyRow({ ok, text }: { ok: boolean; text: string }) {
   return <li className="flex items-start gap-2"><span className="shrink-0 whitespace-nowrap"><StatusBadge tone={ok ? 'success' : 'warning'}>{ok ? 'OK' : 'Not yet'}</StatusBadge></span> <span className="min-w-0 pt-0.5">{text}</span></li>;
 }
 
-function newSecret(): string {
+export function newSecret(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
 }

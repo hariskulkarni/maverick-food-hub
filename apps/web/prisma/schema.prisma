@@ -131,6 +131,8 @@ enum NotificationStatus {
 
 enum IntegrationProvider {
   RAZORPAY
+  // Test Mode keys, kept apart from the live ones. See src/server/razorpay/test-mode.ts.
+  RAZORPAY_TEST
   // PhonePe PG V2 credentials (clientId / clientSecret / clientVersion / env)
   // plus the webhook username+password pair configured on the PhonePe dashboard.
   PHONEPE
@@ -587,6 +589,7 @@ model Restaurant {
   riderApplications RiderApplication[]
   dedicatedRiders   RiderProfile[]          @relation("DedicatedRiders")
   integrations      IntegrationCredential[]
+  razorpayTestPayments RazorpayTestPayment[]
   googleReviews       GoogleReview[]
   reviewReplies       ReviewReply[]
   reviewAutoReplyCfg  ReviewAutoReplyConfig?
@@ -5148,6 +5151,33 @@ model RazorpayDispute {
 
   @@index([credentialOwnerId, status, respondBy])
   @@index([paymentId])
+}
+
+/// A payment made in Test Mode from the setup screen. No real money, and on purpose no link to any order,
+/// so it cannot reach sales, payouts, loyalty or reports.
+model RazorpayTestPayment {
+  id               String    @id @default(cuid())
+  restaurantId     String
+  keyId            String // the test key it was made with: changing keys starts the checks again
+  kind             String // CHECKOUT | LINK
+  amountPaise      Int
+  status           String    @default("OPEN") // OPEN | AUTHORIZED | PAID | FAILED
+  gatewayOrderId   String?
+  gatewayLinkId    String?
+  linkUrl          String?
+  gatewayPaymentId String?
+  refundedPaise    Int       @default(0)
+  refundStatus     String? // PENDING | COMPLETED | FAILED
+  signatureOkAt    DateTime? // the browser's proof matched our key secret
+  paymentEventAt   DateTime? // a signed payment webhook arrived
+  refundEventAt    DateTime? // a signed refund webhook arrived
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, keyId, createdAt])
 }
 
 /// A Razorpay settlement (bank transfer to the key owner), mirrored daily.

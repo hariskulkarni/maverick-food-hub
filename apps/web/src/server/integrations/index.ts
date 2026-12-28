@@ -17,7 +17,7 @@ import { decryptJSON, encryptJSON, maskSecret } from '../crypto';
 import { audit } from '../audit';
 import { PROVIDERS, PROVIDER_LIST, ProviderKey } from './providers';
 import { wrap, invalidateTag, keys as cacheKeys } from '../cache';
-import { saveRazorpayKeys } from '../payments/razorpay-creds';
+import { saveRazorpayKeys, wrongKeyMode } from '../payments/razorpay-creds';
 
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED' | 'FAILED';
 
@@ -181,7 +181,10 @@ export async function testConfig(provider: ProviderKey, config: Record<string, s
  */
 async function testAndSaveRazorpay(restaurantId: string, raw: Record<string, string>, userId?: string) {
   const [keyId, keySecret, webhookSecret] = [raw.keyId, raw.keySecret, raw.webhookSecret].map((v) => (v ?? '').trim());
-  const result = webhookSecret
+  const wrong = wrongKeyMode(keyId);
+  const result = wrong
+    ? { ok: false, error: wrong.message }
+    : webhookSecret
     ? await testConfig('RAZORPAY', { keyId, keySecret, webhookSecret })
     : { ok: false, error: 'The webhook signing secret is required.' };
   if (result.ok) {

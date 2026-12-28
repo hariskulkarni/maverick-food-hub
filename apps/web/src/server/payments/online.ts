@@ -19,6 +19,7 @@ import { brand } from '@/lib/brand';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '@prisma/client';
 import { PAYABLE_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
 import { RAZORPAY_MIN_PAISE } from './razorpay';
+import { razorpaySiteUrl } from './razorpay-creds';
 import { createPgAttempt, precheckPgAttempt, PgAttemptError } from '../pg/attempts';
 import { decimalToPaise, paiseToInrString } from '../pg/money';
 
@@ -262,7 +263,7 @@ async function startRazorpaySession(
       email: order.customer.email ?? undefined,
       contact: order.customer.phone ?? undefined,
     },
-    callbackUrl: `${brand.url}/api/payments/rzp/callback?orderId=${encodeURIComponent(order.id)}`,
+    callbackUrl: `${razorpaySiteUrl()}/api/payments/rzp/callback?orderId=${encodeURIComponent(order.id)}`,
   });
 
   /** The open attempt to share, or a new row that this caller must open at the gateway. */

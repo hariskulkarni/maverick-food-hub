@@ -17,6 +17,7 @@ import { secretMatches } from '../http/secret-compare';
 import { RazorpayApiError, razorpayRequest } from './razorpay-api';
 import { RAZORPAY_PLATFORM_OWNER, razorpayOwnerById, resolveRazorpayForPayment, type RazorpayOwner } from './razorpay-creds';
 import { reconcileRazorpayPayment } from './razorpay-reconcile';
+import { handleRazorpayTestWebhook, TEST_OWNER } from '../razorpay/test-mode';
 
 const MAX_ATTEMPTS = 8; // about an hour with the shared backoff
 const LEASE_MS = 2 * 60_000;
@@ -63,6 +64,7 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : nul
 
 /** Shared by the per-account URL and the old platform URL. */
 export async function handleRazorpayWebhook(req: Request, ownerId: string): Promise<Response> {
+  if (ownerId.startsWith(TEST_OWNER)) return handleRazorpayTestWebhook(req, ownerId.slice(TEST_OWNER.length));
   const raw = await req.text();
   const signature = req.headers.get('x-razorpay-signature');
   const owner = raw.length <= MAX_BODY && signature ? await razorpayOwnerById(ownerId) : null;

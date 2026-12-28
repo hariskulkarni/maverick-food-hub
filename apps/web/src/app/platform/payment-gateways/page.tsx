@@ -1,3 +1,4 @@
+import { isDemoMode } from '@/lib/demo';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { PaymentGatewaysPanel } from './panel';
 
@@ -14,5 +15,5 @@ export const dynamic = 'force-dynamic';
  */
 export default async function PlatformPaymentGatewaysPage() {
   await requireSuperAdmin();
-  return <PaymentGatewaysPanel />;
+  return <PaymentGatewaysPanel demo={isDemoMode()} />;
 }

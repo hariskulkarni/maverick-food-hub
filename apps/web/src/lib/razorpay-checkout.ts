@@ -69,6 +69,8 @@ export interface RazorpayCheckoutArgs {
   name: string;
   prefill?: { name?: string; email?: string; contact?: string };
   callbackUrl?: string;
+  /** Test Mode screen: who checks the payment proof instead of the order API. True when the payment is confirmed. */
+  confirm?: (r: { paymentId: string; signature: string }) => Promise<boolean>;
 }
 
 interface SuccessResponse {
@@ -79,7 +81,7 @@ interface SuccessResponse {
 
 async function verify(args: RazorpayCheckoutArgs, resp: SuccessResponse): Promise<RazorpayOutcome> {
   try {
-    const request = fetch('/api/payments/verify', {
+    const request = args.confirm ? args.confirm({ paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature }) : fetch('/api/payments/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -115,7 +117,7 @@ export async function openRazorpayCheckout(args: RazorpayCheckoutArgs): Promise<
         amount: Math.round(args.amount * 100),
         currency: args.currency,
         name: args.name,
-        description: 'Food order',
+        description: args.confirm ? 'Test payment' : 'Food order',
         image: `${brand.url}/icon-512.png`,
         prefill: args.prefill,
         ...(redirect
@@ -126,7 +128,8 @@ export async function openRazorpayCheckout(args: RazorpayCheckoutArgs): Promise<
                 void verify(args, resp).then(resolve);
               },
             }),
-        config: {
+        // Razorpay's test UPI ids have to be typed in, and customers' checkout hides that box.
+        config: args.confirm ? undefined : {
           display: {
             blocks: { upi: { name: 'Pay by UPI', instruments: [{ method: 'upi', flows: ['intent', 'qr'] }] } },
             sequence: ['block.upi'],

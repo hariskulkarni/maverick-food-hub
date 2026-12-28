@@ -4,14 +4,15 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AttentionSummary, RazorpayConsole, recheckMessage, table } from '@/components/razorpay/console';
 import { disconnectWarning, RazorpaySetup, SetupView } from '@/components/razorpay/setup';
+import { TestModeView, toPaise } from '@/components/razorpay/test-mode';
 import { BLOCKER_STEP, deadline, firstOpenStep, getJson, inr, ownWebhookUrl, readiness, stepStates, whenIst } from '@/components/razorpay/shared';
 import { collectedBy, destinations, RefundPanel, resultText } from '@/app/platform/orders/refund-panel';
 import { WhoHoldsMoney } from '@/app/platform/settlements/who-holds-money';
 import { computeSettlementLine } from '@/server/settlement';
-import type { RzpPaymentRow, RzpRefundRow, RzpSetupStatus } from '@/lib/razorpay-types';
+import type { RzpPaymentRow, RzpRefundRow, RzpSetupStatus, RzpTestStatus } from '@/lib/razorpay-types';
 
 const none: RzpSetupStatus = {
-  connection: 'DISCONNECTED', owner: null, inherited: false, activeGateway: null, mode: null, keyIdMasked: null,
+  connection: 'DISCONNECTED', owner: null, inherited: false, activeGateway: null, site: 'live', mode: null, keyIdMasked: null,
   webhookUrl: null, webhookSecretSet: false, webhookEvents: [], lastWebhookAt: null, lastError: null,
   acceptingPayments: false, blockers: [{ code: 'NOT_CONNECTED', message: 'Razorpay is not connected.' }], openPayments: 0,
 };
@@ -262,5 +263,35 @@ describe('getJson', () => {
     await expect(getJson('/a')).rejects.toThrow('Key is wrong');
     await expect(getJson('/a')).rejects.toThrow('wrong on our side');
     await expect(getJson('/a')).rejects.toThrow('internet connection');
+  });
+});
+
+describe('Test Mode screen', () => {
+  const blank: RzpTestStatus = {
+    keyIdMasked: null, webhookUrl: 'https://flavrly.example/api/payments/rzp/webhook/test_r1', webhookEvents: ['payment.captured'],
+    checks: (['keys', 'payment', 'webhook', 'refund', 'refundWebhook', 'link'] as const).map((id) => ({ id, ok: false })), payments: [],
+  };
+  const show = (status: RzpTestStatus, onGoLive?: () => void) =>
+    renderToStaticMarkup(h(TestModeView, { status, url: '/t', paymentsUrl: () => '/p', reload: async () => {}, onStatus: () => {}, onGoLive }));
+  it('asks for keys first and offers live mode only when every check passed', () => {
+    expect(show(blank, () => {})).not.toMatch(/Make a test payment|Continue to Live Mode/);
+    const some = { ...blank, keyIdMasked: 'rzp_test_xx' };
+    expect(show(some)).toContain(some.webhookUrl);
+    expect(show(some, () => {})).not.toContain('Continue to Live Mode');
+    expect(show({ ...some, checks: some.checks.map((c) => ({ ...c, ok: true })) }, () => {})).toContain('Continue to Live Mode');
+  });
+  it('offers a refund only for what is left of a paid test', () => {
+    const p = { id: 'a', kind: 'CHECKOUT' as const, status: 'PAID' as const, amountPaise: 1000, refundedPaise: 400, refundStatus: 'COMPLETED' as const, gatewayPaymentId: 'pay_1', linkUrl: null, createdAt: '2026-12-28T06:30:00.000Z' };
+    const html = (x: object) => show({ ...blank, keyIdMasked: 'k', payments: [{ ...p, ...x }] }).replace(/\s/g, ' ');
+    expect(html({})).toMatch(/Refund ₹ ?6\.00/);
+    expect(html({ refundedPaise: 1000 })).not.toMatch(/Refund ₹/);
+    expect(html({ status: 'FAILED', refundedPaise: 0, refundStatus: null })).not.toMatch(/Refund ₹/);
+  });
+  it('reads rupees exactly', () => {
+    expect(['10', '1.01', '10000', '0.5', '10001', '1.234', 'x', ''].map(toPaise)).toEqual([1000, 101, 1000000, null, null, null, null, null]);
+  });
+  it('the demo site is ready on test keys', () => {
+    expect(readiness({ ...ready, site: 'demo', mode: 'test' }).every((r) => r.ok)).toBe(true);
+    expect(readiness({ ...ready, mode: 'test' }).every((r) => r.ok)).toBe(false);
   });
 });

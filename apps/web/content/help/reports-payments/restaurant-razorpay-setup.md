@@ -9,7 +9,7 @@ language: en
 ---
 ## Before you start
 
-You need a Razorpay account in the name of the business that receives the money. Razorpay asks for your PAN, bank account and FSSAI certificate before it gives you live keys. You can practise with test keys while you wait.
+You need a Razorpay account in the name of the business that receives the money. Razorpay asks for your PAN, bank account and FSSAI certificate before it gives you live keys. You can practise in Test Mode while you wait.
 
 If your restaurant belongs to a group, open **Payments > Razorpay setup** first. **Money goes to** shows whose account is in use. If it names your parent brand, online payments already work through that account. Connect your own only if you want the money to come to you directly.
 
@@ -24,9 +24,12 @@ If your restaurant belongs to a group, open **Payments > Razorpay setup** first.
 
 ## Test Mode and Live Mode
 
-- Keys that start with **rzp_test_** are for practice. No real money moves.
-- Keys that start with **rzp_live_** take real payments.
-- Each mode has its own keys and its own webhook. When you change to live keys, repeat steps 2 to 4 with the Razorpay Dashboard in Live Mode.
+The setup page has two tabs. Each has its own keys and its own webhook, and one never replaces the other.
+
+- **Test Mode** takes keys that start with **rzp_test_**. No real money moves and no order is created, so nothing reaches your kitchen, sales or payouts. You can use it at any time, even while customers pay with live keys.
+- **Live Mode** takes keys that start with **rzp_live_** and real payments. The six steps above are for this tab.
+
+To practise, open the **Test Mode** tab, save your test keys, add the test webhook, then make a test payment and refund it. The list at the top shows what already works. When every line says **OK**, continue to Live Mode.
 
 ## If PhonePe is connected too
 
