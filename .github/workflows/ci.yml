@@ -91,6 +91,9 @@ jobs:
         run: npm run test:db
 
       - name: Build
+        env:
+          # Node's default 2 GB heap runs out in the type check; the VPS deploy raises it too.
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           ulimit -n 8192 || true
           npm run build
