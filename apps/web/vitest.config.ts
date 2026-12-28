@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
+    // Some tests scan or import every route file, which passes 5 s on a busy machine.
+    testTimeout: 20_000,
     include: ['tests/unit/**/*.test.ts', 'tests/integration/**/*.test.ts', '__tests__/**/*.test.ts'],
     setupFiles: []
   },

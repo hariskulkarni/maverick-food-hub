@@ -4,6 +4,7 @@ import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
 import { OrdersBoard } from './orders-board';
 import { PauseControl } from './pause-control';
 import { isPaused } from '@/server/branch-pause';
+import { branchState } from '@/server/branch-status';
 import { auth } from '@/server/auth';
 import { LogoMark } from '@/components/brand/logo';
 import { HelpButton } from '@/components/help/help-button';
@@ -28,7 +29,9 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
     return <div className="p-4 sm:p-6">No restaurant for this account.</div>;
   }
   const primaryBranchId = scope.primaryBranchId ?? scope.branchIds[0]!;
-  const pause = await isPaused(primaryBranchId);
+  const pause = await isPaused(primaryBranchId); // may reopen the branch, so read the branch after it
+  const branch = await prisma.branch.findUniqueOrThrow({ where: { id: primaryBranchId }, select: { id: true, isActive: true, hours: true } });
+  const now = await branchState(branch);
 
   // P2-15: every ACTIVE order + the latest 100 of any status (a busy day can't
   // push a live order off the board). P2-13: customer/rider as {id,name,phone}.
@@ -52,6 +55,7 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
       </div>
       <PauseControl
         branchId={primaryBranchId}
+        notOpen={now.state === 'closed' || now.state === 'off' ? now.label : null}
         initial={{
           paused: pause.paused,
           reason: pause.reason,

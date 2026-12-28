@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { prisma } from './db';
-import { money } from '@/lib/utils';
+import { clampTwo } from '@/lib/utils';
 import { formatIst } from '@/lib/ist';
 import { itemLabel } from '@/lib/kot';
 import { csvLine } from './reports/csv';
@@ -107,54 +107,106 @@ export async function ordersToXlsx(branchIds: string[], range: ExportRange): Pro
 
 const IST_STAMP: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 
+type Num = { toString(): string } | number;
+export interface InvoiceOrder {
+  subtotal: Num; taxAmount: Num; deliveryFee: Num; packagingFee: Num; discountAmount: Num;
+  walletApplied: Num; loyaltyApplied: Num; signupBonusApplied: Num; reservationDepositApplied: Num; total: Num;
+  branch: { name: string; line1: string; city: string; state: string | null; postalCode: string; fssaiLicenseNumber: string | null; taxRatePct: number;
+    restaurant: { legalName: string | null; gstin: string | null } };
+}
+
+/** SAC for restaurant and takeaway food services. */
+const FOOD_SAC = '996331';
+/** The built-in PDF fonts have no rupee sign. */
+const rs = (n: number) => `${n < 0 ? '-' : ''}Rs. ${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Title, seller details and money lines of an invoice. The lines always add up to the total. */
+export function invoiceContent(o: InvoiceOrder): { title: string; seller: string[]; lines: [label: string, amount: number][]; total: number } {
+  const { restaurant } = o.branch;
+  const gstin = restaurant.gstin?.trim() || null;
+  const tax = Number(o.taxAmount);
+  const taxable = clampTwo(Number(o.subtotal) - Number(o.discountAmount));
+  // The branch rate may have changed since the order; print it only when it explains the tax that was charged.
+  const rate = clampTwo((taxable * o.branch.taxRatePct) / 100) === tax ? o.branch.taxRatePct : null;
+  const pct = (r: number) => (rate == null ? '' : ` (${clampTwo(r)}%)`);
+  const cgst = clampTwo(tax / 2);
+  const all: [string, number][] = [
+    ['Food subtotal', Number(o.subtotal)],
+    ['Discount', -Number(o.discountAmount)],
+    ...(gstin
+      ? ([[`CGST${pct((rate ?? 0) / 2)}`, cgst], [`SGST${pct((rate ?? 0) / 2)}`, clampTwo(tax - cgst)]] as [string, number][])
+      : ([['Tax', tax]] as [string, number][])),
+    ['Packing', Number(o.packagingFee)],
+    ['Delivery', Number(o.deliveryFee)],
+    ['Wallet', -Number(o.walletApplied)],
+    ['Loyalty points', -Number(o.loyaltyApplied)],
+    ['Signup bonus', -Number(o.signupBonusApplied)],
+    ['Table deposit already paid', -Number(o.reservationDepositApplied)],
+  ];
+  const total = Number(o.total);
+  const lines = all.filter(([, amount], i) => i === 0 || amount !== 0);
+  const gap = clampTwo(total - lines.reduce((s, [, amount]) => s + amount, 0));
+  if (gap !== 0) lines.push(['Other adjustment', gap]);
+  return {
+    title: gstin ? 'Tax invoice' : 'Bill of supply / receipt',
+    seller: [
+      restaurant.legalName?.trim() ? `Legal name: ${restaurant.legalName.trim()}` : '',
+      `${o.branch.line1}, ${o.branch.city}, ${o.branch.state} ${o.branch.postalCode}`,
+      gstin ? `GSTIN: ${gstin}   SAC: ${FOOD_SAC}` : '',
+      o.branch.fssaiLicenseNumber?.trim() ? `FSSAI licence: ${o.branch.fssaiLicenseNumber.trim()}` : '',
+    ].filter(Boolean),
+    lines,
+    total,
+  };
+}
+
 export async function invoicePdf(orderId: string): Promise<Buffer> {
   const o = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
-    include: { items: true, customer: true, address: true, branch: true, payments: true }
+    include: { items: true, customer: true, address: true, branch: { include: { restaurant: { select: { legalName: true, gstin: true } } } }, payments: true }
   });
+  const content = invoiceContent(o);
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
   const chunks: Buffer[] = [];
   doc.on('data', (c) => chunks.push(c as Buffer));
   const done = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(chunks))));
 
-  doc.fontSize(20).text(o.branch.name, { continued: false });
-  doc.fontSize(10).fillColor('#666').text(`${o.branch.line1}, ${o.branch.city} ${o.branch.postalCode}`);
+  doc.fontSize(20).text(o.branch.name);
+  doc.fontSize(10).fillColor('#666');
+  for (const line of content.seller) doc.text(line);
   doc.moveDown();
-  doc.fillColor('#000').fontSize(14).text(`Invoice — ${o.code}`);
+  doc.fillColor('#000').fontSize(14).text(`${content.title}: ${o.code}`);
   doc.fontSize(10).fillColor('#666').text(`Placed: ${formatIst(o.placedAt)}`);
   doc.moveDown();
   doc.fillColor('#000').fontSize(11).text(`Customer: ${o.customer.name ?? ''}  ${o.customer.phone ?? ''}`);
   if (o.address) doc.text(`Deliver to: ${o.address.line1}, ${o.address.city} ${o.address.postalCode}`);
   doc.moveDown();
 
-  doc.font('Helvetica-Bold').text('Item', 50, doc.y, { continued: true, width: 280 });
-  doc.text('Qty', { continued: true, width: 60, align: 'right' });
-  doc.text('Price', { continued: true, width: 80, align: 'right' });
-  doc.text('Amount', { width: 80, align: 'right' });
+  /** One table row: the first cell wraps, the others stay on its first line. */
+  const row = (cells: [text: string, x: number, width: number][]) => {
+    if (doc.y > 750) doc.addPage();
+    const y = doc.y;
+    const [first, ...rest] = cells;
+    for (const [text, x, width] of rest) doc.text(text, x, y, { width, align: 'right', lineBreak: false });
+    doc.text(first![0], first![1], y, { width: first![2] });
+  };
+  const item = (name: string, qty: string, price: string, amount: string) => row([[name, 50, 250], [qty, 305, 40], [price, 350, 95], [amount, 450, 95]]);
+  const right = (label: string, amount: number) => row([[label, 250, 190], [rs(amount), 450, 95]]);
+
+  doc.font('Helvetica-Bold');
+  item('Item', 'Qty', 'Price', 'Amount');
   doc.font('Helvetica');
   for (const i of o.items) {
-    doc.text(itemLabel(i) + (i.isFreebie ? ' (free gift)' : ''), 50, doc.y, { continued: true, width: 280 });
-    doc.text(String(i.quantity), { continued: true, width: 60, align: 'right' });
-    doc.text(money(i.unitPrice as any), { continued: true, width: 80, align: 'right' });
-    doc.text(money(Number(i.unitPrice) * i.quantity), { width: 80, align: 'right' });
+    item(itemLabel(i) + (i.isFreebie ? ' (free gift)' : ''), String(i.quantity), rs(Number(i.unitPrice)), rs(Number(i.unitPrice) * i.quantity));
   }
   doc.moveDown();
-  const right = (label: string, value: string) => {
-    doc.text(label, 350, doc.y, { continued: true, width: 100, align: 'right' });
-    doc.text(value, { width: 100, align: 'right' });
-  };
-  right('Subtotal', money(o.subtotal as any));
-  right('Tax', money(o.taxAmount as any));
-  right('Delivery', money(o.deliveryFee as any));
-  if (Number(o.discountAmount) > 0) right('Discount', '−' + money(o.discountAmount as any));
-  if (Number(o.walletApplied) > 0) right('Wallet', '−' + money(o.walletApplied as any));
-  if (Number(o.loyaltyApplied) > 0) right('Loyalty', '−' + money(o.loyaltyApplied as any));
+  for (const [label, amount] of content.lines) right(label, amount);
   doc.font('Helvetica-Bold');
-  right('Total', money(o.total as any));
+  right('Total', content.total);
   doc.font('Helvetica');
   doc.moveDown();
   const mode = paymentModeOf(o);
-  doc.fontSize(10).fillColor('#666').text(`Payment: ${mode === PG_PAYMENT_MODE ? PG_PAYMENT_MODE_LABEL : mode}`);
+  doc.fontSize(10).fillColor('#666').text(`Payment: ${mode === PG_PAYMENT_MODE ? PG_PAYMENT_MODE_LABEL : mode}`, 50);
 
   doc.end();
   return done;

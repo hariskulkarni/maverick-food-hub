@@ -292,6 +292,8 @@ export default function DashboardScreen() {
       void sendHeartbeat();
       heartbeatRef.current = setInterval(() => {
         void sendHeartbeat();
+        // An order assigned to the rider must show up while this screen stays open.
+        void load();
       }, HEARTBEAT_MS);
     }
     return () => {
@@ -300,7 +302,7 @@ export default function DashboardScreen() {
         heartbeatRef.current = null;
       }
     };
-  }, [online, sendHeartbeat]);
+  }, [online, sendHeartbeat, load]);
 
   // Back in the foreground: refresh at once (heartbeat timers don't run while
   // the phone is asleep) so the toggle shows the server's real state.

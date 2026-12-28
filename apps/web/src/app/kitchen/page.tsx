@@ -1,6 +1,7 @@
 import { prisma } from '@/server/db';
 import { KITCHEN_BOARD_INCLUDE, KITCHEN_STATUSES, withComboBreakdown } from '@/server/staff-orders';
 import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
+import { StaffOrderAlerts } from '@/components/push/staff-order-alerts';
 import { KitchenBoard } from './kitchen-board';
 
 export const metadata = { title: 'Kitchen' };
@@ -41,12 +42,15 @@ export default async function KitchenPage() {
   }));
 
   return (
-    <KitchenBoard
-      branchId={scope.primaryBranchId ?? scope.branchIds[0]!}
-      channel={scope.groupChannel}
-      multi={scope.multi}
-      restaurants={scope.restaurants}
-      initial={JSON.parse(JSON.stringify(decorated))}
-    />
+    <div className="space-y-4">
+      <KitchenBoard
+        branchId={scope.primaryBranchId ?? scope.branchIds[0]!}
+        channel={scope.groupChannel}
+        multi={scope.multi}
+        restaurants={scope.restaurants}
+        initial={JSON.parse(JSON.stringify(decorated))}
+      />
+      <StaffOrderAlerts />
+    </div>
   );
 }

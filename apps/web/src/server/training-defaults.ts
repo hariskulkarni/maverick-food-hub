@@ -71,28 +71,25 @@ const WELCOME: TrainingDefault = {
       body: 'Order volumes spike 12:00–14:30 and 19:00–22:00 every day. Going online during these windows means shorter idle gaps between deliveries and higher overall payouts. Plan your day around them if you can.' },
 
     { id: id('w-h4'), type: 'heading', text: 'Your dashboard' },
-    { id: id('w-p5'), type: 'paragraph', text: 'The home tab shows today\'s earnings, deliveries done, and your current order if you have one. The Earnings tab breaks down per-delivery payouts, tips, surge bonuses, and tier rewards. The Profile tab is where you upload documents (KYC), edit your avatar, see your rating, and contact support.' },
+    { id: id('w-p5'), type: 'paragraph', text: 'The home tab shows today\'s earnings, deliveries done, and your current order if you have one. The Earnings tab breaks down per-delivery payouts, surge bonuses, and tier rewards. The Profile tab is where you upload documents (KYC), edit your avatar, see your rating, and contact support.' },
     { id: id('w-img2'), type: 'image', src: img('1556157382-97eda2d62296'), alt: 'A rider checking their phone', caption: 'Keep your phone mounted and charged — you\'ll be looking at it a lot.' },
 
     { id: id('w-h5'), type: 'heading', text: 'Documents you need (one-time)' },
     { id: id('w-cl1'), type: 'checklist', title: 'Submit these in Profile → KYC before your first paid delivery', items: [
-      'Aadhaar card (front + back)',
-      'PAN card',
+      'Aadhaar card or PAN card (one is enough)',
       'Driving licence (valid + non-expired)',
       'Vehicle registration certificate (RC)',
       'Vehicle insurance certificate (PDF or photo)',
       'A clear selfie for your rider profile',
     ] },
-    { id: id('w-cta2'), type: 'callout', tone: 'warning', title: 'You can ride immediately, but…',
-      body: 'You can accept orders before KYC is verified, but your earnings are HELD in your wallet until our team approves your documents. Most KYC approvals take under 24 hours. Upload everything on day one to avoid delays.' },
+    { id: id('w-cta2'), type: 'callout', tone: 'warning', title: 'Approval comes first',
+      body: 'You can go online once our team has approved your documents. Upload everything on day one to avoid delays.' },
 
     { id: id('w-h6'), type: 'heading', text: 'How you get paid' },
-    { id: id('w-p6'), type: 'paragraph', text: 'Every completed delivery credits your in-app wallet immediately. Your wallet balance is real money — you can request a payout to your bank account anytime from the Earnings tab. Payouts process daily on bank business days (T+1 for most banks). Tips, surge bonuses, and tier rewards land in the same wallet.' },
+    { id: id('w-p6'), type: 'paragraph', text: 'Every completed delivery credits your in-app wallet immediately. Request a payout from the Earnings tab and follow its status there. Surge bonuses and tier rewards are part of the same balance.' },
 
     { id: id('w-h7'), type: 'heading', text: 'When something goes wrong' },
-    { id: id('w-p7'), type: 'paragraph', text: 'Stuff happens — a customer\'s phone is off, a restaurant is closed, you have a flat tyre. The Help button at the top of the home screen connects you to Flavrly support. For genuine safety emergencies, use the SOS button — it alerts the Flavrly safety team and texts the emergency contacts you set up in Profile.' },
-    { id: id('w-cta3'), type: 'callout', tone: 'info', title: 'Save the support number',
-      body: 'Rider support: +91 92139 95005 (24×7). Save it as "Flavrly Support" in your phone so it\'s one tap away even if the app is acting up.' },
+    { id: id('w-p7'), type: 'paragraph', text: 'Stuff happens — a customer\'s phone is off, a restaurant is closed, you have a flat tyre. The Help button at the top of the home screen connects you to Flavrly support. For genuine safety emergencies, use the SOS button — it tries to alert the Flavrly team and to text the emergency contacts you set up in Profile, and shows who was reached. In danger, call 112 first.' },
 
     { id: id('w-d1'), type: 'divider' },
     { id: id('w-q1'), type: 'quiz', question: 'A customer\'s phone is switched off when you arrive at their address. What\'s the right first step?',
@@ -216,12 +213,11 @@ const SAFETY: TrainingDefault = {
 
     { id: id('s-d1'), type: 'divider' },
     { id: id('s-h6'), type: 'heading', text: 'SOS — the red button' },
-    { id: id('s-p5'), type: 'paragraph', text: 'Inside any active order screen, there\'s a red SOS button at the bottom-right. Press and hold it for 2 seconds. It immediately:' },
+    { id: id('s-p5'), type: 'paragraph', text: 'In danger, call 112 first. The red SOS button in the app then:' },
     { id: id('s-kp2'), type: 'keyPoints', points: [
-      'Sends your live GPS to Flavrly ops (24×7)',
-      'Pages your in-app emergency contact (set this up in Profile!)',
-      'Opens a one-tap call to support',
-      'Logs your last 5 minutes of location history',
+      'Tries to alert the Flavrly team, with your location when the phone has it',
+      'Tries to text your emergency contacts (set these up in Profile!)',
+      'Shows you who was reached, and a button to call 112',
     ] },
     { id: id('s-cta2'), type: 'callout', tone: 'danger', title: 'Use SOS for any of these',
       body: 'You\'ve been in an accident · Someone is threatening you · You feel followed · You\'re lost in an unsafe area · You\'re injured and can\'t continue. Never feel embarrassed about pressing SOS — false alarms have zero penalty.' },
@@ -233,14 +229,12 @@ const SAFETY: TrainingDefault = {
     { id: id('s-h8'), type: 'heading', text: 'If you\'re in an accident' },
     { id: id('s-cl2'), type: 'checklist', title: 'Step by step', items: [
       'Move out of moving traffic if you can — your safety first, food second',
-      'Press SOS — this notifies Flavrly ops + your emergency contact',
       'If anyone is injured, call 112 (universal Indian emergency number)',
+      'Press SOS — it tries to alert Flavrly and your emergency contacts',
       'Take photos: damage, the other vehicle, the scene, your injuries',
       'Don\'t leave the scene until ops or police have your statement',
       'Open the active order in the app and tap "Accident" → we reassign it',
     ] },
-    { id: id('s-cta3'), type: 'callout', tone: 'success', title: 'Insurance is built in',
-      body: 'Every active Flavrly delivery is covered by our group accident insurance: ₹2 lakh personal accident cover, ₹1 lakh medical reimbursement. The claim form lives in Profile → Insurance. Ops can help you file it.' },
 
     { id: id('s-d3'), type: 'divider' },
     { id: id('s-q1'), type: 'quiz', question: 'You\'ve just had a minor scrape with another scooter. No one is injured, but his light is broken. What\'s the FIRST thing you do?',
@@ -251,7 +245,7 @@ const SAFETY: TrainingDefault = {
         'Carry on with the delivery and report later',
       ],
       correct: 1,
-      explanation: 'SOS first — it notifies ops and your emergency contact, and starts a 24×7 trail. Photos protect you later if there\'s a dispute. Never pay cash on-the-spot for an incident; let our insurance + ops handle it.' },
+      explanation: 'SOS first — it records the incident and tries to alert the Flavrly team and your emergency contacts. Photos protect you later if there\'s a dispute. Never pay cash on-the-spot for an incident; file an incident report in the app.' },
   ],
 };
 
@@ -295,9 +289,6 @@ const SERVICE: TrainingDefault = {
     { id: id('cs-cta2'), type: 'callout', tone: 'warning', title: 'Never argue with the customer',
       body: 'Even if they\'re wrong, an argument is an automatic 1-star. Stay calm, say "I\'m really sorry — Flavrly support will sort this out within minutes," and move on. Ops will handle it.' },
 
-    { id: id('cs-h5'), type: 'heading', text: 'Tips' },
-    { id: id('cs-p4'), type: 'paragraph', text: 'About 1 in 6 Flavrly customers tips. Tips go directly to your wallet (100% — Flavrly takes nothing). Never ask for a tip, never look disappointed if there isn\'t one — but a sincere "thank you, enjoy your meal" makes future tips far more likely.' },
-
     { id: id('cs-d1'), type: 'divider' },
     { id: id('cs-q1'), type: 'quiz', question: 'A customer is angry that her chicken biryani is cold. She wants the food replaced free. What\'s the right action?',
       options: [
@@ -323,7 +314,7 @@ const EARNINGS: TrainingDefault = {
   heroImageUrl: img('1554224155-6726b3ff858f'),
   contentBlocks: [
     { id: id('e-h1'), type: 'heading', text: 'Your earnings, decoded.' },
-    { id: id('e-p1'), type: 'paragraph', text: 'Every Flavrly payout is the sum of FIVE things: base fare + distance + (optional) surge + (optional) tier bonus + tip. This module shows you exactly how each one is calculated and where the levers are — because riders who understand the math typically out-earn the average by 25–40%.' },
+    { id: id('e-p1'), type: 'paragraph', text: 'Every Flavrly payout is the sum of FOUR things: base fare + distance + (optional) surge + (optional) tier bonus. This module explains each one.' },
 
     { id: id('e-h2'), type: 'heading', text: '1. Base fare' },
     { id: id('e-p2'), type: 'paragraph', text: 'A fixed ₹25–₹35 per delivery (set by your region\'s ops team). This is the floor — even the shortest delivery pays this much.' },
@@ -346,20 +337,15 @@ const EARNINGS: TrainingDefault = {
       'Platinum (301+): +15% + priority dispatch',
     ] },
 
-    { id: id('e-h6'), type: 'heading', text: '5. Tips' },
-    { id: id('e-p6'), type: 'paragraph', text: 'You keep 100% of every tip. Tips land in your wallet within 24h of the customer rating your order. Five-star service (see the Customer Service module) is the single biggest factor — riders rated 4.8+ get 2.3× the tip volume of riders rated below 4.5.' },
-
     { id: id('e-d1'), type: 'divider' },
     { id: id('e-h7'), type: 'heading', text: 'Putting it together — a real example' },
-    { id: id('e-p7'), type: 'paragraph', text: 'A 4-km delivery during dinner surge (1.5×) for a Gold-tier rider with a ₹20 tip:' },
+    { id: id('e-p7'), type: 'paragraph', text: 'A 4-km delivery during dinner surge (1.5×) for a Gold-tier rider (example figures):' },
     { id: id('e-kp2'), type: 'keyPoints', points: [
       'Base ₹30',
       'Distance 4 km × ₹6 = ₹24',
       'Subtotal ₹54 × 1.5 surge = ₹81',
-      'Gold tier +10% = ₹89.10',
-      'Plus ₹20 tip = ₹109.10 total payout for one delivery',
+      'Gold tier +10% = ₹89.10 total payout for one delivery',
     ] },
-    { id: id('e-p8'), type: 'paragraph', text: 'Doing 25 deliveries like this in a day = ₹2,700+. That\'s what consistent Platinum / Gold riders earn on busy weekends.' },
 
     { id: id('e-d2'), type: 'divider' },
     { id: id('e-h8'), type: 'heading', text: 'The 3 biggest mistakes new riders make' },

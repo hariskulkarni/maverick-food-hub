@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { sendOtp, OtpRateLimitedError } from '@/server/otp';
+import { sendOtp, OtpRateLimitedError, OtpDeliveryError } from '@/server/otp';
 import { parseJsonBody } from '@/server/http/validate';
 import { rateLimit } from '@/server/http/rate-limit';
 // C10: the per-IP OTP caps must key on a header the client cannot forge.
@@ -12,7 +12,7 @@ const Body = z.object({ phone: z.string().min(8).max(20), purpose: z.string().ma
 export async function POST(req: NextRequest) {
   // Coarse per-IP edge limit in front of the fine-grained per-phone/per-IP
   // limits inside sendOtp() — stops abusive bursts before they touch the DB.
-  const rl = await rateLimit(req, { name: 'otp-send', limit: 10, windowMs: 60_000 });
+  const rl = await rateLimit(req, { name: 'otp-send', limit: 30, windowMs: 60_000 });
   if (!rl.ok) return rl.response;
 
   const parsed = await parseJsonBody(req, Body);
@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
         { status: 429, headers: { 'Retry-After': String(e.retryAfterSeconds) } }
       );
     }
+    if (e instanceof OtpDeliveryError) return Response.json({ error: e.message }, { status: 502 });
     return Response.json({ error: (e as Error).message }, { status: 400 });
   }
 }

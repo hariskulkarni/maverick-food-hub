@@ -51,7 +51,7 @@ export function destinations(order: Pick<RefundableOrder, 'payments'>): Destinat
 }
 
 const HOLDER_NOTE: Partial<Record<Holder, string>> = {
-  UNKNOWN: 'We have no record of whose account collected this payment. Check that first, then choose. If the restaurant collected it, a wallet refund makes Flavrly owe the money.',
+  UNKNOWN: 'We have no record of whose account collected this payment. Check that first. If the restaurant collected it, a wallet refund makes Flavrly owe the money.',
   CASH: 'This is a cash order, so no online payment can be returned. The refund goes to the wallet. Check that the cash was really paid.',
   WALLET: 'The customer paid from their Flavrly wallet, so the refund goes back there.',
   NO_GATEWAY: 'No payment gateway is recorded for this payment. A refund to the original payment is only written down here, and no money moves.',
@@ -79,10 +79,10 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
 
   const [amount, setAmount] = useState<number>(remaining);
   const accepted = destinations(order);
-  // Choose for the operator only when we know who holds the money.
+  // The original payment method is what /refunds promises. The wallet is preselected only for cash and wallet orders.
   const [destination, setDestination] = useState<Destination | null>(() => {
-    const usual = holder === 'RESTAURANT' ? 'ORIGINAL_PAYMENT' : 'WALLET';
-    return !['UNKNOWN', 'NO_GATEWAY', 'UNPAID'].includes(holder) && accepted.includes(usual) ? usual : null;
+    if (accepted.includes('ORIGINAL_PAYMENT')) return 'ORIGINAL_PAYMENT';
+    return holder === 'CASH' || holder === 'WALLET' ? 'WALLET' : null;
   });
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -146,7 +146,7 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
 
   const options: { id: Destination; icon: typeof Wallet; title: string; hint: string; disabled?: boolean }[] = [
     { id: 'ORIGINAL_PAYMENT', icon: CreditCard, title: 'Original payment', hint: accepted.includes('ORIGINAL_PAYMENT') ? 'Back to how the customer paid' : 'No online payment to return', disabled: !accepted.includes('ORIGINAL_PAYMENT') },
-    { id: 'WALLET', icon: Wallet, title: 'Customer wallet', hint: accepted.includes('WALLET') ? 'Instant Flavrly credit' : 'Not possible for direct UPI', disabled: !accepted.includes('WALLET') },
+    { id: 'WALLET', icon: Wallet, title: 'Customer wallet', hint: accepted.includes('WALLET') ? accepted.includes('ORIGINAL_PAYMENT') ? 'Only if the customer asked for it' : 'Instant Flavrly credit' : 'Not possible for direct UPI', disabled: !accepted.includes('WALLET') },
   ];
 
   return (

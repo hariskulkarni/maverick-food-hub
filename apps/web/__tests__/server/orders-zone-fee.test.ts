@@ -162,6 +162,17 @@ describe('placeOrder zone fee authority', () => {
     expect(h.captured.inputs).toBeNull();
   });
 
+  it('rejects a DELIVERY order with no address on a branch without zones too', async () => {
+    await expect(placeOrder(baseInput({ addressId: undefined }))).rejects.toThrow(/ZONE_UNAVAILABLE/);
+  });
+
+  it('without zones, an address beyond the service radius is refused', async () => {
+    const b = await h.prisma.branch.findUniqueOrThrow();
+    h.prisma.branch.findUniqueOrThrow.mockResolvedValue({ ...b, serviceRadiusKm: 2 });
+    await expect(placeOrder(baseInput())).rejects.toThrow(/outside our delivery area/);
+    expect(h.captured.inputs).toBeNull();
+  });
+
   it('branch with NO zones keeps the legacy fee unchanged', async () => {
     h.matchZone.mockResolvedValue(null);
     await expect(placeOrder(baseInput())).rejects.toThrow(STOP);

@@ -35,14 +35,14 @@ beforeEach(() => {
 
 describe('H20: purpose is canonicalized for counting', () => {
   it("counts an uppercase 'LOGIN' under the same bucket as 'login'", async () => {
-    await sendOtp({ phone: '+9199', purpose: 'LOGIN' });
+    await sendOtp({ phone: '+919999900001', purpose: 'LOGIN' });
     const countWheres = prismaMock.otpToken.count.mock.calls.map((c: any) => c[0]?.where?.purpose);
     // every per-phone count query keyed on the canonical 'login', not 'LOGIN'
     expect(countWheres.filter((p: any) => p !== undefined).every((p: any) => p === 'login')).toBe(true);
   });
 
   it("stores the token under the canonical purpose for an arbitrary variant", async () => {
-    await sendOtp({ phone: '+9199', purpose: 'login-xyz-bypass' });
+    await sendOtp({ phone: '+919999900001', purpose: 'login-xyz-bypass' });
     const created = prismaMock.otpToken.create.mock.calls[0][0].data;
     expect(created.purpose).toBe('login');
   });
@@ -50,7 +50,7 @@ describe('H20: purpose is canonicalized for counting', () => {
 
 describe('H21: send does not reset the failed-verify counter', () => {
   it('omits `attempts` from the otpAttempt send update', async () => {
-    await sendOtp({ phone: '+9199', purpose: 'login' });
+    await sendOtp({ phone: '+919999900001', purpose: 'login' });
     const updateData = prismaMock.otpAttempt.update.mock.calls[0][0].data;
     expect(updateData).not.toHaveProperty('attempts');
     expect(updateData.sentCount).toEqual({ increment: 1 });

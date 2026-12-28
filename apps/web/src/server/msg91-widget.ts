@@ -69,7 +69,7 @@ export async function verifyWidgetAccessToken(
     const ok = res.ok && data?.type === 'success';
     console.warn(
       `[msg91-widget] verify status=${res.status} ok=${ok} type=${data?.type ?? 'n/a'} ` +
-      `msg=${String(data?.message ?? rawText).slice(0, 160)} tokenLen=${token.length}`,
+      `msg=${String(data?.message ?? rawText).slice(0, 160).replace(/\d{6,}/g, '***')} tokenLen=${token.length}`,
     );
     if (!ok) return { ok: false, phone: null };
     // H23: phone comes ONLY from MSG91's verified response. For verifyAccessToken

@@ -1,0 +1,61 @@
+name: Uptime
+# Asks the public site from outside the server whether it works. When it does not, one GitHub issue
+# is opened (GitHub e-mails the owner), commented on while it lasts, and closed on recovery.
+#
+# Minutes: a private repo on the free plan has 2,000 a month, shared with CI, and every run counts
+# as at least one. 17 runs a day is about 520 a month. Every 5 minutes would need 8,900.
+on:
+  schedule:
+    - cron: '17 2-18 * * *' # hourly, 07:47 to 23:47 IST
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    name: Check the live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check and report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          URL: ${{ vars.UPTIME_URL || 'https://flavrly.in/api/system/health' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # report <issue title> <bad: true|false> <detail>
+          report() {
+            local n
+            n=$(gh issue list --state open --limit 200 --json number,title,author \
+              --jq "map(select(.title == \"$1\" and .author.is_bot)) | .[0].number // empty") || return 1
+            if [ "$2" = true ] && [ -z "$n" ]; then
+              gh issue create --title "$1" --assignee "$OWNER" --body "$3 Checked by $RUN_URL. This issue closes itself on recovery."
+            elif [ "$2" = true ]; then
+              gh issue comment "$n" --body "Still failing. $3 $RUN_URL"
+            elif [ -n "$n" ]; then
+              gh issue close "$n" --comment "Recovered. $RUN_URL"
+            fi
+          }
+          code=000
+          for attempt in 1 2 3; do
+            code=$(curl -sS --max-time 10 -o body.json -w '%{http_code}' "$URL") || code=000
+            [ "$code" = 200 ] && break
+            sleep 8
+          done
+          echo "HTTP $code"
+          down=true; if [ "$code" = 200 ]; then down=false; fi
+          report "Flavrly is down" "$down" "The health check answered HTTP $code (000 = no answer) three times."
+          # Up, but the nightly backup failed or is too old.
+          if [ "$down" = false ]; then
+            status=$(jq -r '.status // "unknown"' body.json) || status=unknown
+            echo "status: $status"
+            case "$status" in
+              ok) report "Flavrly backup needs attention" false "" ;;
+              degraded) report "Flavrly backup needs attention" true "The site works, but there is no recent good backup. Run Server ops, backup-status." ;;
+            esac
+          fi
+          [ "$down" = false ]

@@ -24,11 +24,17 @@ describe('computeSettlementLine', () => {
     expect(l.paymentFee).toBe(7.88);           // 394*2%
     expect(l.feeSubtotal).toBe(71.78);
     expect(l.gstOnFee).toBe(12.92);            // 71.78*18%
-    expect(l.tcs).toBe(3.94);                  // 394*1%
+    expect(l.tcs).toBe(0);                     // default 0% (restaurant service)
+    expect(l.tds).toBe(0.5);                   // (480+15)*0.1%
+    expect(l.govtCharges).toBe(13.42);
+    expect(l.netDeductions).toBe(85.2);
+    expect(l.payout).toBe(308.8);              // 394-85.20
+  });
+
+  it('uses the rates from settings: TCS on the value without GST, TDS on the gross value', () => {
+    const l = computeSettlementLine(order(), { ...cfg, tcsPct: 0.5, tdsPct: 1 });
+    expect(l.tcs).toBe(1.85);                  // (394-24)*0.5%
     expect(l.tds).toBe(4.95);                  // (480+15)*1%
-    expect(l.govtCharges).toBe(21.81);
-    expect(l.netDeductions).toBe(93.59);
-    expect(l.payout).toBe(300.41);             // 394-93.59
   });
 
   it('charges no payment fee on COD', () => {

@@ -8,6 +8,10 @@ const m = vi.hoisted(() => ({
   app: null as any,
   user: null as any,
   sent: [] as any[],
+  deliveryFails: false,
+  tooSoon: false,
+  configured: true,
+  DeliveryError: class extends Error {},
   verifyOk: false,
   verified: [] as any[],
   cookie: undefined as string | undefined,
@@ -18,11 +22,16 @@ const m = vi.hoisted(() => ({
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/auth', () => ({ auth: async () => null }));
-vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => ({ ok: true }) }));
+vi.mock('@/server/http/rate-limit', () => ({
+  rateLimit: async (_r: unknown, o: any) => (o.name === 'rider-application-otp-cooldown' && m.tooSoon ? { ok: false, retryAfterSec: 50 } : { ok: true }),
+}));
 vi.mock('@/server/otp', () => ({
   OtpRateLimitedError: class extends Error {},
+  OtpDeliveryError: m.DeliveryError,
+  otpSendConfigured: () => m.configured,
   sendOtp: async (args: any) => {
     m.sent.push(args);
+    if (m.deliveryFails) throw new m.DeliveryError('Could not send the verification code right now.');
     return { ok: true };
   },
   verifyOtp: async (args: any) => {
@@ -32,8 +41,8 @@ vi.mock('@/server/otp', () => ({
 }));
 vi.mock('@/server/db', () => ({
   prisma: {
-    riderApplication: { findUnique: async () => m.app },
-    user: { findUnique: async (q: any) => (q.where.phone ? m.user : m.portalUser) },
+    riderApplication: { findFirst: async () => m.app },
+    user: { findUnique: async (q: any) => (q.where.phone ? m.user : m.portalUser), findFirst: async () => null },
   },
 }));
 vi.mock('next/headers', () => ({
@@ -67,6 +76,9 @@ beforeEach(() => {
   m.app = null;
   m.user = null;
   m.sent = [];
+  m.deliveryFails = false;
+  m.tooSoon = false;
+  m.configured = true;
   m.verified = [];
   m.verifyOk = false;
   m.cookie = undefined;
@@ -83,17 +95,32 @@ describe('POST /api/rider/web/application/request-otp', () => {
     expect(m.sent).toEqual([expect.objectContaining({ phone: PHONE, purpose: 'phone_verify' })]);
   });
 
-  it('404s for an unknown phone and does not send', async () => {
+  it('502s with a clear message when the code cannot be delivered', async () => {
+    m.app = { id: 'a1' };
+    m.deliveryFails = true;
     const r = await requestOtp(req({ phone: PHONE }));
-    expect(r.status).toBe(404);
-    expect(await r.json()).toEqual({ error: 'no_application' });
+    expect(r.status).toBe(502);
+    expect((await r.json()).error).toContain('Could not send');
+  });
+
+  it('answers like a real send, and sends nothing, for an unknown phone or a RIDER account', async () => {
+    for (const [app, user] of [[null, null], [{ id: 'a1' }, { role: 'RIDER' }]]) {
+      m.app = app;
+      m.user = user;
+      const r = await requestOtp(req({ phone: PHONE }));
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ ok: true });
+    }
     expect(m.sent).toHaveLength(0);
   });
 
-  it('404s when the phone already belongs to a RIDER account', async () => {
+  it.each([['tooSoon', true, 429], ['configured', false, 502]] as const)('%s=%s answers %i with or without an application', async (key, value, status) => {
+    (m as any)[key] = value;
+    const none = await requestOtp(req({ phone: PHONE }));
     m.app = { id: 'a1' };
-    m.user = { role: 'RIDER' };
-    expect((await requestOtp(req({ phone: PHONE }))).status).toBe(404);
+    const some = await requestOtp(req({ phone: PHONE }));
+    expect([none.status, some.status]).toEqual([status, status]);
+    expect(await none.json()).toEqual(await some.json());
     expect(m.sent).toHaveLength(0);
   });
 

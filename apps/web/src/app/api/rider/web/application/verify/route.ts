@@ -12,6 +12,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { verifyOtp } from '@/server/otp';
+import { legacyPhoneForms } from '@/server/phone';
 import { rateLimit } from '@/server/http/rate-limit';
 import { riderCookieRequestAllowed } from '@/server/rider-auth';
 import { parseOrJsonError } from '@/server/zod-helpers';
@@ -34,8 +35,9 @@ export async function POST(req: NextRequest) {
   const ok = await verifyOtp({ phone, code, purpose: 'phone_verify' });
   if (!ok) return Response.json({ error: 'invalid_code' }, { status: 401 });
 
-  const app = await prisma.riderApplication.findUnique({
-    where: { phone },
+  const app = await prisma.riderApplication.findFirst({
+    where: { phone: { in: [phone, ...legacyPhoneForms(phone)] } },
+    orderBy: { createdAt: 'desc' },
     select: { status: true, createdAt: true, reviewedAt: true, rejectedReason: true },
   });
   if (!app) return Response.json({ error: 'no_application' }, { status: 404 });

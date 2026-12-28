@@ -1,6 +1,7 @@
 'use client';
 /**
- * Customer self-service: edit name / email (PATCH /api/customer/me), and change
+ * Customer self-service: edit the name or remove the email (PATCH
+ * /api/customer/me; an email is only ever added by Google sign-in), and change
  * the mobile number — which always needs an OTP to the new number
  * (VerifyPhoneFlow → /api/customer/phone/*).
  */
@@ -21,7 +22,7 @@ export function EditProfile({
   const [editing, setEditing] = useState(false);
   const [changingPhone, setChangingPhone] = useState(false);
   const [n, setN] = useState(name ?? '');
-  const [e, setE] = useState(email ?? '');
+  const [removeEmail, setRemoveEmail] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function save() {
@@ -31,12 +32,13 @@ export function EditProfile({
       const r = await fetch('/api/customer/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: n.trim(), email: e.trim() }),
+        body: JSON.stringify({ name: n.trim(), ...(removeEmail ? { email: '' } : {}) }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return toast.error(d.error || 'Could not save your profile.');
       toast.success('Profile updated');
       setEditing(false);
+      setRemoveEmail(false);
       router.refresh();
     } catch {
       toast.error('Could not reach the server. Please try again.');
@@ -72,14 +74,23 @@ export function EditProfile({
               <Label htmlFor="profile-name">Name</Label>
               <Input id="profile-name" value={n} onChange={(ev) => setN(ev.target.value)} maxLength={80} autoComplete="name" required />
             </div>
-            <div>
-              <Label htmlFor="profile-email">Email (optional)</Label>
-              <Input id="profile-email" type="email" value={e} onChange={(ev) => setE(ev.target.value)} maxLength={160} autoComplete="email" />
-            </div>
+            {email && (
+              <div className="text-sm">
+                <p className="font-medium">Email</p>
+                <p className="break-all">{email}</p>
+                <p className="text-xs text-muted-foreground">This comes from Google sign-in and can&apos;t be changed here.</p>
+                {/* Without a verified phone, the email is the only way back into the account. */}
+                {phoneVerified && (
+                  <label className="mt-1 flex min-h-11 items-center gap-2">
+                    <input type="checkbox" checked={removeEmail} onChange={(ev) => setRemoveEmail(ev.target.checked)} /> Remove this email
+                  </label>
+                )}
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">To change your phone number, use “Change number” below — we&apos;ll verify the new one by OTP.</p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setEditing(false); setN(name ?? ''); setE(email ?? ''); }}>Cancel</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setEditing(false); setN(name ?? ''); setRemoveEmail(false); }}>Cancel</Button>
             </div>
           </form>
         )}

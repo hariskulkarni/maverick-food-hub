@@ -195,14 +195,15 @@ describe('refund panel', () => {
     expect(collectedBy({ paymentMethod: 'COD', payments: [] })).toBe('CASH');
     expect(collectedBy({ paymentMethod: 'RAZORPAY', payments: [] })).toBe('UNPAID');
   });
-  it('chooses for the operator only when the holder is known', () => {
-    expect(panel(order('r1'))).toContain('Refund ₹500.50 to original payment');
-    expect(panel(order('platform'))).toContain('Refund ₹500.50 to wallet');
-    for (const o of [order(null), by('phonepe')]) {
-      expect(panel(o)).toContain('no record of whose account');
-      expect(panel(o)).not.toContain('checked=""');
-      expect(panel(o)).toMatch(/<button[^>]* disabled=""[^>]*>.*Choose where to send the money/);
-    }
+  it('preselects the original payment whenever it can be used, whoever holds the money', () => {
+    for (const o of [order('r1'), order('platform'), order(null), by('phonepe')]) expect(panel(o)).toContain('Refund ₹500.50 to original payment');
+    for (const o of [order(null), by('phonepe')]) expect(panel(o)).toContain('no record of whose account');
+    expect(panel(by('cod'))).toContain('Refund ₹500.50 to wallet');
+  });
+  it('makes the operator choose when no payment is recorded', () => {
+    const unpaid = order('r1', [], { payments: [] });
+    expect(panel(unpaid)).not.toContain('checked=""');
+    expect(panel(unpaid)).toMatch(/<button[^>]* disabled=""[^>]*>.*Choose where to send the money/);
   });
   it('offers only what the server accepts', () => {
     expect(destinations(order(null))).toEqual(['ORIGINAL_PAYMENT', 'WALLET']);
@@ -231,7 +232,7 @@ describe('settlements: who holds the money', () => {
     id: 'o', code: 'ORD-9', placedAt: new Date('2026-12-20'), status: 'DELIVERED', paymentMethod: 'RAZORPAY', fulfillmentType: 'DELIVERY', discountConstruct: 'None',
     subtotal: 1000, packagingFee: 0, deliveryFee: 0, discountAmount: 0, signupBonusApplied: 0, taxAmount: 0, ...over,
   } as Parameters<typeof computeSettlementLine>[0], { commissionPct: 10, paymentFeePct: 2 });
-  const summary = { directToMerchantOrders: 0, needsCheckOrders: 0, payoutHeld: 0, collectedByMerchant: 0, commissionReceivable: 0 };
+  const summary = { directToMerchantOrders: 0, needsCheckOrders: 0, cashPendingOrders: 0, payoutHeld: 0, collectedByMerchant: 0, commissionReceivable: 0 };
   const html = (over: object, lines: ReturnType<typeof line>[]) =>
     renderToStaticMarkup(h(WhoHoldsMoney, { report: { summary: { ...summary, ...over }, lines } as unknown as Parameters<typeof WhoHoldsMoney>[0]['report'] }));
 

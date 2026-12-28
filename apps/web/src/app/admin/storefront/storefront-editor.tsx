@@ -593,28 +593,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-end gap-4">
-          <Field label="Rating source">
-            <select value={cfg.infoBar.ratingMode} onChange={(e) => setInfoBar({ ratingMode: e.target.value as StorefrontConfig['infoBar']['ratingMode'] })}
-              className="h-9 rounded-md border bg-background px-2 text-sm w-[230px] max-w-full">
-              <option value="auto">Auto — from real customer reviews</option>
-              <option value="manual">Manual override</option>
-            </select>
-          </Field>
-          {cfg.infoBar.ratingMode === 'manual' && (
-            <>
-              <Field label="Rating (e.g. 4.5)">
-                <Input value={cfg.infoBar.ratingManualValue} onChange={(e) => setInfoBar({ ratingManualValue: e.target.value })}
-                  placeholder="4.5" className="h-9 w-[110px] max-w-full" />
-              </Field>
-              <Field label="Review count">
-                <Input type="number" min={0} value={cfg.infoBar.ratingManualCount}
-                  onChange={(e) => setInfoBar({ ratingManualCount: Number(e.target.value) || 0 })} className="h-9 w-[130px] max-w-full" />
-              </Field>
-            </>
-          )}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">Auto rating uses your real order reviews (shows “New” until you have enough). Manual override is handy for launch or for super-admins.</p>
+        <p className="mt-4 text-xs text-muted-foreground">The rating comes from real customer reviews and shows once there are enough of them.</p>
       </Section>
       </>)}
 

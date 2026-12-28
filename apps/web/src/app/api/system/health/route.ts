@@ -2,13 +2,18 @@
  * GET /api/system/health
  *
  * Public-ish health endpoint for Uptime Kuma / Cloudflare health checks.
- * Returns `{ ok, db, uptime, version }`. No authentication required, but
+ * Everyone gets `{ status: ok | degraded | down }`; a super admin or the internal secret also gets
+ * the parts. A bad backup means "degraded" but stays HTTP 200: the site works, so nothing may restart
+ * or roll back over it. No authentication required, but
  * IP-throttled via a tiny in-memory token bucket so it can't be used as a
  * DB-fingerprinting tool.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db';
 import { checkCacheHealth } from '@/server/cache';
+import { auth } from '@/server/auth';
+import { secretMatches } from '@/server/http/secret-compare';
+import { backupHealth } from '@/server/observability/backup';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -78,9 +83,16 @@ export async function GET(req: NextRequest) {
     detail: 'probe threw',
   }));
 
-  const body = {
-    ok: dbStatus === 'ok',
+  const backup = await backupHealth().then((b) => b.status).catch(() => 'unknown' as const);
+
+  const status = dbStatus !== 'ok' ? 'down' : backup === 'ok' ? 'ok' : 'degraded';
+  const trusted =
+    secretMatches(req.headers.get('x-internal-secret'), process.env.INTERNAL_CRON_SECRET) ||
+    (await auth().catch(() => null))?.user?.role === 'SUPER_ADMIN';
+  const body = !trusted ? { status } : {
+    status,
     db: dbStatus,
+    backup,
     cache: {
       backend: cache.backend,
       status: cache.status,

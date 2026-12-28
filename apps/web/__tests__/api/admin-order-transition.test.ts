@@ -60,16 +60,28 @@ describe('staff transition allow-list', () => {
     expect(h.transitionOrder).not.toHaveBeenCalled();
   });
 
-  it('DELIVERED only for pickup / dine-in', async () => {
-    h.order = { status: 'READY', fulfillmentType: 'DELIVERY' };
+  it('DELIVERED for pickup / dine-in, and for a READY delivery order only while no rider has it', async () => {
+    h.order = { status: 'OUT_FOR_DELIVERY', fulfillmentType: 'DELIVERY' };
     expect((await call('DELIVERED')).status).toBe(400);
+    for (const status of ['PENDING', 'ACCEPTED', 'PICKED_UP']) {
+      h.order = { status: 'READY', fulfillmentType: 'DELIVERY', assignment: { status } };
+      expect((await call('DELIVERED')).status).toBe(400);
+      expect((await call('CANCELLED_BY_RESTAURANT')).status).toBe(400);
+    }
+    expect(h.transitionOrder).not.toHaveBeenCalled();
+    h.order = { status: 'READY', fulfillmentType: 'DELIVERY', assignment: { status: 'CANCELLED' } };
+    expect((await call('DELIVERED')).status).toBe(200);
+    expect(h.transitionOrder).toHaveBeenLastCalledWith('o1', 'DELIVERED', expect.objectContaining({ from: 'READY', noActiveRider: true }));
     h.order = { status: 'READY', fulfillmentType: 'PICKUP' };
     expect((await call('DELIVERED')).status).toBe(200);
   });
 
-  it('kitchen can run the board but not cancel', async () => {
+  it('kitchen can run the board and reject a new order, but not cancel an accepted one', async () => {
     h.role = 'KITCHEN';
     expect((await call('ACCEPTED')).status).toBe(200);
+    expect((await call('CANCELLED_BY_RESTAURANT')).status).toBe(200);
+    expect(h.transitionOrder).toHaveBeenLastCalledWith('o1', 'CANCELLED_BY_RESTAURANT', expect.objectContaining({ from: 'RECEIVED' }));
+    h.order = { status: 'PREPARING', fulfillmentType: 'DELIVERY' };
     expect((await call('CANCELLED_BY_RESTAURANT')).status).toBe(403);
   });
 

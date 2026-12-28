@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { CallLogBlock } from '@/components/admin/call-log-block';
+import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
+import { STATUS_LABELS } from '@/lib/utils';
 import { Search, Download, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
 
 const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'] as const;
@@ -225,7 +227,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="p-4 text-sm space-y-1.5">
             <div className="flex items-center gap-2 font-medium"><Bike className="size-4 text-success" />{o.assignment.rider.user.name ?? o.assignment.rider.user.phone}</div>
             <div className="text-xs text-muted-foreground">Assignment status: <Badge variant="muted">{o.assignment.status}</Badge></div>
-            <div className="text-xs text-muted-foreground">Earnings ₹{Number(o.assignment.earningsAmt).toLocaleString('en-IN')} (tip ₹{Number(o.assignment.tipAmt).toLocaleString('en-IN')})</div>
+            <div className="text-xs text-muted-foreground">Earnings ₹{(Number(o.assignment.earningsAmt) - Number(o.assignment.tipAmt)).toLocaleString('en-IN')}</div>
             {o.assignment.deliveryPhotoUrl && (
               <a href={o.assignment.deliveryPhotoUrl} target="_blank" rel="noreferrer" className="block mt-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -293,6 +295,8 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         </DrawerSection>
       )}
 
+      <ClosePanel order={o} onDone={load} />
+
       <DrawerSection title="Issue a refund">
         <RefundPanel order={o} onDone={load} />
       </DrawerSection>
@@ -329,7 +333,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function statusLabel(s: string) {
-  return ({ RECEIVED: 'Placed', ACCEPTED: 'Accepted', PREPARING: 'Cooking', READY: 'Ready', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUND_INITIATED: 'Refunding', REFUNDED: 'Refunded' } as Record<string, string>)[s] ?? s;
+  return ({ RECEIVED: 'Placed', ACCEPTED: 'Accepted', PREPARING: 'Cooking', READY: 'Ready', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUND_INITIATED: 'Refunding', REFUNDED: 'Refunded' } as Record<string, string>)[s] ?? STATUS_LABELS[s] ?? s;
 }
 
 function timeAgo(d: string) {

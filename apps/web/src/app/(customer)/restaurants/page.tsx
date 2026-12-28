@@ -3,7 +3,7 @@ import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ChefHat, Clock, MapPin, Star, ArrowUpDown, Navigation } from 'lucide-react';
+import { ChefHat, MapPin, Star, ArrowUpDown, Navigation } from 'lucide-react';
 import { TopOffersCarousel } from '@/components/offers/top-offers-carousel';
 import { FOOD_FALLBACK } from '@/lib/food-images';
 import { ImageWithFallback } from '@/components/image-with-fallback';
@@ -17,13 +17,17 @@ import { FeatureCarousel } from '@/components/landing/feature-carousel';
 import { WhatsOnYourMind } from '@/components/discovery/whats-on-your-mind';
 import { getDiscoveryConfig } from '@/server/discovery-cms';
 import { parseStorefrontConfig } from '@/server/storefront-cms';
+import { cleanRow } from '@/lib/clean-text';
+import { loadRatings, type RatingSummary } from '@/server/reviews/ratings';
+import { log } from '@/server/log';
+import { brand } from '@/lib/brand';
 import type { Metadata } from 'next';
 
 // SEO is super-admin editable (/platform/discovery-cms → SEO tab).
 export async function generateMetadata(): Promise<Metadata> {
   const cfg = await getDiscoveryConfig();
   const title = cfg.seo.metaTitle || 'All restaurants';
-  const description = cfg.seo.metaDescription || undefined;
+  const description = cfg.seo.metaDescription || `See the restaurants on ${brand.name}, search by dish or cuisine, and order online for delivery or pickup.`;
   return {
     title,
     description,
@@ -115,7 +119,7 @@ export default async function RestaurantsListPage({
   const offerLimit = cms.topOffers.limit;
   const pinnedOfferIds = cms.topOffers.pinnedOfferIds;
   const offerWhere = { isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] };
-  const [active, radiusKm, rawOffers, rawPinned] = await Promise.all([
+  const [active, radiusKm, rawOffers, rawPinned, ratings] = await Promise.all([
     prisma.restaurant.findMany({
       where: { status: 'ACTIVE' },
       include: {
@@ -139,7 +143,11 @@ export default async function RestaurantsListPage({
     // if their priority would push them out of the top set.
     pinnedOfferIds.length
       ? (prisma as any).offer.findMany({ where: { ...offerWhere, id: { in: pinnedOfferIds } } }).catch(() => [])
-      : Promise.resolve([])
+      : Promise.resolve([]),
+    loadRatings().catch((err) => {
+      log.error({ err: (err as Error).message }, '[restaurants] ratings unavailable');
+      return new Map<string, RatingSummary>();
+    })
   ]);
 
   const toTopOffer = (o: any): TopOffer => ({
@@ -237,7 +245,7 @@ export default async function RestaurantsListPage({
   //   3. Restaurant.logoUrl — last-resort identity image.
   //   4. FOOD_FALLBACK — generic Unsplash hero so we never render a blank card.
   const cards = finalMatches.map((m) => {
-    const r = m.restaurant as any;
+    const r = cleanRow(m.restaurant) as any;
     const cfg = parseStorefrontConfig(r.storefrontConfig);
     const cmsHero =
       cfg.hero?.type === 'carousel' && cfg.hero.slides[0]?.src ? cfg.hero.slides[0].src : null;
@@ -253,7 +261,7 @@ export default async function RestaurantsListPage({
       logoUrl: r.logoUrl,
       branchCount: r._count.branches,
       distanceLabel: m.distanceM != null ? formatDistance(m.distanceM) : null,
-      ratingTenth: (r.id.charCodeAt(0) % 5) + 4
+      rating: ratings.get(r.id) ?? null
     };
   });
 
@@ -330,6 +338,7 @@ export default async function RestaurantsListPage({
       )}
 
       <div className="container pt-4 md:pt-6 pb-6 md:pb-8">
+      <h1 className="display mb-3 text-2xl md:text-3xl font-semibold">Order from restaurants{loc ? ' near you' : ''}</h1>
       {/* Deliver-to header (location set) OR a non-blocking prompt to set one. */}
       <div className="mb-4 reveal">
         {loc ? (
@@ -373,7 +382,7 @@ export default async function RestaurantsListPage({
       {cms.restaurantsNearby.enabled && (
       <header className="mb-4 md:mb-6 reveal">
         <div className="text-xs font-semibold uppercase tracking-wider text-primary">{cms.restaurantsNearby.eyebrow}</div>
-        <h1 className="display text-xl md:text-2xl lg:text-3xl font-semibold">{cms.restaurantsNearby.heading}</h1>
+        <h2 className="display text-xl md:text-2xl lg:text-3xl font-semibold">{cms.restaurantsNearby.heading}</h2>
         {cms.restaurantsNearby.subheading ? (
           <p className="mt-2 text-sm text-muted-foreground">{cms.restaurantsNearby.subheading}</p>
         ) : (
@@ -396,7 +405,7 @@ export default async function RestaurantsListPage({
                 </>
               ) : null}
               Sorted by{' '}
-              <span className="font-semibold text-foreground">{sort === 'name' ? 'name' : 'nearest'}</span>
+              <span className="font-semibold text-foreground">{sort === 'name' ? 'name' : loc ? 'nearest' : 'our order'}</span>
             </>
           )}
         </p>
@@ -463,7 +472,7 @@ export default async function RestaurantsListPage({
               href={sortHref('newest')}
               className={`rounded-md px-2 py-1 ${sort === 'newest' ? 'bg-accent text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              Nearest
+              {loc ? 'Nearest' : 'Default'}
             </Link>
             <Link
               href={sortHref('name')}
@@ -484,7 +493,7 @@ export default async function RestaurantsListPage({
               </div>
               <p className="font-medium">No restaurants deliver to this location yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Try a different spot or widen later.
+                Try a different address.
               </p>
               <ChangeLocationButton savedAddresses={savedAddresses} />
             </>
@@ -535,14 +544,6 @@ export default async function RestaurantsListPage({
                     <Navigation className="size-3" /> {r.distanceLabel}
                   </Badge>
                 )}
-                <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
-                  <div className="flex items-center gap-1 rounded-full bg-black/30 backdrop-blur px-2 py-0.5 text-[11px]">
-                    <Clock className="size-3" /> ~35 min
-                  </div>
-                  <div className="flex items-center gap-1 rounded-full bg-black/30 backdrop-blur px-2 py-0.5 text-[11px]">
-                    <Star className="size-3 fill-warning text-warning" /> 4.{r.ratingTenth}
-                  </div>
-                </div>
               </div>
               <CardContent className="p-4 md:p-5">
                 <div className="display text-base md:text-lg font-semibold group-hover:text-primary transition-colors">
@@ -555,16 +556,18 @@ export default async function RestaurantsListPage({
                       <Navigation className="size-3" /> {r.distanceLabel}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                    <Clock className="size-3" /> ~35 min
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                    <Star className="size-3 fill-warning text-warning" /> 4.{r.ratingTenth}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                    <ChefHat className="size-3" />
-                    {r.cuisine ?? 'Multi-cuisine'}
-                  </span>
+                  {r.rating && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+                      <Star className="size-3 fill-warning text-warning" /> {r.rating.average} ({r.rating.count})
+                      <span className="sr-only"> average rating and number of reviews</span>
+                    </span>
+                  )}
+                  {r.cuisine && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+                      <ChefHat className="size-3" />
+                      {r.cuisine}
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1 text-muted-foreground">
                     <MapPin className="size-3" />
                     {r.branchCount} {r.branchCount === 1 ? 'branch' : 'branches'}

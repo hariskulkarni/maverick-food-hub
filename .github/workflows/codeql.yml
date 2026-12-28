@@ -26,9 +26,22 @@ jobs:
       security-events: write
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Code scanning is free for public repos only. A private repo of a personal account cannot use
+      # it, so these steps are skipped there (a scheduled run carries no repo details: ask the API).
+      - name: Is the repository public?
+        id: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private) || exit 1
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+          if [ "$private" = true ]; then echo "::notice::CodeQL skipped: not available on this private repository"; fi
+
+      - if: steps.repo.outputs.private == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
+        if: steps.repo.outputs.private == 'false'
         uses: github/codeql-action/init@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
         with:
           languages: javascript-typescript
@@ -36,6 +49,7 @@ jobs:
           queries: security-extended
 
       - name: Perform CodeQL analysis
+        if: steps.repo.outputs.private == 'false'
         uses: github/codeql-action/analyze@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
         with:
           category: /language:javascript-typescript

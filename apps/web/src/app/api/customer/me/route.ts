@@ -1,5 +1,5 @@
 /**
- * GET /api/customer/me  (PATCH below edits name / email)
+ * GET /api/customer/me  (PATCH below edits the name or clears the email)
  *
  * Returns the signed-in customer's basic profile bundle.
  * Used by the tenant-scoped "My account" page (and any future header avatar
@@ -13,6 +13,7 @@
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
+import { normalizeEmail } from '@/server/user-lookup';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,8 @@ export async function GET() {
 
 /**
  * PATCH /api/customer/me  { name?, email? } — the signed-in CUSTOMER edits
- * their own name / email. Email is lower-cased, must be unique ('' clears it).
+ * their own name, or clears their email (''). Any other new email is refused:
+ * nobody has proven it, and Google sign-in finds accounts by email.
  * Staff / platform accounts are refused: their email is a login identifier
  * and is changed by a super admin. Audited (which fields changed, no values).
  */
@@ -54,31 +56,20 @@ export async function PATCH(req: Request) {
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input.' }, { status: 400 });
   }
-  const data: { name?: string; email?: string | null } = {};
+  const data: { name?: string; email?: null } = {};
   if (parsed.data.name !== undefined) data.name = parsed.data.name;
-  if (parsed.data.email !== undefined) data.email = parsed.data.email === '' ? null : parsed.data.email;
-
-  if (data.email) {
-    const taken = await prisma.user.findFirst({
-      where: { email: { equals: data.email, mode: 'insensitive' }, id: { not: session.user.id } },
-      select: { id: true },
-    });
-    if (taken) return Response.json({ error: 'That email is already used by another account.' }, { status: 409 });
-  }
-
-  let user;
-  try {
-    user = await prisma.user.update({
-      where: { id: session.user.id },
-      data,
-      select: { id: true, name: true, email: true, phone: true },
-    });
-  } catch (e) {
-    if ((e as { code?: string }).code === 'P2002') {
-      return Response.json({ error: 'That email is already used by another account.' }, { status: 409 });
+  if (parsed.data.email === '') data.email = null;
+  const select = { id: true, name: true, email: true, phone: true } as const;
+  if (parsed.data.email) {
+    const me = await prisma.user.findUnique({ where: { id: session.user.id }, select });
+    // Google sign-in matches on this address, so it is only ever saved from Google.
+    if (parsed.data.email !== normalizeEmail(me?.email)) {
+      return Response.json({ error: 'Your email comes from Google sign-in and cannot be typed in here. You can remove it.' }, { status: 400 });
     }
-    throw e;
+    if (data.name === undefined) return Response.json({ ok: true, user: me });
   }
+
+  const user = await prisma.user.update({ where: { id: session.user.id }, data, select });
   await audit('user.profile.update', {
     actorId: session.user.id, actorRole: session.user.role, entityType: 'User', entityId: session.user.id,
     after: { fields: Object.keys(data) },

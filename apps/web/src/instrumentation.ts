@@ -1,10 +1,7 @@
 /**
- * Next.js instrumentation hook — Observability Center boot.
+ * Next.js instrumentation hook — Observability Center and Redis boot.
  *
- * NOTE: this app uses the `src/` layout, so Next only loads
- * `src/instrumentation.ts`; the older `apps/web/instrumentation.ts` at the
- * project root is never executed (its Redis cache / rate-limit / pub-sub boot is
- * dormant — reported to the owner, left untouched here on purpose).
+ * This app uses the `src/` layout, so Next loads only this file (never one in apps/web/).
  *
  * The `if (process.env.NEXT_RUNTIME === 'nodejs') { await import(...) }` shape is
  * load-bearing: webpack constant-folds the condition and drops the Node-only
@@ -17,6 +14,12 @@ export async function register() {
       startObservability();
     } catch {
       /* observability must never stop the app */
+    }
+    try {
+      const { startCache } = await import('./server/cache/boot');
+      startCache();
+    } catch {
+      /* the in-memory fallback keeps working */
     }
   }
 }

@@ -23,6 +23,8 @@ import { Role, type Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { audit } from './audit';
 import { verifyOtp } from './otp';
+import { toIndianMobileE164 } from './phone';
+import { findUserByPhone } from './user-lookup';
 import { welcomeUrl } from '@/lib/onboarding';
 
 export const PHONE_VERIFY_PURPOSE = 'phone_verify';
@@ -121,10 +123,7 @@ export async function verifyCustomerPhone(args: { userId: string; phone: string;
   const ok = await verifyOtp({ phone, code: String(args.code ?? '').trim(), purpose: PHONE_VERIFY_PURPOSE });
   if (!ok) return { status: 'invalid_code', message: 'That code is wrong or has expired. Check it, or tap Resend code.' };
 
-  const owner = await prisma.user.findUnique({
-    where: { phone },
-    select: { id: true, role: true, name: true, email: true, deletedAt: true, suspendedAt: true },
-  });
+  const owner = await findUserByPhone(phone);
 
   if (!owner || owner.id === me.id) {
     try {
@@ -177,7 +176,7 @@ export async function linkGoogleToPhoneAccount(ticket: string): Promise<{ id: st
     const to = await tx.user.findUnique({ where: { id: c.to } });
     if (!from || !to) return null;
     if (from.role !== Role.CUSTOMER || from.deletedAt || from.suspendedAt || !from.email || from.phoneVerifiedAt) return null;
-    if (to.role !== Role.CUSTOMER || to.deletedAt || to.suspendedAt || to.email || to.phone !== c.phone) return null;
+    if (to.role !== Role.CUSTOMER || to.deletedAt || to.suspendedAt || to.email || toIndianMobileE164(to.phone) !== c.phone) return null;
     const email = from.email;
     // Release the email first (unique), then retire the empty Google account.
     await tx.user.update({ where: { id: from.id }, data: { email: null, deletedAt: new Date(), currentSessionId: null } });
@@ -199,4 +198,20 @@ export async function linkGoogleToPhoneAccount(ticket: string): Promise<{ id: st
     }).catch(() => {});
   }
   return linked;
+}
+
+/**
+ * True when this account's email may be one somebody only typed. The profile form
+ * used to save any address; those saves are the only unproven source, and each left
+ * an audit row. It also logged the email field when the address had not changed, so
+ * a real Google customer can be flagged too. Google linking or sign-in clears it.
+ */
+export async function customerEmailUnproven(userId: string): Promise<boolean> {
+  const rows = await prisma.auditLog.findMany({
+    where: { entityType: 'User', entityId: userId, action: { in: ['user.profile.update', 'customer.google.linked', 'customer.email.verified'] } },
+    orderBy: { createdAt: 'desc' },
+    select: { action: true, after: true },
+  });
+  const last = rows.find((r) => r.action !== 'user.profile.update' || (r.after as { fields?: string[] } | null)?.fields?.includes('email'));
+  return last?.action === 'user.profile.update';
 }

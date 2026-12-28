@@ -5,31 +5,24 @@
  */
 import { NextRequest } from 'next/server';
 import { requireSuperAdminApi } from '@/server/api-auth';
-import { buildSettlementReport } from '@/server/settlement';
+import { buildSettlementReport, SETTLEMENT_DAYS } from '@/server/settlement';
+import { parseRange } from '@/server/reports/range';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function parseRange(req: NextRequest) {
-  const sp = new URL(req.url).searchParams;
-  const restaurantId = sp.get('restaurantId') ?? '';
-  const now = new Date();
-  const toStr = sp.get('to');
-  const fromStr = sp.get('from');
-  const to = toStr ? new Date(toStr + 'T23:59:59') : now;
-  const from = fromStr ? new Date(fromStr + 'T00:00:00') : new Date(to.getTime() - 6 * 86400000);
-  return { restaurantId, from, to };
-}
-
 export async function GET(req: NextRequest) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
-  const { restaurantId, from, to } = parseRange(req);
+  const url = new URL(req.url);
+  const restaurantId = url.searchParams.get('restaurantId') ?? '';
   if (!restaurantId) return Response.json({ ok: false, message: 'restaurantId required' }, { status: 400 });
   try {
+    const { from, to } = parseRange(url, SETTLEMENT_DAYS);
     const report = await buildSettlementReport(restaurantId, from, to);
     return Response.json({ ok: true, report });
   } catch (e) {
+    if (e instanceof Response) return e;
     return Response.json({ ok: false, message: (e as Error).message }, { status: 400 });
   }
 }

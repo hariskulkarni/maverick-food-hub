@@ -593,7 +593,7 @@ export async function loadAndApplyOffers(
 
   // 4. Evaluate each offer with the enriched context.
   const enriched = offers.map((o) => ({ ...o, customerOrderCount }));
-  const picked = pickBestOffers(enriched as unknown as OfferRow[], {
+  const evalCtx: OfferContext = {
     cart: ctx.cart,
     subtotal: ctx.subtotal,
     channel: ctx.channel,
@@ -601,20 +601,14 @@ export async function loadAndApplyOffers(
     branchId: ctx.branchId,
     restaurantId: ctx.restaurantId,
     customerOrderCount,
-    customerRedemptionsForOffer: 0, // overridden per-offer below
+    customerRedemptionsForOffer: 0, // applied per offer below
     now
-  });
+  };
+  const picked = pickBestOffers(enriched as unknown as OfferRow[], evalCtx);
 
-  // The pure picker doesn't know per-offer redemption counts — fix up by
-  // re-running gate checks for the perUserLimit on each winner. Anything
-  // that fails gets dropped.
-  const filteredWinners = picked.winners.filter((w) => {
-    const count = redemptionsByOffer.get(w.offer.id) ?? 0;
-    if (count >= w.offer.perUserLimit) return false;
-    return true;
-  });
-
-  const totalAmountOff = filteredWinners.reduce((s, w) => s + w.result.amountOff, 0);
+  // Drop offers this customer has used up BEFORE picking, so a used-up best offer cannot hide the next best.
+  const usable = enriched.filter((o) => (redemptionsByOffer.get(o.id) ?? 0) < o.perUserLimit);
+  const { winners, totalAmountOff } = usable.length === enriched.length ? picked : pickBestOffers(usable as unknown as OfferRow[], evalCtx);
 
   // Re-attach customerRedemptionsForOffer to each evaluation entry for UI.
   const annotatedEvals = picked.evaluations.map((e) => ({
@@ -624,8 +618,8 @@ export async function loadAndApplyOffers(
   }));
 
   return {
-    winners: filteredWinners,
-    totalAmountOff: clampTwo(totalAmountOff),
+    winners,
+    totalAmountOff,
     evaluations: annotatedEvals as any,
     customerOrderCount
   };

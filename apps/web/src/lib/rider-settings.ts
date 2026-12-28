@@ -5,12 +5,14 @@
 export interface RiderSettingsDto {
   kycGate: boolean;
   maxActiveOrders: number;
+  codLimit: number;
   dailyGoal: number;
   weeklyGoal: number;
   trainingShiftGate: boolean;
 }
 
 export const MAX_ACTIVE_ORDERS_BOUNDS = { min: 1, max: 10 } as const;
+export const COD_LIMIT_BOUNDS = { min: 500, max: 50_000 } as const;
 export const DAILY_GOAL_MAX = 100_000;
 export const WEEKLY_GOAL_MAX = 1_000_000;
 
@@ -20,6 +22,16 @@ export function validateMaxActiveOrders(raw: string): string | null {
   if (raw.trim() === '' || !Number.isInteger(n)) return 'Enter a whole number.';
   if (n < MAX_ACTIVE_ORDERS_BOUNDS.min || n > MAX_ACTIVE_ORDERS_BOUNDS.max) {
     return `Must be between ${MAX_ACTIVE_ORDERS_BOUNDS.min} and ${MAX_ACTIVE_ORDERS_BOUNDS.max}.`;
+  }
+  return null;
+}
+
+/** Returns an error message, or null when `raw` is a valid COD cash limit. */
+export function validateCodLimit(raw: string): string | null {
+  const n = Number(raw);
+  if (raw.trim() === '' || !Number.isInteger(n)) return 'Enter whole rupees.';
+  if (n < COD_LIMIT_BOUNDS.min || n > COD_LIMIT_BOUNDS.max) {
+    return `Must be between ₹${COD_LIMIT_BOUNDS.min} and ₹${COD_LIMIT_BOUNDS.max.toLocaleString('en-IN')}.`;
   }
   return null;
 }

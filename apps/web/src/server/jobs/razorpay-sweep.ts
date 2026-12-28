@@ -49,13 +49,13 @@ async function unsettledCaptures(): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-/** Paid orders a restaurant cancelled where a crash came before the refund. After a day they stay with the review queue. */
+/** Paid orders a restaurant or Flavrly support cancelled where a crash came before the refund. After a day they stay with the review queue. */
 async function unrefundedCancels(): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT o."id" FROM "Order" o
-    WHERE o."status" IN ('CANCELLED_BY_RESTAURANT', 'REFUND_PENDING')
+    WHERE o."status" IN ('CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUND_PENDING')
       AND o."cancelledAt" BETWEEN timezone('utc', now()) - interval '1 day' AND timezone('utc', now()) - interval '1 minute'
-      AND EXISTS (SELECT 1 FROM "OrderStatusEvent" e WHERE e."orderId" = o."id" AND e."status" = 'CANCELLED_BY_RESTAURANT')
+      AND EXISTS (SELECT 1 FROM "OrderStatusEvent" e WHERE e."orderId" = o."id" AND e."status" IN ('CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'))
       AND EXISTS (SELECT 1 FROM "Payment" p WHERE p."orderId" = o."id" AND p."providerName" = 'razorpay' AND p."status" = 'CAPTURED'
                     AND p."extraCapturedAt" IS NULL AND p."gatewayPaymentId" IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM "Refund" r WHERE r."orderId" = o."id")

@@ -23,12 +23,16 @@ import {
 } from './2fa';
 import { audit } from './audit';
 import { headers } from 'next/headers';
-import { clientIp } from './http/client-ip';
+import { requestMeta } from './http/client-ip';
 import { startSession, isSessionActive, revokeSession } from './sessions';
 import { isStaffTotpRole, consumeUserTotp, isBreakGlassEmail, isRecoveryCodeFormat, consumeRecoveryCode } from './user-totp';
 import { verifyWidgetAccessToken } from './msg91-widget';
 import { phoneOtpRoleAllowed } from './phone-otp-policy';
-import { linkGoogleToPhoneAccount } from './customer-phone';
+import { customerEmailUnproven, linkGoogleToPhoneAccount } from './customer-phone';
+import { toIndianMobileE164 } from './phone';
+import { findUserByEmail, findUserByPhone, normalizeEmail } from './user-lookup';
+import { alertSuperAdminSignIn } from './auth/signin-alert';
+import { log } from './log';
 
 declare module 'next-auth' {
   interface Session {
@@ -56,6 +60,15 @@ export function allowCustomerSelfSignup(): boolean {
   return process.env.ALLOW_CUSTOMER_SELF_SIGNUP !== 'false';
 }
 
+/** Client IP + user agent of the current request, for callbacks that get no request argument. */
+async function currentRequestMeta() {
+  try {
+    return requestMeta(await headers());
+  } catch {
+    return requestMeta(null); // no request context
+  }
+}
+
 export const authConfig: NextAuthConfig = {
   ...authEdgeConfig,
   providers: [
@@ -64,35 +77,34 @@ export const authConfig: NextAuthConfig = {
       name: 'Phone OTP',
       credentials: {
         phone: { label: 'Phone', type: 'tel' },
-        code: { label: 'Code', type: 'text' },
-        purpose: { label: 'Purpose', type: 'text' }
+        code: { label: 'Code', type: 'text' }
       },
       async authorize(creds) {
-        const phone = String(creds?.phone ?? '').trim();
+        const meta = await currentRequestMeta();
+        const phone = toIndianMobileE164(String(creds?.phone ?? ''));
         const code = String(creds?.code ?? '').trim();
-        const purpose = String(creds?.purpose ?? 'login').trim();
         if (!phone || !code) return null;
-        const ok = await verifyOtp({ phone, code, purpose });
+        const ok = await verifyOtp({ phone, code, purpose: 'login' }); // never the caller's choice: other codes must not sign in
         if (!ok) return null;
         // We need to know whether this is a *new* customer to decide whether
         // to issue a signup bonus, so check before upserting.
-        const existing = await prisma.user.findUnique({ where: { phone } });
+        const existing = await findUserByPhone(phone);
         // Suspended accounts cannot log in (a super-admin has blocked them).
         if (existing?.suspendedAt || existing?.deletedAt) {
-          await audit('auth.login.failed', { actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'phone-otp' } }).catch(() => {});
+          await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'phone-otp' } }).catch(() => {});
           return null;
         }
         // C11: refuse staff — phone-OTP must not grant an ADMIN/SUPER_ADMIN/KITCHEN
         // session, bypassing password, TOTP and the IP allowlist.
         if (existing && !phoneOtpRoleAllowed(existing.role)) {
-          await audit('auth.login.failed', { actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'phone_otp_staff_blocked', role: existing.role, provider: 'phone-otp' } }).catch(() => {});
+          await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'phone_otp_staff_blocked', role: existing.role, provider: 'phone-otp' } }).catch(() => {});
           return null;
         }
         if (!existing && !allowCustomerSelfSignup()) {
           // Locked-down mode: an unregistered phone cannot create an account by
           // logging in. (Even though the OTP was valid.) They must be onboarded
           // first. Audit so admins can see attempts.
-          await audit('auth.login.unregistered', { entityType: 'User', after: { phone, provider: 'phone-otp' } }).catch(() => {});
+          await audit('auth.login.unregistered', { ...meta, entityType: 'User', after: { phone, provider: 'phone-otp' } }).catch(() => {});
           return null;
         }
         // The OTP just proved this phone, so record it as verified.
@@ -131,18 +143,19 @@ export const authConfig: NextAuthConfig = {
         if (!token) return null;
         const { ok, phone } = await verifyWidgetAccessToken(token, claimed);
         if (!ok || !phone) return null;
-        const existing = await prisma.user.findUnique({ where: { phone } });
+        const meta = await currentRequestMeta();
+        const existing = await findUserByPhone(phone);
         if (existing?.suspendedAt || existing?.deletedAt) {
-          await audit('auth.login.failed', { actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'msg91-widget' } }).catch(() => {});
+          await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'msg91-widget' } }).catch(() => {});
           return null;
         }
         // C11: same staff block as the built-in phone-OTP provider.
         if (existing && !phoneOtpRoleAllowed(existing.role)) {
-          await audit('auth.login.failed', { actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'phone_otp_staff_blocked', role: existing.role, provider: 'msg91-widget' } }).catch(() => {});
+          await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'phone_otp_staff_blocked', role: existing.role, provider: 'msg91-widget' } }).catch(() => {});
           return null;
         }
         if (!existing && !allowCustomerSelfSignup()) {
-          await audit('auth.login.unregistered', { entityType: 'User', after: { phone, provider: 'msg91-widget' } }).catch(() => {});
+          await audit('auth.login.unregistered', { ...meta, entityType: 'User', after: { phone, provider: 'msg91-widget' } }).catch(() => {});
           return null;
         }
         const user = existing ?? await prisma.user.create({ data: { phone, role: Role.CUSTOMER, phoneVerifiedAt: new Date() } });
@@ -181,23 +194,26 @@ export const authConfig: NextAuthConfig = {
         totp: { label: 'TOTP', type: 'text' }
       },
       async authorize(creds, req) {
-        const email = String(creds?.email ?? '').toLowerCase().trim();
+        const meta = requestMeta(req?.headers as Headers | undefined);
+        const email = normalizeEmail(String(creds?.email ?? ''));
         const password = String(creds?.password ?? '');
         const totp = String(creds?.totp ?? '').trim();
         if (!email || !password) return null;
 
         // Look up policy + lockout state up front. We read it before validating
         // the password so a brute-forcer can't bypass lockout by spamming.
-        const sec = await getPlatformSecurity().catch(() => ({} as Awaited<ReturnType<typeof getPlatformSecurity>>));
-        const lockoutMinutes = sec.lockoutMinutes ?? 15;
-        if (await isLockedOut(email)) {
-          await audit('auth.login.locked', { entityType: 'User', after: { email } }).catch(() => {});
+        // null = saved settings exist but cannot be read (super admins are refused below).
+        const sec = await getPlatformSecurity().catch(() => null);
+        const lockoutMinutes = sec?.lockoutMinutes ?? 15;
+        if (await isLockedOut(email, meta.ipAddress)) {
+          await audit('auth.login.locked', { ...meta, entityType: 'User', after: { email } }).catch(() => {});
           return null;
         }
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const user = await findUserByEmail(email);
         if (!user || !user.passwordHash) {
-          await recordLoginFailure(email, lockoutMinutes);
+          await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+          await audit('auth.login.failed', { ...meta, entityType: 'User', after: { reason: 'unknown_account', email } }).catch(() => {});
           return null;
         }
         // Password login is for STAFF + PLATFORM-team roles only. Customers and
@@ -205,22 +221,22 @@ export const authConfig: NextAuthConfig = {
         if (user.role === Role.CUSTOMER || user.role === Role.RIDER) return null;
         // Suspended accounts cannot log in (a super-admin has blocked them).
         if (user.suspendedAt || user.deletedAt) {
-          await recordLoginFailure(email, lockoutMinutes);
-          await audit('auth.login.failed', { actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: user.deletedAt ? 'deleted' : 'suspended' } }).catch(() => {});
+          await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+          await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: user.deletedAt ? 'deleted' : 'suspended' } }).catch(() => {});
           return null;
         }
 
         const ok = await argon2.verify(user.passwordHash, password);
         if (!ok) {
-          await recordLoginFailure(email, lockoutMinutes);
-          await audit('auth.login.failed', { actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'bad_password' } }).catch(() => {});
+          await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+          await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'bad_password' } }).catch(() => {});
           return null;
         }
 
         // A SUPER_ADMIN-issued password must be changed first (login UI does
         // this via /api/auth/staff/change-password); no session until then.
         if (user.mustChangePassword) {
-          await audit('auth.login.failed', { actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'must_change_password' } }).catch(() => {});
+          await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'must_change_password' } }).catch(() => {});
           return null;
         }
 
@@ -230,12 +246,18 @@ export const authConfig: NextAuthConfig = {
         // emergency. Single-factor top-level access — every such login is audited.
         const isBreak = isBreakGlassEmail(user.email);
 
-        if (!isBreak && user.role === Role.SUPER_ADMIN && sec.allowlist && sec.allowlist.length > 0) {
+        // Unreadable settings may hold an allowlist, so refuse rather than skip it.
+        if (!isBreak && user.role === Role.SUPER_ADMIN && !sec) {
+          log.error('[auth] platform security settings cannot be read; super-admin sign-in refused. Restore INTEGRATION_ENCRYPTION_KEY.');
+          await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'security_settings_unreadable' } }).catch(() => {});
+          return null;
+        }
+        if (!isBreak && user.role === Role.SUPER_ADMIN && sec?.allowlist && sec.allowlist.length > 0) {
           // C10: the allowlist must key on a header the client cannot forge.
-          const ip = (req?.headers ? clientIp(req.headers as Headers) : null) ?? '';
+          const ip = meta.ipAddress ?? '';
           if (!ip || !ipMatchesAllowlist(ip, sec.allowlist)) {
-            await recordLoginFailure(email, lockoutMinutes);
-            await audit('auth.login.failed', { actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'ip_not_allowlisted', ip } }).catch(() => {});
+            await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+            await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'ip_not_allowlisted', ip } }).catch(() => {});
             return null;
           }
         }
@@ -246,28 +268,30 @@ export const authConfig: NextAuthConfig = {
         // Break-glass accounts are exempt.
         if (!isBreak && isStaffTotpRole(user.role)) {
           if (!user.totpEnabledAt) {
-            await recordLoginFailure(email, lockoutMinutes);
-            await audit('auth.login.failed', { actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'totp_not_enrolled' } }).catch(() => {});
+            await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+            await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'totp_not_enrolled' } }).catch(() => {});
             return null;
           }
           // F15: consume the code (single-use) — a replayed code is refused.
           // A recovery code (lost authenticator) is accepted once in its place.
           const usedRecovery = !!totp && isRecoveryCodeFormat(totp) && (await consumeRecoveryCode(user.id, totp));
           if (usedRecovery) {
-            await audit('auth.totp.recovery_code_used', { actorId: user.id, actorRole: user.role, entityType: 'User', entityId: user.id }).catch(() => {});
+            await audit('auth.totp.recovery_code_used', { ...meta, actorId: user.id, actorRole: user.role, entityType: 'User', entityId: user.id }).catch(() => {});
           }
           if (!usedRecovery && (!totp || !(await consumeUserTotp(user, totp)))) {
-            await recordLoginFailure(email, lockoutMinutes);
-            await audit('auth.login.failed', { actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'totp_invalid' } }).catch(() => {});
+            await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+            await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'totp_invalid' } }).catch(() => {});
             return null;
           }
         }
 
         if (isBreak) {
-          await audit('auth.login.breakglass', { actorId: user.id, actorRole: user.role, entityType: 'User', entityId: user.id, after: { email: user.email } }).catch(() => {});
+          await audit('auth.login.breakglass', { ...meta, actorId: user.id, actorRole: user.role, entityType: 'User', entityId: user.id, after: { email: user.email } }).catch(() => {});
         }
 
         await recordLoginSuccess(email);
+        await audit('auth.login.success', { ...meta, actorId: user.id, actorRole: user.role, entityType: 'User', entityId: user.id, after: { provider: 'email-password', breakGlass: isBreak } }).catch(() => {});
+        await alertSuperAdminSignIn(user, meta, isBreak);
         return { id: user.id, name: user.name ?? null, email: user.email ?? null };
       }
     }),
@@ -284,26 +308,44 @@ export const authConfig: NextAuthConfig = {
       // or rider account is refused — Google alone must never bypass the
       // password + TOTP + IP-allowlist gates of the email-password provider.
       if (account?.provider === 'google') {
-        const email = (user.email ?? '').toLowerCase().trim();
+        const meta = await currentRequestMeta();
+        const email = normalizeEmail(user.email);
         if (!email) return false;
-        const existing = await prisma.user.findUnique({ where: { email } });
+        const existing = await findUserByEmail(email);
         if (existing) {
           if (existing.deletedAt || existing.suspendedAt) {
-            await audit('auth.login.failed', { actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'google' } }).catch(() => {});
+            await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'google' } }).catch(() => {});
             return false;
           }
           if (existing.role !== Role.CUSTOMER) {
-            await audit('auth.login.failed', { actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'google_role_blocked', role: existing.role, provider: 'google' } }).catch(() => {});
+            await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'google_role_blocked', role: existing.role, provider: 'google' } }).catch(() => {});
             return false;
           }
-          (user as any).id = existing.id;
-          return true;
+          const unproven = await customerEmailUnproven(existing.id);
+          if (!unproven || !existing.phone) {
+            if (unproven) {
+              // No phone, so Google is the only way in. Keep the account, but end every
+              // session opened before this address was proven.
+              const { revokeAllSessions } = await import('./platform-user-admin');
+              await revokeAllSessions(prisma, existing.id, 'email_verified');
+              await audit('customer.email.verified', { ...meta, actorId: existing.id, actorRole: existing.role, entityType: 'User', entityId: existing.id }).catch(() => {});
+            }
+            (user as any).id = existing.id;
+            return true;
+          }
+          // The phone account may belong to someone else who typed this address, so free
+          // the address and start a new account. The phone step that follows offers to
+          // link the two again once the caller proves the number.
+          if (allowCustomerSelfSignup()) {
+            await prisma.user.update({ where: { id: existing.id }, data: { email: null } });
+            await audit('customer.email.released', { ...meta, entityType: 'User', entityId: existing.id, after: { reason: 'unproven' } }).catch(() => {});
+          }
         }
         if (!allowCustomerSelfSignup()) {
           // Locked-down mode: unknown Google account cannot self-register.
           // Refused (no account is created); land on a friendly explanation
           // instead of the generic auth error page.
-          await audit('auth.login.unregistered', { entityType: 'User', after: { email, provider: 'google' } }).catch(() => {});
+          await audit('auth.login.unregistered', { ...meta, entityType: 'User', after: { email, provider: 'google' } }).catch(() => {});
           return '/login/invite-only';
         }
         const created = await prisma.user.create({
@@ -328,32 +370,33 @@ export const authConfig: NextAuthConfig = {
       // stamp its id into the token. Capture device/IP best-effort for history.
       if (user?.id) {
         token.uid = user.id;
-        let userAgent: string | null = null;
-        let ipAddress: string | null = null;
-        try {
-          const h = await headers();
-          userAgent = h.get('user-agent');
-          ipAddress = clientIp(h); // C10: last XFF hop / CF-Connecting-IP, not the first
-        } catch {
-          /* no request context — fine */
-        }
-        const sid = await startSession(user.id, { userAgent, ipAddress });
-        if (sid) token.sid = sid;
+        const sid = await startSession(user.id, await currentRequestMeta());
+        // Without a session row this login could never be revoked, so refuse it.
+        if (!sid) throw new Error('Could not start a session. Please try again.');
+        token.sid = sid;
       }
       if (token.uid) {
         // Single-active-session gate: if this token's sid is no longer the
         // user's current session (a newer login superseded it, or it was
         // terminated), invalidate the token so session() returns null below.
-        const active = await isSessionActive(token.uid as string, token.sid as string | undefined);
-        if (!active) {
+        const uid = token.uid as string;
+        const checked = await (async () => {
+          if (!(await isSessionActive(uid, token.sid as string | undefined))) return { active: false as const };
+          return { active: true as const, u: await prisma.user.findUnique({ where: { id: uid }, include: { branchMemberships: { take: 1 } } }) };
+        })().catch((e) => {
+          log.error({ err: (e as Error).message }, '[auth] session check failed');
+          return null;
+        });
+        // The database could not answer: no session for this request, but keep the
+        // cookie, so the next request is checked again and nobody is signed out.
+        if (!checked) return { ...token, unverified: true };
+        delete token.unverified;
+        if (!checked.active) {
           // Strip identity entirely so neither node guards nor edge middleware
           // see a usable role — the next request lands on /login.
           return { invalid: true } as typeof token;
         }
-        const u = await prisma.user.findUnique({
-          where: { id: token.uid as string },
-          include: { branchMemberships: { take: 1 } }
-        });
+        const u = checked.u;
         if (u && (u.suspendedAt || u.deletedAt)) {
           return { invalid: true } as typeof token;
         }
@@ -371,7 +414,7 @@ export const authConfig: NextAuthConfig = {
     async session({ session, token }) {
       // Token was invalidated by single-session enforcement (logged out from
       // another device, or session terminated) → no session at all.
-      if ((token as any).invalid || !token.uid) {
+      if ((token as any).invalid || token.unverified || !token.uid) {
         return null as unknown as Session;
       }
       const s = session as Session;

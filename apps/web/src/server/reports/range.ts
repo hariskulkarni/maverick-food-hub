@@ -17,11 +17,11 @@ export const MAX_RANGE_DAYS = 366;
  * from = 00:00 IST and to = 23:59:59.999 IST regardless of the server's zone.
  * Throws a 400 Response on an invalid, inverted or over-long range.
  */
-export function parseRange(url: URL): { from: Date; to: Date; format: ReportFormat } {
+export function parseRange(url: URL, defaultDays = 30): { from: Date; to: Date; format: ReportFormat } {
   const now = new Date();
   const fromRaw = url.searchParams.get('from');
   const toRaw = url.searchParams.get('to');
-  const from = !fromRaw ? istStartOfDay(addDaysToKey(istDayKey(now), -30))
+  const from = !fromRaw ? istStartOfDay(addDaysToKey(istDayKey(now), -defaultDays))
     : isDayKey(fromRaw) ? istStartOfDay(fromRaw) : new Date(fromRaw);
   const to = !toRaw ? now
     : isDayKey(toRaw) ? istEndOfDay(toRaw) : new Date(toRaw);

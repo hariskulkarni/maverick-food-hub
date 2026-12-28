@@ -7,7 +7,8 @@
 #
 # Env (from the workflow):
 #   GOOGLE_SIGNIN_CLIENT_ID      optional — if set, replaces GOOGLE_CLIENT_ID
-#   GOOGLE_SIGNIN_CLIENT_SECRET  optional secret — if set, replaces GOOGLE_CLIENT_SECRET
+#   GOOGLE_SIGNIN_CLIENT_SECRET  optional secret — if set, replaces GOOGLE_CLIENT_SECRET.
+#                                Read from standard input when it is not in the environment.
 # With neither set, it just strips <>/quotes/whitespace from the existing values.
 # The client id is public and printed back for verification; the secret never is.
 set -euo pipefail
@@ -17,6 +18,7 @@ WEB_DIR="$APP_DIR/apps/web"
 PM2_APP="${PM2_APP:-rm-web}"
 ENV="$WEB_DIR/.env"
 [ -f "$ENV" ] || { echo "ERROR: $ENV not found"; exit 2; }
+if [ -z "${GOOGLE_SIGNIN_CLIENT_SECRET:-}" ] && [ ! -t 0 ]; then IFS= read -r GOOGLE_SIGNIN_CLIENT_SECRET || true; fi
 
 load_node() {
   command -v npm >/dev/null 2>&1 && return 0
@@ -39,10 +41,12 @@ clean() { # strip surrounding whitespace, angle brackets and quotes
 get_env() { grep -E "^$1=" "$ENV" | tail -1 | cut -d= -f2- || true; }
 set_env() {
   local k="$1" v="$2"
-  grep -vE "^${k}=" "$ENV" > "$ENV.tmp"; printf '%s=%s\n' "$k" "$v" >> "$ENV.tmp"; mv "$ENV.tmp" "$ENV"
+  (umask 077; grep -vE "^${k}=" "$ENV" > "$ENV.tmp")
+  printf '%s=%s\n' "$k" "$v" >> "$ENV.tmp"
+  cat "$ENV.tmp" > "$ENV" && rm -f "$ENV.tmp"   # keeps the file's owner and permissions
 }
 
-cp "$ENV" "$ENV.bak-$(date +%Y%m%d-%H%M%S)"
+cp -p "$ENV" "$ENV.bak-$(date +%Y%m%d-%H%M%S)"
 
 cid="$(clean "${GOOGLE_SIGNIN_CLIENT_ID:-$(get_env GOOGLE_CLIENT_ID)}")"
 csec="$(clean "${GOOGLE_SIGNIN_CLIENT_SECRET:-$(get_env GOOGLE_CLIENT_SECRET)}")"

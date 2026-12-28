@@ -8,12 +8,14 @@ export function IssueForm({ orderId: initialOrderId }: { orderId: string }) {
   const [category, setCategory] = useState<IssueCategory>('OTHER');
   const [description, setDescription] = useState('');
   const [orderId, setOrderId] = useState(initialOrderId);
+  const [ticketId, setTicketId] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setState('sending');
     const r = await submitIssue({ category, description, orderId });
+    if (r.ok) setTicketId(r.ticketId);
     setState(r.ok ? 'done' : 'error');
   }
 
@@ -21,7 +23,10 @@ export function IssueForm({ orderId: initialOrderId }: { orderId: string }) {
     return (
       <div role="status" className="mt-8 rounded-xl border bg-card p-6 text-center">
         <h2 className="display text-xl font-semibold">Thanks, we have your report</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Our support team will follow up shortly.</p>
+        <p className="mt-2 text-sm">
+          Your ticket number: <strong className="break-all font-mono">{ticketId}</strong>. Please keep it.
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Our support team will look at it.</p>
         <Link href="/orders" className="mt-4 inline-flex h-11 items-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground">
           Back to my orders
         </Link>

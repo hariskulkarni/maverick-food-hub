@@ -15,7 +15,7 @@ vi.mock('@/server/http/rate-limit', () => ({ clientIp: () => '1.2.3.4' }));
 vi.mock('@/server/db', () => {
   const tx = { user: { create: m.userCreate }, restaurantUser: { create: m.ruCreate } };
   return {
-    prisma: {
+    prisma: { $queryRaw: async () => [],
       restaurant: { findUnique: m.restFind },
       user: { findUnique: m.userFind },
       $transaction: async (fn: any) => fn(tx)

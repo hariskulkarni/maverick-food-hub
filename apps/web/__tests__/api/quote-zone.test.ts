@@ -154,6 +154,16 @@ describe('quote agrees with placeOrder (P1-7) and scopes lookups (P2-15)', () =>
     await call({ ...body, items: [{ menuItemId: 'm1', quantity: 1 }] });
     expect(h.offers.loadAndApplyOffers.mock.calls[1][0].fulfillmentType).toBe('DELIVERY');
   });
+  it('a combo counts towards the subtotal that offers and coupons are compared on, like placeOrder', async () => {
+    h.terms.mockResolvedValue({ kind: 'legacy' });
+    h.prisma.menuItem.findFirst.mockResolvedValue({ id: 'm1', name: 'Dal', price: 100, categoryId: 'cat1', category: { id: 'cat1' }, isAvailable: true, variants: [], modifierGroups: [] });
+    h.offers.loadAndApplyOffers.mockResolvedValue({ winners: [{ offer: { id: 'o1', name: 'Rs 30 off', stackable: false }, result: { amountOff: 30, breakdown: {} } }] });
+    h.offers.loadOfferByCode.mockResolvedValue(null);
+    h.prisma.coupon.findUnique.mockResolvedValue({ code: 'TEN', percentOff: 10, isActive: true, branchId: null, usedCount: 0 });
+    const j = await (await call({ ...body, fulfillmentType: 'PICKUP', couponCode: 'TEN', items: [{ menuItemId: 'm1', quantity: 1 }, { comboId: 'c1', quantity: 1 }] })).json();
+    expect(h.offers.loadAndApplyOffers.mock.calls[0][0].subtotal).toBe(400);
+    expect(j.discountAmount).toBe(40); // 10% of 400 beats Rs 30; on the dish alone it would lose
+  });
   it('signup bonus is previewed into the total like placeOrder', async () => {
     h.terms.mockResolvedValue({ kind: 'legacy' });
     h.bonus.mockResolvedValue({ appliedAmount: 25 });

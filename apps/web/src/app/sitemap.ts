@@ -16,7 +16,9 @@ const STATIC_PATHS = [
   '/delivery',
   '/pricing',
   '/cookies',
-  '/careers'
+  '/careers',
+  '/partner-terms',
+  '/rider-app'
 ] as const;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

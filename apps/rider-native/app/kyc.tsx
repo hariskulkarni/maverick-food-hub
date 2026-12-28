@@ -28,7 +28,7 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { api, ApiError, type KycDoc, type KycGating, type KycRequirement } from '../lib/api';
+import { api, ApiError, type KycDoc, type KycGating, type KycRequirement, type KycResponse } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
@@ -38,11 +38,11 @@ const EXPIRING_SOON_DAYS = 30;
 
 /** Used only when an older server doesn't send `requirements`. */
 const FALLBACK_REQUIREMENTS: KycRequirement[] = [
-  { type: 'AADHAAR', label: 'Aadhaar', required: true, needsExpiry: false, numberLabel: 'Aadhaar number', numberPlaceholder: '1234 5678 9012', hint: null },
+  { type: 'AADHAAR', label: 'Aadhaar', required: false, needsExpiry: false, numberLabel: 'Aadhaar number', numberPlaceholder: '1234 5678 9012', hint: 'Identity: upload this or your PAN card, not both.' },
   { type: 'DRIVING_LICENSE', label: 'Driving licence', required: true, needsExpiry: true, numberLabel: 'Licence number', numberPlaceholder: 'MH1420110012345', hint: null },
   { type: 'VEHICLE_RC', label: 'Vehicle RC', required: true, needsExpiry: true, numberLabel: 'Registration number', numberPlaceholder: 'MH12AB1234', hint: null },
   { type: 'VEHICLE_INSURANCE', label: 'Vehicle insurance', required: true, needsExpiry: true, numberLabel: 'Policy number', numberPlaceholder: 'POL-123456', hint: null },
-  { type: 'PAN_CARD', label: 'PAN card', required: false, needsExpiry: false, numberLabel: 'PAN', numberPlaceholder: 'ABCDE1234F', hint: null },
+  { type: 'PAN_CARD', label: 'PAN card', required: false, needsExpiry: false, numberLabel: 'PAN', numberPlaceholder: 'ABCDE1234F', hint: 'Identity: upload this or your Aadhaar card, not both.' },
 ];
 
 interface PickedFile {
@@ -104,6 +104,7 @@ export default function KycScreen() {
   const [accept, setAccept] = useState<string[]>(DEFAULT_ACCEPT);
   const [maxBytes, setMaxBytes] = useState(DEFAULT_MAX_BYTES);
   const [gating, setGating] = useState<KycGating | null>(null);
+  const [consent, setConsent] = useState<KycResponse['consent']>(undefined);
   const [openType, setOpenType] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -115,6 +116,7 @@ export default function KycScreen() {
       if (res.accept?.length) setAccept(res.accept);
       if (res.maxBytes && res.maxBytes > 0) setMaxBytes(res.maxBytes);
       setGating(res.gating ?? null);
+      setConsent(res.consent);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your documents.');
     }
@@ -164,13 +166,15 @@ export default function KycScreen() {
               </View>
             ) : (
               <Text style={styles.intro}>
-                Upload a clear photo or PDF of each document. Our team reviews new
-                uploads, usually within a day.
+                Upload a clear photo or PDF of each document. Our team reviews every
+                upload.
               </Text>
             )}
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            {requirements.map((req) => (
+            {consent && !consent.acceptedAt ? (
+              <ConsentCard consent={consent} onAccepted={load} />
+            ) : requirements.map((req) => (
               <DocCard
                 key={req.type}
                 req={req}
@@ -191,6 +195,40 @@ export default function KycScreen() {
     </SafeAreaView>
   );
 }
+
+function ConsentCard({ consent, onAccepted }: { consent: NonNullable<KycResponse['consent']>; onAccepted: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  async function accept() {
+    setBusy(true);
+    try {
+      await api.recordConsent('kyc', consent.version);
+      await onAccepted();
+    } catch (e) {
+      Alert.alert('Could not save', e instanceof ApiError ? e.message : 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={consentStyles.card}>
+      <Text style={consentStyles.title}>{consent.title}</Text>
+      {consent.points.map((p) => (
+        <Text key={p} style={consentStyles.point}>{`\u2022 ${p}`}</Text>
+      ))}
+      <Pressable style={consentStyles.btn} onPress={accept} disabled={busy} accessibilityRole="button">
+        {busy ? <ActivityIndicator color={colors.white} /> : <Text style={consentStyles.btnText}>{consent.accept}</Text>}
+      </Pressable>
+    </View>
+  );
+}
+
+const consentStyles = StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, ...shadow.card },
+  title: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
+  point: { fontSize: font.size.sm, color: colors.text, lineHeight: 20 },
+  btn: { minHeight: 52, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, marginTop: spacing.sm },
+  btnText: { color: colors.white, fontSize: font.size.sm, fontWeight: font.weight.bold, textAlign: 'center' },
+});
 
 function DocCard({
   req,

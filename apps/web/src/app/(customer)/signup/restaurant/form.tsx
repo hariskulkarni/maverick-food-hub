@@ -5,9 +5,9 @@
  * Five steps:
  *   1. Account   — owner name, email, password
  *   2. Identity  — restaurant name, cuisine, tagline, description, logo, cover
- *   3. Location  — first branch address, lat/lng, operating hours
+ *   3. Location  — first branch address, lat/lng, FSSAI licence, operating hours
  *   4. Menu      — three starter items with photos (≥ 1 to enable submit)
- *   5. Submit    — review + confetti celebration on success
+ *   5. Submit    — review, commission, partner terms
  *
  * State is persisted to localStorage so the user can resume. Each step shows
  * worked examples and inline errors; after approval the owner signs in and
@@ -22,19 +22,25 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { brand } from '@/lib/brand';
 import { ImageUploader } from '@/components/image-uploader';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
 import {
   User, ChefHat, MapPin, Utensils, CheckCircle2,
-  ChevronRight, ChevronLeft, Sparkles, ExternalLink, Plus, Trash2, Lock, Mail, Copy
+  ChevronRight, ChevronLeft, Sparkles, ExternalLink, Plus, Trash2, Lock, Mail
 } from 'lucide-react';
-import { QrCard } from '@/components/qr-card';
-import { validateEmail, validateIndianPhone, validatePinCode, validateIndiaLatLng } from '@/lib/onboarding/validators';
+import { validateEmail, validateFssai, validateIndianPhone, validatePinCode, validateIndiaLatLng } from '@/lib/onboarding/validators';
+import { fssaiBlocker } from '@/server/food-license';
+import { DEFAULT_COMMISSION_PCT, DEFAULT_PAYMENT_FEE_PCT, GST_ON_FEE_PCT } from '@/lib/platform-fees';
+import { PARTNER_TERMS_VERSION } from '@/lib/partner-terms';
 
 interface MenuItem { name: string; description: string; price: number; isVeg: boolean; imageUrl: string }
 interface Hours { dayOfWeek: number; openMin: number; closeMin: number; closed: boolean }
 
 const STORAGE_KEY = 'foodhub:onboarding:v2';
+/** Image-only upload for people who have no account yet. */
+const SIGNUP_UPLOAD_URL = '/api/signup/upload';
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const DEFAULT_HOURS: Hours[] = Array.from({ length: 7 }, (_, i) => ({ dayOfWeek: i, openMin: 11 * 60, closeMin: 23 * 60, closed: false }));
@@ -42,7 +48,7 @@ const DEFAULT_HOURS: Hours[] = Array.from({ length: 7 }, (_, i) => ({ dayOfWeek:
 const STEPS = [
   { key: 'account',  title: 'Account',      icon: User,     description: 'Create your owner login.' },
   { key: 'identity', title: 'Identity',     icon: ChefHat,  description: 'Tell customers about your kitchen.' },
-  { key: 'location', title: 'Location',     icon: MapPin,   description: 'Address and opening hours.' },
+  { key: 'location', title: 'Location',     icon: MapPin,   description: 'Address, FSSAI licence and opening hours.' },
   { key: 'menu',     title: 'First menu',   icon: Utensils, description: 'Add a few star dishes with photos.' },
   { key: 'review',   title: 'Submit',       icon: Sparkles, description: 'Send your application for approval.' }
 ] as const;
@@ -54,6 +60,7 @@ type FormData = {
   logoUrl: string; coverImageUrl: string;
   branchName: string; line1: string; city: string; state: string; postalCode: string;
   latitude: number | null; longitude: number | null;
+  fssaiLicenseNumber: string; fssaiExpiresOn: string;
   hours: Hours[];
   menuItems: MenuItem[];
 };
@@ -65,6 +72,7 @@ const INITIAL: FormData = {
   logoUrl: '', coverImageUrl: '',
   branchName: '', line1: '', city: '', state: '', postalCode: '',
   latitude: null, longitude: null,
+  fssaiLicenseNumber: '', fssaiExpiresOn: '',
   hours: DEFAULT_HOURS,
   menuItems: [
     { name: '', description: '', price: 0, isVeg: true, imageUrl: '' }
@@ -78,8 +86,10 @@ export function RestaurantSignupForm() {
   const [step, setStep] = useState(0);
   const [data, setData] = useState<FormData>(INITIAL);
   const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState<{ slug: string; email: string } | null>(null);
+  const [submitted, setSubmitted] = useState<{ email: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
+  // Not saved with the draft: acceptance must be a fresh, deliberate tick.
+  const [accepted, setAccepted] = useState(false);
 
   // Hydrate from localStorage on first mount
   useEffect(() => {
@@ -118,16 +128,27 @@ export function RestaurantSignupForm() {
   }
 
   async function submit() {
+    // A restored draft can land here without the password or the newer FSSAI fields.
+    const bad = STEPS.findIndex((_, i) => Object.keys(stepErrors(i, data)).length > 0);
+    if (bad >= 0) {
+      setStep(bad);
+      setShowErrors(true);
+      toast.error(Object.values(stepErrors(bad, data))[0]);
+      return;
+    }
+    if (!accepted) return toast.error('Please read and accept the partner terms.');
     setBusy(true);
     try {
       const payload = {
         ...data,
+        fssaiLicenseNumber: data.fssaiLicenseNumber.replace(/\s+/g, ''),
+        acceptPartnerTerms: true,
+        partnerTermsVersion: PARTNER_TERMS_VERSION,
         menuItems: data.menuItems.filter((m) => m.name.trim() && m.price > 0)
       };
       const r = await fetch('/api/signup/restaurant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!r.ok) throw new Error(await r.text());
-      const result = await r.json();
-      setSubmitted({ slug: result.slug, email: data.ownerEmail });
+      if (!r.ok) { await reportApiError(r, 'Application not sent'); return; }
+      setSubmitted({ email: data.ownerEmail });
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
     } catch (e) {
       toast.error((e as Error).message || 'Submission failed');
@@ -136,7 +157,7 @@ export function RestaurantSignupForm() {
     }
   }
 
-  if (submitted) return <SuccessScreen email={submitted.email} slug={submitted.slug} />;
+  if (submitted) return <SuccessScreen email={submitted.email} />;
 
   return (
     <Card className="overflow-hidden">
@@ -148,7 +169,7 @@ export function RestaurantSignupForm() {
           {step === 1 && <StepIdentity data={data} update={update} errors={showErrors ? errors : {}} />}
           {step === 2 && <StepLocation data={data} update={update} errors={showErrors ? errors : {}} />}
           {step === 3 && <StepMenu data={data} update={update} errors={showErrors ? errors : {}} />}
-          {step === 4 && <StepReview data={data} />}
+          {step === 4 && <StepReview data={data} accepted={accepted} setAccepted={setAccepted} />}
         </div>
 
         <div className="border-t bg-muted/20 p-4 flex items-center justify-between gap-2">
@@ -164,7 +185,7 @@ export function RestaurantSignupForm() {
               Continue <ChevronRight className="size-4" />
             </Button>
           ) : (
-            <Button onClick={submit} disabled={busy} size="lg" className="tap-press">
+            <Button onClick={submit} disabled={busy || !accepted} size="lg" className="tap-press">
               {busy ? 'Submitting…' : <><Sparkles className="size-4" /> Submit for approval</>}
             </Button>
           )}
@@ -221,12 +242,12 @@ function StepAccount({ data, update, errors }: { data: FormData; update: <K exte
     <div className="space-y-4 max-w-xl reveal-stagger">
       <div className="rounded-lg border bg-success/5 border-success/30 p-3 text-xs flex items-start gap-2">
         <Lock className="size-4 text-success mt-0.5 shrink-0" />
-        <div><strong>You are creating an owner account.</strong> Your password is hashed with Argon2id. You'll sign in with this email after approval.</div>
+        <div><strong>You are creating an owner account.</strong> Sign in with this email at any time to see the status of your application.</div>
       </div>
       <Field label="Your name" required error={errors.ownerName} hint="The owner or person responsible, e.g. Priya Sharma.">
         <Input value={data.ownerName} onChange={(e) => update('ownerName', e.target.value)} placeholder="e.g. Priya Sharma" autoFocus />
       </Field>
-      <Field label="Email" required error={errors.ownerEmail} hint="You sign in with this, and we email your approval here.">
+      <Field label="Email" required error={errors.ownerEmail} hint="You sign in with this to see the decision on your application.">
         <Input type="email" value={data.ownerEmail} onChange={(e) => update('ownerEmail', e.target.value)} placeholder="you@yourrestaurant.com" />
       </Field>
       <Field label="Password (min 8 characters)" required error={errors.ownerPassword} hint="Tip: a short phrase like “masala-dosa-at-7” is strong and easy to remember.">
@@ -301,7 +322,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
         <Field label="Contact email" error={errors.contactEmail} hint="Where order and payout emails go.">
           <Input type="email" value={data.contactEmail} onChange={(e) => update('contactEmail', e.target.value)} placeholder="orders@saffronkitchen.in" />
         </Field>
-        <Field label="Contact phone" error={errors.contactPhone} hint="Riders and customers call this, e.g. +91 98765 43210.">
+        <Field label="Contact phone" required error={errors.contactPhone} hint="We call this about your application; riders and customers call it later. E.g. +91 98765 43210.">
           <Input value={data.contactPhone} onChange={(e) => update('contactPhone', e.target.value)} placeholder="+91…" />
         </Field>
       </div>
@@ -310,6 +331,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
         <ImageUploader
           value={data.logoUrl}
           onChange={(url) => update('logoUrl', url ?? '')}
+          uploadUrl={SIGNUP_UPLOAD_URL}
           folder="signup/logos"
           aspect="square"
           label="Logo"
@@ -318,6 +340,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
         <ImageUploader
           value={data.coverImageUrl}
           onChange={(url) => update('coverImageUrl', url ?? '')}
+          uploadUrl={SIGNUP_UPLOAD_URL}
           folder="signup/covers"
           aspect="wide"
           label="Cover image"
@@ -365,6 +388,15 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
           <p className="text-[11px] text-muted-foreground mt-0.5">Right-click your pin → copy coordinates.</p>
           {errors.coords && <p className="text-[11px] text-destructive mt-0.5">{errors.coords}</p>}
         </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="FSSAI licence or registration number" required error={errors.fssaiLicenseNumber} hint="14 digits, printed on your certificate. We cannot approve a kitchen without it.">
+          <Input inputMode="numeric" value={data.fssaiLicenseNumber} onChange={(e) => update('fssaiLicenseNumber', e.target.value)} placeholder="10020042007183" />
+        </Field>
+        <Field label="FSSAI valid until" required error={errors.fssaiExpiresOn} hint="The expiry date on the certificate.">
+          <Input type="date" value={data.fssaiExpiresOn} onChange={(e) => update('fssaiExpiresOn', e.target.value)} />
+        </Field>
       </div>
 
       <div className="rounded-lg border bg-card p-4">
@@ -422,7 +454,8 @@ function StepMenu({ data, update, errors }: { data: FormData; update: <K extends
               <ImageUploader
                 value={m.imageUrl}
                 onChange={(url) => patchItem(i, { imageUrl: url ?? '' })}
-                folder="signup/menu-items"
+                uploadUrl={SIGNUP_UPLOAD_URL}
+          folder="signup/menu-items"
                 aspect="square"
                 label={`Photo ${i + 1}`}
                 recommended="800×800 px (square) · bright, top-down shot"
@@ -465,7 +498,7 @@ function StepMenu({ data, update, errors }: { data: FormData; update: <K extends
 }
 
 // ─── Step 5: Review + submit ────────────────────────────────────────────────
-function StepReview({ data }: { data: FormData }) {
+function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted: boolean; setAccepted: (v: boolean) => void }) {
   const validItems = data.menuItems.filter((m) => m.name.trim() && m.price > 0);
   return (
     <div className="space-y-5 reveal-stagger">
@@ -489,6 +522,7 @@ function StepReview({ data }: { data: FormData }) {
         <Pair label="Name" value={data.branchName} />
         <Pair label="Address" value={`${data.line1}, ${data.city} ${data.state} ${data.postalCode}`.replace(/\s+/g, ' ').trim()} />
         {data.latitude != null && data.longitude != null && <Pair label="Coordinates" value={`${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)}`} />}
+        <Pair label="FSSAI" value={`${data.fssaiLicenseNumber}, valid until ${data.fssaiExpiresOn}`} />
         <Pair label="Hours" value={data.hours.filter((h) => !h.closed).length === 0 ? 'Closed every day (please update)' : `${data.hours.filter((h) => !h.closed).length} days/week`} />
       </Section>
 
@@ -511,13 +545,25 @@ function StepReview({ data }: { data: FormData }) {
         </div>
       </Section>
 
-      <div className="rounded-lg border bg-success/5 border-success/30 p-3 text-xs flex items-start gap-2">
-        <CheckCircle2 className="size-4 text-success mt-0.5 shrink-0" />
-        <div>
-          <strong>Almost there.</strong> Submitting puts your restaurant in review. Our team typically approves within ~1 business day.
-          You'll get an email at <strong>{data.ownerEmail}</strong> the moment you're live.
-        </div>
-      </div>
+      <Section title="What it costs">
+        <Pair label="Commission" value={`${DEFAULT_COMMISSION_PCT}% of food sales`} />
+        <Pair label="Online payments" value={`${DEFAULT_PAYMENT_FEE_PCT}% when ${brand.name} collects the payment`} />
+        <p className="text-xs text-muted-foreground">
+          {GST_ON_FEE_PCT}% GST is added to these fees. Commission is charged on food after your own discounts, never on GST, packing or delivery.
+          These are the standard rates. If we agree a different rate with you, it is shown in your settlement report.
+        </p>
+      </Section>
+
+      <label className="flex items-start gap-3 rounded-lg border p-4 text-sm">
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+        <span>
+          I have read and accept the <a href="/partner-terms" target="_blank" rel="noopener" className="text-primary underline">partner terms</a>, including the commission above.
+        </span>
+      </label>
+
+      <p className="text-xs text-muted-foreground">
+        Submitting sends your restaurant for review. Customers cannot see it until it is approved. Sign in with <strong>{data.ownerEmail}</strong> to see the decision.
+      </p>
     </div>
   );
 }
@@ -547,7 +593,7 @@ function stepErrors(step: number, d: FormData): Errors {
   if (step === 1) {
     put('restaurantName', d.restaurantName.trim().length >= 2 ? null : 'Enter your restaurant name, e.g. The Saffron Kitchen.');
     put('contactEmail', validateEmail(d.contactEmail));
-    put('contactPhone', validateIndianPhone(d.contactPhone));
+    put('contactPhone', validateIndianPhone(d.contactPhone, { required: true }));
   }
   if (step === 2) {
     put('branchName', d.branchName.trim().length >= 2 ? null : 'Name this branch, e.g. HSR Layout.');
@@ -555,6 +601,9 @@ function stepErrors(step: number, d: FormData): Errors {
     put('city', d.city.trim() ? null : 'City is required.');
     put('postalCode', validatePinCode(d.postalCode));
     if (d.latitude != null || d.longitude != null) put('coords', validateIndiaLatLng(d.latitude, d.longitude));
+    const fssai = fssaiBlocker(d.fssaiLicenseNumber, d.fssaiExpiresOn);
+    // The date is only looked at once the number is right.
+    if (fssai) put(validateFssai(d.fssaiLicenseNumber) ? 'fssaiLicenseNumber' : 'fssaiExpiresOn', fssai);
     put('hours', d.hours.every((h) => h.closed) ? 'Open at least one day a week.'
       : d.hours.some((h) => !h.closed && h.closeMin === h.openMin) ? 'Opening and closing time can\'t be the same — switch the day off if you are closed.' : null);
   }
@@ -584,127 +633,22 @@ function Pair({ label, value, icon: Icon }: { label: string; value: string; icon
 }
 
 // ─── success screen ─────────────────────────────────────────────────────────
-function SuccessScreen({ email, slug }: { email: string; slug: string }) {
-  // Compute the absolute URLs on the client so we show the actual host the
-  // owner visited (works equally on staging/preview/production).
-  const [origin, setOrigin] = useState<string>('');
-  useEffect(() => {
-    setOrigin(typeof window !== 'undefined' ? window.location.origin : '');
-    // Cleanup any persisted state
-    try { localStorage.removeItem(STORAGE_KEY); } catch {}
-  }, []);
-
-  const customerUrl = `${origin}/r/${slug}`;
-  const staffUrl = `${origin}/r/${slug}/staff`;
-
+function SuccessScreen({ email }: { email: string }) {
   return (
-    <Card className="overflow-hidden border-success/40">
-      <CardContent className="p-0">
-        <Confetti />
-        <div className="bg-gradient-to-br from-success/10 via-card to-warning/10 p-10 text-center">
-          <div className="inline-grid size-20 place-items-center rounded-full bg-success text-success-foreground shadow-2xl shadow-success/40 burst">
-            <CheckCircle2 className="size-10" />
-          </div>
-          <h1 className="display mt-6 text-3xl font-semibold">Application received! 🎉</h1>
-          <p className="mt-2 max-w-md mx-auto text-muted-foreground">
-            We've got everything we need. Our team will review your restaurant within ~1 business day.
-          </p>
-
-          <div className="mt-6 inline-flex flex-col sm:flex-row items-center gap-3 rounded-xl border bg-card p-4 text-left text-sm">
-            <Mail className="size-5 text-primary shrink-0" />
-            <div className="flex-1">
-              <div className="font-medium">Check your inbox</div>
-              <div className="text-xs text-muted-foreground">We'll email <span className="font-mono">{email}</span> when you're approved.</div>
-            </div>
-          </div>
-
-          {/* Share these URLs — customer-facing page and staff sign-in.
-              Side-by-side QR cards: one to print for diners, one to bookmark for staff. */}
-          <div className="mt-6 max-w-2xl mx-auto text-left">
-            <div className="text-xs font-semibold uppercase tracking-wider text-primary mb-2">Your restaurant URLs</div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {origin && <QrCard url={customerUrl} label="Share this with customers" />}
-              {origin && <QrCard url={staffUrl} label="Bookmark this for your team" />}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-3">
-              Print the QR poster, stick it on the counter, customers scan to order. Staff use the second URL to sign in to the dashboard.
-            </p>
-          </div>
-
-          <div className="mt-6 max-w-xl mx-auto text-left rounded-xl border bg-card p-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-primary mb-2">What happens next</div>
-            <ol className="space-y-1.5 text-sm list-decimal pl-5">
-              <li>Our team reviews your application (usually within 1 business day).</li>
-              <li>Once approved, sign in with <span className="font-mono">{email}</span>.</li>
-              <li>A guided setup walks you through your FSSAI licence, full menu (templates or spreadsheet import), delivery zones, staff logins and QR code — then you go live.</li>
-            </ol>
-          </div>
-
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg">
-              <Link href="/login?mode=admin&next=/admin/onboarding">Sign in after approval</Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href={`/r/${slug}`}>Preview your page</Link>
-            </Button>
-          </div>
-
-          <p className="mt-6 text-xs text-muted-foreground">
-            Your restaurant page slug is <code className="font-mono bg-muted px-1.5 py-0.5 rounded">/r/{slug}</code>.
-          </p>
-        </div>
+    <Card className="border-success/40">
+      <CardContent className="p-8 text-center md:p-10">
+        <CheckCircle2 className="mx-auto size-14 text-success" />
+        <h1 className="display mt-4 text-3xl font-semibold">Application received</h1>
+        <p className="mx-auto mt-2 max-w-md text-muted-foreground">Our team will review it, including your FSSAI licence.</p>
+        <ol className="mx-auto mt-6 max-w-md list-decimal space-y-1.5 rounded-xl border bg-card p-4 pl-9 text-left text-sm">
+          <li>Sign in with <span className="break-all font-medium">{email}</span> to see whether your application is under review, approved or not approved.</li>
+          <li>Once approved, the same sign-in opens the setup guide: full menu, delivery zones, staff logins and QR code.</li>
+          <li>Finish the setup guide and go live.</li>
+        </ol>
+        <Button asChild size="lg" className="mt-8">
+          <Link href="/login?mode=admin&next=/admin">Check application status</Link>
+        </Button>
       </CardContent>
     </Card>
-  );
-}
-
-function UrlRow({ label, url }: { label: string; url: string }) {
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(`${label} URL copied`);
-    } catch {
-      toast.error('Copy failed');
-    }
-  }
-  return (
-    <div className="flex items-center gap-2 rounded-lg border bg-card p-2.5">
-      <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-        <div className="font-mono text-xs truncate">{url || '…'}</div>
-      </div>
-      <Button type="button" size="sm" variant="outline" onClick={copy} disabled={!url} aria-label={`Copy ${label} URL`}>
-        <Copy className="size-3.5" />
-        <span className="hidden sm:inline ml-1">Copy</span>
-      </Button>
-    </div>
-  );
-}
-
-function Confetti() {
-  const colors = ['#f23e5c', '#ff7aa0', '#16a34a', '#3a73c1', '#c026d3'];
-  const pieces = Array.from({ length: 60 }, (_, i) => ({
-    i,
-    left: Math.random() * 100,
-    dx: (Math.random() - 0.5) * 320,
-    delay: Math.random() * 600,
-    color: colors[i % colors.length],
-    rot: Math.random() * 360
-  }));
-  return (
-    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      {pieces.map((p) => (
-        <span
-          key={p.i}
-          className="confetti-piece"
-          style={{
-            left: `${p.left}%`, top: '-10vh', background: p.color,
-            transform: `rotate(${p.rot}deg)`, animationDelay: `${p.delay}ms`,
-            // @ts-expect-error CSS custom property
-            '--dx': `${p.dx}px`
-          }}
-        />
-      ))}
-    </div>
   );
 }

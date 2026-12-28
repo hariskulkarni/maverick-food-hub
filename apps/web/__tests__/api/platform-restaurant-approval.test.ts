@@ -1,0 +1,87 @@
+/** D1: no approval without a valid FSSAI licence; the owner is told and the real outcome is returned. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({ row: null as any, updates: [] as any[], audits: [] as any[], email: vi.fn(), sms: vi.fn() }));
+vi.mock('@/server/api-auth', () => ({ requireSuperAdminApi: async () => ({}) }));
+vi.mock('@/server/auth', () => ({ auth: async () => ({ user: { id: 's', role: 'SUPER_ADMIN' } }) }));
+vi.mock('@/server/audit', () => ({ audit: async (action: string, o: any) => { h.audits.push({ action, ...o }); } }));
+vi.mock('@/server/revalidate', () => ({ revalidateRestaurantSurfaces: () => {} }));
+vi.mock('@/server/notifications', () => ({ notify: { email: h.email, sms: h.sms } }));
+vi.mock('@/server/db', () => ({
+  prisma: {
+    restaurant: {
+      findUnique: async () => h.row,
+      update: async ({ data }: any) => { h.updates.push(data); return { ...h.row, ...data }; },
+    },
+  },
+}));
+
+import { POST as approve } from '@/app/api/platform/restaurants/[id]/approve/route';
+import { POST as reject } from '@/app/api/platform/restaurants/[id]/reject/route';
+
+const call = (fn: any, body?: unknown) => fn(new Request('http://x/', { method: 'POST', body: body ? JSON.stringify(body) : undefined }), { params: Promise.resolve({ id: 'r1' }) }) as Promise<Response>;
+const branch = (over = {}) => ({ name: 'Main', isActive: true, fssaiLicenseNumber: '10020042007183', fssaiExpiresOn: new Date('2099-01-31'), ...over });
+
+beforeEach(() => {
+  h.updates.length = 0;
+  h.audits.length = 0;
+  h.email.mockReset().mockResolvedValue({ ok: false, error: 'No EMAIL provider configured (mock notifier)' });
+  h.sms.mockReset().mockResolvedValue({ ok: true });
+  h.row = { status: 'PENDING', slug: 'test', name: 'Test Kitchen', branches: [branch()], _count: { children: 0 }, contactEmail: null, contactPhone: '+910000000000', rejectedReason: null, owner: { id: 'o', email: 'owner@example.test', phone: null } };
+});
+
+describe('approve', () => {
+  it.each([
+    [{ fssaiLicenseNumber: null }, /missing/],
+    [{ fssaiLicenseNumber: '123' }, /14 digits/],
+    [{ fssaiExpiresOn: null }, /expiry date missing/],
+    [{ fssaiExpiresOn: new Date('2020-01-31') }, /expired/],
+  ])('refuses %o', async (over, message) => {
+    h.row.branches = [branch(over)];
+    const r = await call(approve);
+    expect(r.status).toBe(422);
+    expect((await r.json()).error).toMatch(message);
+    expect(h.updates).toHaveLength(0);
+    expect(h.email).not.toHaveBeenCalled();
+  });
+
+  it('ignores closed branches, and needs an active one unless the restaurant has outlets', async () => {
+    const closed = branch({ isActive: false, fssaiLicenseNumber: null });
+    h.row.branches = [branch(), closed];
+    expect((await call(approve)).status).toBe(200);
+    h.row.branches = [closed];
+    expect((await call(approve)).status).toBe(422);
+    h.row._count.children = 2;
+    expect((await call(approve)).status).toBe(200);
+    h.row.branches = [branch({ fssaiLicenseNumber: null })];
+    expect((await call(approve)).status).toBe(422);
+  });
+
+  it('approves and reports what each channel really did', async () => {
+    const r = await call(approve);
+    expect(r.status).toBe(200);
+    expect(h.updates[0].status).toBe('ACTIVE');
+    expect((await r.json()).ownerNotice).toEqual({
+      email: { to: 'owner@example.test', sent: false, error: 'No EMAIL provider configured (mock notifier)' },
+      sms: { to: '+910000000000', sent: true },
+    });
+  });
+
+  it('reactivating a suspended restaurant sends no application message', async () => {
+    h.row.status = 'SUSPENDED';
+    expect((await (await call(approve)).json()).ownerNotice).toBeNull();
+    expect(h.sms).not.toHaveBeenCalled();
+  });
+});
+
+describe('reject', () => {
+  it('needs a reason, then records, audits and tells the owner', async () => {
+    expect((await call(reject, {})).status).toBe(400);
+    expect(h.updates).toHaveLength(0);
+    const r = await call(reject, { reason: 'Licence photo unreadable' });
+    expect(r.status).toBe(200);
+    expect(h.updates[0]).toEqual({ status: 'REJECTED', rejectedReason: 'Licence photo unreadable' });
+    expect(h.audits[0].action).toBe('restaurant.reject');
+    expect(h.email).toHaveBeenCalledTimes(1);
+  });
+});

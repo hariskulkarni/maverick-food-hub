@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { toast } from 'sonner';
 import { money } from '@/lib/utils';
+import { formatIst, istDayKey } from '@/lib/ist';
 import { Download, ArrowUpDown, Phone, Bike, CheckCircle2, AlertTriangle, PiggyBank, Ban, Loader2 } from 'lucide-react';
 
 type CodStatus = 'PENDING_COLLECTION' | 'COLLECTED' | 'PARTIAL_COLLECTED' | 'MISMATCH' | 'DEPOSIT_PENDING' | 'RECONCILED' | 'WAIVED';
@@ -107,7 +108,7 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `cod-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `cod-${istDayKey()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -178,7 +179,7 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(r.amountToCollect)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{r.amountCollected == null ? '—' : money(r.amountCollected)}</td>
                     <td className="px-4 py-3"><StatusPill status={r.status} /></td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{formatIst(new Date(r.createdAt), { dateStyle: 'short', timeStyle: 'short' })}</td>
                     <td className="px-4 py-3 text-right">
                       <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setActiveId(r.id); }}>Open</Button>
                     </td>
@@ -228,7 +229,7 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
       open
       onOpenChange={(v) => !v && onClose()}
       title={<span className="font-mono">{row.order.code}</span>}
-      subtitle={`Created ${new Date(row.createdAt).toLocaleString('en-IN')}`}
+      subtitle={`Created ${formatIst(new Date(row.createdAt))}`}
       badge={<StatusPill status={row.status} />}
       width="620px"
       footer={
@@ -258,11 +259,11 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
           <span className="text-right tabular-nums">{row.amountCollected == null ? '—' : money(row.amountCollected)}</span>
           {row.collectedAt && (<>
             <span className="text-muted-foreground">Collected at</span>
-            <span className="text-right text-xs text-muted-foreground">{new Date(row.collectedAt).toLocaleString('en-IN')}</span>
+            <span className="text-right text-xs text-muted-foreground">{formatIst(new Date(row.collectedAt))}</span>
           </>)}
           {row.reconciledAt && (<>
             <span className="text-muted-foreground">Reconciled at</span>
-            <span className="text-right text-xs text-muted-foreground">{new Date(row.reconciledAt).toLocaleString('en-IN')}</span>
+            <span className="text-right text-xs text-muted-foreground">{formatIst(new Date(row.reconciledAt))}</span>
           </>)}
         </div>
       </DrawerSection>

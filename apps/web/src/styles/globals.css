@@ -15,7 +15,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 318 30% 13%;
 
-    --primary: 349 84% 58%;          /* coral-raspberry */
+    --primary: 349 78% 46%;          /* coral-raspberry, 5.4:1 with white text */
     --primary-foreground: 0 0% 100%;
 
     --secondary: 350 90% 96%;
@@ -42,7 +42,7 @@
 
     --border: 340 22% 91%;
     --input: 340 22% 91%;
-    --ring: 349 84% 58%;
+    --ring: 349 78% 46%;
 
     --radius: 1rem;
 

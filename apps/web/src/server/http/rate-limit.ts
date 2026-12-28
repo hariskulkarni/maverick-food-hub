@@ -19,7 +19,7 @@
  *   if (!rl.ok) return rl.response;   // 429 with Retry-After
  */
 
-import { clientIp as resolveClientIp } from './client-ip';
+import { clientIp as resolveClientIp, ipLimitKey } from './client-ip';
 
 export interface RateLimitStore {
   /**
@@ -51,11 +51,13 @@ class MemoryRateLimitStore implements RateLimitStore {
   }
 }
 
-let store: RateLimitStore = new MemoryRateLimitStore();
+// On globalThis: Next gives instrumentation (which installs the Redis store) and the routes separate copies of this module.
+const shared = globalThis as { __rateLimitStore?: RateLimitStore };
+shared.__rateLimitStore ??= new MemoryRateLimitStore();
 
 /** Swap the backing store (e.g. a Redis implementation) at boot. */
 export function setRateLimitStore(s: RateLimitStore): void {
-  store = s;
+  shared.__rateLimitStore = s;
 }
 
 /**
@@ -91,9 +93,9 @@ export type RateLimitResult =
  * with a `Retry-After` header — when the limit is exceeded.
  */
 export async function rateLimit(req: Request, opts: RateLimitOptions): Promise<RateLimitResult> {
-  const ip = opts.ignoreIp ? '' : clientIp(req);
+  const ip = opts.ignoreIp ? '' : ipLimitKey(clientIp(req));
   const bucketKey = `${opts.name}:${ip}${opts.key ? ':' + opts.key : ''}`;
-  const count = await store.hit(bucketKey, opts.windowMs);
+  const count = await shared.__rateLimitStore!.hit(bucketKey, opts.windowMs);
   if (count > opts.limit) {
     const retryAfterSec = Math.ceil(opts.windowMs / 1000);
     return {

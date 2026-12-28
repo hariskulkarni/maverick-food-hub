@@ -25,13 +25,16 @@ Rollback (code): `bash scripts/go-live.sh rollback <sha>` (the pre-deploy sha is
 Migrations are additive, so the old code runs on the new schema; restore the dump only if data must be reverted.
 
 ## Decisions at launch
+- **Platform-wide Razorpay or PhonePe keys** in `.env` serve one restaurant group only. Set `PLATFORM_GATEWAY_GROUP_ID` to
+  the id of that group's top restaurant **before** the deploy. Without it, online payment stops for every restaurant that
+  has no keys of its own. The deploy prints a warning when it is missing.
 - **Rider KYC gate** (default ON): riders without approved, in-date documents stop receiving new orders (3-day grace).
   Toggle in `/platform/rider-settings` — it shows how many riders it blocks before you confirm.
 - **Flavrly PG direct UPI** stays OFF (`FLAVRLY_PG_NEW_PAYMENTS_ENABLED` unset/false) until bank/legal/licence gates
   in `docs/flavrly-pg/FINAL_GO_NO_GO.md` are met.
 - **JIT rider invites** stay OFF until ~1 week of kitchen "Food ready" taps (`/platform/dispatch-insights`).
-- Root `apps/web/instrumentation.ts` (Redis boot) is dormant because Next loads `src/instrumentation.ts`; enabling Redis
-  is a separate decision.
+- Redis stays off until `REDIS_URL` is set. `src/instrumentation.ts` then connects the rate limits and the live-event
+  bridge at start; one pm2 process does not need it.
 
 ## Owner follow-ups
 - Super admins: sign in with TOTP (observability needs a 2FA session). Platform-team users enrol TOTP at next login.

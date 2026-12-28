@@ -5,21 +5,36 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { getExistingSubscription, pushSupported, subscribeToPush, unsubscribeFromPush } from '@/lib/push-client';
 
-/** Opt-in toggle for order-status web push. Opt-in is persisted as a server-side subscription row. */
-export function PushToggle() {
-  const [supported, setSupported] = useState(false);
+interface Props {
+  title?: string;
+  description?: string;
+  /** Shown instead of hiding the switch when the browser has no web push. */
+  unsupportedNote?: string;
+}
+
+/** Opt-in toggle for web push. Opt-in is persisted as a server-side subscription row. */
+export function PushToggle({
+  title = 'Order notifications',
+  description = 'Get push alerts when your order is confirmed, prepared, out for delivery, arrived and delivered.',
+  unsupportedNote
+}: Props = {}) {
+  const [supported, setSupported] = useState<boolean | null>(null);
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!pushSupported()) return;
+    if (!pushSupported()) { setSupported(false); return; }
     setSupported(true);
     getExistingSubscription()
-      .then((s) => setOn(!!s && Notification.permission === 'granted'))
+      .then(async (s) => {
+        // Saved again for whoever is signed in now: on a shared device the row may belong to the last person.
+        if (s && Notification.permission === 'granted') setOn((await subscribeToPush()) === 'subscribed');
+      })
       .catch(() => undefined);
   }, []);
 
+  if (supported === false && unsupportedNote) return <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{unsupportedNote}</p>;
   if (!supported) return null;
 
   async function toggle() {
@@ -52,9 +67,9 @@ export function PushToggle() {
             <Bell className="size-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-semibold">Order notifications</h3>
+            <h3 className="font-semibold">{title}</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Get push alerts when your order is confirmed, prepared, out for delivery, arrived and delivered.
+              {description}
             </p>
             {msg && <p role="status" className="text-xs text-destructive mt-1">{msg}</p>}
           </div>

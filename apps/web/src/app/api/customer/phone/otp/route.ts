@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic';
 const Body = z.object({ phone: z.string().trim().max(20) });
 
 export async function POST(req: NextRequest) {
-  const rl = await rateLimit(req, { name: 'customer-phone-otp', limit: 10, windowMs: 60_000 });
+  const rl = await rateLimit(req, { name: 'customer-phone-otp', limit: 30, windowMs: 60_000 });
   if (!rl.ok) return rl.response;
 
   const session = await auth();

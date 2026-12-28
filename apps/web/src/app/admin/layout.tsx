@@ -6,12 +6,13 @@ import {
   LayoutDashboard, ScrollText, CalendarClock, Armchair, Radio, Building2,
   Bike, ShieldAlert, MessagesSquare, BarChart3, History, MessageSquare,
   Settings, Paintbrush, Star, MapPinned, LifeBuoy, Rocket, GraduationCap,
-  Landmark, Plug, CreditCard,
+  Landmark, Plug, CreditCard, Users,
 } from 'lucide-react';
 import { LogoutButton } from '../(customer)/profile/logout-button';
 import { RestaurantSwitcher } from './restaurant-switcher';
 import { DemoBanner } from '@/components/demo-banner';
 import { AdminShell, type NavGroup } from '@/components/shell/admin-shell';
+import { brand } from '@/lib/brand';
 import { novaryqFlagOn } from '@/server/novaryq/config';
 
 // CRITICAL: icons are pre-rendered as JSX elements (not component
@@ -32,6 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/admin/tables',         icon: <Armchair className={ICON} />,        label: 'Tables' },
       { href: '/admin/live',           icon: <Radio className={ICON} />,           label: 'Live tracking' },
       { href: '/admin/branches',       icon: <Building2 className={ICON} />,       label: 'Branches' },
+      { href: '/admin/team',           icon: <Users className={ICON} />,           label: 'Team' },
       { href: '/admin/delivery-zones', icon: <MapPinned className={ICON} />,    label: 'Delivery Zones' },
       { href: '/admin/riders',         icon: <Bike className={ICON} />,            label: 'Dedicated Riders' },
       { href: '/admin/safety',         icon: <ShieldAlert className={ICON} />,     label: 'Rider Safety' },
@@ -81,23 +83,27 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     return (
       <div className="grid min-h-dvh place-items-center p-8 text-center">
         <div className="max-w-md space-y-3">
-          <h1 className="display text-2xl font-semibold">Restaurant {restaurant.status.toLowerCase()}</h1>
+          <h1 className="display text-2xl font-semibold">
+            {restaurant.status === 'PENDING' ? 'Application under review'
+              : restaurant.status === 'REJECTED' ? 'Application not approved' : 'Restaurant suspended'}
+          </h1>
           <p className="text-muted-foreground">
-            {restaurant.name} is {restaurant.status === 'PENDING' ? 'awaiting platform approval'
-              : restaurant.status === 'SUSPENDED' ? 'temporarily suspended' : 'not active'}.
-            {restaurant.rejectedReason ? ` Reason: ${restaurant.rejectedReason}` : ''}
+            {restaurant.name} {restaurant.status === 'PENDING' ? 'is waiting for approval. Customers cannot see it yet.'
+              : restaurant.status === 'REJECTED' ? 'was not approved.' : 'is suspended and cannot take orders.'}
           </p>
+          {restaurant.rejectedReason && <p className="rounded-lg border bg-muted/30 p-3 text-sm"><b>Reason:</b> {restaurant.rejectedReason}</p>}
           {restaurant.status === 'PENDING' && (
             <div className="rounded-lg border bg-muted/30 p-4 text-left text-sm">
               <div className="font-medium">What happens next</div>
               <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
-                <li>The Flavrly team reviews your application — usually within 1 business day.</li>
-                <li>Once approved, sign in again and the setup guide opens automatically: FSSAI licence, full menu, delivery zones, staff and QR code.</li>
+                <li>The Flavrly team reviews your application, including your FSSAI licence. This page shows the decision.</li>
+                <li>Once approved, this page opens the setup guide: full menu, delivery zones, staff and QR code.</li>
                 <li>Pass the readiness check and press <b>Go live</b>.</li>
               </ol>
             </div>
           )}
-          <p className="text-sm">If this is unexpected, contact platform support.</p>
+          <p className="text-sm">Questions? Write to <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">{brand.supportEmail}</a>.</p>
+          <LogoutButton />
         </div>
       </div>
     );

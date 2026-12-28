@@ -1,5 +1,6 @@
 /**
- * Masked rider → customer calling.
+ * Masked calling between rider and customer (`requestRiderCall` is the
+ * customer → rider direction; the text below describes rider → customer).
  *
  * The rider taps "Call customer"; we ask the telephony provider to ring the
  * rider's phone first and, once answered, bridge it to the customer — both
@@ -99,7 +100,7 @@ export async function requestCustomerCall(input: {
 
   const since = new Date(now.getTime() - CALL_LIMIT_WINDOW_MS);
   const recent = await prisma.callLog.findMany({
-    where: { assignmentId: a.id, createdAt: { gte: since } },
+    where: { assignmentId: a.id, direction: 'RIDER_TO_CUSTOMER', createdAt: { gte: since } },
     select: { createdAt: true },
     orderBy: { createdAt: 'asc' },
   });
@@ -124,57 +125,132 @@ export async function requestCustomerCall(input: {
     return fail(422, 'customer_phone_missing', 'We don’t have a reachable number for this customer. Use “Customer unreachable” to alert Flavrly support.');
   }
 
+  return placeCall({
+    provider, now, assignmentId: a.id, orderId: a.orderId, riderId: profile.id,
+    actorId: input.userId, actorRole: 'RIDER', direction: 'RIDER_TO_CUSTOMER',
+    from: riderPhone, to: customerPhone, ipAddress: input.ipAddress ?? null,
+    failedMessage: `We couldn’t connect the call. Try again in a moment, or ${FALLBACK}.`,
+  });
+}
+
+/** Journal the call, ask the provider to bridge it, record the outcome. */
+async function placeCall(c: {
+  provider: TelephonyProvider;
+  now: Date;
+  assignmentId: string;
+  orderId: string;
+  riderId: string;
+  actorId: string;
+  actorRole: 'RIDER' | 'CUSTOMER';
+  direction: 'RIDER_TO_CUSTOMER' | 'CUSTOMER_TO_RIDER';
+  from: string;
+  to: string;
+  ipAddress: string | null;
+  failedMessage: string;
+}): Promise<CallCustomerResult> {
   const row = await prisma.callLog.create({
     data: {
-      provider: provider.name,
-      assignmentId: a.id,
-      orderId: a.orderId,
-      riderId: profile.id,
-      initiatedById: input.userId,
+      provider: c.provider.name,
+      direction: c.direction,
+      assignmentId: c.assignmentId,
+      orderId: c.orderId,
+      riderId: c.riderId,
+      initiatedById: c.actorId,
     },
     select: { id: true },
   });
 
-  const result = await provider.connectCall({
-    from: riderPhone,
-    to: customerPhone,
+  const result = await c.provider.connectCall({
+    from: c.from,
+    to: c.to,
     statusCallbackUrl: statusCallbackUrl(row.id),
     correlationId: row.id,
   });
+  const auditCall = (outcome: string) =>
+    audit('telephony.call.request', {
+      actorId: c.actorId,
+      actorRole: c.actorRole,
+      entityType: 'Order',
+      entityId: c.orderId,
+      after: { callLogId: row.id, assignmentId: c.assignmentId, provider: c.provider.name, outcome },
+      ipAddress: c.ipAddress,
+    });
 
   if (!result.ok) {
     await prisma.callLog.update({
       where: { id: row.id },
-      data: { status: 'FAILED', failureReason: result.reason, endedAt: now, lastEventAt: now },
+      data: { status: 'FAILED', failureReason: result.reason, endedAt: c.now, lastEventAt: c.now },
     });
     // Reason is already number-free (redactPhones in the adapter).
-    log.warn({ callLogId: row.id, provider: provider.name, httpStatus: result.httpStatus, reason: result.reason }, 'masked call request failed');
-    recordMaskedCall(provider.name, 'FAILED');
-    await audit('telephony.call.request', {
-      actorId: input.userId,
-      actorRole: 'RIDER',
-      entityType: 'Order',
-      entityId: a.orderId,
-      after: { callLogId: row.id, assignmentId: a.id, provider: provider.name, outcome: 'FAILED' },
-      ipAddress: input.ipAddress ?? null,
-    });
-    return fail(502, 'call_failed', `We couldn’t connect the call. Try again in a moment, or ${FALLBACK}.`);
+    log.warn({ callLogId: row.id, provider: c.provider.name, httpStatus: result.httpStatus, reason: result.reason }, 'masked call request failed');
+    recordMaskedCall(c.provider.name, 'FAILED');
+    await auditCall('FAILED');
+    return fail(502, 'call_failed', c.failedMessage);
   }
 
   await prisma.callLog.update({
     where: { id: row.id },
-    data: { providerCallSid: result.providerCallSid, status: result.status, lastEventAt: now },
+    data: { providerCallSid: result.providerCallSid, status: result.status, lastEventAt: c.now },
   });
-  recordMaskedCall(provider.name, 'REQUESTED');
-  await audit('telephony.call.request', {
-    actorId: input.userId,
-    actorRole: 'RIDER',
-    entityType: 'Order',
-    entityId: a.orderId,
-    after: { callLogId: row.id, assignmentId: a.id, provider: provider.name, outcome: result.status },
-    ipAddress: input.ipAddress ?? null,
-  });
+  recordMaskedCall(c.provider.name, 'REQUESTED');
+  await auditCall(result.status);
   return { status: 200, body: { ok: true, callId: row.id, message: CALL_STARTED_MESSAGE } };
+}
+
+/**
+ * Customer → rider, same bridge the other way round. Only the customer who
+ * placed the order, only while the rider has accepted it.
+ */
+export async function requestRiderCall(input: {
+  userId: string;
+  orderId: string;
+  provider?: TelephonyProvider | null;
+  ipAddress?: string | null;
+  now?: Date;
+}): Promise<CallCustomerResult> {
+  const now = input.now ?? new Date();
+  const order = await prisma.order.findUnique({
+    where: { id: input.orderId },
+    select: {
+      id: true,
+      status: true,
+      customerId: true,
+      customer: { select: { phone: true, isTestAccount: true } },
+      assignment: { select: { id: true, status: true, riderId: true, rider: { select: { user: { select: { phone: true, isTestAccount: true } } } } } },
+    },
+  });
+  if (!order || order.customerId !== input.userId) return fail(404, 'not_found', 'This order was not found.');
+  const a = order.assignment;
+  if (!a || !CALLABLE_ASSIGNMENT_STATUSES.has(a.status) || CLOSED_ORDER_STATUSES.has(order.status)) {
+    return fail(409, 'not_active', 'You can call the rider only while they are delivering your order.');
+  }
+  if (order.customer?.isTestAccount || a.rider.user.isTestAccount) {
+    return fail(403, 'test_account', 'Test orders never place real phone calls.');
+  }
+  const provider = input.provider === undefined ? getTelephonyProvider() : input.provider;
+  if (!provider) return fail(503, 'telephony_unavailable', 'Calling through Flavrly is not set up yet.');
+
+  const recent = await prisma.callLog.findMany({
+    where: { assignmentId: a.id, direction: 'CUSTOMER_TO_RIDER', createdAt: { gte: new Date(now.getTime() - CALL_LIMIT_WINDOW_MS) } },
+    select: { createdAt: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (recent.length >= CALL_LIMIT_PER_ASSIGNMENT) {
+    const retryAfterSec = Math.max(1, Math.ceil((recent[0].createdAt.getTime() + CALL_LIMIT_WINDOW_MS - now.getTime()) / 1000));
+    recordMaskedCall(provider.name, 'RATE_LIMITED');
+    return fail(429, 'rate_limited', `You have called the rider ${CALL_LIMIT_PER_ASSIGNMENT} times. Try again in ${Math.ceil(retryAfterSec / 60)} min.`, retryAfterSec);
+  }
+
+  const customerPhone = normalizePhone(order.customer?.phone);
+  const riderPhone = normalizePhone(a.rider.user.phone);
+  if (!isE164(customerPhone)) return fail(422, 'customer_phone_missing', 'Add your phone number in your profile to call the rider.');
+  if (!isE164(riderPhone)) return fail(422, 'rider_phone_missing', 'We cannot reach this rider by phone.');
+  return placeCall({
+    provider, now, assignmentId: a.id, orderId: order.id, riderId: a.riderId,
+    actorId: input.userId, actorRole: 'CUSTOMER', direction: 'CUSTOMER_TO_RIDER',
+    from: customerPhone, to: riderPhone, ipAddress: input.ipAddress ?? null,
+    failedMessage: 'We could not connect the call. Try again in a moment.',
+  });
 }
 
 /**
@@ -189,7 +265,7 @@ export async function applyCallStatusEvent(
 ): Promise<{ applied: boolean; reason?: string; status?: CallLogStatus }> {
   const row = await prisma.callLog.findUnique({
     where: { id: callLogId },
-    select: { id: true, status: true, providerCallSid: true, provider: true, orderId: true, assignmentId: true },
+    select: { id: true, status: true, providerCallSid: true, provider: true, orderId: true, assignmentId: true, direction: true },
   });
   if (!row) return { applied: false, reason: 'unknown_call' };
   // The signed URL names the row; the payload's CallSid must agree with it.
@@ -209,8 +285,12 @@ export async function applyCallStatusEvent(
   if (ev.durationSec != null) data.durationSec = ev.durationSec;
   if (ev.startedAt) data.startedAt = ev.startedAt;
   if (isTerminal) data.endedAt = ev.endedAt ?? now;
-  if (ev.riderLegStatus) data.riderLegStatus = ev.riderLegStatus;
-  if (ev.customerLegStatus) data.customerLegStatus = ev.customerLegStatus;
+  // The provider reports leg 1 (who we rang first) and leg 2; the parser names
+  // them for rider → customer calls, so swap for the other direction.
+  const [riderLeg, customerLeg] =
+    row.direction === 'CUSTOMER_TO_RIDER' ? [ev.customerLegStatus, ev.riderLegStatus] : [ev.riderLegStatus, ev.customerLegStatus];
+  if (riderLeg) data.riderLegStatus = riderLeg;
+  if (customerLeg) data.customerLegStatus = customerLeg;
   await prisma.callLog.update({ where: { id: row.id }, data });
 
   if (isTerminal && !wasTerminal) {

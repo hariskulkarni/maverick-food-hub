@@ -68,7 +68,7 @@ function loadManifest(): void {
   const now = Date.now();
   if (matchers.length > 0 && now - loadedAt < RELOAD_MS) return;
   loadedAt = now;
-  const dir = path.join(process.cwd(), '.next');
+  const dir = path.join(process.cwd(), process.env.BUILD_DIST_DIR || '.next');
   const templates: string[] = [];
   try {
     const prod = JSON.parse(fs.readFileSync(path.join(dir, 'app-path-routes-manifest.json'), 'utf8')) as Record<string, string>;
@@ -133,8 +133,8 @@ export function classifyPath(pathname: string): RouteKind | null {
   return 'PAGE';
 }
 
-/** Job runner routes: /api/platform/jobs/<name>/run */
+/** Job runner routes: /api/platform/jobs/<name>/run, or without /run for the newer ones. */
 export function jobNameFromPath(pathname: string): string | null {
-  const m = /^\/api\/platform\/jobs\/([a-z0-9-]+)\/run\/?$/.exec(pathname);
+  const m = /^\/api\/platform\/jobs\/([a-z0-9-]+)(?:\/run)?\/?$/.exec(pathname);
   return m ? m[1] : null;
 }

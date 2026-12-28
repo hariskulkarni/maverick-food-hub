@@ -17,13 +17,15 @@ The form has five steps:
 
 1. **Account** – your name, email and a password of at least 8 characters. You will sign in with this email after approval.
 2. **Identity** – restaurant name, cuisine, tagline, description, contact email and phone, plus a logo and cover image.
-3. **Location** – branch name, address, city, PIN code, optional latitude and longitude, and your operating hours for each day.
+3. **Location** – branch name, address, city, PIN code, optional latitude and longitude, your 14-digit FSSAI number with its expiry date, and your operating hours for each day.
 4. **First menu** – add at least one signature dish (name, price, veg or non-veg, photo). You can add the full menu after approval.
-5. **Submit** – review everything and tap **Submit for approval**.
+5. **Submit** – review everything, check the commission, accept the partner terms and tap **Submit for approval**.
 
 If the email is already used by another account, the form is rejected and you need a different email.
 
 ## After you submit
+
+A restaurant can only be approved with a valid, unexpired FSSAI number.
 
 Sign in at [/login?mode=admin](/login?mode=admin&next=/admin). Until your restaurant is approved, the admin area shows a status screen instead of the dashboard:
 

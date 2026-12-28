@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const findUnique = vi.fn();
 vi.mock('@/server/db', () => ({ prisma: { branch: { findUnique: (a: unknown) => findUnique(a) } } }));
-vi.mock('@/server/branch-pause', () => ({ isPaused: vi.fn(async () => ({ paused: false })) }));
+vi.mock('@/server/branch-pause', () => ({ branchOrdering: vi.fn(async () => ({ open: true })) }));
 const matchZone = vi.fn();
 const hasZones = vi.fn();
 vi.mock('@/server/delivery/zones', async () => {

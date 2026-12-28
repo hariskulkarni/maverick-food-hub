@@ -3,7 +3,7 @@ import { Wallet, Bike, BarChart3, ArrowRight, type LucideIcon } from 'lucide-rea
 import { Card, CardContent } from '@/components/ui/card';
 
 /**
- * "Why Reshee Tech" value-prop cards for restaurant owners.
+ * "Why Flavrly" value-prop cards for restaurant owners.
  *
  * Rendered as a three-up row on desktop, single column on mobile. Each card is
  * an icon tile + headline + body + a small inline "Learn more" anchor link to
@@ -56,19 +56,19 @@ export function RestaurantAcquisitionGrid() {
     {
       icon: Wallet,
       title: 'Zero setup cost',
-      body: 'Sign up free, no monthly fee, no hidden charges. You only pay a small commission when we bring you an order.',
-      learnMoreHref: '#how-it-works'
+      body: 'No setup cost and no monthly fee. You pay a commission on each order. The partner terms list every deduction.',
+      learnMoreHref: '/partner-terms'
     },
     {
       icon: Bike,
       title: 'Built-in rider network',
-      body: 'No need to hire delivery staff or run your own logistics. Our rider pool picks up from your kitchen the moment food is ready.',
+      body: 'Riders on our platform pick up from your kitchen and deliver to the customer.',
       learnMoreHref: '#how-it-works'
     },
     {
       icon: BarChart3,
       title: 'Real-time dashboard',
-      body: 'Track orders, kitchen status, payouts and customer feedback live. Pause orders, edit menus or run offers in seconds.',
+      body: 'See orders, kitchen status, payouts and customer feedback. Pause orders, edit menus or run offers yourself.',
       learnMoreHref: '#faq'
     }
   ];

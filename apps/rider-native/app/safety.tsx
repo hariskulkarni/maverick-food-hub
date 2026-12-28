@@ -109,7 +109,7 @@ export default function SafetyScreen() {
           <NavCard
             icon="people-outline"
             title="Emergency Contacts"
-            subtitle="Who we alert when you trigger SOS"
+            subtitle="Who we try to text when you trigger SOS"
             onPress={() => router.push('/emergency-contacts')}
           />
           <NavCard
@@ -147,7 +147,7 @@ export default function SafetyScreen() {
         </View>
 
         <Text style={styles.footer}>
-          In a life-threatening emergency, always call 112 first.
+          In danger, always call 112 first.
         </Text>
       </ScrollView>
     </SafeAreaView>

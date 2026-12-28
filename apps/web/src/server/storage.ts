@@ -65,13 +65,22 @@ export function buildKey(name: string, folder: string | undefined): string {
   return `uploads/${sub}/${Date.now()}-${nanoid(8)}${ext}`;
 }
 
+const MIN_FREE_BYTES = 1024 ** 3;
+
+/** Uploads share the disk with the database, so stop storing files before it is full. */
+async function assertDiskSpace(dir: string): Promise<void> {
+  const st = await fs.statfs(dir).catch(() => null);
+  if (st && st.bavail * st.bsize < MIN_FREE_BYTES) throw new Error('Upload refused: less than 1 GB of free disk space.');
+}
+
 class LocalStorage implements StorageDriver {
   async put(file: { name: string; type: string; data: Buffer }, opts: { folder?: string } = {}) {
     const key = buildKey(file.name, opts.folder);
     const root = path.join(process.cwd(), 'public');
     const full = path.join(root, key);
     await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, file.data);
+    await assertDiskSpace(path.dirname(full));
+    await fs.writeFile(full, file.data, { flag: 'wx' });
     return { url: `/${key}`, key };
   }
 
@@ -79,7 +88,8 @@ class LocalStorage implements StorageDriver {
     const key = buildKey(file.name, opts.folder).replace(/^uploads\//, '');
     const full = path.join(privateUploadsRoot(), key);
     await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, file.data, { mode: 0o600 });
+    await assertDiskSpace(path.dirname(full));
+    await fs.writeFile(full, file.data, { mode: 0o600, flag: 'wx' });
     return { ref: `${PRIVATE_PREFIX}${key}`, key };
   }
 

@@ -181,7 +181,7 @@ export default function ReportIncidentScreen() {
     }
     Alert.alert(
       'Submit this report?',
-      'Our safety team will review it and reach out if they need more information.',
+      'It is saved for the Flavrly team. This is not an emergency service: in danger, call 112.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Submit report', onPress: () => submit() },
@@ -211,7 +211,7 @@ export default function ReportIncidentScreen() {
         }
       }
       const fix = await getFix();
-      await safety.reportIncident({
+      const { staffAlerted } = await safety.reportIncident({
         type,
         description: description.trim(),
         lat: fix?.lat,
@@ -223,8 +223,10 @@ export default function ReportIncidentScreen() {
       setDescription('');
       setPhotoUri(null);
       Alert.alert(
-        'Report submitted',
-        'Thank you for flagging this. Our safety team has it and will follow up if needed.'
+        'Report saved',
+        staffAlerted
+          ? 'An alert was sent to the Flavrly team. You can follow the status on this screen.'
+          : 'Your report is saved, but we could not alert the team right now. If it is urgent, contact support. In danger, call 112.'
       );
     } catch (e) {
       Alert.alert(

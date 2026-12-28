@@ -19,6 +19,7 @@ import { RAZORPAY_PLATFORM_OWNER, resolveRazorpayForNew } from './razorpay-creds
 import { phonepeProvider, resolvePhonePeConfig, PHONEPE_PROVIDER_NAME } from './phonepe';
 import { youpiProvider, resolveYoupiConfig, YOUPI_PROVIDER_NAME } from './youpi';
 import { getConfigInherited } from '../integrations';
+import { mayUsePlatformGateway } from './platform-scope';
 
 /** Gateways that take money online (as opposed to COD/wallet settlement). */
 export type GatewayKey = 'RAZORPAY' | 'PHONEPE';
@@ -157,6 +158,7 @@ export async function resolveGatewayKey(restaurantId?: string | null): Promise<G
     }
   }
   const which = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
+  if (which && restaurantId && !(await mayUsePlatformGateway(restaurantId))) return null;
   if (which === 'phonepe' && process.env.PHONEPE_CLIENT_ID) return 'PHONEPE';
   if (which === 'razorpay' && process.env.RAZORPAY_KEY_ID) return 'RAZORPAY';
   return null;

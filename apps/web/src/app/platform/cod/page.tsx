@@ -1,6 +1,7 @@
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
+import { istStartOfDay } from '@/lib/ist';
 import { Coins, Wallet, AlertTriangle, PiggyBank } from 'lucide-react';
 import { CodClient } from './cod-client';
 
@@ -8,7 +9,7 @@ export const metadata = { title: 'Platform · COD' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformCodPage() {
-  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+  const startOfToday = istStartOfDay();
 
   const [collections, riders, pendingAgg, collectedTodayAgg, depositPendingAgg, mismatchCount] = await Promise.all([
     prisma.codCollection.findMany({

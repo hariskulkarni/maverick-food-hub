@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   gate: { ok: { userId: 'sa1', email: 'owner@flavrly.in', name: 'Owner' } } as any,
   audit: vi.fn(),
   prisma: {
-    user: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+    user: { findUnique: vi.fn(), findFirst: vi.fn(async () => null), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
     userSession: { updateMany: vi.fn(), create: vi.fn() },
     riderProfile: { updateMany: vi.fn() },
     $transaction: vi.fn(),

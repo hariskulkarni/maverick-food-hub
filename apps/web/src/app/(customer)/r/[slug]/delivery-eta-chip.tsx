@@ -2,7 +2,7 @@
 
 /**
  * Sticky-bar delivery ETA chip. CMS-controlled via the storefront Info bar:
- *   mode 'auto'  — sensible range by default, upgrades to an EXACT per-user
+ *   mode 'auto'  — invites the viewer to check, then shows an EXACT per-user
  *                  estimate (prep + distance + buffer) by calling
  *                  POST /api/customer/delivery-eta with the viewer's coords.
  *                  Non-intrusive: auto-locates only if geolocation already
@@ -29,7 +29,7 @@ export function DeliveryEtaChip({
   fixedLabel?: string;
 }) {
   const rangeText = `~${rangeMin}–${rangeMax} min delivery`;
-  const [label, setLabel] = useState(rangeText);
+  const [label, setLabel] = useState(mode === 'auto' ? 'Check delivery time' : rangeText);
   const [exact, setExact] = useState(false);
 
   const fetchEta = useCallback(

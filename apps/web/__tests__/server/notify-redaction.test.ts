@@ -22,6 +22,13 @@ describe('H6: OTP redaction in NotificationLog', () => {
     expect(logged.meta?.otpCode).toBeUndefined();
   });
 
+  it('records which restaurant a message was sent for, and null for platform messages', async () => {
+    await notify.sms({ to: '+9199', body: 'x', template: 'order.ofd', restaurantId: 'r1' });
+    expect(logged.restaurantId).toBe('r1');
+    await notify.sms({ to: '+9199', body: 'x', template: 'order.ofd' });
+    expect(logged.restaurantId).toBeNull();
+  });
+
   it('stores a non-OTP body verbatim', async () => {
     await notify.sms({ to: '+9199', body: 'Your order ORD-1 is out for delivery.', template: 'order.ofd' });
     expect(logged.body).toBe('Your order ORD-1 is out for delivery.');

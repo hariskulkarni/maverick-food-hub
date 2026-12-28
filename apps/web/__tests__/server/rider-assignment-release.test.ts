@@ -38,6 +38,7 @@ describe('releaseAssignmentOnOrderClose', () => {
     const tx = fakeTx(AssignmentStatus.PICKED_UP);
     await expect(releaseAssignmentOnOrderClose(tx, 'o1', OrderStatus.CUSTOMER_UNREACHABLE)).resolves.toBeNull();
     expect(tx.riderAssignment.findUnique).not.toHaveBeenCalled();
+    expect(tx.codCollection.updateMany).not.toHaveBeenCalled();
   });
 
   it('leaves delivered, rejected or missing assignments alone', async () => {
@@ -45,6 +46,8 @@ describe('releaseAssignmentOnOrderClose', () => {
       const tx = fakeTx(st);
       await expect(releaseAssignmentOnOrderClose(tx, 'o1', OrderStatus.DELIVERY_FAILED)).resolves.toBeNull();
       expect(tx.riderProfile.updateMany).not.toHaveBeenCalled();
+      // The cash record of a rider who gave the order up is closed all the same.
+      expect(tx.codCollection.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'WAIVED' }) }));
     }
   });
 

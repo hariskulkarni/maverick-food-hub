@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { rateLimit } from '@/server/http/rate-limit';
+import { legacyPhoneForms, toIndianMobileE164 } from '@/server/phone';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
@@ -20,8 +21,14 @@ export async function POST(req: NextRequest) {
 
   const parsed = parseOrJsonError(Body, await req.json());
   if (parsed instanceof Response) return parsed;
-  const data = parsed;
-  const existing = await prisma.riderApplication.findUnique({ where: { phone: data.phone } }).catch(() => null);
+  const phone = toIndianMobileE164(parsed.phone);
+  if (!phone) return new Response('Enter a valid 10-digit Indian mobile number.', { status: 400 });
+  const data = { ...parsed, phone };
+  // Older applications kept the number exactly as it was typed.
+  const existing = await prisma.riderApplication.findFirst({
+    where: { phone: { in: [phone, ...legacyPhoneForms(parsed.phone)] } },
+    orderBy: { createdAt: 'desc' },
+  });
   if (existing) {
     if (existing.status === 'PENDING') return new Response('You already applied — check back soon', { status: 409 });
     if (existing.status === 'APPROVED') return new Response('You are already approved — sign in at /login', { status: 409 });

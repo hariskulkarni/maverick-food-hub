@@ -7,6 +7,7 @@
  */
 import { requireSuperAdmin } from '@/server/tenancy';
 import { getRiderOpsSettings, getTrainingShiftGate } from '@/server/platform-settings';
+import { getRiderCodLimit } from '@/server/rider-cod';
 import { computeRiderGateImpact } from '@/server/rider-settings-impact';
 import { RiderSettingsClient } from './rider-settings-client';
 
@@ -15,14 +16,15 @@ export const dynamic = 'force-dynamic';
 
 export default async function RiderSettingsPage() {
   await requireSuperAdmin();
-  const [ops, trainingShiftGate, impact] = await Promise.all([
+  const [ops, trainingShiftGate, impact, codLimit] = await Promise.all([
     getRiderOpsSettings(),
     getTrainingShiftGate(),
     computeRiderGateImpact(),
+    getRiderCodLimit(),
   ]);
   return (
     <div className="p-4 sm:p-6">
-      <RiderSettingsClient initial={{ ...ops, trainingShiftGate }} initialImpact={impact} />
+      <RiderSettingsClient initial={{ ...ops, trainingShiftGate, codLimit }} initialImpact={impact} />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { getPlatformSecurity, setPlatformSecurity, verifyTotp } from '@/server/2fa';
 import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({ token: z.string().min(6).max(8) });
@@ -38,12 +39,13 @@ export async function POST(req: NextRequest) {
   await audit('platform.security.totp.activate', {
     actorId: session.user.id,
     actorRole: session.user.role,
-    entityType: 'PlatformSecurity'
+    entityType: 'PlatformSecurity',
+    ...requestMeta(req.headers)
   });
   return Response.json({ ok: true });
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
   const sec = await getPlatformSecurity();
@@ -51,7 +53,8 @@ export async function DELETE() {
   await audit('platform.security.totp.disable', {
     actorId: session.user.id,
     actorRole: session.user.role,
-    entityType: 'PlatformSecurity'
+    entityType: 'PlatformSecurity',
+    ...requestMeta(req.headers)
   });
   return Response.json({ ok: true });
 }

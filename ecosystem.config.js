@@ -16,7 +16,7 @@ module.exports = {
       script: 'node_modules/next/dist/bin/next',
       args: 'start -p 3000',
       env_file: '.env',
-      max_memory_restart: '1G',
+      max_memory_restart: '1500M',
       autorestart: true,
       // Stagger restart so the OS isn't slammed when both processes reload.
       restart_delay: 1000,

@@ -16,7 +16,7 @@ import { parseStorefrontConfig } from '@/server/storefront-cms';
 import { HeartButton } from '@/components/heart-button';
 import { money } from '@/lib/utils';
 import { COMBO_IMAGES, FOOD_FALLBACK } from '@/lib/food-images';
-import { Clock, MapPin, ShieldCheck, Star, Flame } from 'lucide-react';
+import { MapPin, ShieldCheck, Star, Flame } from 'lucide-react';
 import { isCategoryAvailableNow, formatNextOpenLabel } from '@/server/category-availability';
 import { OfferCards } from './offer-cards';
 import { priceForItem, priceForCombo } from '@/server/happy-hours';
@@ -29,6 +29,7 @@ import { ClosedBanner } from './closed-banner';
 import { FoodLicenseFooter } from './food-license-footer';
 import { JsonLd } from '@/components/seo/json-ld';
 import { brand } from '@/lib/brand';
+import { cleanText } from '@/lib/clean-text';
 import { loadRestaurantPageData } from './page-data';
 import { ReviewsSection } from './reviews-section';
 import { loadPublicReviews } from '@/server/reviews/public';
@@ -65,8 +66,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const r = await prisma.restaurant.findUnique({ where: { slug } });
   if (!r) return { title: 'Restaurant' };
   const cms = parseStorefrontConfig((r as { storefrontConfig?: unknown }).storefrontConfig);
-  const title = cms.seo.metaTitle || r.name;
-  const description = cms.seo.metaDescription || r.tagline || `Order from ${r.name} on ${brand.name}.`;
+  const name = cleanText(r.name) ?? r.name;
+  const title = cms.seo.metaTitle || name;
+  const description = cms.seo.metaDescription || cleanText(r.tagline) || `Order from ${name} on ${brand.name}.`;
   const ogImage = cms.seo.ogImage || r.coverImageUrl || r.logoUrl || undefined;
   return {
     title,
@@ -108,14 +110,17 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
     favRestaurant,
     favItemSet,
     isAuthed,
-    rating,
     ratingValue,
     ratingCount,
+    fssaiNumber,
     isVerified,
     dishCount,
     now,
     openStatus,
+    acceptingOrders,
+    canOrderForLater,
   } = await loadRestaurantPageData(slug);
+  const reviews = await loadPublicReviews(restaurant.id, { pageSize: 3 }).catch(() => null);
 
   // When the branch is closed we dim the menu surfaces (apply opacity-60 to
   // the wrapper that holds the cards), show a sticky amber banner at the top
@@ -124,12 +129,10 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
   // next open window. See server/operating-hours.ts for the resolver.
   const isClosed = !openStatus.isOpen;
 
-  // Info-bar CMS controls (visibility toggles + ETA mode + optional manual
-  // rating override). Defaults (all-on / auto) preserve historical behaviour.
+  // Info-bar CMS controls (visibility toggles + ETA mode). A rating typed in by the
+  // restaurant is never shown: only the average of real reviews is.
   const _ib = cms.infoBar;
-  const _useManualRating = _ib.ratingMode === 'manual' && _ib.ratingManualValue !== '';
-  const _ratingValue: string | null = _useManualRating ? _ib.ratingManualValue : ratingValue;
-  const _ratingCount: number = _useManualRating ? _ib.ratingManualCount : ratingCount;
+  const _rating = reviews?.aggregate;
   const closedMenuClass = isClosed ? 'opacity-60 [&_button[data-add-to-cart]]:opacity-100' : '';
 
   return (
@@ -141,7 +144,8 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
         <ClosedBanner
           label={openStatus.label}
           nextChangeAtIso={openStatus.nextChangeAt ? openStatus.nextChangeAt.toISOString() : null}
-          reason={openStatus.reason}
+          reason={acceptingOrders ? openStatus.reason : 'paused'}
+          canOrderForLater={canOrderForLater}
         />
       )}
 
@@ -165,17 +169,11 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
             url: `${SITE}/r/${slug}`,
             image: heroImage,
             ...(restaurant.cuisine ? { servesCuisine: restaurant.cuisine } : {}),
-            priceRange: '₹₹',
             address: {
               '@type': 'PostalAddress',
-              addressLocality: branch.city || 'Guntur',
-              addressRegion: 'Andhra Pradesh',
+              addressLocality: branch.city,
+              ...(branch.state ? { addressRegion: branch.state } : {}),
               addressCountry: 'IN',
-            },
-            areaServed: {
-              '@type': 'City',
-              name: 'Guntur',
-              containedInPlace: { '@type': 'AdministrativeArea', name: 'Andhra Pradesh' },
             },
             aggregateRating: ratingCount > 0 ? { '@type': 'AggregateRating', ratingValue, ratingCount } : undefined,
           },
@@ -287,24 +285,22 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
 
       {/* ───────── Sticky info bar ───────── */}
       <div className="sticky top-0 z-30 glass border-b">
-        <div className="container py-3 flex items-center gap-4 md:gap-6 text-xs md:text-sm overflow-x-auto no-scrollbar">
+        <div className="container py-3 flex items-center gap-4 md:gap-6 text-xs md:text-sm overflow-x-auto no-scrollbar whitespace-nowrap [&>*]:shrink-0">
           {_ib.showOpen && (
           <div className={`flex items-center gap-1.5 font-medium ${restaurant.logoUrl ? 'md:ml-32' : ''} ${openStatus.isOpen ? '' : 'text-muted-foreground'}`}>
             <span className="relative inline-flex">
               <span className={`size-2 rounded-full ${openStatus.isOpen ? 'bg-success' : 'bg-muted-foreground/60'}`} />
               {openStatus.isOpen && <span className="absolute inset-0 size-2 rounded-full bg-success pulse-soft" />}
             </span>
-            {openStatus.isOpen ? 'Open now' : (openStatus.label || 'Closed')}
+            {openStatus.isOpen ? 'Open now' : !acceptingOrders ? 'Not taking orders' : (openStatus.label || 'Closed')}
           </div>
           )}
           {_ib.showEta && (
           <DeliveryEtaChip branchId={branch.id} hasGeo={branch.latitude != null && branch.longitude != null} mode={_ib.etaMode} rangeMin={_ib.etaRangeMin} rangeMax={_ib.etaRangeMax} fixedLabel={_ib.etaFixedLabel} />
           )}
-          {_ib.showRating && (_ratingValue ? (
-            <div className="flex items-center gap-1.5 text-muted-foreground"><Star className="size-4 fill-warning text-warning" /> {_ratingValue} {_ratingCount > 0 && <span className="hidden md:inline">· {_ratingCount.toLocaleString('en-IN')} rating{_ratingCount === 1 ? '' : 's'}</span>}</div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-muted-foreground"><Star className="size-4" /> New</div>
-          ))}
+          {_ib.showRating && _rating?.average != null && (
+            <div className="flex items-center gap-1.5 text-muted-foreground"><Star className="size-4 fill-warning text-warning" /> {_rating.average.toFixed(1)} ({_rating.count.toLocaleString('en-IN')})<span className="sr-only"> average rating and number of reviews</span></div>
+          )}
           {_ib.showLocation && (
           <div className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="size-4" /> {branch.city}</div>
           )}
@@ -549,12 +545,12 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
       {/* ───────── CMS: bottom content blocks + footer ───────── */}
       <ContentBlocks blocks={cms.blocks} position="bottom" />
 
-      <ReviewsSection slug={slug} data={await loadPublicReviews(restaurant.id, { pageSize: 3 }).catch(() => null)} />
+      <ReviewsSection slug={slug} data={reviews} />
 
       <StorefrontFooter footerText={cms.footer.text} social={cms.social} />
 
       <FoodLicenseFooter
-        licenseNumber={(branch as any).fssaiLicenseNumber}
+        licenseNumber={fssaiNumber}
         licenseImageUrl={(branch as any).fssaiLicenseImageUrl}
         holder={(branch as any).fssaiLicenseHolder}
       />

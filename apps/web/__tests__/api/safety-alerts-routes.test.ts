@@ -32,6 +32,9 @@ vi.mock('@/server/safety/alerts', () => ({
   runSafetyAlertsSweep: async () => { const r = { checked: 1, alerted: 0, resolved: 0, debounced: 0, byType: {} }; sweepRuns.push(r); return r; },
 }));
 
+vi.mock('@/server/safety/sos', () => ({ runSosEscalation: async () => ({ open: 0, repeated: 0 }) }));
+vi.mock('@/server/dispatch/watchdog', () => ({ runAssignmentWatchdog: async () => ({ reassigned: 0, released: 0, alerted: 0 }) }));
+
 import { GET, PATCH } from '@/app/api/platform/safety-alerts/settings/route';
 import { POST as runJob } from '@/app/api/platform/jobs/safety-alerts/run/route';
 

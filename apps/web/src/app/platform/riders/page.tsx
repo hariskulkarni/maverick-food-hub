@@ -41,7 +41,6 @@ export default async function PlatformRidersPage() {
   const online = riders.filter((r) => r.isOnline).length;
   const offline = riders.length - online;
   const totalEarnings = riders.reduce((s, r) => s + Number(r.totalEarnings), 0);
-  const totalTips = riders.reduce((s, r) => s + Number(r.totalTips), 0);
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -50,12 +49,11 @@ export default async function PlatformRidersPage() {
         <p className="text-sm text-muted-foreground mt-1">Platform-wide pool. Any approved rider can claim any READY order.</p>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-4">
         <Stat icon={Bike}    label="Total riders"  value={String(riders.length)}  tone="primary" />
         <Stat icon={Wifi}    label="Online now"    value={String(online)}         tone="success" />
         <Stat icon={WifiOff} label="Offline"       value={String(offline)}         tone="warning" />
-        <Stat icon={Wallet}  label="Earnings paid" value={money(totalEarnings)}   tone="primary" />
-        <Stat icon={Trophy}  label="Tips paid"     value={money(totalTips)}       tone="success" />
+        <Stat icon={Wallet}  label="Lifetime earned" value={money(totalEarnings)}   tone="primary" />
       </div>
 
       <Tabs defaultValue="active">

@@ -4,16 +4,9 @@ import * as React from 'react';
 import { Counter } from '@/components/landing/counter';
 
 /**
- * HeroPulse — the dynamic, "alive" stats element that replaces the old static
- * "{N} restaurants live · {N} riders · ~35 min" strip.
- *
- * It does three things, all motion-aware (honours prefers-reduced-motion):
- *   1. Count-up numbers for live restaurants + riders (reuses <Counter/>).
- *   2. A word-cycler that flips through craveable dishes — "biryani… pizza…
- *      rolls… thali — delivered hot" — so the line never sits still.
- *   3. A soft glowing "live" dot to sell the real-time feel.
- *
- * Layout is fixed-height per row so cycling text causes NO layout shift.
+ * HeroPulse — the moving line under the hero: a word-cycler that flips through dishes, and a
+ * count-up of the restaurants that are listed. Honours prefers-reduced-motion, and the fixed
+ * row height means the cycling text causes no layout shift.
  */
 
 const DISHES = ['biryani', 'pizza', 'rolls', 'thali', 'dosa', 'momos', 'burgers'] as const;
@@ -58,14 +51,13 @@ function WordCycler() {
 }
 
 export function HeroPulse({
-  restaurants,
-  riders
+  restaurants
 }: {
   restaurants: number;
-  riders: number;
 }) {
+  if (restaurants === 0) return null;
   return (
-    <div className="mt-12 flex justify-center reveal" aria-label="Live on Flavrly right now">
+    <div className="mt-12 flex justify-center reveal" aria-label="Restaurants on Flavrly">
       <div className="hero-pulse-card group inline-flex max-w-full flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-full border bg-card/70 px-5 py-3 backdrop-blur-md sm:gap-x-7">
         {/* Live word-cycler */}
         <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
@@ -73,9 +65,9 @@ export function HeroPulse({
             <span className="absolute inset-0 rounded-full bg-success pulse-soft" />
             <span className="size-2.5 rounded-full bg-success" />
           </span>
-          <span className="hidden sm:inline">Right now:</span>
+          <span className="hidden sm:inline">Craving</span>
           <WordCycler />
-          <span className="text-foreground/80">delivered hot</span>
+          <span className="text-foreground/80">?</span>
         </span>
 
         <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
@@ -86,26 +78,7 @@ export function HeroPulse({
             target={restaurants}
             className="font-tabular-nums text-base font-semibold text-foreground"
           />
-          {restaurants === 1 ? 'kitchen live' : 'kitchens live'}
-        </span>
-
-        <span aria-hidden className="h-5 w-px bg-border" />
-
-        {/* Count-up: riders */}
-        <span className="inline-flex items-baseline gap-1.5 text-sm text-muted-foreground">
-          <Counter
-            target={riders}
-            className="font-tabular-nums text-base font-semibold text-foreground"
-          />
-          riders nearby
-        </span>
-
-        <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
-
-        {/* Static-but-shimmering ETA */}
-        <span className="hidden items-baseline gap-1.5 text-sm text-muted-foreground sm:inline-flex">
-          <span className="font-tabular-nums text-base font-semibold text-foreground">~35</span>
-          min avg
+          {restaurants === 1 ? 'kitchen listed' : 'kitchens listed'}
         </span>
       </div>
     </div>

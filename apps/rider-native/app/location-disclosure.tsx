@@ -14,8 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { ScreenHeader } from '../components/screen-header';
+import { api } from '../lib/api';
 import { startDeliveryTracking, startOnlineTracking } from '../lib/background-location';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+
+/** Must match RIDER_CONSENT.location.version on the server; change both when this text changes. */
+const NOTICE_VERSION = '2026-12-29';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -44,6 +48,8 @@ export default function LocationDisclosureScreen() {
     if (busy) return;
     setBusy(true);
     try {
+      // Stored with version and time. Tracking still works if this one call fails; it is asked again next time.
+      await api.recordConsent('location', NOTICE_VERSION).catch(() => {});
       const fg = await Location.requestForegroundPermissionsAsync();
       if (fg.status !== 'granted') {
         Alert.alert(

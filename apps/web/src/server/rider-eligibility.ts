@@ -4,11 +4,12 @@
  * P2-22). Keeps approval, account state, dispatch policy, KYC and the
  * concurrent-order cap in a single place.
  */
-import { AssignmentStatus, type RiderType } from '@prisma/client';
+import { AssignmentStatus, PaymentMethod, type Prisma, type RiderType } from '@prisma/client';
 import { prisma } from './db';
 import { riderCanClaimOrder, resolveDedicatedGroup, type OrderWithRestaurant } from './rider-sourcing';
 import { riderKycGate } from './rider-kyc-gate';
 import { getRiderMaxActiveOrders } from './platform-settings';
+import { codLimitAllows } from './rider-cod';
 
 export type IneligibleCode =
   | 'not_found'
@@ -18,7 +19,8 @@ export type IneligibleCode =
   | 'offers_paused'
   | 'policy'
   | 'kyc_incomplete'
-  | 'at_capacity';
+  | 'at_capacity'
+  | 'cod_limit';
 
 export type Eligibility = { ok: true } | { ok: false; code: IneligibleCode; message: string; status: number };
 
@@ -41,7 +43,7 @@ export async function activeAssignmentCount(riderId: string): Promise<number> {
 
 export async function checkRiderEligibility(
   riderId: string,
-  order: OrderWithRestaurant,
+  order: OrderWithRestaurant & { id?: string; paymentMethod?: PaymentMethod | null; total?: Prisma.Decimal | number },
   opts: EligibilityOpts = {},
 ): Promise<Eligibility> {
   const rider = await prisma.riderProfile.findUnique({
@@ -101,6 +103,20 @@ export async function checkRiderEligibility(
       status: 409,
       message: `You already have ${active} active ${active === 1 ? 'delivery' : 'deliveries'} (limit ${cap}). Finish one first.`,
     };
+  }
+
+  // A dedicated rider hands the cash to the restaurant, so Flavrly never
+  // reconciles it and a limit here would block them for good.
+  if (order.paymentMethod === PaymentMethod.COD && rider.riderType !== 'DEDICATED') {
+    const cod = await codLimitAllows(prisma, rider.id, Number(order.total ?? 0), order.id);
+    if (!cod.ok) {
+      return {
+        ok: false,
+        code: 'cod_limit',
+        status: 409,
+        message: `Cash limit reached: ₹${cod.outstanding} of cash orders already held (limit ₹${cod.limit}). Deposit the cash first, or take a prepaid order.`,
+      };
+    }
   }
   return { ok: true };
 }

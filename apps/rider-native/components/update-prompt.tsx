@@ -12,9 +12,11 @@ import { Ionicons } from '@expo/vector-icons';
 import type { LatestRelease } from '../lib/app-update';
 import { useAuth } from '../lib/auth';
 import { useSos } from '../lib/use-sos';
+import { call112, sosStatusText } from '../lib/sos-copy';
 import { colors, spacing, radius, font } from '../lib/theme';
 
-const SUPPORT_PHONE = '+919213995005';
+/** Set per build; without it the support button is not shown. */
+const SUPPORT_PHONE = process.env.EXPO_PUBLIC_SUPPORT_PHONE;
 
 function openDownload(latest: LatestRelease) {
   Linking.openURL(latest.storeUrl || latest.downloadUrl).catch(() =>
@@ -51,9 +53,12 @@ function SosButton() {
   const [busy, setBusy] = useState(false);
   if (activeAlert) {
     return (
-      <View style={[styles.secondaryBtn, { borderColor: colors.danger }]}>
-        <Ionicons name="alert-circle" size={18} color={colors.danger} />
-        <Text style={[styles.secondaryText, { color: colors.danger }]}>SOS sent — help is on the way</Text>
+      <View>
+        <Text style={{ color: colors.danger, marginBottom: 8 }}>{sosStatusText(activeAlert)}</Text>
+        <Pressable style={[styles.secondaryBtn, { borderColor: colors.danger }]} onPress={call112} accessibilityRole="button">
+          <Ionicons name="call" size={18} color={colors.danger} />
+          <Text style={[styles.secondaryText, { color: colors.danger }]}>Call 112</Text>
+        </Pressable>
       </View>
     );
   }
@@ -62,7 +67,8 @@ function SosButton() {
       style={({ pressed }) => [styles.sosBtn, pressed && { opacity: 0.85 }]}
       disabled={busy}
       onPress={() =>
-        Alert.alert('Send SOS?', 'Flavrly ops and your emergency contact will be alerted with your location.', [
+        Alert.alert('Send SOS?', 'In danger? Call 112 first. SOS tries to alert the Flavrly team and your emergency contacts, and shows who was reached.', [
+          { text: 'Call 112', onPress: call112 },
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Send SOS',
@@ -72,7 +78,7 @@ function SosButton() {
               try {
                 await trigger(undefined, 'Sent from the "Update required" screen');
               } catch {
-                Alert.alert('SOS not sent', 'Call 112 or Flavrly support directly.');
+                Alert.alert('SOS not sent', 'Nobody was alerted.', [{ text: 'Close', style: 'cancel' }, { text: 'Call 112', onPress: call112 }]);
               } finally {
                 setBusy(false);
               }
@@ -116,10 +122,12 @@ export function UpdateRequiredScreen({ latest, currentVersionName }: { latest: L
           <Ionicons name="call" size={18} color={colors.danger} />
           <Text style={[styles.secondaryText, { color: colors.danger }]}>Emergency · call 112</Text>
         </Pressable>
-        <Pressable style={styles.secondaryBtn} onPress={() => Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel="Call Flavrly rider support">
-          <Ionicons name="headset" size={18} color={colors.text} />
-          <Text style={styles.secondaryText}>Call Flavrly support</Text>
-        </Pressable>
+        {SUPPORT_PHONE ? (
+          <Pressable style={styles.secondaryBtn} onPress={() => Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel="Call Flavrly rider support">
+            <Ionicons name="headset" size={18} color={colors.text} />
+            <Text style={styles.secondaryText}>Call Flavrly support</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

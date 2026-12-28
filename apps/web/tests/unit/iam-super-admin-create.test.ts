@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('@/server/auth', () => ({ auth: async () => m.session }));
-vi.mock('@/server/db', () => ({ prisma: { user: { findUnique: m.findUnique, create: m.create } } }));
+vi.mock('@/server/db', () => ({ prisma: { $queryRaw: async () => [], user: { findUnique: m.findUnique, create: m.create } } }));
 vi.mock('@/server/audit', () => ({ audit: (...a: unknown[]) => m.audit(...a) }));
 
 import { POST } from '@/app/api/platform/iam/super-admins/route';

@@ -7,17 +7,17 @@ const REPORTS = [
   {
     slug: 'gmv-by-day',
     title: 'GMV by day',
-    description: 'Daily orders, GMV, commission, delivery fees and rider payouts across all restaurants.'
+    description: 'Daily orders, GMV, commission on delivered orders, delivery fees and rider payouts across all restaurants.'
   },
   {
     slug: 'restaurant-sales',
     title: 'Restaurant sales',
-    description: 'Per-restaurant orders, GMV, commission earned, and refund count.'
+    description: 'Per-restaurant orders, GMV, commission (same figure as Settlements for these dates), and refund count.'
   },
   {
     slug: 'rider-earnings',
     title: 'Rider earnings',
-    description: 'Per-rider trips and earnings split: base, bonus, tips, total.'
+    description: 'Per-rider trips and earnings split: base, bonus and total. Old tips are listed separately because they were never charged.'
   },
   {
     slug: 'cod-pending',

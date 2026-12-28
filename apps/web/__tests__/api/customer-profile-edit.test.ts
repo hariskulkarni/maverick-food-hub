@@ -1,6 +1,6 @@
 /**
- * Lead item 7: customers can edit their name / email (validated, email unique,
- * audited without contact details in clear beyond what changed).
+ * Lead item 7: customers can edit their name and clear their email, never set one
+ * (audited without contact details).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -32,17 +32,17 @@ describe('PATCH /api/customer/me', () => {
     session = { user: { id: 'k1', role: 'KITCHEN' } };
     expect((await patch({ name: 'A' })).status).toBe(403);
   });
-  it('updates name + lower-cased email, returns a DTO, audits', async () => {
-    const r = await patch({ name: '  Asha K ', email: 'Asha@Example.com' });
+  it('updates the name, returns a DTO, audits; an unchanged email is accepted but not recorded', async () => {
+    const r = await patch({ name: '  Asha K ', email: 'Old@X.com' });
     expect(r.status).toBe(200);
-    expect(db.user.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1' }, data: { name: 'Asha K', email: 'asha@example.com' } }));
-    expect(await r.json()).toEqual({ ok: true, user: { id: 'c1', name: 'Asha K', email: 'asha@example.com', phone: '+91' } });
-    expect(auditFn).toHaveBeenCalledWith('user.profile.update', expect.objectContaining({ entityId: 'c1', after: { fields: ['name', 'email'] } }));
+    expect(db.user.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1' }, data: { name: 'Asha K' } }));
+    expect(await r.json()).toEqual({ ok: true, user: { id: 'c1', name: 'Asha K', email: 'old@x.com', phone: '+91' } });
+    expect(auditFn).toHaveBeenCalledWith('user.profile.update', expect.objectContaining({ entityId: 'c1', after: { fields: ['name'] } }));
   });
-  it('409 when the email belongs to someone else', async () => {
-    db.user.findFirst.mockResolvedValue({ id: 'other' });
-    const r = await patch({ email: 'taken@x.com' });
-    expect(r.status).toBe(409);
+  it('refuses a new or changed email: nobody has proven it', async () => {
+    expect((await patch({ name: 'A', email: 'someone@else.com' })).status).toBe(400);
+    db.user.findUnique.mockResolvedValue({ id: 'c1', name: 'Old', email: null });
+    expect((await patch({ email: 'someone@else.com' })).status).toBe(400);
     expect(db.user.update).not.toHaveBeenCalled();
   });
   it('400 on invalid input; empty email clears it', async () => {

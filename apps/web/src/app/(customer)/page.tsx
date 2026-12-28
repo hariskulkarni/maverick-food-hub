@@ -25,6 +25,7 @@ import {
   Timer
 } from 'lucide-react';
 import { brand } from '@/lib/brand';
+import { cleanRow } from '@/lib/clean-text';
 import { FOOD_FALLBACK } from '@/lib/food-images';
 import { JsonLd } from '@/components/seo/json-ld';
 
@@ -38,12 +39,11 @@ const SITE = 'https://flavrly.in';
 export const dynamic = 'force-dynamic';
 
 /**
- * Reshee Tech — platform home (marketing surface).
+ * Flavrly — platform home (marketing surface).
  *
  * This page introduces the platform to all three sides of the marketplace:
  * customers who order, restaurants who cook, and riders who deliver. The hero
- * leads with the restaurant story (the side we're actively onboarding), but
- * every audience gets a clear path:
+ * leads with ordering food, and every audience gets a clear path:
  *   • customers  → "How ordering works" + browse restaurants
  *   • restaurants → "List your restaurant" CTA + How it works steps
  *   • riders     → the RiderAcquisition strip
@@ -53,7 +53,7 @@ export const dynamic = 'force-dynamic';
  * carries no cart of its own.
  */
 export default async function HomePage() {
-  const [restaurants, totalActive, ridersTotal, ridersOnline] = await Promise.all([
+  const [rows, totalActive] = await Promise.all([
     prisma.restaurant.findMany({
       where: { status: 'ACTIVE' },
       take: 8,
@@ -63,13 +63,9 @@ export default async function HomePage() {
         branches: { take: 1, orderBy: { createdAt: 'asc' }, select: { city: true } }
       }
     }),
-    prisma.restaurant.count({ where: { status: 'ACTIVE' } }),
-    prisma.riderProfile.count(),
-    prisma.riderProfile.count({ where: { isOnline: true } })
+    prisma.restaurant.count({ where: { status: 'ACTIVE' } })
   ]);
-
-  // Riders strip wants the more flattering number when online riders is sparse.
-  const ridersDisplay = ridersOnline > 0 ? ridersOnline : ridersTotal;
+  const restaurants = rows.map(cleanRow);
 
   return (
     <div>
@@ -130,56 +126,44 @@ export default async function HomePage() {
           style={{ animationDelay: '2.1s' }}
         />
 
-        <div className="container relative py-16 md:py-24 lg:py-28">
+        <div className="container relative py-10 md:py-24 lg:py-28">
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
             {/* Copy column — centered on mobile, left-aligned beside the
                 showpiece on desktop. */}
             <div className="reveal-stagger text-center lg:text-left">
-              <Badge variant="default" className="w-fit mx-auto lg:mx-0 float-soft">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="relative inline-flex">
-                    <span className="size-2 rounded-full bg-white" />
-                    <span className="absolute inset-0 size-2 rounded-full bg-white/80 pulse-soft" />
-                  </span>
-                  Now onboarding kitchens & riders
-                </span>
-              </Badge>
-
-              <h1 className="display mt-6 text-4xl font-bold tracking-tight md:text-6xl text-balance leading-[1.05]">
-                <span className="block text-foreground/90">Run your kitchen on</span>
+              <h1 className="display text-4xl font-bold tracking-tight md:text-6xl text-balance leading-[1.05]">
+                <span className="block text-foreground/90">Hungry? Order on</span>
                 <BrandMark
                   variant="hero"
                   className="text-5xl md:text-7xl mt-1 justify-center lg:justify-start"
                 />
               </h1>
 
-              {/* Body copy: 14px on mobile, 18px on tablet+. Tightens info
-                  density on a phone. */}
-              <p className="mt-6 text-sm md:text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0">
-                Get your kitchen online in 10 minutes. We bring you orders, our riders deliver,
-                you cook.
+              <p className="mt-4 text-sm md:text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0">
+                Pick a restaurant, choose your dishes and follow your order to your door.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+              <div className="mt-6 flex flex-wrap items-center justify-center lg:justify-start gap-3">
                 <Button size="lg" asChild className="group">
-                  <Link href="/signup/restaurant">
-                    List your restaurant
+                  <Link href="/restaurants">
+                    Order food
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 </Button>
-                {/* Secondary CTA hidden below the fold on mobile so the hero
-                    reads as a single decisive action — bottom nav + the rider
-                    card further down still pick this up. */}
-                <Button size="lg" variant="outline" asChild className="group hidden md:inline-flex">
-                  <Link href="/signup/rider">
-                    Become a rider
-                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
+                <Button size="lg" variant="outline" asChild>
+                  <Link href="/track">Track an order</Link>
                 </Button>
               </div>
 
               <p className="mt-4 text-sm text-muted-foreground">
-                Already a partner?{' '}
+                <Link href="/signup/restaurant" className="text-primary font-medium hover:underline">
+                  List your restaurant
+                </Link>{' '}
+                or{' '}
+                <Link href="/signup/rider" className="text-primary font-medium hover:underline">
+                  become a rider
+                </Link>
+                . Already a partner?{' '}
                 <Link href="/login?role=staff" className="text-primary font-medium hover:underline">
                   Sign in
                 </Link>
@@ -189,14 +173,14 @@ export default async function HomePage() {
 
             {/* Showpiece — order-flow device, floating dish chips, optional
                 /hero.mp4. Looks great with no video asset present. */}
-            <div className="reveal order-first lg:order-none">
+            <div className="reveal hidden sm:block">
               <HeroStage />
             </div>
           </div>
 
           {/* Dynamic, "alive" stats element — replaces the old static strip.
               Word-cycler + count-up numbers, all motion-aware. */}
-          <HeroPulse restaurants={totalActive} riders={ridersDisplay} />
+          <HeroPulse restaurants={totalActive} />
         </div>
       </section>
 
@@ -211,8 +195,7 @@ export default async function HomePage() {
               Hungry? Order in three taps.
             </h2>
             <p className="mt-3 text-sm md:text-base text-muted-foreground max-w-xl mx-auto">
-              Browse every kitchen near you, build your order, and track the rider to your
-              door — all in one place.
+              Browse kitchens near you, build your order, and track it to your door.
             </p>
           </div>
 
@@ -221,17 +204,17 @@ export default async function HomePage() {
               {
                 icon: Search,
                 title: 'Find a kitchen',
-                body: 'Browse restaurants near you by cuisine, rating or delivery time. Or open a kitchen straight from its QR code.'
+                body: 'Browse restaurants near you by cuisine or by dish. Or open a kitchen straight from its QR code.'
               },
               {
                 icon: ShoppingBag,
                 title: 'Build your order',
-                body: 'Add dishes to your cart, apply a coupon, pay securely online or with cash on delivery. No app download needed.'
+                body: 'Add dishes to your cart, apply a coupon, pay online or in cash where the restaurant offers it. No app download needed.'
               },
               {
                 icon: Navigation,
                 title: 'Track to your door',
-                body: 'Watch your order go from kitchen to rider to doorstep on a live map — with an honest ETA the whole way.'
+                body: 'Follow each step from the kitchen to your door, with the rider on a live map once they set off.'
               }
             ].map(({ icon: Icon, title, body }) => (
               <li key={title} className="rounded-2xl bg-card p-7 border card-lift list-none">
@@ -246,9 +229,9 @@ export default async function HomePage() {
 
           <div className="mt-10 grid gap-4 sm:grid-cols-3 reveal-stagger">
             {[
-              { icon: Timer, label: '~35 min average delivery, with a live ETA you can trust' },
-              { icon: Wallet, label: 'Pay online or cash on delivery — your call, every time' },
-              { icon: ShieldCheck, label: 'FSSAI-verified kitchens and contactless drop-off' }
+              { icon: Timer, label: 'An estimated delivery time for your address before you order' },
+              { icon: Wallet, label: 'Checkout shows every charge before you pay' },
+              { icon: ShieldCheck, label: 'The FSSAI licence number on the restaurant page, when the restaurant has given one' }
             ].map(({ icon: Icon, label }) => (
               <div
                 key={label}
@@ -276,7 +259,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ────────────────────────── Why Reshee Tech ────────────────────────── */}
+      {/* ────────────────────────── Why Flavrly ────────────────────────── */}
       <section className="container py-20">
         <div className="text-center mb-12 reveal">
           <div className="text-xs font-semibold uppercase tracking-wider text-primary">
@@ -304,7 +287,7 @@ export default async function HomePage() {
               Live in four steps.
             </h2>
             <p className="mt-3 text-sm md:text-base text-muted-foreground max-w-xl mx-auto">
-              From application to first order in roughly a day.
+              Apply, get approved, set your menu, then take orders.
             </p>
           </div>
 
@@ -320,7 +303,7 @@ export default async function HomePage() {
                 step: '02',
                 icon: CheckCircle2,
                 title: 'Get approved',
-                body: 'Our partner team reviews your application. Typical approval is around one day.'
+                body: 'Our team reviews your application and tells you the result.'
               },
               {
                 step: '03',
@@ -357,14 +340,13 @@ export default async function HomePage() {
       <section className="container py-20">
         <div className="text-center mb-10 reveal">
           <div className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Trusted partners
+            Restaurants
           </div>
           <h2 className="display mt-2 text-3xl md:text-5xl font-semibold tracking-tight">
             Now serving from these kitchens
           </h2>
           <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto">
-            Some of the restaurants already running on Reshee Tech. Tap a card to see their
-            storefront.
+            Tap a card to see the menu and order.
           </p>
         </div>
 
@@ -528,24 +510,24 @@ export default async function HomePage() {
           <div className="md:col-span-2 reveal-stagger">
             {[
               {
-                q: "What does Reshee Tech charge?",
-                a: 'Listing is free. There is no monthly fee and no setup cost. We charge a small commission only on orders we successfully deliver to your customers — so we win when you win.'
+                q: `What does ${brand.name} charge?`,
+                a: 'There is no monthly fee and no setup cost. We charge a commission on each order. The partner terms list the commission and every other deduction, with an example.'
               },
               {
                 q: 'Who delivers my orders?',
-                a: 'Our platform rider pool handles every delivery. You never need to hire delivery staff, manage shifts or run your own logistics. The moment you mark an order ready, the nearest rider is dispatched automatically.'
+                a: 'Riders on our platform. When an order is ready to go out, it is offered to a rider who is online nearby. If no rider is free, our team is alerted.'
               },
               {
                 q: 'How long does approval take?',
-                a: 'Most kitchens are approved within one business day of submitting a complete application. We verify your FSSAI licence, GST details and the basics on your kitchen address — then turn you on.'
+                a: 'A person reviews each application, so it depends on how complete yours is. Have your FSSAI licence, GST details and bank details ready.'
               },
               {
                 q: 'Can I pause orders?',
-                a: 'Yes — instantly. Your dashboard has a one-tap "Pause orders" switch for busy periods, staff shortages or unplanned closures. Resume the moment you are ready again, no escalation needed.'
+                a: 'Yes. Your dashboard has a "Pause orders" switch for busy periods or closures. Switch it back when you are ready.'
               },
               {
                 q: 'How do I get paid?',
-                a: 'Payouts are calculated automatically and settled directly to your registered bank account on a weekly cycle, with a real-time ledger in your dashboard showing every order, commission and net amount.'
+                a: 'We pay the net amount to your registered bank account. Your dashboard shows each order, what was deducted and what you receive.'
               }
             ].map(({ q, a }, i) => (
               <details
@@ -568,7 +550,15 @@ export default async function HomePage() {
                     </svg>
                   </span>
                 </summary>
-                <p className="mt-3 text-sm text-muted-foreground leading-relaxed max-w-2xl">{a}</p>
+                <p className="mt-3 text-sm text-muted-foreground leading-relaxed max-w-2xl">
+                  {a}
+                  {i === 0 && (
+                    <>
+                      {' '}
+                      <Link href="/partner-terms" className="text-primary underline">Read the partner terms</Link>.
+                    </>
+                  )}
+                </p>
               </details>
             ))}
           </div>

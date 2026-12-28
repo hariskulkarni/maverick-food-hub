@@ -72,5 +72,5 @@ line "Done. Next step: restart pm2 so the app picks up the env"
 echo "  pm2 reload rm-web --update-env"
 echo
 echo "Verify after restart:"
-echo "  curl -s https://flavrly.in/api/system/health | jq .cache"
+echo "  curl -s -H \"x-internal-secret: \$INTERNAL_CRON_SECRET\" https://flavrly.in/api/system/health | jq .cache"
 echo "  pm2 logs rm-web --lines 20 | grep '\\[boot\\]'"

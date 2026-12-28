@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { clampTwo } from '@/lib/utils';
 import { routeDistance } from '@/server/geo/routing';
-import { isPaused } from '@/server/branch-pause';
+import { branchOrdering } from '@/server/branch-pause';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { matchZone, computeZoneDelivery, branchHasActiveZones } from '@/server/delivery/zones';
 
@@ -57,35 +57,30 @@ export async function POST(req: NextRequest) {
   let ok = true;
   let reason: Reason | undefined;
 
-  if (!branch.isActive) {
+  const ordering = await branchOrdering(branch);
+  if (!ordering.open) {
     ok = false;
-    reason = 'BRANCH_INACTIVE';
+    reason = ordering.paused ? 'BRANCH_PAUSED' : 'BRANCH_INACTIVE';
   } else {
-    const pauseState = await isPaused(branchId);
-    if (pauseState.paused) {
-      ok = false;
-      reason = 'BRANCH_PAUSED';
-    } else {
-      // Zone engine first; null => branch has no zones => legacy radius check.
-      const zone = await matchZone(branchId, { lat, lng, pincode });
-      if (zone) {
-        const d = computeZoneDelivery(zone, subtotalPaise, distanceKm);
-        if (!d.available) {
-          return Response.json({ ok: false, reason: 'ZONE_UNAVAILABLE', distanceKm, serviceRadiusKm });
-        }
-        return Response.json({
-          ok: true, distanceKm, serviceRadiusKm,
-          feePaise: d.feePaise, minOrderPaise: d.minOrderPaise, etaMinutes: d.etaMinutes
-        });
-      }
-      if (await branchHasActiveZones(branchId)) {
-        // Zones configured but the address is outside all of them (no default).
+    // Zone engine first; null => branch has no zones => legacy radius check.
+    const zone = await matchZone(branchId, { lat, lng, pincode });
+    if (zone) {
+      const d = computeZoneDelivery(zone, subtotalPaise, distanceKm);
+      if (!d.available) {
         return Response.json({ ok: false, reason: 'ZONE_UNAVAILABLE', distanceKm, serviceRadiusKm });
       }
-      if (distanceKm > serviceRadiusKm) {
-        ok = false;
-        reason = 'OUT_OF_RANGE';
-      }
+      return Response.json({
+        ok: true, distanceKm, serviceRadiusKm,
+        feePaise: d.feePaise, minOrderPaise: d.minOrderPaise, etaMinutes: d.etaMinutes
+      });
+    }
+    if (await branchHasActiveZones(branchId)) {
+      // Zones configured but the address is outside all of them (no default).
+      return Response.json({ ok: false, reason: 'ZONE_UNAVAILABLE', distanceKm, serviceRadiusKm });
+    }
+    if (distanceKm > serviceRadiusKm) {
+      ok = false;
+      reason = 'OUT_OF_RANGE';
     }
   }
 

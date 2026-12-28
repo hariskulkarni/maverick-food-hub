@@ -18,6 +18,7 @@
 import { NextRequest } from 'next/server';
 import { storage } from '@/server/storage';
 import { requireAnyAdminApi } from '@/server/api-auth';
+import { activeMembership } from '@/server/tenancy';
 import { log } from '@/server/log';
 import { rateLimit } from '@/server/http/rate-limit';
 
@@ -139,6 +140,16 @@ export async function POST(req: NextRequest) {
   const rl = await rateLimit(req, { name: 'admin-upload', limit: 40, windowMs: 60_000, key: session.user.id });
   if (!rl.ok) return rl.response;
 
+  // Tenant staff need a restaurant today: the account role alone outlives a removed membership.
+  const membership = session.user.role === 'SUPER_ADMIN' ? null : await activeMembership();
+  if (session.user.role !== 'SUPER_ADMIN' && !membership) {
+    return jsonError(403, 'Your account is not linked to a restaurant.', 'auth/forbidden');
+  }
+  // Refuse before the body is read into memory (1 MB allowance for the form around the file).
+  if (Number(req.headers.get('content-length') ?? 0) > MAX_VIDEO_BYTES + 1024 * 1024) {
+    return jsonError(413, `File is too large — max ${MAX_VIDEO_BYTES / 1024 / 1024} MB.`, 'upload/too_large');
+  }
+
   let form: FormData;
   try {
     form = await readMultipart(req);
@@ -176,6 +187,19 @@ export async function POST(req: NextRequest) {
       'upload/too_large',
     );
   }
+
+  if (isVideo && membership && (membership.restaurant.status === 'PENDING' || membership.restaurant.status === 'REJECTED')) {
+    return jsonError(403, 'You can upload videos once Flavrly has approved your restaurant.', 'auth/forbidden');
+  }
+  // Daily caps per person bound the disk one account can fill.
+  const daily = await rateLimit(req, {
+    name: isVideo ? 'admin-upload-video-day' : 'admin-upload-image-day',
+    limit: isVideo ? 30 : 500,
+    windowMs: 86_400_000,
+    key: session.user.id,
+    ignoreIp: true,
+  });
+  if (!daily.ok) return jsonError(429, `Daily ${isVideo ? 'video' : 'image'} upload limit reached. Please try again tomorrow.`, 'upload/rate_limited');
 
   const ab = await file.arrayBuffer();
   const buf = Buffer.from(ab);

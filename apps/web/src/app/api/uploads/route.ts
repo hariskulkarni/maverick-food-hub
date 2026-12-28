@@ -14,6 +14,7 @@ import { NextRequest } from 'next/server';
 import { storage } from '@/server/storage';
 import { auth } from '@/server/auth';
 import { log } from '@/server/log';
+import { rateLimit } from '@/server/http/rate-limit';
 
 export const runtime = 'nodejs';
 const MAX_BYTES = 8 * 1024 * 1024; // 8 MB
@@ -30,6 +31,15 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) {
     return jsonError(401, 'Please sign in to upload a photo.', 'upload/unauthenticated');
+  }
+  // Per person, on any network: 30 photos a day also caps the disk one account can fill.
+  for (const [name, limit, windowMs] of [['upload-hour', 15, 3_600_000], ['upload-day', 30, 86_400_000]] as const) {
+    const rl = await rateLimit(req, { name, limit, windowMs, key: session.user.id, ignoreIp: true });
+    if (!rl.ok) return jsonError(429, 'You have uploaded a lot of photos. Please try again later.', 'upload/rate_limited');
+  }
+  // Refuse before the body is read into memory (1 MB allowance for the form around the file).
+  if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES + 1024 * 1024) {
+    return jsonError(413, `File is too large — max ${MAX_BYTES / 1024 / 1024} MB.`, 'upload/too_large');
   }
 
   let form: FormData;

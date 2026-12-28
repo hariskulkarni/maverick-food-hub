@@ -25,6 +25,20 @@ export const MAINTENANCE_BYPASS_PATH = '/maintenance-bypass';
 /** Where middleware reads the flag from (Edge can't query the database). */
 export const MAINTENANCE_STATUS_ENDPOINT = '/api/system/maintenance';
 
+/**
+ * Jobs that keep running while the site is closed: money already in flight, riders already on
+ * the road, and the alerts about both. Each checks the cron secret itself. Jobs that write to
+ * customers or restaurants (review asks, digests) stay closed.
+ */
+const MAINTENANCE_JOBS = new Set([
+  ...['razorpay', 'razorpay-daily', 'phonepe-reconcile', 'youpi-reconcile', 'pg-worker'],
+  ...['safety-alerts', 'rider-stationary', 'obs-alerts', 'unaccepted-orders'],
+].map((job) => `/api/platform/jobs/${job}/run`).concat(
+  '/api/platform/jobs/unaccepted-orders',
+  '/api/platform/escalations/scan',
+  '/api/platform/rider-heartbeat/sweep',
+));
+
 const STATIC_FILE_RE =
   /\.(?:png|jpg|jpeg|webp|gif|svg|ico|avif|mp4|webm|woff2?|ttf|otf|css|js|map|json|txt|xml|wasm)$/i;
 
@@ -60,15 +74,10 @@ export function isMaintenanceExemptPath(path: string): boolean {
   // Payment and provider callbacks — never dropped.
   if (path.includes('/webhook') || path === '/api/payments/rzp/callback') return true;
 
-  // Finishing Razorpay payments already begun: the jobs check the cron secret, the other two the customer's session.
-  if (
-    path === '/api/platform/jobs/razorpay/run' ||
-    path === '/api/platform/jobs/razorpay-daily/run' ||
-    path === '/api/payments/verify' ||
-    path === '/api/payments/rzp/status'
-  ) {
-    return true;
-  }
+  // Finishing Razorpay payments already begun; both check the customer's session.
+  if (path === '/api/payments/verify' || path === '/api/payments/rzp/status') return true;
+
+  if (MAINTENANCE_JOBS.has(path)) return true;
 
   // Asset pipeline, uploaded media, and the rider APK download.
   if (

@@ -59,8 +59,7 @@ export function HeroStage() {
               <span className="absolute inset-0 rounded-full bg-success pulse-soft" />
               <span className="size-2.5 rounded-full bg-success" />
             </span>
-            <span className="text-xs font-semibold text-foreground">Order #F-2048 · on the way</span>
-            <span className="ml-auto text-xs font-medium text-muted-foreground">8 min</span>
+            <span className="text-xs font-semibold text-foreground">Your order · on the way</span>
           </div>
 
           {/* Animated progress rail: cook → ready → riding → delivered */}

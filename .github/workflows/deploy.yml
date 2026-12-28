@@ -1,7 +1,7 @@
 name: Deploy to VPS
 # C14.1: deploy must never run on a push that failed CI. It triggers only after
 # the "CI" workflow (typecheck, lint, tests, gitleaks) completes successfully on
-# main, or on a manual dispatch.
+# main, or on a manual dispatch from main whose commit has a green CI run too.
 on:
   workflow_run:
     workflows: ["CI"]
@@ -13,21 +13,55 @@ on:
         description: "Apply schema migration on the VPS (pass --migrate)"
         type: boolean
         default: false
-# T-24: least-privilege token; the job only talks to the VPS over SSH.
+      emergency_skip_ci:
+        description: "EMERGENCY ONLY: deploy although CI has not passed for this commit"
+        type: boolean
+        default: false
+# T-24: least privilege. contents: the server fetches the code with this job's token.
+# actions: read the CI result.
 permissions:
   contents: read
-concurrency:
-  group: deploy-production
-  cancel-in-progress: true
+  actions: read
 jobs:
   deploy:
     name: Deploy production
     runs-on: ubuntu-latest
-    # Only deploy on a successful CI run, or an explicit manual dispatch.
+    # On the job, so a skipped run never enters the queue. Shared with Server ops and the configure
+    # workflows. Never cut a deploy in half; without `queue: max` a new run would cancel a waiting one.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+      queue: max
+    # A pull request from a fork can also run "CI" on a branch called main, so check that the run
+    # was a push to this repository.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    env:
+      # Exactly the commit CI tested, not whatever main is by now.
+      SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
     steps:
+      - name: Require a green CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKIP: ${{ github.event_name == 'workflow_dispatch' && inputs.emergency_skip_ci }}
+        run: |
+          if [ "$SKIP" = true ]; then
+            echo "::warning::EMERGENCY deploy of $SHA without a green CI run, started by $GITHUB_ACTOR"
+            exit 0
+          fi
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&status=success" --jq .total_count) || exit 1
+          if ! [ "$green" -ge 1 ]; then
+            echo "::error::CI has not passed for $SHA. Wait for it or fix it. (emergency_skip_ci overrides this.)"
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.SHA }}
+          sparse-checkout: scripts
+          persist-credentials: false
       - name: Configure SSH
         # T-24: the VPS host key comes from the VPS_KNOWN_HOSTS secret (pinned
         # known_hosts lines), never from ssh-keyscan on a fresh runner (TOFU).
@@ -44,26 +78,30 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "${VPS_KNOWN_HOSTS}" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
-      - name: Deploy over SSH (with retry)
+      - name: Deploy over SSH
         env:
           APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          # Works while the repo is public and when it is private; expires with this job.
+          GH_TOKEN: ${{ github.token }}
           # C14.2: schema changes are applied only on an explicit manual dispatch
           # with migrate=true. On every other deploy, deploy-remote.sh detects a
-          # pending schema change and fails loudly rather than running new code
-          # against the old schema.
+          # pending schema change and stops before building.
           MIGRATE_FLAG: ${{ (github.event_name == 'workflow_dispatch' && inputs.migrate) && '--migrate' || '' }}
         run: |
+          # The token goes over standard input only (see scripts/deploy-fetch.sh).
+          # base64 so that any login shell on the server passes the script on unchanged.
+          remote="bash -lc \"\$(echo $(base64 -w0 scripts/deploy-fetch.sh) | base64 -d)\" deploy-fetch $(printf '%q ' "$APP_DIR" "$GITHUB_REPOSITORY" "$SHA") $MIGRATE_FLAG"
+          # Only a failed connection (255) is worth another try. The server handles everything else:
+          # it returns to the previous build by itself, and a lock keeps two deploys apart.
           for attempt in 1 2 3; do
-            echo "== deploy attempt $attempt =="
-            if ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-                 -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
-                 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-                 "bash -lc 'cd ${APP_DIR} && git fetch origin main && git reset --hard origin/main && ./scripts/deploy-remote.sh ${MIGRATE_FLAG}'"; then
-              echo "deploy ok on attempt $attempt"; exit 0
-            fi
-            echo "attempt $attempt failed; retrying in 15s"; sleep 15
+            rc=0
+            printf '%s\n' "$GH_TOKEN" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 "$TARGET" "$remote" || rc=$?
+            [ "$rc" = 255 ] || exit "$rc"
+            echo "connection failed (attempt $attempt)"; sleep 15
           done
-          echo "all attempts failed"; exit 1
+          exit 1
       - name: Health check
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \

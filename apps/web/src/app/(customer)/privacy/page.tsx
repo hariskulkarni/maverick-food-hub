@@ -1,18 +1,34 @@
 import { brand } from '@/lib/brand';
+import { POLICIES_UPDATED } from '@/lib/legal';
+import { LegalIdentity } from '@/components/legal-identity';
+import { RIDER_INSIGHTS_RETENTION_DAYS as RIDER_DAYS } from '@/server/rider-insights/retention';
 
 export const metadata = {
   title: 'Privacy Policy',
   description: `How ${brand.name} collects, uses and protects your personal data.`
 };
 
-const UPDATED = '22 October 2026';
+/** Outside companies the code sends personal data to. Add a line when a new one is connected. */
+const PROCESSORS = [
+  { name: 'MSG91', use: 'Sends and checks one-time passwords: your phone number.' },
+  { name: 'Razorpay', use: 'Take online payments and send refunds, where a restaurant offers them: payment details, amount, and your contact details.' },
+  { name: 'Google', use: 'Signs you in if you choose Google: name, email and photo. Also provides restaurant reviews and place search, and checks that a rider\u2019s phone and app are genuine.' },
+  { name: 'OpenStreetMap, Photon (komoot) and Esri', use: 'Map pictures and address search: the address you search for, or the map area you look at.' },
+  { name: 'Meta (WhatsApp), SMS and email providers', use: 'Send order and account messages when these channels are switched on: your phone number or email, and the message.' },
+  { name: 'Exotel', use: 'Connects calls between rider and customer without showing either number, when switched on: both phone numbers.' },
+  { name: 'Browser and app push services (such as Google, Apple, Mozilla and Expo)', use: 'Deliver notifications that you allow: a device token and the message.' },
+  { name: 'Surepass or Karza', use: 'Check rider documents, when switched on: document numbers and names.' },
+  { name: 'AI text providers (Anthropic, OpenAI or NVIDIA)', use: 'Help a restaurant draft replies to its Google reviews, when the restaurant switches it on: the review text.' },
+  { name: 'Novaryq', use: 'The till system of some restaurants: the order and the details needed to prepare it.' },
+  { name: 'Hostinger and Cloudflare', use: 'Run our server and protect the website: all data passes through or is stored on their systems.' }
+];
 
 export default function PrivacyPage() {
   return (
     <div className="container py-12 md:py-16 max-w-3xl">
       <div className="text-xs font-semibold uppercase tracking-wider text-primary">Legal</div>
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">Privacy Policy</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: {UPDATED}</p>
+      <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         This Privacy Policy explains how {brand.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects,
@@ -22,6 +38,7 @@ export default function PrivacyPage() {
         Rules, 2025 (DPDP Rules) and other applicable law. By using
         the platform, you agree to the practices described here.
       </p>
+      <LegalIdentity className="mt-4" />
 
       <div className="mt-10 space-y-10 text-[15px] leading-relaxed text-foreground/90">
         <section>
@@ -30,7 +47,7 @@ export default function PrivacyPage() {
             <li>
               <span className="font-medium text-foreground">Account data</span> — your name,
               mobile number and email address, used to sign you in with a one-time password (OTP)
-              sent on WhatsApp, and, where applicable, a password (stored hashed).
+              or your Google account and, where applicable, a password (stored hashed).
             </li>
             <li>
               <span className="font-medium text-foreground">Order data</span> — the items you
@@ -45,9 +62,9 @@ export default function PrivacyPage() {
               <span className="font-medium text-foreground">Payment data</span> — the payment
               status and reference for each order, and the UPI transaction reference (UTR) if you
               choose to enter it. For direct UPI payments, the bank&apos;s credit alert may show the
-              payer&apos;s UPI ID or name; we store these in masked form. Where online payments
-              through Razorpay are enabled, Razorpay processes them and we receive a transaction
-              reference and status, not your full card details.
+              payer&apos;s UPI ID or name; we store these in masked form. If you pay through
+              Razorpay, it processes the payment and we receive a transaction reference and
+              status, not your full card details.
             </li>
             <li>
               <span className="font-medium text-foreground">Device &amp; usage data</span> — IP
@@ -57,6 +74,15 @@ export default function PrivacyPage() {
             <li>
               <span className="font-medium text-foreground">Communications</span> — messages you
               send to support, ratings and reviews you leave.
+            </li>
+            <li>
+              <span className="font-medium text-foreground">Rider data</span> — if you apply to ride with
+              us: your identity, driving licence and vehicle documents, bank details for payouts, a photo,
+              and your trips and earnings. Section 4 explains this.
+            </li>
+            <li>
+              <span className="font-medium text-foreground">Restaurant data</span> — if you list a
+              restaurant: contact, licence, tax and bank details.
             </li>
           </ul>
         </section>
@@ -70,7 +96,7 @@ export default function PrivacyPage() {
             <li>To process payments, refunds and payouts.</li>
             <li>
               To confirm and reconcile UPI payments by matching the bank&apos;s credit alert to your
-              order (see section 4).
+              order (see section 5).
             </li>
             <li>To provide customer support and respond to your requests.</li>
             <li>To send service messages about your orders and account.</li>
@@ -88,7 +114,7 @@ export default function PrivacyPage() {
           <p className="mt-3 text-sm text-muted-foreground">
             Location data is central to a delivery service. We use your saved delivery address
             to route orders, and — only with your permission — your live device location to
-            place you accurately on the map and give the rider precise directions. Riders see
+            place you accurately on the map. Riders see
             only the information needed to complete your delivery. You can withdraw location
             permission in your device settings at any time, though some features (such as
             live tracking) may not work without it.
@@ -96,7 +122,29 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">4. UPI payments and how we confirm them</h2>
+          <h2 className="display text-xl font-semibold">4. Riders: documents and location</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+            <li>
+              We use your documents to check who you are and that you may drive. Document numbers are
+              encrypted, and the files are private: only you and the staff who review riders can open them.
+            </li>
+            <li>
+              While you are online or delivering, the rider app sends your location so that we can offer you
+              nearby orders and show the customer where their order is. The customer sees your location only
+              while you are delivering their order.
+            </li>
+            <li>
+              We also record battery, network and app details, and signs of a faked location, to keep deliveries
+              reliable and to prevent fraud.
+            </li>
+            <li>
+              If you press the SOS button, your location and details go to our team so that they can help you.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="display text-xl font-semibold">5. UPI payments and how we confirm them</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
               When you pay by UPI, the money goes directly from your UPI app to the UPI ID of{' '}
@@ -125,7 +173,7 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">5. How we share data</h2>
+          <h2 className="display text-xl font-semibold">6. How we share data</h2>
           <p className="mt-3 text-sm text-muted-foreground">
             We do not sell your personal data. We share it only as needed to run the service:
           </p>
@@ -139,9 +187,8 @@ export default function PrivacyPage() {
               delivery address, contact number and live location during an active delivery.
             </li>
             <li>
-              <span className="font-medium text-foreground">Service providers</span> — payment
-              processors (such as Razorpay, where enabled), mapping, messaging and hosting
-              providers, bound by confidentiality.
+              <span className="font-medium text-foreground">Companies that provide our services</span> — listed below.
+              Each receives only what its service needs.
             </li>
             <li>
               <span className="font-medium text-foreground">Banks</span> — UPI payments move
@@ -153,13 +200,24 @@ export default function PrivacyPage() {
               required by law, court order or to protect rights and safety.
             </li>
           </ul>
+          <h3 className="mt-6 font-semibold">Companies we use</h3>
+          <div className="mt-3 divide-y rounded-2xl border text-sm">
+            {PROCESSORS.map((p) => (
+              <div key={p.name} className="p-4">
+                <p className="font-medium">{p.name}</p>
+                <p className="mt-1 text-muted-foreground">{p.use}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Some of these companies may process data outside India.
+          </p>
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">6. Data retention</h2>
+          <h2 className="display text-xl font-semibold">7. Data retention</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            We keep your personal data only as long as needed for the purposes above. Your data
-            is stored on servers located in India.
+            We keep your personal data only as long as needed for the purposes above.
           </p>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
@@ -170,16 +228,45 @@ export default function PrivacyPage() {
               accounting rules) and to resolve disputes.
             </li>
             <li>Payment records that could not be matched to an order are kept for 90 days.</li>
+            <li>Payment messages from our own UPI software have their details removed after {process.env.PG_WEBHOOK_PAYLOAD_RETENTION_DAYS ?? 90} days.</li>
             <li>
-              Account data is kept while your account is active. If you delete your account, we
-              remove or anonymise your data within a reasonable period, except where we must
-              retain it to meet a legal obligation or resolve disputes.
+              Rider location points and online status history are deleted after {RIDER_DAYS.breadcrumbs} days, and
+              device readings after {RIDER_DAYS.deviceSamples} days. A summary of each trip, without the location
+              points, is kept.
+            </li>
+            <li>
+              Rider documents are kept while the rider works with us and as long as the law or a dispute requires.
+            </li>
+            <li>
+              Account data is kept while your account is active. Backups can hold deleted data until they are
+              replaced by newer ones.
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">7. Your rights</h2>
+          <h2 className="display text-xl font-semibold">8. Deleting your account</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+            <li>
+              Customers can delete their account in{' '}
+              <a href="/profile/security" className="text-primary underline">
+                Profile, Security
+              </a>
+              . It takes effect at once, unless you have an order in progress.
+            </li>
+            <li>
+              We remove your name, email, phone number, photo, password and saved addresses, and sign you out
+              everywhere. Past orders stay for tax and accounting, but no longer show your name or contact details.
+            </li>
+            <li>
+              Riders can ask us to delete their account and documents from the Profile page of the rider app.
+              Restaurant staff: contact support.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="display text-xl font-semibold">9. Your rights</h2>
           <p className="mt-3 text-sm text-muted-foreground">
             Under the DPDP Act and DPDP Rules you have the right to:
           </p>
@@ -192,15 +279,14 @@ export default function PrivacyPage() {
             <li>Raise a grievance with us, and escalate to the Data Protection Board of India.</li>
           </ul>
           <p className="mt-3 text-sm text-muted-foreground">
-            To exercise any of these rights, contact our Grievance Officer using the details
-            below. We will respond within the timeframes required by the DPDP Act and DPDP
-            Rules. If you are not satisfied with our response, you may escalate your complaint to
+            To use any of these rights, contact us using the details below. We will respond
+            within the time the DPDP Act and DPDP Rules require. If you are not satisfied with our response, you may escalate your complaint to
             the Data Protection Board of India.
           </p>
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">8. Data security</h2>
+          <h2 className="display text-xl font-semibold">10. Data security</h2>
           <p className="mt-3 text-sm text-muted-foreground">
             We use encryption in transit, hashed passwords, access controls and monitoring to
             protect your data. No system is perfectly secure, but we work to limit risk and will
@@ -209,10 +295,10 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">9. Cookies</h2>
+          <h2 className="display text-xl font-semibold">11. Cookies</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            We use cookies and similar technologies to keep you signed in, remember your
-            preferences and understand how the platform is used. For details, see our{' '}
+            We use cookies and similar storage to keep you signed in, and to remember your cart and
+            your choices. For details, see our{' '}
             <a href="/cookies" className="text-primary underline">
               Cookie Policy
             </a>
@@ -221,7 +307,7 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">10. Children</h2>
+          <h2 className="display text-xl font-semibold">12. Children</h2>
           <p className="mt-3 text-sm text-muted-foreground">
             The platform is not intended for anyone under 18. We do not knowingly collect data
             from children. If you believe a child has provided us data, contact us and we will
@@ -230,7 +316,7 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">11. Changes to this policy</h2>
+          <h2 className="display text-xl font-semibold">13. Changes to this policy</h2>
           <p className="mt-3 text-sm text-muted-foreground">
             We may update this policy from time to time. We will post the revised version here
             with a new &ldquo;last updated&rdquo; date, and notify you of material changes.
@@ -238,14 +324,17 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">12. Contact &amp; Grievance Officer</h2>
+          <h2 className="display text-xl font-semibold">14. Contact and complaints</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            For any privacy question or to exercise your rights, contact our Grievance Officer
-            at{' '}
+            For any privacy question or to exercise your rights, email{' '}
             <a href={`mailto:${brand.privacyEmail}`} className="text-primary underline">
               {brand.privacyEmail}
             </a>
-            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'} {brand.name} is operated from Andhra Pradesh, India.
+            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'} To get a ticket number, use the form on our{' '}
+            <a href="/contact#grievance" className="text-primary underline">
+              contact page
+            </a>
+            .
           </p>
         </section>
       </div>

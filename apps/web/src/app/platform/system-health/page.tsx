@@ -4,7 +4,7 @@
  * Single-shot snapshot of the deployment, intended to be the first place an
  * operator checks when something feels off. Read-only, no destructive actions.
  */
-import { promises as fs } from 'node:fs';
+import { backupHealth } from '@/server/observability/backup';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -34,17 +34,6 @@ async function probeDb(): Promise<{ ok: boolean; latencyMs?: number; error?: str
     return { ok: true, latencyMs: Date.now() - t0 };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
-  }
-}
-
-async function readLastBackup(): Promise<string | null> {
-  const path = process.env.LAST_BACKUP_MARKER;
-  if (!path) return null;
-  try {
-    const txt = (await fs.readFile(path, 'utf8')).trim();
-    return txt || null;
-  } catch {
-    return null;
   }
 }
 
@@ -94,7 +83,7 @@ export default async function SystemHealthPage() {
     probeDb(),
     prisma.errorLog.findMany({ orderBy: { createdAt: 'desc' }, take: 20 }),
     integrationHealth(),
-    readLastBackup()
+    backupHealth()
   ]);
 
   const summary = deploymentSummary();
@@ -136,9 +125,9 @@ export default async function SystemHealthPage() {
         <StatusCard
           icon={HardDrive}
           label="Last backup"
-          status={lastBackup ? 'ok' : 'warn'}
-          primary={lastBackup ? new Date(lastBackup).toLocaleString('en-IN') : 'unknown'}
-          sub={lastBackup ? timeAgo(new Date(lastBackup)) : 'LAST_BACKUP_MARKER not set'}
+          status={lastBackup.status === 'ok' ? 'ok' : lastBackup.status === 'stale' ? 'warn' : 'fail'}
+          primary={lastBackup.ageHours == null ? 'never' : `${lastBackup.ageHours} h ago`}
+          sub={{ ok: 'Latest nightly run succeeded', stale: 'Overdue: no good backup in over a day', failed: 'The latest run failed', never: 'No backup has succeeded yet' }[lastBackup.status]}
         />
         <StatusCard
           icon={Activity}

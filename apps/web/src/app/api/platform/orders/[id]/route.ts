@@ -31,14 +31,14 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 
 const RefundBody = z.object({
   amount: z.number().positive(),
-  destination: z.enum(['WALLET', 'ORIGINAL_PAYMENT']).default('WALLET'),
+  destination: z.enum(['WALLET', 'ORIGINAL_PAYMENT']).default('ORIGINAL_PAYMENT'),
   reason: z.string().max(300).optional()
 });
 
 /**
  * POST /api/platform/orders/[id]/refund-ish — issue a refund on this order.
- * Defaults to the customer's wallet; admin may opt for the original payment
- * method. Super-admin only.
+ * Defaults to the original payment method. A caller must name the wallet, which is
+ * for cash and wallet orders or when the customer asked for it. Super-admin only.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireSuperAdminApi();

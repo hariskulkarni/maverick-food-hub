@@ -1,5 +1,16 @@
+import { existsSync, readFileSync } from 'node:fs';
+
+// scripts/deploy-remote.sh builds into whichever of .next-a / .next-b is idle (NEXT_DIST_DIR) and
+// then names it in .next-current. Everywhere else, and on a server not yet deployed that way: .next.
+const pointer = new URL('.next-current', import.meta.url);
+const liveSlot = existsSync(pointer) ? readFileSync(pointer, 'utf8').trim() : '';
+const distDir = process.env.NEXT_DIST_DIR || (/^\.next-[ab]$/.test(liveSlot) ? liveSlot : '.next');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  distDir,
+  // Compiled in, so a running build reads its own manifest and cache folder.
+  env: { BUILD_DIST_DIR: distDir },
   // NOTE: do NOT set `output: 'standalone'`. Production runs via `pm2 → next start`
   // (see scripts/deploy-remote.sh + the rm-web pm2 process). Standalone mode emits
   // `.next/standalone/server.js` and makes `next start` serve an inconsistent build
@@ -16,11 +27,10 @@ const nextConfig = {
     serverActions: { bodySizeLimit: '10mb' }
   },
   images: {
-    // Next's built-in optimizer 400s ("isn't a valid image") on local /uploads
-    // files in this self-hosted + Cloudflare setup, so every uploaded cover/logo
-    // silently fell back to a stock image. Serve originals directly and let
-    // Cloudflare handle edge optimization + caching (standard self-host pattern).
-    unoptimized: true,
+    // Next's built-in optimizer fails on local /uploads files in this self-hosted setup.
+    // The loader sends those through our own /img route and leaves unknown hosts alone.
+    loader: 'custom',
+    loaderFile: './src/lib/image-loader.ts',
     // Allowlist only — no wildcard `**`. Unsplash covers seed/demo imagery.
     // Restaurant-uploaded images are served from the same origin (local storage)
     // or your configured object store: set IMAGE_CDN_HOST (e.g. cdn.example.com

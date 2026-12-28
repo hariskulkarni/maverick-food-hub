@@ -1,15 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 /**
- * Platform home is B2B.
+ * Platform home: ordering first, partner sign-up second.
  *
- * `/` is now the partner-acquisition surface — for restaurants and riders, not
- * eaters. The header rebuild (`src/components/landing/platform-nav.tsx`) is
+ * `/` leads with "Order food" and keeps the links for restaurants and riders. The header rebuild (`src/components/landing/platform-nav.tsx`) is
  * pathname-aware: anything outside `/r/<slug>` gets the marketing chrome.
  *
  * Locks in:
  *   1. NO cart icon anywhere on the page (no `[aria-label*="cart" i]`).
- *   2. NO button or link with the visible text "Order now".
+ *   2. An "Order food" link to /restaurants, and nothing called "Order now".
  *   3. CTA link → `/signup/restaurant` with visible text including
  *      "List your restaurant".
  *   4. CTA link → `/signup/rider`.
@@ -19,7 +18,7 @@ import { test, expect } from '@playwright/test';
  * The cart icon CAN still appear on `/r/<slug>/*` — that's covered by other
  * specs. The point here is `/` is clean.
  */
-test.describe('Platform home (B2B): no cart, no "Order now", partner CTAs', () => {
+test.describe('Platform home: order food, no cart, partner CTAs', () => {
   test('anonymous /: cart absent, partner CTAs present, no consumer chrome', async ({ page }) => {
     await page.goto('/');
 
@@ -33,6 +32,8 @@ test.describe('Platform home (B2B): no cart, no "Order now", partner CTAs', () =
     // contain the phrase.
     await expect(page.getByRole('button', { name: /^order now$/i })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^order now$/i })).toHaveCount(0);
+
+    await expect(page.locator('main a[href="/restaurants"]', { hasText: /order food/i }).first()).toBeVisible();
 
     // ── 3. "List your restaurant" → /signup/restaurant. There may be more
     // than one such link (hero + mobile sheet); we just require at least one

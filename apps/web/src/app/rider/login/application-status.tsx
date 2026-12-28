@@ -46,8 +46,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
     if (r.ok) {
       setDevCode(typeof r.data?.devCode === 'string' ? r.data.devCode : null);
       setStage('code');
-    } else if (r.status === 404) setStage('none');
-    else setError(errorMessage(r.status, r.data));
+    } else setError(errorMessage(r.status, r.data));
   }
 
   async function verify(e: React.FormEvent) {
@@ -81,7 +80,11 @@ export function ApplicationStatus({ phone }: { phone: string }) {
       {stage === 'code' && (
         <form onSubmit={verify} className="mt-3 space-y-3">
           <div>
-            <Label htmlFor="app-code">Code sent to {phone}</Label>
+            <p className="mb-2 text-sm text-muted-foreground">
+              If there is an application for {phone}, we&apos;ve sent it a code. No code? You may not have applied with this number:{' '}
+              <Link href="/signup/rider" className="font-medium text-primary underline underline-offset-2">apply here</Link>.
+            </p>
+            <Label htmlFor="app-code">Verification code</Label>
             <input
               id="app-code"
               inputMode="numeric"

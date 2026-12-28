@@ -22,6 +22,15 @@ export interface SosAlert {
   triggeredAt: string;
   resolvedAt: string | null;
   resolvedNote: string | null;
+  /** What each alert channel really did. Missing on older servers. */
+  delivery?: {
+    attempted: boolean;
+    staffReached: number;
+    contactsReached: number;
+    contactsConfigured: number;
+    acknowledgedAt: string | null;
+    emergencyNumber: string;
+  };
 }
 
 export interface EmergencyContact {
@@ -164,7 +173,7 @@ export const safety = {
 
   /** File a new incident report. */
   reportIncident: (input: ReportIncidentInput) =>
-    apiRequest<{ incident: IncidentReport }>('/api/rider/incidents', {
+    apiRequest<{ incident: IncidentReport; staffAlerted?: number }>('/api/rider/incidents', {
       method: 'POST',
       body: input,
     }),

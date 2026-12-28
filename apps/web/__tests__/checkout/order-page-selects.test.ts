@@ -10,7 +10,7 @@ function hasKeyDeep(obj: unknown, key: string): boolean {
 describe('customer order page include', () => {
   it('selects only what the tracker renders', () => {
     const inc = CUSTOMER_ORDER_INCLUDE as any;
-    expect(inc.assignment.select.rider.select.user.select).toEqual({ name: true, phone: true });
+    expect(inc.assignment.select.rider.select.user.select).toEqual({ name: true });
     expect(hasKeyDeep(inc, 'providerData')).toBe(false);
     expect(hasKeyDeep(inc, 'email')).toBe(false);
     expect(inc.branch).not.toBe(true);

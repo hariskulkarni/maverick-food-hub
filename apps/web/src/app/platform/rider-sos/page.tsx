@@ -2,6 +2,7 @@ import { requireCapability } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { Siren, AlertOctagon, CheckCircle2, Ban } from 'lucide-react';
+import { PushToggle } from '@/components/push/push-toggle';
 import { RiderSosClient } from './rider-sos-client';
 import { serializeSos } from '@/app/api/platform/rider-sos/_serializers';
 
@@ -33,9 +34,13 @@ export default async function PlatformRiderSosPage() {
       <header>
         <h1 className="display text-3xl font-semibold">Rider SOS alerts</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Emergency alerts triggered by riders in the field. Active alerts are pinned to the top — respond fast.
+          Emergency alerts triggered by riders in the field. Active alerts are pinned to the top. Push alerts repeat
+          every few minutes until somebody acknowledges.
         </p>
       </header>
+
+      {/* Staff only get SOS pushes on a device where they turned notifications on. */}
+      <PushToggle title="Staff alerts" description="Get rider SOS and incident alerts on this device, even when this page is closed." unsupportedNote="This browser cannot receive alerts. Use Chrome, or on iPhone add this site to the Home Screen first." />
 
       <div className="grid gap-4 md:grid-cols-4">
         <Stat icon={AlertOctagon} label="Active now" value={String(activeCount)} tone="destructive" />

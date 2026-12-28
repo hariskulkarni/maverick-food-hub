@@ -4,40 +4,17 @@
  * POST — trigger an SOS panic alert. Captures the rider's location (if sent)
  *        and creates an ACTIVE SosAlert. Idempotent: if the rider already has
  *        an ACTIVE alert, the existing one is returned instead of a duplicate.
- *        A new alert also SMSes the rider's emergency contacts.
+ *        A new alert goes to platform staff and the rider's emergency contacts;
+ *        `alert.delivery` says what each of those really did.
  * GET  — the rider's currently ACTIVE alert, or `{ active: null }`.
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
-import { sendSosToEmergencyContacts } from '@/server/notify-templates';
+import { runSosRound, serializeRiderSos, SOS_RESPONSE_WAIT_MS } from '@/server/safety/sos';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function serialize(alert: {
-  id: string;
-  assignmentId: string | null;
-  lat: number | null;
-  lng: number | null;
-  status: string;
-  note: string | null;
-  triggeredAt: Date;
-  resolvedAt: Date | null;
-  resolvedNote: string | null;
-}) {
-  return {
-    id: alert.id,
-    assignmentId: alert.assignmentId,
-    lat: alert.lat,
-    lng: alert.lng,
-    status: alert.status,
-    note: alert.note,
-    triggeredAt: alert.triggeredAt.toISOString(),
-    resolvedAt: alert.resolvedAt?.toISOString() ?? null,
-    resolvedNote: alert.resolvedNote,
-  };
-}
 
 export async function GET() {
   const session = await auth();
@@ -54,7 +31,7 @@ export async function GET() {
     orderBy: { triggeredAt: 'desc' },
   });
 
-  return Response.json({ active: active ? serialize(active) : null });
+  return Response.json({ active: active ? serializeRiderSos(active) : null });
 }
 
 export async function POST(req: Request) {
@@ -81,7 +58,7 @@ export async function POST(req: Request) {
     orderBy: { triggeredAt: 'desc' },
   });
   if (existing) {
-    return Response.json({ alert: serialize(existing), alreadyActive: true });
+    return Response.json({ alert: serializeRiderSos(existing), alreadyActive: true });
   }
 
   const alert = await prisma.sosAlert.create({
@@ -95,9 +72,11 @@ export async function POST(req: Request) {
     },
   });
 
-  // Text the rider's emergency contacts (name, time, map link). Never throws;
-  // the SosAlert above is the ops-side alert and is already persisted.
-  const { sent } = await sendSosToEmergencyContacts(alert.id);
+  // The alert row is already saved. Wait briefly so the rider sees real results;
+  // a slow provider keeps running and the app's next poll picks the result up.
+  await Promise.race([runSosRound(alert.id), new Promise((r) => setTimeout(r, SOS_RESPONSE_WAIT_MS))]);
+  const latest = (await prisma.sosAlert.findUnique({ where: { id: alert.id } }).catch(() => null)) ?? alert;
+  const out = serializeRiderSos(latest);
 
-  return Response.json({ alert: serialize(alert), alreadyActive: false, contactsNotified: sent }, { status: 201 });
+  return Response.json({ alert: out, alreadyActive: false, contactsNotified: out.delivery.contactsReached }, { status: 201 });
 }

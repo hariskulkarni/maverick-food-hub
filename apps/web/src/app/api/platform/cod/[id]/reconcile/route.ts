@@ -25,8 +25,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = Body.parse(await req.json().catch(() => ({})));
 
-  const before = await prisma.codCollection.findUnique({ where: { id } });
+  const before = await prisma.codCollection.findUnique({ where: { id }, include: { rider: { select: { riderType: true } } } });
   if (!before) return new Response('Not found', { status: 404 });
+  // RECONCILED means the cash is in Flavrly's bank, and settlement then pays it to the restaurant.
+  if (before.rider.riderType === 'DEDICATED') {
+    return new Response("this is the restaurant's own rider, so the cash goes to the restaurant, not Flavrly. Use Waive to clear it.", { status: 409 });
+  }
 
   const after = await prisma.codCollection.update({
     where: { id },

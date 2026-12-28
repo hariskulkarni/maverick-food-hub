@@ -93,6 +93,7 @@ const base = { platform: 'ANDROID', channel: 'STABLE', versionName: '1.0.0', ver
 
 let privDir = '';
 beforeEach(async () => {
+  vi.stubGlobal('fetch', async (u: any) => new Response(null, { status: String(u).includes('dead') ? 404 : 200 }));
   m.rows = []; m.audits = []; m.seq = 0; m.session = SUPER;
   process.env.NEXTAUTH_SECRET = 'unit-test-nextauth-secret-0123456789abcdef';
   privDir = await fs.mkdtemp(path.join(os.tmpdir(), 'flavrly-rel-'));
@@ -226,5 +227,14 @@ describe('APK upload → publish → download', () => {
     expect((await latest(new NextRequest('https://flavrly.in/api/app/rider/latest?platform=windows'))).status).toBe(400);
     const beta = await (await latest(new NextRequest('https://flavrly.in/api/app/rider/latest?channel=beta&versionCode=1'))).json();
     expect(beta).toEqual({ latest: null, updateAvailable: false, updateRequired: false });
+  });
+
+  it('a dead external link is never handed out, counted or offered as an update', async () => {
+    await publish(json('/api/platform/app-releases', { ...base, downloadUrl: 'https://example.com/dead.apk', activate: true }));
+    const r = await download(new NextRequest('https://flavrly.in/download/rider-app'));
+    expect(r.headers.get('location')).toContain('/rider-app?download=unavailable');
+    expect(m.rows[0].downloadCount).toBe(0);
+    const up = await (await latest(new NextRequest('https://flavrly.in/api/app/rider/latest?versionCode=1'))).json();
+    expect(up.latest).toBeNull();
   });
 });

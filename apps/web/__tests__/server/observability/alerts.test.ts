@@ -11,6 +11,7 @@ const quiet: AlertSignals = {
   notify30m: [{ channel: 'SMS', sent: 50, failed: 0 }],
   db: { total: 10, max: 100 },
   disk: { freePct: 60, freeGB: 50, path: '.' },
+  backup: { status: 'ok', ageHours: 5 },
   mockInProduction: [],
   probesDown: [],
   sos: { open: 0, oldestMin: null },
@@ -46,6 +47,10 @@ describe('alert rules', () => {
     expect(keys({ ...quiet, db: { total: 85, max: 100 } })).toEqual(['db_connections:WARNING']);
     expect(keys({ ...quiet, db: { total: 95, max: 100 } })).toEqual(['db_connections:CRITICAL']);
     expect(keys({ ...quiet, disk: { freePct: 5, freeGB: 2, path: '.' } })).toEqual(['disk_low:CRITICAL']);
+    expect(keys({ ...quiet, backup: { status: 'failed', ageHours: 5 } })).toEqual(['backup:WARNING']);
+    expect(keys({ ...quiet, backup: { status: 'stale', ageHours: 31 } })).toEqual(['backup:CRITICAL']);
+    expect(keys({ ...quiet, backup: { status: 'never', ageHours: null } })).toEqual(['backup:CRITICAL']);
+    expect(keys({ ...quiet, backup: null })).toEqual([]);
     expect(keys({ ...quiet, mockInProduction: ['SMS'] })).toEqual(['mock_notifier:CRITICAL']);
     expect(keys({ ...quiet, probesDown: [{ target: 'db', label: 'PostgreSQL', detail: 'x' }] })).toEqual(['probe_down:db:CRITICAL']);
     expect(keys({ ...quiet, sos: { open: 1, oldestMin: 5 } })).toEqual(['sos_open:CRITICAL']);

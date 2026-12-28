@@ -47,7 +47,7 @@ const age = (id: string, minutes: number) => prisma.refund.update({ where: { id 
 async function shop(): Promise<Shop> {
   const id = uid();
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `own-${id}@test.invalid` } });
-  const r = await prisma.restaurant.create({ data: { slug: `rz-${id}`, name: `Shop ${id}`, ownerUserId: owner.id, commissionPct: 10, paymentFeePct: 2 } });
+  const r = await prisma.restaurant.create({ data: { slug: `rz-${id}`, name: `Shop ${id}`, status: 'ACTIVE', ownerUserId: owner.id, commissionPct: 10, paymentFeePct: 2 } });
   const b = await prisma.branch.create({ data: { restaurantId: r.id, name: 'Main', slug: `rzb-${id}`, line1: 'x', city: 'Pune', postalCode: '411001' } });
   const keyId = `rzp_test_${id}`;
   rzp.addKey(keyId, `s-${id}`);
@@ -109,11 +109,11 @@ describe('refund: reserve, submit, confirm', () => {
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status).toBe('REFUNDED');
   });
 
-  it('partial refund leaves the payment CAPTURED and the order in the funnel', async () => {
+  it('partial refund leaves the payment CAPTURED and the order DELIVERED', async () => {
     const { orderId, payment } = await paid(A);
     await toSource(orderId, 100);
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status).toBe('CAPTURED');
-    expect(await orderStatus(orderId)).toBe('REFUND_INITIATED');
+    expect(await orderStatus(orderId)).toBe('DELIVERED');
     await toSource(orderId, 200);
     expect(await orderStatus(orderId)).toBe('REFUNDED');
   });
@@ -265,7 +265,7 @@ describe('confirming from Razorpay entities', () => {
 });
 
 describe('R18: settlement follows the keys that collected the money', () => {
-  it('own keys pay out 0, platform keys pay out, an unknown owner is held back and counted, PhonePe included', async () => {
+  it('own keys owe the commission, platform keys pay out, an unknown owner is held back and counted, PhonePe included', async () => {
     const s = await shop();
     const own = await paid(s, 'DELIVERED', { fee: 708, tax: 108 });
     const plat = await paid(s, 'DELIVERED', { owner: 'platform', fee: 708, tax: 108 });
@@ -277,18 +277,19 @@ describe('R18: settlement follows the keys that collected the money', () => {
     const rep = await buildSettlementReport(s.restaurantId, new Date(Date.now() - 86_400_000), new Date(Date.now() + 86_400_000));
     const line = (id: string) => rep.lines.find((l) => l.orderId === id)!;
     for (const o of [own, phonepeOwn]) {
-      expect(line(o.orderId)).toMatchObject({ settlementMode: 'DIRECT_TO_MERCHANT', payout: 0, paymentFee: 0, collectedByMerchant: 300 });
+      expect(line(o.orderId)).toMatchObject({ settlementMode: 'DIRECT_TO_MERCHANT', payout: -35.7, paymentFee: 0, collectedByMerchant: 300 }); // 30 + 5.40 GST + 0.30 TDS
       expect(line(o.orderId).commissionReceivable).toBe(line(o.orderId).netDeductions);
     }
-    // 30 commission + 6 real fee + (5.40 + 1.08) GST + 3 TCS + 3 TDS
-    expect(line(plat.orderId)).toMatchObject({ settlementMode: 'PLATFORM_COLLECTED', paymentFee: 6, gstOnFee: 6.48, payout: 251.52, needsCheck: false });
+    // 30 commission + 6 real fee + (5.40 + 1.08) GST + 0.30 TDS
+    expect(line(plat.orderId)).toMatchObject({ settlementMode: 'PLATFORM_COLLECTED', paymentFee: 6, gstOnFee: 6.48, payout: 257.22, needsCheck: false });
     for (const o of [unknown, phonepeUnknown]) {
       expect(line(o.orderId)).toMatchObject({ payout: 0, needsCheck: true });
       expect(line(o.orderId).payoutHeld).toBeGreaterThan(0);
     }
-    expect(line(cod.id)).toMatchObject({ settlementMode: 'PLATFORM_COLLECTED', needsCheck: false, paymentFee: 0 });
-    expect(rep.summary).toMatchObject({ needsCheckOrders: 2, directToMerchantOrders: 2, payoutHeld: line(unknown.orderId).payoutHeld + line(phonepeUnknown.orderId).payoutHeld });
-    expect(rep.summary.netPayout).toBeCloseTo(line(plat.orderId).payout + line(cod.id).payout, 2);
+    // Cash no rider ever carried is with the restaurant.
+    expect(line(cod.id)).toMatchObject({ settlementMode: 'DIRECT_TO_MERCHANT', needsCheck: false, paymentFee: 0, payout: -35.7 });
+    expect(rep.summary).toMatchObject({ needsCheckOrders: 2, directToMerchantOrders: 3, payoutHeld: line(unknown.orderId).payoutHeld + line(phonepeUnknown.orderId).payoutHeld });
+    expect(rep.summary.netPayout).toBeCloseTo(257.22 - 3 * 35.7, 2);
   });
 });
 

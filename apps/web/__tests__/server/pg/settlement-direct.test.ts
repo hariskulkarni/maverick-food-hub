@@ -1,6 +1,6 @@
 /**
  * Contract D14: Flavrly PG (direct-to-merchant UPI) settlement lines get no PSP fee,
- * no Flavrly payout, and show the commission as a receivable. Other rails unchanged.
+ * no Flavrly payout, and a negative settlement: the restaurant owes the deductions. Other rails unchanged.
  */
 import { describe, it, expect, vi } from 'vitest';
 
@@ -17,33 +17,33 @@ const order = (over: Partial<OrderLike> = {}): OrderLike => ({
 });
 
 describe('settlement: direct-to-merchant (youpi) vs aggregator rails', () => {
-  it.each(['PHONEPE', 'RAZORPAY'])('%s numbers are unchanged (same as the existing baseline)', (m) => {
+  it.each(['PHONEPE', 'RAZORPAY'])('%s: Flavrly collected, so it pays out', (m) => {
     const l = computeSettlementLine(order({ paymentMethod: m }), cfg);
     expect(l).toMatchObject({
       settlementMode: 'PLATFORM_COLLECTED', netOrderValue: 394, commission: 63.9, paymentFee: 7.88,
-      gstOnFee: 12.92, tcs: 3.94, tds: 4.95, netDeductions: 93.59, payout: 300.41,
+      gstOnFee: 12.92, tcs: 0, tds: 0.5, netDeductions: 85.2, payout: 308.8,
       collectedByMerchant: 0, commissionReceivable: 0,
     });
     expect(computeSettlementLine(order({ paymentMethod: m, directToMerchant: false }), cfg)).toEqual(l);
   });
 
-  it('COD stays fee-free and platform-collected', () => {
+  it('COD carried by a Flavrly rider stays fee-free and platform-collected', () => {
     const l = computeSettlementLine(order({ paymentMethod: 'COD' }), cfg);
     expect(l).toMatchObject({ paymentFee: 0, settlementMode: 'PLATFORM_COLLECTED', commissionReceivable: 0 });
     expect(l.payout).toBeGreaterThan(0);
   });
 
-  it('youpi: no payment fee, no Flavrly payout, deductions become a receivable', () => {
+  it('youpi: no payment fee, no Flavrly payout, the restaurant owes the deductions', () => {
     const l = computeSettlementLine(order({ directToMerchant: true }), cfg);
     expect(l.settlementMode).toBe('DIRECT_TO_MERCHANT');
     expect(l.paymentFee).toBe(0);
     expect(l.commission).toBe(63.9); // commission itself unchanged
     expect(l.gstOnFee).toBe(11.5); // 63.9 * 18%
-    expect(l.payout).toBe(0);
+    expect(l.payout).toBe(-l.netDeductions);
     expect(l.collectedByMerchant).toBe(394);
     expect(l.commissionReceivable).toBe(l.netDeductions);
-    // E = A - C + D - F + G holds
-    expect(l.netOrderValue - l.netDeductions + l.netAdditions - l.collectedByMerchant + l.commissionReceivable).toBeCloseTo(l.payout, 2);
+    // E = A - C + D - F holds
+    expect(l.netOrderValue - l.netDeductions + l.netAdditions - l.collectedByMerchant).toBeCloseTo(l.payout, 2);
   });
 
   it('youpi non-delivered order carries nothing', () => {

@@ -9,6 +9,7 @@ import { DemoResetButton } from './demo-reset-button';
 import { AdminShell } from '@/components/shell/admin-shell';
 import { PLATFORM_NAV, filterNavByAccess } from './_nav/nav-config';
 import { PlatformNav } from './_nav/platform-nav';
+import { SosWatch } from './rider-sos/sos-watch';
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -25,7 +26,13 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       subtitle={ROLE_LABEL[role as Role] ?? 'Platform team'}
       navSlot={<PlatformNav groups={navGroups} />}
       topBanner={<DemoBanner />}
-      contentTopSlot={isDemoMode() ? <DemoResetButton /> : null}
+      contentTopSlot={
+        <>
+          {/* The same people who get the SOS push. */}
+          {can(role, 'riders:write') && <SosWatch />}
+          {isDemoMode() && <DemoResetButton />}
+        </>
+      }
       footer={
         <>
           <div className="text-xs text-muted-foreground truncate">{session.user.name ?? session.user.email}</div>

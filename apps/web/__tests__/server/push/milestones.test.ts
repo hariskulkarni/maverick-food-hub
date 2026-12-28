@@ -15,9 +15,9 @@ beforeEach(() => {
 });
 
 describe('pushOrderMilestone', () => {
-  it('maps the five customer milestones', () => {
+  it('maps the customer milestones', () => {
     expect([...MILESTONE_STATUSES].sort()).toEqual(
-      ['ACCEPTED', 'DELIVERED', 'OUT_FOR_DELIVERY', 'PREPARING', 'RIDER_REACHED_CUSTOMER'].sort()
+      ['ACCEPTED', 'CANCELLED_BY_ADMIN', 'CANCELLED_BY_RESTAURANT', 'DELIVERED', 'OUT_FOR_DELIVERY', 'PREPARING', 'REFUNDED', 'REFUND_INITIATED', 'RIDER_REACHED_CUSTOMER'].sort()
     );
   });
 
@@ -34,6 +34,16 @@ describe('pushOrderMilestone', () => {
       expect(payload.body).toContain('FL-1');
     }
   );
+
+  it('a cancellation promises no refund; a refund that was sent has its own notice', async () => {
+    h.prisma.webPushSubscription.count.mockResolvedValue(1);
+    for (const status of ['CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUNDED']) {
+      await pushOrderMilestone({ orderId: 'o1', code: 'FL-1', customerId: 'u1', status });
+    }
+    const [byRestaurant, byAdmin, refunded] = h.sendWebPush.mock.calls.map((c) => c[1]);
+    expect(`${byRestaurant.body} ${byAdmin.body}`).not.toMatch(/refund/i);
+    expect(refunded).toMatchObject({ title: 'Refunded', tag: 'refund-o1' });
+  });
 
   it('does not send for a user without a subscription', async () => {
     h.prisma.webPushSubscription.count.mockResolvedValue(0);

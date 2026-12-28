@@ -1,18 +1,18 @@
 import { brand } from '@/lib/brand';
+import { POLICIES_UPDATED } from '@/lib/legal';
+import { LegalIdentity } from '@/components/legal-identity';
 
 export const metadata = {
   title: 'Terms of Service',
   description: `The terms governing your use of the ${brand.name} platform.`
 };
 
-const UPDATED = '22 October 2026';
-
 export default function TermsPage() {
   return (
     <div className="container py-12 md:py-16 max-w-3xl">
       <div className="text-xs font-semibold uppercase tracking-wider text-primary">Legal</div>
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">Terms of Service</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: {UPDATED}</p>
+      <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of the{' '}
@@ -24,12 +24,13 @@ export default function TermsPage() {
         <section>
           <h2 className="display text-xl font-semibold">1. About the Platform</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            {brand.name} operates a marketplace that connects customers with independent
-            restaurants and delivery riders. Restaurants prepare the food and are responsible
-            for its quality, packaging and food-safety compliance; riders carry out delivery. We
-            provide the technology that brings the three sides together and facilitates orders
-            and payments.
+            {brand.name} operates a marketplace that connects customers with
+            restaurants and delivery riders. Each restaurant prepares its food and is responsible
+            for its quality, packaging and food safety. Riders carry out delivery. We provide the
+            website and apps, and handle orders and payments. Some restaurants on the Platform may
+            share owners with each other or with {brand.name}.
           </p>
+          <LegalIdentity />
         </section>
 
         <section>
@@ -80,8 +81,8 @@ export default function TermsPage() {
             </li>
             <li>
               You may pay by UPI directly to the UPI ID of {brand.name} or the restaurant shown at
-              checkout (by QR code or by opening your UPI app), online through Razorpay where
-              enabled, or, where offered, by cash on delivery.
+              checkout (by QR code or by opening your UPI app), online through Razorpay or PhonePe, or
+              in cash. Checkout shows the ways to pay that the restaurant offers.
             </li>
             <li>
               A UPI payment is confirmed when our payment software matches the bank&apos;s credit
@@ -121,9 +122,9 @@ export default function TermsPage() {
         <section>
           <h2 className="display text-xl font-semibold">5. Cancellations &amp; refunds</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            You may cancel an order before the restaurant begins preparing it. Once preparation
-            has started, cancellation may not be possible or may incur a charge. Refunds for
-            cancelled, undelivered or materially incorrect orders are handled as set out in our{' '}
+            To cancel an order, contact support as soon as you can. Before the restaurant accepts it, we
+            can cancel it for you. After that, it depends on whether the food is already being prepared.
+            If the restaurant cancels an order you paid for, you get your money back. The details are in our{' '}
             <a href="/refunds" className="text-primary underline">
               Refund &amp; Cancellation Policy
             </a>
@@ -206,9 +207,14 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="display text-xl font-semibold">13. Contact</h2>
+          <h2 className="display text-xl font-semibold">13. Complaints and contact</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            Questions about these Terms? Email{' '}
+            To complain, use the form on our{' '}
+            <a href="/contact#grievance" className="text-primary underline">
+              contact page
+            </a>
+            . You get a ticket number, and we aim to resolve every complaint within one month. For
+            questions about these Terms, email{' '}
             <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">
               {brand.supportEmail}
             </a>

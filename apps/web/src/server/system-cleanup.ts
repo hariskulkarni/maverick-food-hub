@@ -52,12 +52,13 @@ export interface CleanupReport {
 }
 
 const APP_DIR = process.cwd(); // pm2 cwd = /opt/restaurant-manager/apps/web
+const DIST_DIR = process.env.BUILD_DIST_DIR || '.next'; // set by next.config.mjs
 const PM2_LOG_DIR = process.env.PM2_LOG_DIR || process.env.LOG_DIR || '/var/log/restaurant-manager';
 
 /** The ONLY things this module will ever remove/truncate. */
 function targetSpecs(): Array<Omit<CleanupTarget, 'bytes' | 'cleared' | 'note'>> {
   return [
-    { key: 'next-cache', label: 'Next.js build cache (.next/cache)', kind: 'delete',   path: path.join(APP_DIR, '.next', 'cache') },
+    { key: 'next-cache', label: `Next.js build cache (${DIST_DIR}/cache)`, kind: 'delete',   path: path.join(APP_DIR, DIST_DIR, 'cache') },
     { key: 'npm-cache',  label: 'npm download cache (~/.npm/_cacache)', kind: 'delete', path: path.join(os.homedir(), '.npm', '_cacache') },
     { key: 'pm2-logs',   label: 'PM2 application logs',                 kind: 'truncate', path: PM2_LOG_DIR },
   ];
@@ -71,7 +72,7 @@ function targetSpecs(): Array<Omit<CleanupTarget, 'bytes' | 'cleared' | 'note'>>
 function assertDeletable(p: string) {
   const resolved = path.resolve(p);
   const okSuffixes = [
-    path.join('.next', 'cache'),
+    path.join(DIST_DIR, 'cache'),
     path.join('.npm', '_cacache'),
   ];
   const allowed = okSuffixes.some((s) => resolved.endsWith(s));

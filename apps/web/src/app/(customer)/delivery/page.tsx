@@ -5,7 +5,7 @@ export const metadata = {
   description: `How delivery and pickup work on ${brand.name}: areas, fees, timing and handover.`
 };
 
-const UPDATED = '27 December 2026';
+const UPDATED = '28 December 2026';
 
 export default function DeliveryPolicyPage() {
   return (
@@ -15,7 +15,7 @@ export default function DeliveryPolicyPage() {
       <p className="mt-2 text-sm text-muted-foreground">Last updated: {UPDATED}</p>
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
-        {brand.name} delivers freshly prepared food from independent restaurants. This page explains where
+        {brand.name} delivers freshly prepared food from the restaurants listed here. This page explains where
         we deliver, what it costs, how long it takes and what happens at your door.
       </p>
 

@@ -21,6 +21,9 @@ describe('customer profile UI', () => {
     expect(html).toContain('a@x.com');
     expect(html).toContain('Edit');
   });
+  it('has no field for typing an email', () => {
+    expect(src('app/(customer)/profile/edit-profile.tsx')).not.toMatch(/type="email"/);
+  });
   it('profile grid children are min-w-0 (mobile clipping fix)', () => {
     const page = src('app/(customer)/profile/page.tsx');
     expect(page).toMatch(/<aside className="[^"]*min-w-0/);

@@ -139,9 +139,21 @@ export async function currentRestaurant() {
   return (await activeMembership())?.restaurant ?? null;
 }
 
+/**
+ * A restaurant Flavrly has not approved has no admin powers yet (the console
+ * shows only the review status). SUSPENDED stays allowed so orders already in
+ * progress can be finished.
+ */
+function assertApproved(r: { status: string }): void {
+  if (r.status === 'PENDING' || r.status === 'REJECTED') {
+    throw tenantAuthError(403, 'Your restaurant is not approved yet. You can use this once Flavrly has approved it.');
+  }
+}
+
 export async function requireRestaurant() {
   const r = await currentRestaurant();
   if (!r) throw new Response('No restaurant for this user', { status: 404 });
+  assertApproved(r);
   return r;
 }
 
@@ -198,6 +210,7 @@ export async function requireTenantAdmin(restaurantId?: string | null): Promise<
   const m = await activeMembership();
   if (!m) throw new Response('No restaurant for this user', { status: 404 });
   if (m.role !== Role.ADMIN) throw tenantAuthError(403, 'Only a restaurant admin can do that. Kitchen accounts can run orders but not change settings.');
+  assertApproved(m.restaurant);
   return m.restaurant;
 }
 

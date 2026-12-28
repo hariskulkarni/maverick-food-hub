@@ -10,6 +10,7 @@ import {
   TrendingUp, Trophy, Activity, ChefHat, MapPin
 } from 'lucide-react';
 import { money } from '@/lib/utils';
+import { PushToggle } from '@/components/push/push-toggle';
 
 export const metadata = { title: 'Platform · Dashboard' };
 export const dynamic = 'force-dynamic';
@@ -129,8 +130,7 @@ export default async function PlatformDashboard() {
     return {
       riderId: r.riderId,
       name: p?.user?.name ?? p?.user?.phone ?? 'Unknown',
-      earnings: Number(r._sum.earningsAmt ?? 0),
-      tips: Number(r._sum.tipAmt ?? 0),
+      earnings: Number(r._sum.earningsAmt ?? 0) - Number(r._sum.tipAmt ?? 0), // old tips were never charged
       trips: r._count
     };
   });
@@ -162,6 +162,9 @@ export default async function PlatformDashboard() {
           <div className="mt-0.5 font-medium">All times IST</div>
         </div>
       </header>
+
+      {/* Staff only get SOS pushes on a device where they turned them on. */}
+      <PushToggle title="Staff alerts" description="Get rider SOS and incident alerts on this device, even when this page is closed." unsupportedNote="This browser cannot receive alerts. Use Chrome, or on iPhone add this site to the Home Screen first." />
 
       {/* Alerts band */}
       {(pendingRestaurants > 0 || ridersWithPendingApp > 0 || suspendedRestaurants > 0) && (
@@ -315,7 +318,7 @@ export default async function PlatformDashboard() {
                   <div className="grid size-8 place-items-center rounded-full bg-success/15 text-success font-bold text-sm shrink-0">{i + 1}</div>
                   <div className="flex-1 min-w-0">
                     <div className="font-medium truncate text-sm">{r.name}</div>
-                    <div className="text-[11px] text-muted-foreground">{r.trips} trips · {money(r.tips)} tips</div>
+                    <div className="text-[11px] text-muted-foreground">{r.trips} trips</div>
                   </div>
                   <div className="text-right">
                     <div className="font-bold text-success text-sm">{money(r.earnings)}</div>

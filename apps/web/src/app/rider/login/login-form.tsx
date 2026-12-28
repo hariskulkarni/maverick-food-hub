@@ -54,7 +54,6 @@ export function LoginForm() {
   const [testAccount, setTestAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notRider, setNotRider] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const phone = `+91${digits}`;
 
@@ -69,7 +68,6 @@ export function LoginForm() {
     if (digits.length !== 10 || busy) return;
     setBusy(true);
     setError(null);
-    setNotRider(false);
     const r = await postJson('/api/rider/auth/request-otp', { phone });
     setBusy(false);
     if (r.ok) {
@@ -78,14 +76,11 @@ export function LoginForm() {
       setTestAccount(d.testAccount === true);
       setStep('code');
       setCode('');
-      setCooldown(30);
+      setCooldown(50);
       return;
     }
     const c = errCode(r.data);
-    if (r.status === 404 && c === 'not_a_rider') {
-      setNotRider(true);
-      setError("That number isn't registered as a Flavrly rider.");
-    } else if (r.status === 429) {
+    if (r.status === 429) {
       const retry = Number((r.data as { retryAfter?: number } | null)?.retryAfter ?? 0);
       if (retry > 0) setCooldown(Math.min(retry, 3600));
       setError(c && c !== 'rate_limited' ? c : 'Too many attempts. Please wait a little and try again.');
@@ -107,7 +102,7 @@ export function LoginForm() {
     }
     setBusy(false);
     const c = errCode(r.data);
-    if (c === 'invalid_code') setError("That code didn't match or has expired. Check the SMS and try again, or resend the code.");
+    if (c === 'invalid_code') setError("That code didn't match or has expired, or this number isn't registered as a Flavrly rider. Check the number and the SMS, or resend the code.");
     else if (c === 'suspended') setError('Your rider account is suspended. Contact Flavrly rider support to find out why and how to get reinstated.');
     else if (c === 'not_a_rider') setError("That number isn't registered as a Flavrly rider.");
     else if (r.status === 429) setError('Too many attempts. Please wait a minute and try again.');
@@ -193,7 +188,8 @@ export function LoginForm() {
         )}
       </div>
 
-      {notRider && <ApplicationStatus phone={phone} />}
+      {/* For every number: the server does not say whether it belongs to a rider. */}
+      {step === 'code' && <ApplicationStatus phone={phone} />}
     </div>
   );
 }

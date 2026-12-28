@@ -104,7 +104,7 @@ health() {
 rollback() {
   sha="${1:?usage: rollback <sha>}"
   confirm "Roll production code back to $sha?"
-  "${SSH[@]}" "bash -lc 'cd $APP_DIR && git checkout -q $sha && cd apps/web && npm install --no-audit --no-fund && npm run build && pm2 restart rm-web'"
+  "${SSH[@]}" "bash -lc 'cd $APP_DIR && bash scripts/deploy-remote.sh --commit $sha'"
 }
 
 case "${1:-}" in

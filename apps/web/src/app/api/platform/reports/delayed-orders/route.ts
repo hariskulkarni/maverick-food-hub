@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport } from '@/server/reports/range';
+import { formatIst } from '@/lib/ist';
 
 // SLA target end-to-end (placedAt → deliveredAt) in minutes.
 // 45 min is the platform-wide default; can be made per-restaurant later.
@@ -34,8 +35,8 @@ export async function GET(req: NextRequest) {
     rows.push([
       o.code,
       o.branch.restaurant.name,
-      o.placedAt.toISOString(),
-      o.deliveredAt.toISOString(),
+      formatIst(o.placedAt),
+      formatIst(o.deliveredAt),
       SLA_MIN,
       actualMin
     ]);
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
 
   return deliverReport({
     format,
-    headers: ['code', 'restaurant', 'placedAt', 'deliveredAt', 'slaMin', 'actualMin'],
+    headers: ['code', 'restaurant', 'placedAtIst', 'deliveredAtIst', 'slaMin', 'actualMin'],
     rows,
     basename: 'delayed-orders'
   });

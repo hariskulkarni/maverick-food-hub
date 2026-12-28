@@ -5,7 +5,7 @@
 ## What Flavrly is
 - An online food-ordering and delivery marketplace for Guntur, Andhra Pradesh, India.
 - Three sides: customers who order, restaurants who cook, riders who deliver.
-- Prices are in Indian Rupees (INR, ₹). Typical delivery time ~35 minutes.
+- Prices are in Indian Rupees (INR, ₹).
 
 ## Key pages
 - Home / marketing: https://flavrly.in/
@@ -19,6 +19,9 @@
 - Terms of service: https://flavrly.in/terms
 - Refunds policy: https://flavrly.in/refunds
 - Cookies policy: https://flavrly.in/cookies
+- Fees and pricing: https://flavrly.in/pricing
+- Partner terms for restaurants: https://flavrly.in/partner-terms
+- Rider app: https://flavrly.in/rider-app
 
 ## How to order
 1. Open https://flavrly.in/restaurants (or scan a restaurant's QR code).

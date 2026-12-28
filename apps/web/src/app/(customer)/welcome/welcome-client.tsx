@@ -57,7 +57,7 @@ const CUISINE_ICON: Record<string, LucideIcon> = {
 };
 
 const COPY: Record<OnboardingStep, { title: string; subtitle: string }> = {
-  welcome: { title: 'Hungry? Let’s get you in.', subtitle: 'Join in under a minute — every kitchen in town, tracked live to your door.' },
+  welcome: { title: 'Hungry? Let’s get you in.', subtitle: 'Join in under a minute — order from restaurants on Flavrly, tracked live to your door.' },
   phone: { title: 'Add your mobile number', subtitle: 'Riders and restaurants use it to reach you about your order. We never share it for marketing.' },
   verify: { title: 'Check your messages', subtitle: 'Type or paste the 6-digit code we just sent.' },
   about: { title: 'What should we call you?', subtitle: 'Tell us your name and the food you love — we’ll put your favourites first.' },

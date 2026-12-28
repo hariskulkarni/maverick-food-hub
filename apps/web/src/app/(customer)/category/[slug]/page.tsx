@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { ChevronLeft, MapPin, Navigation, Clock, Star, Percent, Gift, Tag, Leaf, Drumstick, UtensilsCrossed } from 'lucide-react';
+import { ChevronLeft, Navigation, Percent, Gift, Tag, Leaf, Drumstick, UtensilsCrossed } from 'lucide-react';
+import { cleanRow, cleanText } from '@/lib/clean-text';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { FOOD_FALLBACK } from '@/lib/food-images';
 import { type DiscoveryCategory } from '@/lib/discovery-categories';
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const tile = categoryTileFor(config, slug);
   return {
     title: (tile?.metaTitle || '').trim() || `${cat.label} near you`,
-    description: (tile?.metaDescription || '').trim() || `${cat.tagline} Order ${cat.label} from the best kitchens on Flavrly.`
+    description: (tile?.metaDescription || '').trim() || `${cat.tagline} Order ${cat.label} from kitchens on Flavrly.`
   };
 }
 
@@ -134,7 +135,7 @@ async function CategoryLanding({
   veg: VegFilter;
   withVeg: (base: string) => string;
 }) {
-  const { dishes, restaurantCount, offers } = await getCategoryView(category, loc, radiusKm, veg);
+  const { dishes, restaurantCount, offers } = await getCategoryView(category, loc, radiusKm, veg).then((v) => ({ ...v, dishes: v.dishes.map(cleanRow) }));
 
   if (dishes.length === 0) {
     return (
@@ -236,7 +237,10 @@ async function DishResults({
   radiusKm: number;
   veg: VegFilter;
 }) {
-  const { dishName, restaurants } = await getDishRestaurants(category, selectedDish, loc, radiusKm, veg);
+  const { dishName, restaurants } = await getDishRestaurants(category, selectedDish, loc, radiusKm, veg).then((v) => ({
+    dishName: cleanText(v.dishName),
+    restaurants: v.restaurants.map((r) => ({ ...cleanRow(r), itemName: cleanText(r.itemName) ?? r.itemName }))
+  }));
   const backHref = veg ? `/category/${slug}?veg=${veg}` : `/category/${slug}`;
 
   return (
@@ -292,9 +296,8 @@ function RestaurantRow({ r, category }: { r: DishRestaurant; category: string })
           <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{r.itemName}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="font-semibold text-foreground">{rupee(r.price)}</span>
-            <span className="inline-flex items-center gap-1"><Clock className="size-3" /> ~35 min</span>
             {distance && <span className="inline-flex items-center gap-1"><Navigation className="size-3" /> {distance}</span>}
-            {r.cuisine && <span className="inline-flex items-center gap-1"><Star className="size-3 fill-warning text-warning" /> {r.cuisine}</span>}
+            {r.cuisine && <span className="inline-flex items-center gap-1"><UtensilsCrossed className="size-3" /> {r.cuisine}</span>}
           </div>
         </div>
       </div>

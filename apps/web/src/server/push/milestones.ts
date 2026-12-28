@@ -7,7 +7,13 @@ const COPY: Record<string, { title: string; body: (code: string) => string }> = 
   PREPARING: { title: 'Preparing your order', body: (c) => `Order ${c} is being prepared.` },
   OUT_FOR_DELIVERY: { title: 'Out for delivery', body: (c) => `Order ${c} is on its way.` },
   RIDER_REACHED_CUSTOMER: { title: 'Your rider has arrived', body: (c) => `Order ${c}: your rider is at your door.` },
-  DELIVERED: { title: 'Delivered', body: (c) => `Order ${c} has been delivered. Enjoy!` }
+  DELIVERED: { title: 'Delivered', body: (c) => `Order ${c} has been delivered. Enjoy!` },
+  // These are sent before any refund is attempted, so they must not promise one.
+  CANCELLED_BY_RESTAURANT: { title: 'Order cancelled', body: (c) => `Sorry, the restaurant could not take order ${c}, so it is cancelled. Open the order for details.` },
+  CANCELLED_BY_ADMIN: { title: 'Order cancelled', body: (c) => `Order ${c} was cancelled by support. Open the order for details.` },
+  // An order reaches these only when a refund was really sent.
+  REFUND_INITIATED: { title: 'Refund started', body: (c) => `A refund for order ${c} has been started. Open the order for details.` },
+  REFUNDED: { title: 'Refunded', body: (c) => `Order ${c} has been refunded. Open the order for details.` }
 };
 
 export const MILESTONE_STATUSES = Object.keys(COPY);
@@ -31,7 +37,8 @@ export async function pushOrderMilestone(a: {
       title: copy.title,
       body: copy.body(a.code),
       url: `/orders/${a.orderId}`,
-      tag: `order-${a.orderId}`
+      // Own tag, so a refund notice does not replace the cancellation notice.
+      tag: a.status.startsWith('REFUND') ? `refund-${a.orderId}` : `order-${a.orderId}`
     });
   } catch (e) {
     log.error({ err: (e as Error).message, orderId: a.orderId, status: a.status }, 'order milestone web push failed');

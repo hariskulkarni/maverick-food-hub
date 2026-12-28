@@ -1,0 +1,58 @@
+/** Identity papers are refused until the current notice is accepted; PAN works instead of Aadhaar. */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const m = vi.hoisted(() => ({ profile: null as any, updates: [] as any[], audits: [] as string[] }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => ({ user: { id: 'u1', role: 'RIDER' } }) }));
+vi.mock('@/server/audit', () => ({ audit: async (a: string) => { m.audits.push(a); } }));
+vi.mock('@/server/storage', () => ({ storage: () => { throw new Error('must not store'); } }));
+vi.mock('@/server/db', () => ({
+  prisma: {
+    riderProfile: {
+      findUnique: async () => m.profile,
+      update: async ({ data }: any) => { m.updates.push(data); return { id: 'r1' }; },
+    },
+  },
+}));
+
+import { POST as consent } from '@/app/api/rider/consent/route';
+import { POST as uploadKyc } from '@/app/api/rider/kyc/route';
+import { evaluateKycGate } from '@/server/rider-kyc-gate';
+import { RIDER_CONSENT } from '@/lib/rider-consent';
+
+const post = (body: unknown) => consent({ json: async () => body, headers: new Headers() } as any);
+beforeEach(() => { m.updates = []; m.audits = []; m.profile = { id: 'r1', userId: 'u1', kycConsentVersion: null, user: { name: 'T' } }; });
+
+describe('rider consent', () => {
+  it('stores version and time for the current notice only', async () => {
+    expect((await post({ kind: 'kyc', version: 'old' })).status).toBe(409);
+    expect((await post({ kind: 'other', version: 'x' })).status).toBe(400);
+    expect(m.updates).toEqual([]);
+    expect((await post({ kind: 'location', version: RIDER_CONSENT.location.version })).status).toBe(200);
+    expect(m.updates).toEqual([{ locationConsentVersion: RIDER_CONSENT.location.version, locationConsentAt: expect.any(Date) }]);
+    expect(m.audits).toEqual(['rider.consent']);
+  });
+  it('refuses a document upload without it', async () => {
+    const r = await uploadKyc({ headers: new Headers(), formData: async () => new FormData() } as any);
+    expect(r.status).toBe(428);
+    // Old app builds print a plain-text answer of up to 300 characters as it is, and JSON raw.
+    const text = await r.text();
+    expect(text).toContain('flavrly.in/rider/kyc');
+    expect(text.length).toBeLessThanOrEqual(300);
+    expect(text).not.toMatch(/^[<{]/);
+    m.profile.kycConsentVersion = RIDER_CONSENT.kyc.version;
+    const next = await uploadKyc({ headers: new Headers(), formData: async () => new FormData() } as any);
+    expect(next.status).toBe(400);
+  });
+});
+
+describe('identity document', () => {
+  const ok = (type: string) => ({ type, status: 'APPROVED', expiresOn: null }) as any;
+  const rest = ['DRIVING_LICENSE', 'VEHICLE_RC', 'VEHICLE_INSURANCE'].map(ok);
+  it('accepts Aadhaar or PAN, and needs one of them', () => {
+    expect(evaluateKycGate([...rest, ok('PAN_CARD')], true).canGoOnline).toBe(true);
+    expect(evaluateKycGate([...rest, ok('AADHAAR')], true).canGoOnline).toBe(true);
+    const none = evaluateKycGate(rest, true);
+    expect(none.canGoOnline).toBe(false);
+    expect(none.message).toContain('Aadhaar card or PAN card');
+  });
+});

@@ -5,9 +5,9 @@ import { BrandMark } from '@/components/brand-mark';
 import { ArrowLeft } from 'lucide-react';
 
 const VALUE_LINES = [
-  'Order from every kitchen in town',
+  'Order from kitchens near you',
   'Track every order in real time',
-  'Pay how you like — UPI, COD, wallet'
+  'See every charge before you pay'
 ];
 
 /**
@@ -51,8 +51,7 @@ export function MarketingPanel({
           <BrandMark className="text-xl" />
         </Link>
         <p className="mt-3 text-sm text-muted-foreground max-w-xs">
-          Order from every kitchen in town — faster reorders, live tracking,
-          and pay any way you like.
+          Order from kitchens near you, reorder quickly and follow each order live.
         </p>
       </div>
     );
@@ -102,10 +101,8 @@ export function MarketingPanel({
         </div>
 
         <div className="mt-12 grid grid-cols-2 gap-4">
-          <Stat label="Restaurants live" value={String(restaurantsLive)} />
-          <Stat label="Cuisines" value={String(cuisinesCount)} />
-          <Stat label="Avg delivery" value="~35 min" />
-          <Stat label="Free signup" value="Always" />
+          {restaurantsLive > 0 && <Stat label="Restaurants live" value={String(restaurantsLive)} />}
+          {cuisinesCount > 0 && <Stat label="Cuisines" value={String(cuisinesCount)} />}
         </div>
       </div>
 
@@ -118,7 +115,6 @@ export function MarketingPanel({
           <ArrowLeft className="size-3.5" />
           Back to home
         </Link>
-        <div>Trusted by 2,000+ kitchens across India</div>
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { api } from './api';
+import { reportNativeError } from './crash-reporter';
 
 // `storeClient` === running inside the Expo Go app.
 const IS_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -45,15 +46,8 @@ export function usePushRegistration(enabled: boolean) {
           }),
         });
 
-        const existing = await Notifications.getPermissionsAsync();
-        let status = existing.status;
-        if (status !== 'granted') {
-          const requested = await Notifications.requestPermissionsAsync();
-          status = requested.status;
-        }
-        if (status !== 'granted' || cancelled) return;
-
-        // Android needs a channel for heads-up display of incoming pings.
+        // Android needs a channel for heads-up display of incoming pings, and
+        // Android 13+ only shows the permission prompt once a channel exists.
         // We have two channels:
         //   - 'orders' at MAX importance → heads-up + sound + vibration, the
         //     loud "new delivery!" channel. Cannot be silenced by the user
@@ -75,11 +69,23 @@ export function usePushRegistration(enabled: boolean) {
           });
         }
 
-        const tokenResponse = await Notifications.getExpoPushTokenAsync();
+        const existing = await Notifications.getPermissionsAsync();
+        let status = existing.status;
+        if (status !== 'granted') {
+          const requested = await Notifications.requestPermissionsAsync();
+          status = requested.status;
+        }
+        if (status !== 'granted' || cancelled) return;
+
+        const tokenResponse = await Notifications.getExpoPushTokenAsync({
+          projectId: Constants.expoConfig?.extra?.eas?.projectId,
+        });
         if (cancelled) return;
-        await api.registerPushToken(tokenResponse.data).catch(() => {});
-      } catch {
-        // Push is a nice-to-have — never block the app on it.
+        await api.registerPushToken(tokenResponse.data);
+      } catch (e) {
+        // Never block the app on push, but do report it: a build without its
+        // Firebase file fails exactly here and riders would silently get no orders.
+        reportNativeError(e, 'native', 'push-registration');
       }
     })();
 

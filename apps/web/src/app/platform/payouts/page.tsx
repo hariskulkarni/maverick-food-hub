@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { formatIst } from '@/lib/ist';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { PayoutRuleEditor } from './editor';
@@ -73,8 +74,8 @@ export default async function PayoutRulesPage() {
                     {Number(h.weekendBonus) > 0 && ` · Wknd ₹${Number(h.weekendBonus).toFixed(0)}`}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {new Date(h.effectiveFrom).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
-                    {h.effectiveTo && <> — {new Date(h.effectiveTo).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</>}
+                    {formatIst(new Date(h.effectiveFrom), { dateStyle: 'medium' })}
+                    {h.effectiveTo && <> — {formatIst(new Date(h.effectiveTo), { dateStyle: 'medium' })}</>}
                   </td>
                   <td className="px-4 py-3">
                     {h.isActive

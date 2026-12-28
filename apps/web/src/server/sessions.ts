@@ -10,10 +10,15 @@
  *     moment a newer login rotates currentSessionId, the older device's sid no
  *     longer matches → its token is treated as invalid → forced logout.
  *
- * This applies to ALL roles (customer, rider, kitchen, admin, super-admin).
+ * Exception: KITCHEN accounts are shared by the tablets of one kitchen, so each
+ * may hold up to KITCHEN_SESSION_CAP sessions. Those are checked against their
+ * own UserSession row, so anything that revokes the rows still ends all of them.
  */
 
+import { Role } from '@prisma/client';
 import { prisma } from './db';
+
+export const KITCHEN_SESSION_CAP = 5;
 
 export interface NewSessionMeta {
   userAgent?: string | null;
@@ -22,18 +27,26 @@ export interface NewSessionMeta {
 
 /**
  * Start a fresh session for a just-authenticated user: revoke all of their
- * existing sessions, create a new one, and make it the current session. Returns
- * the new session id to stamp into the JWT. Best-effort: on any DB error we
- * return null and the caller falls back to a session-less token (the user is
- * still logged in, just without single-device enforcement for that login).
+ * existing sessions (KITCHEN: only those over the cap), create a new one, and make it the current session. Returns
+ * the new session id to stamp into the JWT, or null on a DB error (the caller
+ * then refuses the login: a token without a session could not be revoked).
  */
 export async function startSession(userId: string, meta: NewSessionMeta = {}): Promise<string | null> {
   try {
     const now = new Date();
     const session = await prisma.$transaction(async (tx) => {
-      // Revoke every currently-active session for this user (single device).
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
+      // KITCHEN keeps the tablets used most recently; everybody else is single device.
+      const keep = user?.role === Role.KITCHEN
+        ? await tx.userSession.findMany({
+            where: { userId, revokedAt: null, client: null },
+            orderBy: { lastSeenAt: 'desc' },
+            take: KITCHEN_SESSION_CAP - 1,
+            select: { id: true },
+          })
+        : [];
       await tx.userSession.updateMany({
-        where: { userId, revokedAt: null },
+        where: { userId, revokedAt: null, ...(keep.length ? { id: { notIn: keep.map((s) => s.id) } } : {}) },
         data: { revokedAt: now, revokedReason: 'superseded' },
       });
       const created = await tx.userSession.create({
@@ -53,25 +66,22 @@ export async function startSession(userId: string, meta: NewSessionMeta = {}): P
 }
 
 /**
- * Is `sid` still the user's current, non-revoked session? Tokens minted before
- * single-session was deployed won't carry a sid — we treat a missing sid as
- * valid (grandfathered) so we don't mass-logout everyone on rollout; those
- * tokens get a real sid the next time the user logs in.
+ * Is `sid` still the user's current session (KITCHEN: any session of theirs that
+ * is not revoked)? A token without a sid
+ * is refused. A DB error is thrown, never answered: the caller (jwt callback)
+ * denies that one request and keeps the cookie so the next one is re-checked.
  */
 export async function isSessionActive(userId: string, sid: string | undefined | null): Promise<boolean> {
-  if (!sid) return true; // grandfather pre-rollout tokens
-  try {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { currentSessionId: true } });
-    if (!user) return false;
-    if (user.currentSessionId !== sid) return false;
-    // Touch lastSeenAt opportunistically (fire-and-forget, never blocks auth).
-    prisma.userSession.update({ where: { id: sid }, data: { lastSeenAt: new Date() } }).catch(() => {});
-    return true;
-  } catch {
-    // On a transient DB error, fail OPEN (don't lock a legitimate user out over
-    // a blip). The next request re-checks.
-    return true;
-  }
+  if (!sid) return false;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { currentSessionId: true, role: true } });
+  if (!user) return false;
+  if (user.role === Role.KITCHEN) {
+    const row = await prisma.userSession.findUnique({ where: { id: sid }, select: { userId: true, revokedAt: true, client: true } });
+    if (!row || row.userId !== userId || row.revokedAt || row.client) return false;
+  } else if (user.currentSessionId !== sid) return false;
+  // Touch lastSeenAt opportunistically (fire-and-forget, never blocks auth).
+  prisma.userSession.update({ where: { id: sid }, data: { lastSeenAt: new Date() } }).catch(() => {});
+  return true;
 }
 
 /** Revoke a single session (used by the security UI's "terminate" + on logout). */
@@ -100,7 +110,7 @@ export async function listSessions(userId: string, limit = 20) {
       take: limit,
       select: { id: true, userAgent: true, ipAddress: true, createdAt: true, lastSeenAt: true, revokedAt: true },
     }),
-    prisma.user.findUnique({ where: { id: userId }, select: { currentSessionId: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { currentSessionId: true, role: true } }),
   ]);
   return rows.map((r) => ({
     id: r.id,
@@ -108,7 +118,7 @@ export async function listSessions(userId: string, limit = 20) {
     ipAddress: r.ipAddress,
     createdAt: r.createdAt,
     lastSeenAt: r.lastSeenAt,
-    active: r.revokedAt === null && r.id === user?.currentSessionId,
+    active: r.revokedAt === null && (user?.role === Role.KITCHEN || r.id === user?.currentSessionId),
     revokedAt: r.revokedAt,
   }));
 }

@@ -1,6 +1,7 @@
 /**
- * Pre-launch test customer accounts: in PRODUCTION with a real SMS provider, an
- * active test account gets its OTP back for the screen and nothing is sent;
+ * Pre-launch test customer accounts: on a demo deployment (DEMO_MODE=true) an
+ * active test account gets its OTP back for the screen and nothing is sent; in
+ * production without DEMO_MODE the code is never shown and the send fails;
  * everyone else (incl. a deleted / unflagged account) gets the normal SMS path
  * and never sees the code.
  */
@@ -38,6 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('NOTIFIER_SMS', 'msg91');
+  vi.stubEnv('DEMO_MODE', 'true');
   vi.stubEnv('OTP_DEMO_MODE', '');
   vi.stubEnv('OTP_DEBUG_LOG', '');
   h.prisma.otpAttempt.upsert.mockResolvedValue({ id: `${PHONE}:LOGIN`, lockedUntil: null, attempts: 0 });
@@ -74,6 +76,14 @@ describe('sendOtp — pre-launch test account', () => {
     expect(h.prisma.otpToken.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ codeHash: 'hashed', phone: PHONE }) }));
   });
 
+  it('production without DEMO_MODE: no code for a test account, a clear failure instead', async () => {
+    vi.stubEnv('DEMO_MODE', '');
+    h.prisma.user.findFirst.mockResolvedValue({ id: 'test-user' });
+    const { sendOtp, OtpDeliveryError } = await loadOtp();
+    await expect(sendOtp({ phone: PHONE, purpose: 'login' })).rejects.toBeInstanceOf(OtpDeliveryError);
+    expect(h.sms).not.toHaveBeenCalled();
+  });
+
   it('a deleted / unflagged number gets the normal SMS path and no on-screen code', async () => {
     h.prisma.user.findFirst.mockResolvedValue(null);
     const { sendOtp } = await loadOtp();
@@ -92,6 +102,7 @@ describe('sendOtp — pre-launch test account', () => {
 
 describe('test-account admin helpers', () => {
   it('create: new number becomes a CUSTOMER test account in +91 form', async () => {
+    h.prisma.user.findFirst.mockResolvedValue(null);
     h.prisma.user.findUnique.mockResolvedValue(null);
     h.prisma.user.create.mockResolvedValue({ id: 'u1' });
     const { createTestAccount } = await import('@/server/test-accounts');

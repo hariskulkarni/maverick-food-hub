@@ -13,6 +13,8 @@ import { NextRequest } from 'next/server';
 import argon2 from 'argon2';
 import { prisma } from '@/server/db';
 import { rateLimit } from '@/server/http/rate-limit';
+import { requestMeta } from '@/server/http/client-ip';
+import { findUserByEmail, normalizeEmail } from '@/server/user-lookup';
 import { getPlatformSecurity, isLockedOut, lockoutRemainingMs, recordLoginFailure, recordLoginSuccess } from '@/server/2fa';
 import { audit } from '@/server/audit';
 import { ADMIN_MIN_PASSWORD_LENGTH } from '@/server/platform-user-admin';
@@ -26,7 +28,8 @@ export async function POST(req: NextRequest) {
 
   let body: { email?: string; password?: string; newPassword?: string } = {};
   try { body = await req.json(); } catch { /* ignore */ }
-  const email = String(body.email ?? '').toLowerCase().trim();
+  const email = normalizeEmail(body.email);
+  const meta = requestMeta(req.headers);
   const password = String(body.password ?? '');
   const newPassword = String(body.newPassword ?? '');
   if (!email || !password) return Response.json({ ok: false });
@@ -37,21 +40,26 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Choose a password different from the temporary one.' }, { status: 400 });
   }
 
-  if (await isLockedOut(email)) {
-    await audit('auth.login.locked', { entityType: 'User', after: { email, via: 'staff.change-password' } }).catch(() => {});
-    return Response.json({ ok: false, locked: true, retryAfterSeconds: Math.ceil(await lockoutRemainingMs(email) / 1000) });
+  if (await isLockedOut(email, meta.ipAddress)) {
+    await audit('auth.login.locked', { ...meta, entityType: 'User', after: { email, via: 'staff.change-password' } }).catch(() => {});
+    return Response.json({ ok: false, locked: true, retryAfterSeconds: Math.ceil(await lockoutRemainingMs(email, meta.ipAddress) / 1000) });
   }
   const sec = await getPlatformSecurity().catch(() => ({ lockoutMinutes: undefined }));
   const lockoutMinutes = sec.lockoutMinutes ?? 15;
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const failed = async (reason: string, u: { id: string } | null) => {
+    await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+    await audit('auth.login.failed', { ...meta, actorId: u?.id, entityType: 'User', entityId: u?.id, after: { reason, email, via: 'staff.change-password' } }).catch(() => {});
+  };
+
+  const user = await findUserByEmail(email);
   if (!user || !user.passwordHash || user.suspendedAt || user.deletedAt || !user.mustChangePassword) {
-    await recordLoginFailure(email, lockoutMinutes);
+    await failed(user ? 'not_allowed' : 'unknown_account', user);
     return Response.json({ ok: false });
   }
   const okPw = await argon2.verify(user.passwordHash, password).catch(() => false);
   if (!okPw) {
-    await recordLoginFailure(email, lockoutMinutes);
+    await failed('bad_password', user);
     return Response.json({ ok: false });
   }
 
@@ -63,6 +71,7 @@ export async function POST(req: NextRequest) {
   if (claimed.count !== 1) return Response.json({ ok: false });
   await recordLoginSuccess(email);
   await audit('auth.password.changed_after_reset', {
+    ...meta,
     actorId: user.id, actorRole: user.role, entityType: 'User', entityId: user.id,
   }).catch(() => {});
   return Response.json({ ok: true });

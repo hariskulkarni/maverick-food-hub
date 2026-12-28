@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { restaurantFssaiBlocker } from '@/server/food-license';
 import { RestaurantsExplorer } from './explorer';
 import { Building2, CheckCircle2, Clock, Pause, XCircle, Plus, Network } from 'lucide-react';
 
@@ -29,7 +30,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
   const [rows, statusGroups, cuisines, groupTops] = await Promise.all([
     prisma.restaurant.findMany({
       where,
-      include: { owner: { select: { name: true, email: true } }, _count: { select: { branches: true } } },
+      include: { owner: { select: { name: true, email: true } }, branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true } }, _count: { select: { branches: true, children: true } } },
       // sortOrder = curated sequence (super-admin drag-and-drop); status keeps
       // pending/active/etc. groups apart; createdAt is the final tiebreaker.
       orderBy: [{ sortOrder: 'asc' }, { status: 'asc' }, { createdAt: 'desc' }]
@@ -46,6 +47,12 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
 
   const counts = { ALL: 0, PENDING: 0, ACTIVE: 0, SUSPENDED: 0, REJECTED: 0 } as Record<string, number>;
   for (const g of statusGroups) { counts[g.status] = g._count; counts.ALL += g._count; }
+
+  // Flagged for anything live or waiting for approval; shown on the card.
+  const withFssai = rows.map(({ branches, ...r }) => ({
+    ...r,
+    fssaiIssue: r.status === 'ACTIVE' || r.status === 'PENDING' ? restaurantFssaiBlocker(branches, r._count.children > 0) : null
+  }));
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -89,7 +96,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
       )}
 
       <RestaurantsExplorer
-        initial={JSON.parse(JSON.stringify(rows))}
+        initial={JSON.parse(JSON.stringify(withFssai))}
         cuisines={cuisines.map((c) => c.cuisine!).filter(Boolean)}
         filters={{ status, q, cuisine }}
       />

@@ -134,6 +134,8 @@ describe('verifyOtp — lockout after repeated failures', () => {
       expiresAt: new Date(Date.now() + 60_000)
     });
     argon2Mock.verify.mockResolvedValueOnce(false);
+    prismaMock.otpToken.updateMany.mockResolvedValueOnce({ count: 1 });
+    prismaMock.otpAttempt.update.mockResolvedValueOnce(freshTracker({ attempts: 5 }));
 
     const ok = await verifyOtp({ phone: PHONE, code: '999999' });
     expect(ok).toBe(false);
@@ -142,6 +144,6 @@ describe('verifyOtp — lockout after repeated failures', () => {
     const updates = prismaMock.otpAttempt.update.mock.calls.map((c: any[]) => c[0]);
     const wrote = updates.find((u: any) => u.data && u.data.lockedUntil);
     expect(wrote).toBeTruthy();
-    expect(wrote.data.attempts).toBe(5);
+    expect(updates[0].data.attempts).toEqual({ increment: 1 });
   });
 });

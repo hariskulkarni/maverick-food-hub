@@ -21,6 +21,7 @@ permissions:
 concurrency:
   group: deploy-production
   cancel-in-progress: false
+  queue: max # wait, do not replace another waiting run
 jobs:
   configure:
     name: Configure Google sign-in
@@ -40,6 +41,7 @@ jobs:
           GOOGLE_SIGNIN_CLIENT_ID: ${{ inputs.client_id }}
           GOOGLE_SIGNIN_CLIENT_SECRET: ${{ inputs.use_secret && secrets.GOOGLE_SIGNIN_CLIENT_SECRET || '' }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
-            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-            "GOOGLE_SIGNIN_CLIENT_ID='${GOOGLE_SIGNIN_CLIENT_ID}' GOOGLE_SIGNIN_CLIENT_SECRET='${GOOGLE_SIGNIN_CLIENT_SECRET}' bash -lc 'cd ${APP_DIR} && bash scripts/configure-google-signin.sh'"
+          # The secret goes over standard input, so it is on no command line.
+          remote="cd $(printf '%q' "$APP_DIR") && GOOGLE_SIGNIN_CLIENT_ID=$(printf '%q' "$GOOGLE_SIGNIN_CLIENT_ID") bash scripts/configure-google-signin.sh"
+          printf '%s\n' "$GOOGLE_SIGNIN_CLIENT_SECRET" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "$remote"

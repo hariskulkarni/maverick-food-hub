@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
+import { removeKycFile } from '@/server/rider-deletion';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return new Response('Approved documents cannot be self-deleted; contact support.', { status: 409 });
   }
 
+  if (!(await removeKycFile(doc.fileUrl))) {
+    return new Response('The file could not be deleted. Please try again, or contact support.', { status: 502 });
+  }
   await prisma.riderKycDocument.delete({ where: { id } });
 
   await audit('kyc.delete', {

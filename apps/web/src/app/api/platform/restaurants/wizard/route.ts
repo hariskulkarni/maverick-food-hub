@@ -15,7 +15,10 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import argon2 from 'argon2';
 import { Prisma, Role } from '@prisma/client';
+import { fssaiBlocker } from '@/server/food-license';
 import { prisma } from '@/server/db';
+import { findUserByEmail, findUserByPhone } from '@/server/user-lookup';
+import { toIndianMobileE164 } from '@/server/phone';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { log } from '@/server/log';
@@ -73,8 +76,9 @@ const BranchSchema = z.object({
   baseDeliveryFee:  z.number().min(0).max(2000).default(40),
   perKmDeliveryFee: z.number().min(0).max(200).default(8),
   packagingFee:     z.number().min(0).max(1000).default(20),
-  // Optional at creation; the owner's setup guide asks for anything missing.
-  fssaiLicenseNumber: z.string().trim().regex(/^\d{14}$/, 'FSSAI number must be 14 digits').optional().nullable().or(z.literal('').transform(() => null)),
+  // The wizard creates a live restaurant, so a valid licence is compulsory.
+  fssaiLicenseNumber: z.string().transform((v) => v.replace(/\s+/g, '')),
+  fssaiExpiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'FSSAI expiry date is required'),
   // 7 rows (0 = Sunday). A closed day is openMin = closeMin = 0. Omitted ⇒ no
   // rows (legacy "always open"), which the readiness check flags.
   hours: z.array(z.object({
@@ -82,6 +86,9 @@ const BranchSchema = z.object({
     openMin: z.number().int().min(0).max(1440),
     closeMin: z.number().int().min(0).max(1440)
   })).length(7).optional()
+}).superRefine((v, ctx) => {
+  const why = fssaiBlocker(v.fssaiLicenseNumber, v.fssaiExpiresOn);
+  if (why) ctx.addIssue({ code: 'custom', path: ['fssaiLicenseNumber'], message: why });
 });
 
 const StaffSchema = z.object({
@@ -94,7 +101,11 @@ const StaffSchema = z.object({
 });
 
 const RiderSchema = z.object({
-  phone: z.string().min(6).max(20),
+  phone: z.string().max(20).transform((v, ctx) => {
+    const phone = toIndianMobileE164(v);
+    if (!phone) ctx.addIssue({ code: 'custom', message: 'Enter a 10-digit Indian mobile number' });
+    return phone ?? '';
+  }),
   name: OptionalString,
   vehicleType: z.enum(['BIKE', 'SCOOTER', 'BICYCLE']).default('BIKE'),
   vehicleNumber: OptionalString
@@ -218,10 +229,7 @@ export async function POST(req: NextRequest) {
   if (new Set(staffEmails).size !== staffEmails.length) {
     return isJsonError(400, 'DUPLICATE_EMAIL', 'Each staff email must be unique within the wizard.');
   }
-  const existingByEmail = await prisma.user.findMany({
-    where: { email: { in: staffEmails } },
-    select: { email: true }
-  });
+  const existingByEmail = (await Promise.all(staffEmails.map((e) => findUserByEmail(e)))).filter((u) => u !== null);
   if (existingByEmail.length > 0) {
     return isJsonError(409, 'EMAIL_TAKEN', 'One or more staff emails are already registered.', {
       emails: existingByEmail.map((u) => u.email)
@@ -229,15 +237,12 @@ export async function POST(req: NextRequest) {
   }
 
   // Rider phone uniqueness ─ same defensive check.
-  const riderPhones = body.riders.map((r) => r.phone.trim()).filter(Boolean);
+  const riderPhones = body.riders.map((r) => r.phone);
   if (new Set(riderPhones).size !== riderPhones.length) {
     return isJsonError(400, 'DUPLICATE_PHONE', 'Rider phone numbers must be unique within the wizard.');
   }
   if (riderPhones.length > 0) {
-    const existingPhones = await prisma.user.findMany({
-      where: { phone: { in: riderPhones } },
-      select: { phone: true }
-    });
+    const existingPhones = (await Promise.all(riderPhones.map((p) => findUserByPhone(p)))).filter((u) => u !== null);
     if (existingPhones.length > 0) {
       return isJsonError(409, 'PHONE_TAKEN', 'One or more rider phone numbers are already registered.', {
         phones: existingPhones.map((u) => u.phone)
@@ -406,7 +411,8 @@ export async function POST(req: NextRequest) {
           baseDeliveryFee: new Prisma.Decimal(body.branch.baseDeliveryFee),
           perKmDeliveryFee: new Prisma.Decimal(body.branch.perKmDeliveryFee),
           packagingFee: new Prisma.Decimal(body.branch.packagingFee),
-          fssaiLicenseNumber: body.branch.fssaiLicenseNumber ?? null,
+          fssaiLicenseNumber: body.branch.fssaiLicenseNumber,
+          fssaiExpiresOn: new Date(body.branch.fssaiExpiresOn),
           ...(body.branch.hours ? { hours: { create: body.branch.hours } } : {})
         }
       });
@@ -444,7 +450,7 @@ export async function POST(req: NextRequest) {
 
       // 7. Optional starter riders.
       for (const r of body.riders) {
-        const phone = r.phone.trim();
+        const phone = r.phone;
         const u = await tx.user.create({
           data: {
             phone,

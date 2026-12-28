@@ -100,7 +100,7 @@ describe('sendWebPush', () => {
     h.sendNotification
       .mockRejectedValueOnce(Object.assign(new Error('gone'), { statusCode: code }))
       .mockResolvedValueOnce({});
-    await sendWebPush('u1', { title: 'T', body: 'B' });
+    await expect(sendWebPush('u1', { title: 'T', body: 'B' })).resolves.toEqual({ sent: 1 }); // only accepted devices count
     expect(h.sendNotification).toHaveBeenCalledTimes(2);
     expect(h.prisma.webPushSubscription.deleteMany).toHaveBeenCalledWith({
       where: { endpoint: { in: ['https://e/1'] } }
@@ -109,7 +109,7 @@ describe('sendWebPush', () => {
   it('does not prune or throw on other errors', async () => {
     h.prisma.webPushSubscription.findMany.mockResolvedValue(subs);
     h.sendNotification.mockRejectedValue(Object.assign(new Error('boom'), { statusCode: 500 }));
-    await expect(sendWebPush('u1', { title: 'T', body: 'B' })).resolves.toBeUndefined();
+    await expect(sendWebPush('u1', { title: 'T', body: 'B' })).resolves.toEqual({ sent: 0 });
     expect(h.prisma.webPushSubscription.deleteMany).not.toHaveBeenCalled();
   });
   it('no-ops with no subscriptions', async () => {

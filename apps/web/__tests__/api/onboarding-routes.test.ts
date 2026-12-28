@@ -37,6 +37,7 @@ vi.mock('@/server/tenancy', () => ({
 vi.mock('@/server/menu-io', () => ({ applyMenuImport: async (branchId: string, rows: any[]) => { h.applyCalls.push({ branchId, rows }); return { created: rows.length, updated: 0, skipped: 0, categoriesCreated: 2 }; } }));
 vi.mock('@/server/db', () => ({
   prisma: {
+    $queryRaw: async () => [],
     onboardingProgress: {
       findUnique: async () => h.progressRow,
       upsert: async ({ create, update }: any) => (h.progressRow = { ...(h.progressRow ?? create), ...(h.progressRow ? update : {}) }),

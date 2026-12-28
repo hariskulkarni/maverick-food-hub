@@ -18,10 +18,11 @@
  * Mobile-first (riders are on phones); a desktop layout shows the QR alongside.
  */
 import { brand } from '@/lib/brand';
+import { legal } from '@/lib/legal';
 import { qrPngDataUrl } from '@/server/qr-image';
-import { Download, Smartphone, MapPin, Wallet, ShieldCheck, Phone, MessageCircle, Sparkles, LogIn } from 'lucide-react';
+import { Download, Smartphone, MapPin, ShieldCheck, Phone, Sparkles, LogIn } from 'lucide-react';
 import Link from 'next/link';
-import { downloadPath, formatBytes, getRiderAppDownloadInfo, publicBaseUrl } from '@/server/app-releases';
+import { downloadPath, formatBytes, getRiderAppDownloadInfo } from '@/server/app-releases';
 import { AppDownloadCard } from '@/components/rider/app-download-card';
 import { BrandMark } from '@/components/brand-mark';
 import { InstallGuide } from './install-guide';
@@ -29,14 +30,13 @@ import { UsageTutorial } from './usage-tutorial';
 import { EarningsCalculator } from './earnings-calculator';
 import { Faq } from './faq';
 import { Reveal } from './reveal';
-import { StatsCounter } from './stats-counter';
 import { CopyLinkButton } from './copy-link-button';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
   const title = `Become a ${brand.name} rider — download the app`;
-  const description = `Earn flexibly delivering with ${brand.name}. Set your own hours, get paid per delivery + surge bonuses. Install the Android app in under a minute.`;
+  const description = `Deliver with ${brand.name}. Choose when you go online and get paid per delivery.`;
   return {
     title,
     description,
@@ -55,12 +55,9 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
   const { download } = await searchParams;
   const info = await getRiderAppDownloadInfo();
   const release = info.android;
-  // Counted download route when a release is published; the legacy static APK
-  // only as a fallback for deployments that haven't published one yet.
-  const apkHref = release ? downloadPath('ANDROID', 'STABLE') : info.legacy?.url ?? null;
-  const fullUrl = release ? release.downloadUrl : `${publicBaseUrl()}${info.legacy?.url ?? '/rider-app'}`;
-  const sizeLabel = formatBytes(release ? release.fileSize : info.legacy?.fileSize);
-  const qrPng = apkHref ? await qrPngDataUrl(fullUrl, 320) : null;
+  const apkHref = release ? downloadPath('ANDROID', 'STABLE') : null;
+  const sizeLabel = formatBytes(release?.fileSize);
+  const qrPng = release ? await qrPngDataUrl(release.downloadUrl, 320) : null;
 
   return (
     <main className="min-h-dvh overflow-x-hidden">
@@ -81,11 +78,11 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
             </div>
             <h1 className="display mt-4 text-4xl md:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-tight">
               Deliver on your own time.<br />
-              <span className="text-primary">Withdraw anytime.</span>
+              <span className="text-primary">Get paid per delivery.</span>
             </h1>
             <p className="mt-5 text-base md:text-lg text-muted-foreground max-w-xl">
-              Join hundreds of riders earning with {brand.name}. Set your own hours, get paid for every delivery
-              plus surge bonuses — tracked in the app, withdraw to your UPI or bank whenever you like.
+              Go online when you want to work. The app shows what each delivery pays before you accept it, and keeps
+              a record of your earnings and payouts.
             </p>
 
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
@@ -106,12 +103,12 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
                   <Download className="size-5" /> Download details
                 </a>
               )}
-              {apkHref && <CopyLinkButton url={fullUrl} />}
+              {release && <CopyLinkButton url={release.downloadUrl} />}
             </div>
             {(!apkHref || download === 'unavailable') && (
               <p className="mt-2 text-xs text-warning flex items-center gap-1.5" role="status">
                 <span className="inline-block size-1.5 rounded-full bg-warning animate-pulse" />
-                The app download is being updated — please try again shortly.
+                There is no version of the app to download right now.
               </p>
             )}
             {sizeLabel && <p className="mt-2 text-xs text-muted-foreground sm:hidden">{sizeLabel} · Android only · Free</p>}
@@ -141,16 +138,7 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
                     <div className="mt-1 text-xs text-white/80 inline-flex items-center gap-1">
                       <span className="size-1.5 rounded-full bg-pop pulse-soft" /> Looking for orders
                     </div>
-                    <div className="mt-8 w-full rounded-2xl bg-white/10 backdrop-blur p-4 text-left">
-                      <div className="text-[10px] uppercase tracking-wider text-white/70">Today</div>
-                      <div className="display text-2xl font-bold">₹1,247</div>
-                      <div className="mt-1 text-[11px] text-white/80">12 deliveries · 4.9 ★</div>
-                    </div>
-                    <div className="mt-3 w-full rounded-2xl border border-white/30 p-3 text-left animate-pulse">
-                      <div className="text-[10px] uppercase tracking-wider text-white/80">New order · 0.4 km</div>
-                      <div className="text-xs font-semibold mt-0.5">Bowl &amp; Barbeque → Brodipet</div>
-                      <div className="text-[10px] text-white/70 mt-0.5">~12 min · ₹78</div>
-                    </div>
+                    <div className="mt-8 text-[10px] uppercase tracking-wider text-white/70">Example screen</div>
                   </div>
                 </div>
               </div>
@@ -172,29 +160,14 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
         </div>
       </section>
 
-      {/* ─── STATS ─────────────────────────────────────────────────────────── */}
-      <Reveal>
-        <section className="border-y bg-muted/30">
-          <div className="container py-8 md:py-10">
-            {/* Phones: stack vertically — three big counters look better one-per-row
-                at 360px than crammed 3-up with tiny numbers. md+ keeps 3-col. */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
-              <StatsCounter end={4.9} label="Avg rider rating" decimals={1} suffix=" ★" />
-              <StatsCounter end={45000} label="Monthly deliveries" prefix="" />
-              <StatsCounter end={1500} label="Active riders this week" prefix="" suffix="+" />
-            </div>
-          </div>
-        </section>
-      </Reveal>
-
       {/* ─── INSTALL GUIDE ─────────────────────────────────────────────────── */}
       <section id="install" className="container py-16 md:py-20">
         <Reveal>
           <div className="max-w-2xl mb-10">
             <div className="text-xs font-semibold uppercase tracking-wider text-primary">Get set up</div>
-            <h2 className="display mt-1 text-3xl md:text-4xl font-bold">Install in under a minute</h2>
+            <h2 className="display mt-1 text-3xl md:text-4xl font-bold">Install the app</h2>
             <p className="mt-3 text-muted-foreground">
-              A few taps. No Play Store required. Your data and progress carry over if you reinstall — and the app tells you when an update is out.
+              Install it straight from this site. The app tells you when an update is out.
             </p>
           </div>
         </Reveal>
@@ -208,9 +181,9 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
           <Reveal>
             <div className="max-w-2xl mb-10">
               <div className="text-xs font-semibold uppercase tracking-wider text-primary">Your first delivery</div>
-              <h2 className="display mt-1 text-3xl md:text-4xl font-bold">From login to paid in 5 steps</h2>
+              <h2 className="display mt-1 text-3xl md:text-4xl font-bold">Five steps, from sign-in to delivered</h2>
               <p className="mt-3 text-muted-foreground">
-                Tap through the steps below — each one shows you exactly what to expect on your phone.
+                Tap through the steps below — each one shows an example of the screen.
               </p>
             </div>
           </Reveal>
@@ -223,10 +196,10 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
         <Reveal>
           <div className="max-w-2xl mb-10">
             <div className="text-xs font-semibold uppercase tracking-wider text-primary">What you earn</div>
-            <h2 className="display mt-1 text-3xl md:text-4xl font-bold">Real numbers, real riders</h2>
+            <h2 className="display mt-1 text-3xl md:text-4xl font-bold">What a delivery pays</h2>
             <p className="mt-3 text-muted-foreground">
-              Drag the slider to see how distance, surge, and tier add up. These are real per-delivery figures
-              — exactly the maths used inside the app.
+              Drag the slider to see how distance, surge and tier add up at the platform&apos;s default rates. The rate
+              where you ride can differ; the app shows the exact amount before you accept.
             </p>
           </div>
         </Reveal>
@@ -239,12 +212,11 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
           <div className="container py-16 md:py-20">
             <div className="max-w-2xl mb-10">
               <div className="text-xs font-semibold uppercase tracking-wider text-primary">Safety, built in</div>
-              <h2 className="display mt-1 text-3xl md:text-4xl font-bold">You&apos;re never riding alone</h2>
+              <h2 className="display mt-1 text-3xl md:text-4xl font-bold">Tools for when something goes wrong</h2>
             </div>
-            <div className="grid gap-5 md:grid-cols-3 reveal-stagger">
-              <Pillar icon={ShieldCheck} title="One-tap SOS" body="A red SOS button on every active order. Press and hold for 2 seconds — we ping your emergency contact and our ops team within 30 seconds." />
-              <Pillar icon={MapPin} title="Share my trip" body="Your live location can be shared with a family member via WhatsApp every time you're online. Set it once in Profile → Safety." />
-              <Pillar icon={Wallet} title="Insurance included" body="₹2 lakh personal accident cover + ₹1 lakh medical reimbursement on every active delivery. No extra cost." />
+            <div className="grid gap-5 md:grid-cols-2 reveal-stagger">
+              <Pillar icon={ShieldCheck} title="SOS button" body="It opens 112 for you, tries to alert our team and to text the emergency contacts you saved, and shows you who was reached. In danger, always call 112 first." />
+              <Pillar icon={MapPin} title="Share my trip" body="Make a live-location link in the app's Safety Centre and send it to someone you trust. It works for 4 hours." />
             </div>
           </div>
         </section>
@@ -267,8 +239,7 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
           <Reveal>
             <h2 className="display text-3xl md:text-4xl font-bold">Ready when you are.</h2>
             <p className="mt-3 text-base md:text-lg text-primary-foreground/85 max-w-xl mx-auto">
-              Download the app, finish KYC in 24h, and you&apos;re on the road. Have a question? Our rider support
-              team is on WhatsApp + phone 24×7.
+              Install the app, upload your documents, and go online once they are approved.
             </p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
               <a
@@ -277,20 +248,14 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
               >
                 <Download className="size-5" /> Download the Rider app{sizeLabel ? ` · ${sizeLabel}` : ''}
               </a>
-              <a
-                href="tel:+919213995005"
-                className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-white/60 px-7 py-4 text-base font-semibold hover:bg-white/10 transition-colors"
-              >
-                <Phone className="size-5" /> +91 92139 95005
-              </a>
-              <a
-                href="https://wa.me/919213995005"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-white/60 px-7 py-4 text-base font-semibold hover:bg-white/10 transition-colors"
-              >
-                <MessageCircle className="size-5" /> WhatsApp
-              </a>
+              {legal.supportPhone && (
+                <a
+                  href={`tel:${legal.supportPhone.replace(/[^+\d]/g, '')}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-white/60 px-7 py-4 text-base font-semibold hover:bg-white/10 transition-colors"
+                >
+                  <Phone className="size-5" /> {legal.supportPhone}
+                </a>
+              )}
             </div>
           </Reveal>
         </div>

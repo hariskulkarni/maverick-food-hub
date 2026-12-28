@@ -180,7 +180,6 @@ export default function EarningsScreen() {
   const weekTotal = data?.week?.earnings ?? chartTotal;
   const DAILY_GOAL = data?.goals?.daily && data.goals.daily > 0 ? data.goals.daily : FALLBACK_DAILY_GOAL;
   const WEEKLY_GOAL = data?.goals?.weekly && data.goals.weekly > 0 ? data.goals.weekly : FALLBACK_WEEKLY_GOAL;
-  const totalTips = data?.lifetime.totalTips ?? 0;
   const maxDay = useMemo(
     () => week.reduce((m, d) => Math.max(m, d.total), 0),
     [week]
@@ -380,19 +379,10 @@ export default function EarningsScreen() {
           </View>
         </View>
         <View style={styles.statRow}>
-          {/* Tips are only shown once any have actually been recorded — orders
-              don't carry a tip yet, so a permanent ₹0 would be misleading. */}
-          {totalTips > 0 ? (
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{rupees(totalTips)}</Text>
-              <Text style={styles.statLabel}>Tips earned</Text>
-            </View>
-          ) : (
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{data?.week?.deliveries ?? 0}</Text>
-              <Text style={styles.statLabel}>Deliveries this week</Text>
-            </View>
-          )}
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{data?.week?.deliveries ?? 0}</Text>
+            <Text style={styles.statLabel}>Deliveries this week</Text>
+          </View>
           <View style={styles.statCard}>
             <Text style={styles.statValue}>
               {(data?.lifetime.rating ?? 5).toFixed(1)} ★
@@ -419,9 +409,6 @@ export default function EarningsScreen() {
                 </View>
                 <View style={styles.recentRight}>
                   <Text style={styles.recentAmount}>{rupees(r.earnings)}</Text>
-                  {r.tip > 0 ? (
-                    <Text style={styles.recentTip}>incl. {rupees(r.tip)} tip</Text>
-                  ) : null}
                 </View>
               </View>
             ))}
@@ -700,7 +687,6 @@ const styles = StyleSheet.create({
     fontWeight: font.weight.bold,
     color: colors.success,
   },
-  recentTip: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 1 },
 
   emptyCard: {
     backgroundColor: colors.card,

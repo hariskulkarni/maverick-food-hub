@@ -19,8 +19,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CuisineCard } from './cuisine-card';
 import { FOOD_FALLBACK } from '@/lib/food-images';
+import { cleanRow, cleanText } from '@/lib/clean-text';
 import {
-  ShieldCheck,
   Utensils,
   MapPin,
   Mail,
@@ -33,13 +33,14 @@ import {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const brand = await getBrandBySlug(slug);
-  return { title: `${brand?.name ?? 'Brand'} — Reshee Tech` };
+  return { title: brand ? cleanText(brand.name) ?? brand.name : 'Brand' };
 }
 
 export default async function BrandPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const brand = await getBrandBySlug(slug);
-  if (!brand) return notFound();
+  const found = await getBrandBySlug(slug);
+  if (!found) return notFound();
+  const brand = { ...cleanRow(found), cuisines: found.cuisines.map(cleanRow) };
 
   // Roll-up stats for the strip under the hero. Computed in TS so the strip
   // never disagrees with the cards below (single source of truth).
@@ -87,7 +88,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
             <Badge className="bg-white/15 text-white border-white/30 backdrop-blur w-fit">
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="size-3" />
-                Umbrella hospitality group
+                Restaurant group
               </span>
             </Badge>
             <h1 className="display mt-3 text-4xl md:text-6xl font-semibold tracking-tight text-balance">
@@ -120,10 +121,6 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
             <span className="font-semibold text-foreground">{totalBranches}</span>{' '}
             {totalBranches === 1 ? 'branch' : 'branches'}
           </span>
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-success/10 text-success border border-success/30 px-3 py-1.5 text-xs md:text-sm font-medium">
-            <ShieldCheck className="size-3.5" />
-            Verified umbrella group
-          </span>
         </div>
       </div>
 
@@ -137,9 +134,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
             Pick a cuisine, devour the rest later
           </h2>
           <p className="mt-2 text-sm text-muted-foreground max-w-xl">
-            Each kitchen below is a fully-fledged restaurant on Reshee Tech —
-            its own menu, its own offers, its own happy hours. Same family,
-            different cravings.
+            Each kitchen below has its own menu and offers. They all belong to {brand.name}.
           </p>
         </div>
 
@@ -149,8 +144,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
               No active cuisines yet
             </div>
             <p className="mt-2 text-sm text-muted-foreground max-w-md mx-auto">
-              {brand.name} is setting up its kitchens on Reshee Tech.
-              Check back soon — we&apos;re onboarding their cuisines now.
+              {brand.name} has no kitchens open for orders yet.
             </p>
             <div className="mt-5">
               <Button asChild variant="outline" size="sm">

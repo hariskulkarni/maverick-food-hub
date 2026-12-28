@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, CalendarClock, Wallet, ShieldCheck, HandCoins } from 'lucide-react';
+import { ArrowRight, CalendarClock, Wallet, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -10,10 +10,9 @@ import { Button } from '@/components/ui/button';
  */
 export function RiderAcquisition() {
   const bullets = [
-    { icon: CalendarClock, label: 'Flexible hours — work when you want' },
-    { icon: Wallet, label: 'Same-day payout, straight to your bank' },
-    { icon: ShieldCheck, label: 'Insurance cover on every active shift' },
-    { icon: HandCoins, label: '100% of tips go to you, no cuts' }
+    { icon: CalendarClock, label: 'You choose when to go online' },
+    { icon: MapPin, label: 'See the restaurant and the drop area before you accept' },
+    { icon: Wallet, label: 'Your earnings for each trip, in the app' }
   ] as const;
 
   return (
@@ -33,8 +32,8 @@ export function RiderAcquisition() {
                   Earn on your schedule
                 </h2>
                 <p className="mt-4 text-white/90 max-w-md">
-                  Join the platform rider pool. Pick up orders from any kitchen on Reshee Tech,
-                  set your own hours, and get paid the same day.
+                  Pick up orders from the restaurants near you and deliver them. Apply, send your
+                  documents, and start once you are approved.
                 </p>
 
                 <div className="mt-6">

@@ -14,6 +14,7 @@ import { log } from '../log';
 import { brand } from '@/lib/brand';
 import type { RzpBlocker, RzpSetupStatus } from '@/lib/razorpay-types';
 import { decryptJSON, encryptJSON } from '../crypto';
+import { mayUsePlatformGateway } from './platform-scope';
 import { RazorpayApiError, razorpayRequest, type RazorpayCreds } from './razorpay-api';
 
 export const RAZORPAY_PLATFORM_OWNER = 'platform';
@@ -125,6 +126,7 @@ const loadFound = (f: Found): Loaded | null =>
 export async function resolveRazorpayForNew(restaurantId: string): Promise<RazorpayOwner | null> {
   if (razorpayNewPaymentsDisabled()) return null;
   const found = await connectedOwner(restaurantId);
+  if (!found.row && !(await mayUsePlatformGateway(restaurantId))) return null;
   const keys = loadFound(found);
   const blockers = keyBlockers(found, keys);
   if (!keys || blockers.length) {

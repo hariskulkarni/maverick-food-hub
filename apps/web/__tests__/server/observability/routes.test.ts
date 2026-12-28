@@ -29,6 +29,7 @@ describe('route templates', () => {
     expect(heuristicTemplate('/api/orders/123/items/cm1abcdefghijklmnopqrstu')).toBe('/api/orders/[id]/items/[id]');
     expect(routeTemplate('/api/unknown/550e8400-e29b-41d4-a716-446655440000')).toBe('/api/unknown/[id]');
     expect(heuristicTemplate('/api/orders/ORD-AB12CD')).toBe('/api/orders/[id]');
+    expect(heuristicTemplate('/api/platform/orders/cm1abcdefghijklmnopqrstu/close')).toBe('/api/platform/orders/[id]/close');
     expect(heuristicTemplate('/restaurants/biryani-house')).toBe('/restaurants/biryani-house');
   });
   it('classifies what we record', () => {
@@ -41,6 +42,9 @@ describe('route templates', () => {
   });
   it('recognises job runner routes', () => {
     expect(jobNameFromPath('/api/platform/jobs/kyc-expiry/run')).toBe('kyc-expiry');
-    expect(jobNameFromPath('/api/platform/jobs/kyc-expiry')).toBeNull();
+    expect(jobNameFromPath('/api/platform/jobs/branch-pause-sweep')).toBe('branch-pause-sweep');
+    expect(jobNameFromPath('/api/platform/jobs/unaccepted-orders')).toBe('unaccepted-orders');
+    expect(jobNameFromPath('/api/platform/jobs')).toBeNull();
+    expect(jobNameFromPath('/api/platform/jobs/kyc-expiry/run/x')).toBeNull();
   });
 });

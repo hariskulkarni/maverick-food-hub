@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport } from '@/server/reports/range';
+import { buildSettlementReport } from '@/server/settlement';
 
 export async function GET(req: NextRequest) {
   const gate = await requireSuperAdminApi();
@@ -12,7 +13,6 @@ export async function GET(req: NextRequest) {
     select: {
       id: true,
       name: true,
-      commissionPct: true,
       branches: { select: { id: true } }
     }
   });
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       rows.push([r.id, r.name, 0, '0.00', '0.00', 0]);
       continue;
     }
-    const [agg, refunds] = await Promise.all([
+    const [agg, refunds, settlement] = await Promise.all([
       prisma.order.aggregate({
         _sum: { total: true },
         _count: { _all: true },
@@ -39,11 +39,11 @@ export async function GET(req: NextRequest) {
           createdAt: { gte: from, lte: to },
           order: { branchId: { in: branchIds } }
         }
-      })
+      }),
+      buildSettlementReport(r.id, from, to)
     ]);
     const gmv = Number(agg._sum.total ?? 0);
-    const commission = +(gmv * (r.commissionPct ?? 0) / 100).toFixed(2);
-    rows.push([r.id, r.name, agg._count._all, gmv.toFixed(2), commission.toFixed(2), refunds]);
+    rows.push([r.id, r.name, agg._count._all, gmv.toFixed(2), settlement.summary.commission.toFixed(2), refunds]);
   }
 
   rows.sort((a, b) => Number(b[3]) - Number(a[3]));

@@ -79,7 +79,7 @@ export default async function PlatformAnalyticsPage() {
         <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-muted-foreground">
-            <tr><th className="py-2">Rider</th><th>Deliveries</th><th>Rating</th><th>Earnings</th><th>Tips</th></tr>
+            <tr><th className="py-2">Rider</th><th>Deliveries</th><th>Rating</th><th>Earnings</th></tr>
           </thead>
           <tbody>
             {riders.map((r) => (
@@ -88,7 +88,6 @@ export default async function PlatformAnalyticsPage() {
                 <td>{r.deliveries}</td>
                 <td>⭐ {r.rating.toFixed(1)}</td>
                 <td>{money(r.earnings)}</td>
-                <td className="text-success">{money(r.tips)}</td>
               </tr>
             ))}
           </tbody>

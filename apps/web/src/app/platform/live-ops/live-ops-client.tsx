@@ -346,7 +346,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
             <div className="text-xs text-muted-foreground">Assignment status: <Badge variant="muted">{o.assignment.status}</Badge></div>
             <div className="text-xs text-muted-foreground">
-              Earnings ₹{Number(o.assignment.earningsAmt).toLocaleString('en-IN')} (tip ₹{Number(o.assignment.tipAmt).toLocaleString('en-IN')})
+              Earnings ₹{(Number(o.assignment.earningsAmt) - Number(o.assignment.tipAmt)).toLocaleString('en-IN')}
             </div>
           </div>
         </DrawerSection>

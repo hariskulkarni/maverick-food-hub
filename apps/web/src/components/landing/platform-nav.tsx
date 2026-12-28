@@ -27,9 +27,8 @@ function accountHref(role?: string | null): string {
  * `/about`, `/contact`, `/restaurants`, ...) and the tenant storefront
  * (`/r/<slug>/*`). The two contexts need very different chrome:
  *
- *   • Platform surface  →  marketing nav, "Sign in" pill. NO cart, NO avatar,
- *                          NO "Order now" button. This page is for restaurants
- *                          and riders, not eaters.
+ *   • Platform surface  →  marketing nav with an "Order food" link and a
+ *                          "Sign in" pill. NO cart, NO avatar.
  *   • Tenant storefront →  the familiar customer header: wordmark, account
  *                          avatar (or sign-in), cart.
  *
@@ -86,13 +85,16 @@ function MarketingNav({
     // Mobile compresses py-2; desktop keeps the original h-16 rhythm.
     <div className="container flex items-center gap-4 h-12 py-2 md:h-16 md:py-3">
       <NavBackButton />
-      <Link href="/" className="flex items-center gap-2" aria-label="Reshee Tech home">
+      <Link href="/" className="flex items-center gap-2" aria-label="Flavrly home">
         {/* Logo: smaller on mobile (text-base) so the slim header reads as
             chrome and not as a hero. */}
         <BrandMark className="text-base md:text-xl" />
       </Link>
 
       <nav className="ml-8 hidden gap-6 text-sm md:flex" aria-label="Primary">
+        <Link className="font-medium hover:text-primary transition-colors" href="/restaurants">
+          Order food
+        </Link>
         <Link className="text-muted-foreground hover:text-foreground transition-colors" href="/#how-it-works">
           How it works
         </Link>
@@ -165,6 +167,9 @@ function MarketingMobileSheet({ isAuthed, role }: { isAuthed: boolean; role?: st
           </div>
 
           <nav className="mt-6 flex flex-col gap-1">
+            <Link href="/restaurants" className={linkClass} onClick={close}>
+              Order food
+            </Link>
             <Link href="/#how-it-works" className={linkClass} onClick={close}>
               How it works
             </Link>
@@ -240,7 +245,7 @@ function TenantNav({
     // Slimmer mobile header (h-12, py-2). Desktop keeps h-16.
     <div className="container flex items-center gap-4 h-12 py-2 md:h-16 md:py-3">
       <NavBackButton />
-      <Link href="/" className="flex items-center gap-2" aria-label="Reshee Tech home">
+      <Link href="/" className="flex items-center gap-2" aria-label="Flavrly home">
         <BrandMark className="text-base md:text-xl" />
       </Link>
 

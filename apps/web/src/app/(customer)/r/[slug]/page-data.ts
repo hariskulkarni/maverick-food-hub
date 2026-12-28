@@ -31,6 +31,10 @@ import {
 } from '@/server/category-availability';
 import { isBranchOpenAt, type BranchOpenStatus } from '@/server/operating-hours';
 import type { CategoryFabEntry } from './category-fab';
+import { cleanRow } from '@/lib/clean-text';
+import { publicFssai } from '@/lib/public-fssai';
+import { fssaiBlocker } from '@/server/food-license';
+import { branchOrdering, STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 
 // Inline result type — readable enough; callers destructure what they need.
 export interface RestaurantPageData {
@@ -70,9 +74,12 @@ export interface RestaurantPageData {
   isAuthed: boolean;
 
   // Derived display state
-  rating: string;
+  /** Plain average of published in-app ratings; null when there are none. */
   ratingValue: string | null;
   ratingCount: number;
+  /** The FSSAI number to show, or null when it is missing, malformed or expired. */
+  fssaiNumber: string | null;
+  /** Approved by the platform and holding a valid FSSAI number with an expiry date that has not passed. */
   isVerified: boolean;
   dishCount: number;
   now: Date;
@@ -83,17 +90,21 @@ export interface RestaurantPageData {
    * and force checkout into scheduled-order mode.
    */
   openStatus: BranchOpenStatus;
+  /** False while the restaurant has paused orders or is switched off. */
+  acceptingOrders: boolean;
+  canOrderForLater: boolean;
 }
 
 export async function loadRestaurantPageData(slug: string): Promise<RestaurantPageData> {
   // Include the umbrella brand (slug + name) so we can render the "Part of …"
   // ribbon without a second round-trip. `brand` is nullable — most restaurants
   // are solo and have no brandId set.
-  const restaurant = await prisma.restaurant.findUnique({
+  const found = await prisma.restaurant.findUnique({
     where: { slug },
     include: { brand: { select: { slug: true, name: true } } }
   } as any) as any;
-  if (!restaurant || restaurant.status !== 'ACTIVE') return notFound();
+  if (!found || found.status !== 'ACTIVE') return notFound();
+  const restaurant = cleanRow(found);
 
   // Count the brand's other active cuisines (excluding the current one) so
   // the ribbon can say "explore 5 sister cuisines". Skipped when no brand.
@@ -110,8 +121,8 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
   // include: { hours } so we can compute the open/closed status without a
   // second round-trip. Hours come back as OperatingHours[] (7 rows max).
   const branch = await prisma.branch.findFirst({
-    where: { restaurantId: restaurant.id, isActive: true },
-    orderBy: { createdAt: 'asc' },
+    where: { restaurantId: restaurant.id },
+    orderBy: STAFF_BRANCH_ORDER, // a paused branch is inactive, but its menu stays visible
     include: { hours: { orderBy: { dayOfWeek: 'asc' } } } as any,
   } as any) as any;
   if (!branch) return notFound();
@@ -119,7 +130,13 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
   const now = new Date();
   // Branch operating-hours status. If the branch has no rows configured we
   // treat it as always-open (consistent with the resolver's legacy default).
-  const openStatus = isBranchOpenAt((branch.hours ?? []) as any, now);
+  const hoursStatus = isBranchOpenAt((branch.hours ?? []) as any, now);
+  const ordering = await branchOrdering(branch);
+  const openStatus = ordering.open
+    ? hoursStatus
+    : { ...hoursStatus, isOpen: false, label: ordering.message, nextChangeAt: ordering.until ?? null };
+  // While orders are paused or switched off, checkout refuses scheduled orders too.
+  const canOrderForLater = ordering.open && restaurant.scheduledOrdersEnabled === true;
   // Happy-hour rules currently active for this restaurant.
   const happyHourRules = await loadRulesForRestaurant(restaurant.id, now);
   const happyHourEnds = minutesUntilHappyHourEnds(happyHourRules, now);
@@ -136,7 +153,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
     take: 12
   });
 
-  const [categories, combos, topSellers] = await Promise.all([
+  const [categoryRows, comboRows, topSellerRows] = await Promise.all([
     prisma.category.findMany({
       where: { branchId: branch.id, isActive: true },
       orderBy: { sortOrder: 'asc' },
@@ -183,6 +200,12 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
         .filter((x) => x?.id);
     })
   ]);
+  const categories = categoryRows.map((c) => ({ ...cleanRow(c), menuItems: c.menuItems.map(cleanRow) }));
+  const combos = comboRows.map((c) => ({
+    ...cleanRow(c),
+    items: c.items.map((i) => ({ ...i, menuItem: cleanRow(i.menuItem) }))
+  }));
+  const topSellers = topSellerRows.map(cleanRow);
 
   // Auth + favorites
   const session = await auth();
@@ -242,26 +265,15 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
         nextOpenLabel: status.available ? null : formatNextOpenLabel(status)
       };
     });
-  // Real rating from delivered-order feedback, Bayesian-smoothed so a handful
-  // of reviews don't swing the badge to extremes. Prior: mean 4.2 weighted as
-  // 12 phantom reviews (standard "shrinkage" — see Google/Yelp style averages).
-  const _fb = await prisma.orderFeedback.aggregate({
+  const feedback = await prisma.orderFeedback.aggregate({
     _avg: { overallRating: true },
     _count: { overallRating: true },
     where: publishedRatingWhere(restaurant.id),
   });
-  const ratingCount = _fb._count.overallRating ?? 0;
-  const _avg = _fb._avg.overallRating ?? 0;
-  const PRIOR_MEAN = 4.2;
-  const PRIOR_WEIGHT = 12;
-  const ratingValue =
-    ratingCount > 0
-      ? ((PRIOR_WEIGHT * PRIOR_MEAN + _avg * ratingCount) / (PRIOR_WEIGHT + ratingCount)).toFixed(1)
-      : null;
-  // Back-compat: some callers still read `rating` as a plain string.
-  const rating = ratingValue ?? PRIOR_MEAN.toFixed(1);
-  // "Verified" badge tracks platform approval (super-admin gated).
-  const isVerified = (restaurant as any).approvedAt != null;
+  const ratingCount = feedback._count.overallRating ?? 0;
+  const ratingValue = ratingCount > 0 ? (feedback._avg.overallRating ?? 0).toFixed(1) : null;
+  const fssaiNumber = publicFssai(branch.fssaiLicenseNumber, branch.fssaiExpiresOn);
+  const isVerified = restaurant.approvedAt != null && fssaiBlocker(branch.fssaiLicenseNumber, branch.fssaiExpiresOn, now) === null;
 
   // Theme CSS variables (accent/secondary/radius/font) applied on the wrapper
   // so the CMS-driven sections (announcement, about, blocks, CTAs, social) pick
@@ -286,12 +298,14 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
     favRestaurant,
     favItemSet,
     isAuthed,
-    rating,
     ratingValue,
     ratingCount,
+    fssaiNumber,
     isVerified,
     dishCount,
     now,
-    openStatus
+    openStatus,
+    acceptingOrders: ordering.open,
+    canOrderForLater
   };
 }

@@ -165,7 +165,7 @@ Every runbook ends the same way:
 - Never paste UTR, payer VPA, phone numbers or webhook bodies into chat, tickets or commits. Refer to records by id.
 - Evidence files live under `~/flavrly-pg-evidence/`, never `/tmp` (it is wiped on reboot).
 - **Backups (T-22).** `deploy/backup.sh` uploads off-host only an encrypted copy. Set `BACKUP_AGE_RECIPIENT`
-  (preferred) or `BACKUP_GPG_RECIPIENT` in the cron environment; the private key stays offline with the owner. With
+  (preferred) or `BACKUP_GPG_RECIPIENT` in `apps/web/.env`; the private key stays offline with the owner. With
   `RCLONE_REMOTE` set and no recipient, the script keeps the local dump but refuses the upload and exits 3
   (override only with `BACKUP_ALLOW_PLAINTEXT_OFFHOST=1`). Owner action: delete any older **plaintext**
   `rm-*.dump.gz` already on the remote (the script now uploads only `*.age`/`*.gpg`; the remote retention sweep

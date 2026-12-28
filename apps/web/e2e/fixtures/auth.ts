@@ -6,18 +6,18 @@
  * In dev the route returns `{ ok: true, devCode: '123456' }`.
  *
  * The seed (`prisma/seed.ts`) creates:
- *   - super-admin:      super@platform.local       / Super@12345
- *   - restaurant admin: admin@restaurant.local     / Admin@12345
- *   - kitchen:          kitchen@restaurant.local   / Kitchen@12345
+ *   - super-admin:      super@platform.local       / SEED_SUPER_PASSWORD
+ *   - restaurant admin: admin@restaurant.local     / SEED_ADMIN_PASSWORD
+ *   - kitchen:          kitchen@restaurant.local   / SEED_KITCHEN_PASSWORD
  *   - customer:         phone +919876500001        (OTP via dev path)
  *   - rider:            phone +919876500011        (OTP via dev path)
  */
 import { expect, type Page, type APIRequestContext } from '@playwright/test';
 
 export const SEEDED = {
-  superAdmin: { email: 'super@platform.local', password: 'Super@12345' },
-  admin: { email: 'admin@restaurant.local', password: 'Admin@12345' },
-  kitchen: { email: 'kitchen@restaurant.local', password: 'Kitchen@12345' },
+  superAdmin: { email: 'super@platform.local', password: process.env.SEED_SUPER_PASSWORD ?? '' },
+  admin: { email: 'admin@restaurant.local', password: process.env.SEED_ADMIN_PASSWORD ?? '' },
+  kitchen: { email: 'kitchen@restaurant.local', password: process.env.SEED_KITCHEN_PASSWORD ?? '' },
   customer: { phone: '+919876500001' },
   rider: { phone: '+919876500011' }
 } as const;

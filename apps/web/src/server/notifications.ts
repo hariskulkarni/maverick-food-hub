@@ -10,7 +10,11 @@
  *      production the mock reports ok:true; in production it reports ok:false
  *      (nothing was delivered) so the journal reads FAILED.
  *
- * Every send is journaled in `NotificationLog`.
+ * SMS needs one approved DLT template per message (notifications/sms-templates.ts).
+ * A message without one is journaled as FAILED ("Not sent: …"), never sent
+ * under another message's template.
+ *
+ * Every send is journaled in `NotificationLog`; SENT means a provider accepted it.
  */
 
 import { prisma } from './db';
@@ -18,6 +22,7 @@ import { log } from './log';
 import { recordNotifyOutcome } from './observability/hooks';
 import { getConfig } from './integrations';
 import { sendMsg91 } from './notifications/msg91';
+import { resolveSmsTemplate, type ResolvedSms } from './notifications/sms-templates';
 import { sendMetaWhatsApp } from './notifications/meta-whatsapp';
 import { sendFast2Sms } from './notifications/fast2sms';
 import { sendTwoFactor } from './notifications/twofactor';
@@ -57,7 +62,8 @@ interface SendArgs {
   restaurantId?: string;
 }
 
-type SendResult = { ok: boolean; providerId?: string; error?: string };
+/** `skipped`: no provider was asked (nothing configured, or no approved template). */
+type SendResult = { ok: boolean; providerId?: string; error?: string; skipped?: boolean };
 
 // ─── adapters ───────────────────────────────────────────────────────────────
 /** Single-use credential links (password reset) must never reach logs / the journal. */
@@ -88,7 +94,7 @@ async function sendMock(channel: Channel, args: SendArgs): Promise<SendResult> {
   // F12: in production nothing was delivered, so never report success — the
   // NotificationLog row must read FAILED and callers must see ok:false.
   if (process.env.NODE_ENV === 'production') {
-    return { ok: false, error: `No ${channel} provider configured (mock notifier)` };
+    return { ok: false, skipped: true, error: `No ${channel} provider configured (mock notifier)` };
   }
   return { ok: true, providerId: `mock_${Date.now()}` };
 }
@@ -149,23 +155,24 @@ async function sendOnChannel(channel: Channel, args: SendArgs): Promise<SendResu
   // 1. Per-restaurant integration credentials.
   //    SMS priority order: MSG91 → FAST2SMS → TEXTLOCAL → TWILIO_SMS.
   //    EMAIL priority order: ZOHO_SMTP → BREVO_SMTP → SMTP.
+  const sms: ResolvedSms = channel === 'SMS' ? resolveSmsTemplate(args.template, args.body) : { ok: false, error: '' };
+  const smsSkipped = (): SendResult => ({ ok: false, skipped: true, error: sms.ok ? undefined : sms.error });
   if (args.restaurantId) {
     if (channel === 'SMS') {
+      // A restaurant's own MSG91 / 2Factor / Fast2SMS-DLT account holds a single
+      // template id, which cannot carry every message, so those fall through to
+      // the platform sender for anything but an OTP.
       // 2Factor first — cheapest India SMS (~₹0.16). Per-tenant credentials
       // stored under the TWOFACTOR provider key. `safeGetConfig` swallows the
       // enum-validation error if TWOFACTOR isn't in the generated Prisma enum
       // yet (same pattern as the other India providers), so this is safe to
       // ship before the schema enum is updated.
       const tf = await safeGetConfig(args.restaurantId, 'TWOFACTOR');
-      if (tf?.apiKey) {
-        return sendTwoFactor({ apiKey: tf.apiKey, senderId: tf.senderId, templateName: tf.templateName, transactionalTemplateName: tf.tsmsTemplateName }, args);
-      }
-      const msg91 = await safeGetConfig(args.restaurantId, 'MSG91');
-      if (msg91?.authKey && msg91?.senderId) {
-        return sendMsg91({ authKey: msg91.authKey, senderId: msg91.senderId, route: msg91.route, dltTemplateId: msg91.dltTemplateId }, args);
+      if (tf?.apiKey && isOtpSend(args)) {
+        return sendTwoFactor({ apiKey: tf.apiKey, senderId: tf.senderId, templateName: tf.templateName }, args);
       }
       const f2s = await safeGetConfig(args.restaurantId, 'FAST2SMS');
-      if (f2s?.apiKey) {
+      if (f2s?.apiKey && f2s.route !== 'dlt') {
         return sendFast2Sms({ apiKey: f2s.apiKey, senderId: f2s.senderId, route: f2s.route, messageId: f2s.messageId }, args);
       }
       const tl = await safeGetConfig(args.restaurantId, 'TEXTLOCAL');
@@ -210,27 +217,26 @@ async function sendOnChannel(channel: Channel, args: SendArgs): Promise<SendResu
   if (channel === 'SMS') {
     const provider = envProvider('NOTIFIER_SMS', 'SMS_PROVIDER');
     if (provider === '2factor' && process.env.TWOFACTOR_API_KEY) {
+      if (!sms.ok && !isOtpSend(args)) return smsSkipped();
       return sendTwoFactor({
         apiKey: process.env.TWOFACTOR_API_KEY!,
         senderId: process.env.TWOFACTOR_SENDER_ID,
         templateName: process.env.TWOFACTOR_TEMPLATE_NAME,
-        transactionalTemplateName: process.env.TWOFACTOR_TSMS_TEMPLATE_NAME
+        transactionalTemplateName: sms.ok ? sms.id : undefined
       }, args);
     }
     if (provider === 'msg91' && process.env.MSG91_AUTH_KEY) {
-      return sendMsg91({
-        authKey: process.env.MSG91_AUTH_KEY!,
-        senderId: process.env.MSG91_SENDER_ID!,
-        route: process.env.MSG91_ROUTE,
-        dltTemplateId: process.env.MSG91_DLT_TEMPLATE_ID
-      }, args);
+      if (!sms.ok) return smsSkipped();
+      return sendMsg91({ authKey: process.env.MSG91_AUTH_KEY! }, { to: args.to, templateId: sms.id, vars: sms.vars });
     }
     if (provider === 'fast2sms' && process.env.FAST2SMS_API_KEY) {
+      const dlt = process.env.FAST2SMS_ROUTE === 'dlt';
+      if (dlt && !sms.ok && !isOtpSend(args)) return smsSkipped();
       return sendFast2Sms({
         apiKey: process.env.FAST2SMS_API_KEY!,
         senderId: process.env.FAST2SMS_SENDER_ID,
         route: process.env.FAST2SMS_ROUTE,
-        messageId: process.env.FAST2SMS_MESSAGE_ID
+        messageId: dlt && sms.ok ? sms.id : process.env.FAST2SMS_MESSAGE_ID
       }, args);
     }
     if (provider === 'textlocal' && process.env.TEXTLOCAL_API_KEY) {
@@ -297,6 +303,25 @@ async function sendOnChannel(channel: Channel, args: SendArgs): Promise<SendResu
   return sendMock(channel, args);
 }
 
+const SKIP_RECORD_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+async function alreadyRecordedAsSkipped(channel: Channel, args: SendArgs, error?: string): Promise<boolean> {
+  try {
+    const row = await prisma.notificationLog.findFirst({
+      where: {
+        channel, status: 'FAILED', to: args.to, template: args.template ?? null, error: error ?? null,
+        // SMS bodies name one order each; repeating emails differ only in counts and times.
+        ...(channel === 'EMAIL' ? {} : { body: redactForStorage(args) }),
+        createdAt: { gte: new Date(Date.now() - SKIP_RECORD_WINDOW_MS) }
+      },
+      select: { id: true }
+    });
+    return !!row;
+  } catch {
+    return false; // when in doubt, record it
+  }
+}
+
 async function dispatch(channel: Channel, args: SendArgs) {
   let result: SendResult;
   try {
@@ -308,6 +333,9 @@ async function dispatch(channel: Channel, args: SendArgs) {
     result = { ok: false, error: (e as Error).message };
   }
   recordNotifyOutcome(channel, result); // observability: live/mock + sent/failed per channel
+  // An undeliverable message is recorded once a day, not once per attempt: with
+  // no email provider, repeating alerts had piled up thousands of FAILED rows.
+  if (result.skipped && (await alreadyRecordedAsSkipped(channel, args, result.error))) return result;
   // H6: never persist a live OTP code. The admin notifications view returns and
   // can substring-search `body`, so journaling the raw "Your verification code is
   // 123456" (and meta.otpCode) let a restaurant admin harvest live codes. Redact
@@ -323,6 +351,7 @@ async function dispatch(channel: Channel, args: SendArgs) {
   await prisma.notificationLog.create({
     data: {
       userId: args.userId ?? null,
+      restaurantId: args.restaurantId ?? null,
       channel,
       to: args.to,
       subject: args.subject,

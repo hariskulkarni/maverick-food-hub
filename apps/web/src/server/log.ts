@@ -1,6 +1,16 @@
 import pino from 'pino';
 
-const base = pino({ level: process.env.LOG_LEVEL || 'info', base: { app: 'restaurant-manager' } });
+/** Phone numbers and e-mail addresses stay out of log files: only the last two characters survive. */
+const mask = (v: unknown) => (typeof v === 'string' && v.length > 2 ? `***${v.slice(-2)}` : v == null ? v : '***');
+const CONTACT_KEYS = ['to', 'phone', 'mobile', 'email', 'customerPhone', 'riderPhone'];
+
+/** Exported for the test. */
+export const LOG_OPTIONS: pino.LoggerOptions = {
+  level: process.env.LOG_LEVEL || 'info',
+  base: { app: 'restaurant-manager' },
+  redact: { paths: CONTACT_KEYS.flatMap((k) => [k, `*.${k}`]), censor: mask },
+};
+const base = pino(LOG_OPTIONS);
 
 /**
  * Best-effort tee: every `log.error(...)` is also recorded into the

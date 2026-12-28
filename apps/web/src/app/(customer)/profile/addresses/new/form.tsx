@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 
-export function NewAddressForm() {
+export function NewAddressForm({ next }: { next: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [data, setData] = useState({
@@ -33,7 +33,7 @@ export function NewAddressForm() {
             setBusy(false);
             if (!r.ok) return toast.error('Failed to save');
             toast.success('Address saved');
-            router.push('/profile/addresses');
+            router.push(next);
           }}
         >
           <Field label="Label" value={data.label} onChange={(v) => setData({ ...data, label: v })} placeholder="Home / Office / Mom" />

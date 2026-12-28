@@ -13,9 +13,13 @@ describe('completionAction (pickup / dine-in hand-over)', () => {
     expect(completionAction({ status: 'READY', fulfillmentType: 'PICKUP' })).toEqual({ next: 'DELIVERED', label: 'Mark collected' });
     expect(completionAction({ status: 'READY', fulfillmentType: 'DINE_IN' })?.next).toBe('DELIVERED');
   });
-  it('offers nothing for delivery orders or non-READY orders', () => {
-    expect(completionAction({ status: 'READY', fulfillmentType: 'DELIVERY' })).toBeNull();
-    expect(completionAction({ status: 'READY', fulfillmentType: null })).toBeNull();
+  it('offers own-staff delivery only while no rider has the order', () => {
+    expect(completionAction({ status: 'READY', fulfillmentType: 'DELIVERY' })?.next).toBe('DELIVERED');
+    expect(completionAction({ status: 'READY', fulfillmentType: 'DELIVERY', assignment: { status: 'CANCELLED' } })?.next).toBe('DELIVERED');
+    expect(completionAction({ status: 'READY', fulfillmentType: 'DELIVERY', assignment: { status: 'ACCEPTED' } })).toBeNull();
+  });
+  it('offers nothing before the food is ready', () => {
+    expect(completionAction({ status: 'PREPARING', fulfillmentType: 'DELIVERY' })).toBeNull();
     expect(completionAction({ status: 'PREPARING', fulfillmentType: 'PICKUP' })).toBeNull();
   });
   it('the state machine allows the offered transition', () => {

@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { riderApi } from '../../_lib/api';
+import { riderApi, fmtDate } from '../../_lib/api';
 import type { EmergencyContact } from '../../_lib/types';
 import { ErrorPanel, PageHeader, Panel, inputCls, useLoad } from '../../_components/bits';
 import { signOut } from '../../_components/portal-shell';
@@ -138,7 +138,46 @@ export function ProfileView({
           </Button>
         </div>
       </Panel>
+      <DeleteAccount />
     </div>
+  );
+}
+
+function DeleteAccount() {
+  const state = useLoad(() => riderApi<{ requestedAt: string | null; settleFirst: string[] }>('/api/rider/account-deletion'));
+  const [busy, setBusy] = useState(false);
+  async function request() {
+    if (!window.confirm('Ask Flavrly to delete your rider account and documents? This cannot be undone once completed.')) return;
+    setBusy(true);
+    try {
+      await riderApi('/api/rider/account-deletion', { method: 'POST' });
+      toast.success('Request sent.');
+      await state.reload();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Panel title="Delete my account and documents">
+      <p className="text-sm text-muted-foreground">
+        We delete your identity documents, name, phone, email, photo and emergency contacts. Delivery, payout and cash records
+        stay without your contact details, because the accounts need them.
+      </p>
+      {(state.data?.settleFirst.length ?? 0) > 0 && (
+        <p className="mt-2 text-sm">Must be settled before we can finish: {state.data!.settleFirst.join(', ')}.</p>
+      )}
+      {state.data?.requestedAt ? (
+        <p role="status" className="mt-3 text-sm font-medium">
+          Requested on {fmtDate(state.data.requestedAt)}. Our team completes it once everything is settled.
+        </p>
+      ) : (
+        <Button variant="outline" className="mt-3 min-h-11 text-destructive" onClick={request} disabled={busy}>
+          {busy ? <Loader2 className="animate-spin" /> : <Trash2 />} Ask for deletion
+        </Button>
+      )}
+    </Panel>
   );
 }
 
@@ -206,7 +245,7 @@ function EmergencyContacts() {
         )
       }
     >
-      <p className="mb-3 text-xs text-muted-foreground">We alert your primary contact when you press SOS in the app.</p>
+      <p className="mb-3 text-xs text-muted-foreground">When you press SOS in the app we try to text these contacts. The app shows whether a text went out. In danger, always call 112 first.</p>
       {list.error ? (
         <ErrorPanel message={list.error} onRetry={list.reload} />
       ) : list.loading && !list.data ? (

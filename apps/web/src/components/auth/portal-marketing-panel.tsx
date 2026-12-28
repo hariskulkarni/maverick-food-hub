@@ -6,8 +6,8 @@ import { ShieldCheck, Activity, Lock, ArrowUpRight } from 'lucide-react';
  * Left-hand panel for the STAFF PORTAL login (portal.flavrly.in) — the
  * operations-console counterpart to the customer <MarketingPanel>. Same slot
  * contract (a `compact` mobile variant + the full desktop column) but themed as
- * a professional ops surface: deep-berry brand backdrop, coral accent, and a
- * lime "live" status dot. On-brand, clearly distinct from the customer site.
+ * a professional ops surface: deep-berry brand backdrop and coral accent.
+ * On-brand, clearly distinct from the customer site.
  *
  * Style: "Soft UI Evolution" — subtle depth via soft glow blobs, not flat, not
  * neumorphic. Text is white/white-70 on deep berry (WCAG AA+).
@@ -77,14 +77,7 @@ export function PortalMarketingPanel({ compact = false }: { compact?: boolean })
         </ul>
       </div>
 
-      <div className="relative z-10 mt-10 flex items-center justify-between text-xs">
-        <span className="inline-flex items-center gap-2 text-white/70">
-          <span className="relative flex size-2" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pop opacity-75" />
-            <span className="relative inline-flex size-2 rounded-full bg-pop" />
-          </span>
-          All systems operational
-        </span>
+      <div className="relative z-10 mt-10 flex justify-end text-xs">
         <a href="https://flavrly.in" className="inline-flex items-center gap-1 text-white/60 transition-colors hover:text-white">
           flavrly.in <ArrowUpRight className="size-3.5" />
         </a>
