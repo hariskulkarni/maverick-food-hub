@@ -81,11 +81,12 @@ describe('restaurant cancels a paid order', () => {
     await cancel(o.id);
     expect(await Promise.all([1, 2, 3].map(() => refundAfterRestaurantCancel(o.id)))).toContain('STARTED');
     await refundAfterRestaurantCancel(o.id);
+    // Before the job: it also reports on what other test files left behind.
+    expect(h.emails).not.toHaveBeenCalled();
     await sweepLater(o.id);
     expect(sentBack(o)).toBe(25000);
     expect(await refunds(o.id)).toMatchObject([{ status: 'COMPLETED', destination: 'ORIGINAL_PAYMENT' }]);
     expect(await state(o)).toEqual({ status: 'REFUNDED', wallet: 50, points: 20 });
-    expect(h.emails).not.toHaveBeenCalled();
   });
 
   it('a super admin refunding at the same moment never pays the customer twice', async () => {
