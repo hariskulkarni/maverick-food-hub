@@ -75,6 +75,15 @@ describe('exempt paths — must keep working while closed', () => {
     expect(isMaintenanceExemptPath('/api/payments/phonepe/webhook')).toBe(true);
   });
 
+  it('lets Razorpay payments already begun finish, and opens nothing next to them', () => {
+    for (const p of ['/api/platform/jobs/razorpay/run', '/api/platform/jobs/razorpay-daily/run', '/api/payments/verify', '/api/payments/rzp/status']) {
+      expect(isMaintenanceExemptPath(p)).toBe(true);
+      expect(isMaintenanceExemptPath(`${p}/x`)).toBe(false);
+    }
+    expect(isMaintenanceExemptPath('/api/platform/jobs/review-digest/run')).toBe(false);
+    expect(isMaintenanceExemptPath('/api/orders/o1/pay')).toBe(false);
+  });
+
   it('closes everything else, staff surfaces included', () => {
     for (const p of [
       '/',

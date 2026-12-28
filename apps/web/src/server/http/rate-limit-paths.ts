@@ -8,5 +8,7 @@
  */
 export function isAuthRateLimitPath(p: string): boolean {
   if (p.startsWith('/api/platform/')) return false;
+  // /api/payments/verify checks a payment, not a password: locking it out would strand a customer who just paid.
+  if (p.startsWith('/api/payments/')) return false;
   return p.includes('/auth/') || /(login|signin|otp|verify|password|2fa)/i.test(p);
 }

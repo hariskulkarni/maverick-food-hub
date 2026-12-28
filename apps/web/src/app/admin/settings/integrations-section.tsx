@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -60,7 +61,8 @@ export function IntegrationsSection({ restaurantId }: { restaurantId?: string } 
 
           <div className="grid gap-3 md:grid-cols-2">
             {rows.map((row) => (
-              <IntegrationCard key={row.provider} row={row} onConfigure={() => setActive(row)} />
+              <IntegrationCard key={row.provider} row={row} onConfigure={() => setActive(row)}
+                setupHref={row.provider !== 'RAZORPAY' ? undefined : restaurantId ? '#razorpay-setup' : '/admin/payments/setup'} />
             ))}
             {loading && rows.length === 0 && Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="rounded-lg border bg-muted/20 h-24 shimmer" />
@@ -98,7 +100,8 @@ export function IntegrationsSection({ restaurantId }: { restaurantId?: string } 
   );
 }
 
-function IntegrationCard({ row, onConfigure }: { row: IntegrationRow; onConfigure: () => void }) {
+/** `setupHref` sends the provider to its own guided setup instead of the generic wizard. */
+function IntegrationCard({ row, onConfigure, setupHref }: { row: IntegrationRow; onConfigure: () => void; setupHref?: string }) {
   const styles = row.status === 'CONNECTED'
     ? { wrap: 'border-success/40 bg-success/5',  icon: 'bg-success/15 text-success',         Icon: CheckCircle2,  label: 'Connected', badge: 'success' as const }
     : row.status === 'FAILED'
@@ -142,9 +145,15 @@ function IntegrationCard({ row, onConfigure }: { row: IntegrationRow; onConfigur
                 ? `Last tested ${new Date(row.lastTestedAt).toLocaleString()}`
                 : 'Never tested'}
             </div>
-            <Button size="sm" variant={row.status === 'CONNECTED' ? 'outline' : 'default'} onClick={onConfigure}>
-              <Settings className="size-3.5" /> {row.status === 'CONNECTED' ? 'Manage' : 'Configure'}
-            </Button>
+            {setupHref ? (
+              <Button asChild size="sm" variant={row.status === 'CONNECTED' ? 'outline' : 'default'}>
+                <Link href={setupHref}><Settings className="size-3.5" /> {row.status === 'CONNECTED' ? 'Manage' : 'Set up'}</Link>
+              </Button>
+            ) : (
+              <Button size="sm" variant={row.status === 'CONNECTED' ? 'outline' : 'default'} onClick={onConfigure}>
+                <Settings className="size-3.5" /> {row.status === 'CONNECTED' ? 'Manage' : 'Configure'}
+              </Button>
+            )}
           </div>
         </div>
       </div>

@@ -1,89 +1,48 @@
-/**
- * H11 — the Razorpay event id comes from the x-razorpay-event-id HEADER, so
- * dedupe works and redeliveries become no-ops.
- * H12 — a partial refund must NOT mark the Payment REFUNDED (terminal); only a
- * refund that cumulatively covers the order total does.
- */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+/** Razorpay webhook door: who gets in and what is stored. Processing is covered on Postgres in tests/db/rzp-core.test.ts. */
 import crypto from 'node:crypto';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const SECRET = 'whsec_test';
-
-let seenEvent: any = null;
-let refundStatus: string | null = null;
-let paymentStatus: string | null = null;
-let orderTotal = 500;
-let completedRefunds: { amount: number }[] = [];
-const paymentUpdate = vi.fn();
-
+const h = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('@/server/log', () => ({ log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
-vi.mock('@/server/integrations', () => ({ getConfig: async () => null }));
-vi.mock('@/server/payments/webhook-events', () => ({
-  refundStatusFromEvent: () => refundStatus,
-  paymentStatusFromEvent: () => paymentStatus
+vi.mock('@/server/payments/razorpay-creds', () => ({
+  RAZORPAY_PLATFORM_OWNER: 'platform',
+  razorpayOwnerById: async (id: string) => (id === 'r1' ? { ownerId: 'r1', creds: {}, webhookSecrets: ['now', 'before'], mode: 'test' } : null),
 }));
-vi.mock('@/server/db', () => ({
-  prisma: {
-    paymentWebhookEvent: {
-      findUnique: async () => seenEvent,
-      create: async ({ data }: any) => ({ id: 'wh1', ...data }),
-      update: async () => ({})
-    },
-    payment: {
-      findFirst: async () => ({ id: 'pay1', orderId: 'ord1', providerData: {} }),
-      update: async (a: any) => { paymentUpdate(a); return {}; }
-    },
-    refund: {
-      findFirst: async () => ({ id: 'rf1', providerRef: 'rfnd_x', providerData: {} }),
-      update: async () => ({}),
-      findMany: async () => completedRefunds
-    },
-    order: { findUnique: async () => ({ total: orderTotal }) }
-  }
-}));
+vi.mock('@/server/payments/razorpay-reconcile', () => ({}));
+vi.mock('@/server/db', () => ({ prisma: { paymentWebhookEvent: { create: h.create }, $queryRaw: async () => [] } }));
 
-import { POST } from '@/app/api/payments/razorpay/webhook/route';
+import { POST } from '@/app/api/payments/rzp/webhook/[credentialId]/route';
 
-function post(body: object, eventId?: string) {
-  const raw = JSON.stringify(body);
-  const sig = crypto.createHmac('sha256', SECRET).update(raw).digest('hex');
-  const headers: Record<string, string> = { 'x-razorpay-signature': sig };
-  if (eventId) headers['x-razorpay-event-id'] = eventId;
-  return POST(new Request('http://x/webhook', { method: 'POST', headers, body: raw }) as any);
-}
+const body = JSON.stringify({
+  event: 'payment.captured',
+  payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1', status: 'captured', amount: 100, currency: 'INR', vpa: 'a@upi', contact: '+919999999999', email: 'a@b.test', card: { last4: '1111' } } } },
+});
+const post = (owner: string, secret: string | null) =>
+  POST(
+    new Request('http://x', {
+      method: 'POST',
+      body,
+      headers: { 'x-razorpay-event-id': 'evt_1', ...(secret ? { 'x-razorpay-signature': crypto.createHmac('sha256', secret).update(body).digest('hex') } : {}) },
+    }),
+    { params: Promise.resolve({ credentialId: owner }) },
+  );
 
 beforeEach(() => {
-  process.env.RAZORPAY_WEBHOOK_SECRET = SECRET;
-  seenEvent = null; refundStatus = null; paymentStatus = null; orderTotal = 500; completedRefunds = [];
-  paymentUpdate.mockReset();
+  h.create.mockReset();
+  h.create.mockResolvedValue({ id: 'e1' });
 });
 
-describe('H11: webhook dedupe via x-razorpay-event-id header', () => {
-  it('dedupes a redelivery carrying the same event id', async () => {
-    const body = { event: 'payment.captured', payload: { payment: { entity: { id: 'pay_x', order_id: 'ord_x' } } } };
-    const r1 = await post(body, 'evt_1');
-    expect(r1.status).toBe(200);
-    seenEvent = { id: 'wh1', providerEventId: 'evt_1' }; // now on record
-    const r2 = await post(body, 'evt_1');
-    const j2 = await r2.json();
-    expect(j2.deduped).toBe(true);
+describe('Razorpay webhook', () => {
+  it.each([['r1', 'wrong'], ['r1', null], ['nobody', 'now']])('refuses %s signed with %s and stores nothing', async (owner, secret) => {
+    expect((await post(owner, secret)).status).toBe(400);
+    expect(h.create).not.toHaveBeenCalled();
   });
-});
-
-describe('H12: partial refund does not mark payment REFUNDED', () => {
-  it('leaves payment CAPTURED on a partial refund', async () => {
-    refundStatus = 'COMPLETED';
-    completedRefunds = [{ amount: 50 }]; // of 500
-    await post({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_x', payment_id: 'pay_x', status: 'processed' } } } }, 'evt_2');
-    const refundedCalls = paymentUpdate.mock.calls.filter((c) => c[0]?.data?.status === 'REFUNDED');
-    expect(refundedCalls.length).toBe(0);
+  it.each(['now', 'before'])('accepts the current and the previous secret (%s)', async (secret) => {
+    expect((await post('r1', secret)).status).toBe(200);
+    expect(h.create.mock.calls[0][0].data).toMatchObject({ provider: 'razorpay', providerEventId: 'rzp:r1:evt_1', restaurantId: 'r1' });
   });
-
-  it('marks payment REFUNDED once refunds cover the order total', async () => {
-    refundStatus = 'COMPLETED';
-    completedRefunds = [{ amount: 500 }];
-    await post({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_x', payment_id: 'pay_x', status: 'processed' } } } }, 'evt_3');
-    const refundedCalls = paymentUpdate.mock.calls.filter((c) => c[0]?.data?.status === 'REFUNDED');
-    expect(refundedCalls.length).toBe(1);
+  it('stores no customer or card details', async () => {
+    await post('r1', 'now');
+    expect(JSON.stringify(h.create.mock.calls[0][0])).not.toMatch(/upi|9999|a@b|1111/);
   });
 });

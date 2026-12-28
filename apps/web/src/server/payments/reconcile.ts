@@ -37,7 +37,7 @@ import {
   phonePeErrorMessage,
   toPhonePeState,
 } from './phonepe-events';
-import { OrderStatus, PaymentStatus, RefundStatus, type Payment } from '@prisma/client';
+import { OrderStatus, PaymentStatus, Prisma, RefundStatus, type Payment } from '@prisma/client';
 
 export interface ReconcileOutcome {
   /** Payment status after reconciliation. */
@@ -217,7 +217,7 @@ export async function reconcilePhonePePayment(
 /**
  * Close out a cash-on-delivery record that was paid digitally instead.
  *
- * When a rider collects a COD order through PhonePe at the door, the money
+ * When a rider collects a COD order through PhonePe or a Razorpay link at the door, the money
  * never enters the rider's hands — so the CodCollection must not keep counting
  * toward their cash-in-hand. We mark it COLLECTED and stamp the note, but stop
  * short of RECONCILED: reconciliation is a finance action, and pretending it
@@ -225,27 +225,42 @@ export async function reconcilePhonePePayment(
  *
  * No-op for ordinary online orders, which have no CodCollection row.
  */
-async function settleCodCollection(orderId: string, amount: number, paymentMode?: string | null): Promise<void> {
-  const cod = await prisma.codCollection.findUnique({
-    where: { orderId },
-    select: { id: true, status: true, notes: true },
-  });
-  if (!cod) return;
-  if (cod.status !== 'PENDING_COLLECTION') return; // already handled
+export async function settleCodCollection(
+  orderId: string,
+  amount: number,
+  paymentMode?: string | null,
+  gateway = 'PhonePe',
+): Promise<{ cashAlreadyTaken: boolean }> {
+  const read = () =>
+    prisma.codCollection.findUnique({
+      where: { orderId },
+      select: { id: true, status: true, notes: true, amountCollected: true },
+    });
+  const cod = await read();
+  if (!cod) return { cashAlreadyTaken: false };
+  // Already handled: by an earlier run of this function (zero cash), or by a rider who took cash.
+  if (cod.status !== 'PENDING_COLLECTION') return { cashAlreadyTaken: Number(cod.amountCollected ?? 0) > 0 };
 
-  await prisma.codCollection.update({
-    where: { id: cod.id },
-    data: {
-      status: 'COLLECTED',
-      // Zero cash: the rider is carrying nothing for this order.
-      amountCollected: 0 as unknown as never,
-      collectedAt: new Date(),
-      notes: [cod.notes, `Paid digitally via PhonePe${paymentMode ? ` (${paymentMode})` : ''} — ₹${amount.toFixed(2)}, no cash collected.`]
-        .filter(Boolean)
-        .join(' '),
-    },
-  });
+  try {
+    await prisma.codCollection.update({
+      // Only while still open: the rider may record cash between the read above and this write.
+      where: { id: cod.id, status: 'PENDING_COLLECTION' },
+      data: {
+        status: 'COLLECTED',
+        // Zero cash: the rider is carrying nothing for this order.
+        amountCollected: 0 as unknown as never,
+        collectedAt: new Date(),
+        notes: [cod.notes, `Paid digitally via ${gateway}${paymentMode ? ` (${paymentMode})` : ''} — ₹${amount.toFixed(2)}, no cash collected.`]
+          .filter(Boolean)
+          .join(' '),
+      },
+    });
+  } catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2025') throw e;
+    return { cashAlreadyTaken: Number((await read())?.amountCollected ?? 0) > 0 };
+  }
   log.info({ orderId, amount }, 'COD collection settled digitally');
+  return { cashAlreadyTaken: false };
 }
 
 /**
@@ -360,18 +375,21 @@ export async function markOrderPaymentFailed(orderId: string, note: string): Pro
   const legacyUnpaidOnline = order.status === OrderStatus.RECEIVED && (order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'PHONEPE');
   if (order.status !== OrderStatus.PAYMENT_PENDING && !legacyUnpaidOnline) return false;
   try {
-    await transitionOrder(orderId, OrderStatus.PAYMENT_FAILED, { note });
-    return true;
+    await transitionOrder(orderId, OrderStatus.PAYMENT_FAILED, { note, ...(legacyUnpaidOnline ? {} : { from: order.status }) });
   } catch (e) {
     log.error({ err: (e as Error).message, orderId }, 'phonepe: order → PAYMENT_FAILED failed');
     return false;
   }
+  // P1-15: a capture may have been recorded between the read above and the transition. Undo ours if so.
+  const after = await prisma.order.findUnique({ where: { id: orderId }, select: { payments: { select: { status: true } } } });
+  if (!after?.payments.some((p) => p.status === PaymentStatus.CAPTURED)) return true;
+  await releaseOrderAfterCapture(orderId, 'Payment captured while the order was timing out');
+  return false;
 }
 
 
 /**
- * After a server-verified capture (Razorpay webhook / signature-verified checkout handler): move the
- * order out of PAYMENT_PENDING / PAYMENT_FAILED into the kitchen queue, then apply the restaurant's
+ * After a server-verified capture: move the order out of PAYMENT_PENDING / PAYMENT_FAILED into the kitchen queue, then apply the restaurant's
  * auto-accept policy. Idempotent: a second call finds the order already RECEIVED (or beyond).
  */
 export async function releaseOrderAfterCapture(orderId: string, note: string): Promise<void> {
@@ -390,55 +408,4 @@ export async function releaseOrderAfterCapture(orderId: string, note: string): P
   );
 }
 
-/**
- * Capture one Razorpay Payment row after the caller authenticated the evidence (webhook HMAC or the
- * checkout handler's order|payment signature). Never captures twice per order (C7 over-collection
- * guard), never captures a mismatched amount, never rewrites a CAPTURED/REFUNDED row.
- * Returns true when this call captured the payment.
- */
-export async function captureRazorpayPayment(
-  paymentId: string,
-  evidence: { gatewayPaymentId: string | null; amountPaise?: number | null; source: string },
-): Promise<boolean> {
-  const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
-  if (!payment || payment.providerName === 'youpi') return false;
-  if (payment.status === PaymentStatus.CAPTURED || payment.status === PaymentStatus.REFUNDED) return false;
-  const expectedPaise = Math.round(Number(payment.amount) * 100);
-  if (evidence.amountPaise != null && evidence.amountPaise !== expectedPaise) {
-    log.error({ paymentId, orderId: payment.orderId, expectedPaise, got: evidence.amountPaise }, 'razorpay capture: amount mismatch — NOT capturing');
-    await prisma.payment.updateMany({
-      where: { id: paymentId, status: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED] } },
-      data: { errorMessage: `Amount mismatch: gateway reported ${evidence.amountPaise} paise, expected ${expectedPaise}.` },
-    });
-    return false;
-  }
-  const other = await prisma.payment.findFirst({
-    where: { orderId: payment.orderId, id: { not: payment.id }, status: PaymentStatus.CAPTURED },
-    select: { id: true },
-  });
-  if (other) {
-    log.error({ paymentId, orderId: payment.orderId, otherPaymentId: other.id }, 'razorpay capture: order already paid — over-collection, refund required');
-    await prisma.payment.updateMany({
-      where: { id: paymentId, status: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED, PaymentStatus.FAILED] } },
-      data: { errorMessage: 'Over-collection: the order was already paid by another payment; this capture needs a refund.' },
-    });
-    return false;
-  }
-  const r = await prisma.payment.updateMany({
-    where: { id: paymentId, status: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED, PaymentStatus.FAILED] } },
-    data: {
-      status: PaymentStatus.CAPTURED,
-      errorMessage: null,
-      ...(evidence.gatewayPaymentId ? { providerRef: evidence.gatewayPaymentId } : {}),
-      providerData: {
-        ...(typeof payment.providerData === 'object' && payment.providerData ? (payment.providerData as object) : {}),
-        _capturedAt: new Date().toISOString(),
-        _captureSource: evidence.source,
-        _razorpayOrderId: payment.providerRef,
-      } as any,
-    },
-  });
-  if (r.count !== 1) return false;
-  await releaseOrderAfterCapture(payment.orderId, `Payment captured (Razorpay, ${evidence.source})`);
-  return true;
-}
+export { captureRazorpayPayment, reconcileRazorpayPayment } from './razorpay-reconcile';

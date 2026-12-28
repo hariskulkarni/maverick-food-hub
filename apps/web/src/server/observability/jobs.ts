@@ -28,6 +28,8 @@ export interface JobSchedule {
  */
 export const DEFAULT_CRON_TEXT = `
 */5 * * * * curl https://x/api/platform/jobs/phonepe-reconcile/run
+* * * * * curl https://x/api/platform/jobs/razorpay/run
+15 4 * * * curl https://x/api/platform/jobs/razorpay-daily/run
 */20 * * * * curl https://x/api/platform/jobs/rider-shift-missed/run
 0 2 * * * curl https://x/api/platform/jobs/kyc-expiry/run
 0 6 * * * curl https://x/api/platform/jobs/food-license-expiry/run

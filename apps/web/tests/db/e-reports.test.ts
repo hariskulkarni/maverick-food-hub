@@ -84,10 +84,11 @@ beforeAll(async () => {
 });
 
 describe('settlement report rail detection (DB)', () => {
-  it('youpi delivered order: no fee, no payout, receivable; PhonePe order unchanged', async () => {
+  it('youpi delivered order: no fee, no payout, receivable; platform-collected PhonePe order is paid out', async () => {
     const t = await tenant('es');
     await order(t.branchId, { status: 'DELIVERED', provider: 'youpi' });
-    await order(t.branchId, { status: 'DELIVERED', provider: 'phonepe' });
+    const { orderId } = await order(t.branchId, { status: 'DELIVERED', provider: 'phonepe' });
+    await prisma.payment.updateMany({ where: { orderId }, data: { credentialOwnerId: 'platform' } }); // unknown owners are held back
     const rep = await buildSettlementReport(t.restaurantId, FROM, TO);
     const direct = rep.lines.find((l) => l.settlementMode === 'DIRECT_TO_MERCHANT')!;
     const psp = rep.lines.find((l) => l.settlementMode === 'PLATFORM_COLLECTED')!;

@@ -28,6 +28,11 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Re-reads anything left pending between 90s and 24h old.
 */5 * * * * deploy . /opt/restaurant-manager/apps/web/.env; curl -fsS -m 60 -X POST -H "x-internal-secret: $INTERNAL_CRON_SECRET" https://flavrly.in/api/platform/jobs/phonepe-reconcile/run >> /var/log/restaurant-manager/jobs.log 2>&1
 
+# Razorpay: replays stored webhooks, checks open payments, finishes captures and refunds. NOT optional once Razorpay is live. Every minute.
+* * * * * deploy . /opt/restaurant-manager/apps/web/.env; curl -fsS -m 55 -X POST -H "x-internal-secret: $INTERNAL_CRON_SECRET" https://flavrly.in/api/platform/jobs/razorpay/run >> /var/log/restaurant-manager/jobs.log 2>&1
+# Razorpay daily: settlements, fees, disputes and late bank answers for every connected account. 04:15 IST.
+15 4 * * * deploy . /opt/restaurant-manager/apps/web/.env; curl -fsS -m 600 -X POST -H "x-internal-secret: $INTERNAL_CRON_SECRET" https://flavrly.in/api/platform/jobs/razorpay-daily/run >> /var/log/restaurant-manager/jobs.log 2>&1
+
 # Rider shifts booked but never started → MISSED (route docs say every 15-30 min)
 */20 * * * * deploy . /opt/restaurant-manager/apps/web/.env; curl -fsS -m 60 -X POST -H "x-internal-secret: $INTERNAL_CRON_SECRET" https://flavrly.in/api/platform/jobs/rider-shift-missed/run >> /var/log/restaurant-manager/jobs.log 2>&1
 

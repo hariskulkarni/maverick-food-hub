@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
-import { money, fmtDate, STATUS_LABELS, STATUS_PROGRESSION } from '@/lib/utils';
+import { fmtDate, STATUS_LABELS, STATUS_PROGRESSION } from '@/lib/utils';
 import { useSSE } from '@/hooks/use-sse';
 import { toast } from 'sonner';
 import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Heart, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText } from 'lucide-react';
@@ -12,8 +12,10 @@ import DeliveryMap from './delivery-map';
 import { ReorderButton } from './reorder-button';
 import { FeedbackDialog, type FeedbackLite } from '../feedback-dialog';
 import { useRouter } from 'next/navigation';
-import { canPayNow, apiErrorMessage } from '@/lib/checkout-helpers';
-import { launchPayment } from '@/lib/launch-payment';
+import Link from 'next/link';
+import { canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
+import { usePayNow } from '../use-pay-now';
+import { PaymentCard, type RefundView } from './payment-card';
 import { GoogleReviewBlock } from '@/components/reviews/google-review-button';
 
 // Equirectangular distance approximation in km between two lat/lng points.
@@ -31,6 +33,8 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
 
 export function OrderTrackerClient({
   order: initial,
+  refunds = [],
+  noRefund = false,
   existingFeedback: initialFeedback = null,
   deliveredAt = null,
   feedbackWindowEndsAt = null,
@@ -38,13 +42,18 @@ export function OrderTrackerClient({
   reviewToken = null
 }: {
   order: any;
+  refunds?: RefundView[];
+  noRefund?: boolean;
   existingFeedback?: FeedbackLite | null;
   deliveredAt?: string | null;
   feedbackWindowEndsAt?: string | null;
   googleReviewUrl?: string | null;
   reviewToken?: string | null;
 }) {
+  const router = useRouter();
   const [order, setOrder] = useState(initial);
+  // router.refresh() sends a new server render; keep live-only fields such as riderLocation.
+  useEffect(() => setOrder((o: any) => ({ ...o, ...initial })), [initial]);
   const [feedback, setFeedback] = useState<FeedbackLite | null>(initialFeedback);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const feedbackWindowClosed = feedbackWindowEndsAt
@@ -64,6 +73,8 @@ export function OrderTrackerClient({
     onMessage: (evt: any) => {
       if (evt.kind === 'status') {
         setOrder((o: any) => ({ ...o, status: evt.status, statusEvents: [...(o.statusEvents ?? []), { status: evt.status, createdAt: evt.at }] }));
+        // Payment and refund details are not in the event, so load them.
+        if (/^(PAYMENT|RECEIVED|CANCELLED|REFUND)/.test(evt.status)) router.refresh();
         // Push-style toast on RIDER_REACHED_CUSTOMER — fires once per order.
         if (evt.status === 'RIDER_REACHED_CUSTOMER' && !reachedFiredRef.current.has(order.id)) {
           reachedFiredRef.current.add(order.id);
@@ -123,8 +134,11 @@ export function OrderTrackerClient({
   }, [riderPos, dropPoint, order.status]);
 
   const idx = STATUS_PROGRESSION.indexOf(order.status as any);
-  const isTerminal = ['CANCELLED', 'REFUNDED'].includes(order.status);
+  const isTerminal = /^(CANCELLED|REFUND)/.test(order.status);
   const isDelivered = order.status === 'DELIVERED';
+  // REFUND_PENDING without a refund is our own queue for review. A refund label would suggest one.
+  const underReview = order.status === 'REFUND_PENDING' && noRefund;
+  const events: any[] = underReview ? order.statusEvents.filter((e: any) => e.status !== 'REFUND_PENDING') : order.statusEvents;
 
   // ETA — naive client estimate based on remaining stages
   const etaMins = useMemo(() => {
@@ -141,7 +155,7 @@ export function OrderTrackerClient({
         <div>
           <h1 className="display text-xl md:text-2xl lg:text-3xl font-semibold flex items-center gap-2 md:gap-3 flex-wrap">
             <span>Order <span className="font-mono">{order.code}</span></span>
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge status={underReview ? events.at(-1)?.status ?? order.status : order.status} />
           </h1>
           <p className="text-sm text-muted-foreground">Placed {fmtDate(order.placedAt)}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -187,7 +201,7 @@ export function OrderTrackerClient({
             <Stepper progression={STATUS_PROGRESSION as readonly string[]} idx={idx} />
             <div className="mt-5 flex items-center justify-between text-sm">
               <p className="text-muted-foreground">
-                {idx < 0 && 'Waiting for confirmation…'}
+                {idx < 0 && (canPayNow(order) ? 'Starts once your payment is confirmed.' : 'Waiting for confirmation…')}
                 {idx >= 0 && !isDelivered && (
                   <>
                     Currently: <span className="font-medium text-foreground">{STATUS_LABELS[order.status]}</span>
@@ -296,29 +310,31 @@ export function OrderTrackerClient({
               {order.items.map((i: any) => (
                 <li key={i.id} className="flex justify-between">
                   <span>{i.quantity}× {i.name}</span>
-                  <span className="font-medium">{money(Number(i.unitPrice) * i.quantity)}</span>
+                  <span className="font-medium">{exactMoney(Number(i.unitPrice) * i.quantity)}</span>
                 </li>
               ))}
             </ul>
             <hr className="my-3" />
             <dl className="space-y-1 text-sm">
-              <Row label="Subtotal" value={money(Number(order.subtotal))} />
-              {Number(order.discountAmount) > 0 && <Row label="Discount" value={'−' + money(Number(order.discountAmount))} accent="text-success" />}
-              {Number(order.walletApplied) > 0 && <Row label="Wallet" value={'−' + money(Number(order.walletApplied))} accent="text-success" />}
-              {Number(order.loyaltyApplied) > 0 && <Row label="Loyalty" value={'−' + money(Number(order.loyaltyApplied))} accent="text-success" />}
-              <Row label="Tax" value={money(Number(order.taxAmount))} />
+              <Row label="Subtotal" value={exactMoney(Number(order.subtotal))} />
+              {Number(order.discountAmount) > 0 && <Row label="Discount" value={'−' + exactMoney(Number(order.discountAmount))} accent="text-success" />}
+              {Number(order.walletApplied) > 0 && <Row label="Wallet" value={'−' + exactMoney(Number(order.walletApplied))} accent="text-success" />}
+              {Number(order.loyaltyApplied) > 0 && <Row label="Loyalty" value={'−' + exactMoney(Number(order.loyaltyApplied))} accent="text-success" />}
+              <Row label="Tax" value={exactMoney(Number(order.taxAmount))} />
               {Number(order.packagingFee ?? 0) > 0 && (
-                <Row label="Restaurant Packaging" value={money(Number(order.packagingFee))} />
+                <Row label="Restaurant Packaging" value={exactMoney(Number(order.packagingFee))} />
               )}
-              <Row label="Delivery" value={money(Number(order.deliveryFee))} />
+              <Row label="Delivery" value={exactMoney(Number(order.deliveryFee))} />
               <div className="flex justify-between border-t pt-2 mt-2 text-base font-semibold">
-                <span>Total</span><span className="text-primary">{money(Number(order.total))}</span>
+                <span>Total</span><span className="text-primary">{exactMoney(Number(order.total))}</span>
               </div>
             </dl>
           </CardContent>
         </Card>
 
         <div className="space-y-4">
+          <PaymentCard order={order} refunds={refunds} noRefund={noRefund} />
+
           {order.address && (
             <Card className="card-lift">
               <CardContent className="p-5">
@@ -368,7 +384,7 @@ export function OrderTrackerClient({
             <CardContent className="p-5">
               <h3 className="font-semibold mb-3 flex items-center gap-2"><Clock className="size-4 text-primary" /> Timeline</h3>
               <ul className="space-y-2.5 text-sm">
-                {order.statusEvents.map((e: any, i: number) => (
+                {events.map((e: any, i: number) => (
                   <li key={i} className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
                       <span className="size-1.5 rounded-full bg-primary" />
@@ -385,7 +401,7 @@ export function OrderTrackerClient({
               Reads as a real status feed, not a buried list. */}
           <div className="md:hidden space-y-2">
             <h3 className="font-semibold flex items-center gap-2 px-1 mb-2"><Clock className="size-4 text-primary" /> Timeline</h3>
-            {order.statusEvents.map((e: any, i: number) => (
+            {events.map((e: any, i: number) => (
               <Card key={i} className="rounded-2xl">
                 <CardContent className="p-3 flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-sm">
@@ -864,49 +880,34 @@ function Confetti() {
  */
 function PayNowCard({ order }: { order: any }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, payNow } = usePayNow(order.id, order.branch?.name ?? brand.name);
   const failed = order.status === 'PAYMENT_FAILED';
-  async function payNow() {
-    if (busy) return;
-    setBusy(true);
-    let navigating = false;
-    try {
-      const r = await fetch(`/api/orders/${order.id}/pay`, { method: 'POST' });
-      if (!r.ok) {
-        toast.error(apiErrorMessage(await r.text().catch(() => ''), 'Could not start the payment. Please try again.'));
-        return;
-      }
-      const j = await r.json();
-      const next = await launchPayment(order.id, j.payment, { merchantName: order.branch?.name ?? brand.name });
-      if (next.kind === 'redirected') {
-        navigating = true;
-        return;
-      }
-      if (next.notice) toast[next.notice.tone === 'success' ? 'success' : next.notice.tone === 'error' ? 'error' : 'message'](next.notice.text);
-      if (next.href === `/orders/${order.id}`) router.refresh();
-      else router.push(next.href);
-    } catch {
-      toast.error('Could not start the payment. Please try again.');
-    } finally {
-      if (!navigating) setBusy(false);
-    }
+  const state = orderPaymentState(order);
+  const held = state === 'CONFIRMING'; // the bank has set the money aside, so a second payment would be a duplicate
+  async function pay() {
+    const href = await payNow();
+    if (!href) return;
+    if (href === `/orders/${order.id}`) router.refresh();
+    else router.push(href);
   }
   return (
     <Card className={`mb-6 ${failed ? 'border-destructive/30 bg-destructive/5' : 'border-warning/30 bg-warning/5'}`}>
       <CardContent className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <div className="font-semibold">{failed ? 'Payment not completed' : 'Waiting for your payment'}</div>
+          <h2 className="font-semibold">{held ? 'Waiting for confirmation' : failed ? 'Payment not completed' : state === 'UNCONFIRMED' ? 'No payment confirmed yet' : 'Waiting for your payment'}</h2>
           <p className="text-sm text-muted-foreground break-words">
-            {failed
-              ? 'Your payment did not go through, so the restaurant has not received this order yet. You can try again.'
-              : 'The restaurant receives this order as soon as your payment of '}
-            {!failed && <span className="font-medium text-foreground">{money(Number(order.total))}</span>}
-            {!failed && ' is confirmed. If you already paid, this updates automatically.'}
+            {failed && !held ? 'We haven’t received a payment for this order, so the restaurant hasn’t started on it.' : 'The restaurant gets this order as soon as your payment is confirmed.'}{' '}
+            Already paid? Please don’t pay again.{' '}
+            <Link href={`/checkout/payment-status?orderId=${encodeURIComponent(order.id)}`} className="inline-flex min-h-[44px] items-center font-medium text-primary underline sm:min-h-0">
+              Check your payment
+            </Link>
           </p>
         </div>
-        <Button className="w-full sm:w-auto h-11 sm:h-9" onClick={payNow} disabled={busy}>
-          {busy ? 'Opening payment…' : `Pay now · ${money(Number(order.total))}`}
-        </Button>
+        {!held && (
+          <Button size="lg" className="w-full shrink-0 sm:w-auto" onClick={pay} disabled={busy}>
+            {busy ? 'Opening payment…' : `Pay now · ${exactMoney(Number(order.total))}`}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

@@ -128,7 +128,7 @@ POST /api/platform/restaurants/[id]/suspend" style="rounded=1;whiteSpace=wrap;ht
 <mxCell id="n131" value="Payments
 
 POST /api/payments/verify    (HMAC of Razorpay signature)
-POST /api/payments/webhook   (Razorpay events)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="60" y="920" width="480" height="110" as="geometry"/></mxCell>
+POST /api/payments/rzp/webhook/[id]   (Razorpay events)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="60" y="920" width="480" height="110" as="geometry"/></mxCell>
 <mxCell id="n132" value="Realtime
 
 GET  /api/events?channel=ORDER:id|BRANCH:id|RIDER:id

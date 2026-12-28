@@ -148,7 +148,9 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 | Route path | Method(s) | Public/Private | Required role | Tenant-scoped? | Rate limit | Validation | Notes |
 |---|---|---|---|---|---|---|---|
 | `/api/payments/razorpay/webhook` | POST | **Public signed webhook** | — | n/a | No | HMAC-verified | HMAC-SHA256 over raw body vs `RAZORPAY_WEBHOOK_SECRET`; idempotent via `PaymentWebhookEvent`; raw payload persisted before business logic. |
-| `/api/payments/webhook` | POST | **Public signed webhook** | — | n/a | No | HMAC-verified (if secret set) | Older/duplicate Razorpay receiver. **NOTE:** if `RAZORPAY_WEBHOOK_SECRET` is unset the signature check is SKIPPED — see Known gaps. |
+| `/api/payments/rzp/webhook/[credentialId]` | POST | **Public signed webhook** | — | n/a | No | HMAC-verified | HMAC-SHA256 over raw body vs that account's current or previous webhook secret; no secret means refused; can only touch payments taken by that account. |
+| `/api/payments/rzp/callback` | GET, POST | Public | — | n/a | Yes | Nothing trusted | Only names the order to ask Razorpay about; answers with a redirect. |
+| `/api/payments/rzp/status` | GET | Session | — | Order owner | Yes | — | Returns the payment state only. |
 | `/api/payments/verify` | POST | **Public limited** | — | order's tenant creds | **Yes** (`payment-verify` 30/min) | Yes | Client-side Razorpay verify callback. Verifies signature via tenant provider; no session (called from checkout). |
 
 ---
@@ -198,7 +200,7 @@ These are functionally public or have non-obvious scoping. Confirm the intent be
 
 ## Known gaps / follow-ups
 
-1. **Duplicate Razorpay webhook with optional signature.** `/api/payments/webhook` only verifies the HMAC **if `RAZORPAY_WEBHOOK_SECRET` is set** (`if (secret) {...}`) — an unset env var silently disables verification, making it forgeable. It is also redundant with the hardened `/api/payments/razorpay/webhook`. Recommend removing `/api/payments/webhook` or making the secret mandatory (fail closed).
+1. **Closed: duplicate Razorpay webhook with optional signature.** `/api/payments/webhook` was removed.
 2. **Rate limiting is sparse.** Only 10 route files use the shared `rateLimit()` helper (`auth/otp`, `orders/lookup`, `payments/verify`, `rider/auth/*`, `signup/*`, `qr/[code]/resolve`, `support/tickets`) plus the in-process limiter in `system/health`. Notable un-limited public/expensive endpoints: `checkout/quote`, `checkout/validate-address`, `delivery/calculate-fee`, `customer/delivery-eta`, `r/[slug]/reservations/availability`, `auth/restaurants`. Task brief notes "a few others may be in progress" — confirm the in-progress list.
 3. **API routes are not covered by the middleware role gates** (matcher is page-prefix only). Security depends entirely on each handler calling the right helper. A new route that forgets the gate is silently public — recommend a lint rule or a `withAuth` wrapper convention. The two report exports (`orders.csv`/`orders.xlsx`) and a few `_helpers`-based admin routes were confirmed gated, but every future route is at risk.
 4. **`/api/me` and `/api/customer/me` are not role-gated** — any signed-in user (including RIDER/KITCHEN) can read their own profile bundle there. Acceptable for self-data, but confirm `customer/me/[slug]` does not leak tenant data to non-customers.

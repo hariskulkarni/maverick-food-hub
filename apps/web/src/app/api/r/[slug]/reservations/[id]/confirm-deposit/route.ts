@@ -1,17 +1,15 @@
 /**
  * POST /api/r/[slug]/reservations/[id]/confirm-deposit
  *
- * Completes an ONLINE reservation deposit. The booking POST created a Razorpay
- * deposit order and left the reservation PENDING; the client runs checkout and
- * then calls this endpoint with the gateway payment id + signature. We verify
- * the signature against the exact order we created (mirroring
- * /api/payments/verify) before confirming the reservation — so a deposit is
- * never marked collected without a real, verified payment.
+ * Completes an ONLINE reservation deposit: the booking POST opened a gateway order and left the
+ * reservation PENDING. A deposit is never marked collected without a real, verified payment.
  *
  * PhonePe: no browser signature exists; the deposit is confirmed only when the Order Status API
  * reports the deposit's merchantOrderId CAPTURED for the deposit amount (202 while pending).
  *
- * Mock provider (dev / no Razorpay creds): the signature step is skipped and
+ * Razorpay: deposits are off, see the booking route.
+ *
+ * Mock provider (dev / no gateway): verification is skipped and
  * the reservation is confirmed directly, matching the order flow's
  * confirm-mock-payment path. The bypass is keyed off the resolved provider's
  * name — never off client input — so it can't be abused against a live gateway.
@@ -75,13 +73,6 @@ export async function POST(
     );
   }
 
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    body = {};
-  }
-
   const provider = await paymentProvider(reservation.branch.restaurantId);
 
   // Mock provider: confirm directly (no real gateway). Decided by provider name,
@@ -112,22 +103,6 @@ export async function POST(
     return Response.json({ error: v.error || 'Deposit payment failed' }, { status: 400 });
   }
 
-  // Razorpay: require + verify the checkout handler signature.
-  const providerPaymentId = typeof body.providerPaymentId === 'string' ? body.providerPaymentId : '';
-  const signature = typeof body.signature === 'string' ? body.signature : '';
-  if (!providerPaymentId || !signature) {
-    return Response.json({ error: 'Missing payment confirmation details' }, { status: 400 });
-  }
-
-  const verified = await provider.verifyPayment({
-    providerOrderId: reservation.depositProviderOrderId,
-    providerPaymentId,
-    signature,
-  });
-  if (!verified.ok) {
-    return Response.json({ error: verified.error || 'Payment verification failed' }, { status: 400 });
-  }
-
-  await confirmReservation(id, providerPaymentId, { paid: true });
-  return respond(200);
+  // Razorpay deposits are not taken (see the booking route), so there is nothing here to confirm.
+  return Response.json({ error: 'This deposit cannot be confirmed online. Please contact the restaurant.' }, { status: 409 });
 }

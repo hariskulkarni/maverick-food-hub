@@ -1,13 +1,11 @@
 import Link from 'next/link';
 import { brand } from '@/lib/brand';
 import { Card, CardContent } from '@/components/ui/card';
-import { prisma } from '@/server/db';
 import { ContactForm } from './contact-form';
 import {
   Phone,
   MessageCircle,
   Clock,
-  MapPin,
   Mail,
   ShoppingBag,
   ChefHat,
@@ -20,8 +18,7 @@ export const metadata = {
   description: `Get in touch with ${brand.name} — support hours, channels and help for customers, restaurants and riders.`
 };
 
-export default async function ContactPage() {
-  const branch = await prisma.branch.findFirst({ where: { isActive: true } });
+export default function ContactPage() {
   const waNumber = brand.supportWhatsapp?.replace(/\D/g, '') ?? null;
 
   return (
@@ -89,19 +86,6 @@ export default async function ContactPage() {
         </Card>
       </div>
 
-      {branch && (
-        <Card className="mt-4">
-          <CardContent className="p-5">
-            <h3 className="font-semibold flex items-center gap-2">
-              <MapPin className="size-4" /> Registered office
-            </h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {branch.line1}, {branch.city} {branch.postalCode}, Andhra Pradesh, India
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Routing block */}
       <section className="mt-12">
         <h2 className="display text-2xl font-semibold">Who are you contacting us as?</h2>
@@ -161,6 +145,25 @@ export default async function ContactPage() {
         </p>
         <ContactForm />
       </section>
+
+      {/* The site footer is hidden on phones, so the policies are linked here too. */}
+      <nav aria-label="Policies" className="mt-12 border-t pt-6">
+        <ul className="flex flex-wrap gap-x-6 text-sm">
+          {[
+            ['/refunds', 'Refund & Cancellation'],
+            ['/delivery', 'Delivery Policy'],
+            ['/pricing', 'Pricing & Charges'],
+            ['/terms', 'Terms of Service'],
+            ['/privacy', 'Privacy Policy']
+          ].map(([href, label]) => (
+            <li key={href}>
+              <Link href={href} className="inline-flex min-h-[44px] items-center text-primary underline">
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

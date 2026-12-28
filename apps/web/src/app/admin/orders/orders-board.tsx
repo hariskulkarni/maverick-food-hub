@@ -5,7 +5,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { useSSE } from '@/hooks/use-sse';
-import { money, fmtDate } from '@/lib/utils';
+import { exactMoney } from '@/lib/checkout-helpers';
+import { fmtDate } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
@@ -275,9 +276,10 @@ export function OrdersBoard({
       const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note: opts.note }) });
       if (!r.ok) { await reportApiError(r, 'Could not change order status'); return; }
       // Apply the server's result immediately (don't wait for SSE/polling).
-      const res = await r.json().catch(() => null) as { status?: string; refundQueued?: boolean } | null;
+      const res = await r.json().catch(() => null) as { status?: string; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
       if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status } : o)));
-      if (res?.refundQueued) toast.success('Order rejected — refund queued for the customer');
+      if (res?.refund === 'STARTED') toast.success('Order rejected. The customer’s refund has started.');
+      if (res?.refund === 'REVIEW') toast.warning('Order rejected. Flavrly will review the customer’s refund. No money has been sent back yet.');
     } finally {
       setBusy((b) => ({ ...b, [id]: false }));
     }
@@ -408,7 +410,7 @@ export function OrdersBoard({
                 <div className="text-sm">{o.customer.name ?? o.customer.phone} · {o.address ? `${o.address.line1}, ${o.address.city}` : (o.fulfillmentType === 'PICKUP' ? 'Self-pickup' : o.fulfillmentType === 'DINE_IN' ? 'Dine-in' : 'No address')}</div>
                 <div className="text-sm text-muted-foreground">{o.items.map((i: any) => `${i.quantity}× ${itemLabel(i)}${i.notes ? ` — “${i.notes}”` : ''}`).join(', ')}</div>
                 <div className="text-sm">
-                  Total <span className="font-semibold">{money(o.total)}</span> · {o.paymentMethod}
+                  Total <span className="font-semibold">{exactMoney(Number(o.total))}</span> · {o.paymentMethod}
                   {o.assignment?.rider && <> · Rider: {o.assignment.rider.user.name}</>}
                 </div>
               </div>

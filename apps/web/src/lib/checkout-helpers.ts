@@ -1,6 +1,7 @@
 /**
  * Pure checkout helpers shared by the checkout form and the order tracker (no DOM, unit-tested).
  */
+import { money } from './utils';
 
 export type CheckoutMethod = 'RAZORPAY' | 'PHONEPE' | 'COD' | 'WALLET';
 
@@ -38,6 +39,31 @@ export function apiErrorMessage(raw: string, fallback = 'Something went wrong. P
   }
 }
 
+export interface CheckoutAttempt { id: string | undefined; request: string; at: number }
+const ATTEMPT_MS = 30 * 60_000;
+
+/**
+ * The id sent with an order. The same request keeps its id, so pressing again after a lost answer finds the order
+ * already made. A changed cart gets a new one, and so does an old attempt: that is someone ordering the same again.
+ */
+export function checkoutAttempt(prev: CheckoutAttempt | null, request: string, now = Date.now()): CheckoutAttempt {
+  if (prev && prev.request === request && now - prev.at < ATTEMPT_MS) return prev;
+  // Missing in old web views; the server accepts an order without an id.
+  return { id: crypto.randomUUID?.(), request, at: now };
+}
+
+/** What to say when the answer to "place order" never arrived: the order may exist. */
+export function lostReplyMessage(attempt: CheckoutAttempt): string {
+  const may = 'We lost the connection, so your order may already be saved.';
+  // Without an id the server cannot tell a second press from a second order.
+  return attempt.id
+    ? `${may} It’s safe to press the button again: the same cart won’t be ordered twice.`
+    : `${may} Please check your orders before you try again.`;
+}
+
+/** An amount the customer pays or gets back, to the paisa: it has to match what the gateway charges. */
+export const exactMoney = (n: number) => money(n, { decimal: true });
+
 /** Order statuses from which the customer can (re)start an online payment. */
 export const PAYABLE_ORDER_STATUSES = ['PAYMENT_PENDING', 'PAYMENT_FAILED'] as const;
 
@@ -46,4 +72,47 @@ export function canPayNow(order: { status: string; paymentMethod?: string | null
     (PAYABLE_ORDER_STATUSES as readonly string[]).includes(order.status) &&
     (order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'PHONEPE')
   );
+}
+
+export type OrderPaymentState = 'PAID' | 'CONFIRMING' | 'UNCONFIRMED' | 'UNPAID' | 'REFUNDED' | 'CASH' | 'WALLET';
+
+/** How the order page describes the money for an order, from the rows it already loads. */
+export function orderPaymentState(order: {
+  status: string;
+  paymentMethod?: string | null;
+  payments?: { status: string; method: string }[];
+}): OrderPaymentState {
+  // An online payment row outranks the order's method: cash orders can be paid online at the door.
+  const online = (order.payments ?? []).filter((p) => p.method === 'RAZORPAY' || p.method === 'PHONEPE');
+  if (online.some((p) => p.status === 'CAPTURED')) return 'PAID';
+  if (online.some((p) => p.status === 'REFUNDED')) return 'REFUNDED';
+  if (order.paymentMethod === 'COD') return 'CASH';
+  if (order.paymentMethod === 'WALLET') return 'WALLET';
+  if (online.some((p) => p.status === 'AUTHORIZED')) return 'CONFIRMING';
+  // An open attempt proves neither that money was taken nor that it was not.
+  return canPayNow(order) && online.some((p) => p.status === 'PENDING') ? 'UNCONFIRMED' : 'UNPAID';
+}
+
+export type MoneyBack = 'REFUNDING' | 'REFUND_SENT' | 'NOT_REFUNDED';
+
+/** Where the money of a closed, paid order stands. Cancelling alone sends nothing back: a person decides that. */
+export function moneyBack(
+  payments: { id: string; status: string; extraCapturedAt: Date | null }[],
+  refunds: { paymentId: string | null; status: string }[]
+): MoneyBack {
+  if (refunds.some((r) => r.status === 'PENDING')) return 'REFUNDING';
+  // Late and extra payments go back by themselves, once. After a refusal a person has to send the refund again.
+  if (payments.some((p) => p.extraCapturedAt && p.status !== 'REFUNDED' && !refunds.some((r) => r.paymentId === p.id))) return 'REFUNDING';
+  return refunds.some((r) => r.status === 'COMPLETED') || payments.some((p) => p.status === 'REFUNDED') ? 'REFUND_SENT' : 'NOT_REFUNDED';
+}
+
+/** A failed refund that was tried again since, for at least as much: the newer attempt tells the story. */
+export function sentAgain<R extends { paymentId: string | null; status: string; amount: unknown; createdAt: Date }>(r: R, all: R[]): boolean {
+  return r.status === 'FAILED' && !!r.paymentId && all.some((n) => n.paymentId === r.paymentId && n.createdAt > r.createdAt && Number(n.amount) >= Number(r.amount));
+}
+
+/** Bank reference the customer can quote, from Refund.providerData. Null when the gateway has not sent one. */
+export function refundBankRef(providerData: unknown): string | null {
+  const arn = (providerData as { arn?: unknown } | null)?.arn;
+  return typeof arn === 'string' && arn ? arn : null;
 }

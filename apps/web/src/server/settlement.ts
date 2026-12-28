@@ -27,6 +27,12 @@
  *   Payout (E)           = 0
  * so E = A − C + D − F + G holds for every line.
  *
+ * Razorpay and PhonePe follow the keys that collected the money (Payment.credentialOwnerId): a restaurant's own keys
+ * are DIRECT_TO_MERCHANT as above (the restaurant pays the gateway fee to the gateway itself), "platform" is a payout.
+ * With no recorded owner nobody can say who holds the money, so the line needs a check and its payout is held back
+ * (H): E = A − C + D − F + G − H.
+ * When the gateway's real fee and tax are stored they replace the estimated payment fee and its GST.
+ *
  * Tax rates are sensible Indian defaults and are configurable per restaurant /
  * globally; they are NOT tax advice. Confirm treatment with finance/CA.
  */
@@ -64,8 +70,12 @@ export interface OrderLike {
   discountAmount: number;     // restaurant promo/coupon discount
   signupBonusApplied: number; // new-customer credit
   taxAmount: number;          // GST collected from customer
-  /** Flavrly PG direct UPI: money went straight to the restaurant's bank account. */
+  /** The money went straight to the restaurant (Flavrly PG direct UPI, or its own gateway keys). */
   directToMerchant?: boolean;
+  /** A gateway captured the money but whose keys collected it was not recorded: hold the payout until someone checks. */
+  ownerUnknown?: boolean;
+  /** Fee and tax reported by the gateway, in rupees. The fee includes the tax. */
+  gatewayFee?: { fee: number; tax: number } | null;
 }
 
 export type SettlementMode = 'PLATFORM_COLLECTED' | 'DIRECT_TO_MERCHANT';
@@ -99,8 +109,10 @@ export interface SettlementLine {
   netAdditions: number;        // D
   payout: number;              // E
   settlementMode: SettlementMode;
-  collectedByMerchant: number; // F (direct UPI only)
-  commissionReceivable: number; // G (direct UPI only): owed by the restaurant to Flavrly
+  collectedByMerchant: number; // F (direct money only)
+  commissionReceivable: number; // G (direct money only): owed by the restaurant to Flavrly
+  needsCheck: boolean;         // collecting account not recorded
+  payoutHeld: number;          // H: payout withheld until checked
 }
 
 /** Pure: compute a settlement line from one order + config. */
@@ -128,7 +140,7 @@ export function computeSettlementLine(o: OrderLike, cfg: SettlementConfig): Sett
       netOrderValue: 0, commissionableValue: 0, commissionPct: cfg.commissionPct, commission: 0,
       paymentFee: 0, feeSubtotal: 0, gstOnFee: 0, tcs: 0, tds: 0, govtCharges: 0,
       netDeductions: 0, netAdditions: 0, payout: 0,
-      settlementMode, collectedByMerchant: 0, commissionReceivable: 0,
+      settlementMode, collectedByMerchant: 0, commissionReceivable: 0, needsCheck: false, payoutHeld: 0,
     };
   }
 
@@ -137,9 +149,10 @@ export function computeSettlementLine(o: OrderLike, cfg: SettlementConfig): Sett
   const commission = r2(commissionableValue * (cfg.commissionPct / 100));
   // No PSP fee on direct UPI: no aggregator touched the money (contract D14).
   const isOnline = o.paymentMethod !== 'COD' && !o.directToMerchant;
-  const paymentFee = isOnline ? r2(netOrderValue * (cfg.paymentFeePct / 100)) : 0;
+  const actual = o.directToMerchant ? null : o.gatewayFee;
+  const paymentFee = actual ? r2(actual.fee - actual.tax) : isOnline ? r2(netOrderValue * (cfg.paymentFeePct / 100)) : 0;
   const feeSubtotal = r2(commission + paymentFee);
-  const gstOnFee = r2(feeSubtotal * (gstFeePct / 100));
+  const gstOnFee = actual ? r2(commission * (gstFeePct / 100) + actual.tax) : r2(feeSubtotal * (gstFeePct / 100));
   const tcs = r2(netOrderValue * (tcsPct / 100));
   const grossOrderValue = subtotal + packaging + delivery; // pre-discount, pre-GST gross
   const tds = r2(grossOrderValue * (tdsPct / 100));
@@ -147,7 +160,9 @@ export function computeSettlementLine(o: OrderLike, cfg: SettlementConfig): Sett
   const netDeductions = r2(feeSubtotal + gstOnFee + tcs + tds);
   const netAdditions = 0;
   const direct = settlementMode === 'DIRECT_TO_MERCHANT';
-  const payout = direct ? 0 : r2(netOrderValue - netDeductions + netAdditions);
+  const due = direct ? 0 : r2(netOrderValue - netDeductions + netAdditions);
+  const payoutHeld = o.ownerUnknown ? due : 0;
+  const payout = r2(due - payoutHeld);
   const collectedByMerchant = direct ? netOrderValue : 0;
   const commissionReceivable = direct ? r2(netDeductions - netAdditions) : 0;
 
@@ -159,14 +174,34 @@ export function computeSettlementLine(o: OrderLike, cfg: SettlementConfig): Sett
     netOrderValue, commissionableValue, commissionPct: cfg.commissionPct, commission,
     paymentFee, feeSubtotal, gstOnFee, tcs, tds, govtCharges,
     netDeductions, netAdditions, payout,
-    settlementMode, collectedByMerchant, commissionReceivable,
+    settlementMode, collectedByMerchant, commissionReceivable, needsCheck: !!o.ownerUnknown, payoutHeld,
   };
+}
+
+type PaymentLike = {
+  providerName: string | null; status: string; credentialOwnerId: string | null; extraCapturedAt: Date | null;
+  gatewayFeePaise: number | null; gatewayTaxPaise: number | null;
+};
+
+/** Pure: who holds the money for an order, from its payments. */
+export function collectionOf(payments: PaymentLike[]): Pick<OrderLike, 'directToMerchant' | 'ownerUnknown' | 'gatewayFee'> {
+  const paid = payments.filter((p) => (p.status === 'CAPTURED' || p.status === 'REFUNDED') && !p.extraCapturedAt);
+  if (paid.some((p) => p.providerName === 'youpi')) return { directToMerchant: true };
+  const gateway = paid.filter((p) => p.providerName === 'razorpay' || p.providerName === 'phonepe');
+  const withFee = gateway.find((p) => p.gatewayFeePaise != null);
+  const gatewayFee = withFee ? { fee: withFee.gatewayFeePaise! / 100, tax: (withFee.gatewayTaxPaise ?? 0) / 100 } : null;
+  const direct = gateway.filter((p) => p.credentialOwnerId && p.credentialOwnerId !== 'platform');
+  const unknown = gateway.filter((p) => !p.credentialOwnerId);
+  if (unknown.length || (direct.length && direct.length < gateway.length)) {
+    return { ownerUnknown: true, gatewayFee };
+  }
+  return { directToMerchant: direct.length > 0, gatewayFee };
 }
 
 export interface SettlementReport {
   restaurant: { id: string; name: string; legalName: string | null; gstin: string | null; pan: string | null; bankAccountLast4: string | null; settlementCycle: string; commissionPct: number; paymentFeePct: number };
   period: { from: string; to: string };
-  summary: { deliveredOrders: number; cancelledOrders: number; totalOrders: number; netOrderValue: number; netDeductions: number; netAdditions: number; netPayout: number; directToMerchantOrders: number; collectedByMerchant: number; commissionReceivable: number };
+  summary: { deliveredOrders: number; cancelledOrders: number; totalOrders: number; netOrderValue: number; netDeductions: number; netAdditions: number; netPayout: number; directToMerchantOrders: number; collectedByMerchant: number; commissionReceivable: number; needsCheckOrders: number; payoutHeld: number };
   payoutBreakup: { sno: string; particular: string; delivered: number; cancelled: number; total: number }[];
   lines: SettlementLine[];
   discountsSummary: { construct: string; orders: number; subtotal: number; discountGiven: number; discountPerOrder: number; effectivePct: number }[];
@@ -200,7 +235,11 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
     orderBy: { placedAt: 'asc' },
     include: {
       offerRedemptions: { include: { offer: true } }, couponRedemption: true,
-      payments: { select: { providerName: true, status: true } },
+      payments: {
+        select: {
+          providerName: true, status: true, credentialOwnerId: true, extraCapturedAt: true, gatewayFeePaise: true, gatewayTaxPaise: true,
+        },
+      },
     },
   });
 
@@ -212,7 +251,7 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
         discountConstruct: constructOf(o),
         subtotal: num(o.subtotal), packagingFee: num(o.packagingFee), deliveryFee: num(o.deliveryFee),
         discountAmount: num(o.discountAmount), signupBonusApplied: num(o.signupBonusApplied), taxAmount: num(o.taxAmount),
-        directToMerchant: o.payments.some((p) => p.providerName === 'youpi' && (p.status === 'CAPTURED' || p.status === 'REFUNDED')),
+        ...collectionOf(o.payments),
       },
       cfg,
     ),
@@ -233,6 +272,8 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
     directToMerchantOrders: delivered.filter((l) => l.settlementMode === 'DIRECT_TO_MERCHANT').length,
     collectedByMerchant: sum(delivered, 'collectedByMerchant'),
     commissionReceivable: sum(delivered, 'commissionReceivable'),
+    needsCheckOrders: delivered.filter((l) => l.needsCheck).length,
+    payoutHeld: sum(delivered, 'payoutHeld'),
   };
 
   const row = (sno: string, particular: string, k: keyof SettlementLine) => ({
@@ -253,9 +294,10 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
     row('10', 'TDS 194O (1%)', 'tds'),
     row('C', 'Net deductions (C)', 'netDeductions'),
     row('D', 'Net additions (D)', 'netAdditions'),
-    row('F', 'Collected directly by restaurant (direct UPI)', 'collectedByMerchant'),
-    row('G', 'Receivable from restaurant (direct UPI)', 'commissionReceivable'),
-    row('E', 'Net payout by Flavrly (A − C + D − F + G)', 'payout'),
+    row('F', 'Collected directly by restaurant (direct UPI or own gateway)', 'collectedByMerchant'),
+    row('G', 'Receivable from restaurant (direct UPI or own gateway)', 'commissionReceivable'),
+    row('H', 'Held back: check who collected the payment', 'payoutHeld'),
+    row('E', 'Net payout by Flavrly (A − C + D − F + G − H)', 'payout'),
   ];
 
   // Discounts summary grouped by construct (delivered orders).
@@ -274,7 +316,7 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
   const tax = [
     { component: 'GST collected from customer', basis: 'On food (customer)', rate: 'as charged', total: sum(delivered, 'gstCollected') },
     { component: 'Commission / service fee', basis: 'Commissionable value', rate: `${cfg.commissionPct}%`, total: sum(delivered, 'commission') },
-    { component: 'Payment mechanism fee', basis: 'Net order value (online, excl. direct UPI)', rate: `${cfg.paymentFeePct}%`, total: sum(delivered, 'paymentFee') },
+    { component: 'Payment mechanism fee', basis: 'Net order value (online, excl. money collected by the restaurant)', rate: `${cfg.paymentFeePct}% or actual`, total: sum(delivered, 'paymentFee') },
     { component: 'GST on platform fees', basis: 'Commission + payment fee', rate: `${GST_ON_FEE_PCT}%`, total: sum(delivered, 'gstOnFee') },
     { component: 'TCS under GST (Sec 52)', basis: 'Net order value', rate: `${TCS_PCT}%`, total: sum(delivered, 'tcs') },
     { component: 'TDS under IT (Sec 194O)', basis: 'Gross order value', rate: `${TDS_PCT}%`, total: sum(delivered, 'tds') },

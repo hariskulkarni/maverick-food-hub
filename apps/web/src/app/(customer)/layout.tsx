@@ -8,10 +8,27 @@ import { MobileBottomNav } from '@/components/mobile/bottom-nav';
 import { StickyCartBar } from '@/components/mobile/sticky-cart-bar';
 import { SwRegister } from '@/components/pwa/sw-register';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
-import { getDiscoveryConfig } from '@/server/discovery-cms';
+import { getDiscoveryConfig, type DiscoveryConfig } from '@/server/discovery-cms';
 import { SiteFooter } from '@/components/site-footer';
 import { DemoBanner } from '@/components/demo-banner';
 import { CookieConsent } from '@/components/cookie-consent';
+
+const POLICY_LINKS = [
+  { label: 'Delivery Policy', href: '/delivery' },
+  { label: 'Pricing & Charges', href: '/pricing' }
+];
+
+/** The footer is CMS-edited, so a saved one lacks newer policy pages: add them beside the refund policy. */
+function withPolicyLinks(footer: DiscoveryConfig['footer']): DiscoveryConfig['footer'] {
+  const all = footer.columns.flatMap((c) => c.links.map((l) => l.href));
+  const missing = POLICY_LINKS.filter((l) => !all.includes(l.href));
+  const legal = footer.columns.findIndex((c) => c.links.some((l) => l.href === '/refunds'));
+  const columns =
+    legal === -1
+      ? [...footer.columns, ...(missing.length ? [{ title: 'Policies', links: missing }] : [])]
+      : footer.columns.map((c, i) => (i === legal ? { ...c, links: [...c.links, ...missing] } : c));
+  return { ...footer, columns };
+}
 
 /**
  * Shared layout for the (customer) route group.
@@ -92,7 +109,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
 
         {/* ─────────────── Footer (hidden on mobile, replaced by bottom nav) ───────────────
             Content is super-admin editable (/platform/discovery-cms → Footer). */}
-        {cms.footer.enabled && <SiteFooter footer={cms.footer} year={year} />}
+        {cms.footer.enabled && <SiteFooter footer={withPolicyLinks(cms.footer)} year={year} />}
       </div>
 
       {/* DPDP consent capture — strictly-necessary cookies only until accepted. */}

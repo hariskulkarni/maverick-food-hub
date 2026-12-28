@@ -7,14 +7,14 @@
  *   - ACCEPTED / PREPARING / READY           — admin or kitchen
  *   - DELIVERED                              — only PICKUP / DINE_IN orders
  *                                              (delivery orders complete via the rider)
- *   - CANCELLED_BY_RESTAURANT                — tenant admin only (it can queue a refund)
+ *   - CANCELLED_BY_RESTAURANT                — tenant admin only (it refunds a paid order)
  * Never: PAYMENT_* → RECEIVED (payment confirmation is the gateway's job), any
  * REFUND_* (only refundOrder / the reconciler), rider-funnel states, legacy
  * CANCELLED.
  */
-import { OrderStatus, PaymentStatus, FulfillmentType, Role } from '@prisma/client';
+import { OrderStatus, FulfillmentType, Role } from '@prisma/client';
 import { prisma } from '@/server/db';
-import { transitionOrder } from '@/server/orders';
+import { refundAfterRestaurantCancel, type CancelRefund } from '@/server/cancel-refund';
 
 export const STAFF_TARGETS: readonly OrderStatus[] = [
   OrderStatus.ACCEPTED,
@@ -47,24 +47,13 @@ export function staffTransitionError(
 }
 
 /**
- * After a restaurant cancellation: record who/why, and when money was already
- * captured chain into REFUND_PENDING so finance sees an action item and
- * refundOrder() can pay it out (mirrors the rider delivery-failure route).
- * Returns true when a refund was queued.
+ * After a restaurant cancellation: record who/why, and send a captured payment
+ * back to the customer (cancel-refund.ts).
  */
-export async function afterRestaurantCancel(orderId: string, actorId: string | undefined, note: string | undefined): Promise<boolean> {
+export async function afterRestaurantCancel(orderId: string, actorId: string | undefined, note: string | undefined): Promise<CancelRefund> {
   await prisma.order.update({
     where: { id: orderId },
     data: { cancelReason: note ?? 'Cancelled by restaurant', cancelledBy: actorId ?? null },
   });
-  const captured = await prisma.payment.findFirst({
-    where: { orderId, status: PaymentStatus.CAPTURED },
-    select: { id: true },
-  });
-  if (!captured) return false;
-  await transitionOrder(orderId, OrderStatus.REFUND_PENDING, {
-    actorId,
-    note: 'Auto-queued after restaurant cancellation',
-  });
-  return true;
+  return refundAfterRestaurantCancel(orderId, actorId);
 }

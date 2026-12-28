@@ -1,9 +1,14 @@
+import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { placeOrder, PgUnavailableError, CheckoutRejectedError } from '@/server/orders';
 import { BenefitUnavailableError } from '@/server/order-benefits';
-import { PaymentMethod, FulfillmentType } from '@prisma/client';
+import { PaymentMethod, FulfillmentType, type Order } from '@prisma/client';
+import { PAYABLE_ORDER_STATUSES } from '@/lib/checkout-helpers';
+import { prisma } from '@/server/db';
+import { paymentProvider } from '@/server/payments';
+import { isOnlineMethod, startOnlinePayment, type OnlinePaymentSession } from '@/server/payments/online';
 import { log } from '@/server/log';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { phoneGateResponse } from '@/server/customer-phone';
@@ -34,8 +39,38 @@ const Body = z.object({
   // window); these just carry the customer's choice through.
   fulfillmentType: z.nativeEnum(FulfillmentType).optional(),
   scheduledFor: z.string().datetime().optional().nullable(),
-  reservationId: z.string().optional().nullable()
+  reservationId: z.string().optional().nullable(),
+  /** One id per checkout attempt: sending it again returns the order it already made. */
+  clientRequestId: z.string().regex(/^[\w-]{8,64}$/).optional()
 });
+
+const isPayable = (status: string) => (PAYABLE_ORDER_STATUSES as readonly string[]).includes(status);
+
+const reply = (order: Order, payment: OnlinePaymentSession | null, paymentError?: string) =>
+  Response.json({
+    orderId: order.id,
+    orderCode: order.code,
+    fulfillmentType: order.fulfillmentType,
+    pickupCode: order.pickupCode,
+    scheduledFor: order.scheduledFor,
+    payment,
+    // Set only when the order committed but the gateway checkout could not be
+    // opened. The client routes to order tracking, where the customer can
+    // retry via POST /api/orders/[id]/pay.
+    paymentError
+  });
+
+/** The answer to a repeated request: the same order, with a payment session if it still needs one. */
+async function repeat(order: Order, rail?: 'youpi'): Promise<Response> {
+  if (!isOnlineMethod(order.paymentMethod) || !isPayable(order.status)) return reply(order, null);
+  try {
+    return reply(order, await startOnlinePayment(order.id, { rail }));
+  } catch (e) {
+    // Opening a session checks earlier payments first, so the order may turn out to be paid.
+    const now = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { status: true } });
+    return isPayable(now.status) ? reply(order, null, (e as Error).message) : reply(order, null);
+  }
+}
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -46,7 +81,26 @@ export async function POST(req: NextRequest) {
 
   const parsed = parseOrJsonError(Body, await req.json());
   if (parsed instanceof Response) return parsed;
-  const body = parsed;
+  const { clientRequestId, ...body } = parsed;
+  // The cart is part of the stored value, so a changed cart is a new order even under the same id.
+  const requestKey = clientRequestId && `${clientRequestId}.${crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 32)}`;
+  const alreadyPlaced = async () =>
+    requestKey
+      ? prisma.order.findUnique({ where: { customerId_clientRequestId: { customerId: session.user.id, clientRequestId: requestKey } } })
+      : null;
+  const earlier = await alreadyPlaced();
+  if (earlier) return repeat(earlier, body.paymentRail);
+
+  // Refuse before the order exists and holds the customer's coupon, wallet and points. (Flavrly PG has its own check.)
+  if (isOnlineMethod(body.paymentMethod) && body.paymentRail !== 'youpi') {
+    try {
+      const branch = await prisma.branch.findUnique({ where: { id: body.branchId }, select: { restaurantId: true } });
+      if (branch) await paymentProvider(branch.restaurantId);
+    } catch (e) {
+      log.error({ err: (e as Error).message, branchId: body.branchId }, 'order refused: no gateway can take the payment');
+      return Response.json({ error: 'Online payment is not available for this restaurant right now. Please choose another way to pay.' }, { status: 409 });
+    }
+  }
 
   try {
     const result = await placeOrder({
@@ -67,21 +121,14 @@ export async function POST(req: NextRequest) {
       loyaltyApply: body.loyaltyApply,
       fulfillmentType: body.fulfillmentType,
       scheduledFor: body.scheduledFor,
-      reservationId: body.reservationId
+      reservationId: body.reservationId,
+      clientRequestId: requestKey
     });
-    return Response.json({
-      orderId: result.order.id,
-      orderCode: result.order.code,
-      fulfillmentType: result.order.fulfillmentType,
-      pickupCode: result.order.pickupCode,
-      scheduledFor: result.order.scheduledFor,
-      payment: result.payment,
-      // Set only when the order committed but the gateway checkout could not be
-      // opened. The client routes to order tracking, where the customer can
-      // retry via POST /api/orders/[id]/pay.
-      paymentError: 'paymentError' in result ? result.paymentError : undefined
-    });
+    return reply(result.order, result.payment, 'paymentError' in result ? result.paymentError : undefined);
   } catch (err) {
+    // Two posts at once: the unique index, or a coupon or balance the first one used, stopped this one.
+    const first = await alreadyPlaced().catch(() => null);
+    if (first) return repeat(first, body.paymentRail);
     const message = (err as Error).message || 'Failed to place order';
     // Ids only: the request body carries customer address/phone (PII).
     log.error({ err: message, branchId: (body as { branchId?: unknown } | null)?.branchId ?? null, stack: (err as Error).stack }, 'placeOrder failed');
@@ -89,6 +136,6 @@ export async function POST(req: NextRequest) {
     if (err instanceof CheckoutRejectedError || err instanceof BenefitUnavailableError) {
       return Response.json({ error: message }, { status: 400 });
     }
-    return Response.json({ error: 'Failed to place order', detail: message }, { status: 500 });
+    return Response.json({ error: 'Failed to place order' }, { status: 500 });
   }
 }

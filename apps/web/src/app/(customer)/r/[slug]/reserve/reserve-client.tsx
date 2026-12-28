@@ -49,13 +49,10 @@ interface DepositOrder {
   providerOrderId: string;
   amount: number;
   currency: string;
-  publicKey: string | null;
   /** PhonePe: PayPage token URL + mercury bundle. */
   redirectUrl?: string | null;
   checkoutScriptUrl?: string | null;
 }
-
-type RazorpayCtor = new (options: Record<string, unknown>) => { open: () => void };
 
 class DepositPending extends Error {}
 
@@ -64,6 +61,8 @@ export interface ReserveClientProps {
   restaurantName: string;
   isAuthedCustomer: boolean;
   depositAmount: number;
+  /** Server-computed: this restaurant can take the deposit online (PhonePe, or the dev/demo mock). */
+  onlineDeposit: boolean;
   discountPct: number;
   defaultDurationMin: number;
 }
@@ -77,7 +76,7 @@ function defaultDate(): string {
 }
 
 export function ReserveClient(props: ReserveClientProps) {
-  const { slug, restaurantName, isAuthedCustomer, depositAmount, discountPct, defaultDurationMin } = props;
+  const { slug, restaurantName, isAuthedCustomer, depositAmount, onlineDeposit, discountPct, defaultDurationMin } = props;
 
   const [date, setDate] = useState<string>(defaultDate());
   const [time, setTime] = useState<string>('19:00');
@@ -87,7 +86,7 @@ export function ReserveClient(props: ReserveClientProps) {
   const [checking, setChecking] = useState(false);
   const [tables, setTables] = useState<AvailableTable[] | null>(null);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('online');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(onlineDeposit ? 'online' : 'cod');
 
   const [booking, setBooking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -191,19 +190,6 @@ export function ReserveClient(props: ReserveClientProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Lazily inject the Razorpay checkout script.
-  function loadRazorpay(): Promise<boolean> {
-    return new Promise((resolve) => {
-      if (typeof window === 'undefined') return resolve(false);
-      if ((window as unknown as { Razorpay?: RazorpayCtor }).Razorpay) return resolve(true);
-      const el = document.createElement('script');
-      el.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      el.onload = () => resolve(true);
-      el.onerror = () => resolve(false);
-      document.body.appendChild(el);
-    });
-  }
-
   // Handle an online deposit returned by the booking POST.
   async function payDeposit(reservationId: string, deposit: DepositOrder) {
     // Mock provider (dev / no gateway creds) only — decided by provider name, never by a missing key.
@@ -230,49 +216,10 @@ export function ReserveClient(props: ReserveClientProps) {
       setBooking(false);
       return;
     }
-    if (deposit.providerName !== 'razorpay' || !deposit.publicKey) {
-      setError('Online deposit is not available right now. Choose pay at restaurant.');
-      setBooking(false);
-      return;
-    }
-    // Real Razorpay checkout.
-    const ready = await loadRazorpay();
-    const RZ = (window as unknown as { Razorpay?: RazorpayCtor }).Razorpay;
-    if (!ready || !RZ) {
-      setError('Could not load the payment gateway. Please try again.');
-      setBooking(false);
-      return;
-    }
-    const rzp = new RZ({
-      key: deposit.publicKey,
-      order_id: deposit.providerOrderId,
-      amount: Math.round(deposit.amount * 100),
-      currency: deposit.currency,
-      name: restaurantName,
-      description: 'Table reservation deposit',
-      handler: async (resp: { razorpay_payment_id: string; razorpay_signature: string }) => {
-        try {
-          showSuccess(
-            await confirmDepositCall(reservationId, {
-              providerPaymentId: resp.razorpay_payment_id,
-              signature: resp.razorpay_signature,
-            })
-          );
-        } catch (e) {
-          setError((e as Error).message);
-        } finally {
-          setBooking(false);
-        }
-      },
-      modal: {
-        ondismiss: () => {
-          setError('Payment was cancelled. Your table is held briefly — try again to confirm.');
-          setBooking(false);
-        },
-      },
-      theme: { color: '#0a0a0a' },
-    });
-    rzp.open();
+    // Razorpay deposits are not offered; the page hides the online option for those restaurants.
+    setError('Online deposit is not available right now. Choose pay at restaurant.');
+    setPaymentMethod('cod');
+    setBooking(false);
   }
 
   async function confirmBooking() {
@@ -453,7 +400,7 @@ export function ReserveClient(props: ReserveClientProps) {
       </Card>
 
       {error && (
-        <div className="rounded-md border-l-4 border-destructive bg-destructive/5 p-3 text-sm text-destructive/90">
+        <div role="alert" className="rounded-md border-l-4 border-destructive bg-destructive/5 p-3 text-sm text-destructive/90">
           {error}
         </div>
       )}
@@ -498,7 +445,7 @@ export function ReserveClient(props: ReserveClientProps) {
                 {/* Deposit + discount benefit summary */}
                 <div className="rounded-xl border bg-muted/30 p-4 space-y-2 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-muted-foreground"><Wallet className="size-4" /> Deposit to confirm</span>
+                    <span className="flex items-center gap-1.5 text-muted-foreground"><Wallet className="size-4" /> {paymentMethod === 'cod' ? 'Deposit due on arrival' : 'Deposit to confirm'}</span>
                     <span className="font-semibold">{money(depositAmount)}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-success">
@@ -509,6 +456,13 @@ export function ReserveClient(props: ReserveClientProps) {
                 </div>
 
                 {/* Payment method */}
+                {!onlineDeposit && depositAmount > 0 && (
+                  <p className="text-sm">
+                    <span className="font-medium">Pay at the restaurant.</span>{' '}
+                    <span className="text-muted-foreground">Your table is held now and you settle the {money(depositAmount)} deposit when you arrive.</span>
+                  </p>
+                )}
+                {onlineDeposit && (
                 <div>
                   <Label>Deposit payment</Label>
                   <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
@@ -526,6 +480,7 @@ export function ReserveClient(props: ReserveClientProps) {
                     />
                   </div>
                 </div>
+                )}
 
                 {!isAuthedCustomer ? (
                   <div className="rounded-md border bg-card p-3 text-sm">
@@ -545,7 +500,7 @@ export function ReserveClient(props: ReserveClientProps) {
                   >
                     {booking ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
                     {selectedTable
-                      ? `Confirm ${selectedTable.name} · ${money(depositAmount)} deposit`
+                      ? `Confirm ${selectedTable.name}${depositAmount > 0 ? ` · ${money(depositAmount)} ${paymentMethod === 'cod' ? 'on arrival' : 'deposit'}` : ''}`
                       : 'Select a table to continue'}
                   </Button>
                 )}

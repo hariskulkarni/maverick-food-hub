@@ -1,59 +1,53 @@
-import crypto from 'node:crypto';
+import { z } from 'zod';
 import type { PaymentProvider } from './index';
+import { decimalToPaise } from '../pg/money';
+import { razorpayRequest } from './razorpay-api';
+import type { RazorpayOwner } from './razorpay-creds';
 
-export interface RazorpayConfig {
-  keyId: string;
-  keySecret: string;
-  webhookSecret?: string;
-}
+export const RAZORPAY_PROVIDER_NAME = 'razorpay';
+/** Razorpay refuses orders below one rupee. */
+export const RAZORPAY_MIN_PAISE = 100;
 
-export function razorpayProvider(cfg?: RazorpayConfig): PaymentProvider {
-  const keyId = cfg?.keyId ?? process.env.RAZORPAY_KEY_ID!;
-  const keySecret = cfg?.keySecret ?? process.env.RAZORPAY_KEY_SECRET!;
+const Order = z.object({ id: z.string().startsWith('order_'), amount: z.number().int(), currency: z.string() });
 
-  async function getClient() {
-    const Razorpay = (await import('razorpay')).default;
-    return new Razorpay({ key_id: keyId, key_secret: keySecret });
-  }
-
+/**
+ * Razorpay behind the shared provider seam. Only session opening uses it: payment outcomes come from
+ * reconcileRazorpayPayment and refunds from server/razorpay/refunds.ts, both pinned to the payment's owner.
+ */
+export function razorpayProvider(owner: RazorpayOwner): PaymentProvider {
   return {
-    name: 'razorpay',
+    name: RAZORPAY_PROVIDER_NAME,
+    credentialOwnerId: owner.ownerId,
+    gatewayKeyId: owner.creds.keyId,
     async createOrder(args) {
-      const client = await getClient();
-      const order = await client.orders.create({
-        amount: Math.round(args.amount * 100), // paise
-        currency: args.currency,
-        receipt: args.orderId,
-        notes: { customerPhone: args.customer.phone ?? '' }
-      });
+      const amount = decimalToPaise(args.amount);
+      // Capture mode is left to the account's Dashboard setting: with manual capture, the reconciler captures.
+      const order = Order.parse(
+        await razorpayRequest<unknown>(owner.creds, 'POST', '/orders', {
+          body: {
+            amount,
+            currency: args.currency,
+            receipt: args.merchantOrderId,
+            // Lets a webhook find our row even if this reply is lost. Ids only, never customer details.
+            notes: { orderId: args.orderId, paymentId: args.merchantOrderId },
+          },
+        }),
+      );
+      if (order.amount !== amount || order.currency !== args.currency) throw new Error('Razorpay opened an order for a different amount');
       return {
-        providerName: 'razorpay',
+        providerName: RAZORPAY_PROVIDER_NAME,
         providerOrderId: order.id,
         amount: args.amount,
         currency: args.currency,
-        publicKey: keyId,
-        raw: order as unknown as Record<string, unknown>
+        publicKey: owner.creds.keyId,
+        raw: {},
       };
     },
-    async verifyPayment(args) {
-      const expected = crypto
-        .createHmac('sha256', keySecret)
-        .update(`${args.providerOrderId}|${args.providerPaymentId}`)
-        .digest('hex');
-      if (expected !== args.signature) return { ok: false, error: 'invalid signature' };
-      return { ok: true, providerPaymentId: args.providerPaymentId };
+    async verifyPayment() {
+      return { ok: false, status: 'UNKNOWN', error: 'Razorpay payments are confirmed by reconcileRazorpayPayment' };
     },
-    async refund(args) {
-      // `providerPaymentId` is optional on the shared RefundArgs (PhonePe keys
-      // refunds by merchant order id instead), but Razorpay cannot refund
-      // without the gateway payment id.
-      if (!args.providerPaymentId) return { ok: false, error: 'Missing Razorpay payment id' };
-      const client = await getClient();
-      const r = await client.payments.refund(args.providerPaymentId, {
-        amount: Math.round(args.amount * 100),
-        notes: args.reason ? { reason: args.reason } : undefined
-      });
-      return { ok: true, providerRefundId: r.id };
-    }
+    async refund() {
+      return { ok: false, error: 'Razorpay refunds go through server/razorpay/refunds.ts' };
+    },
   };
 }

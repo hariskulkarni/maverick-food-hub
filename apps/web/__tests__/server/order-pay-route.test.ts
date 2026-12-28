@@ -84,4 +84,11 @@ describe('pay-now caller scope', () => {
     session = { user: { id: 's1', role: 'SUPER_ADMIN' } };
     expect((await post()).status).toBe(200);
   });
+  it('gives the prefilled contact details to the ordering customer only', async () => {
+    const prefill = { name: 'Asha', contact: '+910000000000' };
+    startOnlinePayment.mockResolvedValue({ paymentId: 'p1', prefill });
+    expect((await (await post()).json()).payment).toEqual({ paymentId: 'p1', prefill });
+    session = { user: { id: 's1', role: 'SUPER_ADMIN' } };
+    expect((await (await post()).json()).payment).toEqual({ paymentId: 'p1' });
+  });
 });

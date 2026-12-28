@@ -103,6 +103,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { href: '/platform/settlements', label: 'Settlements', icon: 'settlements', keywords: ['commission', 'payout', 'restaurant pay'] },
       { href: '/platform/cod', label: 'COD', icon: 'cod', keywords: ['cash on delivery', 'reconciliation', 'cash'] },
       { href: '/platform/payment-gateways', label: 'Payment gateways', icon: 'gateways', keywords: ['phonepe', 'razorpay', 'upi'] },
+      { href: '/platform/payment-gateways/razorpay', label: 'Razorpay payments', icon: 'pg', keywords: ['razorpay', 'refunds', 'disputes', 'chargeback', 'settlement'] },
       { href: '/platform/youpi', label: 'Flavrly PG', icon: 'pg', keywords: ['upi', 'pg', 'youpi', 'receiving account', 'bank'] },
       { href: '/platform/youpi-admin', label: 'Flavrly PG Admin', icon: 'pgAdmin', keywords: ['upi', 'pg', 'youpi', 'gateway admin', 'ops'] },
     ],

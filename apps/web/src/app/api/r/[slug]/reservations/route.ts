@@ -18,7 +18,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { createReservation, confirmReservation, attachDepositOrder } from '@/server/reservations';
-import { paymentProvider } from '@/server/payments';
+import { paymentProvider, resolveGatewayKey } from '@/server/payments';
 import { log } from '@/server/log';
 import { brand } from '@/lib/brand';
 import { resolveBranchForSlug, serializeReservation } from './_helpers';
@@ -106,6 +106,11 @@ export async function POST(
   // cash/COD choice is treated as an online payment in this build.
   const paymentMethod = typeof body.paymentMethod === 'string' ? body.paymentMethod.toLowerCase() : 'online';
   const isCod = paymentMethod === 'cod' || paymentMethod === 'cash' || paymentMethod === 'cash-on-arrival';
+
+  // Razorpay deposits are off: a deposit has no Payment row for the reconciler to follow, so it could be taken and lost.
+  if (!isCod && branch.reservationDeposit > 0 && (await resolveGatewayKey(branch.restaurantId)) === 'RAZORPAY') {
+    return Response.json({ error: 'Online deposits are not available here yet. Please choose to pay at the restaurant.' }, { status: 409 });
+  }
 
   let created;
   try {

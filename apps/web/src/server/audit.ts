@@ -38,6 +38,7 @@ export type AuditAction =
   | 'rider.payout.override.update'
   | 'rider.payout.override.deactivate'
   // Integrations
+  | 'razorpay.test.refund'
   | 'integration.connect' | 'integration.disconnect' | 'integration.test'
   // KYC live-verification
   | 'kyc.verification.success' | 'kyc.verification.failure' | 'kyc.verification.config.update'

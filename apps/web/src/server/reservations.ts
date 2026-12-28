@@ -195,14 +195,14 @@ export async function confirmReservation(
   opts: { paid?: boolean } = {}
 ) {
   const paid = opts.paid ?? true;
-  const r = await prisma.reservation.findUniqueOrThrow({ where: { id } });
-  if (r.status !== ReservationStatus.PENDING && r.status !== ReservationStatus.CONFIRMED) {
-    throw new Error(`Reservation cannot be confirmed from status ${r.status}`);
-  }
-  return prisma.reservation.update({
-    where: { id },
+  // Checked in the write itself, so a cancellation at the same moment is not undone.
+  const { count } = await prisma.reservation.updateMany({
+    where: { id, status: { in: [ReservationStatus.PENDING, ReservationStatus.CONFIRMED] } },
     data: { status: ReservationStatus.CONFIRMED, depositPaid: paid, depositPaymentRef },
   });
+  const r = await prisma.reservation.findUniqueOrThrow({ where: { id } });
+  if (!count) throw new Error(`Reservation cannot be confirmed from status ${r.status}`);
+  return r;
 }
 
 /**

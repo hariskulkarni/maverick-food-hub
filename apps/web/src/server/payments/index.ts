@@ -15,6 +15,7 @@
 
 import { mockProvider } from './mock';
 import { razorpayProvider } from './razorpay';
+import { RAZORPAY_PLATFORM_OWNER, resolveRazorpayForNew } from './razorpay-creds';
 import { phonepeProvider, resolvePhonePeConfig, PHONEPE_PROVIDER_NAME } from './phonepe';
 import { youpiProvider, resolveYoupiConfig, YOUPI_PROVIDER_NAME } from './youpi';
 import { getConfigInherited } from '../integrations';
@@ -33,7 +34,7 @@ export interface CreateOrderArgs {
   customer: { name?: string | null; phone?: string | null; email?: string | null };
   restaurantId?: string | null;
   branchId?: string | null;
-  /** PhonePe: overrides the generated merchant order id (retry attempts). */
+  /** Our id for this attempt. PhonePe: the merchant order id. Razorpay: the receipt. */
   merchantOrderId?: string;
   /** PhonePe: where the customer returns after the PayPage concludes. */
   redirectUrl?: string;
@@ -120,6 +121,10 @@ export interface RefundResult {
 
 export interface PaymentProvider {
   name: string;
+  /** Whose keys collect the money: a restaurant id, or "platform" for env keys. Recorded on the Payment. */
+  credentialOwnerId?: string;
+  /** Razorpay: public key id the session is opened with. */
+  gatewayKeyId?: string;
   createOrder(args: CreateOrderArgs): Promise<ProviderOrder>;
   verifyPayment(args: VerifyArgs): Promise<VerifyResult>;
   refund(args: RefundArgs): Promise<RefundResult>;
@@ -147,13 +152,20 @@ export async function resolveGatewayKey(restaurantId?: string | null): Promise<G
       const rp = (await getConfigInherited(restaurantId, 'RAZORPAY'))?.config;
       if (rp?.keyId && rp?.keySecret) return 'RAZORPAY';
     } catch {
-      /* fall through */
+      // This restaurant has Razorpay keys that cannot be used. Its money must not move to the platform account.
+      return null;
     }
   }
   const which = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
   if (which === 'phonepe' && process.env.PHONEPE_CLIENT_ID) return 'PHONEPE';
   if (which === 'razorpay' && process.env.RAZORPAY_KEY_ID) return 'RAZORPAY';
   return null;
+}
+
+/** The gateway to offer at checkout: like resolveGatewayKey, but null when Razorpay cannot take a payment now. */
+export async function checkoutGateway(restaurantId: string): Promise<GatewayKey | null> {
+  const key = await resolveGatewayKey(restaurantId);
+  return key === 'RAZORPAY' && !(await resolveRazorpayForNew(restaurantId)) ? null : key;
 }
 
 /**
@@ -196,17 +208,16 @@ export async function paymentProvider(
 
   if (key === 'PHONEPE') {
     const cfg = await resolvePhonePeConfig(restaurantId);
-    if (cfg) return phonepeProvider(cfg);
+    if (cfg) {
+      const own = restaurantId ? await getConfigInherited(restaurantId, 'PHONEPE').catch(() => null) : null;
+      return { ...phonepeProvider(cfg), credentialOwnerId: own?.ownerRestaurantId ?? RAZORPAY_PLATFORM_OWNER };
+    }
   }
 
   if (key === 'RAZORPAY') {
-    if (restaurantId) {
-      const cfg = (await getConfigInherited(restaurantId, 'RAZORPAY'))?.config;
-      if (cfg?.keyId && cfg?.keySecret) {
-        return razorpayProvider({ keyId: cfg.keyId, keySecret: cfg.keySecret, webhookSecret: cfg.webhookSecret });
-      }
-    }
-    if (process.env.RAZORPAY_KEY_ID) return razorpayProvider();
+    const owner = restaurantId ? await resolveRazorpayForNew(restaurantId) : null;
+    if (owner) return razorpayProvider(owner);
+    throw new Error(`Razorpay is configured for restaurant ${restaurantId ?? '(none)'} but cannot take new payments.`);
   }
 
   // C1: never silently fall back to the auto-approving mock in production.

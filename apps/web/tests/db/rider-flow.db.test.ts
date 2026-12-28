@@ -171,7 +171,7 @@ describe('P1-6: withdrawals', () => {
     const po = await prisma.riderPayout.create({ data: { riderId: profile.id, amount: 100, status: 'REQUESTED' } });
     session = { user: { id: 'sa', role: 'SUPER_ADMIN' } };
     const patch = (status: string) =>
-      settle(new Request('http://t/x', { method: 'PATCH', body: JSON.stringify({ status }) }) as any, { params: Promise.resolve({ id: po.id }) });
+      settle(new Request('http://t/x', { method: 'PATCH', body: JSON.stringify({ status, reference: '412345678901' }) }) as any, { params: Promise.resolve({ id: po.id }) });
     const [a, b] = await Promise.all([patch('PAID'), patch('FAILED')]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     const final = await prisma.riderPayout.findUniqueOrThrow({ where: { id: po.id } });

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       cancellationReason: true,
       customer: { select: { name: true, phone: true } },
       branch: { select: { restaurant: { select: { name: true } } } },
-      refunds: { select: { amount: true } }
+      refunds: { where: { status: { not: 'FAILED' } }, select: { amount: true } }
     },
     orderBy: { cancelledAt: 'desc' }
   });

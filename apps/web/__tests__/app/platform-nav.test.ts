@@ -25,7 +25,7 @@ const PREVIOUS_LINKS = [
   '/platform/app-releases', '/platform/rider-integrity',
 ];
 // Added after the grouping: sub-pages that get their own menu entry.
-const ADDED_LINKS = ['/platform/users/test-accounts'];
+const ADDED_LINKS = ['/platform/users/test-accounts', '/platform/payment-gateways/razorpay'];
 // Top-level pages added after the grouping (platform:admin, so no delegated role sees them).
 const NEW_PAGES = ['/platform/novaryq', '/platform/safety-alerts'];
 

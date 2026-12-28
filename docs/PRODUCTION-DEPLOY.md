@@ -391,7 +391,7 @@ Razorpay defaults to **Test mode** on signup. The flow to flip:
    RAZORPAY_KEY_SECRET="..."
    RAZORPAY_WEBHOOK_SECRET="..."
    ```
-4. Add a webhook in Razorpay → Webhooks → URL `https://yourdomain.in/api/payments/razorpay/webhook` → secret = whatever you put in `.env`. Events: `payment.captured`, `payment.failed`, `refund.processed`.
+4. Add a webhook in Razorpay → Webhooks → URL `https://yourdomain.in/api/payments/rzp/webhook/platform` → secret = `RAZORPAY_WEBHOOK_SECRET` in `.env`. Tick every `payment.*`, `payment.dispute.*`, `refund.*` event plus `order.paid` and `payment_link.paid`. A restaurant with its own Razorpay account uses its own URL, shown on its Razorpay settings screen.
 5. PM2 reload: `pm2 reload rm-web rm-worker --update-env`.
 6. Test with a real ₹1 payment from your own card before the demo. Refund yourself.
 
@@ -655,7 +655,7 @@ When every box in §13 is checked, you're production-ready and demo-safe.
 | `526 Invalid SSL Certificate` | Cloudflare on Full (Strict) but origin has no TLS | Switch back to **Full** (not Strict) until you install the Origin cert |
 | `Too many open files` in pm2 logs | systemd nofile limit | Add `LimitNOFILE=65535` to the systemd service file pm2 generated |
 | Prisma `P1001 Can't reach DB` | Postgres on wrong port or password mismatch | `psql -h 127.0.0.1 -U restaurant_manager -d restaurant_manager` — fix till that works, then update DATABASE_URL |
-| Razorpay webhook 401 | Mismatched `RAZORPAY_WEBHOOK_SECRET` | Regenerate in Razorpay → paste into `.env` → `pm2 reload rm-web --update-env` |
+| Razorpay webhook 400 | Mismatched `RAZORPAY_WEBHOOK_SECRET` | Regenerate in Razorpay → paste into `.env` → `pm2 reload rm-web --update-env` |
 | APK shows `ERR_NAME_NOT_RESOLVED` on first launch | DNS not yet propagated or you built against a placeholder URL | Confirm `https://yourdomain.in/rider` loads in a browser; rebuild APK with the right `FOODHUB_URL` |
 | APK can't reach origin on cellular | Cloudflare rate-limiting or country block | CF dashboard → Security → Events → check for blocks; whitelist mobile carrier ranges if needed |
 | MSG91 OTPs not delivered | DLT template still pending approval | Use Fast2SMS as fallback until DLT approval comes through (1–3 business days) |

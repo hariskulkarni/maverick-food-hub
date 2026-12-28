@@ -131,6 +131,8 @@ enum NotificationStatus {
 
 enum IntegrationProvider {
   RAZORPAY
+  // Test Mode keys, kept apart from the live ones. See src/server/razorpay/test-mode.ts.
+  RAZORPAY_TEST
   // PhonePe PG V2 credentials (clientId / clientSecret / clientVersion / env)
   // plus the webhook username+password pair configured on the PhonePe dashboard.
   PHONEPE
@@ -587,6 +589,7 @@ model Restaurant {
   riderApplications RiderApplication[]
   dedicatedRiders   RiderProfile[]          @relation("DedicatedRiders")
   integrations      IntegrationCredential[]
+  razorpayTestPayments RazorpayTestPayment[]
   googleReviews       GoogleReview[]
   reviewReplies       ReviewReply[]
   reviewAutoReplyCfg  ReviewAutoReplyConfig?
@@ -1219,6 +1222,8 @@ model Order {
   code       String      @unique // e.g. ORD-AB12CD
   branchId   String
   customerId String
+  // Minted once per checkout by the browser, so a retried POST /api/orders returns the first order.
+  clientRequestId String?
   addressId  String?
   status     OrderStatus @default(RECEIVED)
 
@@ -1313,6 +1318,7 @@ model Order {
   @@index([status, placedAt])
   @@index([branchId, fulfillmentType, status])
   @@index([scheduledFor])
+  @@unique([customerId, clientRequestId])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2056,6 +2062,17 @@ model Payment {
   providerRef  String? // razorpay order/payment id
   providerData Json?
   errorMessage String?
+  // Razorpay: providerRef stays the gateway order id for good; the pay_ id lives here.
+  gatewayPaymentId  String?
+  gatewayKeyId      String?   // public key id used to open this session
+  credentialOwnerId String?   // restaurant whose keys collected the money, "platform" for env keys, null = unknown
+  gatewayLinkId     String?   // plink_ id when paid through a Payment Link (pay at door)
+  extraCapturedAt   DateTime? // real money received beyond the payment that paid the order; must be refunded
+  gatewayFeePaise   Int?      // fee reported by the gateway, tax included
+  gatewayTaxPaise   Int?
+  settlementId      String?
+  settlementUtr     String?
+  settledAt         DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -2064,7 +2081,10 @@ model Payment {
   pgAttempt PgPaymentAttempt?
 
   @@index([orderId])
+  @@unique([providerName, gatewayPaymentId])
   @@index([providerRef])
+  @@index([gatewayLinkId])
+  @@index([settlementId])
 }
 
 /// Where a refund's money goes. Platform policy: default to the customer's
@@ -5109,4 +5129,69 @@ model PlatformFlag {
   updatedBy String?
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
+}
+
+/// A Razorpay dispute, mirrored from webhooks and a daily fetch. Answered in the Razorpay Dashboard.
+model RazorpayDispute {
+  id                  String    @id // disp_...
+  credentialOwnerId   String
+  gatewayPaymentId    String
+  paymentId           String?
+  orderId             String?
+  amountPaise         Int
+  amountDeductedPaise Int       @default(0)
+  currency            String    @default("INR")
+  phase               String
+  status              String
+  reasonCode          String?
+  respondBy           DateTime?
+  alertedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([credentialOwnerId, status, respondBy])
+  @@index([paymentId])
+}
+
+/// A payment made in Test Mode from the setup screen. No real money, and on purpose no link to any order,
+/// so it cannot reach sales, payouts, loyalty or reports.
+model RazorpayTestPayment {
+  id               String    @id @default(cuid())
+  restaurantId     String
+  keyId            String // the test key it was made with: changing keys starts the checks again
+  kind             String // CHECKOUT | LINK
+  amountPaise      Int
+  status           String    @default("OPEN") // OPEN | AUTHORIZED | PAID | FAILED
+  gatewayOrderId   String?
+  gatewayLinkId    String?
+  linkUrl          String?
+  gatewayPaymentId String?
+  refundedPaise    Int       @default(0)
+  refundStatus     String? // PENDING | COMPLETED | FAILED
+  signatureOkAt    DateTime? // the browser's proof matched our key secret
+  paymentEventAt   DateTime? // a signed payment webhook arrived
+  refundEventAt    DateTime? // a signed refund webhook arrived
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, keyId, createdAt])
+}
+
+/// A Razorpay settlement (bank transfer to the key owner), mirrored daily.
+model RazorpaySettlement {
+  id                String    @id // setl_...
+  credentialOwnerId String
+  amountPaise       Int
+  feesPaise         Int       @default(0)
+  taxPaise          Int       @default(0)
+  status            String
+  utr               String?
+  gatewayCreatedAt  DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([credentialOwnerId, gatewayCreatedAt])
 }

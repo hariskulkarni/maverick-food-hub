@@ -58,8 +58,7 @@ export async function releaseOrderBenefitsOnCancel(
   orderId: string,
 ): Promise<{ walletRestored: number; pointsRestored: number; couponReleased: boolean; offersReleased: number }> {
   const out = { walletRestored: 0, pointsRestored: 0, couponReleased: false, offersReleased: 0 };
-  const o = await tx.order.findUnique({ where: { id: orderId }, select: { customerId: true, walletApplied: true, loyaltyApplied: true } });
-  if (!o) return out;
+  if (!(await tx.order.findUnique({ where: { id: orderId }, select: { id: true } }))) return out;
 
   // Coupon / offer usage: the order never completed, so the code is usable again.
   const coupon = await tx.couponRedemption.findUnique({ where: { orderId }, select: { id: true, couponId: true } });
@@ -80,10 +79,18 @@ export async function releaseOrderBenefitsOnCancel(
   }
 
   // Wallet / points: only when no money was captured or bank-allocated (refund flow owns that case).
-  const money = await tx.payment.count({ where: { orderId, status: { in: ['CAPTURED', 'REFUNDED'] }, method: { not: 'WALLET' } } });
+  // Late or extra Razorpay money (extraCapturedAt) goes back by itself and pays for nothing here.
+  const money = await tx.payment.count({ where: { orderId, status: { in: ['CAPTURED', 'REFUNDED'] }, method: { not: 'WALLET' }, extraCapturedAt: null } });
   const allocated = await tx.pgAllocation.count({ where: { orderId, reversedAt: null } });
   if (money > 0 || allocated > 0) return out;
+  return { ...out, ...(await giveBackWalletAndPoints(tx, orderId)) };
+}
 
+/** Return the wallet money and points an order used. Each leaves a marker row, so a second call gives nothing. */
+export async function giveBackWalletAndPoints(tx: Tx, orderId: string): Promise<{ walletRestored: number; pointsRestored: number }> {
+  const out = { walletRestored: 0, pointsRestored: 0 };
+  const o = await tx.order.findUnique({ where: { id: orderId }, select: { customerId: true, walletApplied: true, loyaltyApplied: true } });
+  if (!o) return out;
   const wallet = Number(o.walletApplied);
   if (wallet > 0 && !(await walletRestoredForOrder(tx, orderId))) {
     const amount = new Prisma.Decimal(o.walletApplied);

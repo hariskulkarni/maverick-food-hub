@@ -5,7 +5,7 @@ export const metadata = {
   description: `How cancellations and refunds work on ${brand.name}.`
 };
 
-const UPDATED = '24 October 2026';
+const UPDATED = '27 December 2026';
 
 export default function RefundsPage() {
   return (
@@ -112,7 +112,8 @@ export default function RefundsPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
               Refunds are not automatic, including when an order is cancelled. The {brand.name}{' '}
-              support team reviews each case and issues the refund.
+              support team reviews each case and issues the refund. The one exception is an extra or
+              late Razorpay payment, described in section 6.
             </li>
             <li>
               <span className="font-medium text-foreground">{brand.name} wallet (default)</span> —
@@ -128,6 +129,10 @@ export default function RefundsPage() {
               <span className="font-medium text-foreground">Cash on delivery</span> — refunds are
               credited to your {brand.name} wallet.
             </li>
+            <li>
+              Your order page shows each refund: the amount, where it is going, whether it has been
+              sent, and the bank reference once we have one.
+            </li>
             <li>A refund is never more than the amount you paid for the order.</li>
           </ul>
         </section>
@@ -141,6 +146,11 @@ export default function RefundsPage() {
               If you pay a different amount from the one shown, or pay after the payment window
               has expired, the payment is still recorded and reconciled. Any amount due back to
               you is reviewed and refunded by our support team (see section 5).
+            </li>
+            <li>
+              If a payment made through Razorpay arrives after your order was cancelled, or you are
+              charged more than once for the same order, we send the extra payment back in full to the
+              method you paid with. You don&apos;t need to ask.
             </li>
             <li>
               Payments flagged by our risk checks may be held for review. Screenshots are not

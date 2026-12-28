@@ -85,7 +85,6 @@
     "pdfkit": "^0.15.1",
     "pino": "^9.5.0",
     "qrcode": "^1.5.4",
-    "razorpay": "^2.9.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.53.2",

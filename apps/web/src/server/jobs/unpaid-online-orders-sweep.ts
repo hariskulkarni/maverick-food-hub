@@ -10,13 +10,15 @@
  *  2. PAYMENT_FAILED, nothing captured, quiet for UNPAID_CANCEL -> CANCELLED_BY_ADMIN, which releases
  *     every held benefit through transitionOrder.
  *
+ * An order with Razorpay payments is only touched when Razorpay itself says none of them took money.
+ *
  * Flavrly PG orders (youpi payment or attempt) are excluded — sweepUnpaidPgOrders owns them.
  * Run from /api/platform/jobs/phonepe-reconcile/run (every 5 minutes).
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
 import { log } from '../log';
-import { markOrderPaymentFailed } from '../payments/reconcile';
+import { markOrderPaymentFailed, reconcileRazorpayPayment } from '../payments/reconcile';
 
 function envNumber(name: string, fallback: number): number {
   const v = Number(process.env[name]);
@@ -37,22 +39,43 @@ async function quietOnlineOrders(status: 'PAYMENT_PENDING' | 'PAYMENT_FAILED', c
       AND NOT EXISTS (SELECT 1 FROM "Payment" p WHERE p."orderId" = o.id
                       AND (p.status IN ('CAPTURED', 'REFUNDED') OR p."providerName" = 'youpi' OR p."createdAt" >= ${at}))
       AND NOT EXISTS (SELECT 1 FROM "PgPaymentAttempt" a WHERE a."orderId" = o.id)
-    ORDER BY o."createdAt" ASC
+    ORDER BY random() -- orders Razorpay cannot answer for stay in this list and must not crowd out the rest
     LIMIT ${limit}`;
   return rows.map((r) => r.id);
+}
+
+/** Razorpay cannot confirm "not paid" (unreachable, bad keys, payment in progress): leave the order alone. */
+async function mayHaveBeenPaid(orderId: string): Promise<boolean> {
+  const rows = await prisma.payment.findMany({ where: { orderId, providerName: 'razorpay' }, select: { id: true } });
+  try {
+    for (const p of rows) if ((await reconcileRazorpayPayment(p.id, 'unpaid-sweep')).state !== 'UNPAID') return true;
+    return false;
+  } catch (e) {
+    log.error({ orderId, err: (e as Error).message }, 'unpaid sweep: payment check failed, order left alone');
+    return true;
+  }
 }
 
 export async function sweepUnpaidOnlineOrders(opts: { now?: Date; limit?: number } = {}): Promise<{ failed: number; cancelled: number }> {
   const now = opts.now ?? new Date();
   const limit = opts.limit ?? 100;
   const out = { failed: 0, cancelled: 0 };
+  const deadline = Date.now() + 40_000; // each order may cost a slow gateway call; the next run continues
   for (const id of await quietOnlineOrders('PAYMENT_PENDING', new Date(now.getTime() - ONLINE_ORPHAN_MS), limit)) {
-    if (await markOrderPaymentFailed(id, 'Online payment not completed in time')) out.failed++;
+    if (Date.now() > deadline) break;
+    if (await mayHaveBeenPaid(id)) continue;
+    try {
+      if (await markOrderPaymentFailed(id, 'Online payment not completed in time')) out.failed++;
+    } catch (e) {
+      log.error({ orderId: id, err: (e as Error).message }, 'online.unpaid_fail_failed');
+    }
   }
   const { transitionOrder } = await import('../orders');
   for (const id of await quietOnlineOrders('PAYMENT_FAILED', new Date(now.getTime() - ONLINE_UNPAID_CANCEL_MS), limit)) {
+    if (Date.now() > deadline) break;
+    if (await mayHaveBeenPaid(id)) continue;
     try {
-      await transitionOrder(id, 'CANCELLED_BY_ADMIN', { note: 'Unpaid online order closed automatically' });
+      await transitionOrder(id, 'CANCELLED_BY_ADMIN', { from: 'PAYMENT_FAILED', note: 'Unpaid online order closed automatically' });
       out.cancelled++;
     } catch (e) {
       log.warn({ orderId: id, err: (e as Error).message }, 'online.unpaid_cancel_failed');
