@@ -96,7 +96,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           ulimit -n 8192 || true
-          npm run build
+          # One retry, as in scripts/deploy-remote.sh: next/font's Google download fails now and then.
+          npm run build || { rm -rf .next/cache; npm run build; }
 
   security:
     name: Security scans
