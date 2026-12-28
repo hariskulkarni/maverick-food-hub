@@ -276,9 +276,10 @@ export function OrdersBoard({
       const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note: opts.note }) });
       if (!r.ok) { await reportApiError(r, 'Could not change order status'); return; }
       // Apply the server's result immediately (don't wait for SSE/polling).
-      const res = await r.json().catch(() => null) as { status?: string; refundQueued?: boolean } | null;
+      const res = await r.json().catch(() => null) as { status?: string; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
       if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status } : o)));
-      if (res?.refundQueued) toast.success('Order rejected. Flavrly will review the customer’s refund. No money has been sent back yet.');
+      if (res?.refund === 'STARTED') toast.success('Order rejected. The customer’s refund has started.');
+      if (res?.refund === 'REVIEW') toast.warning('Order rejected. Flavrly will review the customer’s refund. No money has been sent back yet.');
     } finally {
       setBusy((b) => ({ ...b, [id]: false }));
     }

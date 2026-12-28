@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { OrderStatus, Role } from '@prisma/client';
+import type { CancelRefund } from '@/server/cancel-refund';
 import { transitionOrder, OrderTransitionError } from '@/server/orders';
 import { prisma } from '@/server/db';
 import { activeMembership } from '@/server/tenancy';
@@ -45,14 +46,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       scopeRestaurantId: scope.scopeRestaurantId ?? undefined,
       eventSource: sourceForRole((session?.user as { role?: string } | undefined)?.role)
     });
-    let refundQueued = false;
+    let refund: CancelRefund = 'NONE';
     if (body.status === OrderStatus.CANCELLED_BY_RESTAURANT && !wasAlready) {
       // P1-11: a captured payment must not be stranded in a terminal cancel.
-      refundQueued = await afterRestaurantCancel(id, session?.user.id, body.note);
-      if (refundQueued) o = await prisma.order.findUniqueOrThrow({ where: { id } });
+      refund = await afterRestaurantCancel(id, session?.user.id, body.note);
+      if (refund !== 'NONE') o = await prisma.order.findUniqueOrThrow({ where: { id } });
     }
     // DTO only — never the raw row (the idempotent path carries the customer relation).
-    return Response.json({ id: o.id, code: o.code, status: o.status, refundQueued });
+    return Response.json({ id: o.id, code: o.code, status: o.status, refund });
   } catch (e) {
     if (e instanceof OrderTransitionError) {
       return Response.json(

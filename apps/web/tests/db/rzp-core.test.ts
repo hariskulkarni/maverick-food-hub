@@ -442,7 +442,6 @@ describe('recovery', () => {
   });
 
   it('cancelled after it was paid: no refund is claimed until one exists, and a finished one is not on its way', async () => {
-    const { afterRestaurantCancel } = await import('@/app/api/admin/orders/_staff-transition');
     const { refundOrder } = await import('@/server/refunds');
     const answer = async (id: string) => (await statusRoute(new Request(`http://x/?orderId=${id}`) as never)).json();
     const { orderId, rzpOrder, paymentId } = await opened(await shop());
@@ -450,8 +449,9 @@ describe('recovery', () => {
     await reconcileRazorpayPayment(paymentId, 't');
     expect(await answer(orderId)).toEqual({ state: 'PAID' });
 
-    await transitionOrder(orderId, 'CANCELLED_BY_RESTAURANT');
-    expect(await afterRestaurantCancel(orderId, undefined, undefined)).toBe(true);
+    // Support cancelled it, so a person decides. A restaurant's own cancel refunds by itself (rzp-cancel-refund.test.ts).
+    await transitionOrder(orderId, 'CANCELLED_BY_ADMIN');
+    await transitionOrder(orderId, 'REFUND_PENDING');
     await runRazorpaySweep();
     expect([await status(orderId), await prisma.refund.count({ where: { orderId } })]).toEqual(['REFUND_PENDING', 0]);
     expect(await answer(orderId)).toEqual({ state: 'NOT_REFUNDED' });

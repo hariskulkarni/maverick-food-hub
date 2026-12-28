@@ -29,5 +29,5 @@ Orders cannot be edited after they are placed. If you need something different, 
 
 ## Good to know
 
-- Cancelling a paid order does not refund it automatically. Support reviews the refund, which normally goes to your wallet. See [Refunds](help:customer-refunds).
+- If the restaurant cancels an order you paid for online, the refund normally starts by itself, to the method you paid with. When support cancels an order for you, a person reviews the refund. See [Refunds](help:customer-refunds).
 - Full details are in our [Refund & Cancellation Policy](/refunds).

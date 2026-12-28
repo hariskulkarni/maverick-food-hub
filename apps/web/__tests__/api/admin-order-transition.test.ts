@@ -1,13 +1,13 @@
 /**
  * P0-3 / P1-11: the staff transition route only accepts operational targets,
- * and a restaurant cancellation of a captured order queues REFUND_PENDING.
+ * and a restaurant cancellation hands the order to the automatic refund (proved in tests/db/rzp-cancel-refund.test.ts).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const h = vi.hoisted(() => ({
   order: { status: 'RECEIVED', fulfillmentType: 'DELIVERY' } as any,
   role: 'ADMIN' as string,
-  captured: null as any,
+  refund: vi.fn(),
   transitionOrder: vi.fn(),
   orderUpdate: vi.fn(),
 }));
@@ -21,6 +21,7 @@ vi.mock('@/server/orders', () => {
   class OrderTransitionError extends Error {}
   return { transitionOrder: h.transitionOrder, OrderTransitionError };
 });
+vi.mock('@/server/cancel-refund', () => ({ refundAfterRestaurantCancel: h.refund }));
 vi.mock('@/server/db', () => ({
   prisma: {
     order: {
@@ -28,7 +29,6 @@ vi.mock('@/server/db', () => ({
       update: h.orderUpdate,
       findUniqueOrThrow: async () => ({ id: 'o1', code: 'C1', status: 'REFUND_PENDING' }),
     },
-    payment: { findFirst: async () => h.captured },
   },
 }));
 
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.order = { status: 'RECEIVED', fulfillmentType: 'DELIVERY' };
   h.role = 'ADMIN';
-  h.captured = null;
+  h.refund.mockResolvedValue('NONE');
   h.transitionOrder.mockImplementation(async (_id: string, next: string) => ({ id: 'o1', code: 'C1', status: next, customer: { passwordHash: 'x' } }));
 });
 
@@ -75,23 +75,28 @@ describe('staff transition allow-list', () => {
 
   it('returns a DTO, never the raw row', async () => {
     const body = await (await call('ACCEPTED')).json();
-    expect(body).toEqual({ id: 'o1', code: 'C1', status: 'ACCEPTED', refundQueued: false });
+    expect(body).toEqual({ id: 'o1', code: 'C1', status: 'ACCEPTED', refund: 'NONE' });
+    expect(h.refund).not.toHaveBeenCalled();
   });
 });
 
 describe('restaurant cancellation', () => {
-  it('queues REFUND_PENDING when a payment was captured', async () => {
-    h.captured = { id: 'p1' };
+  it('refunds a paid order and reports the new status', async () => {
+    h.refund.mockResolvedValue('STARTED');
     const res = await call('CANCELLED_BY_RESTAURANT', 'Rejected by admin');
     expect(res.status).toBe(200);
-    expect(h.transitionOrder.mock.calls.map((c) => c[1])).toEqual(['CANCELLED_BY_RESTAURANT', 'REFUND_PENDING']);
+    expect(h.refund).toHaveBeenCalledWith('o1', 'u1');
     expect(h.orderUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ cancelReason: 'Rejected by admin', cancelledBy: 'u1' }) }));
-    expect(await res.json()).toMatchObject({ status: 'REFUND_PENDING', refundQueued: true });
+    expect(await res.json()).toMatchObject({ status: 'REFUND_PENDING', refund: 'STARTED' });
   });
 
-  it('does not queue a refund for COD / uncaptured orders', async () => {
+  it('reports no refund for unpaid orders, and never refunds on a repeated click', async () => {
     const res = await call('CANCELLED_BY_RESTAURANT');
     expect(h.transitionOrder).toHaveBeenCalledTimes(1);
-    expect(await res.json()).toMatchObject({ status: 'CANCELLED_BY_RESTAURANT', refundQueued: false });
+    expect(await res.json()).toMatchObject({ status: 'CANCELLED_BY_RESTAURANT', refund: 'NONE' });
+    h.refund.mockClear();
+    h.order = { status: 'CANCELLED_BY_RESTAURANT', fulfillmentType: 'DELIVERY' };
+    await call('CANCELLED_BY_RESTAURANT');
+    expect(h.refund).not.toHaveBeenCalled();
   });
 });

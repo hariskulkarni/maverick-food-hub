@@ -62,7 +62,8 @@ This never creates an order. It works at any time, also while customers pay with
 
 - [ ] Order and pay by card and netbanking: success, failure, closed window.
 - [ ] The webhook arrives ("Last message from Razorpay" in setup).
-- [ ] Cancel a paid order and refund it, in full and in part.
+- [ ] Reject a paid order as the restaurant: the full refund starts by itself.
+- [ ] Refund a delivered order as super admin, in full and in part.
 - [ ] Offers and customer-paid fees: does the charged amount change? Keep both off in the Razorpay Dashboard unless this passes.
 - [ ] Checkout opens inside the Instagram app and returns signed in.
 

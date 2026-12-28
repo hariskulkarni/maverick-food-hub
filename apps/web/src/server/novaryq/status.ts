@@ -9,6 +9,7 @@
 import { FulfillmentType, OrderStatus } from '@prisma/client';
 import { prisma } from '../db';
 import { log } from '../log';
+import { refundAfterRestaurantCancel } from '../cancel-refund';
 import { transitionOrder } from '../orders';
 import { sendNovaryqAlert } from './alerts';
 import { novaryqRequest } from './client';
@@ -148,6 +149,7 @@ export async function applyOrderStatusEvent(ev: OrderStatusEvent): Promise<Apply
   }
   for (const next of plan.steps) {
     await transitionOrder(sync.orderId, next, { scopeRestaurantId: ev.restaurantId, note: `Novaryq POS: ${ev.status}` });
+    if (next === OrderStatus.CANCELLED_BY_RESTAURANT) await refundAfterRestaurantCancel(sync.orderId);
   }
   return 'applied';
 }

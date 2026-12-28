@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { prisma } from '../db';
 import { log } from '../log';
 import { transitionOrder } from '../orders';
-import { walletRestoredForOrder } from '../order-benefits';
+import { giveBackWalletAndPoints, walletRestoredForOrder } from '../order-benefits';
 import { decimalToPaise, paiseToInrString } from '../pg/money';
 import { RazorpayApiError, razorpayRequest } from '../payments/razorpay-api';
 import { resolveRazorpayForPayment, type RazorpayOwner } from '../payments/razorpay-creds';
@@ -129,6 +129,8 @@ async function reserve(a: {
   reason: string | null;
   actorId: string | null;
   retry?: boolean;
+  /** The whole order is undone: its wallet money and points go back in the same transaction. */
+  cancelled?: boolean;
 }): Promise<string | null> {
   const { orderId } = await prisma.payment.findUniqueOrThrow({ where: { id: a.paymentId }, select: { orderId: true } });
   return prisma.$transaction(
@@ -137,6 +139,11 @@ async function reserve(a: {
       const p = await tx.payment.findUniqueOrThrow({ where: { id: a.paymentId }, include: { refunds: true } });
       const auto = a.amountPaise === 'ALL';
       if (auto && !a.retry && p.refunds.some((r) => r.id === autoRefundId(p.id))) return null;
+      if (a.cancelled) {
+        // Any refund of this order, also one that failed, means a person is already handling it.
+        if (await tx.refund.count({ where: { orderId } })) return null;
+        await giveBackWalletAndPoints(tx, orderId);
+      }
       if (!gatewayPaymentIdOf(p) || (p.status !== PaymentStatus.CAPTURED && !(p.extraCapturedAt && p.status !== PaymentStatus.REFUNDED))) {
         if (auto && p.status === PaymentStatus.REFUNDED) return null;
         throw new RefundError('Razorpay has not collected money for this payment, so there is nothing to refund.', 409);
@@ -335,17 +342,26 @@ export async function refundRazorpayPayment(a: {
   return { refundId, status: r.status, error: field(r.providerData, 'error') ?? undefined };
 }
 
+const AUTO_REASON = {
+  LATE_CAPTURE: 'Paid after the order was cancelled',
+  EXTRA_CAPTURE: 'Order was already paid',
+  RESTAURANT_CANCEL: 'Cancelled by the restaurant',
+};
+
 /** Send back money that must not be kept. One per payment; a crash after the row is written is finished by the sweep. */
-export async function autoRefundRazorpay(paymentId: string, cause: 'LATE_CAPTURE' | 'EXTRA_CAPTURE'): Promise<void> {
-  const why = cause === 'LATE_CAPTURE' ? 'Paid after the order was cancelled' : 'Order was already paid';
-  const refundId = await reserve({ paymentId, amountPaise: 'ALL', reason: `${why} (automatic refund)`, actorId: null });
+export async function autoRefundRazorpay(paymentId: string, cause: keyof typeof AUTO_REASON, actorId: string | null = null): Promise<void> {
+  const why = AUTO_REASON[cause];
+  const cancelled = cause === 'RESTAURANT_CANCEL';
+  const refundId = await reserve({ paymentId, amountPaise: 'ALL', reason: `${why} (automatic refund)`, actorId, cancelled });
   if (!refundId) return;
   const payment = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { order: { select: { code: true } } } });
   const owner = await resolveRazorpayForPayment(payment);
   if (owner) {
     await submit(refundId, owner);
-    await advanceOrder(paymentId);
+    const { status } = await prisma.refund.findUniqueOrThrow({ where: { id: refundId }, select: { status: true } });
+    if (status !== RefundStatus.FAILED) await advanceOrder(paymentId, actorId);
   }
+  if (cancelled) return; // expected, so no email: a failed or stuck refund sends its own
   await alertOperators({
     ownerId: owner?.ownerId ?? payment.credentialOwnerId,
     kind: 'refund.auto',

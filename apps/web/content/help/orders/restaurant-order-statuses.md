@@ -37,8 +37,8 @@ Cash on delivery and wallet orders skip this step and arrive as Received.
 
 ## Cancellations and refunds
 
-- **Cancelled by Customer**, **Cancelled by Restaurant**, **Cancelled by Admin**, and the older plain **Cancelled**. On the Orders board, **Reject** on a Received order cancels it (it shows as plain **Cancelled**). The board's **Cancelled** filter shows all of these.
-- **Refund Pending**, **Refund Initiated** and **Refunded** track money going back to the customer.
+- **Cancelled by Customer**, **Cancelled by Restaurant**, **Cancelled by Admin**, and the older plain **Cancelled**. On the Orders board, **Reject** on a Received order cancels it. If the customer paid through Razorpay or PhonePe, the full refund starts straight away and cannot be stopped. The board's **Cancelled** filter shows all of these.
+- **Refund Under Review**, **Refund Initiated** and **Refunded** track money going back to the customer.
 
 ## Good to know
 

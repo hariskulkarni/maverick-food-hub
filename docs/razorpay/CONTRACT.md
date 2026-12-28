@@ -16,6 +16,7 @@ Background: `~/flavrly-pg-evidence/2026-12-27-razorpay/` A1 (threat model, targe
 
 ## Decisions
 - Late or duplicate capture: automatic full refund to source, plus operator alert.
+- Restaurant cancels a paid order (order board or Novaryq void): automatic full refund to source, wallet money and points returned (`src/server/cancel-refund.ts`). Razorpay and PhonePe only. Flavrly PG, support cancellations and failed deliveries stay in the review queue.
 - Razorpay reservation deposits: off for launch; the reservation flow offers pay at restaurant. Existing deposits stay readable.
 - Pay at door: Razorpay Payment Link; capture closes the COD record like PhonePe does. PhonePe door flow unchanged.
 - Real orders: the live site takes `rzp_live_` keys only and the demo site (`DEMO_MODE=true`) takes `rzp_test_` keys only, when saving and at checkout.
@@ -38,7 +39,7 @@ razorpaySetupStatus(restaurantId: string): Promise<RzpSetupStatus>;
 reconcileRazorpayPayment(paymentId: string, source: string): Promise<{ state: 'CAPTURED' | 'PENDING' | 'UNPAID' | 'UNKNOWN' }>;
 // src/server/razorpay/refunds.ts (MONEY)
 refundRazorpayPayment(a: { paymentId: string; amountPaise: number; reason: string | null; actorId: string | null }): Promise<{ refundId: string; status: 'PENDING' | 'COMPLETED' | 'FAILED' }>;
-autoRefundRazorpay(paymentId: string, cause: 'LATE_CAPTURE' | 'EXTRA_CAPTURE'): Promise<void>; // idempotent: one per payment
+autoRefundRazorpay(paymentId: string, cause: 'LATE_CAPTURE' | 'EXTRA_CAPTURE' | 'RESTAURANT_CANCEL', actorId?: string | null): Promise<void>; // idempotent: one per payment
 applyRazorpayRefundEntity(owner: string, entity: unknown): Promise<void>;                       // webhook and sweep
 sweepRazorpayRefunds(opts: { deadline: number }): Promise<{ checked: number }>;
 // src/server/razorpay/disputes.ts (MONEY)

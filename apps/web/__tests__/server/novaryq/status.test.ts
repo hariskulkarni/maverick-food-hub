@@ -41,6 +41,7 @@ vi.mock('@/server/orders', () => ({
     h.orderStatus = next;
   }),
 }));
+vi.mock('@/server/cancel-refund', () => ({ refundAfterRestaurantCancel: vi.fn(async (id: string) => { h.transitions.push([id, 'refund', undefined]); return 'NONE'; }) }));
 vi.mock('@/server/novaryq/alerts', () => ({ sendNovaryqAlert: vi.fn(async (a: any) => { h.alerts.push(a); }) }));
 vi.mock('@/server/novaryq/config', async (orig) => ({ ...(await orig<any>()), loadNovaryqConfig: vi.fn(async () => h.cfg) }));
 vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '93.184.216.34', family: 4 }] }));
@@ -198,10 +199,10 @@ describe('applyOrderStatusEvent', () => {
     expect(h.alerts.length).toBe(1);
   });
 
-  it('VOIDED before pickup cancels as the restaurant', async () => {
+  it('VOIDED before pickup cancels as the restaurant, then refunds', async () => {
     h.orderStatus = 'PREPARING';
     await applyOrderStatusEvent(ev('VOIDED'));
-    expect(h.transitions.map((t) => t[1])).toEqual(['CANCELLED_BY_RESTAURANT']);
+    expect(h.transitions.map((t) => t[1])).toEqual(['CANCELLED_BY_RESTAURANT', 'refund']);
   });
 
   it('a failed transition propagates so the worker retries the event', async () => {

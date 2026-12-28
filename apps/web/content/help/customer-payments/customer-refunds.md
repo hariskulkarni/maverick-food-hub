@@ -19,11 +19,14 @@ Refunds can be issued for orders that were delivered with a problem, could not b
 
 Refunds can be full or partial. To ask for one, [report a problem with your order](help:customer-report-a-problem) or contact support with your order number.
 
-## Refunds are not automatic
+## Which refunds are automatic
 
-Refunds are reviewed by a person – even when an order is cancelled. Our support team reviews each case, with the restaurant where needed, and issues the refund if you are entitled to one. If a paid order was cancelled and you haven't heard from us, contact support with your order number.
+- **The restaurant cancels an order you paid for online.** The full payment normally goes back to the method you paid with. Wallet money and loyalty points you used on the order come back too.
+- **You are charged more than once, or a Razorpay payment arrives after your order was cancelled.** The extra payment goes back in full to the method you paid with.
 
-There is one exception. If a payment made through Razorpay arrives after your order was cancelled, or you are charged more than once for the same order, the extra payment is sent back in full to the method you paid with. You don't need to ask.
+You don't need to ask for these. If a refund can't be sent automatically, our support team takes over.
+
+Every other refund is reviewed by a person. Our support team reviews each case, with the restaurant where needed, and issues the refund if you are entitled to one. If a paid order was cancelled and you haven't heard from us, contact support with your order number.
 
 ## Follow your refund
 
@@ -31,7 +34,7 @@ Open the order from **My orders** and look under **Payment**. Each refund shows 
 
 ## Where the money goes
 
-- **Your wallet (default)** — approved refunds are normally credited to your wallet. The credit is available as soon as it is issued, appears on your **Profile**, and can be used at checkout on your next orders.
+- **Your wallet (default for reviewed refunds)** — approved refunds are normally credited to your wallet. The credit is available as soon as it is issued, appears on your **Profile**, and can be used at checkout on your next orders.
 - **Your original payment method** — in some cases support refunds an online payment back to the method you paid with instead. How long it takes to reach you then depends on your bank or payment provider.
 - **Cash on delivery** — there is no online payment to reverse, so refunds are credited to your wallet.
 
