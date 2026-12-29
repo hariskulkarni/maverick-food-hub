@@ -15,7 +15,12 @@ export const runtime = 'nodejs';
  * the safety net that guarantees no order is invisible for more than ~15s.
  */
 export async function GET() {
-  await requireRestaurant(); // role/membership gate
+  try {
+    await requireRestaurant(); // role/membership gate
+  } catch (e) {
+    if (e instanceof Response) return e; // a thrown Response would become a 500
+    throw e;
+  }
   // Span EVERY restaurant this account manages — same scope the SSR page uses —
   // so the poll surfaces orders from all of them, not just the active one.
   const scope = await accessibleOrderScope();
