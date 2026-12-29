@@ -22,6 +22,8 @@ describe('invoiceContent', () => {
     const c = invoiceContent(order());
     expect(c.title).toBe('Bill of supply / receipt');
     expect(c.seller).toEqual(['1 Test Road, Testpur, Test State 000000']);
+    const o = order();
+    expect(invoiceContent({ ...o, branch: { ...o.branch, state: null } }).seller).toEqual(['1 Test Road, Testpur, 000000']);
   });
   it('with a GSTIN: tax invoice, legal name, SAC, FSSAI and a CGST/SGST split that keeps every paisa', () => {
     const c = invoiceContent(order({ taxAmount: 45.01, total: 700.01 }, { legalName: 'Test Foods', gstin: 'TESTGSTIN' }, 'TESTFSSAI'));

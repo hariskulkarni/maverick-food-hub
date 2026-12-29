@@ -151,7 +151,7 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
     title: gstin ? 'Tax invoice' : 'Bill of supply / receipt',
     seller: [
       restaurant.legalName?.trim() ? `Legal name: ${restaurant.legalName.trim()}` : '',
-      `${o.branch.line1}, ${o.branch.city}, ${o.branch.state} ${o.branch.postalCode}`,
+      `${o.branch.line1}, ${o.branch.city}, ${[o.branch.state, o.branch.postalCode].filter(Boolean).join(' ')}`,
       gstin ? `GSTIN: ${gstin}   SAC: ${FOOD_SAC}` : '',
       o.branch.fssaiLicenseNumber?.trim() ? `FSSAI licence: ${o.branch.fssaiLicenseNumber.trim()}` : '',
     ].filter(Boolean),
