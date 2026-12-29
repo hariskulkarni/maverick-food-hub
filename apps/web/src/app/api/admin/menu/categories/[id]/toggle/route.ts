@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (gate instanceof Response) return gate;
   const session = gate;
   const restaurant = await requireRestaurant();
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { isActive, cascadeItems, reason } = parsed;
 

@@ -6,6 +6,7 @@
  *   PATCH — update ticket status only.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -48,7 +49,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const data = ReplyBody.parse(await req.json());
+  const input = await parseJsonBody(req, ReplyBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const existing = await prisma.riderSupportTicket.findUnique({ where: { id } });
   if (!existing) return new Response('Ticket not found', { status: 404 });
@@ -92,7 +95,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const data = PatchBody.parse(await req.json());
+  const input = await parseJsonBody(req, PatchBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const before = await prisma.riderSupportTicket.findUnique({ where: { id } });
   if (!before) return new Response('Ticket not found', { status: 404 });

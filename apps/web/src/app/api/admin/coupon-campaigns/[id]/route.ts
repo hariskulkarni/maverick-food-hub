@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await fetchOwned(id, r.id);
   if (!before) return Response.json({ error: 'Campaign not found', reason: 'not_found' }, { status: 404 });
 
-  const parsed = parseOrJsonError(Patch, await req.json());
+  const parsed = parseOrJsonError(Patch, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 

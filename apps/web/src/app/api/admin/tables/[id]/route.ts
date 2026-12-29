@@ -5,6 +5,7 @@
  * The table must belong to the signed-in admin's primary branch. ADMIN only.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
@@ -29,7 +30,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const existing = await prisma.restaurantTable.findFirst({ where: { id, branchId: branch.id } });
   if (!existing) return Response.json({ error: 'Table not found', reason: 'not_found' }, { status: 404 });
 
-  const data = PatchBody.parse(await req.json());
+  const input = await parseJsonBody(req, PatchBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
   const patch: any = {};
   if (data.name !== undefined) patch.name = data.name;
   if (data.capacity !== undefined) patch.capacity = data.capacity;

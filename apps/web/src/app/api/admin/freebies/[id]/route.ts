@@ -8,6 +8,7 @@
  * When changing the gift item, the new menuItemId must also belong to the branch.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
@@ -34,7 +35,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const existing = await prisma.freebieRule.findFirst({ where: { id, branchId: branch.id } });
   if (!existing) return Response.json({ error: 'Freebie rule not found', reason: 'not_found' }, { status: 404 });
 
-  const data = PatchBody.parse(await req.json());
+  const input = await parseJsonBody(req, PatchBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   if (data.menuItemId !== undefined && !(await menuItemInBranch(data.menuItemId, branch.id))) {
     return Response.json({ error: 'Gift item does not belong to this branch', reason: 'item_not_in_branch' }, { status: 400 });

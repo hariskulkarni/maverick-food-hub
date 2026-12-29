@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   const rl = await rateLimit(req, { name: 'offer-code', limit: 20, windowMs: 60_000, key: session.user.id, ignoreIp: true });
   if (!rl.ok) return rl.response;
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 

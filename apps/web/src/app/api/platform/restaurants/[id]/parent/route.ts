@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -18,7 +19,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
   const { id } = await params;
-  const { parentId } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { parentId } = input.data;
 
   const check = await validateParentAssignment(id, parentId);
   if (!check.ok) return new Response(check.error ?? 'Invalid', { status: check.status ?? 400 });

@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (gate instanceof Response) return gate;
   const session = gate;
   const restaurant = await requireRestaurant();
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { ids, patch, reason } = parsed;
 
@@ -133,7 +133,7 @@ export async function DELETE(req: NextRequest) {
   const session = gate;
   const restaurant = await requireRestaurant();
 
-  const parsed = parseOrJsonError(DeleteBody, await req.json());
+  const parsed = parseOrJsonError(DeleteBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { ids, reason } = parsed;
 

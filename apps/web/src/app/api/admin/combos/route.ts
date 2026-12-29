@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   const session = gate;
   const r = await requireRestaurant();
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 

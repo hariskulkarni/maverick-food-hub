@@ -102,12 +102,12 @@ describe('filterNavByAccess (capability filtering stays server-side)', () => {
     expect(visible('SUPER_ADMIN').length).toBe(PREVIOUS_LINKS.length + ADDED_LINKS.length + NEW_PAGES.length);
   });
 
-  it('hides finance, IAM and platform-admin pages from a GUEST and drops empty groups', () => {
+  it('hides finance, IAM, customer-data and platform-admin pages from a GUEST and drops empty groups', () => {
     const guest = visible('GUEST');
-    for (const hidden of ['/platform/settlements', '/platform/cod', '/platform/youpi', '/platform/iam', '/platform/users', '/platform/security']) {
+    for (const hidden of ['/platform/settlements', '/platform/cod', '/platform/youpi', '/platform/iam', '/platform/users', '/platform/security', '/platform/orders', '/platform/riders']) {
       expect(guest).not.toContain(hidden);
     }
-    expect(guest).toContain('/platform/orders');
+    expect(guest).toContain('/platform/restaurants');
     const groupIds = filterNavByAccess(PLATFORM_NAV, (href) => can('GUEST', pageGateFor(href))).map((g) => g.id);
     expect(groupIds).not.toContain('finance');
   });

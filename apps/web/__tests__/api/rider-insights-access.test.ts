@@ -65,7 +65,7 @@ beforeEach(() => {
 
 describe('rider insights access control', () => {
   for (const [name, call] of calls) {
-    it.each(['KITCHEN', 'ADMIN', 'DEVELOPER', 'RIDER', 'CUSTOMER'])(`${name}: %s → 403, nothing read`, async (role) => {
+    it.each(['KITCHEN', 'ADMIN', 'DEVELOPER', 'QA', 'GUEST', 'RIDER', 'CUSTOMER'])(`${name}: %s → 403, nothing read`, async (role) => {
       as(role);
       const res = await call();
       expect(res.status).toBe(403);
@@ -81,7 +81,7 @@ describe('rider insights access control', () => {
       expect(m.dbReads).toBe(0);
     });
 
-    it.each(['SUPER_ADMIN', 'ADMIN_ASSIST', 'QA', 'GUEST'])(`${name}: %s (riders:read) → 200`, async (role) => {
+    it.each(['SUPER_ADMIN', 'ADMIN_ASSIST'])(`${name}: %s (riders:read) → 200`, async (role) => {
       as(role);
       expect((await call()).status).toBe(200);
     });

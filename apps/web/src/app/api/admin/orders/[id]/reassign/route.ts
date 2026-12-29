@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
@@ -27,7 +28,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return forbidden('Only ops admins can reassign orders.');
   }
 
-  const body = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const body = input.data;
 
   const order = await prisma.order.findUnique({
     where: { id },

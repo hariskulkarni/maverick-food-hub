@@ -16,6 +16,7 @@
  *                                         rider or not (or another limit in server/otp.ts)
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { findUserByPhone } from '@/server/user-lookup';
 import { sendOtp, OtpRateLimitedError, OtpDeliveryError } from '@/server/otp';
@@ -35,7 +36,9 @@ export async function POST(req: NextRequest) {
   if (!rl.ok) return rl.response;
 
   try {
-    const { phone } = Body.parse(await req.json());
+    const input = await parseJsonBody(req, Body);
+    if (!input.ok) return input.response;
+    const { phone } = input.data;
 
     const blocked = await otpRequestGate(req, 'rider-otp', phone);
     if (blocked) return blocked;

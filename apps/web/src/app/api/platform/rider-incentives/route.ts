@@ -4,6 +4,7 @@
  *   POST — create a slab.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -51,7 +52,9 @@ export async function POST(req: NextRequest) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const session = await auth();
-  const data = CreateBody.parse(await req.json());
+  const input = await parseJsonBody(req, CreateBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const created = await prisma.riderIncentive.create({
     data: {

@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireOwnedOption, serializeOption } from '../../../../variants/_helpers';
@@ -19,7 +20,9 @@ export async function PATCH(
   const { id, groupId, optionId } = await params;
   const owned = await requireOwnedOption(id, groupId, optionId);
   if ('error' in owned) return owned.error;
-  const data = Patch.parse(await req.json());
+  const input = await parseJsonBody(req, Patch);
+  if (!input.ok) return input.response;
+  const data = input.data;
   const option = await prisma.modifierOption.update({
     where: { id: owned.optionId },
     data: {

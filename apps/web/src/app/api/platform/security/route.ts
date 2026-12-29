@@ -49,7 +49,7 @@ const PatchBody = z.object({
 export async function PATCH(req: NextRequest) {
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
-  const parsed = parseOrJsonError(PatchBody, await req.json());
+  const parsed = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const body = parsed;
   // C9: refuse to switch OTP into demo mode while a real SMS/WhatsApp provider

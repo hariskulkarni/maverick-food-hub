@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { tenantAdminOrError } from '@/server/tenancy';
@@ -28,7 +29,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
   const session = await auth();
   const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId')); // auth gate only — we don't persist on /test
   if (restaurant instanceof Response) return restaurant;
-  const { config } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { config } = input.data;
   const def = PROVIDERS[provider as ProviderKey];
   for (const f of def.fields) {
     if (f.required && !(config[f.key] && config[f.key].trim())) {

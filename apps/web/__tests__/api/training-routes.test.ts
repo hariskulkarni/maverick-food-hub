@@ -133,7 +133,7 @@ describe('platform training routes', () => {
   it('report needs riders:read (DEVELOPER has cms only)', async () => {
     m.webSession = { user: { id: 'd', role: 'DEVELOPER' } };
     expect((await reportGet(req('/x'))).status).toBe(403);
-    m.webSession = { user: { id: 'g', role: 'GUEST' } };
+    m.webSession = { user: { id: 'g', role: 'ADMIN_ASSIST' } };
     expect((await reportGet(req('/x?audience=KITCHEN'))).status).toBe(200);
     expect(m.report).toHaveBeenCalledWith({ audiences: ['KITCHEN'] });
   });

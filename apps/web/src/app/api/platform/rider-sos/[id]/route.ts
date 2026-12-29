@@ -4,6 +4,7 @@
  * Resolving an already-closed alert returns 409.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -25,7 +26,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const body = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const body = input.data;
 
   const before = await prisma.sosAlert.findUnique({ where: { id } });
   if (!before) return new Response('SOS alert not found', { status: 404 });

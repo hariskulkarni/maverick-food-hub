@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
   const session = gate;
-  const parsed = parseOrJsonError(Patch, await req.json());
+  const parsed = parseOrJsonError(Patch, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { reason, ...data } = parsed;
 

@@ -6,6 +6,7 @@
  * the legacy `saffron-*` rows whose restaurant was renamed without re-minting).
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
@@ -49,7 +50,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     throw e;
   }
   const { id } = await params;
-  const body = PatchBody.parse(await req.json());
+  const input = await parseJsonBody(req, PatchBody);
+  if (!input.ok) return input.response;
+  const body = input.data;
   const before = await prisma.qrCode.findUnique({ where: { id }, select: { isActive: true } });
   const qr = await prisma.qrCode.update({ where: { id }, data: { isActive: body.isActive } });
   await audit('platform.qr.toggle', {

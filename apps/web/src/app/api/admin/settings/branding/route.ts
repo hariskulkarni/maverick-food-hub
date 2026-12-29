@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest) {
 
   const restaurant = await requireRestaurant();
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 

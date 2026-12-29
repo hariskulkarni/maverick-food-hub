@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
   const rl = await rateLimit(req, { name: 'place-order', limit: 20, windowMs: 600_000, key: session.user.id, ignoreIp: true });
   if (!rl.ok) return rl.response;
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { clientRequestId, ...body } = parsed;
   // The cart is part of the stored value, so a changed cart is a new order even under the same id.

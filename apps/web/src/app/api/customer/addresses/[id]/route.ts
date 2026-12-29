@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const existing = await ownedAddress(id, session.user.id);
   if (!existing) return new Response('Not found', { status: 404 });
 
-  const parsed = parseOrJsonError(PatchBody, await req.json());
+  const parsed = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   if (changesLocation(existing as unknown as Record<string, unknown>, data as Record<string, unknown>) && (await addressHasActiveOrder(id))) {

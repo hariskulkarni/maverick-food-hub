@@ -48,7 +48,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
-  const parsed = CreateBody.safeParse(await req.json());
+  const parsed = CreateBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return Response.json({ error: 'invalid', issues: parsed.error.flatten() }, { status: 400 });
   }

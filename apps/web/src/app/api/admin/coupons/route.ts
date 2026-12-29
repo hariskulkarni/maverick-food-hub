@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const r = await tenantAdminOrError();
   if (r instanceof Response) return r;
   const session = await auth();
-  const raw = await req.json();
+  const raw = await req.json().catch(() => null);
   const data = parseOrJsonError(Body, raw);
   if (data instanceof Response) return data;
 

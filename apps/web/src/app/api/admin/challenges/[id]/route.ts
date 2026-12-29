@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await (prisma as any).challenge.findUnique({ where: { id } });
   if (!before) return new Response('Not found', { status: 404 });
 
-  const parsed = parseOrJsonError(Patch, await req.json());
+  const parsed = parseOrJsonError(Patch, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 

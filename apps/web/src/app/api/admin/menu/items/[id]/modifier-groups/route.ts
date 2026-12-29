@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireOwnedItem, serializeGroup } from '../variants/_helpers';
@@ -27,7 +28,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const owned = await requireOwnedItem(id);
   if ('error' in owned) return owned.error;
-  const data = Create.parse(await req.json());
+  const input = await parseJsonBody(req, Create);
+  if (!input.ok) return input.response;
+  const data = input.data;
   const group = await prisma.modifierGroup.create({
     data: {
       menuItemId: owned.itemId,

@@ -8,6 +8,7 @@
  * Everything is scoped to the admin's restaurant branches for tenant isolation.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { tenantAdminOrError } from '@/server/tenancy';
@@ -42,7 +43,9 @@ const Body = z.object({
 export async function PATCH(req: NextRequest) {
   const restaurant = await tenantAdminOrError();
   if (restaurant instanceof Response) return restaurant;
-  const { items } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { items } = input.data;
   const branchIds = await ownedBranchIds(restaurant.id);
   const rows = await prisma.menuItem.findMany({ where: { id: { in: items.map((i) => i.id) } }, select: { id: true, branchId: true } });
   const owned = new Set(rows.filter((r) => branchIds.has(r.branchId)).map((r) => r.id));

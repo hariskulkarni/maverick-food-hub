@@ -6,6 +6,7 @@
  * which is cosmically unlikely at this length but cheap to defend against.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { customAlphabet } from 'nanoid';
 import { prisma } from '@/server/db';
@@ -47,7 +48,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const { id } = await params;
-  const body = PostBody.parse(await req.json());
+  const input = await parseJsonBody(req, PostBody);
+  if (!input.ok) return input.response;
+  const body = input.data;
 
   // Verify the restaurant exists before we mint a code.
   const restaurant = await prisma.restaurant.findUnique({ where: { id }, select: { id: true } });

@@ -9,6 +9,7 @@
  * ADMIN / SUPER_ADMIN only. Validated with zod. Audited.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
@@ -46,7 +47,9 @@ export async function PATCH(req: NextRequest) {
   const restaurant = await tenantAdminOrError();
   if (restaurant instanceof Response) return restaurant;
 
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const patch: any = {};
   if (data.autoAcceptOrders !== undefined) patch.autoAcceptOrders = data.autoAcceptOrders;

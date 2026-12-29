@@ -24,7 +24,7 @@ const Body = z.object({
 export async function POST(req: NextRequest) {
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   // Tenancy: the branch must be one of the caller's, and the category must sit

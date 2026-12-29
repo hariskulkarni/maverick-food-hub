@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { tenantAdminOrError } from '@/server/tenancy';
@@ -43,7 +44,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ prov
   const session = await auth();
   const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId'));
   if (restaurant instanceof Response) return restaurant;
-  const { config } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { config } = input.data;
 
   // Required-field validation up front
   const def = PROVIDERS[p];

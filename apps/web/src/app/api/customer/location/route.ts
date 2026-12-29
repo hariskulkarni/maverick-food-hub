@@ -29,7 +29,7 @@ const COOKIE_OPTS = {
 };
 
 export async function POST(req: NextRequest) {
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const loc = parsed;
   const res = NextResponse.json({ ok: true, location: loc });

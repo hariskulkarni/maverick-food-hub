@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
@@ -15,7 +16,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const restaurant = await tenantAdminOrError();
   if (restaurant instanceof Response) return restaurant;
   const { id } = await params;
-  const { branchId } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { branchId } = input.data;
 
   const app = await prisma.riderApplication.findUnique({ where: { id } });
   if (!app || app.restaurantId !== restaurant.id) return new Response('Not found', { status: 404 });

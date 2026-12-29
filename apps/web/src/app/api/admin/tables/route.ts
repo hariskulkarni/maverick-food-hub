@@ -5,6 +5,7 @@
  * Scoped to the signed-in admin's primary branch. ADMIN only. zod validation.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
@@ -36,7 +37,9 @@ export async function POST(req: NextRequest) {
   if (gate instanceof Response) return gate;
   const { branch } = await primaryBranchForCurrentRestaurant();
 
-  const data = CreateBody.parse(await req.json());
+  const input = await parseJsonBody(req, CreateBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const created = await prisma.restaurantTable.create({
     data: {

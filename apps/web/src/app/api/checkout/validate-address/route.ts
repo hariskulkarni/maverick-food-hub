@@ -31,7 +31,7 @@ type Reason = 'OUT_OF_RANGE' | 'ZONE_UNAVAILABLE' | 'BRANCH_INACTIVE' | 'BRANCH_
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { branchId, lat, lng, pincode, subtotalPaise = 0 } = parsed;
 

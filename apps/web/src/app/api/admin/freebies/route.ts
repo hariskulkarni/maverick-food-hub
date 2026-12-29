@@ -6,6 +6,7 @@
  * The gift item (menuItemId) must belong to this branch.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
@@ -40,7 +41,9 @@ export async function POST(req: NextRequest) {
   if (gate instanceof Response) return gate;
   const { branch } = await primaryBranchForCurrentRestaurant();
 
-  const data = CreateBody.parse(await req.json());
+  const input = await parseJsonBody(req, CreateBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   if (!(await menuItemInBranch(data.menuItemId, branch.id))) {
     return Response.json({ error: 'Gift item does not belong to this branch', reason: 'item_not_in_branch' }, { status: 400 });

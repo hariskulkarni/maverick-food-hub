@@ -10,6 +10,7 @@
  * Refuses to run when DEMO_MODE is off (no-op on prod).
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { timingSafeEqual } from 'crypto';
 import {
@@ -55,7 +56,9 @@ export async function POST(req: NextRequest) {
 
   let password: string;
   try {
-    const parsed = Body.parse(await req.json());
+    const input = await parseJsonBody(req, Body);
+    if (!input.ok) return input.response;
+    const parsed = input.data;
     password = parsed.password;
   } catch {
     return Response.json({ error: 'Invalid request' }, { status: 400 });

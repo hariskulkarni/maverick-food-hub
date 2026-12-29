@@ -95,7 +95,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await fetchOwned(id, r.id);
   if (!before) return Response.json({ error: 'Offer not found', reason: 'not_found' }, { status: 404 });
 
-  const data = parseOrJsonError(Patch, await req.json());
+  const data = parseOrJsonError(Patch, await req.json().catch(() => null));
   if (data instanceof Response) return data;
   // Editor sends `itemIds`; accept both as the per-item scope list.
   const itemIdsProvided = data.menuItemIds ?? data.itemIds;

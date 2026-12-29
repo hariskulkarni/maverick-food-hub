@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const branch = await prisma.branch.findFirst({ where: { id, restaurantId: restaurant.id } });
   if (!branch) return new Response('Not found', { status: 404 });
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   const { hours, ...rest } = data;

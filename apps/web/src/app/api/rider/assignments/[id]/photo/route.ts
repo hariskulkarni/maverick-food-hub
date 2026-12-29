@@ -26,7 +26,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const rl = await rateLimit(req, { name: 'rider-delivery-photo', key: profile.id, ignoreIp: true, limit: 30, windowMs: 60 * 60_000 });
   if (!rl.ok) return rl.response;
 
-  const form = await req.formData();
+  const form = await req.formData().catch(() => null);
+  if (!form) return new Response('Could not read the upload.', { status: 400 });
   const file = form.get('photo');
   if (!(file instanceof Blob)) return new Response('Missing photo', { status: 400 });
   if (file instanceof Blob && file.size > 8 * 1024 * 1024) return new Response('File too large (max 8 MB)', { status: 413 });

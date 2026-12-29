@@ -9,6 +9,7 @@
  * The caller must be an ADMIN of the order's restaurant.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
@@ -59,7 +60,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const owned = await requireOwnedOrderForAdmin(id);
   if ('error' in owned) return owned.error;
 
-  const data = SwapBody.parse(await req.json());
+  const input = await parseJsonBody(req, SwapBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const order = await loadEditableOrder(id);
   if (!order) return Response.json({ error: 'Order not found', reason: 'not_found' }, { status: 404 });

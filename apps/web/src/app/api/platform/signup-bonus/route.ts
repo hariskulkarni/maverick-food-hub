@@ -7,6 +7,7 @@
  *         before/after snapshots for dispute reconstruction.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
@@ -53,7 +54,9 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const before = await (prisma as any).signupBonusConfig.findUnique({ where: { id: 'singleton' } });
 

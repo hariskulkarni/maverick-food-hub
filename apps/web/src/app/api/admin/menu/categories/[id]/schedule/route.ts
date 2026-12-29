@@ -16,6 +16,7 @@
  * implicitly by short-circuiting on the first match).
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
@@ -78,7 +79,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const session = gate;
   const restaurant = await requireRestaurant();
   const { id } = await params;
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const before = await loadCategoryForTenant(id, restaurant.id);
   if (!before) return Response.json({ error: 'Category not found.', reason: 'not_found' }, { status: 404 });

@@ -13,6 +13,7 @@
  * Optionally accepts `bonusAmount` to set/override the payout before rewarding.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -37,7 +38,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const body = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const body = input.data;
 
   const ref = await prisma.riderReferral.findUnique({ where: { id } });
   if (!ref) return new Response('Not found', { status: 404 });

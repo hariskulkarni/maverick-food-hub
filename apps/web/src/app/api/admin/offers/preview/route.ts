@@ -14,6 +14,7 @@
  *   }
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
@@ -103,7 +104,9 @@ export async function POST(req: NextRequest) {
   if (gate instanceof Response) return gate;
   const r = await requireRestaurant();
 
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
   const { draft, cart } = data;
 
   // Build a synthetic OfferRow (no DB persistence)

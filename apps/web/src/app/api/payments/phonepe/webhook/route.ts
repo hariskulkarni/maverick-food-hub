@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
   const creds = await resolveWebhookCreds(event);
   if (!creds) {
     log.error({ event: event.event }, 'PhonePe webhook: no credentials configured (tenant or env) — refusing');
-    return new Response('Webhook not configured', { status: 500 });
+    return new Response('Webhook not configured', { status: 404 });
   }
 
   if (!verifyWebhookAuth(authHeader(req), creds.username, creds.password)) {

@@ -106,7 +106,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await fetchOwned(id, restaurant.id);
   if (!before) return Response.json({ error: 'Happy hour rule not found', reason: 'not_found' }, { status: 404 });
 
-  const parsed = parseOrJsonError(Patch, await req.json());
+  const parsed = parseOrJsonError(Patch, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 

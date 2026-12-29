@@ -105,7 +105,7 @@ describe('a refused caller reads nothing', () => {
     h.user = { id: 'u1', role: 'DEVELOPER' };
     await DashboardPage();
     expect(lists()).toEqual([]);
-    h.user = { id: 'u1', role: 'QA' };
+    h.user = { id: 'u1', role: 'ADMIN_ASSIST' };
     await DashboardPage();
     expect(lists()[0].args.include.customer).toEqual({ select: { name: true, phone: true } });
   });

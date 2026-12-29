@@ -105,16 +105,13 @@ export const ROLE_CAPABILITIES: Record<Role, ReadonlySet<Capability>> = {
     'platform:view',
     'qa:test',
     'cms:read',
-    'ops:read',
-    'riders:read',
     'restaurants:read',
+    // no ops:read or riders:read: those carry customer and rider phones, tickets and GPS
   ]),
 
   GUEST: new Set<Capability>([
     'platform:view',
     'cms:read',
-    'ops:read',
-    'riders:read',
     'restaurants:read',
   ]),
 

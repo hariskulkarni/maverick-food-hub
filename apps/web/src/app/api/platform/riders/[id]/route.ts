@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const { id } = await params;
-  const parsed = parseOrJsonError(PatchBody, await req.json());
+  const parsed = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   const before = await prisma.riderProfile.findUnique({ where: { id }, select: { userId: true, approvedAt: true, totalEarnings: true } });
