@@ -327,8 +327,9 @@ const SMTP: ProviderDef = {
   async test(c) {
     try {
       const { default: nodemailer } = await import('nodemailer');
+      const { smtpTarget } = await import('../smtp-host');
       const transporter = (nodemailer as any).createTransport({
-        host: c.host,
+        ...(await smtpTarget(c.host)),
         port: Number(c.port),
         secure: c.secure === 'true' || Number(c.port) === 465,
         auth: { user: c.username, pass: c.password }

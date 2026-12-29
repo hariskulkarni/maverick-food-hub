@@ -51,11 +51,11 @@ cp -p "$ENV" "$ENV.bak-$(date +%Y%m%d-%H%M%S)"
 cid="$(clean "${GOOGLE_SIGNIN_CLIENT_ID:-$(get_env GOOGLE_CLIENT_ID)}")"
 csec="$(clean "${GOOGLE_SIGNIN_CLIENT_SECRET:-$(get_env GOOGLE_CLIENT_SECRET)}")"
 
-[ -n "$cid" ]  && set_env GOOGLE_CLIENT_ID "$cid"   || { echo "ERROR: no GOOGLE_CLIENT_ID to set"; exit 3; }
-[ -n "$csec" ] && set_env GOOGLE_CLIENT_SECRET "$csec" || echo "WARNING: GOOGLE_CLIENT_SECRET is empty"
+[ -n "$cid" ]  && set_env GOOGLE_CLIENT_ID "$cid"   || { echo "ERROR: there is no client id to set"; exit 3; }
+[ -n "$csec" ] && set_env GOOGLE_CLIENT_SECRET "$csec" || echo "WARNING: the client secret is empty"
 
-echo "GOOGLE_CLIENT_ID now = $cid"
-echo "GOOGLE_CLIENT_SECRET length = ${#csec} (not shown)"
+# Anyone can read this output on GitHub: no setting names, ids or secret lengths.
+echo "Google sign-in settings written."
 
 load_node || true
 pm2 restart "$PM2_APP" >/dev/null && pm2 save >/dev/null

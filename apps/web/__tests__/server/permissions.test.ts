@@ -37,9 +37,9 @@ describe('IAM capability matrix', () => {
     expect(can('ADMIN_ASSIST', 'platform:admin')).toBe(false);
   });
 
-  it('QA is read-everything + test, never write', () => {
-    expect(can('QA', 'riders:read')).toBe(true);
-    expect(can('QA', 'ops:read')).toBe(true);
+  it('QA tests and reads content, without customer or rider data', () => {
+    expect(can('QA', 'riders:read')).toBe(false);
+    expect(can('QA', 'ops:read')).toBe(false);
     expect(can('QA', 'qa:test')).toBe(true);
     expect(can('QA', 'riders:write')).toBe(false);
     expect(can('QA', 'cms:write')).toBe(false);
@@ -47,7 +47,8 @@ describe('IAM capability matrix', () => {
   });
 
   it('GUEST is strictly read-only', () => {
-    expect(can('GUEST', 'ops:read')).toBe(true);
+    expect(can('GUEST', 'ops:read')).toBe(false);
+    expect(can('GUEST', 'riders:read')).toBe(false);
     expect(can('GUEST', 'cms:read')).toBe(true);
     expect(can('GUEST', 'ops:write')).toBe(false);
     expect(can('GUEST', 'qa:test')).toBe(false);
@@ -96,7 +97,7 @@ describe('IAM capability matrix', () => {
   });
 
   it('canAny works', () => {
-    expect(canAny('QA', ['ops:write', 'ops:read'])).toBe(true);
+    expect(canAny('ADMIN_ASSIST', ['finance:write', 'ops:read'])).toBe(true);
     expect(canAny('GUEST', ['ops:write', 'cms:write'])).toBe(false);
   });
 

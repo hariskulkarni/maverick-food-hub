@@ -12,6 +12,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AssignmentStatus, OrderStatus } from '@prisma/client';
 
 let session: any = null;
+process.env.NEXTAUTH_SECRET ||= 'ci-only-not-a-secret'; // UPI ids are stored encrypted
+
 vi.mock('@/server/rider-auth', () => ({ auth: async () => session }));
 vi.mock('@/server/auth', () => ({ auth: async () => session }));
 vi.mock('@/server/tenancy', () => ({
@@ -146,7 +148,7 @@ describe('P1-6: withdrawals', () => {
     await prisma.riderProfile.update({ where: { id: profile.id }, data: { totalEarnings: 1000 } });
     asRider(user.id);
     const rs = await Promise.all(
-      Array.from({ length: 5 }, () => withdraw(req({ amount: 400, method: 'UPI', upiId: 'r@upi' })))
+      Array.from({ length: 5 }, () => withdraw(req({ amount: 400, method: 'UPI', upiId: 'rider@upi' })))
     );
     expect(rs.filter((r) => r.status === 200)).toHaveLength(2);
     const sum = await prisma.riderPayout.aggregate({ where: { riderId: profile.id }, _sum: { amount: true } });
@@ -162,8 +164,8 @@ describe('P1-6: withdrawals', () => {
       data: { orderId: order.id, riderId: profile.id, amountToCollect: 700, amountCollected: 700, status: 'COLLECTED' }
     });
     asRider(user.id);
-    expect((await withdraw(req({ amount: 400, method: 'UPI', upiId: 'r@upi' }))).status).toBe(400);
-    expect((await withdraw(req({ amount: 300, method: 'UPI', upiId: 'r@upi' }))).status).toBe(200);
+    expect((await withdraw(req({ amount: 400, method: 'UPI', upiId: 'rider@upi' }))).status).toBe(400);
+    expect((await withdraw(req({ amount: 300, method: 'UPI', upiId: 'rider@upi' }))).status).toBe(200);
   });
 
   it('a FAILED settle cannot overwrite PAID', async () => {

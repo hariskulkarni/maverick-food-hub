@@ -121,4 +121,12 @@ describe('applyIntegrityVerdict', () => {
     expect(m.state.status).toBe('CLEAR');
     expect(m.profileUpdate).toBeNull();
   });
+
+  it('a check that proves nothing does not wipe an earlier failure, a real pass does', async () => {
+    await applyIntegrityVerdict('r1', { configured: true, verdict: 'FAILED' });
+    expect(await applyIntegrityVerdict('r1', { configured: true, verdict: 'UNEVALUATED', detail: 'bad_nonce' })).toBe('FAILED');
+    expect(m.state.verdict).toBe('FAILED');
+    await applyIntegrityVerdict('r1', { configured: true, verdict: 'MEETS_DEVICE_INTEGRITY' });
+    expect(m.state.verdict).toBe('MEETS_DEVICE_INTEGRITY');
+  });
 });

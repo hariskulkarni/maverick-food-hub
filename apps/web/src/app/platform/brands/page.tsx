@@ -1,10 +1,12 @@
 import { prisma } from '@/server/db';
+import { requireSuperAdmin } from '@/server/tenancy';
 import { BrandsClient } from './brands-client';
 
 export const metadata = { title: 'Platform · Brands' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformBrandsPage() {
+  await requireSuperAdmin();
   const brands = await (prisma as any).brand.findMany({
     orderBy: [{ status: 'asc' }, { name: 'asc' }],
     include: { _count: { select: { restaurants: true } } }

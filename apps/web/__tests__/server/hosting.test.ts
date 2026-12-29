@@ -101,6 +101,14 @@ it('keeps phone numbers and e-mail addresses out of the logs', () => {
   expect(JSON.parse(out)).toMatchObject({ to: '***42', user: { phone: '***42' }, email: null });
 });
 
+it('logs an error without the personal data it quotes or the request it carries', () => {
+  let out = '';
+  const err = Object.assign(new Error('Invalid value for asha@example.test'), { code: 'P2002', config: { headers: { authkey: 'fake-provider-key' } } });
+  pino({ ...LOG_OPTIONS, level: 'info' }, { write: (s: string) => { out += s; } }).info({ err }, 'x');
+  expect(out).not.toMatch(/asha|fake-provider-key/);
+  expect(JSON.parse(out).err).toMatchObject({ type: 'Error', code: 'P2002', message: 'Invalid value for [EMAIL]' });
+});
+
 it('builds into the slot it is told to', async () => {
   vi.stubEnv('NEXT_DIST_DIR', '.next-b');
   // @ts-expect-error plain JS config without types

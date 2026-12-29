@@ -21,6 +21,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { saveRiderPreferences } from '@/server/rider-preferences';
 import { optionalString, optionalEmail } from '@/server/zod-helpers';
 
 export const runtime = 'nodejs';
@@ -85,11 +86,7 @@ export async function PATCH(req: NextRequest) {
     const prefData: { emergencyPhone?: string | null; preferredLanguage?: string } = {};
     if (body.emergencyPhone !== undefined) prefData.emergencyPhone = body.emergencyPhone;
     if (body.preferredLanguage !== undefined) prefData.preferredLanguage = body.preferredLanguage;
-    await prisma.riderPreferences.upsert({
-      where: { riderId: profile.id },
-      update: prefData,
-      create: { riderId: profile.id, ...prefData },
-    });
+    await saveRiderPreferences(profile.id, prefData);
   }
 
   // 3) Read back the persisted prefs so the client reflects committed state

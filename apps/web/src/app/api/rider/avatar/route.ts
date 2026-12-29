@@ -24,7 +24,8 @@ export async function POST(req: NextRequest) {
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
   if (!profile) return new Response('Not found', { status: 404 });
 
-  const form = await req.formData();
+  const form = await req.formData().catch(() => null);
+  if (!form) return new Response('Could not read the upload.', { status: 400 });
   const file = form.get('photo');
   if (!(file instanceof Blob)) return new Response('Missing photo', { status: 400 });
 

@@ -211,7 +211,7 @@ function Certificates({ certs }: { certs: Certificate[] }) {
             <div className="min-w-0 text-sm">
               <div className="font-semibold">{c.moduleTitle}</div>
               <div className="text-xs text-muted-foreground">
-                Issued {new Date(c.issuedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })} · version {c.moduleVersion}
+                Issued {new Date(c.issuedAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })} · version {c.moduleVersion}
                 {c.scorePct !== null ? ` · ${c.scorePct}%` : ''}
               </div>
               <div className="mt-1 font-mono text-xs">{c.code}</div>

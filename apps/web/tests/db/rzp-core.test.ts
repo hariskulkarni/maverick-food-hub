@@ -263,6 +263,29 @@ describe('recording a payment', () => {
     expect((await callbackRoute(new Request('http://x/?orderId=//evil.test', { method: 'POST' }) as never)).headers.get('location')).toBe('/orders');
   });
 
+  it('callback: a valid or a forged signature changes nothing, only what Razorpay says counts', async () => {
+    const s = await shop();
+    const back = (orderId: string, rzpOrder: string, payId: string, secret: string) =>
+      callbackRoute(new Request(`http://x/?orderId=${orderId}`, { method: 'POST', body: new URLSearchParams({
+        razorpay_order_id: rzpOrder, razorpay_payment_id: payId, razorpay_signature: crypto.createHmac('sha256', secret).update(`${rzpOrder}|${payId}`).digest('hex'),
+      }) }) as never);
+    const paidElsewhere = await opened(s);
+    const otherPay = rzp.pay(paidElsewhere.rzpOrder);
+    for (const secret of [s.secret, 'forged']) {
+      const { orderId, rzpOrder, paymentId } = await opened(s);
+      // Not paid: an invented payment, and the real payment of another order.
+      for (const payId of ['pay_invented', otherPay.id]) {
+        expect((await back(orderId, rzpOrder, payId, secret)).status).toBe(303);
+        expect([await status(orderId), (await payment(paymentId)).status]).toEqual(['PAYMENT_PENDING', 'PENDING']);
+      }
+      // Paid: released once, however often the form is sent.
+      const pay = rzp.pay(rzpOrder);
+      await Promise.all([back(orderId, rzpOrder, pay.id, secret), back(orderId, rzpOrder, pay.id, secret)]);
+      expect([await status(orderId), (await payment(paymentId)).status, await releases(orderId)]).toEqual(['RECEIVED', 'CAPTURED', 1]);
+    }
+    expect(await status(paidElsewhere.orderId)).toBe('PAYMENT_PENDING');
+  });
+
   it('the status answer: unpaid, confirming while Razorpay is unreachable, paid; owner only', async () => {
     const s = await shop();
     const { orderId, rzpOrder } = await opened(s);

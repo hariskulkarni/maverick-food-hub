@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { tenantAdminOrError } from '@/server/tenancy';
@@ -18,7 +19,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const branch = await prisma.branch.findFirst({ where: { id, restaurantId: restaurant.id } });
   if (!branch) return new Response('Not found', { status: 404 });
 
-  const body = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const body = input.data;
   await pauseBranch(id, body.minutes, body.reason);
 
   const status = await isPaused(id);

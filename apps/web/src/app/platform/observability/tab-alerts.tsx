@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/utils';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -128,7 +129,7 @@ export function AlertsTab({ range, refreshKey }: { range: RangeKey; refreshKey: 
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium">{r.label}</div>
                         <div className="text-xs text-muted-foreground">{r.condition}</div>
-                        {muted ? <div className="text-xs text-warning">muted until {new Date(muted.until).toLocaleString('en-IN')}</div> : null}
+                        {muted ? <div className="text-xs text-warning">muted until {fmtDate(muted.until)}</div> : null}
                       </div>
                       {muted ? (
                         <Button variant="ghost" size="sm" onClick={() => unmute(r.rule)}>
@@ -159,8 +160,8 @@ export function AlertsTab({ range, refreshKey }: { range: RangeKey; refreshKey: 
                       <div className="min-w-0 flex-1">
                         <div className="break-words">{a.title}</div>
                         <div className="text-xs text-muted-foreground">
-                          {new Date(a.firstFiredAt).toLocaleString('en-IN')}
-                          {a.resolvedAt ? ` → ${new Date(a.resolvedAt).toLocaleTimeString('en-IN')}` : ' → ongoing'}
+                          {fmtDate(a.firstFiredAt, { dateStyle: 'medium', timeStyle: 'medium' })}
+                          {a.resolvedAt ? ` → ${fmtDate(a.resolvedAt, { timeStyle: 'medium' })}` : ' → ongoing'}
                         </div>
                       </div>
                     </li>

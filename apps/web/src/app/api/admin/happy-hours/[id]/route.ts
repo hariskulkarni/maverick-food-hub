@@ -23,6 +23,7 @@ import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { lifecycleBucket, priceForItem, type HappyHourRuleLite } from '@/server/happy-hours';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
 
@@ -105,7 +106,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await fetchOwned(id, restaurant.id);
   if (!before) return Response.json({ error: 'Happy hour rule not found', reason: 'not_found' }, { status: 404 });
 
-  const parsed = parseOrJsonError(Patch, await req.json());
+  const parsed = parseOrJsonError(Patch, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
@@ -202,7 +203,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 
@@ -215,7 +216,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       entityId: id,
       before: { schedules: (before.schedules ?? []).map((s: any) => ({ dayOfWeek: s.dayOfWeek, startMin: s.startMin, endMin: s.endMin })) },
       after: { schedules: data.schedules ?? [] },
-      ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+      ipAddress: clientIp(req.headers),
       userAgent: req.headers.get('user-agent') ?? null
     });
   }
@@ -246,7 +247,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 

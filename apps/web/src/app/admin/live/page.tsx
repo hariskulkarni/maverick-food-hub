@@ -1,4 +1,4 @@
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { LivePlatformClient } from '@/components/live-tracking/live-platform-client';
 import { adminFleetBranches, loadFleetSnapshot } from '@/server/live-fleet';
 import { Radio } from 'lucide-react';
@@ -7,7 +7,7 @@ export const metadata = { title: 'Admin · Live tracking' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLivePage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   // Group-scoped: when the active restaurant is a group parent, span every
   // restaurant in the group (parent + children) — riders are shared across the

@@ -4,6 +4,8 @@
  * Pass ?ticket=<id> to fetch one ticket with its full message thread.
  */
 import { NextRequest } from 'next/server';
+import { RiderTicketCategory, RiderTicketStatus } from '@prisma/client';
+import { enumParam } from '@/server/http/validate';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 import { serializeTicket } from './_serializers';
@@ -15,8 +17,8 @@ export async function GET(req: NextRequest) {
   const gate = await requireCapabilityApi('riders:read');
   if (gate instanceof Response) return gate;
   const sp = req.nextUrl.searchParams;
-  const status = sp.get('status') || undefined;
-  const category = sp.get('category') || undefined;
+  const status = enumParam(RiderTicketStatus, sp.get('status'));
+  const category = enumParam(RiderTicketCategory, sp.get('category'));
   const ticketId = sp.get('ticket') || undefined;
 
   // Single-ticket detail with full thread.

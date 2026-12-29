@@ -6,6 +6,7 @@
  * table, with no reference to orders. Nothing here reads or writes Order, Payment or Refund.
  */
 import crypto from 'node:crypto';
+import { readBodyCapped } from '@/server/pg/webhook-auth';
 import type { RazorpayTestPayment } from '@prisma/client';
 import { z } from 'zod';
 import { brand } from '@/lib/brand';
@@ -227,9 +228,10 @@ const Event = z.object({ event: z.string(), payload: z.record(z.string(), z.unkn
 
 /** POST /api/payments/rzp/webhook/test_<restaurantId> */
 export async function handleRazorpayTestWebhook(req: Request, restaurantId: string): Promise<Response> {
-  const raw = await req.text();
+  const raw = (await readBodyCapped(req, MAX_BODY))?.toString('utf8');
+  if (raw === undefined) return Response.json({ error: 'Invalid signature' }, { status: 400 });
   const signature = req.headers.get('x-razorpay-signature');
-  const keys = raw.length <= MAX_BODY && signature ? await loadKeys(restaurantId) : null;
+  const keys = signature ? await loadKeys(restaurantId) : null;
   if (!keys?.webhookSecret || !secretMatches(signature, crypto.createHmac('sha256', keys.webhookSecret).update(raw).digest('hex'))) {
     return Response.json({ error: 'Invalid signature' }, { status: 400 });
   }

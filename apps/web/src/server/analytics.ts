@@ -6,7 +6,7 @@ import { istStartOfDay, istEndOfDay, istDayKey, istHour, lastIstDayKeys } from '
 // Day boundaries are IST (restaurants run on IST; the server may not) — P1-8.
 const start = (d = new Date()) => istStartOfDay(d);
 const end = (d = new Date()) => istEndOfDay(d);
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
 /** Every metric accepts one branch or many (all of a restaurant's branches — P1-9). */
 type Branches = string | string[];

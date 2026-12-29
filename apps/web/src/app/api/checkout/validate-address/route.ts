@@ -19,9 +19,9 @@ import { matchZone, computeZoneDelivery, branchHasActiveZones } from '@/server/d
 
 const Body = z.object({
   branchId: z.string(),
-  lat: z.number(),
-  lng: z.number(),
-  pincode: z.string().optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  pincode: z.string().max(12).optional(),
   // Cart subtotal selects the fee bracket. The fee itself is never client-supplied.
   subtotalPaise: z.number().int().nonnegative().optional()
 });
@@ -31,7 +31,7 @@ type Reason = 'OUT_OF_RANGE' | 'ZONE_UNAVAILABLE' | 'BRANCH_INACTIVE' | 'BRANCH_
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { branchId, lat, lng, pincode, subtotalPaise = 0 } = parsed;
 

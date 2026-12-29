@@ -31,7 +31,7 @@ const pubCall = (qs = '') =>
 beforeEach(() => {
   vi.resetAllMocks();
   h.session = null;
-  h.prisma.restaurant.findUnique.mockResolvedValue({ id: 'r1' });
+  h.prisma.restaurant.findUnique.mockResolvedValue({ id: 'r1', status: 'ACTIVE' });
   h.prisma.orderFeedback.aggregate.mockResolvedValue({ _avg: { overallRating: 4.5 }, _count: { _all: 2 } });
   h.prisma.googleReview.aggregate.mockResolvedValue({ _avg: { rating: 5 }, _count: { _all: 1 } });
   h.prisma.googleReview.findMany.mockResolvedValue([]);
@@ -41,6 +41,8 @@ beforeEach(() => {
 describe('GET /api/storefront/[slug]/reviews', () => {
   it('404s unknown restaurant', async () => {
     h.prisma.restaurant.findUnique.mockResolvedValue(null);
+    expect((await pubCall()).status).toBe(404);
+    h.prisma.restaurant.findUnique.mockResolvedValue({ id: 'r1', status: 'SUSPENDED' });
     expect((await pubCall()).status).toBe(404);
   });
 

@@ -32,7 +32,7 @@ beforeEach(() => {
   phonepe.resolvePhonePeConfig.mockResolvedValue({ clientId: 'A', clientSecret: 'B', clientVersion: '1', env: 'SANDBOX' });
   db.payment.updateMany.mockResolvedValue({ count: 1 });
   db.payment.findUnique.mockResolvedValue({
-    id: 'pay_2', orderId: 'ord_1', status: 'PENDING', providerRef: 'ord_1-2', providerName: 'phonepe',
+    id: 'pay_2', orderId: 'ord_1', status: 'PENDING', providerRef: 'ord_1-2', providerName: 'phonepe', amount: 499.5,
     providerData: {}, order: { id: 'ord_1', status: 'RECEIVED', branch: { restaurantId: 'rest_1' } },
   });
   api.getOrderStatus.mockResolvedValue({ orderId: 'OMO2', state: 'COMPLETED', amount: 49950, paymentDetails: [], raw: {} });

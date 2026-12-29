@@ -9,7 +9,7 @@
 import { auth } from '@/server/auth';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import ActivityClient from './activity-client';
 
 export const metadata = { title: 'Admin · Activity' };
@@ -33,7 +33,7 @@ export default async function ActivityPage() {
   if (!session?.user || session.user.role !== 'ADMIN') {
     redirect('/login?next=/admin/activity&mode=admin');
   }
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   // Pull the 50 most recent menu/integration audit rows for this tenant.
   // We project actor name/email here so the client doesn't have to do a

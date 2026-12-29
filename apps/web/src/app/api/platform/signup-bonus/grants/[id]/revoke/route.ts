@@ -8,6 +8,7 @@
  * delta equal to the still-unused balance, and audits the action.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
@@ -22,7 +23,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
   const { id } = await params;
-  const { reason } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { reason } = input.data;
 
   const grant = await (prisma as any).signupBonusGrant.findUnique({ where: { id } });
   if (!grant) return new Response('Grant not found', { status: 404 });

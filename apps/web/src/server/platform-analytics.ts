@@ -2,9 +2,10 @@
  * Platform-wide analytics for super-admin.
  * All queries are cross-tenant; only SUPER_ADMIN reaches these functions.
  */
+import { istStartOfDay, istDayKey, istHour, lastIstDayKeys } from '@/lib/ist';
 import { prisma } from './db';
 
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
 export async function platformKpis() {
   const since30 = daysAgo(30);
@@ -16,8 +17,8 @@ export async function platformKpis() {
     prisma.riderProfile.count({ where: { isOnline: true } }),
     prisma.order.count({ where: { placedAt: { gte: since30 }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } }),
     prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: since30 }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } }),
-    prisma.order.count({ where: { placedAt: { gte: new Date(new Date().setHours(0,0,0,0)) }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } }),
-    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: new Date(new Date().setHours(0,0,0,0)) }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } })
+    prisma.order.count({ where: { placedAt: { gte: istStartOfDay() }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } }),
+    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: istStartOfDay() }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } })
   ]);
   return {
     restaurants, pending, customers, riders, online,
@@ -29,18 +30,14 @@ export async function platformKpis() {
 }
 
 export async function gmvSeries(days = 30) {
-  const since = daysAgo(days);
+  const keys = lastIstDayKeys(days);
   const rows = await prisma.order.findMany({
-    where: { placedAt: { gte: since }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } },
+    where: { placedAt: { gte: istStartOfDay(keys[0]) }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } },
     select: { placedAt: true, total: true }
   });
-  const buckets = new Map<string, number>();
-  for (let i = 0; i < days; i++) {
-    const d = new Date(); d.setDate(d.getDate() - (days - 1 - i)); d.setHours(0, 0, 0, 0);
-    buckets.set(d.toISOString().slice(0, 10), 0);
-  }
+  const buckets = new Map(keys.map((k) => [k, 0]));
   for (const r of rows) {
-    const k = r.placedAt.toISOString().slice(0, 10);
+    const k = istDayKey(r.placedAt);
     if (buckets.has(k)) buckets.set(k, (buckets.get(k) ?? 0) + Number(r.total));
   }
   return Array.from(buckets.entries()).map(([day, gmv]) => ({ day, gmv }));
@@ -85,7 +82,7 @@ export async function peakHours() {
   const since = daysAgo(14);
   const rows = await prisma.order.findMany({ where: { placedAt: { gte: since } }, select: { placedAt: true } });
   const buckets = new Array(24).fill(0);
-  for (const r of rows) buckets[new Date(r.placedAt).getHours()]++;
+  for (const r of rows) buckets[istHour(r.placedAt)]++;
   return buckets.map((count, hour) => ({ hour, count }));
 }
 

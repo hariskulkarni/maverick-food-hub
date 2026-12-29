@@ -17,6 +17,7 @@
  *   duplicate sortOrder values) impossible by construction.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -31,7 +32,9 @@ const Body = z.object({
 export async function POST(req: NextRequest) {
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
-  const { ids } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { ids } = input.data;
 
   // Defensively de-dupe while preserving order — a buggy client should not be
   // able to assign two restaurants the same sortOrder via duplicate entries.

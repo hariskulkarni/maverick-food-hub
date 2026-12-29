@@ -36,7 +36,7 @@ vi.mock('@/server/orders', () => {
 vi.mock('@/server/audit', () => ({ audit: async (action: string, opts: any) => { audits.push({ action, opts }); } }));
 vi.mock('@/server/tenancy', () => ({
   requireSuperAdmin: async () => { if (!superAdmin) throw new Response('Forbidden', { status: 403 }); return { user: { id: 'sa1', role: 'SUPER_ADMIN' } }; },
-  requireManagedRestaurant: async () => { if (!managedRestaurant) throw new Response('Forbidden', { status: 403 }); return managedRestaurant; },
+  requireTenantAdmin: async () => { if (!managedRestaurant) throw new Response('Forbidden', { status: 403 }); return managedRestaurant; },
 }));
 vi.mock('@/server/dispatch/settings', () => ({
   getJitConfig: async () => jit,

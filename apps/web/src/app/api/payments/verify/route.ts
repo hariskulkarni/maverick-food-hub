@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { paymentProvider, isPhonePePayment } from '@/server/payments';
 import { PaymentStatus } from '@prisma/client';
+import { log } from '@/server/log';
 import { rateLimit } from '@/server/http/rate-limit';
 import { auth } from '@/server/auth';
 import { reconcileRazorpayPayment, releaseOrderAfterCapture } from '@/server/payments/reconcile';
 import { razorpayKeySecrets, resolveRazorpayForPayment } from '@/server/payments/razorpay-creds';
+import { toPaisa } from '@/server/payments/phonepe-api';
 import { secretMatches } from '@/server/http/secret-compare';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
@@ -60,6 +62,12 @@ export async function POST(req: NextRequest) {
   }
   const provider = await paymentProvider(orderRow.branch?.restaurantId);
   const verified = await provider.verifyPayment({ providerOrderId: data.providerOrderId, providerPaymentId: data.providerPaymentId, signature: data.signature });
+
+  // Same rule as reconcilePhonePePayment: another amount than ours is not a payment of this order.
+  if (verified.ok && isPhonePePayment(payment.providerName) && (verified.amount == null || toPaisa(verified.amount) !== toPaisa(Number(payment.amount)))) {
+    log.error({ paymentId: payment.id, orderId: payment.orderId }, 'phonepe verify: paid amount does not match; NOT capturing');
+    return Response.json({ ok: false, pending: true, error: 'Your payment is still being confirmed.' }, { status: 202 });
+  }
 
   if (!verified.ok) {
     // C3: an indeterminate result (gateway unreachable / UNKNOWN) is NOT a

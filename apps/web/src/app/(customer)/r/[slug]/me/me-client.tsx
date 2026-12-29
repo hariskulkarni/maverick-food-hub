@@ -21,6 +21,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
+import { dropPushBeforeSignOut } from '@/lib/push-client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LOYALTY_MAX_REDEEM_PER_ORDER, LOYALTY_POINT_VALUE_RUPEES, loyaltyEarnCopy } from '@/lib/loyalty';
@@ -533,7 +534,7 @@ function AccountActionsCard({ restaurantSlug }: { restaurantSlug: string }) {
   async function handleSignOut() {
     if (busy) return;
     setBusy(true);
-    try { await signOut({ redirect: false }).catch(() => {}); }
+    try { await dropPushBeforeSignOut(); await signOut({ redirect: false }).catch(() => {}); }
     finally { window.location.href = `/r/${restaurantSlug}`; }
   }
 

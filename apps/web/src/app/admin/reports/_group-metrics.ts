@@ -142,7 +142,7 @@ export interface GroupRangeRow {
 
 /** Per-restaurant revenue + orders over the trailing `days` window (reports page). */
 export async function childBreakdownRange(ctx: GroupContext, days = 30): Promise<GroupRangeRow[]> {
-  const since = new Date(); since.setDate(since.getDate() - days);
+  const since = new Date(Date.now() - days * 86_400_000);
   const grouped = await prisma.order.groupBy({
     by: ['branchId'],
     where: { branchId: { in: ctx.branchIds }, placedAt: { gte: since }, status: PAID },

@@ -33,6 +33,7 @@ import {
   type ReferralStatus,
 } from '../lib/api-growth';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST } from '../lib/ist';
 
 const STATUS_STYLE: Record<ReferralStatus, { bg: string; fg: string; label: string }> = {
   PENDING: { bg: '#fdf4e3', fg: colors.warning, label: 'Pending' },
@@ -68,6 +69,7 @@ function fmtDate(iso: string): string {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: IST,
   });
 }
 

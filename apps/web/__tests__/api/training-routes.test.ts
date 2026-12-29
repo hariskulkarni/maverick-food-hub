@@ -20,7 +20,10 @@ const m = vi.hoisted(() => ({
 
 vi.mock('@/server/rider-auth', () => ({ auth: async () => m.riderSession }));
 vi.mock('@/server/auth', () => ({ auth: async () => m.webSession }));
-vi.mock('@/server/tenancy', () => ({ currentRestaurant: async () => m.restaurant }));
+vi.mock('@/server/tenancy', () => ({
+  currentRestaurant: async () => m.restaurant,
+  tenantAdminOrError: async () => (m.webSession?.user.role === 'ADMIN' ? m.restaurant : new Response(null, { status: 403 })),
+}));
 vi.mock('@/server/audit', () => ({ audit: () => Promise.resolve() }));
 vi.mock('@/server/rider-kyc-gate', () => ({ riderKycGate: async () => ({ enforced: true, canGoOnline: true, blockingTypes: [], message: null }) }));
 vi.mock('@/server/db', () => ({
@@ -130,7 +133,7 @@ describe('platform training routes', () => {
   it('report needs riders:read (DEVELOPER has cms only)', async () => {
     m.webSession = { user: { id: 'd', role: 'DEVELOPER' } };
     expect((await reportGet(req('/x'))).status).toBe(403);
-    m.webSession = { user: { id: 'g', role: 'GUEST' } };
+    m.webSession = { user: { id: 'g', role: 'ADMIN_ASSIST' } };
     expect((await reportGet(req('/x?audience=KITCHEN'))).status).toBe(200);
     expect(m.report).toHaveBeenCalledWith({ audiences: ['KITCHEN'] });
   });

@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireSuperAdmin } from '@/server/tenancy';
 import { UsersExplorer } from './explorer';
 import { Card, CardContent } from '@/components/ui/card';
 import Link from 'next/link';
@@ -8,6 +9,7 @@ export const metadata = { title: 'Platform · Users' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformUsersPage({ searchParams }: { searchParams: Promise<{ role?: string; q?: string; period?: string }> }) {
+  await requireSuperAdmin();
   const sp = await searchParams;
   const role = (sp.role || '').toUpperCase();
   const q = sp.q ?? '';

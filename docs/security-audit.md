@@ -43,7 +43,7 @@ Set in `next.config.mjs`:
 - **A02 Cryptographic Failures** — ✅ Staff passwords hashed with **argon2**; integration credentials stored **encrypted** (`configEncrypted` + `decryptJSON`); signed tokens via HMAC-SHA256. Card data never stored (handled by Razorpay).
 - **A03 Injection** — ✅ **SQL:** Prisma parameterizes all queries; the only `$queryRawUnsafe` calls use **hardcoded** provider literals, no user input. **XSS:** React auto-escapes; the JSON-LD sink explicitly escapes `<`, U+2028/U+2029 (correct anti-`</script>` handling); QR SVG is library-generated. No `eval`/`new Function` on user data (the `client.eval` hits are Redis Lua, safe).
 - **A04 Insecure Design** — ✅ OTP abuse limits, one active session, typed confirmations on destructive actions, archived-vs-deleted separation.
-- **A05 Security Misconfiguration** — ✅ Strong headers; **M1:** CSP `script-src` still allows `'unsafe-inline' 'unsafe-eval'` (needed today for Next + Razorpay inline) — the main residual XSS-mitigation gap; move to a nonce-based CSP as a follow-up.
+- **A05 Security Misconfiguration** — ✅ Strong headers; **M1 (mostly closed):** staff, kitchen, rider and login pages use a per-request nonce and `'unsafe-eval'` is gone in production. Public pages still allow `'unsafe-inline'`, so they stay cacheable.
 - **A06 Vulnerable & Outdated Components** — ⚠️ Not verifiable statically. **Run `npm audit` (and in CI)**; the repo has an `audit:all` script — wire it into the pipeline.
 - **A07 Identification & Auth Failures** — ✅ OTP: 10/hr + 20/day per phone, 40/hr per IP, 5 failed verifies → invalidate; `rateLimit()` also guards the verify route. JWT session 8h with 15-min refresh. Ensure `OTP_RATE_LIMITS_DISABLED` is **not** set and demo mode is **off** in prod.
 - **A08 Software & Data Integrity** — ✅ Razorpay payment **signature is HMAC-verified** server-side (`invalid signature` rejects forgeries). Nit **L3:** the compare uses `!==` rather than `timingSafeEqual` — negligible risk for HMAC, but tidy it up.
@@ -58,7 +58,7 @@ Set in `next.config.mjs`:
 
 1. **Wire `npm audit` into CI** and fix High/Critical advisories (A06). Fastest ROI.
 2. **Confirm prod runtime:** `NEXTAUTH_URL` is `https://…` (activates HSTS + `upgrade-insecure-requests`), and OTP rate limits + demo mode are correctly set for production.
-3. **Nonce-based CSP** to drop `'unsafe-inline'`/`'unsafe-eval'` (M1) — meaningful XSS hardening; needs per-request nonces, so treat as a project, not a one-liner.
+3. **Nonce-based CSP on public pages** — staff, kitchen, rider and login pages already have it (M1).
 4. **Trim the upload debug logging** so request bodies aren't written to logs (A09 hygiene).
 5. Use `timingSafeEqual` for the payment-signature compare (L3, cosmetic).
 6. Add a lightweight security header test to CI (assert the headers above are present) so a future refactor can't silently drop them.

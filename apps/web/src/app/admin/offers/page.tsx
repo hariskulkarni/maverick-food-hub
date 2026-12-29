@@ -1,12 +1,13 @@
+import { istStartOfDay, istTodayKey } from '@/lib/ist';
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { OffersClient } from './offers-client';
 
 export const metadata = { title: 'Admin · Offers' };
 export const dynamic = 'force-dynamic';
 
 export default async function OffersPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },
@@ -52,9 +53,7 @@ export default async function OffersPage() {
   });
 
   // First-of-month boundary so we can show "redemptions this month".
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const monthStart = istStartOfDay(`${istTodayKey().slice(0, 7)}-01`);
 
   const redemptionsThisMonth = await (prisma as any).offerRedemption.count({
     where: {

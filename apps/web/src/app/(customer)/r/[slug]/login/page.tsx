@@ -7,8 +7,8 @@ import { CustomerLoginClient } from './login-client';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = await prisma.restaurant.findUnique({ where: { slug } });
-  return { title: r ? `Sign in to ${r.name}` : 'Sign in' };
+  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true, status: true } });
+  return { title: r?.status === 'ACTIVE' ? `Sign in to ${r.name}` : 'Sign in' };
 }
 
 export default async function RestaurantCustomerLoginPage({

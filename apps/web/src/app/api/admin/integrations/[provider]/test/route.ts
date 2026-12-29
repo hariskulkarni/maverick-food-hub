@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { tenantAdminOrError } from '@/server/tenancy';
@@ -8,6 +9,7 @@ import { sendIntegrationAlert } from '@/server/alerts';
 import { categoryFromProvider } from '@/server/integration-categories';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
+import { smtpHostError } from '@/server/smtp-host';
 
 const Body = z.object({ config: z.record(z.string(), z.string()) });
 
@@ -27,13 +29,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
   const session = await auth();
   const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId')); // auth gate only — we don't persist on /test
   if (restaurant instanceof Response) return restaurant;
-  const { config } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { config } = input.data;
   const def = PROVIDERS[provider as ProviderKey];
   for (const f of def.fields) {
     if (f.required && !(config[f.key] && config[f.key].trim())) {
       return Response.json({ ok: false, error: `Missing required field: ${f.label}` }, { status: 400 });
     }
   }
+  const badHost = await smtpHostError(provider, config);
+  if (badHost) return Response.json({ ok: false, error: badHost }, { status: 422 });
   const result = await testConfig(provider as ProviderKey, config);
 
   // Alert hook — every test invocation fires (debouncing handled by the

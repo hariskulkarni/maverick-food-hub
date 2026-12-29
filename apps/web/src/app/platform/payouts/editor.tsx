@@ -14,6 +14,7 @@
  * Right rail: live calculator with 4 preset scenarios that re-runs against the
  * actual `computeFromRule` server function as you edit.
  */
+import { istInputToDate } from '@/lib/ist';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -119,8 +120,8 @@ export function PayoutRuleEditor({ current }: { current: any }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...data,
-          effectiveFrom: data.effectiveFrom ? new Date(data.effectiveFrom).toISOString() : undefined,
-          effectiveTo:   data.effectiveTo   ? new Date(data.effectiveTo).toISOString()   : null
+          effectiveFrom: data.effectiveFrom ? istInputToDate(data.effectiveFrom).toISOString() : undefined,
+          effectiveTo:   data.effectiveTo   ? istInputToDate(data.effectiveTo).toISOString()   : null
         })
       });
       if (!r.ok) return toast.error('Save failed: ' + (await r.text()));

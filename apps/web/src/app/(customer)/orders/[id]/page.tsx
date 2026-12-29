@@ -21,7 +21,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   // Hydrate the feedback summary so the tracker can render the right CTA
   // (give / edit / read-only) without an extra client-side fetch.
-  const feedback = await findFeedbackByOrder(id);
+  // Which staff member moderated or replied, and why it was flagged, stays on the server.
+  const { moderatedByUserId, moderatedAt, flagReason, replyByUserId, ...feedback } = ((await findFeedbackByOrder(id)) ?? {}) as any;
   const delivered: Date | null =
     (o.assignment as any)?.deliveredAt ?? (o as any).deliveredAt ?? (o.status === 'DELIVERED' ? o.updatedAt : null);
   const windowEndsAt = delivered ? new Date(delivered.getTime() + FEEDBACK_WINDOW_MS) : null;
@@ -56,7 +57,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         bankRef: refundBankRef(r.providerData)
       }))}
       noRefund={moneyBack(payments, refunds) === 'NOT_REFUNDED'}
-      existingFeedback={feedback ? JSON.parse(JSON.stringify(feedback)) : null}
+      existingFeedback={feedback.id ? JSON.parse(JSON.stringify(feedback)) : null}
       deliveredAt={delivered ? delivered.toISOString() : null}
       feedbackWindowEndsAt={windowEndsAt ? windowEndsAt.toISOString() : null}
       googleReviewUrl={google.url}

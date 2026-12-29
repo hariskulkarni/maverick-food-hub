@@ -1,3 +1,4 @@
+import { requireSuperAdmin } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
 import {
@@ -8,6 +9,7 @@ import { AnalyticsCharts } from './charts';
 export const metadata = { title: 'Platform · Deep analytics' };
 
 export default async function PlatformAnalyticsPage() {
+  await requireSuperAdmin();
   const [kpi, series, restaurants, products, peaks, mix, riders, dist] = await Promise.all([
     platformKpis(), gmvSeries(30), topRestaurants(10), topProducts(10), peakHours(), paymentSplit(), riderLeaderboard(10), spendDistribution()
   ]);

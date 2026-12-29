@@ -1,5 +1,6 @@
+import Link from 'next/link';
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { MenuManager } from './menu-manager';
 import { ImportExportPanel } from './import-export-panel';
 import { isCategoryAvailableNow } from '@/server/category-availability';
@@ -17,7 +18,7 @@ import { menuMasterState } from '@/server/novaryq/menu-master';
  * fetch logic, no divergence.
  */
 export async function MenuWorkspace() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const branch = await prisma.branch.findFirst({
     where: { restaurantId: restaurant.id },
     orderBy: STAFF_BRANCH_ORDER,
@@ -58,7 +59,7 @@ export async function MenuWorkspace() {
         <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
           <b>POS: Novaryq.</b> Your menu is managed in Novaryq: names, prices and availability of the {lockedIds.length} linked items sync here automatically.
           You can still edit photos, descriptions, sizes and add-ons, and Flavrly-only items.{' '}
-          <a href="/admin/integrations" className="text-primary underline">POS integration</a>
+          <Link href="/admin/integrations" className="text-primary underline">POS integration</Link>
           {master.manageUrl && <> · <a href={master.manageUrl} target="_blank" rel="noreferrer noopener" className="text-primary underline">Manage in Novaryq</a></>}
         </div>
       ) : (

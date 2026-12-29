@@ -1,6 +1,8 @@
 'use client';
+import { istDayKey } from '@/lib/ist';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { csvLine } from '@/server/reports/csv';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -9,7 +11,7 @@ import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { CallLogBlock } from '@/components/admin/call-log-block';
 import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
-import { STATUS_LABELS } from '@/lib/utils';
+import { STATUS_LABELS, fmtDate } from '@/lib/utils';
 import { Search, Download, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
 
 const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'] as const;
@@ -61,11 +63,11 @@ export function OrdersExplorer({ initial, restaurants, filters }: { initial: Ord
       Number(o.total), o.assignment?.rider?.user?.name ?? '',
       new Date(o.placedAt).toISOString()
     ]);
-    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = [head, ...rows].map(csvLine).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `orders-${istDayKey()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -187,7 +189,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       open
       onOpenChange={(v) => !v && onClose()}
       title={<span className="font-mono">{o.code}</span>}
-      subtitle={`Placed ${new Date(o.placedAt).toLocaleString('en-IN')} · ${o.branch.restaurant.name}`}
+      subtitle={`Placed ${fmtDate(o.placedAt)} · ${o.branch.restaurant.name}`}
       badge={<StatusPill status={o.status} />}
       width="640px"
     >
@@ -252,7 +254,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <li key={i} className="flex items-center gap-2.5">
               <span className="size-2 rounded-full bg-primary shrink-0" />
               <span className="font-medium flex-1">{statusLabel(e.status)}</span>
-              <span className="font-mono text-[11px] text-muted-foreground">{new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">{new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</span>
             </li>
           ))}
         </ul>
@@ -286,7 +288,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 font-medium text-xs">{r.destination === 'WALLET' ? 'To wallet' : 'To original payment'} <RefundStatus status={r.status} manual={r.destination === 'ORIGINAL_PAYMENT' && o.payments.some((p: any) => p.id === r.paymentId && p.providerName === 'youpi')} /></div>
-                  <div className="text-[10px] text-muted-foreground">{r.reason ?? '—'} · {new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</div>
+                  <div className="text-[10px] text-muted-foreground">{r.reason ?? '—'} · {new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</div>
                 </div>
                 <div className="font-semibold tabular-nums text-destructive">−₹{Number(r.amount).toLocaleString('en-IN')}</div>
               </li>

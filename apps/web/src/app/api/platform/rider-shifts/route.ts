@@ -3,6 +3,8 @@
  * rider name/phone. Super-admin only. Filter by ?status, ?from, ?to (date).
  */
 import { NextRequest } from 'next/server';
+import { ShiftStatus } from '@prisma/client';
+import { enumParam } from '@/server/http/validate';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 import { serializeShift } from './_serializers';
@@ -14,9 +16,10 @@ export async function GET(req: NextRequest) {
   const gate = await requireCapabilityApi('riders:read');
   if (gate instanceof Response) return gate;
   const sp = req.nextUrl.searchParams;
-  const status = sp.get('status') || undefined;
+  const status = enumParam(ShiftStatus, sp.get('status'));
   const from = sp.get('from');
   const to = sp.get('to');
+  if ([from, to].some((d) => d && Number.isNaN(Date.parse(d)))) return Response.json({ error: 'from and to must be dates' }, { status: 400 });
 
   const where: any = {};
   if (status) where.status = status;

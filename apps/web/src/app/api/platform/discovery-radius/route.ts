@@ -8,6 +8,7 @@
  */
 
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { audit } from '@/server/audit';
@@ -53,7 +54,9 @@ export async function PUT(req: NextRequest) {
     if (e instanceof Response) return e;
     throw e;
   }
-  const body = PutBody.parse(await req.json());
+  const input = await parseJsonBody(req, PutBody);
+  if (!input.ok) return input.response;
+  const body = input.data;
   const before = await getDiscoveryRadiusKm();
   const radiusKm = await setDiscoveryRadiusKm(body.radiusKm);
   await audit('platform.discovery_radius.update', {

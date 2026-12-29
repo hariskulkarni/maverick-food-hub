@@ -5,6 +5,7 @@
  * reset, unlock, sign out everywhere, role change, and recent activity.
  * Server: POST /api/platform/users/[id]/admin, GET .../activity.
  */
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -214,7 +215,7 @@ function ActivityPanel({ userId }: { userId: string }) {
               <ul className="divide-y text-xs">
                 {data.sessions.map((s) => (
                   <li key={s.id} className="py-2">
-                    <div>{new Date(s.createdAt).toLocaleString('en-IN')} · {s.ipAddress ?? 'unknown IP'}</div>
+                    <div>{fmtDate(s.createdAt)} · {s.ipAddress ?? 'unknown IP'}</div>
                     <div className="text-muted-foreground truncate">{s.userAgent ?? '—'}</div>
                     <div className="text-muted-foreground">{s.revokedAt ? `Ended: ${s.revokedReason ?? 'revoked'}` : 'Active'}</div>
                   </li>
@@ -230,7 +231,7 @@ function ActivityPanel({ userId }: { userId: string }) {
                   <li key={e.id} className="py-2">
                     <div className="font-mono break-all">{e.action}</div>
                     <div className="text-muted-foreground">
-                      {new Date(e.createdAt).toLocaleString('en-IN')}
+                      {fmtDate(e.createdAt)}
                       {e.actorId && e.actorId !== userId ? ` · by ${e.actorRole ?? 'user'} ${String(e.actorId).slice(0, 8)}…` : ''}
                       {e.after?.reason ? ` · ${e.after.reason}` : ''}
                     </div>

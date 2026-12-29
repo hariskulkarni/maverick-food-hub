@@ -88,7 +88,8 @@ export async function GET(req: NextRequest) {
       branch: o.branch.name,
       branchAddress: [o.branch.line1, o.branch.city].filter(Boolean).join(', ') || null,
       branchLoc: o.branch.latitude && o.branch.longitude ? { lat: o.branch.latitude, lng: o.branch.longitude } : null,
-      delivery: o.address ? { line: `${o.address.line1}, ${o.address.city}`, lat: o.address.latitude, lng: o.address.longitude } : null,
+      // Area only: the door address goes to the one rider who claims the order.
+      delivery: o.address ? { line: `${o.address.city} ${o.address.postalCode}`.trim(), lat: null, lng: null } : null,
       itemSummary: o.items.map((i) => `${i.quantity}× ${i.name}`).join(', '),
       total: Number(o.total),
       payout: payout.payout,

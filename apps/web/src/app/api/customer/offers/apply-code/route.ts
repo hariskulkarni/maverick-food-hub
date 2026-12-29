@@ -15,22 +15,24 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
-import { loadOfferByCode, resolveCartBranch, couponCodeExistsElsewhere } from '@/server/offers';
+import { customerOffer, loadOfferByCode, resolveCartBranch, couponCodeExistsElsewhere } from '@/server/offers';
 import { parseOrJsonError } from '@/server/zod-helpers';
+import { rateLimit } from '@/server/http/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 const CartLine = z.object({
-  menuItemId: z.string(),
-  categoryId: z.string().nullable().optional(),
-  unitPrice: z.number(),
-  quantity: z.number().int().min(1)
+  menuItemId: z.string().max(64),
+  categoryId: z.string().max(64).nullable().optional(),
+  unitPrice: z.number().min(0).max(1_000_000),
+  // Same bounds as placing an order: some offers are worked out unit by unit.
+  quantity: z.number().int().min(1).max(50)
 });
 
 const Body = z.object({
-  code: z.string().min(1),
+  code: z.string().min(1).max(64),
   branchId: z.string(),
-  cart: z.array(CartLine),
+  cart: z.array(CartLine).max(100),
   channel: z.enum(['ONLINE', 'DINE_IN']).optional()
 });
 
@@ -42,7 +44,11 @@ export async function POST(req: NextRequest) {
     return new Response('Forbidden', { status: 403 });
   }
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  // Per person, on any network: stops guessing codes.
+  const rl = await rateLimit(req, { name: 'offer-code', limit: 20, windowMs: 60_000, key: session.user.id, ignoreIp: true });
+  if (!rl.ok) return rl.response;
+
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
@@ -65,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (!result || !result.evaluation) {
     // The code wasn't found for THIS cart's restaurant. If it exists for a
     // different restaurant, say so precisely instead of a flat "invalid".
-    const elsewhere = await couponCodeExistsElsewhere(data.code);
+    const elsewhere = await couponCodeExistsElsewhere(data.code, session.user.id);
     return Response.json({
       winner: null,
       evaluation: null,
@@ -79,5 +85,9 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  return Response.json(result);
+  return Response.json({
+    ...result,
+    winner: result.winner && { ...result.winner, offer: customerOffer(result.winner.offer) },
+    evaluation: { ...result.evaluation, offer: customerOffer(result.evaluation.offer) }
+  });
 }

@@ -257,15 +257,17 @@ export async function recordLoginFailure(email: string, lockoutMinutes: number, 
   try {
     const now = new Date();
     for (const { key, max } of lockoutKeys(email, ip)) {
-      const rec = await prisma.loginLockout.findUnique({ where: { email: key } });
-      const fresh = !rec || now.getTime() - rec.firstFailureAt.getTime() > FAILURE_WINDOW_MS;
-      const failures = fresh ? 1 : rec!.failures + 1;
-      const lockedUntil = failures >= max ? new Date(now.getTime() + Math.max(1, lockoutMinutes) * 60_000) : null;
-      await prisma.loginLockout.upsert({
+      // Counted by the database, so parallel guesses cannot overwrite each other's count.
+      await prisma.loginLockout.deleteMany({ where: { email: key, firstFailureAt: { lt: new Date(now.getTime() - FAILURE_WINDOW_MS) } } });
+      const { failures } = await prisma.loginLockout.upsert({
         where: { email: key },
-        create: { email: key, failures, firstFailureAt: now, lockedUntil },
-        update: fresh ? { failures, firstFailureAt: now, lockedUntil } : { failures, lockedUntil },
+        create: { email: key, failures: 1, firstFailureAt: now },
+        update: { failures: { increment: 1 } },
       });
+      if (failures >= max) {
+        const lockedUntil = new Date(now.getTime() + Math.max(1, lockoutMinutes) * 60_000);
+        await prisma.loginLockout.update({ where: { email: key }, data: { lockedUntil } });
+      }
     }
   } catch (e) {
     log.warn({ err: (e as Error).message }, 'login lockout write failed');

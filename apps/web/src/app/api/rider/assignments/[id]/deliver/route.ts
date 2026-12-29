@@ -93,12 +93,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return fail(400, 'too-short', 'Enter at least 4 digits.');
   }
 
+  // Take the try before comparing, so parallel guesses cannot get past the cap.
+  const taken = await prisma.riderAssignment.updateMany({
+    where: { id: a.id, deliveryOtpAttempts: { lt: MAX_DELIVERY_OTP_ATTEMPTS } },
+    data: { deliveryOtpAttempts: { increment: 1 } },
+  });
+  if (taken.count === 0) return fail(429, 'too-many-attempts', LOCKED_MESSAGE);
+
   if (submitted !== expected) {
-    // Count the miss atomically; only a row still under the cap is incremented.
-    const bumped = await prisma.riderAssignment.updateMany({
-      where: { id: a.id, deliveryOtpAttempts: { lt: MAX_DELIVERY_OTP_ATTEMPTS } },
-      data: { deliveryOtpAttempts: { increment: 1 } },
-    });
     const after = await prisma.riderAssignment.findUnique({ where: { id: a.id }, select: { deliveryOtpAttempts: true } });
     const used = after?.deliveryOtpAttempts ?? MAX_DELIVERY_OTP_ATTEMPTS;
     log.info(
@@ -112,7 +114,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       },
       '[deliver] OTP mismatch'
     );
-    if (bumped.count === 0 || used >= MAX_DELIVERY_OTP_ATTEMPTS) {
+    if (used >= MAX_DELIVERY_OTP_ATTEMPTS) {
       // Lock reached — flag the order for support where the machine allows it
       // (RIDER_REACHED_CUSTOMER → DELIVERY_OTP_FAILED); otherwise the lock alone holds.
       await transitionOrder(a.orderId, OrderStatus.DELIVERY_OTP_FAILED, {
@@ -125,6 +127,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const left = MAX_DELIVERY_OTP_ATTEMPTS - used;
     return fail(400, 'mismatch', `That code is incorrect. Ask the customer to read it again (${left} ${left === 1 ? 'try' : 'tries'} left).`);
   }
+
+  // The right code costs no try (a failed hand-over can be repeated).
+  await prisma.riderAssignment.updateMany({ where: { id: a.id }, data: { deliveryOtpAttempts: { decrement: 1 } } });
 
   // Verified. Record the OTP fact, then the DELIVERED transition is the
   // single-winner write that credits the rider.

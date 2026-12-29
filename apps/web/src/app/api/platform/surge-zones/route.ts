@@ -4,6 +4,7 @@
  *   POST — create a zone.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireCapabilityApi } from '@/server/api-auth';
@@ -53,7 +54,9 @@ export async function POST(req: NextRequest) {
   const gate = await requireCapabilityApi('ops:write');
   if (gate instanceof Response) return gate;
   const session = await auth();
-  const data = CreateBody.parse(await req.json());
+  const input = await parseJsonBody(req, CreateBody);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const created = await prisma.surgeZone.create({
     data: {

@@ -1,3 +1,4 @@
+import { istTodayKey } from '@/lib/ist';
 import { requireCapability } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,8 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformRiderShiftsPage() {
   await requireCapability('riders:read');
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = new Date(istTodayKey()); // shift dates are stored as UTC midnight of the India day
 
   const [shifts, upcomingCount, completedCount, missedCount] = await Promise.all([
     prisma.riderShift.findMany({

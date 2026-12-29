@@ -6,6 +6,7 @@
  * surface the same actionable toasts for auth / scope failures.
  */
 import { NextRequest } from 'next/server';
+import { csrfGuard } from '@/server/http/csrf';
 import { z } from 'zod';
 import { applyMenuImport, type MenuRow } from '@/server/menu-io';
 import { resolveBranchScope } from '../_helpers';
@@ -25,6 +26,9 @@ const RowSchema = z.object({
 const Body = z.object({ rows: z.array(RowSchema).min(1).max(5000) });
 
 export async function POST(req: NextRequest) {
+  // This path skips the middleware, so the cross-site check runs here.
+  const blocked = csrfGuard(req, new URL(req.url).pathname);
+  if (blocked) return blocked;
   let scope;
   try {
     scope = await resolveBranchScope();

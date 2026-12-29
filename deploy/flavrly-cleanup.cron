@@ -1,13 +1,14 @@
 # ─────────────────────────────────────────────────────────────────────────────
 #  Flavrly — weekly safe disk cleanup (cache + logs ONLY; never data or images).
 #
-#  Runs scripts/safe-cleanup.sh every Sunday at 03:30 (server timezone, IST on
+#  Runs a root-owned copy of scripts/safe-cleanup.sh (root must not run a file the deploy user can edit) every Sunday at 03:30 (server timezone, IST on
 #  this VPS) as root — so it clears the Next build cache + npm cache AND trims
 #  nginx logs, the systemd journal and the apt cache that an unprivileged run
 #  can't touch. All output is appended to /var/log/restaurant-manager/cleanup.log
 #  (which the script itself keeps in check).
 #
 #  INSTALL (on the VPS, after deploying the new code):
+#      sudo install -o root -g root -m 0755 /opt/restaurant-manager/scripts/safe-cleanup.sh /usr/local/sbin/flavrly-cleanup
 #      sudo cp /opt/restaurant-manager/deploy/flavrly-cleanup.cron /etc/cron.d/flavrly-cleanup
 #      sudo chmod 644 /etc/cron.d/flavrly-cleanup
 #  cron picks up /etc/cron.d automatically — no restart needed.
@@ -20,4 +21,4 @@
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-30 3 * * 0 root /usr/bin/env bash /opt/restaurant-manager/scripts/safe-cleanup.sh >> /var/log/restaurant-manager/cleanup.log 2>&1
+30 3 * * 0 root /usr/local/sbin/flavrly-cleanup >> /var/log/restaurant-manager/cleanup.log 2>&1

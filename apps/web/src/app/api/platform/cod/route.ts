@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     orderBy: { createdAt: 'desc' },
     include: {
       order: { select: { code: true, total: true } },
-      rider: { include: { user: { select: { name: true, phone: true } } } }
+      rider: { select: { id: true, user: { select: { name: true, phone: true } } } }
     },
     take: 500
   });

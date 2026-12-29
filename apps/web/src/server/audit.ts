@@ -1,6 +1,6 @@
 /**
  * Admin audit log. Call audit() from any endpoint that mutates sensitive state.
- * Append-only — never updated, never deleted. Best practice: capture `before`
+ * Append-only — never updated, never deleted (a database trigger refuses both). Best practice: capture `before`
  * and `after` JSON snapshots so disputes can be reconstructed.
  *
  *   await audit('restaurant.approve', { actorId, restaurantId, entityId: id, before, after });
@@ -50,6 +50,8 @@ export type AuditAction =
   | 'menu.category.toggle'
   | 'menu.combo.create' | 'menu.combo.update' | 'menu.combo.delete'
   | 'menu.cross_sell.update'
+  // Written by the HTTP recorder for every spreadsheet download
+  | 'data.export'
   // Users
   | 'user.create' | 'user.suspend' | 'user.role.change'
   | 'user.test_account.create' | 'user.test_account.delete'

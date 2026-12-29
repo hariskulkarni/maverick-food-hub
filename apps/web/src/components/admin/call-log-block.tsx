@@ -71,7 +71,7 @@ export function CallLogBlock({ orderId, riderId }: { orderId?: string; riderId?:
               {orderId ? (c.rider.name ?? 'Rider') : <span className="font-mono">{c.order.code}</span>} → customer
             </div>
             <div className="text-[10px] text-muted-foreground">
-              {new Date(c.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+              {new Date(c.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
               {fmtDuration(c.durationSec) ? ` · talk ${fmtDuration(c.durationSec)}` : ''}
               {c.riderLegStatus || c.customerLegStatus ? ` · rider ${c.riderLegStatus ?? '—'} / customer ${c.customerLegStatus ?? '—'}` : ''}
             </div>

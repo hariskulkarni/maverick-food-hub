@@ -54,14 +54,14 @@ Then log in as `deploy` for everything below.
 
 ---
 
-## 2. Install Node 20 (LTS) via nvm
+## 2. Install Node 22 (LTS) via nvm
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
 source ~/.bashrc
-nvm install 20
-nvm alias default 20
-node --version    # v20.x
+nvm install 22
+nvm alias default 22
+node --version    # v22.x
 npm install -g pm2
 pm2 startup systemd -u deploy --hp /home/deploy   # follow the printed instructions
 ```
@@ -160,7 +160,7 @@ Minimum `.env` for Phase 1:
 DATABASE_URL="postgresql://restaurant_manager:CHANGE_ME_STRONG@127.0.0.1:5432/restaurant_manager"
 NEXTAUTH_URL="https://yourdomain.in"
 NEXTAUTH_SECRET="$(openssl rand -hex 32)"
-APP_ENCRYPTION_KEY="$(openssl rand -hex 32)"   # used by src/server/crypto.ts
+INTEGRATION_ENCRYPTION_KEY="$(openssl rand -base64 32)"   # used by src/server/crypto.ts
 DEPLOYMENT_MODE="LOW_COST_SINGLE_VPS"
 STORAGE_PROVIDER="local"
 LAST_BACKUP_MARKER="/var/lib/restaurant-manager/last-backup.txt"

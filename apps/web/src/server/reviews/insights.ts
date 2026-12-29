@@ -11,6 +11,7 @@
  *  3. refreshInsights(): analyse + compute + cache in ReviewInsightsSnapshot.
  *     Called by the Google reviews sweep; the insights page reads the cache.
  */
+import { istDayKey, istStartOfWeek } from '@/lib/ist';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
@@ -179,10 +180,7 @@ export function median(xs: number[]): number | null {
 }
 
 function weekStart(d: Date): string {
-  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const day = (x.getUTCDay() + 6) % 7; // Monday = 0
-  x.setUTCDate(x.getUTCDate() - day);
-  return x.toISOString().slice(0, 10);
+  return istDayKey(istStartOfWeek(d)); // Monday
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;

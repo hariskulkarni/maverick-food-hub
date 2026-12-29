@@ -16,7 +16,7 @@ export type PlatformNavIcon =
   | 'payoutRules' | 'riderPayouts' | 'incentives' | 'tiers' | 'referrals'
   | 'sos' | 'incidents' | 'riderSupport' | 'messages'
   | 'settlements' | 'cod' | 'gateways' | 'pg' | 'pgAdmin'
-  | 'users' | 'testAccounts' | 'support' | 'help' | 'bonus'
+  | 'users' | 'testAccounts' | 'support' | 'help' | 'bonus' | 'challenges'
   | 'iam' | 'approvals' | 'security' | 'auditLog' | 'health' | 'observability' | 'pos';
 
 export interface PlatformNavItem {
@@ -117,6 +117,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { href: '/platform/support', label: 'Support', icon: 'support', keywords: ['tickets', 'helpdesk', 'complaints'] },
       { href: '/platform/help', label: 'Help center', icon: 'help', keywords: ['faq', 'knowledge base', 'articles', 'kb'] },
       { href: '/platform/signup-bonus', label: 'Signup bonus', icon: 'bonus', keywords: ['welcome', 'wallet', 'promo'] },
+      { href: '/platform/challenges', label: 'Challenges', icon: 'challenges', keywords: ['rewards', 'repeat orders', 'coupon', 'loyalty'] },
     ],
   },
   {

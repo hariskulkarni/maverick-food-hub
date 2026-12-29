@@ -1,12 +1,12 @@
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { TeamManager } from './team-manager';
 
 export const metadata = { title: 'Admin · Team' };
 export const dynamic = 'force-dynamic';
 
 export default async function TeamPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const [branches, members] = await Promise.all([
     prisma.branch.findMany({ where: { restaurantId: restaurant.id }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, isActive: true } }),
     prisma.restaurantUser.findMany({

@@ -1,14 +1,14 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
-import { parseRange, deliverReport } from '@/server/reports/range';
+import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { formatIst } from '@/lib/ist';
 
 // SLA target end-to-end (placedAt → deliveredAt) in minutes.
 // 45 min is the platform-wide default; can be made per-restaurant later.
 const SLA_MIN = 45;
 
-export async function GET(req: NextRequest) {
+export const GET = reportRoute(async (req: NextRequest) => {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const { from, to, format } = parseRange(new URL(req.url));
@@ -50,4 +50,4 @@ export async function GET(req: NextRequest) {
     rows,
     basename: 'delayed-orders'
   });
-}
+});

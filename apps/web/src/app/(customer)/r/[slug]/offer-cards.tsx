@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDate } from '@/lib/utils';
 import { useState } from 'react';
 import { Percent, Tag, Gift, Crown, Sparkles, Copy, Check, Clock } from 'lucide-react';
 
@@ -78,7 +79,7 @@ function validityLabel(validTo?: string | null): string | null {
   if (!validTo) return 'Limited time';
   const d = new Date(validTo);
   if (isNaN(d.getTime())) return null;
-  return `Valid until ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+  return `Valid until ${fmtDate(d, { day: 'numeric', month: 'short' })}`;
 }
 
 export function OfferCards({ offers }: { offers: OfferCardData[] }) {

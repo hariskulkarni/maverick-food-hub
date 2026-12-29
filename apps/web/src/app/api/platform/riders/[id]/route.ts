@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
+import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -10,7 +12,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const profile = await prisma.riderProfile.findUnique({
     where: { id },
-    include: { user: true, branch: { include: { restaurant: { select: { name: true } } } } }
+    include: { user: { select: { id: true, name: true, phone: true } }, branch: { select: { id: true, name: true } } }
   });
   if (!profile) return new Response('Not found', { status: 404 });
 
@@ -20,7 +22,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       where: { riderId: id },
       orderBy: { assignedAt: 'desc' },
       take: 25,
-      include: { order: { include: { branch: { include: { restaurant: { select: { name: true } } } } } } }
+      include: { order: { select: { id: true, code: true, branch: { select: { restaurant: { select: { name: true } } } } } } }
     }),
     prisma.riderAssignment.aggregate({
       where: { riderId: id, status: 'DELIVERED', deliveredAt: { gte: thirty } },
@@ -36,12 +38,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     })
   ]);
 
-  return Response.json({ profile, recent, earnings30d: earningsAgg, ratingHistory });
+  const { expoPushToken: _token, ...safeProfile } = profile;
+  return Response.json({ profile: safeProfile, recent, earnings30d: earningsAgg, ratingHistory });
 }
 
 const PatchBody = z.object({
-  earningsBonus: z.number().optional(),
-  bonusReason: z.string().optional(),
+  earningsBonus: z.number().min(-100_000).max(100_000).optional(),
+  bonusReason: z.string().max(300).optional(),
   approve: z.boolean().optional()
 });
 
@@ -49,34 +52,40 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const { id } = await params;
-  const parsed = parseOrJsonError(PatchBody, await req.json());
+  const parsed = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
+  const before = await prisma.riderProfile.findUnique({ where: { id }, select: { userId: true, approvedAt: true, totalEarnings: true } });
+  if (!before) return new Response('Not found', { status: 404 });
+  const who = { actorId: gate.user.id, actorRole: gate.user.role, entityType: 'RiderProfile', entityId: id, ...requestMeta(req.headers) };
 
   if (data.earningsBonus !== undefined && data.earningsBonus !== 0) {
-    await prisma.riderProfile.update({
+    const after = await prisma.riderProfile.update({
       where: { id },
-      data: { totalEarnings: { increment: data.earningsBonus as any } }
+      data: { totalEarnings: { increment: data.earningsBonus as any } },
+      select: { totalEarnings: true }
     });
-    // Audit trail via NotificationLog
-    const profile = await prisma.riderProfile.findUnique({ where: { id }, select: { userId: true } });
-    if (profile) {
-      await prisma.notificationLog.create({
-        data: {
-          userId: profile.userId,
-          channel: 'PUSH',
-          to: 'admin-audit',
-          subject: `Earnings ${data.earningsBonus > 0 ? '+' : ''}₹${data.earningsBonus}`,
-          body: data.bonusReason ?? 'Admin earnings adjustment',
-          template: 'admin.rider.earnings',
-          status: 'SENT',
-          sentAt: new Date()
-        }
-      });
-    }
+    await audit('rider.earnings.adjust', {
+      ...who,
+      before: { totalEarnings: Number(before.totalEarnings) },
+      after: { totalEarnings: Number(after.totalEarnings), amount: data.earningsBonus, reason: data.bonusReason ?? null }
+    });
+    await prisma.notificationLog.create({
+      data: {
+        userId: before.userId,
+        channel: 'PUSH',
+        to: 'admin-audit',
+        subject: `Earnings ${data.earningsBonus > 0 ? '+' : ''}₹${data.earningsBonus}`,
+        body: data.bonusReason ?? 'Admin earnings adjustment',
+        template: 'admin.rider.earnings',
+        status: 'SENT',
+        sentAt: new Date()
+      }
+    });
   }
-  if (data.approve) {
-    await prisma.riderProfile.update({ where: { id }, data: { approvedAt: new Date() } });
+  if (data.approve && !before.approvedAt) {
+    await prisma.riderProfile.update({ where: { id }, data: { approvedAt: new Date(), approvedById: gate.user.id } });
+    await audit('rider.approve', who);
   }
   return Response.json({ ok: true });
 }

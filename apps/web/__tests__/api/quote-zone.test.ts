@@ -63,6 +63,13 @@ describe('quote mirrors placement delivery terms', () => {
     expect(j.zone).toBeNull();
     expect(j.zoneBlock).toBeNull();
   });
+  it.each([{ latitude: null, longitude: null }, { latitude: 12.9, longitude: null }])('an address without a map position blocks delivery only: %j', async (pos) => {
+    h.prisma.address.findFirst.mockResolvedValue({ id: 'a1', postalCode: '560001', ...pos });
+    const j = await (await call(body)).json();
+    expect(j.zoneBlock).toMatchObject({ reason: 'PIN_REQUIRED', message: expect.stringMatching(/map/) });
+    expect(h.terms).not.toHaveBeenCalled();
+    for (const fulfillmentType of ['PICKUP', 'DINE_IN']) expect((await (await call({ ...body, fulfillmentType })).json()).zoneBlock).toBeNull();
+  });
   it('pickup does not consult zones', async () => {
     const j = await (await call({ ...body, fulfillmentType: 'PICKUP' })).json();
     expect(h.terms).not.toHaveBeenCalled();

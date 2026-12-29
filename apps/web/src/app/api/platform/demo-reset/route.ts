@@ -16,6 +16,7 @@ import { promisify } from 'util';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { isDemoMode } from '@/lib/demo';
 import { audit } from '@/server/audit';
+import { log } from '@/server/log';
 
 const execAsync = promisify(exec);
 
@@ -54,7 +55,7 @@ export async function POST() {
 
     return Response.json({ ok: true, message: 'Demo reset complete' });
   } catch (e: any) {
-    const msg = String(e?.stderr || e?.message || e).slice(0, 2000);
-    return Response.json({ ok: false, error: msg }, { status: 500 });
+    log.error({ err: String(e?.stderr || e?.message || e).slice(0, 2000) }, 'demo reset failed');
+    return Response.json({ ok: false, error: 'Demo reset failed. See the server log.' }, { status: 500 });
   }
 }

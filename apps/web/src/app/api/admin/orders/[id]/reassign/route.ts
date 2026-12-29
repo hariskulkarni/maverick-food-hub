@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
@@ -7,6 +8,8 @@ import { accessibleSet } from '@/server/tenancy';
 import { Role } from '@prisma/client';
 import { assignRider, RiderAssignError } from '@/server/rider-allocator';
 import { testIsolationAllows } from '@/server/rider-sourcing';
+
+const notFound = () => Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
 
 const Body = z.object({ riderId: z.string(), reason: z.string().max(500).optional() });
 
@@ -27,23 +30,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return forbidden('Only ops admins can reassign orders.');
   }
 
-  const body = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const body = input.data;
 
   const order = await prisma.order.findUnique({
     where: { id },
     include: { branch: { select: { restaurantId: true } }, assignment: true, customer: { select: { isTestAccount: true } } }
   });
-  if (!order) {
-    return Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
-  }
+  if (!order) return notFound();
 
   // Tenancy: restaurant admin must belong to the order's restaurant.
   if (role === Role.ADMIN) {
     // Membership-aware: a KITCHEN grant on this restaurant may not reassign riders.
     const access = (await accessibleSet(session.user.id)).get(order.branch.restaurantId);
-    if (access?.role !== Role.ADMIN) {
-      return forbidden('That order belongs to a different restaurant.');
-    }
+    // Another restaurant's order answers exactly like an unknown id.
+    if (!access) return notFound();
+    if (access.role !== Role.ADMIN) return forbidden('Only a restaurant admin can do that.');
   }
 
   // Bail if the order is already delivered/cancelled — nothing to reassign.
@@ -94,7 +97,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const a = await assignRider(id, body.riderId, { allowInFlight: true, actorId: session.user.id, via: 'reassign' });
     await prisma.riderAssignment.update({ where: { id: a.id }, data: { notes: body.reason ?? 'Reassigned by ops' } });
-    return Response.json(a);
+    return Response.json({ id: a.id, riderId: a.riderId, status: a.status });
   } catch (e) {
     if (e instanceof RiderAssignError) return Response.json({ error: e.message, reason: e.code }, { status: e.status });
     throw e;

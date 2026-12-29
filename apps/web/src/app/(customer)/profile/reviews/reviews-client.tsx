@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 
@@ -69,7 +70,7 @@ export function ReviewsClient() {
         <li key={r.id} className="rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-medium">{r.restaurant?.name ?? 'Restaurant'} <span className="text-xs text-muted-foreground">#{r.orderCode}</span></div>
-            <span className="text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleDateString('en-IN')}</span>
+            <span className="text-xs text-muted-foreground">{fmtDate(r.createdAt, { dateStyle: 'medium' })}</span>
           </div>
           {editing === r.id ? (
             <div className="mt-3 grid gap-3">
@@ -111,7 +112,7 @@ export function ReviewsClient() {
               )}
               <div className="mt-3">
                 {r.canEdit
-                  ? <Button className="min-h-11" variant="outline" onClick={() => startEdit(r)}>Edit (until {new Date(r.windowEndsAt).toLocaleString('en-IN')})</Button>
+                  ? <Button className="min-h-11" variant="outline" onClick={() => startEdit(r)}>Edit (until {fmtDate(r.windowEndsAt)})</Button>
                   : <p className="text-xs text-muted-foreground">Editing closed (48-hour window passed).</p>}
               </div>
             </>

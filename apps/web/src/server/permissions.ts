@@ -105,16 +105,13 @@ export const ROLE_CAPABILITIES: Record<Role, ReadonlySet<Capability>> = {
     'platform:view',
     'qa:test',
     'cms:read',
-    'ops:read',
-    'riders:read',
     'restaurants:read',
+    // no ops:read or riders:read: those carry customer and rider phones, tickets and GPS
   ]),
 
   GUEST: new Set<Capability>([
     'platform:view',
     'cms:read',
-    'ops:read',
-    'riders:read',
     'restaurants:read',
   ]),
 
@@ -219,6 +216,8 @@ const RAW_PAGE_GATES: ReadonlyArray<{ prefix: string; capability: Capability }> 
   { prefix: '/platform/rider-payouts', capability: 'finance:read' },
   { prefix: '/platform/rider-incentives', capability: 'finance:read' },
   { prefix: '/platform/signup-bonus', capability: 'finance:read' },
+  // Customer rewards: the write API is SUPER_ADMIN-only (requireSuperAdminApi).
+  { prefix: '/platform/challenges', capability: 'platform:admin' },
   // CMS
   { prefix: '/platform/discovery-cms', capability: 'cms:read' },
   { prefix: '/platform/training-modules', capability: 'cms:read' },

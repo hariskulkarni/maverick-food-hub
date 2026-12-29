@@ -147,7 +147,13 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
       isActive: true,
       validFrom: { lte: now },
       OR: [{ validTo: null }, { validTo: { gt: now } }],
+      challengeReward: { is: null }, // a reward code belongs to the customer who earned it
       AND: [{ OR: [{ restaurantId: null }, { restaurantId: restaurant.id }] }]
+    },
+    // Exactly what OfferCards shows; the rest of the row stays on the server.
+    select: {
+      id: true, name: true, description: true, type: true, code: true, percentOff: true, flatOff: true,
+      maxDiscount: true, minOrderAmount: true, validTo: true, imageUrl: true, rewardConfig: true
     },
     orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
     take: 12

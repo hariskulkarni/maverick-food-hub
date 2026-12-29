@@ -7,6 +7,7 @@
  * resolve to a real restaurant; when FLEET, it is nulled out. Audited.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -30,7 +31,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const before = await prisma.riderProfile.findUnique({
     where: { id },

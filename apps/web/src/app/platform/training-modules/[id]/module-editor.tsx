@@ -209,7 +209,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={saved.isActive ? 'success' : 'muted'}>{saved.isActive ? 'Published' : 'Draft'}</Badge>
           <Badge variant="muted">Version {saved.version}</Badge>
-          <span className="text-xs text-muted-foreground">since {new Date(saved.versionPublishedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
+          <span className="text-xs text-muted-foreground">since {new Date(saved.versionPublishedAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</span>
           {saved.slug && <span className="font-mono text-[11px] text-muted-foreground">{saved.slug}</span>}
           {dirty && canEdit && <Badge variant="warning">Unsaved changes</Badge>}
         </div>

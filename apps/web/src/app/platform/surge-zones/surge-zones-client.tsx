@@ -3,6 +3,7 @@
  * Surge zones CRUD. Card grid; one dialog for create + edit. Active toggle is
  * inline; delete confirms first.
  */
+import { istInputValue, istInputToDate } from '@/lib/ist';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -106,9 +107,9 @@ export function SurgeZonesClient({ initial }: { initial: ZoneRow[] }) {
                 </div>
                 {(z.activeFrom || z.activeTo) && (
                   <div className="text-[11px] text-muted-foreground">
-                    {z.activeFrom ? new Date(z.activeFrom).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                    {z.activeFrom ? new Date(z.activeFrom).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—'}
                     {' — '}
-                    {z.activeTo ? new Date(z.activeTo).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '∞'}
+                    {z.activeTo ? new Date(z.activeTo).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '∞'}
                   </div>
                 )}
                 <div className="flex items-center justify-between border-t pt-3">
@@ -163,13 +164,6 @@ export function SurgeZonesClient({ initial }: { initial: ZoneRow[] }) {
   );
 }
 
-function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const off = d.getTimezoneOffset();
-  return new Date(d.getTime() - off * 60_000).toISOString().slice(0, 16);
-}
-
 function ZoneDialog({ row, onClose, onSaved }: {
   row: ZoneRow | null; onClose: () => void; onSaved: () => void;
 }) {
@@ -181,8 +175,8 @@ function ZoneDialog({ row, onClose, onSaved }: {
     radiusKm: row ? String(row.radiusKm) : '2',
     multiplier: row ? String(row.multiplier) : '1.5',
     isActive: row?.isActive ?? true,
-    activeFrom: row ? toLocalInput(row.activeFrom) : '',
-    activeTo: row ? toLocalInput(row.activeTo) : ''
+    activeFrom: row ? istInputValue(row.activeFrom) : '',
+    activeTo: row ? istInputValue(row.activeTo) : ''
   });
   const [saving, setSaving] = useState(false);
 
@@ -211,8 +205,8 @@ function ZoneDialog({ row, onClose, onSaved }: {
         radiusKm: radius,
         multiplier: mult,
         isActive: form.isActive,
-        activeFrom: form.activeFrom ? new Date(form.activeFrom).toISOString() : null,
-        activeTo: form.activeTo ? new Date(form.activeTo).toISOString() : null
+        activeFrom: form.activeFrom ? istInputToDate(form.activeFrom).toISOString() : null,
+        activeTo: form.activeTo ? istInputToDate(form.activeTo).toISOString() : null
       };
       const r = await fetch(
         row ? `/api/platform/surge-zones/${row.id}` : '/api/platform/surge-zones',

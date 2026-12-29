@@ -32,9 +32,10 @@ import {
   type HelpSearchHit,
 } from '../lib/api-help';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST } from '../lib/ist';
 
 function fmtSaved(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: IST });
 }
 
 function Highlighted({ text, style }: { text: string; style: object }) {

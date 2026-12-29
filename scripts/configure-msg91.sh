@@ -32,9 +32,9 @@ ENV="$WEB_DIR/.env"
 seen=" $MSG91_OTP_TEMPLATE_ID "
 for pair in ${SMS_TEMPLATES:-}; do
   name="${pair%%=*}" id="${pair#*=}"
-  [[ "$pair" =~ ^SMS_TEMPLATE_[A-Z_]+=[A-Za-z0-9_-]+$ ]] || { echo "ERROR: expected SMS_TEMPLATE_NAME=id, got: $pair"; exit 1; }
-  grep -qE "^# $name=" "$APP_DIR/deploy/.env.production.example" || { echo "ERROR: unknown template name $name (see docs/SMS-DLT-TEMPLATES.md)"; exit 1; }
-  case "$seen" in *" $id "*) echo "ERROR: template id $id is given twice; every text needs its own"; exit 1 ;; esac
+  [[ "$pair" =~ ^SMS_TEMPLATE_[A-Z_]+=[A-Za-z0-9_-]+$ ]] || { echo "ERROR: bad entry in the list of texts; each must be SMS_TEMPLATE_<NAME>=<id>"; exit 1; }
+  grep -qE "^# $name=" "$APP_DIR/deploy/.env.production.example" || { echo "ERROR: unknown template name in the list of texts (see docs/SMS-DLT-TEMPLATES.md)"; exit 1; }
+  case "$seen" in *" $id "*) echo "ERROR: one template id is given twice; every text needs its own"; exit 1 ;; esac
   seen="$seen$id "
 done
 
@@ -71,11 +71,8 @@ set_env MSG91_TEMPLATE_ID "$MSG91_OTP_TEMPLATE_ID"
 for pair in ${SMS_TEMPLATES:-}; do set_env "${pair%%=*}" "${pair#*=}"; done
 set_env OTP_DEMO_MODE false
 
-echo "Applied MSG91 config (auth key length ${#MSG91_AUTH_KEY}, not shown):"
-echo "  NOTIFIER_SMS       = msg91"
-echo "  MSG91_TEMPLATE_ID  = $MSG91_OTP_TEMPLATE_ID    (OTP)"
-echo "  texts with a template now: $(grep -cE '^SMS_TEMPLATE_[A-Z_]+=.' "$ENV" || true) (the others stay off)"
-echo "  OTP_DEMO_MODE      = false"
+# Anyone can read this output on GitHub: no setting names, ids or key lengths.
+echo "Applied the MSG91 config. Texts with a template now: $(grep -cE '^SMS_TEMPLATE_[A-Z_]+=.' "$ENV" || true) (the others stay off)."
 
 load_node || true
 # Plain restart: Next reads .env at boot. The boot guard in otp.ts hard-fails if

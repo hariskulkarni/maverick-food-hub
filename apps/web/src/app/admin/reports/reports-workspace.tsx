@@ -1,5 +1,5 @@
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { salesSeries, bestSellers, leastSellers, riderPerformance, customerInsights } from '@/server/analytics';
 import { ChartsClient } from '../charts-client';
@@ -30,7 +30,7 @@ export const REPORTS = [
 ];
 
 export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boolean }) {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const branch = await prisma.branch.findFirst({ where: { restaurantId: restaurant.id }, orderBy: STAFF_BRANCH_ORDER });
   if (!branch) return <NoBranchNotice />;
 

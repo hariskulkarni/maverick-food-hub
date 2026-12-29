@@ -2,7 +2,7 @@
 /**
  * Platform-admin Challenges dashboard — client surface.
  *
- *   <ChallengesClient />
+ *   <ChallengesClient />  — /platform/challenges (canManage) and, read-only, /admin/challenges
  *     – KPI strip: Active count / Total participants / Rewards this month /
  *       Completion rate
  *     – Tabs: Active / Upcoming / Expired / All
@@ -23,16 +23,16 @@ import {
 } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle
 } from '@/components/ui/dialog';
 import {
-  Plus, Trophy, Search, Trash2, PencilLine, Users, TrendingUp, Gift,
+  Plus, Trophy, Search, Pause, Play, Store, PencilLine, Users, TrendingUp, Gift,
   Eye, Target, Clock, AlertCircle, Award
 } from 'lucide-react';
 import { money, fmtDate } from '@/lib/utils';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
-import { ChallengeEditor } from './challenge-editor';
+import { ChallengeEditor, PAUSE_WARNING } from './challenge-editor';
 
 export type ChallengeType = 'ORDER_COUNT' | 'SPEND_THRESHOLD' | 'CUISINE_VARIETY' | 'WEEKEND_STREAK' | 'FIRST_N_ORDERS';
 export type ChallengeWindow = 'LIFETIME' | 'MONTHLY' | 'WEEKLY' | 'CUSTOM';
@@ -60,6 +60,8 @@ export type Challenge = {
   totalIssued: number;
   brandId: string | null;
   restaurantId: string | null;
+  restaurant: { name: string } | null;
+  brand: { name: string } | null;
   lifecycle: 'active' | 'upcoming' | 'expired';
   counters: {
     totalIssued: number;
@@ -86,10 +88,12 @@ export const WINDOW_LABEL: Record<ChallengeWindow, string> = {
 };
 
 export function ChallengesClient({
-  challenges, rewardsThisMonth
+  challenges, rewardsThisMonth, canManage = false
 }: {
   challenges: Challenge[];
   rewardsThisMonth: number;
+  /** The write and progress APIs are super-admin only; a restaurant sees its challenges read-only. */
+  canManage?: boolean;
 }) {
   const [editing, setEditing] = useState<Partial<Challenge> | null>(null);
   const [observing, setObserving] = useState<Challenge | null>(null);
@@ -148,14 +152,15 @@ export function ChallengesClient({
             <div className="flex-1">
               <div className="font-semibold">No challenges yet</div>
               <p className="text-sm text-muted-foreground mt-1">
-                Create your first gamified challenge. Customers who hit the target
-                get a unique coupon code auto-minted from the Offer engine.
+                {canManage
+                  ? 'Create your first gamified challenge. Customers who hit the target get a unique coupon code.'
+                  : 'The platform team sets challenges up. Any that run at your restaurant appear here.'}
               </p>
-              <div className="mt-3">
-                <Button onClick={() => setEditing({ type: 'ORDER_COUNT', window: 'LIFETIME', rewardType: 'FIXED_OFF' })}>
+              {canManage && <div className="mt-3">
+                <Button className="min-h-11" onClick={() => setEditing({ type: 'ORDER_COUNT', window: 'LIFETIME', rewardType: 'FIXED_OFF' })}>
                   <Plus className="size-4" /> New challenge
                 </Button>
-              </div>
+              </div>}
             </div>
           </CardContent>
         </Card>
@@ -165,15 +170,15 @@ export function ChallengesClient({
       {!empty && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5">
+            <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-1.5">
               <Chip active={tab === 'active'}   onClick={() => setTab('active')}>Active ({counts.active})</Chip>
               <Chip active={tab === 'upcoming'} onClick={() => setTab('upcoming')}>Upcoming ({counts.upcoming})</Chip>
-              <Chip active={tab === 'expired'}  onClick={() => setTab('expired')}>Expired ({counts.expired})</Chip>
+              <Chip active={tab === 'expired'}  onClick={() => setTab('expired')}>Paused or ended ({counts.expired})</Chip>
               <Chip active={tab === 'all'}      onClick={() => setTab('all')}>All ({challenges.length})</Chip>
             </div>
-            <div className="w-52">
+            <div className="w-full sm:w-52">
               <Select value={typeFilter} onValueChange={(v: any) => setTypeFilter(v)}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger className="min-h-11 sm:h-9 sm:min-h-0" aria-label="Challenge type">
                   <SelectValue placeholder="All types" />
                 </SelectTrigger>
                 <SelectContent>
@@ -189,17 +194,18 @@ export function ChallengesClient({
             <div className="relative w-full sm:flex-1 sm:w-auto min-w-0 sm:min-w-[180px] max-w-sm">
               <Search className="size-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
               <Input
-                className="pl-8 h-9"
+                className="pl-8 min-h-11 sm:h-9 sm:min-h-0"
+                aria-label="Search challenges by name or description"
                 placeholder="Search by name or description"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <div className="ml-auto">
-              <Button onClick={() => setEditing({ type: 'ORDER_COUNT', window: 'LIFETIME', rewardType: 'FIXED_OFF' })}>
+            {canManage && <div className="w-full sm:ml-auto sm:w-auto">
+              <Button className="min-h-11 w-full sm:min-h-0 sm:w-auto" onClick={() => setEditing({ type: 'ORDER_COUNT', window: 'LIFETIME', rewardType: 'FIXED_OFF' })}>
                 <Plus className="size-4" /> New challenge
               </Button>
-            </div>
+            </div>}
           </div>
         </div>
       )}
@@ -209,7 +215,7 @@ export function ChallengesClient({
         <EmptyState
           icon={Search}
           title="No challenges match the current filter"
-          description="Try a different type, lifecycle tab, or clear the search."
+          description="Try another type or status, or clear the search."
         />
       )}
 
@@ -219,6 +225,7 @@ export function ChallengesClient({
             <ChallengeCard
               key={c.id}
               challenge={c}
+              canManage={canManage}
               onEdit={() => setEditing(c)}
               onObserve={() => setObserving(c)}
             />
@@ -270,7 +277,8 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent text-muted-foreground'}`}
+      aria-pressed={active}
+      className={`min-h-11 rounded-full border px-3 py-1 text-xs sm:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium transition-colors ${active ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent text-muted-foreground'}`}
     >
       {children}
     </button>
@@ -278,9 +286,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 }
 
 function ChallengeCard({
-  challenge, onEdit, onObserve
+  challenge, canManage, onEdit, onObserve
 }: {
   challenge: Challenge;
+  canManage: boolean;
   onEdit: () => void;
   onObserve: () => void;
 }) {
@@ -288,14 +297,20 @@ function ChallengeCard({
   const [busy, setBusy] = useState(false);
   const dim = challenge.lifecycle === 'expired' || !challenge.isActive;
 
-  async function deactivate() {
-    if (!confirm(`Deactivate "${challenge.name}"? Customers stop earning new rewards immediately. Already-issued coupons remain valid.`)) return;
+  async function setActive(isActive: boolean) {
+    if (!isActive && !confirm(PAUSE_WARNING(challenge.name))) return;
     setBusy(true);
     try {
-      const r = await fetch(`/api/admin/challenges/${challenge.id}`, { method: 'DELETE' });
-      if (!r.ok) { await reportApiError(r, 'Could not deactivate'); return; }
-      toast.success('Challenge deactivated');
+      const r = await fetch(`/api/admin/challenges/${challenge.id}`, {
+        method: isActive ? 'PATCH' : 'DELETE', // DELETE only switches it off, and is audited as such
+        headers: { 'Content-Type': 'application/json' },
+        body: isActive ? JSON.stringify({ isActive }) : undefined
+      });
+      if (!r.ok) { await reportApiError(r, isActive ? 'Could not resume the challenge' : 'Could not pause the challenge'); return; }
+      toast.success(isActive ? 'Challenge resumed' : 'Challenge paused');
       router.refresh();
+    } catch {
+      toast.error('No connection. Nothing was changed; try again.');
     } finally {
       setBusy(false);
     }
@@ -309,10 +324,10 @@ function ChallengeCard({
     <Card className={dim ? 'opacity-70' : ''}>
       <CardContent className="p-4">
         <div className="flex flex-wrap items-start gap-3">
-          <div className="flex-1 min-w-0 space-y-2">
+          <div className="min-w-0 flex-1 basis-full space-y-2 sm:basis-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold truncate">{challenge.name}</h3>
-              <LifecycleBadge lifecycle={challenge.lifecycle} />
+              <h2 className="min-w-0 break-words font-semibold">{challenge.name}</h2>
+              <LifecycleBadge challenge={challenge} />
               <Badge variant="muted" className="text-[10px]">{TYPE_LABEL[challenge.type]}</Badge>
               <Badge variant="muted" className="text-[10px]">{WINDOW_LABEL[challenge.window]}</Badge>
               {challenge.priority !== 0 && (
@@ -334,6 +349,13 @@ function ChallengeCard({
                 }
                 icon={Clock}
               />
+              {canManage && (
+                <Detail
+                  label="Runs at"
+                  value={challenge.restaurant?.name ?? (challenge.brand ? `${challenge.brand.name} restaurants` : 'All restaurants')}
+                  icon={Store}
+                />
+              )}
             </dl>
 
             {/* Issued / limit progress bar */}
@@ -352,25 +374,23 @@ function ChallengeCard({
               </div>
             </div>
           </div>
-          <div className="flex flex-col items-stretch gap-2 shrink-0">
-            <Button size="sm" variant="outline" onClick={onObserve}>
+          {canManage && <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-col sm:items-stretch [&>button]:min-h-11 [&>button]:flex-1 sm:[&>button]:min-h-0">
+            <Button size="sm" variant="outline" onClick={onObserve} aria-label={`Observe ${challenge.name}`}>
               <Eye className="size-3.5" /> Observe
             </Button>
-            <Button size="sm" variant="outline" onClick={onEdit}>
+            <Button size="sm" variant="outline" onClick={onEdit} aria-label={`Edit ${challenge.name}`}>
               <PencilLine className="size-3.5" /> Edit
             </Button>
-            {challenge.isActive && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={deactivate}
-                disabled={busy}
-                className="text-destructive border-destructive/40 hover:bg-destructive/10"
-              >
-                <Trash2 className="size-3.5" /> Deactivate
-              </Button>
-            )}
-          </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setActive(!challenge.isActive)}
+              disabled={busy}
+              aria-label={`${challenge.isActive ? 'Pause' : 'Resume'} ${challenge.name}`}
+            >
+              {challenge.isActive ? <><Pause className="size-3.5" /> Pause</> : <><Play className="size-3.5" /> Resume</>}
+            </Button>
+          </div>}
         </div>
       </CardContent>
     </Card>
@@ -383,16 +403,17 @@ function Detail({ label, value, icon: Icon }: { label: string; value: string; ic
       <Icon className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
       <div className="min-w-0">
         <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt>
-        <dd className="truncate text-foreground">{value}</dd>
+        <dd className="break-words text-foreground">{value}</dd>
       </div>
     </div>
   );
 }
 
-function LifecycleBadge({ lifecycle }: { lifecycle: Challenge['lifecycle'] }) {
+function LifecycleBadge({ challenge: { lifecycle, isActive } }: { challenge: Challenge }) {
+  if (!isActive)                return <Badge variant="muted" className="text-[10px]">Paused</Badge>;
   if (lifecycle === 'active')   return <Badge variant="success" className="text-[10px]">Active</Badge>;
   if (lifecycle === 'upcoming') return <Badge variant="warning" className="text-[10px]">Upcoming</Badge>;
-  return <Badge variant="muted" className="text-[10px]">Expired</Badge>;
+  return <Badge variant="muted" className="text-[10px]">Ended</Badge>;
 }
 
 // ─── Summary helpers ───────────────────────────────────────────────────────
@@ -424,43 +445,50 @@ export function rewardSummary(c: Challenge): string {
 function ObserveDrawer({ challenge, onClose }: { challenge: Challenge; onClose: () => void }) {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<any[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setFailed(false);
       try {
         const r = await fetch(`/api/admin/challenges/${challenge.id}/progress`);
-        if (!r.ok) {
-          if (!cancelled) toast.error('Failed to load progress');
-          return;
-        }
+        if (!r.ok) throw new Error(String(r.status));
         const j = await r.json();
         if (!cancelled) setRows(j.progress ?? []);
+      } catch {
+        if (!cancelled) setFailed(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [challenge.id]);
+  }, [challenge.id, attempt]);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[88vh] overflow-y-auto">
+      <DialogContent className="md:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Observe · {challenge.name}</DialogTitle>
+          <DialogDescription>The 50 customers whose progress changed most recently.</DialogDescription>
         </DialogHeader>
-        <div className="text-xs text-muted-foreground -mt-2">
-          Top 50 progress rows for this challenge, most-recently updated first.
-        </div>
 
         {loading && (
-          <div className="py-10 text-center text-sm text-muted-foreground animate-pulse">
+          <div role="status" className="py-10 text-center text-sm text-muted-foreground animate-pulse">
             Loading customer progress…
           </div>
         )}
 
-        {!loading && rows.length === 0 && (
+        {!loading && failed && (
+          <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-6 text-center text-sm">
+            <span className="flex items-center gap-2 text-destructive"><AlertCircle className="size-4 shrink-0" /> Could not load customer progress.</span>
+            <Button className="min-h-11" variant="outline" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+          </div>
+        )}
+
+        {!loading && !failed && rows.length === 0 && (
           <EmptyState
             icon={Award}
             title="No one's started this challenge yet"
@@ -468,8 +496,8 @@ function ObserveDrawer({ challenge, onClose }: { challenge: Challenge; onClose: 
           />
         )}
 
-        {!loading && rows.length > 0 && (
-          <div className="overflow-x-auto rounded-md border">
+        {!loading && !failed && rows.length > 0 && (
+          <div role="region" aria-label="Customer progress" tabIndex={0} className="overflow-x-auto rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <table className="w-full text-xs">
               <thead className="bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground">
                 <tr>
@@ -515,7 +543,7 @@ function ObserveDrawer({ challenge, onClose }: { challenge: Challenge; onClose: 
         )}
 
         <div className="flex justify-end">
-          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button className="min-h-11" variant="outline" onClick={onClose}>Close</Button>
         </div>
       </DialogContent>
     </Dialog>

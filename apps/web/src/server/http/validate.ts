@@ -81,3 +81,8 @@ export function parseSearchParams<T extends z.ZodTypeAny>(
 ): ParseResult<z.infer<T>> {
   return validateValue(schema, Object.fromEntries(searchParams.entries()));
 }
+
+/** A query filter that must be one of a Prisma enum's values; anything else is ignored, never sent to the database. */
+export function enumParam<T extends string>(values: Record<string, T>, raw: string | null | undefined): T | undefined {
+  return Object.values(values).find((v) => v === raw);
+}

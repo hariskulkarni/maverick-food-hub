@@ -10,7 +10,7 @@ const Body = z.object({ branchId: z.string(), name: z.string().min(1), slug: z.s
 export async function POST(req: NextRequest) {
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   // Tenancy: only create categories in one of the caller's branches.

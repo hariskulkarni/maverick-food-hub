@@ -30,7 +30,7 @@ export const RESET_TTL_MS = 30 * 60_000;
 export const MIN_PASSWORD_LENGTH = 12; // same minimum as every other password path
 
 /** Base URL for emailed links: the deployment's own site (staging-safe). */
-function resetLinkBase(): string {
+export function resetLinkBase(): string {
   const v = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || brand.url).trim();
   return v.replace(/\/+$/, '');
 }
@@ -139,6 +139,8 @@ export async function consumePasswordReset(
         where: { userId: row.userId, revokedAt: null },
         data: { revokedAt: now, revokedReason: 'password_reset' },
       });
+      // The link came through the mailbox, so it proves a signup's address as well.
+      await tx.emailConfirmation.updateMany({ where: { userId: row.userId, confirmedAt: null }, data: { confirmedAt: now, tokenHash: null } });
     });
   } catch (e) {
     if (e instanceof TokenClaimLost) return { ok: false, reason: 'invalid' };

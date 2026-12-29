@@ -7,6 +7,8 @@
  */
 import { NextRequest } from 'next/server';
 import { requireCapabilityApi } from '@/server/api-auth';
+import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 import { prisma } from '@/server/db';
 import {
   findOrCreateConversation,
@@ -82,6 +84,15 @@ export async function POST(req: NextRequest) {
     session.user.name ?? 'Platform Ops',
     text
   );
+  // The words stay in the conversation; the audit log keeps who wrote to whom.
+  await audit('rider.message.send', {
+    actorId: session.user.id,
+    actorRole: session.user.role,
+    entityType: 'RiderProfile',
+    entityId: riderId,
+    ...requestMeta(req.headers),
+    after: { conversationId: conversation.id, length: text.length },
+  });
 
   const full = await prisma.riderConversation.findUnique({
     where: { id: conversation.id },

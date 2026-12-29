@@ -15,6 +15,7 @@
  *
  * Note: this is read-only — nothing is persisted. No audit log entry.
  */
+import { istClock, istDayAt } from '@/lib/ist-time';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const { id } = await params;
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
@@ -67,13 +68,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Build placedAt for each scenario from (dayOfWeek, hour, minute).
   const now = new Date();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - now.getDay());
 
   const results = data.scenarios.map((s) => {
-    const placedAt = new Date(monday);
-    placedAt.setDate(monday.getDate() + s.dayOfWeek);
-    placedAt.setHours(s.hour, s.minute, 0, 0);
+    const placedAt = istDayAt(now, s.dayOfWeek - istClock(now).dayOfWeek, s.hour * 60 + s.minute);
     const ctx = {
       distanceKm: s.distanceKm,
       placedAt,

@@ -62,7 +62,7 @@ force a trace on a flaky run, pass `--trace on`.
 | `tenant-storefront.spec.ts`  | Anon storefront shows "Sign in to order" CTA → `/login?role=customer&next=...`; signed-in customer no longer sees it |
 | `role-picker.spec.ts`        | `/login` 4-tile picker (Customer/Rider/Staff/Super Admin), per-tile form swap, `?role=staff` deep link, customer sign-in end-to-end |
 | `landing-comprehensive.spec.ts` | Anon `/`: brand, restaurant directory, value-props, footer, mobile reflow |
-| `tenant-login.spec.ts`       | `/r/<slug>/login` + `/r/<slug>/staff` flows, admin sign-in lands on `/admin/*`, unknown slug 404 |
+| `tenant-login.spec.ts`       | `/r/<slug>/login` + `/r/<slug>/staff` (redirects to `/login?role=staff`), unknown slug 404 |
 | `landing-a11y.spec.ts`       | A11y baseline for `/`: one `<h1>`, accessible names, image alts, no console errors on Tab |
 | `sign-in-redesign.spec.ts`   | `/login` split layout (desktop) + stacked (mobile), 4 role tiles swap forms, `?role=customer&next=` redirect |
 
@@ -104,9 +104,7 @@ routes, and the redesigned `/login` split layout:
   storefront `/r/saffron-smoke` exposes a "Sign in" CTA pointing at
   `/r/saffron-smoke/login`. The customer-scoped login page references the
   restaurant by name, carries a phone OTP form, and links to the staff
-  tab. The staff route `/r/saffron-smoke/staff` carries the
-  email/password form; signing in as `admin@restaurant.local` lands on
-  `/admin/*` (admin owns Saffron & Smoke). An unknown slug
+  tab. `/r/saffron-smoke/staff` redirects to `/login?role=staff`. An unknown slug
   (`/r/no-such-restaurant/login`) returns 404 or a graceful not-found
   body.
 - **`landing-a11y.spec.ts`** — the a11y baseline for `/`. Exactly one

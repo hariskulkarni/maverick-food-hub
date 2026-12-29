@@ -39,6 +39,11 @@ describe('GET /api/platform/audit-log', () => {
     expect((await get('to=2026-13-45')).status).toBe(400);
     expect(db.auditLog.findMany).not.toHaveBeenCalled();
   });
+  it('a plain day covers that whole day in India', async () => {
+    expect((await get('from=2026-12-01&to=2026-12-02')).status).toBe(200);
+    const { gte, lte } = db.auditLog.findMany.mock.calls[0][0].where.createdAt;
+    expect([gte.toISOString(), lte.toISOString()]).toEqual(['2026-11-30T18:30:00.000Z', '2026-12-02T18:29:59.999Z']);
+  });
   it('q matches actors by email / name / phone', async () => {
     db.user.findMany.mockResolvedValueOnce([{ id: 'u7' }, { id: 'u8' }]);
     const r = await get('q=ravi%40x.com');

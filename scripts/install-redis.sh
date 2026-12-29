@@ -18,7 +18,7 @@ APP_ENV=/opt/restaurant-manager/apps/web/.env
 line() { printf '\n========== %s ==========\n' "$1"; }
 
 line "Installing Redis 7"
-if dpkg -l | grep -q '^ii  redis-server'; then
+if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' redis-server 2>/dev/null || true)" = 'ii ' ]; then
   echo "redis-server already installed - skipping apt install"
 else
   apt-get update -y

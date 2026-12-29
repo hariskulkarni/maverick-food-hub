@@ -13,12 +13,13 @@
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { rateLimit } from '@/server/http/rate-limit';
 import { decryptDocNumber, liveVerifyAndPersist, toPublicDoc } from '@/server/kyc';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
@@ -41,6 +42,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (doc.status === 'APPROVED') {
     return new Response('Document is already approved.', { status: 409 });
   }
+
+  // Every call is a paid lookup at the verification provider.
+  const rl = await rateLimit(req, { name: 'rider-kyc-reverify', key: profile.id, ignoreIp: true, limit: 5, windowMs: 60 * 60_000 });
+  if (!rl.ok) return rl.response;
 
   const raw = decryptDocNumber(doc.numberEncrypted);
   if (!raw) return new Response('Document number unavailable for re-verification.', { status: 409 });

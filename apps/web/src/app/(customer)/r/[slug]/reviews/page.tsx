@@ -9,14 +9,14 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true } });
-  return { title: r ? `Reviews · ${r.name}` : 'Reviews' };
+  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true, status: true } });
+  return { title: r?.status === 'ACTIVE' ? `Reviews · ${r.name}` : 'Reviews' };
 }
 
 export default async function ReviewsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true, name: true } });
-  if (!r) notFound();
+  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true, name: true, status: true } });
+  if (r?.status !== 'ACTIVE') notFound();
   const data = await loadPublicReviews(r.id, { pageSize: 10 });
   return (
     <div className="container py-8 max-w-3xl">

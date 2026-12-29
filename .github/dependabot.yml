@@ -1,0 +1,31 @@
+# Few, grouped pull requests, once a week. Major versions are left to a person.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Kolkata }
+    open-pull-requests-limit: 2
+    groups:
+      web:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Expo decides which versions fit together (npx expo install --check), so security fixes only.
+  - package-ecosystem: npm
+    directory: /apps/rider-native
+    schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Kolkata }
+    open-pull-requests-limit: 0
+    groups:
+      rider-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Kolkata }
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

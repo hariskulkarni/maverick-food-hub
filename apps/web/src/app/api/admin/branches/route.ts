@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { tenantAdminOrError } from '@/server/tenancy';
@@ -24,7 +25,9 @@ function slugify(s: string) {
 export async function POST(req: NextRequest) {
   const restaurant = await tenantAdminOrError();
   if (restaurant instanceof Response) return restaurant;
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
   let slug = `${restaurant.slug}-${slugify(data.name)}`;
   let n = 0;
   while (await prisma.branch.findUnique({ where: { slug } })) { n++; slug = `${restaurant.slug}-${slugify(data.name)}-${n}`; }

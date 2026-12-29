@@ -4,10 +4,12 @@
  * stamps resolvedAt so we can report time-to-resolve.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
+import { SUPPORT_TICKET_FIELDS } from '@/server/platform-rows';
 import { audit } from '@/server/audit';
 import { TicketStatus, TicketPriority } from '@prisma/client';
 import { clientIp } from '@/server/http/client-ip';
@@ -24,7 +26,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const body = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const body = input.data;
 
   const before = await prisma.supportTicket.findUnique({
     where: { id },
@@ -37,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.resolvedAt = new Date();
   }
 
-  const ticket = await prisma.supportTicket.update({ where: { id }, data });
+  const ticket = await prisma.supportTicket.update({ where: { id }, data, select: SUPPORT_TICKET_FIELDS });
 
   const ip = clientIp(req.headers);
   await audit('support.ticket.update', {

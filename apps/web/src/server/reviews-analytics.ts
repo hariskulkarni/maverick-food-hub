@@ -3,6 +3,7 @@
  * GoogleReview rows, plus a prisma-backed loader. Read-only; SUPER_ADMIN only
  * (enforced by the caller).
  */
+import { istDayKey } from '@/lib/ist';
 import { prisma } from '@/server/db';
 
 export type LowStarItem = {
@@ -43,7 +44,7 @@ export function computeReviewsAnalytics(input: { feedback: any[]; google: any[];
   const byDay = new Map<string, number[]>();
   const countByDay = new Map<string, number>();
   for (const f of feedback) {
-    const day = new Date(f.createdAt).toISOString().slice(0, 10);
+    const day = istDayKey(new Date(f.createdAt));
     countByDay.set(day, (countByDay.get(day) ?? 0) + 1);
     if (typeof f.overallRating === 'number') byDay.set(day, [...(byDay.get(day) ?? []), f.overallRating]);
   }

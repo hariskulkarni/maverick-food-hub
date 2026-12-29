@@ -11,6 +11,7 @@
  */
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
+import { SIGNUP_BONUS_GRANT_FIELDS } from '@/server/platform-rows';
 import { requireSuperAdminApi } from '@/server/api-auth';
 
 export const dynamic = 'force-dynamic';
@@ -41,9 +42,7 @@ export async function GET(req: NextRequest) {
     where,
     orderBy: { createdAt: 'desc' },
     take: limit,
-    include: {
-      user: { select: { id: true, name: true, phone: true, email: true } }
-    }
+    select: SIGNUP_BONUS_GRANT_FIELDS
   });
 
   return Response.json({ grants });

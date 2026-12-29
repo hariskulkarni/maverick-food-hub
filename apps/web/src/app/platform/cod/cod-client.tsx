@@ -9,6 +9,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { csvLine } from '@/server/reports/csv';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -104,7 +105,7 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
       r.reconciledAt ?? '',
       (r.notes ?? '').replace(/\n/g, ' ')
     ])];
-    const csv = lines.map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = lines.map(csvLine).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

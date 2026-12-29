@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Checks what may be read by others: the public log of server-ops.sh, and the process list during
+# a cron job. Everything on the server is replaced by stubs. Run: bash scripts/tests/server-ops.test.sh
+# shellcheck disable=SC2016  # the stubs expand their own variables
+set -uo pipefail
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)" || exit 1
+T="$(mktemp -d)" || exit 1
+trap 'rm -rf "$T"' EXIT
+FAILS=0
+is() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (got '$2', want '$3')"; FAILS=$((FAILS + 1)); fi; }
+stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
+
+APP="$T/app"; export T
+mkdir -p "$T/bin" "$APP/apps/web" "$APP/deploy" "$APP/scripts"
+git init -q "$APP"
+( cd "$APP" && git -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m first )
+printf 'DATABASE_URL=postgresql://x\nINTERNAL_CRON_SECRET="cron-value-1"\nOTP_DEMO_MODE=true\n' > "$APP/apps/web/.env"
+printf 'SMS_TEMPLATE_ORDER_PLACED=\n' > "$APP/deploy/.env.production.example"
+cp "$REPO_ROOT/deploy/flavrly-jobs.cron" "$APP/deploy/"
+echo 'echo "WARNING: no copy (RCLONE_REMOTE is not set)"; exit 3' > "$APP/deploy/backup.sh"
+echo 'console.log("added VAPID_SUBJECT to .env")' > "$APP/scripts/ensure-vapid.cjs"
+stub npm 'exit 0'
+stub npx 'echo "  skip ORD-AB12CD (OUT_FOR_DELIVERY): x"'
+stub pm2 'echo "[]"'
+stub sleep 'exit 0'
+stub curl 'echo "$*" >> "$T/args"; for a; do case "$a" in @*) cat "${a#@}" >> "$T/headers" ;; esac; done'
+ops() { OUT="$(PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/server-ops.sh" "$1" 2>&1)"; RC=$?; }
+names() { grep -cE '[A-Z]+_[A-Z]+' <<<"$OUT"; }
+
+echo "== public log"
+for a in status notify-check push-keys novaryq-on signups-closed; do ops "$a"; is "$a: exit code" "$RC" 0; is "$a: no setting names" "$(names)" 0; done
+ops status; is "status gives totals" "$(grep -c 'settings checked, [0-9]* missing' <<<"$OUT")" 1
+is "status hides order codes" "$(grep -c 'AB12CD' <<<"$OUT")" 0
+ops backup-now; is "backup: its own exit code" "$RC" 3; is "backup: no setting names" "$(names)" 0
+ops cleanup-stale-orders-dryrun; is "cleanup: code hidden, status kept" "$OUT" "  skip [order] (OUT_FOR_DELIVERY): x"
+
+printf '%s\n' 'echo "count \"Order\" = 4821"; echo "count \"Payment\" = 0"; echo "Payment by status: CAPTURED=77"; exit 1' > "$APP/deploy/restore-drill.sh"
+ops restore-drill; is "drill: its own exit code" "$RC" 1
+is "drill: only empty tables show a number" "$OUT" $'count "Order" = [some]\ncount "Payment" = 0\nPayment by status: [hidden]'
+
+echo "== cron jobs"
+: > "$T/args"; : > "$T/headers"
+jobs="$(grep -E '^[^#[:space:]].* curl ' "$REPO_ROOT/deploy/flavrly-jobs.cron")"
+while IFS= read -r line; do
+  cmd="${line#* deploy }"; cmd="${cmd//\/opt\/restaurant-manager/$APP}"; cmd="${cmd%% >> *}"
+  PATH="$T/bin:$PATH" bash -c "$cmd" || is "runs: $cmd" failed ok
+done <<<"$jobs"
+is "every job calls curl" "$(grep -c 'https://' "$T/args")" "$(grep -c '' <<<"$jobs")"
+is "every job sends the secret" "$(grep -cx 'x-internal-secret: cron-value-1' "$T/headers")" "$(grep -c '' <<<"$jobs")"
+is "the secret is in no argument" "$(grep -c 'cron-value-1' "$T/args")" 0
+is "no % in a job (cron reads it as a new line)" "$(grep -c '%' <<<"$jobs")" 0
+
+echo; [ "$FAILS" = 0 ] && echo "all passed" || { echo "$FAILS failed"; exit 1; }

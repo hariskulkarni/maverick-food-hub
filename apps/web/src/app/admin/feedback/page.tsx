@@ -8,7 +8,7 @@
  *
  * The `(prisma as any)` cast lives inside the loader — this page stays clean.
  */
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { moderationFields } from '@/server/reviews/moderation';
 import { loadRestaurantFeedback, visibleForRole } from '@/server/feedback';
 import { FeedbackClient } from './feedback-client';
@@ -17,7 +17,7 @@ export const metadata = { title: 'Admin · Feedback' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminFeedbackPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const to = new Date();
   const from = new Date(to.getTime() - 30 * 86_400_000);
 

@@ -1,25 +1,44 @@
-# gitleaks config — extends the default ruleset, with a small allowlist for
-# known NON-secrets (test fixtures, doc examples, UI placeholders) so CI stays
-# green on the clean repo. Real secrets in real files still fail the scan.
+# gitleaks config: the default rules plus one for plain passwords. No folder is skipped: tests,
+# docs and example files are scanned too. Only the made-up values listed below are let through.
+# The old demo passwords that stay in the git history are listed by position in .gitleaksignore.
+#
+# A new test needs a made-up password? Write it as lowercase words with dashes ("made-up-pass").
 title = "Flavrly gitleaks"
 
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Test fixtures, documentation examples and UI placeholders."
+[[rules]]
+id = "plain-password"
+description = "A password written into a file as plain text"
+# password = "...", passwordHash: hash("..."), | password | `...` |, hash("...")
+regex = '''(?i)(?:(?:password|passwd|passcode|\bpwd)\w*["'`*]*\s*(?::|=|\|)\s*(?:await\s+)?(?:\w+\.)?(?:hash\w*\()?|\bhash(?:Sync|Password)?\(\s*)["'`]([^"'`\s]{8,64})["'`]'''
+secretGroup = 1
+[rules.allowlist]
 regexes = [
-  '''rzp_live_(abc1234|xxxxxxxx)''',
-  '''sk_live_abcdefghij1234''',
-  '''ci-placeholder-secret-not-used-in-production''',
+  '''^[a-z0-9]+(-[a-z0-9]+)+$''', # lowercase-words-with-dashes: test values
+  '''^[A-Z][A-Z_]+$''',           # names of settings
+  '''\$\{''',                     # filled in at run time
+  '''^(\$argon2id\$secret|elevenchars|p4ssword!|ABCD-EFGH-JKMN-PQRS|TEMP-PASS-WORD-1234)$''',
 ]
-paths = [
-  '''.*__tests__/.*''',
-  '''.*\.example$''',
-  '''.*integrations/providers\.ts$''',
-  # Non-secret char-set constants (token / temp-password generators)
-  '''.*server/rider-safety\.ts$''',
-  '''.*server/restaurant-wizard\.ts$''',
-  # SDD design/plan docs — illustrative fake API-key examples, never real secrets
-  '''.*docs/superpowers/.*''',
+
+[[rules]]
+id = "plain-password-shape"
+description = "The Word@12345 shape anywhere: docs, tables, prose"
+regex = '''\b[A-Z][a-z]{2,}[@#!$][0-9]{3,8}\b'''
+
+[allowlist]
+description = "Made-up values and character sets. Never add a real one here: this file is public."
+regexes = [
+  '''ci-placeholder-secret-not-used-in-production''',
+  '''REPLACE_ME''',
+  '''rzp_live_(abc1234|xxxxxxxx)''',
+  '''sk_live_(abcdefghij1234|SECRETKEY123)''',
+  '''whsec_SECRET456''',
+  '''mk_TOPSECRET789''',
+  '''RAW_API_KEY_123456789''',
+  '''AIza-SECRET-KEY-123''',
+  '''nvapi-abcdef1234''',
+  '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY''',
+  '''(?i)^abcdefgh''',
 ]

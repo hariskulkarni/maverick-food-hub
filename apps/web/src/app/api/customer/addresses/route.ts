@@ -25,8 +25,8 @@ const CreateBody = z.object({
   state: z.string().max(60).optional().nullable(),
   postalCode: z.string().min(3).max(12),
   country: optionalString(2),
-  latitude: z.number().optional().nullable(),
-  longitude: z.number().optional().nullable(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
   landmark: z.string().max(120).optional().nullable(),
   floor: z.string().max(40).optional().nullable(),
   instructions: z.string().max(300).optional().nullable(),
@@ -48,7 +48,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
-  const parsed = CreateBody.safeParse(await req.json());
+  const parsed = CreateBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return Response.json({ error: 'invalid', issues: parsed.error.flatten() }, { status: 400 });
   }

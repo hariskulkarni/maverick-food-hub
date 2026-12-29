@@ -64,8 +64,12 @@ say() { ( echo "$*" ) 2>/dev/null || true; }
 
 fail() { say "ERROR: $*" >&2; exit 1; }
 
-# Deploy logs are kept by GitHub: no phone numbers or e-mail addresses in them.
-mask() { sed -E 's/\+?[0-9][0-9 -]{8,}[0-9]/[number]/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[email]/g'; }
+# Anyone can read the deploy log on GitHub while the repo is public: no phone numbers, e-mail
+# addresses, setting names or order codes in it. What the owner needs to know goes to $NOTES.
+NOTES="$APP_DIR/.git/flavrly-deploy-notes.txt"
+note() { ( umask 077; echo "$*" >> "$NOTES" ) || true; }
+hide() { sed -E 's/[A-Z][A-Z0-9]*(_[A-Z0-9]+)+/[setting]/g; s/ORD-[A-Za-z0-9-]+/[order]/g'; }
+mask() { hide | sed -E 's/\+?[0-9][0-9 -]{8,}[0-9]/[number]/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[email]/g'; }
 
 live_slot() {
   local s=""
@@ -189,6 +193,7 @@ main() {
   exec 9> "$APP_DIR/.git/flavrly-deploy.lock" || exit 1
   flock -w 900 9 || fail "another deploy is still running"
 
+  rm -f "$NOTES"
   echo "==> [0/7] locating node/npm/pm2"
   load_node || fail "npm not found on the VPS"
   type -P pm2 >/dev/null || fail "pm2 not found on the VPS"
@@ -240,7 +245,7 @@ main() {
 
   if [ "$migrate" = true ]; then
     echo "==> [3/7] database dump, then prisma migrate deploy"
-    bash "$APP_DIR/deploy/backup.sh" --predeploy || fail "database dump failed; nothing was migrated"
+    bash "$APP_DIR/deploy/backup.sh" --predeploy 2>&1 | hide || fail "database dump failed; nothing was migrated"
     # Versioned migrations only: `db push` skips the raw-SQL money invariants in prisma/migrations.
     npx prisma migrate deploy || exit 1
   else
@@ -289,22 +294,25 @@ main() {
   fi
 
   # Before the restart, because the app reads .env when it starts.
-  node "$APP_DIR/scripts/ensure-vapid.cjs" || fail "web push keys"
+  node "$APP_DIR/scripts/ensure-vapid.cjs" 2>&1 | hide || fail "web push keys"
 
-  # Settings that break sign-in or weaken it. Names only; "::warning::" shows up in the GitHub run.
+  # Settings that break sign-in or weaken it. Names only, in $NOTES; the GitHub run gets one "::warning::".
   has_setting() { grep -qE "^$1=[\"']?[^\"'[:space:]]" .env 2>/dev/null; }
   if ! has_setting 'MSG91_AUTH_?KEY'; then
-    echo "::warning::MSG91_AUTH_KEY is not set: riders and customers on restaurant pages cannot sign in by phone code"
+    note "MSG91_AUTH_KEY is not set: riders and customers on restaurant pages cannot sign in by phone code"
   fi
   local name
   for name in OTP_DEMO_MODE OTP_DEBUG_LOG; do
-    if grep -qE "^$name=[\"']?true" .env 2>/dev/null; then echo "::warning::$name is on; turn it off in production"; fi
+    if grep -qE "^$name=[\"']?true" .env 2>/dev/null; then note "$name is on; turn it off in production"; fi
   done
   if has_setting BREAKGLASS_EMAILS; then
-    echo "::warning::BREAKGLASS_EMAILS is set: those accounts skip two-factor sign-in; empty it after the emergency"
+    note "BREAKGLASS_EMAILS is set: those accounts skip two-factor sign-in; empty it after the emergency"
   fi
   if { has_setting RAZORPAY_KEY_ID || has_setting PHONEPE_CLIENT_ID; } && ! has_setting PLATFORM_GATEWAY_GROUP_ID; then
-    echo "::warning::ONLINE PAYMENT STOPS for restaurants without their own gateway keys: platform-wide Razorpay or PhonePe keys are set, but PLATFORM_GATEWAY_GROUP_ID is not"
+    note "ONLINE PAYMENT STOPS for restaurants without their own gateway keys: platform-wide Razorpay or PhonePe keys are set, but PLATFORM_GATEWAY_GROUP_ID is not"
+  fi
+  if [ -s "$NOTES" ]; then
+    echo "::warning::$(grep -c '' "$NOTES") setting(s) on the server need attention. To read which: cat $NOTES (on the server)"
   fi
 
   echo "==> [5/7] switch to $target and restart $PM2_APP"
@@ -315,7 +323,9 @@ main() {
 
   say "==> [6/7] health"
   if ! wait_healthy; then
-    { pm2 logs "$PM2_APP" --err --lines 30 --nostream 2>&1 || true; } | mask || true
+    note "$(pm2 logs "$PM2_APP" --err --lines 30 --nostream 2>&1 || true)"
+    { mask < "$NOTES"; } 2>/dev/null || true
+    say "    the same lines, unmasked, on the server: $NOTES"
     fail "the new build is not healthy"
   fi
 

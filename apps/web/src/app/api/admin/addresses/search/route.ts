@@ -6,11 +6,12 @@
  * the rich result down to `{ lat, lng, displayName }[]` for the branch picker.
  */
 import { NextRequest } from 'next/server';
-import { requireRestaurant } from '@/server/tenancy';
+import { tenantAdminOrError } from '@/server/tenancy';
 import { searchAddresses } from '@/server/geocoding';
 
 export async function GET(req: NextRequest) {
-  await requireRestaurant();
+  const restaurant = await tenantAdminOrError();
+  if (restaurant instanceof Response) return restaurant;
   const q = (req.nextUrl.searchParams.get('q') || '').trim();
   if (!q) return Response.json([]);
   const hits = await searchAddresses(q);

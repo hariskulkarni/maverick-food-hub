@@ -5,7 +5,7 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
-import { imageRef } from '@/server/zod-helpers';
+import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, categoryInBranch, notFound } from '../../_tenant';
 import { novaryqItemLock } from '@/server/novaryq/menu-master';
 
@@ -13,11 +13,11 @@ const Patch = z.object({
   name: z.string().optional(),
   slug: z.string().optional(),
   description: z.string().optional().nullable(),
-  price: z.number().optional(),
+  price: z.number().nonnegative().optional(),
   categoryId: z.string().optional(),
   isVeg: z.boolean().optional(),
-  spicyLevel: z.number().optional(),
-  prepTimeMin: z.number().optional(),
+  spicyLevel: z.number().int().min(0).max(3).optional(),
+  prepTimeMin: z.number().int().min(1).max(180).optional(),
   imageUrl: imageRef.optional().nullable(),
   isAvailable: z.boolean().optional(),
   isPopular: z.boolean().optional(),
@@ -31,7 +31,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
   const session = gate;
-  const parsed = Patch.parse(await req.json());
+  const parsed = parseOrJsonError(Patch, await req.json().catch(() => null));
+  if (parsed instanceof Response) return parsed;
   const { reason, ...data } = parsed;
 
   const restaurantId = await callerRestaurantId();

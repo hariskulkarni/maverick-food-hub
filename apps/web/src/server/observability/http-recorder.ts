@@ -19,6 +19,9 @@ import { randomUUID } from 'node:crypto';
 import { recordRequest, incEvent } from './aggregator';
 import { classifyPath, routeTemplate, jobNameFromPath } from './routes';
 import { requestStore } from './request-context';
+import { redactText } from './redact';
+import { cronSecretMatches } from './route-helpers';
+import { clientIp } from '../http/client-ip';
 import { recordJobStart, recordJobFinish, summarizeJobBody } from './jobs';
 
 declare global {
@@ -38,28 +41,47 @@ function cachedRoute(pathname: string): string {
   return t;
 }
 
+const EXPORT_TYPE = /text\/csv|spreadsheetml/;
 const REQ_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
 
-/** Best-effort role of the caller behind a 403 (decodes the session cookie). */
-async function roleOf(req: http.IncomingMessage): Promise<string> {
+/** Best-effort caller behind a 403 or an export (decodes the session cookie). */
+async function callerOf(req: http.IncomingMessage): Promise<{ role: string; uid: string | null }> {
+  const only = (role: string) => ({ role, uid: null });
   try {
     const authz = req.headers.authorization;
-    if (typeof authz === 'string' && authz.startsWith('Bearer ')) return 'BEARER';
+    if (typeof authz === 'string' && authz.startsWith('Bearer ')) return only('BEARER');
     const cookie = req.headers.cookie ?? '';
-    if (!/authjs\.session-token|next-auth\.session-token/.test(cookie)) return 'ANON';
+    if (!/authjs\.session-token|next-auth\.session-token/.test(cookie)) return only('ANON');
     const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
-    if (!secret) return 'UNKNOWN';
+    if (!secret) return only('UNKNOWN');
     const { getToken } = await import('next-auth/jwt');
     const headers = new Headers();
     headers.set('cookie', cookie);
     for (const secureCookie of [true, false]) {
-      const tok = (await getToken({ req: { headers }, secret, secureCookie } as never).catch(() => null)) as { role?: string } | null;
-      if (tok?.role) return String(tok.role);
+      const tok = (await getToken({ req: { headers }, secret, secureCookie } as never).catch(() => null)) as { role?: string; uid?: string } | null;
+      if (tok?.role) return { role: String(tok.role), uid: tok.uid ?? null };
     }
-    return 'UNKNOWN';
+    return only('UNKNOWN');
   } catch {
-    return 'UNKNOWN';
+    return only('UNKNOWN');
   }
+}
+
+/** Audit every spreadsheet download: who, which report, from where. */
+async function auditExport(req: http.IncomingMessage, route: string): Promise<void> {
+  const { role, uid } = await callerOf(req);
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+  const { audit } = await import('../audit');
+  await audit('data.export', {
+    actorId: uid,
+    actorRole: role,
+    entityType: 'Export',
+    entityId: route,
+    after: { query: redactText((req.url ?? '').split('?')[1] ?? '', 300) },
+    ipAddress: clientIp(headers),
+    userAgent: req.headers['user-agent'] ?? null,
+  });
 }
 
 /** Capture the first few KB of a response body (job routes only). */
@@ -114,7 +136,9 @@ function onRequest(req: http.IncomingMessage, res: http.ServerResponse, run: () 
   let jobRunId: Promise<string | null> | null = null;
   let readBody: (() => string) | null = null;
   if (job) {
-    jobRunId = recordJobStart(job, req.headers['x-internal-secret'] ? 'CRON' : 'MANUAL', requestId);
+    // Only real cron calls count from the start; anyone can send a request here, so others count once the job really ran.
+    const secret = req.headers['x-internal-secret'];
+    if (cronSecretMatches(typeof secret === 'string' ? secret : null)) jobRunId = recordJobStart(job, 'CRON', requestId);
     readBody = tapBody(res);
   }
 
@@ -130,11 +154,13 @@ function onRequest(req: http.IncomingMessage, res: http.ServerResponse, run: () 
         recordRequest({ method, route, kind, status, durationMs, at: startedAt });
       }
       if (status === 403) {
-        void roleOf(req).then((role) => incEvent('denied', route, role));
+        void callerOf(req).then(({ role }) => incEvent('denied', route, role));
       }
+      if (kind === 'API' && status === 200 && EXPORT_TYPE.test(ctype)) void auditExport(req, route).catch(() => {});
       if (pathname.includes('/webhook') && (status === 400 || status === 401 || status === 403)) {
         incEvent('webhook_reject', route, String(status));
       }
+      if (job && !jobRunId && ((status >= 200 && status < 300) || status === 500)) jobRunId = recordJobStart(job, 'MANUAL', requestId);
       if (jobRunId && readBody) {
         const body = readBody();
         const ok = status >= 200 && status < 300;
@@ -171,4 +197,4 @@ export function installHttpRecorder(): void {
 }
 
 /** Exposed for tests. */
-export const __test = { onRequest, roleOf };
+export const __test = { onRequest, callerOf };

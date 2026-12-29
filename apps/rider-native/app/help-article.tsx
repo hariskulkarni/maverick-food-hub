@@ -15,6 +15,7 @@ import { ScreenHeader } from '../components/screen-header';
 import { HelpBlocks } from '../components/help-blocks';
 import { help, articleKey, readCache, type HelpArticle, type HelpLang } from '../lib/api-help';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST } from '../lib/ist';
 
 export default function HelpArticleScreen() {
   const params = useLocalSearchParams<{ slug: string; lang?: string }>();
@@ -100,7 +101,7 @@ export default function HelpArticleScreen() {
           {offlineSince ? (
             <Text style={styles.offline}>
               Offline — saved copy from{' '}
-              {new Date(offlineSince).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.
+              {new Date(offlineSince).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: IST })}.
             </Text>
           ) : null}
           <Text style={styles.title}>{article.title}</Text>

@@ -91,10 +91,8 @@ Internal Testing → Closed → Open → Production.
 
 ## Pointing at the production domain
 
-`lib/api.ts` currently has `API_BASE = 'http://148.230.66.124'` (the raw VPS
-IP). Once `flavrly.in` has DNS + SSL live, change that one line to
-`https://flavrly.in` and rebuild. Everything else — auth, maps, GPS,
-camera, push — already routes through that constant.
+`lib/api.ts` uses `https://flavrly.in`. A build profile can point elsewhere with
+`EXPO_PUBLIC_API_BASE` (see `eas.json`). Only use `https://` addresses.
 
 ---
 

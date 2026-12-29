@@ -539,6 +539,8 @@ export const api = {
    * device/app verdict. Degrades cleanly — `configured:false` when Play
    * Integrity isn't set up on the server, and nothing blocks.
    */
+  integrityNonce: () => request<{ configured: boolean; nonce: string | null }>('/api/rider/integrity'),
+
   verifyIntegrity: (token: string) =>
     request<{ configured: boolean; verdict: string }>('/api/rider/integrity', {
       method: 'POST',

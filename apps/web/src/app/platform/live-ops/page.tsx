@@ -6,6 +6,7 @@
  * that admins acknowledge or resolve. Backed by the stuck-order detector at
  * /api/platform/escalations/scan.
  */
+import { istStartOfDay } from '@/lib/ist';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformLiveOpsPage() {
   await requireCapability('ops:read');
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = istStartOfDay();
 
   const [
     escalations,
@@ -38,10 +39,12 @@ export default async function PlatformLiveOpsPage() {
       where: { status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
       include: {
         order: {
-          include: {
+          // This list goes to the browser: no delivery or pickup codes, no rider push token.
+          select: {
+            id: true, code: true, status: true,
             customer: { select: { id: true, name: true, phone: true } },
-            branch: { include: { restaurant: { select: { id: true, name: true } } } },
-            assignment: { include: { rider: { include: { user: { select: { name: true, phone: true } } } } } }
+            branch: { select: { name: true, restaurant: { select: { id: true, name: true } } } },
+            assignment: { select: { rider: { select: { id: true, user: { select: { name: true, phone: true } } } } } }
           }
         }
       },

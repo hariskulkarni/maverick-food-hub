@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Calculator, Loader2, MapPinned, Plus, Trash2 } from 'lucide-react';
@@ -100,7 +101,7 @@ export function DeliveryStep({ data, complete, refresh, goTo }: StepProps) {
             ))}
           </ul>
         )}
-        <a href="/admin/delivery-zones" className="text-xs text-primary hover:underline">Draw custom shapes or PIN-code zones on the map editor</a>
+        <Link href="/admin/delivery-zones" className="text-xs text-primary hover:underline">Draw custom shapes or PIN-code zones on the map editor</Link>
       </div>
 
       {!hasPin ? (

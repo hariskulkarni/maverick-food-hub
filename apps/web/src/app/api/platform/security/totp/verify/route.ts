@@ -20,7 +20,7 @@ const Body = z.object({ token: z.string().min(6).max(8) });
 export async function POST(req: NextRequest) {
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { token } = parsed;
   const sec = await getPlatformSecurity();

@@ -34,6 +34,26 @@ beforeEach(() => {
   });
 });
 
+describe('feedback photo and reply', () => {
+  const photo = '/uploads/feedback/u1/1-abc.jpg';
+  it('accepts only a photo this customer uploaded', async () => {
+    m.findByOrder.mockResolvedValue(null);
+    m.create.mockResolvedValue({ id: 'f1', issueTags: [] });
+    for (const imageUrl of ['https://evil.example/uploads/feedback/u1/a.jpg', '//evil.example/a.jpg', '/uploads/feedback/u2/a.jpg', '/uploads/feedback/u1/../u2/a.jpg'])
+      expect((await POST(req({ foodRating: 4, imageUrl }), ctx)).status).toBe(400);
+    expect(m.create).not.toHaveBeenCalled();
+    expect((await POST(req({ foodRating: 4, imageUrl: photo }), ctx)).status).toBe(201);
+  });
+  it('an edit may send an older photo back unchanged, and moderation notes stay private', async () => {
+    const old = 'https://old.example/p.jpg';
+    m.findByOrder.mockResolvedValue({ id: 'f1', orderId: 'o1', customerId: 'u1', imageUrl: old, issueTags: [], windowEndsAt: new Date(Date.now() + 1e6) });
+    m.update.mockResolvedValue({ id: 'f1', issueTags: [], reply: 'Thanks', flagReason: 'secret', moderatedByUserId: 's1' });
+    const res = await PATCH(req({ foodRating: 4, imageUrl: old }), ctx);
+    expect(res.status).toBe(200);
+    expect((await res.json()).feedback).toEqual({ id: 'f1', issueTags: [], reply: 'Thanks' });
+  });
+});
+
 describe('feedback route rider rating wiring', () => {
   it('POST with deliveryRating recomputes the rider rating', async () => {
     m.findByOrder.mockResolvedValue(null);

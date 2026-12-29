@@ -46,6 +46,7 @@ function payment(over: Record<string, unknown> = {}) {
     status: 'PENDING',
     providerRef: 'ord_1-1',
     providerName: 'phonepe',
+    amount: 499.5,
     providerData: { _expireAt: Date.now() + 600_000 },
     order: { id: 'ord_1', status: 'RECEIVED', branch: { restaurantId: 'rest_1' } },
     ...over,
@@ -70,6 +71,16 @@ beforeEach(() => {
 });
 
 describe('reconcilePhonePePayment — capture', () => {
+  it.each([100, 49951, undefined])('does not capture when PhonePe reports %s paise for a 499.50 payment', async (amount) => {
+    db.payment.findUnique.mockResolvedValue(payment());
+    api.getOrderStatus.mockResolvedValue(status({ amount }));
+    const out = await reconcilePhonePePayment('pay_1');
+    expect(out).toMatchObject({ status: 'PENDING', captured: false, indeterminate: true });
+    expect(db.payment.updateMany.mock.calls.every(([c]: any[]) => c.data.status === undefined)).toBe(true);
+    expect(orders.maybeAutoAccept).not.toHaveBeenCalled();
+    expect(orders.transitionOrder).not.toHaveBeenCalled();
+  });
+
   it('captures a completed payment and triggers auto-accept', async () => {
     db.payment.findUnique.mockResolvedValue(payment());
     api.getOrderStatus.mockResolvedValue(

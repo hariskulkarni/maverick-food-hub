@@ -9,12 +9,14 @@
  * ADMIN / SUPER_ADMIN only. Validated with zod. Audited.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { unauthenticated, forbidden } from '@/server/api-auth';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +47,9 @@ export async function PATCH(req: NextRequest) {
   const restaurant = await tenantAdminOrError();
   if (restaurant instanceof Response) return restaurant;
 
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const patch: any = {};
   if (data.autoAcceptOrders !== undefined) patch.autoAcceptOrders = data.autoAcceptOrders;
@@ -84,7 +88,7 @@ export async function PATCH(req: NextRequest) {
     entityId: restaurant.id,
     before: JSON.parse(JSON.stringify(before)),
     after: JSON.parse(JSON.stringify(updated)),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 

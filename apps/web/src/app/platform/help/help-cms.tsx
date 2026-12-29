@@ -5,6 +5,7 @@
  * and analytics (views, helpful %, top / zero-result searches).
  * Talks to /api/platform/help/*.
  */
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2, Eye, EyeOff, History, RotateCcw, Loader2, Search } from 'lucide-react';
@@ -79,7 +80,7 @@ async function api<T>(url: string, init?: RequestInit, errPrefix = 'Request fail
 }
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  fmtDate(iso, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export function HelpCms() {
   const [categories, setCategories] = useState<Category[]>([]);

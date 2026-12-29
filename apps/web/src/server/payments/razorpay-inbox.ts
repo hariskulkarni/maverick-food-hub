@@ -7,6 +7,7 @@
  * payments taken by that account.
  */
 import crypto from 'node:crypto';
+import { readBodyCapped } from '@/server/pg/webhook-auth';
 import { Prisma } from '@prisma/client';
 import { after } from 'next/server';
 import { z } from 'zod';
@@ -65,9 +66,10 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : nul
 /** Shared by the per-account URL and the old platform URL. */
 export async function handleRazorpayWebhook(req: Request, ownerId: string): Promise<Response> {
   if (ownerId.startsWith(TEST_OWNER)) return handleRazorpayTestWebhook(req, ownerId.slice(TEST_OWNER.length));
-  const raw = await req.text();
+  const raw = (await readBodyCapped(req, MAX_BODY))?.toString('utf8');
+  if (raw === undefined) return Response.json({ error: 'Invalid signature' }, { status: 400 });
   const signature = req.headers.get('x-razorpay-signature');
-  const owner = raw.length <= MAX_BODY && signature ? await razorpayOwnerById(ownerId) : null;
+  const owner = signature ? await razorpayOwnerById(ownerId) : null;
   const signed = owner?.webhookSecrets.some((s) => secretMatches(signature, crypto.createHmac('sha256', s).update(raw).digest('hex')));
   // One answer for unknown account and bad signature: do not tell strangers which accounts exist.
   if (!signed) return Response.json({ error: 'Invalid signature' }, { status: 400 });

@@ -1,6 +1,9 @@
 'use client';
+import { istDayKey } from '@/lib/ist';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { csvLine } from '@/server/reports/csv';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -59,11 +62,11 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
       u.id, u.name ?? '', u.email ?? '', u.phone ?? '', u.role,
       new Date(u.createdAt).toISOString(), u._count.orders
     ]);
-    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = [head, ...rows].map(csvLine).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `users-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `users-${istDayKey()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -140,7 +143,7 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
                     </td>
                     <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
                     <td className="px-4 py-3 text-right font-mono">{u._count.orders}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</td>
                     <td className="px-4 py-3 text-right">
                       <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setActiveId(u.id); }}>
                         Details <ArrowUpRight className="size-3.5" />
@@ -187,7 +190,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       open
       onOpenChange={(v) => !v && onClose()}
       title={u.name || u.email || u.phone || 'Unnamed'}
-      subtitle={`Joined ${new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'long' })} · ID ${u.id.slice(0, 12)}…`}
+      subtitle={`Joined ${new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'long', timeZone: 'Asia/Kolkata' })} · ID ${u.id.slice(0, 12)}…`}
       badge={<RoleBadge role={u.role} />}
       width="640px"
     >
@@ -265,7 +268,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                     <ShoppingBag className="size-4 text-muted-foreground shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="font-mono text-xs">{o.code}</div>
-                      <div className="text-[11px] text-muted-foreground truncate">{o.branch.restaurant.name} · {new Date(o.placedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">{o.branch.restaurant.name} · {new Date(o.placedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</div>
                     </div>
                     <Badge variant="muted" className="text-[10px]">{o.status}</Badge>
                     <div className="font-semibold tabular-nums w-16 text-right">₹{Number(o.total).toLocaleString('en-IN')}</div>
@@ -299,7 +302,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                 <Bell className="size-3.5 text-muted-foreground mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{n.subject || n.template || n.channel}</div>
-                  <div className="text-muted-foreground text-[10px]">{new Date(n.createdAt).toLocaleString('en-IN')}</div>
+                  <div className="text-muted-foreground text-[10px]">{fmtDate(n.createdAt)}</div>
                 </div>
                 <Badge variant={n.status === 'SENT' ? 'success' : n.status === 'FAILED' ? 'destructive' : 'warning'} className="text-[9px]">{n.status}</Badge>
               </li>
@@ -353,7 +356,7 @@ function SuspensionControl({
           <div>
             <div className="font-medium text-destructive">Suspended</div>
             <div className="text-xs text-muted-foreground">
-              Since {new Date(suspendedAt!).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+              Since {new Date(suspendedAt!).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
               {suspendedReason ? ` · ${suspendedReason}` : ''}
             </div>
             <div className="text-[11px] text-muted-foreground mt-1">Login is blocked and active sessions were terminated.</div>

@@ -32,7 +32,7 @@ type Action = 'VERIFY' | 'SUSPEND' | 'DISABLE_NEW' | 'ENABLE_NEW' | 'REVOKE';
 
 const STATUS_VARIANT = { PENDING_VERIFICATION: 'warning', VERIFIED: 'success', SUSPENDED: 'muted', REVOKED: 'destructive' } as const;
 const METHODS = ['Penny-drop / bank letter', 'Cancelled cheque + KYC', 'Gateway admin readback', 'Video call with owner'];
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—');
 const selectCls = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm';
 
 async function postJson(url: string, body: unknown): Promise<{ ok: boolean; data: { error?: string } }> {

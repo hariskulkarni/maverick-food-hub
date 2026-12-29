@@ -8,8 +8,9 @@
  * Each rule is bucketed by `lifecycleBucket(rule, now)` so the client can
  * render the Active / Upcoming / Expired counts without re-computing.
  */
+import { istStartOfWeek } from '@/lib/ist';
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { lifecycleBucket, type HappyHourRuleLite } from '@/server/happy-hours';
 import { HappyHoursClient } from './happy-hours-client';
 
@@ -17,7 +18,7 @@ export const metadata = { title: 'Admin · Happy Hours' };
 export const dynamic = 'force-dynamic';
 
 export default async function HappyHoursPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },
@@ -64,10 +65,7 @@ export default async function HappyHoursPage() {
   // Real "Savings this week": placeOrder audits a `happyhour.applied` row per
   // discounted line with `after.totalSaved`. Sum those since the start of the
   // current week (Mon 00:00). Indexed by [restaurantId, createdAt], so cheap.
-  const weekStart = new Date(now);
-  const mondayOffset = (weekStart.getDay() + 6) % 7; // 0 = Monday
-  weekStart.setDate(weekStart.getDate() - mondayOffset);
-  weekStart.setHours(0, 0, 0, 0);
+  const weekStart = istStartOfWeek(now);
   const hhLogs = await prisma.auditLog.findMany({
     where: { action: 'happyhour.applied', restaurantId: restaurant.id, createdAt: { gte: weekStart } },
     select: { after: true }

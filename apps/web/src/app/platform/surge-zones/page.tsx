@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { MapPin, Flame, Layers } from 'lucide-react';
 import { SurgeZonesClient } from './surge-zones-client';
@@ -7,6 +8,7 @@ export const metadata = { title: 'Platform · Surge zones' };
 export const dynamic = 'force-dynamic';
 
 export default async function SurgeZonesPage() {
+  await requireCapability('ops:read');
   const zones = await prisma.surgeZone.findMany({ orderBy: { createdAt: 'desc' } });
 
   const rows = zones.map((z) => ({

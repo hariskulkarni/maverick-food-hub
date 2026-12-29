@@ -1,7 +1,14 @@
 import { NextRequest } from 'next/server';
+import type { OrderStatus } from '@prisma/client';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { currentRestaurant } from '@/server/tenancy';
+
+/** While the rider is on this order. Outside it their position is private. */
+const RIDER_ON_ORDER: OrderStatus[] = [
+  'RIDER_ASSIGNED', 'RIDER_REACHED_RESTAURANT', 'PICKED_UP', 'OUT_FOR_DELIVERY',
+  'RIDER_REACHED_CUSTOMER', 'DELIVERY_OTP_FAILED', 'CUSTOMER_UNREACHABLE'
+];
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,6 +34,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     allowed = order.assignment?.rider?.userId === session.user.id;
   }
   if (!allowed) return new Response('Forbidden', { status: 403 });
+  if (role !== 'SUPER_ADMIN' && !RIDER_ON_ORDER.includes(order.status)) return Response.json({ rider: null, trail: [] });
   const pings = await prisma.deliveryLocationPing.findMany({
     where: { orderId: id },
     orderBy: { createdAt: 'asc' },

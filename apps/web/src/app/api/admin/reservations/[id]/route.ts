@@ -6,6 +6,7 @@
  * reservation must belong to the signed-in admin's primary branch. ADMIN only.
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
@@ -36,7 +37,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const existing = await prisma.reservation.findFirst({ where: { id, branchId: branch.id } });
   if (!existing) return Response.json({ error: 'Reservation not found', reason: 'not_found' }, { status: 404 });
 
-  const { action, reason, ref } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { action, reason, ref } = input.data;
 
   try {
     let updated;

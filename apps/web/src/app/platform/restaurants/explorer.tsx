@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
@@ -187,7 +188,7 @@ export function RestaurantsExplorer({ initial, cuisines, filters }: { initial: a
         </div>
       )}
 
-      {activeId && <RestaurantDrawer id={activeId} onClose={() => setActiveId(null)} onChanged={() => router.refresh()} />}
+      {activeId && <RestaurantDrawer id={activeId} emailUnconfirmed={!!initial.find((x) => x.id === activeId)?.ownerEmailUnconfirmed} onClose={() => setActiveId(null)} onChanged={() => router.refresh()} />}
     </>
   );
 }
@@ -211,6 +212,15 @@ function SortableRestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
       <div className="absolute left-2 top-2 z-10 rounded-md bg-card/90 border p-1 text-muted-foreground pointer-events-none"><GripVertical className="size-3.5" /></div>
       <RestaurantCard r={r} onOpen={onOpen} />
     </div>
+  );
+}
+
+/** The address was typed at signup and nobody has proven it is theirs. */
+function EmailUnconfirmed() {
+  return (
+    <p className="mt-2 flex items-start gap-1.5 text-xs font-medium text-warning">
+      <AlertTriangle className="size-3.5 shrink-0 mt-px" /> Owner&apos;s email not confirmed. Call the restaurant to check it is them before approving.
+    </p>
   );
 }
 
@@ -243,11 +253,12 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
               <AlertTriangle className="size-3.5 shrink-0 mt-px" /> {r.fssaiIssue}{r.status === 'ACTIVE' ? ' (restaurant is live)' : ''}
             </p>
           )}
+          {r.ownerEmailUnconfirmed && <EmailUnconfirmed />}
           {r.tagline && <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{r.tagline}</p>}
           <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
             <Mini label="Owner"      value={r.owner?.name || r.owner?.email || '—'} />
             <Mini label="Commission" value={`${r.commissionPct}%`} />
-            <Mini label="Joined"     value={new Date(r.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })} />
+            <Mini label="Joined"     value={new Date(r.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })} />
           </div>
         </div>
       </CardContent>
@@ -255,7 +266,7 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
   );
 }
 
-function RestaurantDrawer({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: string; emailUnconfirmed: boolean; onClose: () => void; onChanged: () => void }) {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [commission, setCommission] = useState(15);
@@ -515,6 +526,7 @@ function RestaurantDrawer({ id, onClose, onChanged }: { id: string; onClose: () 
       {/* Lifecycle actions */}
       <DrawerSection title="Lifecycle">
         <div className="p-4 flex flex-wrap gap-2">
+          {emailUnconfirmed && r.status === 'PENDING' && <div className="w-full"><EmailUnconfirmed /></div>}
           {r.deletedAt ? (
             <>
               <div className="w-full text-xs text-destructive flex items-center gap-2"><AlertTriangle className="size-3.5" /> Archived — hidden from customers. Restore it, or permanently delete.</div>
@@ -688,7 +700,7 @@ function RestaurantDrawer({ id, onClose, onChanged }: { id: string; onClose: () 
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-xs">{i.provider.replace('_', ' ')}</div>
-                  <div className="text-[10px] text-muted-foreground">{i.lastTestedAt ? `Last tested ${new Date(i.lastTestedAt).toLocaleString('en-IN')}` : 'Never tested'}</div>
+                  <div className="text-[10px] text-muted-foreground">{i.lastTestedAt ? `Last tested ${fmtDate(i.lastTestedAt)}` : 'Never tested'}</div>
                 </div>
                 <Badge variant={i.status === 'CONNECTED' ? 'success' : 'muted'} className="text-[10px]">{i.status}</Badge>
               </li>

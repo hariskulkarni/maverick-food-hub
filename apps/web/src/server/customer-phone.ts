@@ -26,6 +26,7 @@ import { verifyOtp } from './otp';
 import { verifyWidgetAccessToken } from './msg91-widget';
 import { toIndianMobileE164 } from './phone';
 import { findUserByPhone } from './user-lookup';
+import { bindSignupBonusPhone } from './signup-bonus';
 import { welcomeUrl } from '@/lib/onboarding';
 
 export const PHONE_VERIFY_PURPOSE = 'phone_verify';
@@ -137,6 +138,7 @@ export async function verifyCustomerPhone(args: { userId: string; phone: string;
       if ((e as { code?: string }).code === 'P2002') return { status: 'conflict', message: CONFLICT_CHANGE, canSignInWithPhone: false };
       throw e;
     }
+    await bindSignupBonusPhone(me.id, phone);
     await audit('customer.phone.verified', {
       actorId: me.id, actorRole: me.role, entityType: 'User', entityId: me.id,
       after: { changed: me.phone !== phone, hadVerifiedPhone: !!me.phoneVerifiedAt },

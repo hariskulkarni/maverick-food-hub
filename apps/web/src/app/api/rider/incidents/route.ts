@@ -8,7 +8,7 @@
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { platformOpsUsers, pushToStaff } from '@/server/safety/staff-alert';
-import { isIncidentType, isOwnIncidentPhotoUrl, toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
+import { isIncidentType, isOwnIncidentPhotoUrl, ownAssignmentId, toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -92,6 +92,9 @@ export async function POST(req: Request) {
     return Response.json({ error: 'Upload the photo first, then submit the report.' }, { status: 400 });
   }
 
+  const assignmentId = await ownAssignmentId(b.assignmentId, profile.id);
+  if (assignmentId === false) return Response.json({ error: 'That delivery is not one of yours.' }, { status: 400 });
+
   const incident = await prisma.riderIncidentReport.create({
     data: {
       riderId: profile.id,
@@ -100,7 +103,7 @@ export async function POST(req: Request) {
       description,
       lat: toFiniteNumber(b.lat) ?? null,
       lng: toFiniteNumber(b.lng) ?? null,
-      assignmentId: toTrimmedString(b.assignmentId) ?? null,
+      assignmentId,
       photoUrl,
     },
   });

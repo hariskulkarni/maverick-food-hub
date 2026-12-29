@@ -1,6 +1,6 @@
 # Deploy guide
 
-The app ships as a single Next.js 15 instance + a Postgres database. Same Docker image runs everywhere.
+The app ships as a single Next.js 15 instance + a Postgres database. The live site runs with pm2 on a VPS: see [PRODUCTION-DEPLOY.md](PRODUCTION-DEPLOY.md). There is no Docker image.
 
 ## Environment variables
 
@@ -41,7 +41,9 @@ S3_SECRET_KEY=...
 ## Local development
 
 ```
-docker compose up --build
+docker compose up -d            # Postgres only
+cd apps/web && cp .env.example .env && npm install
+npx prisma migrate deploy && npm run dev
 # app → http://localhost:3000
 # postgres → localhost:5432 (user: postgres / pass: postgres / db: restaurant)
 ```
@@ -54,23 +56,16 @@ docker compose up --build
 
 ## Railway / Render / Fly
 
-Use the supplied `Dockerfile`. Provision a managed Postgres, set env vars. Health check on `/api/health`.
+Use the Node 22 runtime with root `apps/web`: build `npm ci && npm run db:generate && npm run build`, start `npm start`. Provision a managed Postgres, set env vars. Health check on `/api/health`.
 
 ## Self-hosted (any VPS)
 
-```
-git clone ...
-cd "Restaurant Manager"
-cp apps/web/.env.example .env  # fill values
-docker compose -f docker-compose.prod.yml up -d
-```
-
-Front with Caddy or Nginx for TLS.
+Follow [PRODUCTION-DEPLOY.md](PRODUCTION-DEPLOY.md).
 
 ## Migrations in production
 
 ```
-docker compose run --rm web npx prisma migrate deploy
+cd apps/web && npx prisma migrate deploy
 ```
 
 Or include it as a release-phase step in your platform of choice.

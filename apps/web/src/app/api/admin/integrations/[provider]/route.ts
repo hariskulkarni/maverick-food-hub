@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { tenantAdminOrError } from '@/server/tenancy';
@@ -8,6 +9,7 @@ import { maskCredentials, sendIntegrationAlert } from '@/server/alerts';
 import { categoryFromProvider } from '@/server/integration-categories';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
+import { smtpHostError } from '@/server/smtp-host';
 
 const Body = z.object({ config: z.record(z.string(), z.string()) });
 
@@ -42,7 +44,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ prov
   const session = await auth();
   const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId'));
   if (restaurant instanceof Response) return restaurant;
-  const { config } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { config } = input.data;
 
   // Required-field validation up front
   const def = PROVIDERS[p];
@@ -51,6 +55,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ prov
       return new Response(`Missing required field: ${f.label}`, { status: 400 });
     }
   }
+
+  const badHost = await smtpHostError(p, config);
+  if (badHost) return Response.json({ ok: false, error: badHost }, { status: 422 });
 
   // Capture the pre-save credential view so we can diff masked values into
   // the alert email. getConfig only returns when status=CONNECTED — that's

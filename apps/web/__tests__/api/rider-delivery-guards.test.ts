@@ -161,6 +161,12 @@ describe('deliver (P0-1 / P1-5)', () => {
     m.assignment = a({ deliveryOtpAttempts: 5 });
     expect((await deliver(body({ otp: '4821' }), p)).status).toBe(429);
   });
+  it('a guess that lost the race for the last try is refused, even with the right code', async () => {
+    m.assignment = a();
+    m.updateManyCount = 0; // parallel guesses used up the tries after this request read the row
+    expect((await deliver(body({ otp: '4821' }), p)).status).toBe(429);
+    expect(m.transitions).toHaveLength(0);
+  });
   it('the right code delivers through transitionOrder (single source of truth) and skips its incentive call', async () => {
     m.assignment = a();
     expect((await deliver(body({ otp: '48 21' }), p)).status).toBe(200);

@@ -6,9 +6,18 @@
  * an unauthenticated POST with any restaurant admin's email silently replaced
  * their password hash — full account takeover. A second restaurant for an
  * existing admin is an authenticated operation (the platform wizard), never a
- * public signup, so the route must 409 whenever the email already exists.
+ * public signup, so the route changes nothing whenever the email already exists.
+ * With an email provider the answer is the same as for a new address and only the
+ * mailbox is told; without one it is still 409, or a real owner's form would vanish.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const emails: any[] = [];
+const mail = { fails: false };
+let raceFor: '' | 'email' | 'slug' = '';
+vi.mock('@/server/notifications', async (orig) => ({ ...(await orig<typeof import('@/server/notifications')>()), notify: { email: async (a: any) => { if (mail.fails) throw new Error('no provider'); emails.push(a); return { ok: true }; } },
+}));
+vi.mock('@/server/audit', () => ({ audit: async () => {} }));
 
 const calls: string[] = [];
 const created: any[] = [];
@@ -29,6 +38,8 @@ vi.mock('@/server/db', () => {
         return { id: where.id, role: 'ADMIN' };
       },
       create: async ({ data }: any) => {
+        if (raceFor === 'email') usersByEmail[data.email] = { id: 'winner' };
+        if (raceFor) throw Object.assign(new Error('unique'), { code: 'P2002' });
         calls.push('user.create');
         created.push(data);
         return { id: 'u_new', ...data };
@@ -51,6 +62,8 @@ vi.mock('@/server/db', () => {
   return { prisma };
 });
 
+import { createHash } from 'node:crypto';
+import { redactSecretLinks } from '@/server/notifications';
 import { POST } from '@/app/api/signup/restaurant/route';
 
 const body = (email: string) => ({
@@ -83,25 +96,82 @@ beforeEach(() => {
   calls.length = 0;
   created.length = 0;
   usersByEmail = {};
+  emails.length = 0;
+  raceFor = '';
 });
 
 describe('C8: public restaurant signup', () => {
-  it('returns 409 and does NOT update an existing ADMIN password', async () => {
-    usersByEmail['admin@victim.com'] = { id: 'victim', email: 'admin@victim.com', role: 'ADMIN' };
-    const res = await post('admin@victim.com');
-    expect(res.status).toBe(409);
-    expect(calls).not.toContain('user.update:victim');
+  beforeEach(() => { vi.stubEnv('NOTIFIER_EMAIL', 'smtp'); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('without an email provider, tells a known address that no application was made', async () => {
+    for (const provider of ['', 'mock']) {
+      vi.stubEnv('NOTIFIER_EMAIL', provider);
+      vi.stubEnv('EMAIL_PROVIDER', '');
+      vi.stubEnv('SMTP_HOST', '');
+      usersByEmail['cust@x.com'] = { id: 'c1', email: 'cust@x.com', role: 'CUSTOMER' };
+      const r = await post('cust@x.com');
+      expect(r.status).toBe(409);
+      expect(await r.text()).toMatch(/no application was made/);
+    }
+    expect(created).toEqual([]);
   });
 
-  it('still rejects an email already used by a non-admin role (409)', async () => {
+  it('makes nothing for an existing ADMIN and does NOT update the password', async () => {
+    usersByEmail['admin@victim.com'] = { id: 'victim', email: 'admin@victim.com', role: 'ADMIN' };
+    await post('admin@victim.com');
+    expect(calls).toEqual([]);
+    expect(created).toEqual([]);
+  });
+
+  it('makes nothing for an email already used by a non-admin role', async () => {
     usersByEmail['cust@x.com'] = { id: 'c1', email: 'cust@x.com', role: 'CUSTOMER' };
-    const res = await post('cust@x.com');
-    expect(res.status).toBe(409);
+    await post('cust@x.com');
+    expect(calls).toEqual([]);
+    expect(created).toEqual([]);
+  });
+
+  it('answers a known and a new address the same; only the mailbox learns which it was', async () => {
+    usersByEmail['cust@x.com'] = { id: 'c1', email: 'cust@x.com', role: 'CUSTOMER' };
+    const seen = async (r: Response) => ({ status: r.status, body: await r.text(), type: r.headers.get('content-type') });
+    const known = await seen(await post('cust@x.com'));
+    expect(await seen(await post('fresh@owner.com'))).toEqual(known);
+    expect(known).toMatchObject({ status: 200, body: '{"ok":true}' });
+    await vi.waitFor(() => expect(emails).toHaveLength(2));
+    const to = (e: string) => emails.find((m) => m.to === e);
+    expect(to('cust@x.com').body).toMatch(/already has an account/);
+    expect(to('cust@x.com').body).not.toContain('token=');
+    // Hashed at rest, and template 'password-reset' keeps the link out of the journal.
+    const raw = /confirm-email\?token=([\w-]{43})/.exec(to('fresh@owner.com').body)![1];
+    const row = created[0].emailConfirmation.create;
+    expect(row.tokenHash).toBe(createHash('sha256').update(raw).digest('hex'));
+    expect(row.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 24 * 3600_000);
+    expect(redactSecretLinks(to('fresh@owner.com').template, to('fresh@owner.com').body)).not.toContain(raw);
+    // Text a stranger typed is never mailed on.
+    for (const m of emails) expect(m.body).not.toContain('New Place');
+  });
+
+  it('works when no email can be sent', async () => {
+    usersByEmail = {};
+    mail.fails = true;
+    expect((await post('fresh@owner.com')).status).toBe(200);
+    expect(calls).toContain('user.create');
+    mail.fails = false;
+  });
+
+  it('losing a race for the address gives the same answer; losing one for the name says so', async () => {
+    raceFor = 'email';
+    expect((await post('fresh@owner.com')).status).toBe(200);
+    raceFor = 'slug';
+    const r = await post('other@owner.com');
+    expect(r.status).toBe(409);
+    expect(await r.text()).toMatch(/restaurant name/);
   });
 
   it('matches and stores the email in lower case', async () => {
     usersByEmail['admin@victim.com'] = { id: 'victim', email: 'admin@victim.com', role: 'ADMIN' };
-    expect((await post(' Admin@Victim.com ')).status).toBe(409);
+    await post(' Admin@Victim.com ');
+    expect(created).toEqual([]);
     expect((await post('Fresh@Owner.com')).status).toBe(200);
     expect(created[0].email).toBe('fresh@owner.com');
   });
@@ -129,6 +199,14 @@ describe('C8: public restaurant signup', () => {
     expect(j).toMatchObject({ reason: 'bad_body', error: expect.stringContaining(`${field}: `) });
     expect(j.issues[0].path).toEqual([field]);
     expect(calls).not.toContain('user.create');
+  });
+
+  it('refuses a short password, a filled decoy field and a body that is not JSON', async () => {
+    expect((await post('a@owner.com', { ownerPassword: 'elevenchars' })).status).toBe(400);
+    expect((await post('a@owner.com', { faxNumber: '123' })).status).toBe(400);
+    expect((await POST(new Request('http://x/', { method: 'POST', body: '{' }) as any)).status).toBe(400);
+    expect(calls).not.toContain('user.create');
+    expect((await post('a@owner.com', { faxNumber: '' })).status).toBe(200);
   });
 
   it('stores the food licence on the branch', async () => {

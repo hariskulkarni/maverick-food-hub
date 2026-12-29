@@ -1,13 +1,13 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { Workflow } from 'lucide-react';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { OrderFlowForm } from './order-flow-form';
 
 export const metadata = { title: 'Admin · Order flow' };
 export const dynamic = 'force-dynamic';
 
 export default async function OrderFlowSettingsPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const settings = {
     autoAcceptOrders: restaurant.autoAcceptOrders,

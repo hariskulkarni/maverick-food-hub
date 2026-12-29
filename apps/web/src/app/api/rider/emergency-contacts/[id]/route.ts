@@ -10,7 +10,7 @@
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
-import { toTrimmedString } from '@/server/rider-safety';
+import { EMERGENCY_PHONE_RE, toTrimmedString } from '@/server/rider-safety';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -82,6 +82,7 @@ export async function PATCH(
   if (b.phone !== undefined) {
     const phone = toTrimmedString(b.phone);
     if (!phone) return Response.json({ error: 'Phone number cannot be empty.' }, { status: 400 });
+    if (!EMERGENCY_PHONE_RE.test(phone)) return Response.json({ error: 'Enter a valid phone number.' }, { status: 400 });
     data.phone = phone;
   }
   if (b.relation !== undefined) {

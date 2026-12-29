@@ -11,6 +11,7 @@
  * just a raw status line.
  */
 import { NextRequest } from 'next/server';
+import { csrfGuard } from '@/server/http/csrf';
 import { parseMenuFile, diffMenuImport } from '@/server/menu-io';
 import { resolveBranchScope } from './_helpers';
 import { rateLimit } from '@/server/http/rate-limit';
@@ -21,6 +22,9 @@ import { rateLimit } from '@/server/http/rate-limit';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
+  // This path skips the middleware, so the cross-site check runs here.
+  const blocked = csrfGuard(req, new URL(req.url).pathname);
+  if (blocked) return blocked;
   let scope;
   try {
     scope = await resolveBranchScope();

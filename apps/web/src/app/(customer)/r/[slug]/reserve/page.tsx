@@ -19,8 +19,8 @@ import { ReserveClient } from './reserve-client';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true } });
-  return { title: r ? `Reserve a table · ${r.name}` : 'Reserve a table' };
+  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true, status: true } });
+  return { title: r?.status === 'ACTIVE' ? `Reserve a table · ${r.name}` : 'Reserve a table' };
 }
 
 export default async function ReservePage({ params }: { params: Promise<{ slug: string }> }) {

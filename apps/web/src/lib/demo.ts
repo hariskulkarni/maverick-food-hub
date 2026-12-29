@@ -23,20 +23,6 @@ export function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || 'https://flavrly.in').replace(/\/$/, '');
 }
 
-/**
- * Pre-baked demo accounts seeded by `prisma/seed-demo.ts`. We surface them on
- * the gate page so the client can hand them out on a call without looking
- * them up.
- */
-export const DEMO_LOGINS = {
-  superAdmin: { email: 'superadmin@demo.flavrly.in', password: 'Demo123!' },
-  admin:      { email: 'admin@demo.flavrly.in',      password: 'Demo123!' },
-  kitchen:    { email: 'kitchen@demo.flavrly.in',    password: 'Demo123!' },
-  riderPhone: '+91 90000 00001',
-  customerPhone: '+91 99999 99999',
-  otpCode: '123456',
-};
-
 /** Demo-mode JWT secret. Falls back to NEXTAUTH_SECRET so we always have one. */
 export function demoSecret(): string {
   return process.env.DEMO_GATE_SECRET || process.env.NEXTAUTH_SECRET || 'demo-fallback-secret-not-for-prod';

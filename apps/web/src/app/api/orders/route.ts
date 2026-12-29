@@ -13,6 +13,7 @@ import { isOnlineMethod, startOnlinePayment, type OnlinePaymentSession } from '@
 import { log } from '@/server/log';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { phoneGateResponse } from '@/server/customer-phone';
+import { rateLimit } from '@/server/http/rate-limit';
 
 const Body = z.object({
   branchId: z.string(),
@@ -80,7 +81,11 @@ export async function POST(req: NextRequest) {
   const phoneGate = phoneGateResponse(session, '/checkout');
   if (phoneGate) return phoneGate;
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  // Per person, on any network: a script must not flood a kitchen with cash orders.
+  const rl = await rateLimit(req, { name: 'place-order', limit: 20, windowMs: 600_000, key: session.user.id, ignoreIp: true });
+  if (!rl.ok) return rl.response;
+
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { clientRequestId, ...body } = parsed;
   // The cart is part of the stored value, so a changed cart is a new order even under the same id.

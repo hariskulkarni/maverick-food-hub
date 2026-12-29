@@ -17,21 +17,22 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
-import { loadAndApplyOffers, resolveCartBranch } from '@/server/offers';
+import { customerOffer, loadAndApplyOffers, resolveCartBranch } from '@/server/offers';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
 
 const CartLine = z.object({
-  menuItemId: z.string(),
-  categoryId: z.string().nullable().optional(),
-  unitPrice: z.number(),
-  quantity: z.number().int().min(1)
+  menuItemId: z.string().max(64),
+  categoryId: z.string().max(64).nullable().optional(),
+  unitPrice: z.number().min(0).max(1_000_000),
+  // Same bounds as placing an order: some offers are worked out unit by unit.
+  quantity: z.number().int().min(1).max(50)
 });
 
 const Body = z.object({
   branchId: z.string(),
-  cart: z.array(CartLine),
+  cart: z.array(CartLine).max(100),
   channel: z.enum(['ONLINE', 'DINE_IN']).optional(),
   fulfillmentType: z.enum(['DELIVERY', 'PICKUP', 'DINE_IN']).optional()
 });
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     return new Response('Forbidden', { status: 403 });
   }
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
@@ -70,25 +71,27 @@ export async function POST(req: NextRequest) {
     catByItem = new Map(rows.map((r) => [r.id, r.categoryId ?? null]));
   }
 
-  const result = await loadAndApplyOffers(
-    {
-      cart: data.cart.map((l) => ({ ...l, categoryId: l.categoryId ?? catByItem.get(l.menuItemId) ?? null })),
-      subtotal,
-      channel: data.channel ?? 'ONLINE',
-      fulfillmentType: data.fulfillmentType ?? null,
-      branchId: branch.id,
-      restaurantId: branch.restaurantId,
-      customerId: session.user.id
-    },
-    { autoOnly: false, includeAll: true }
-  );
+  const ctx = {
+    cart: data.cart.map((l) => ({ ...l, categoryId: l.categoryId ?? catByItem.get(l.menuItemId) ?? null })),
+    subtotal,
+    channel: data.channel ?? 'ONLINE',
+    fulfillmentType: data.fulfillmentType ?? null,
+    branchId: branch.id,
+    restaurantId: branch.restaurantId,
+    customerId: session.user.id
+  };
+  // The list shows every offer; the savings promised are only what checkout applies without a code.
+  const [result, auto] = await Promise.all([
+    loadAndApplyOffers(ctx, { autoOnly: false, includeAll: true }),
+    loadAndApplyOffers(ctx, { autoOnly: true })
+  ]);
 
   return Response.json({
     subtotal,
-    evaluations: result.evaluations,
+    evaluations: result.evaluations.map((e) => ({ ...e, offer: customerOffer(e.offer) })),
     bestPick: {
-      winners: result.winners,
-      totalAmountOff: result.totalAmountOff
+      winners: auto.winners.map((w) => ({ ...w, offer: customerOffer(w.offer) })),
+      totalAmountOff: auto.totalAmountOff
     },
     customerOrderCount: result.customerOrderCount
   });

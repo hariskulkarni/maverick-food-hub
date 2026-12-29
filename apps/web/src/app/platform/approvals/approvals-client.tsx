@@ -29,7 +29,7 @@ const STATUS_STYLE: Record<string, { cls: string; icon: any; label: string }> = 
 };
 
 function when(iso: string) {
-  return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 }
 
 export function ApprovalsClient({ initial, reviewer }: { initial: Row[]; reviewer: boolean }) {

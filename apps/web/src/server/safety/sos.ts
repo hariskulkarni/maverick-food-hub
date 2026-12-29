@@ -22,6 +22,8 @@ export const SOS_REPEAT_MS = 90_000;
 /** Longest the rider's request waits for the channels before answering. */
 export const SOS_RESPONSE_WAIT_MS = 8_000;
 const MAX_STORED_OUTCOMES = 60;
+/** Contacts are texted for this many alerts per rider per hour; staff are always alerted. */
+const CONTACT_ALERTS_PER_HOUR = 3;
 
 export type SosChannel = 'STAFF_PUSH' | 'STAFF_EMAIL' | 'STAFF_SMS' | 'CONTACT_SMS';
 export interface SosChannelOutcome {
@@ -129,6 +131,11 @@ export async function runSosRound(alertId: string, now: Date = new Date()): Prom
       const contacts = new Set(
         [...alert.rider.emergencyContacts.map((c) => c.phone), alert.rider.preferences?.emergencyPhone].map((p) => p?.trim()).filter(Boolean),
       );
+      // Opening and closing alerts in a loop must not text the same people endlessly.
+      const recent = await prisma.sosAlert
+        .count({ where: { riderId: alert.riderId, triggeredAt: { gt: new Date(now.getTime() - 3_600_000) } } })
+        .catch(() => 0);
+      const contactTexts = recent > CONTACT_ALERTS_PER_HOUR ? Promise.resolve({ sent: 0 }) : sendSosToEmergencyContacts(alert.id);
       work.push(
         okCount(emails.map((u) => notify.email({ to: u.email!, userId: u.id, subject: title, body: `${text}\n${link}`, template: 'rider.sos.staff' }))).then((sent) => ({
           round, channel: 'STAFF_EMAIL' as const, targets: emails.length, sent, at,
@@ -136,7 +143,7 @@ export async function runSosRound(alertId: string, now: Date = new Date()): Prom
         okCount(phones.map((u) => notify.sms({ to: u.phone!, userId: u.id, body: `${title}. ${link}`, template: 'rider.sos.staff' }))).then((sent) => ({
           round, channel: 'STAFF_SMS' as const, targets: phones.length, sent, at,
         })),
-        sendSosToEmergencyContacts(alert.id).then((r) => ({
+        contactTexts.then((r) => ({
           round, channel: 'CONTACT_SMS' as const, targets: contacts.size, sent: r.sent, at,
         })),
       );

@@ -5,7 +5,7 @@ import { ArrowLeft, Clock, MessageSquareReply, RefreshCw, Star, TrendingUp } fro
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { reportApiError } from '@/lib/api-error';
 
 type Insights = {
@@ -82,7 +82,7 @@ export function InsightsClient() {
           </Link>
           <h1 className="display text-2xl font-semibold leading-tight"><span className="text-gradient-brand">Review insights</span></h1>
           <p className="text-sm text-muted-foreground">
-            Last {data?.periodDays ?? 90} days of Google reviews{data ? ` · updated ${new Date(data.computedAt).toLocaleString()}` : ''}
+            Last {data?.periodDays ?? 90} days of Google reviews{data ? ` · updated ${fmtDate(data.computedAt)}` : ''}
           </p>
         </div>
         <Button variant="outline" className="min-h-[44px] gap-2 rounded-full" disabled={busy} onClick={() => load(true)}>
@@ -118,7 +118,7 @@ export function InsightsClient() {
                 <ul className="space-y-2">
                   {data.weekly.map((w) => (
                     <li key={w.week} className="grid grid-cols-[5.5rem_1fr_4.5rem] items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">{new Date(w.week).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+                      <span className="text-muted-foreground">{fmtDate(w.week, { day: 'numeric', month: 'short' })}</span>
                       <Bar pct={(w.count / maxWeek) * 100} />
                       <span className="text-right tabular-nums">{w.count} · {w.average?.toFixed(1) ?? '—'}★</span>
                     </li>

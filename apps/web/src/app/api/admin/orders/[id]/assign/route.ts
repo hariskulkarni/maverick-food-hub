@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!parsed.success) return Response.json({ error: 'riderId is required' }, { status: 400 });
   try {
     const a = await assignRider(id, parsed.data.riderId);
-    return Response.json(a);
+    return Response.json({ id: a.id, riderId: a.riderId, status: a.status });
   } catch (e) {
     // P1-10: eligibility / state violations carry their own HTTP status.
     if (e instanceof RiderAssignError) return Response.json({ error: e.message, code: e.code }, { status: e.status });

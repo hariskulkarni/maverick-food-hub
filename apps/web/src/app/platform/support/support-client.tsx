@@ -5,6 +5,7 @@
  * over rows from the server. Row click opens DetailDrawer with message,
  * related order link, and status/priority/assignment/resolution controls.
  */
+import { fmtDate } from '@/lib/utils';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -21,18 +22,13 @@ import { Inbox, Loader2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-rea
 type Ticket = {
   id: string;
   orderId: string | null;
-  customerId: string | null;
-  restaurantId: string | null;
-  riderId: string | null;
   type: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
   priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
   message: string;
   assignedTo: string | null;
   resolution: string | null;
-  resolvedAt: string | null;
   createdAt: string;
-  updatedAt: string;
 };
 
 type Stats = { OPEN: number; IN_PROGRESS: number; RESOLVED: number; CLOSED: number };
@@ -130,7 +126,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
             )}
             {rows.map((t) => (
               <tr key={t.id} className="cursor-pointer hover:bg-accent/40" onClick={() => setActiveId(t.id)}>
-                <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</td>
                 <td className="px-4 py-3 text-xs"><Badge variant="muted">{t.type}</Badge></td>
                 <td className="px-4 py-3"><PriorityBadge p={t.priority} /></td>
                 <td className="px-4 py-3"><StatusBadge s={t.status} /></td>
@@ -148,7 +144,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
         open={!!active}
         onOpenChange={(v) => !v && setActiveId(null)}
         title={active ? `Ticket · ${active.type}` : 'Ticket'}
-        subtitle={active ? `Opened ${new Date(active.createdAt).toLocaleString('en-IN')}` : undefined}
+        subtitle={active ? `Opened ${fmtDate(active.createdAt)}` : undefined}
         badge={active ? <StatusBadge s={active.status} /> : undefined}
       >
         {active && (

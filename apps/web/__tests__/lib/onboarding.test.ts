@@ -76,8 +76,9 @@ describe('inline validations', () => {
     expect(toggleCuisine(full, CUISINES[MAX_CUISINES])).toEqual(full);
   });
   it('address: needs line 1, city and a 6-digit PIN', () => {
-    const base = { label: 'Home', line1: '12 MG Road', line2: '', city: 'Guntur', state: 'AP', postalCode: '522002', country: 'IN', latitude: null, longitude: null };
+    const base = { label: 'Home', line1: '12 MG Road', line2: '', city: 'Guntur', state: 'AP', postalCode: '522002', country: 'IN', latitude: 16.3, longitude: 80.4 };
     expect(addressError(base)).toBeNull();
+    expect(addressError({ ...base, latitude: null, longitude: null })).toMatch(/map/);
     expect(addressError({ ...base, line1: '' })).toMatch(/line 1/);
     expect(addressError({ ...base, city: ' ' })).toMatch(/city/);
     expect(addressError({ ...base, postalCode: '5220' })).toMatch(/6 digits/);

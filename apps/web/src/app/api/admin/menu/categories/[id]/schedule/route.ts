@@ -16,11 +16,13 @@
  * implicitly by short-circuiting on the first match).
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { isCategoryAvailableNow } from '@/server/category-availability';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
@@ -77,7 +79,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const session = gate;
   const restaurant = await requireRestaurant();
   const { id } = await params;
-  const data = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const data = input.data;
 
   const before = await loadCategoryForTenant(id, restaurant.id);
   if (!before) return Response.json({ error: 'Category not found.', reason: 'not_found' }, { status: 404 });
@@ -117,7 +121,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       scheduleEnabled: after?.scheduleEnabled ?? data.scheduleEnabled,
       rows: data.rows
     },
-    ipAddress: req.headers.get('x-forwarded-for') ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 
@@ -175,7 +179,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       rows: before.availabilities.map((r) => ({ dayOfWeek: r.dayOfWeek, startMin: r.startMin, endMin: r.endMin }))
     },
     after: { scheduleEnabled: false, rows: [] },
-    ipAddress: req.headers.get('x-forwarded-for') ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 

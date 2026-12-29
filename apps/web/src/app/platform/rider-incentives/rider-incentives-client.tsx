@@ -3,6 +3,7 @@
  * Rider incentives CRUD. Card grid of slabs; a single dialog handles both
  * create and edit. Toggling active flips isActive inline; delete confirms first.
  */
+import { istInputValue, istInputToDate } from '@/lib/ist';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -103,8 +104,8 @@ export function RiderIncentivesClient({ initial }: { initial: IncentiveRow[] }) 
                   </span>
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {new Date(i.startsAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
-                  {i.endsAt && <> — {new Date(i.endsAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</>}
+                  {new Date(i.startsAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}
+                  {i.endsAt && <> — {new Date(i.endsAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</>}
                 </div>
                 <div className="flex items-center justify-between border-t pt-3">
                   <label className="flex items-center gap-2 text-xs">
@@ -158,13 +159,6 @@ export function RiderIncentivesClient({ initial }: { initial: IncentiveRow[] }) 
   );
 }
 
-function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const off = d.getTimezoneOffset();
-  return new Date(d.getTime() - off * 60_000).toISOString().slice(0, 16);
-}
-
 function IncentiveDialog({ row, onClose, onSaved }: {
   row: IncentiveRow | null; onClose: () => void; onSaved: () => void;
 }) {
@@ -174,8 +168,8 @@ function IncentiveDialog({ row, onClose, onSaved }: {
     period: row?.period ?? 'DAILY',
     targetDeliveries: row ? String(row.targetDeliveries) : '10',
     bonusAmount: row ? String(row.bonusAmount) : '100',
-    startsAt: row ? toLocalInput(row.startsAt) : '',
-    endsAt: row ? toLocalInput(row.endsAt) : '',
+    startsAt: row ? istInputValue(row.startsAt) : '',
+    endsAt: row ? istInputValue(row.endsAt) : '',
     isActive: row?.isActive ?? true
   });
   const [saving, setSaving] = useState(false);
@@ -199,8 +193,8 @@ function IncentiveDialog({ row, onClose, onSaved }: {
         period: form.period,
         targetDeliveries: target,
         bonusAmount: bonus,
-        startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
-        endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
+        startsAt: form.startsAt ? istInputToDate(form.startsAt).toISOString() : null,
+        endsAt: form.endsAt ? istInputToDate(form.endsAt).toISOString() : null,
         isActive: form.isActive
       };
       const r = await fetch(

@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
@@ -54,7 +55,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!(await ownedItem(id, restaurant.id))) {
     return Response.json({ error: 'Menu item not found.', reason: 'not_found' }, { status: 404 });
   }
-  const { days } = Body.parse(await req.json());
+  const input = await parseJsonBody(req, Body);
+  if (!input.ok) return input.response;
+  const { days } = input.data;
 
   // Validate logical times when not closed
   for (const d of days) {

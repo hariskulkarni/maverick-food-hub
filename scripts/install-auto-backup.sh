@@ -14,11 +14,18 @@ LABEL="com.maverick.git-backup"
 
 # ── uninstall ────────────────────────────────────────────────────────────
 if [[ "${1:-}" == "uninstall" ]]; then
-  if launchctl list | grep -q "$LABEL"; then
-    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || launchctl unload "$TARGET" 2>/dev/null || true
-    echo "→ Unloaded $LABEL"
-  fi
+  # Always try, then ask launchd: `launchctl list | grep -q` can say "not loaded" for a loaded job,
+  # because grep leaves early and pipefail turns that into a failure.
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   rm -f "$TARGET"
+  for _ in 1 2 3 4 5; do   # bootout may return before the job is gone
+    launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break
+    sleep 1
+  done
+  if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+    echo "✗ $LABEL is still loaded; the backup keeps running. Try: launchctl bootout gui/$(id -u)/$LABEL" >&2
+    exit 1
+  fi
   echo "✓ Uninstalled"
   exit 0
 fi

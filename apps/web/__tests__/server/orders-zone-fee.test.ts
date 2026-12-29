@@ -8,7 +8,8 @@ const h = vi.hoisted(() => ({
   prisma: {
     branch: { findUniqueOrThrow: vi.fn(), findUnique: vi.fn() },
     address: { findFirst: vi.fn() },
-    combo: { findFirst: vi.fn() }
+    combo: { findFirst: vi.fn() },
+    reservation: { findUnique: vi.fn() }
   }
 }));
 
@@ -69,7 +70,8 @@ vi.mock('@/server/operating-hours', () => ({
   isScheduledTimeInsideOpenWindow: () => true
 }));
 
-import { placeOrder } from '@/server/orders';
+import { CheckoutRejectedError, placeOrder } from '@/server/orders';
+import { PIN_REQUIRED } from '@/server/checkout-rules';
 
 const STOP = '__STOP_AFTER_PRICING__';
 
@@ -118,6 +120,14 @@ describe('placeOrder zone fee authority', () => {
     expect(h.captured.inputs.deliveryFeeOverride).toBe(49);
     expect(h.captured.result.deliveryFee).toBe(49);
     expect(h.matchZone).toHaveBeenCalledWith('b1', { lat: 12.95, lng: 77.65, pincode: '560001' });
+  });
+
+  it('no map position: delivery is refused before any fee, even when the PIN code matches a zone; pickup goes on', async () => {
+    h.prisma.address.findFirst.mockResolvedValue({ id: 'a1', latitude: null, longitude: null, postalCode: '560001' });
+    h.matchZone.mockResolvedValue(zone());
+    await expect(placeOrder(baseInput())).rejects.toThrow(new CheckoutRejectedError(PIN_REQUIRED));
+    expect(h.captured.inputs).toBeNull();
+    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP' }))).rejects.toThrow(STOP);
   });
 
   it('zone free bracket (charge 0) => deliveryFee 0, not legacy', async () => {
@@ -180,6 +190,23 @@ describe('placeOrder zone fee authority', () => {
     // haversine (12.9,77.6)->(12.95,77.65) is ~7.8km; legacy = 30 + 10*(d-1)
     expect(h.captured.result.deliveryFee).toBeGreaterThan(50);
     expect(h.captured.result.deliveryFee).not.toBe(49);
+  });
+
+  it('a line with neither a dish nor a combo is refused, not dropped', async () => {
+    await expect(placeOrder(baseInput({ items: [{ quantity: 1 }] }))).rejects.toThrow('missing');
+  });
+
+  it('dine-in: only a confirmed or seated reservation gives its discount', async () => {
+    const dineIn = baseInput({ fulfillmentType: 'DINE_IN', addressId: undefined, reservationId: 'rsv1' });
+    const rsv = (status: string) => h.prisma.reservation.findUnique.mockResolvedValue({ id: 'rsv1', customerId: 'u1', branchId: 'b1', order: null, status, depositAmount: 200, depositPaid: false, discountPct: 20 });
+    rsv('PENDING');
+    await expect(placeOrder(dineIn)).rejects.toThrow('deposit');
+    rsv('COMPLETED');
+    await expect(placeOrder(dineIn)).rejects.toThrow('no longer active');
+    for (const s of ['CONFIRMED', 'SEATED']) {
+      rsv(s);
+      await expect(placeOrder(dineIn)).rejects.toThrow(STOP);
+    }
   });
 
   it('PICKUP is unaffected: no zone lookup, no delivery fee', async () => {

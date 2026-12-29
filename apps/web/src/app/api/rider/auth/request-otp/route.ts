@@ -16,11 +16,13 @@
  *                                         rider or not (or another limit in server/otp.ts)
  */
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { findUserByPhone } from '@/server/user-lookup';
 import { sendOtp, OtpRateLimitedError, OtpDeliveryError } from '@/server/otp';
 import { otpRequestGate } from '@/server/http/otp-request-gate';
 import { rateLimit } from '@/server/http/rate-limit';
+import { log } from '@/server/log';
 import { clientIp } from '@/server/http/client-ip'; // C10: not the client-supplied first XFF hop
 
 export const runtime = 'nodejs';
@@ -34,7 +36,9 @@ export async function POST(req: NextRequest) {
   if (!rl.ok) return rl.response;
 
   try {
-    const { phone } = Body.parse(await req.json());
+    const input = await parseJsonBody(req, Body);
+    if (!input.ok) return input.response;
+    const { phone } = input.data;
 
     const blocked = await otpRequestGate(req, 'rider-otp', phone);
     if (blocked) return blocked;
@@ -63,6 +67,7 @@ export async function POST(req: NextRequest) {
       );
     }
     if (e instanceof OtpDeliveryError) return Response.json({ error: e.message }, { status: 502 });
-    return Response.json({ error: (e as Error).message }, { status: 400 });
+    log.warn({ err: (e as Error).message }, 'rider code request failed');
+    return Response.json({ error: 'Could not send a code. Check the number and try again.' }, { status: 400 });
   }
 }

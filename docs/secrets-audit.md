@@ -11,7 +11,7 @@ _Reviewed: 2026-07-05._
 | Hardcoded API keys (`sk-`, `rzp_live_`, AWS, GitHub, Slack) | ✅ None | Only matches are a **test fixture** (`maskSecret('rzp_live_abc1234')`) and a UI **placeholder** (`'rzp_live_xxxxxxxx'`). No real keys. |
 | `API_KEY` / `SECRET` / `TOKEN` assigned to a literal | ✅ None | Everything reads from `process.env` or the encrypted `IntegrationCredential` store. |
 | `.env` in `.gitignore` | ✅ Yes | `.env`, `.env.*` ignored; only `*.example` whitelisted; `deploy/.env.production` ignored. |
-| `.env` in git **history** | ✅ Never committed | `git log --all --full-history -- '**/.env'` → empty. History is clean, so no purge needed. |
+| `.env` in git **history** | ✅ Never committed | `git log --all --full-history -- '**/.env'` → empty. |
 | Secrets in client (`NEXT_PUBLIC_*`) | ✅ All non-secret | Only APP_URL, SITE_URL, BRAND_NAME/TAGLINE, CURRENCY, DEFAULT_COMMISSION_PCT, SUPPORT_PHONE/WHATSAPP — all safe to be public. |
 | API responses leak `passwordHash`/tokens | ✅ None | `passwordHash` is only **written** (argon2 hash / set null on delete), never selected. User endpoints (`/api/me`, `/api/customer/me`, rider auth) use explicit `select` lists without secrets. The `Response.json(u)` calls return assignments/menu-items, not users. |
 | Secrets in logs / error messages | ✅ None | A `maskSecret()` helper exists; the only "secret" log line reports a **missing** webhook secret, not its value. Temporary upload-debug logging that echoed request bytes has been **removed** this pass. |
@@ -28,4 +28,4 @@ _Reviewed: 2026-07-05._
 3. **`npm audit` in CI** (also in the security audit) — dependency-sourced leaks/vulns are the remaining blind spot of a source scan.
 4. Keep the rule: **new `NEXT_PUBLIC_*` var = must be safe to publish.** Anything secret stays server-side and is read only in `src/server`.
 
-**Bottom line:** no exposed secrets, clean git history, correct client/server split. This is in good shape.
+**Bottom line:** correct client/server split. This page covers API keys and `.env` files as of its review date.

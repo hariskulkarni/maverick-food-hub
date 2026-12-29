@@ -46,6 +46,12 @@ fi
 # ── snapshot ─────────────────────────────────────────────────────────────
 # --include-untracked picks up new files; --keep-index leaves staging alone.
 # stash create returns either the commit SHA or empty (nothing to stash).
+# Snapshots hold unfinished work, so they never go to a public repository.
+if [[ "$(gh repo view "$(git remote get-url "$REMOTE")" --json isPrivate --jq .isPrivate 2>>"$LOG_FILE")" != "true" ]]; then
+  log "ERROR: the repository is not confirmed private; nothing pushed"
+  exit 1
+fi
+
 SNAPSHOT_SHA="$(git stash create --include-untracked "auto-backup $(date -Iseconds)" 2>/dev/null || true)"
 
 if [[ -z "$SNAPSHOT_SHA" ]]; then

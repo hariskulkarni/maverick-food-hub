@@ -4,13 +4,15 @@ const h = vi.hoisted(() => ({
   prisma: {
     riderProfile: { findUnique: vi.fn() },
     restaurantUser: { findFirst: vi.fn() },
-    order: { findUnique: vi.fn() },
+    order: { findFirst: vi.fn() },
     supportTicket: { create: vi.fn() }
   },
-  auth: vi.fn()
+  auth: vi.fn(),
+  canAccess: vi.fn()
 }));
 vi.mock('@/server/db', () => ({ prisma: h.prisma }));
 vi.mock('@/server/auth', () => ({ auth: h.auth }));
+vi.mock('@/server/tenancy', () => ({ userCanAccessRestaurant: h.canAccess }));
 vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => ({ ok: true }) }));
 
 import { POST } from '@/app/api/support/tickets/route';
@@ -19,7 +21,7 @@ import { buildIssueTicket, submitIssue } from '@/lib/help-issue';
 beforeEach(() => {
   vi.resetAllMocks();
   h.auth.mockResolvedValue({ user: { id: 'u1', role: 'CUSTOMER' } });
-  h.prisma.order.findUnique.mockResolvedValue({ branch: { restaurantId: 'r1' } });
+  h.prisma.order.findFirst.mockResolvedValue({ id: 'o1', customerId: 'u1', branch: { restaurantId: 'r1' }, assignment: { riderId: 'rider1' } });
   h.prisma.supportTicket.create.mockImplementation(async ({ data }: any) => ({ id: 't1', ...data }));
 });
 
@@ -56,8 +58,36 @@ describe('issue submission creates a ticket', () => {
     const res = await POST(new Request('http://x/api', { method: 'POST', body }) as never);
     expect(res.status).toBe(200);
     expect(h.prisma.supportTicket.create).toHaveBeenCalledWith({
-      data: { orderId: 'o1', type: 'MISSING_ITEM', message: 'no fries', customerId: 'u1', riderId: undefined, restaurantId: 'r1' }
+      data: { orderId: 'o1', type: 'MISSING_ITEM', message: 'no fries', customerId: 'u1', riderId: undefined, restaurantId: 'r1' },
+      select: { id: true, status: true, createdAt: true }
     });
+  });
+
+  const send = (body: object) => POST(new Request('http://x/api', { method: 'POST', body: JSON.stringify(body) }) as never);
+  const saved = () => h.prisma.supportTicket.create.mock.calls[0][0].data;
+  it('an order that is not theirs is never linked, and support sees what was typed', async () => {
+    h.auth.mockResolvedValue({ user: { id: 'someone-else', role: 'CUSTOMER' } });
+    expect((await send({ type: 'REFUND_REQUEST', message: 'refund me', orderId: 'o1' })).status).toBe(200);
+    expect(saved()).toMatchObject({ orderId: undefined, restaurantId: undefined, customerId: 'someone-else' });
+    expect(saved().message).toContain('o1');
+  });
+  it('a rider links only an order assigned to them', async () => {
+    h.auth.mockResolvedValue({ user: { id: 'ru', role: 'RIDER' } });
+    h.prisma.riderProfile.findUnique.mockResolvedValueOnce({ id: 'rider2' }).mockResolvedValueOnce({ id: 'rider1' });
+    await send({ type: 'OTHER', message: 'help', orderId: 'o1' });
+    expect(saved().orderId).toBeUndefined();
+    await send({ type: 'OTHER', message: 'help', orderId: 'o1' });
+    expect(h.prisma.supportTicket.create.mock.calls[1][0].data.orderId).toBe('o1');
+  });
+  it('restaurant staff link only orders of a restaurant they can open', async () => {
+    h.auth.mockResolvedValue({ user: { id: 'a1', role: 'ADMIN' } });
+    h.prisma.restaurantUser.findFirst.mockResolvedValue({ restaurantId: 'r9' });
+    h.canAccess.mockResolvedValueOnce(false);
+    await send({ type: 'OTHER', message: 'help', orderId: 'o1' });
+    expect(saved()).toMatchObject({ orderId: undefined, restaurantId: 'r9' });
+  });
+  it('a malformed ticket is a 400, not a crash', async () => {
+    expect((await send({ type: 'NOPE', message: 'x' })).status).toBe(400);
   });
   it('rejects unauthenticated', async () => {
     h.auth.mockResolvedValue(null);

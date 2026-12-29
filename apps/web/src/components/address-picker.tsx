@@ -117,6 +117,10 @@ export function AddressPicker({ initial, onChange }: Props) {
       const { lat, lng } = marker.getLatLng();
       await reverseFill(lat, lng);
     });
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      marker.setLatLng(e.latlng);
+      void reverseFill(e.latlng.lat, e.latlng.lng);
+    });
 
     return () => {
       map.remove();
@@ -126,7 +130,12 @@ export function AddressPicker({ initial, onChange }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A saved address that only lacks its pin keeps the text the customer typed (door number, floor).
+  const keepText = !!initial?.line1 && initial.latitude == null;
+
   async function reverseFill(lat: number, lng: number) {
+    // The pin counts even when the address lookup is slow or fails.
+    setForm((f) => ({ ...f, latitude: lat, longitude: lng }));
     setReverseLoading(true);
     try {
       const res = await fetch('/api/customer/addresses/reverse', {
@@ -134,19 +143,19 @@ export function AddressPicker({ initial, onChange }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lat, lng })
       });
-      const data = res.ok
+      const data = res.ok && !keepText
         ? ((await res.json()) as { line1: string; city: string; state: string; postalCode: string; country: string })
         : null;
       setForm((f) => ({
         ...f,
-        latitude: lat,
-        longitude: lng,
         line1: data?.line1 || f.line1,
         city: data?.city || f.city,
         state: data?.state || f.state,
         postalCode: data?.postalCode || f.postalCode,
         country: data?.country || f.country
       }));
+    } catch {
+      // Offline or lookup down: the customer types the address.
     } finally {
       setReverseLoading(false);
     }
@@ -183,7 +192,7 @@ export function AddressPicker({ initial, onChange }: Props) {
       ...f,
       latitude: hit.lat,
       longitude: hit.lng,
-      postalCode: hit.pincode || f.postalCode
+      postalCode: (!keepText && hit.pincode) || f.postalCode
     }));
     setShowResults(false);
     setQuery(hit.label);
@@ -271,6 +280,12 @@ export function AddressPicker({ initial, onChange }: Props) {
           </div>
         )}
       </div>
+
+      <p role="status" className="text-sm text-muted-foreground">
+        {form.latitude == null || form.longitude == null
+          ? 'Tap the map where you want your delivery, or search or use your location.'
+          : 'Location set. Tap the map or drag the pin to correct it.'}
+      </p>
 
       {/* Editable fields */}
       <Card className="card-lift">

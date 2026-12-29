@@ -11,6 +11,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { saveRiderPreferences } from '@/server/rider-preferences';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,11 +50,7 @@ export async function GET() {
   });
   if (!profile) return new Response('No rider profile', { status: 404 });
 
-  const prefs = await prisma.riderPreferences.upsert({
-    where: { riderId: profile.id },
-    update: {},
-    create: { riderId: profile.id },
-  });
+  const prefs = await saveRiderPreferences(profile.id);
 
   return Response.json({ preferences: serialize(prefs) });
 }
@@ -169,11 +166,7 @@ export async function PATCH(req: Request) {
     data.preferredLanguage = lang;
   }
 
-  const prefs = await prisma.riderPreferences.upsert({
-    where: { riderId: profile.id },
-    update: data,
-    create: { riderId: profile.id, ...data },
-  });
+  const prefs = await saveRiderPreferences(profile.id, data);
 
   return Response.json({ preferences: serialize(prefs) });
 }

@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireSuperAdmin } from '@/server/tenancy';
 import { getBrandSalesRollup } from '@/server/brands';
 import { notFound } from 'next/navigation';
 import { BrandDetailClient } from './brand-detail-client';
@@ -6,6 +7,7 @@ import { BrandDetailClient } from './brand-detail-client';
 export const dynamic = 'force-dynamic';
 
 export default async function BrandDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireSuperAdmin();
   const { id } = await params;
 
   const brand = await (prisma as any).brand.findUnique({

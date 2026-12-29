@@ -40,6 +40,7 @@ import {
 import { ApiError } from '../lib/api';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { ScreenHeader } from '../components/screen-header';
+import { IST } from '../lib/ist';
 
 const INCIDENT_TYPES: { value: IncidentType; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { value: 'ACCIDENT', label: 'Accident', icon: 'medkit-outline' },
@@ -70,6 +71,7 @@ function formatDate(iso: string): string {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: IST,
   });
 }
 

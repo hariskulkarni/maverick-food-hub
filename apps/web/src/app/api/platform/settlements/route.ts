@@ -6,6 +6,7 @@
 import { NextRequest } from 'next/server';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { buildSettlementReport, SETTLEMENT_DAYS } from '@/server/settlement';
+import { log } from '@/server/log';
 import { parseRange } from '@/server/reports/range';
 
 export const runtime = 'nodejs';
@@ -23,6 +24,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ ok: true, report });
   } catch (e) {
     if (e instanceof Response) return e;
-    return Response.json({ ok: false, message: (e as Error).message }, { status: 400 });
+    log.error({ err: e, restaurantId }, 'settlement report failed');
+    return Response.json({ ok: false, message: 'Could not build the settlement report.' }, { status: 500 });
   }
 }

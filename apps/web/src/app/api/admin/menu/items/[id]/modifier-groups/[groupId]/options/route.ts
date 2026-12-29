@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireOwnedGroup, serializeOption } from '../../../variants/_helpers';
@@ -18,7 +19,9 @@ export async function POST(
   const { id, groupId } = await params;
   const owned = await requireOwnedGroup(id, groupId);
   if ('error' in owned) return owned.error;
-  const data = Create.parse(await req.json());
+  const input = await parseJsonBody(req, Create);
+  if (!input.ok) return input.response;
+  const data = input.data;
   const option = await prisma.modifierOption.create({
     data: {
       modifierGroupId: owned.groupId,

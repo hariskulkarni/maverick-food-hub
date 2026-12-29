@@ -77,6 +77,25 @@ describe('refundOrder — wallet (default)', () => {
   });
 });
 
+describe('cash order cancelled before anyone paid', () => {
+  const cancelled = (payments: unknown[], over = {}) => order({ status: 'CANCELLED', paymentMethod: 'COD', payments, ...over });
+  const refund = (o: unknown) => {
+    db.order.findUnique.mockResolvedValue(o);
+    return refundOrder({ orderId: 'o1', amount: 100, destination: 'WALLET' });
+  };
+  it.each(['CANCELLED', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_CUSTOMER', 'DELIVERY_FAILED'])('%s has nothing to refund', async (status) => {
+    await expect(refund(cancelled([{ id: 'p1', status: 'PENDING', method: 'COD' }], { status }))).rejects.toThrow(/no payment was received/i);
+    expect(db.wallet.upsert).not.toHaveBeenCalled();
+  });
+  it('a delivered cash order stays refundable', async () => {
+    await expect(refund(cancelled([], { status: 'REFUND_INITIATED', deliveredAt: new Date() }))).resolves.toMatchObject({ walletCredited: 100 });
+  });
+  it('still returns the wallet share, and cash that was collected', async () => {
+    await expect(refund(cancelled([], { walletApplied: 100 }))).resolves.toMatchObject({ walletCredited: 100 });
+    await expect(refund(cancelled([{ id: 'p1', status: 'CAPTURED', method: 'COD', amount: 500 }]))).resolves.toMatchObject({ walletCredited: 100 });
+  });
+});
+
 describe('refundOrder — original payment', () => {
   it('rejects original-payment refund when there is no captured payment', async () => {
     db.order.findUnique.mockResolvedValue(order({ payments: [] }));

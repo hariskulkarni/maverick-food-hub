@@ -6,7 +6,7 @@
  * conversations + the rider roster; the client handles thread loading,
  * sending, and ~4s polling of the open thread.
  */
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { serializeConversation } from '@/server/rider-messaging';
 import { AdminMessagesClient } from './messages-client';
@@ -15,7 +15,7 @@ export const metadata = { title: 'Admin · Messages' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminMessagesPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const [conversations, dedicated, deliveredFor] = await Promise.all([
     prisma.riderConversation.findMany({

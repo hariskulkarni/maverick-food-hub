@@ -41,6 +41,13 @@ describe('Razorpay webhook', () => {
     expect((await post('r1', secret)).status).toBe(200);
     expect(h.create.mock.calls[0][0].data).toMatchObject({ provider: 'razorpay', providerEventId: 'rzp:r1:evt_1', restaurantId: 'r1' });
   });
+  it.each(['r1', 'test_r1'])('stops reading an oversized body early (%s)', async (owner) => {
+    let sent = 0;
+    const endless = new ReadableStream({ pull(c) { if (++sent > 100) c.close(); else c.enqueue(new Uint8Array(64 * 1024)); } });
+    const req = new Request('http://x', { method: 'POST', body: endless, headers: { 'x-razorpay-signature': 'x' }, duplex: 'half' } as RequestInit);
+    expect((await POST(req, { params: Promise.resolve({ credentialId: owner }) })).status).toBe(400);
+    expect(sent).toBeLessThan(10);
+  });
   it('stores no customer or card details', async () => {
     await post('r1', 'now');
     expect(JSON.stringify(h.create.mock.calls[0][0])).not.toMatch(/upi|9999|a@b|1111/);

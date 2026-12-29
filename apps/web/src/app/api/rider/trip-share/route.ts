@@ -8,7 +8,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
-import { genShareToken, buildShareUrl, TRIP_SHARE_TTL_MS, toTrimmedString } from '@/server/rider-safety';
+import { genShareToken, buildShareUrl, TRIP_SHARE_TTL_MS, ownAssignmentId } from '@/server/rider-safety';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -57,7 +57,8 @@ export async function POST(req: Request) {
   } catch {
     body = {};
   }
-  const assignmentId = toTrimmedString((body as Record<string, unknown>)?.assignmentId) ?? null;
+  const assignmentId = await ownAssignmentId((body as Record<string, unknown>)?.assignmentId, profile.id);
+  if (assignmentId === false) return Response.json({ error: 'That delivery is not one of yours.' }, { status: 400 });
 
   const expiresAt = new Date(Date.now() + TRIP_SHARE_TTL_MS);
 

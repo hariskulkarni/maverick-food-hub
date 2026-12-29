@@ -51,7 +51,7 @@ Status legend: NOT STARTED · IN PROGRESS · IMPLEMENTED/UNVERIFIED · VERIFIED 
 - SEC-05 Release cleartext traffic — PENDING (04).
 - SEC-06 Mobile demo targets production — PENDING (04).
 - SEC-07 Upload byte validation — PENDING (06).
-- SEC-08 CSP unsafe-inline/eval — PENDING (07).
+- SEC-08 CSP unsafe-inline/eval — DONE for staff, kitchen, rider and login pages; public pages keep unsafe-inline.
 - SEC-09 CSRF/proxy coverage — PENDING (07,19).
 - SEC-10 Break-glass staff access — PENDING (01/02).
 - SEC-11 Financial integrity (tips/invariants/onboarding/replay) — PENDING (11-13,19).

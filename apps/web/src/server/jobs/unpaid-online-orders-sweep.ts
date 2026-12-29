@@ -10,6 +10,7 @@
  *  2. PAYMENT_FAILED, nothing captured, quiet for UNPAID_CANCEL -> CANCELLED_BY_ADMIN, which releases
  *     every held benefit through transitionOrder.
  *
+ * An order whose payment reported a different amount waits for a person (reconcilePhonePePayment).
  * An order with Razorpay payments is only touched when Razorpay itself says none of them took money.
  *
  * Flavrly PG orders (youpi payment or attempt) are excluded — sweepUnpaidPgOrders owns them.
@@ -37,7 +38,8 @@ async function quietOnlineOrders(status: 'PAYMENT_PENDING' | 'PAYMENT_FAILED', c
       AND o."createdAt" < ${at}
       AND NOT EXISTS (SELECT 1 FROM "OrderStatusEvent" e WHERE e."orderId" = o.id AND e."createdAt" >= ${at})
       AND NOT EXISTS (SELECT 1 FROM "Payment" p WHERE p."orderId" = o.id
-                      AND (p.status IN ('CAPTURED', 'REFUNDED') OR p."providerName" = 'youpi' OR p."createdAt" >= ${at}))
+                      AND (p.status IN ('CAPTURED', 'REFUNDED') OR p."providerName" = 'youpi' OR p."createdAt" >= ${at}
+                           OR p."providerData"->>'_amountMismatch' = 'true'))
       AND NOT EXISTS (SELECT 1 FROM "PgPaymentAttempt" a WHERE a."orderId" = o.id)
     ORDER BY random() -- orders Razorpay cannot answer for stay in this list and must not crowd out the rest
     LIMIT ${limit}`;

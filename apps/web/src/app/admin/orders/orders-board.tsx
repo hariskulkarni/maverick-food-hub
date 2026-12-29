@@ -1,4 +1,5 @@
 'use client';
+import { istDayKey, istTodayKey } from '@/lib/ist';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
@@ -207,7 +208,7 @@ export function OrdersBoard({
         return;
       }
       // Solo / single-branch: refetch just the affected order (unchanged path).
-      const r = await fetch(`/api/admin/orders/${e.orderId}`);
+      const r = await fetch(`/api/admin/orders/${e.orderId}?board=admin`);
       if (!r.ok) return;
       const updated = await r.json();
       setOrders((prev) => {
@@ -527,10 +528,9 @@ function FulfillmentPill({ type }: { type?: string | null }) {
 
 /** Short scheduled-slot label, e.g. "Scheduled 7:30 PM". */
 function fmtSlot(iso: string): string {
-  const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-  return sameDay ? `Scheduled ${time}` : `Scheduled ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} ${time}`;
+  const sameDay = istDayKey(new Date(iso)) === istTodayKey();
+  const time = fmtDate(iso, { hour: 'numeric', minute: '2-digit' });
+  return sameDay ? `Scheduled ${time}` : `Scheduled ${fmtDate(iso, { day: 'numeric', month: 'short' })} ${time}`;
 }
 
 /**

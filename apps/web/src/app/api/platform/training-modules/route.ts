@@ -2,10 +2,11 @@
  * Training modules — platform list + create.
  *   GET  (cms:read)  — every module with lesson/question counts and completion stats.
  *   POST (cms:write) — create a module (settings only); content is added in the editor.
+ *                      Publishing or requiring one is super-admin only, as in PATCH [id].
  */
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
-import { requireCapabilityApi } from '@/server/api-auth';
+import { forbidden, requireCapabilityApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { ModuleSettingsSchema } from '@/server/training/authoring';
@@ -30,6 +31,9 @@ export async function POST(req: NextRequest) {
   const session = gate;
   const data = parseOrJsonError(CreateBody, await req.json().catch(() => null));
   if (data instanceof Response) return data;
+  if (session.user.role !== 'SUPER_ADMIN' && (data.isActive || data.isRequired || data.blocksShift)) {
+    return forbidden('Only a super admin can publish a module or make it required.');
+  }
 
   const created = await prisma.trainingModule.create({
     data: {

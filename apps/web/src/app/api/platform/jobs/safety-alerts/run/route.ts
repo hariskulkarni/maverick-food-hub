@@ -31,5 +31,3 @@ export async function POST(req: NextRequest) {
   const result = await runSafetyAlertsSweep();
   return Response.json({ ok: true, ...result, sos, watchdog, at: new Date().toISOString() });
 }
-
-export const GET = POST;

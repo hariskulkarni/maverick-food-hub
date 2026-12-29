@@ -1,3 +1,4 @@
+import { istTodayKey } from '@/lib/ist';
 import { headers } from 'next/headers';
 import { auth } from '@/server/auth';
 import { isPortalHost } from '@/server/hosts';
@@ -49,7 +50,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
   const session = await auth();
   const isAuthed = !!session?.user;
   const userName = session?.user?.name ?? null;
-  const year = new Date().getFullYear();
+  const year = Number(istTodayKey().slice(0, 4));
   // Site-wide footer content is super-admin editable (/platform/discovery-cms → Footer).
   const cms = await getDiscoveryConfig();
 

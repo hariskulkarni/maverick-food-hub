@@ -1,4 +1,6 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
+import { decryptField } from '@/server/crypto';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
 import { Wallet, Clock, CheckCircle2, XCircle } from 'lucide-react';
@@ -8,6 +10,7 @@ export const metadata = { title: 'Platform · Rider payouts' };
 export const dynamic = 'force-dynamic';
 
 export default async function RiderPayoutsPage() {
+  await requireCapability('finance:read');
   const [payouts, requestedAgg, processingAgg, paidAgg, failedCount] = await Promise.all([
     prisma.riderPayout.findMany({
       orderBy: { requestedAt: 'desc' },
@@ -26,7 +29,7 @@ export default async function RiderPayoutsPage() {
     amount: Number(p.amount),
     status: p.status,
     method: p.method,
-    upiId: p.upiId,
+    upiId: decryptField(p.upiId),
     reference: p.reference,
     note: p.note,
     requestedAt: p.requestedAt.toISOString(),

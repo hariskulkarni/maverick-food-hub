@@ -19,6 +19,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 import { getEffectivePayoutRule } from '@/server/payouts';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
@@ -70,7 +71,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
   const { id } = await params;
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
@@ -116,8 +117,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     entityId: overrideRow.id,
     before,
     after: overrideRow,
-    ipAddress: req.headers.get('x-forwarded-for') ?? null,
-    userAgent: req.headers.get('user-agent') ?? null
+    ...requestMeta(req.headers)
   });
 
   return Response.json(overrideRow);
@@ -143,8 +143,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     entityId: before.id,
     before,
     after,
-    ipAddress: req.headers.get('x-forwarded-for') ?? null,
-    userAgent: req.headers.get('user-agent') ?? null
+    ...requestMeta(req.headers)
   });
 
   return Response.json({ ok: true, override: after });

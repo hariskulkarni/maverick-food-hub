@@ -26,6 +26,7 @@ vi.mock('@/server/tenancy', () => ({
     if (!h.session) throw new Response('nope', { status: 404 });
     return h.restaurant;
   },
+  tenantAdminOrError: async () => (h.session?.user.role === 'ADMIN' ? h.restaurant : new Response(null, { status: 403 })),
   // Mirrors the real membership-aware gate: 401 signed out, 403 for KITCHEN.
   requireTenantAdmin: async (rid?: string | null) => {
     if (!h.session) throw new Response('signed out', { status: 401 });

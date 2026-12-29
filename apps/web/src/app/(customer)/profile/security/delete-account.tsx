@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { signOut } from 'next-auth/react';
+import { dropPushBeforeSignOut } from '@/lib/push-client';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Trash2, Loader2, AlertTriangle } from 'lucide-react';
@@ -26,6 +27,7 @@ export function DeleteAccount() {
         throw new Error(j.error || `Failed (${r.status})`);
       }
       toast.success('Your account and personal data have been deleted.');
+      await dropPushBeforeSignOut();
       await signOut({ redirect: false }).catch(() => {});
       window.location.href = '/';
     } catch (e: any) {

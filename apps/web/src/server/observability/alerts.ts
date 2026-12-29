@@ -49,9 +49,29 @@ export const THRESHOLDS = {
   diskFreeWarnPct: 15,
   diskFreeCritPct: 7,
   sosAckMin: 2,
+  // Suspicious activity, counted over SECURITY_WINDOW_MIN.
+  loginFailures: 30,
+  lockouts: 5,
+  denied: 100,
+  webhookRejects: 20,
+  exports: 10,
 } as const;
 
+const SECURITY_WINDOW_MIN = 15;
+/** Audited actions a super-admin should hear about every time. true = CRITICAL, which also goes out by SMS. */
+const PRIVILEGED_ACTIONS: Record<string, boolean> = {
+  'iam.superadmin.create': true,
+  'auth.login.breakglass': true,
+  'iam.user.create': false,
+  'iam.role.assign': false,
+  'platform.user.role.change': false,
+  'platform.security.update': false,
+  'platform.security.totp.disable': false,
+  'auth.totp.reset': false,
+};
+
 export interface AlertSignals {
+  security: { loginFailures: number; lockouts: number; denied: number; webhookRejects: number; exports: number; privileged: Array<{ action: string; count: number }> };
   api5m: { count: number; errorRate: number; p95: number | null } | null;
   jobs: Array<{ job: string; health: JobHealth; minutesSinceLastRun: number | null; periodMin: number | null; consecutiveFailures: number; lastError: string | null }>;
   stuck: Array<Pick<StuckSummary, 'key' | 'label' | 'count' | 'oldestMin' | 'thresholdMin'>>;
@@ -247,6 +267,37 @@ export function evaluateRules(s: AlertSignals, t = THRESHOLDS): AlertCandidate[]
     });
   }
 
+  const suspicious: Array<[rule: string, count: number, limit: number, what: string]> = [
+    ['login_failures', s.security.loginFailures, t.loginFailures, 'failed sign-ins'],
+    ['login_lockouts', s.security.lockouts, t.lockouts, 'sign-in attempts on locked accounts'],
+    ['access_denied', s.security.denied, t.denied, 'requests refused for lack of permission'],
+    ['webhook_rejects', s.security.webhookRejects, t.webhookRejects, 'webhook calls with a bad signature'],
+    ['bulk_export', s.security.exports, t.exports, 'spreadsheet exports'],
+  ];
+  for (const [rule, count, limit, what] of suspicious) {
+    if (count < limit) continue;
+    out.push({
+      rule,
+      ruleKey: rule,
+      severity: 'WARNING',
+      title: `${count} ${what} in ${SECURITY_WINDOW_MIN} min`,
+      detail: 'See the Security tab and the audit log for the accounts, addresses and routes.',
+      value: count,
+      threshold: limit,
+    });
+  }
+  for (const p of s.security.privileged) {
+    out.push({
+      rule: 'privileged_change',
+      ruleKey: `privileged_change:${p.action}`,
+      severity: PRIVILEGED_ACTIONS[p.action] ? 'CRITICAL' : 'WARNING',
+      title: `Privileged action: ${p.action}`,
+      detail: `${p.count} in the last ${SECURITY_WINDOW_MIN} min. If this was not you or your team, check the audit log now.`,
+      value: p.count,
+      threshold: 0,
+    });
+  }
+
   return out;
 }
 
@@ -287,6 +338,21 @@ export async function gatherSignals(): Promise<AlertSignals> {
     safe(() => prisma.sosAlert.findFirst({ where: { status: 'ACTIVE' }, orderBy: { triggeredAt: 'asc' }, select: { triggeredAt: true } }), null),
   ]);
   const firstMinute = await safe(() => prisma.obsRequestMinute.findFirst({ orderBy: { minute: 'asc' }, select: { minute: true } }), null);
+  const windowStart = new Date(now.getTime() - SECURITY_WINDOW_MIN * 60_000);
+  const audited = await safe(
+    () => prisma.auditLog.groupBy({
+      by: ['action'],
+      where: { createdAt: { gte: windowStart }, action: { in: ['auth.login.failed', 'auth.login.locked', 'data.export', ...Object.keys(PRIVILEGED_ACTIONS)] } },
+      _count: { _all: true },
+    }),
+    [],
+  );
+  const refused = await safe(
+    () => prisma.obsEventMinute.groupBy({ by: ['kind'], where: { kind: { in: ['denied', 'webhook_reject', 'webhook_sig'] }, minute: { gte: windowStart } }, _sum: { count: true } }),
+    [],
+  );
+  const auditedCount = (action: string) => audited.find((a) => a.action === action)?._count._all ?? 0;
+  const refusedCount = (kind: string) => refused.find((e) => e.kind === kind)?._sum.count ?? 0;
   const sosOpen = sos ? await safe(() => prisma.sosAlert.count({ where: { status: 'ACTIVE' } }), 0) : 0;
 
   const runsByJob = new Map<string, typeof jobRuns>();
@@ -316,6 +382,14 @@ export async function gatherSignals(): Promise<AlertSignals> {
   }
 
   return {
+    security: {
+      loginFailures: auditedCount('auth.login.failed'),
+      lockouts: auditedCount('auth.login.locked'),
+      exports: auditedCount('data.export'),
+      denied: refusedCount('denied'),
+      webhookRejects: refusedCount('webhook_reject') + refusedCount('webhook_sig'),
+      privileged: audited.filter((a) => a.action in PRIVILEGED_ACTIONS).map((a) => ({ action: a.action, count: a._count._all })),
+    },
     api5m: api ? { count: api.count, errorRate: api.errorRate, p95: api.p95 } : null,
     jobs,
     stuck: stuck.map((s) => ({ key: s.key, label: s.label, count: s.count, oldestMin: s.oldestMin, thresholdMin: s.thresholdMin })),

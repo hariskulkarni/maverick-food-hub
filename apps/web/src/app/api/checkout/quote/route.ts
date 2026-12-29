@@ -3,15 +3,15 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { pricing, type OfferReward } from '@/server/pricing';
 import { auth } from '@/server/auth';
-import { loadAndApplyOffers, loadOfferByCode } from '@/server/offers';
+import { firstOrderUsed, loadAndApplyOffers, loadOfferByCode } from '@/server/offers';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, OUT_OF_RANGE } from '@/server/checkout-rules';
+import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from '@/server/checkout-rules';
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { previewSignupBonusForUser } from '@/server/signup-bonus';
-import { isLegacyCouponUsable } from '@/server/coupons';
+import { isFirstOrderCoupon, isLegacyCouponUsable } from '@/server/coupons';
 
 const Body = z.object({
   branchId: z.string(),
@@ -28,7 +28,7 @@ const Body = z.object({
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const body = parsed;
   const branch = await prisma.branch.findUniqueOrThrow({ where: { id: body.branchId } });
@@ -97,6 +97,8 @@ export async function POST(req: NextRequest) {
         const priced = priceForCombo({ id: c.id, price: Number(c.price) }, hhRules, hhNow);
         lines.push({ unitPrice: priced.effectivePrice, quantity: it.quantity });
       }
+    } else {
+      return Response.json({ error: 'An item in your cart is missing. Please add it again.' }, { status: 400 });
     }
   }
 
@@ -108,7 +110,10 @@ export async function POST(req: NextRequest) {
       include: { branch: { select: { restaurantId: true } } }
     });
     // Same eligibility as placeOrder(): restaurant scope, start/end date, usage limit.
-    if (c && isLegacyCouponUsable(c, { restaurantId: branch.restaurantId })) {
+    if (
+      c && isLegacyCouponUsable(c, { restaurantId: branch.restaurantId }) &&
+      !(userId && isFirstOrderCoupon(c) && (await firstOrderUsed(prisma, userId)))
+    ) {
       coupon = {
         flatOff: c.flatOff ? Number(c.flatOff) : null,
         percentOff: c.percentOff,
@@ -149,7 +154,9 @@ export async function POST(req: NextRequest) {
   let deliveryFeeOverride: number | undefined;
   let zone: { etaMinutes: number; minOrderPaise: number } | null = null;
   let zoneBlock: { reason: string; message: string; minOrderPaise?: number } | null = null;
-  if (isDelivery && address) {
+  if (isDelivery && address && !hasMapPosition(address)) {
+    zoneBlock = { reason: 'PIN_REQUIRED', message: PIN_REQUIRED };
+  } else if (isDelivery && address) {
     const subtotalPaise = Math.round(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0) * 100);
     const terms = await resolveDeliveryTerms({ branch, address, subtotalPaise });
     if (terms.kind === 'zone') {

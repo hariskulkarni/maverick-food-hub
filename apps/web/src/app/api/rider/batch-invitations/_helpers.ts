@@ -66,7 +66,7 @@ export function serializeInvitation(
       code: string;
       total: { toString(): string };
       branch: { name: string };
-      address: { line1: string; city: string } | null;
+      address: { city: string; postalCode: string } | null;
     };
   },
   now: Date = new Date()
@@ -75,9 +75,9 @@ export function serializeInvitation(
     0,
     Math.ceil((inv.expiresAt.getTime() - now.getTime()) / 1000)
   );
-  // Compact one-liner for the customer area shown in the modal.
+  // Area only: the door address is shown after the rider accepts.
   const customerArea = inv.order.address
-    ? `${inv.order.address.line1}, ${inv.order.address.city}`
+    ? `${inv.order.address.city} ${inv.order.address.postalCode}`.trim()
     : 'Customer area';
   return {
     id: inv.id,

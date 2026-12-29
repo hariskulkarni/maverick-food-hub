@@ -2,12 +2,14 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { requireSuperAdminApi } from '@/server/api-auth';
+import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 import { toIndianMobileE164 } from '@/server/phone';
 import { findUserByPhone } from '@/server/user-lookup';
 import { notify } from '@/server/notifications';
 import { brand } from '@/lib/brand';
 
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
   const { id } = await params;
@@ -27,6 +29,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     data: { userId: user.id, branchId: null, vehicleType: app.vehicleType, vehicleNumber: app.vehicleNumber, approvedById: session.user.id, approvedAt: new Date() }
   });
   await prisma.riderApplication.update({ where: { id }, data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: session.user.id } });
+
+  await audit('rider.application.approve', {
+    actorId: session.user.id,
+    actorRole: session.user.role,
+    entityType: 'RiderApplication',
+    entityId: id,
+    ...requestMeta(req.headers),
+    after: { userId: user.id },
+  });
 
   await notify.sms({
     to: phone, userId: user.id, template: 'rider.approved',

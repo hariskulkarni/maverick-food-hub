@@ -17,6 +17,8 @@ import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { rateLimit } from '@/server/http/rate-limit';
 import { verifyCustomerPhone } from '@/server/customer-phone';
+import { prisma } from '@/server/db';
+import { rememberOrderedPhone } from '@/server/offers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,9 +38,12 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'Enter your number and the code.' }, { status: 400 });
 
+  const before = await prisma.user.findUnique({ where: { id: session.user.id }, select: { phone: true } });
   const r = await verifyCustomerPhone({ userId: session.user.id, ...parsed.data });
   switch (r.status) {
     case 'verified':
+      // The old number is free for a new account now; that account's next order is not a first order.
+      if (before?.phone && before.phone !== r.phone) await rememberOrderedPhone(prisma, session.user.id, before.phone);
       return Response.json(r);
     case 'link_available':
       return Response.json(r);

@@ -7,6 +7,7 @@
  * Auto-refreshes every 30s via router.refresh(), and exposes a manual "Refresh"
  * button that triggers a fresh scan against /api/platform/escalations/scan.
  */
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -120,7 +121,7 @@ export function LiveOpsClient({ initial }: { initial: Escalation[] }) {
           </Button>
           <div className="text-xs text-muted-foreground">
             {lastScan
-              ? <>Last scan {lastScan.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</>
+              ? <>Last scan {fmtDate(lastScan, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</>
               : <>Auto-refreshes every 30 seconds</>}
           </div>
           <div className="ml-auto text-xs text-muted-foreground">
@@ -285,7 +286,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       open
       onOpenChange={(v) => !v && onClose()}
       title={<span className="font-mono">{o.code}</span>}
-      subtitle={`Placed ${new Date(o.placedAt).toLocaleString('en-IN')} · ${o.branch.restaurant.name}`}
+      subtitle={`Placed ${fmtDate(o.placedAt)} · ${o.branch.restaurant.name}`}
       badge={<Badge variant="muted" className="text-[10px] uppercase">{o.status.replace(/_/g, ' ')}</Badge>}
       width="640px"
     >
@@ -359,7 +360,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               <span className="size-2 rounded-full bg-primary shrink-0" />
               <span className="font-medium flex-1">{e.status.replace(/_/g, ' ')}</span>
               <span className="font-mono text-[11px] text-muted-foreground">
-                {new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                {new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
               </span>
             </li>
           ))}

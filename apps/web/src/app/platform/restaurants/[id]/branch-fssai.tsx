@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reportApiError } from '@/lib/api-error';
+import { safeMediaUrl } from '@/lib/safe-media-url';
 import { fssaiBlocker } from '@/server/food-license';
 
 interface Props {
@@ -18,6 +19,7 @@ export function BranchFssai({ restaurantId, branch, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [number, setNumber] = useState(branch.fssaiLicenseNumber ?? '');
   const [expiresOn, setExpiresOn] = useState(branch.fssaiExpiresOn?.slice(0, 10) ?? '');
+  const scan = safeMediaUrl(branch.fssaiLicenseImageUrl);
   const issue = fssaiBlocker(branch.fssaiLicenseNumber, branch.fssaiExpiresOn);
 
   async function save(e: React.FormEvent) {
@@ -48,7 +50,7 @@ export function BranchFssai({ restaurantId, branch, onSaved }: Props) {
     <div className="mt-1 text-[11px]">
       {branch.fssaiLicenseNumber && <span className="text-muted-foreground">FSSAI {branch.fssaiLicenseNumber}{branch.fssaiExpiresOn ? `, valid until ${branch.fssaiExpiresOn.slice(0, 10)}` : ''} </span>}
       {issue && <span className="font-medium text-destructive">{issue} </span>}
-      {branch.fssaiLicenseImageUrl && <a href={branch.fssaiLicenseImageUrl} target="_blank" rel="noreferrer" className="text-primary underline">View scan</a>}{' '}
+      {scan && <a href={scan} target="_blank" rel="noreferrer" className="text-primary underline">View scan</a>}{' '}
       <button type="button" className="text-primary underline" onClick={() => setEditing(true)}>{branch.fssaiLicenseNumber ? 'Edit' : 'Add FSSAI'}</button>
     </div>
   );

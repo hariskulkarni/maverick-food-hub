@@ -17,6 +17,7 @@ import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { couponNumbers, CODE_TAKEN } from './_schema';
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
   const r = await tenantAdminOrError();
   if (r instanceof Response) return r;
   const session = await auth();
-  const raw = await req.json();
+  const raw = await req.json().catch(() => null);
   const data = parseOrJsonError(Body, raw);
   if (data instanceof Response) return data;
 
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
     entityType: 'Coupon',
     entityId: created.id,
     after: serialise(created),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 

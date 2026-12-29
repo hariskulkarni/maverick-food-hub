@@ -7,6 +7,10 @@ export const dynamic = 'force-dynamic';
 // Edge would be faster, but we need Node's EventEmitter bus.
 export const runtime = 'nodejs';
 
+// Access is checked when a stream opens. Ending it now and then makes the browser
+// reconnect, so a suspended or removed account stops receiving events.
+const MAX_STREAM_MS = 15 * 60_000;
+
 export async function GET(req: NextRequest) {
   const channel = req.nextUrl.searchParams.get('channel');
   if (!channel) return new Response('Missing channel', { status: 400 });
@@ -53,8 +57,10 @@ export async function GET(req: NextRequest) {
       const onAbort = () => {
         bus.off(channel, handler);
         clearInterval(hb);
+        clearTimeout(expiry);
         try { controller.close(); } catch {}
       };
+      const expiry = setTimeout(onAbort, MAX_STREAM_MS);
       req.signal.addEventListener('abort', onAbort);
     }
   });
@@ -72,9 +78,7 @@ export async function GET(req: NextRequest) {
       // `identity` defeats any upstream that auto-negotiates gzip on
       // text/event-stream (some PaaS frontends do).
       'Content-Encoding': 'identity',
-      Connection: 'keep-alive',
-      // CORS — same-origin in production but easier debugging when probed.
-      'Access-Control-Allow-Origin': '*'
+      Connection: 'keep-alive'
     }
   });
 }

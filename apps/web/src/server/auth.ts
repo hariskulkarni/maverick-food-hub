@@ -9,7 +9,6 @@
 import NextAuth, { type NextAuthConfig, type Session } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
-import argon2 from 'argon2';
 import { prisma } from './db';
 import { Role } from '@prisma/client';
 import { sendOtp, verifyOtp } from './otp';
@@ -25,13 +24,15 @@ import { audit } from './audit';
 import { headers } from 'next/headers';
 import { requestMeta } from './http/client-ip';
 import { startSession, isSessionActive, revokeSession } from './sessions';
-import { isStaffTotpRole, consumeUserTotp, isBreakGlassEmail, isRecoveryCodeFormat, consumeRecoveryCode } from './user-totp';
+import { isStaffTotpRole, consumeUserTotp, isBreakGlassEmail, claimTotpTry, isRecoveryCodeFormat, consumeRecoveryCode } from './user-totp';
 import { verifyWidgetAccessToken } from './msg91-widget';
 import { phoneOtpRoleAllowed } from './phone-otp-policy';
 import { customerEmailUnproven, linkGoogleToPhoneAccount } from './customer-phone';
 import { toIndianMobileE164 } from './phone';
 import { findUserByEmail, findUserByPhone, normalizeEmail } from './user-lookup';
+import { unprovenSignupPath } from './auth/email-confirmation';
 import { alertSuperAdminSignIn } from './auth/signin-alert';
+import { passwordMatches } from './auth/password';
 import { log } from './log';
 
 declare module 'next-auth' {
@@ -211,6 +212,7 @@ export const authConfig: NextAuthConfig = {
         }
 
         const user = await findUserByEmail(email);
+        const ok = await passwordMatches(user?.passwordHash, password);
         if (!user || !user.passwordHash) {
           await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
           await audit('auth.login.failed', { ...meta, entityType: 'User', after: { reason: 'unknown_account', email } }).catch(() => {});
@@ -226,7 +228,6 @@ export const authConfig: NextAuthConfig = {
           return null;
         }
 
-        const ok = await argon2.verify(user.passwordHash, password);
         if (!ok) {
           await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
           await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'bad_password' } }).catch(() => {});
@@ -272,6 +273,11 @@ export const authConfig: NextAuthConfig = {
             await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'totp_not_enrolled' } }).catch(() => {});
             return null;
           }
+          // Guesses spread over many networks share this limit; an empty code is not a guess.
+          if (totp && !(await claimTotpTry(email, lockoutMinutes))) {
+            await audit('auth.login.locked', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { email, via: 'totp' } }).catch(() => {});
+            return null;
+          }
           // F15: consume the code (single-use) — a replayed code is refused.
           // A recovery code (lost authenticator) is accepted once in its place.
           const usedRecovery = !!totp && isRecoveryCodeFormat(totp) && (await consumeRecoveryCode(user.id, totp));
@@ -302,7 +308,7 @@ export const authConfig: NextAuthConfig = {
       : [])
   ],
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       // Google flow: provision/lookup a User by email. New emails become CUSTOMER.
       // F1: Google is a CUSTOMER login factor only. An existing staff, platform
       // or rider account is refused — Google alone must never bypass the
@@ -310,18 +316,25 @@ export const authConfig: NextAuthConfig = {
       if (account?.provider === 'google') {
         const meta = await currentRequestMeta();
         const email = normalizeEmail(user.email);
-        if (!email) return false;
+        if (!email || profile?.email_verified === false) return false;
         const existing = await findUserByEmail(email);
         if (existing) {
           if (existing.deletedAt || existing.suspendedAt) {
             await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'google' } }).catch(() => {});
             return false;
           }
-          if (existing.role !== Role.CUSTOMER) {
+          // A stranger's waiting restaurant signup must not block the address's real owner:
+          // they say on this page whether it is theirs, and "no" frees the address.
+          const signupPath = existing.role === Role.ADMIN ? await unprovenSignupPath(existing.id) : null;
+          if (signupPath) return signupPath;
+          const unproven = await customerEmailUnproven(existing.id);
+          // A rider who typed someone else's address must not block that person's Google
+          // sign-in: the address is released below. Every other non-customer is refused.
+          const releaseFromRider = existing.role === Role.RIDER && unproven && !!existing.phone;
+          if (existing.role !== Role.CUSTOMER && !releaseFromRider) {
             await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'google_role_blocked', role: existing.role, provider: 'google' } }).catch(() => {});
             return false;
           }
-          const unproven = await customerEmailUnproven(existing.id);
           if (!unproven || !existing.phone) {
             if (unproven) {
               // No phone, so Google is the only way in. Keep the account, but end every

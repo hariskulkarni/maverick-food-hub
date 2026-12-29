@@ -1,4 +1,5 @@
 'use client';
+import { istInputValue, istInputToDate } from '@/lib/ist';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -143,6 +144,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const blocked = notTakingOrders ?? (closedLabel && schedule === 'now'
     ? `${closedLabel}. ${fulfillment.scheduledOrdersEnabled ? 'Choose “Schedule for later” to pre-order.' : 'You can order when the restaurant opens.'}`
     : null);
+  const setPinHref = `/profile/addresses?edit=${encodeURIComponent(addressId)}&next=${encodeURIComponent(`/checkout?branchId=${branchId}`)}`;
   const newAddressHref = `/profile/addresses/new?next=${encodeURIComponent(`/checkout?branchId=${branchId}`)}`;
 
   // Recalculate pricing whenever inputs change
@@ -239,7 +241,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     let scheduledForIso: string | null = null;
     if (fulfillment.scheduledOrdersEnabled && schedule === 'later') {
       if (!scheduledAt) return toast.error('Pick a date and time for your scheduled order');
-      const when = new Date(scheduledAt);
+      const when = istInputToDate(scheduledAt);
       if (Number.isNaN(when.getTime())) return toast.error('That scheduled time is invalid');
       if (when.getTime() <= Date.now()) return toast.error('Scheduled time must be in the future');
       scheduledForIso = when.toISOString();
@@ -431,7 +433,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                     value={scheduledAt}
                     // Local wall-clock time, as this input expects. The server's zone may differ.
                     suppressHydrationWarning
-                    min={localInputValue(new Date(Date.now() + 60_000))}
+                    min={istInputValue(new Date(Date.now() + 60_000))}
                     onChange={(e) => setScheduledAt(e.target.value)}
                   />
                 </div>
@@ -564,6 +566,9 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 {isDelivery && zoneBlock && (
                   <div role="alert" className="mt-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive break-words">
                     {zoneBlock.message}
+                    {zoneBlock.reason === 'PIN_REQUIRED' && (
+                      <Link href={setPinHref} className="mt-1 block font-semibold underline">Set this address on the map</Link>
+                    )}
                   </div>
                 )}
                 <div className="flex justify-between border-t pt-2 mt-2 font-semibold text-base">
@@ -602,11 +607,6 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       </aside>
     </div>
   );
-}
-
-/** A Date as the value of a datetime-local input. */
-function localInputValue(d: Date): string {
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 function Row({ label, value }: { label: string; value: string }) {

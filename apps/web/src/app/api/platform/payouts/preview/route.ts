@@ -5,6 +5,7 @@
  * Used by the editor's live calculator so admins see the actual numbers their
  * rule will produce before saving.
  */
+import { istClock, istDayAt } from '@/lib/ist-time';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -36,17 +37,13 @@ const Body = z.object({
 export async function POST(req: NextRequest) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   // Construct a Date from hour/minute/dayOfWeek for placedAt
   const now = new Date();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - now.getDay()); // Sunday = 0
   const results = data.scenarios.map((s) => {
-    const placedAt = new Date(monday);
-    placedAt.setDate(monday.getDate() + s.dayOfWeek);
-    placedAt.setHours(s.hour, s.minute, 0, 0);
+    const placedAt = istDayAt(now, s.dayOfWeek - istClock(now).dayOfWeek, s.hour * 60 + s.minute);
     return {
       label: s.label,
       breakdown: computeFromRule(data.rule, {

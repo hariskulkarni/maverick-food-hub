@@ -138,7 +138,10 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
   // give-back already returned that wallet amount.
   const walletPart = (await walletRestoredForOrder(prisma, order.id)) ? 0 : Number(order.walletApplied ?? 0);
   // Razorpay orders: never give back more than Razorpay really collected (a cancelled unpaid order collected nothing).
-  const received = razorpayReceived(order);
+  // A cash order that was never delivered collected nothing either.
+  const cashNeverPaid =
+    order.paymentMethod === 'COD' && order.status !== 'DELIVERED' && !order.deliveredAt && !order.payments.some((p) => p.status === 'CAPTURED' || p.status === 'REFUNDED');
+  const received = cashNeverPaid ? 0 : razorpayReceived(order);
   const refundBase = Math.min(Number(order.total), received ?? Infinity) + walletPart;
   // A FAILED refund returned no money, and refunds of a duplicate payment are not this order's money.
   const countedRefunds = order.refunds.filter(

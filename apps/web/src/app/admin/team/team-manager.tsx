@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -91,7 +92,7 @@ export function TeamManager({ slug, branches, staff, onChanged }: {
           </button>
         ))}
       </div>
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Bike className="size-3.5" /> Delivery riders sign up separately — manage them under <a href="/admin/riders" className="text-primary underline">Dedicated Riders</a>.</p>
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Bike className="size-3.5" /> Delivery riders sign up separately — manage them under <Link href="/admin/riders" className="text-primary underline">Dedicated Riders</Link>.</p>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Name" required error={touched ? errors.name : null}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ravi Kumar" /></Field>

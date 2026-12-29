@@ -525,7 +525,7 @@ export async function POST(req: NextRequest) {
       return isJsonError(404, 'BRAND_NOT_FOUND', 'The selected brand no longer exists.');
     }
     log.error({ err: e }, 'restaurant wizard transaction failed');
-    return isJsonError(500, 'WIZARD_FAILED', (e as Error).message ?? 'Wizard failed');
+    return isJsonError(500, 'WIZARD_FAILED', 'The restaurant could not be created. Nothing was saved.');
   }
 
   await audit('restaurant.wizard.create', {

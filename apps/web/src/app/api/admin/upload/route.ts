@@ -16,6 +16,7 @@
  *   - `folder`   (optional path prefix, default "misc")
  */
 import { NextRequest } from 'next/server';
+import { csrfGuard } from '@/server/http/csrf';
 import { storage } from '@/server/storage';
 import { requireAnyAdminApi } from '@/server/api-auth';
 import { activeMembership } from '@/server/tenancy';
@@ -117,6 +118,9 @@ function manualParseMultipart(buf: Buffer, boundary: string): FormData {
 }
 
 export async function POST(req: NextRequest) {
+  // This path skips the middleware, so the cross-site check runs here.
+  const blocked = csrfGuard(req, new URL(req.url).pathname);
+  if (blocked) return blocked;
   // Auth gate — returns a typed 401/403 JSON response when the caller can't
   // hit this endpoint. The check distinguishes "not signed in" (the client
   // should re-login) from "wrong role" (the client should show a permission

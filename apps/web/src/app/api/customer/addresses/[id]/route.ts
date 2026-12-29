@@ -21,8 +21,8 @@ const PatchBody = z.object({
   state: z.string().max(60).optional().nullable(),
   postalCode: optionalString(12),
   country: optionalString(2),
-  latitude: z.number().optional().nullable(),
-  longitude: z.number().optional().nullable(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
   landmark: z.string().max(120).optional().nullable(),
   floor: z.string().max(40).optional().nullable(),
   instructions: z.string().max(300).optional().nullable(),
@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const existing = await ownedAddress(id, session.user.id);
   if (!existing) return new Response('Not found', { status: 404 });
 
-  const parsed = parseOrJsonError(PatchBody, await req.json());
+  const parsed = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   if (changesLocation(existing as unknown as Record<string, unknown>, data as Record<string, unknown>) && (await addressHasActiveOrder(id))) {

@@ -3,6 +3,7 @@
  * One help article: rendered body, "Was this helpful?" feedback (signed-in
  * viewers), related articles and an optional contact-support fallback.
  */
+import { fmtDate } from '@/lib/utils';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ThumbsUp, ThumbsDown, ChevronLeft, Languages } from 'lucide-react';
@@ -42,7 +43,7 @@ export function HelpArticleView({
         <h1 className="display mt-1 text-2xl font-semibold md:text-3xl">{article.title}</h1>
         <p className="mt-2 text-muted-foreground">{article.summary}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span>Updated {new Date(article.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <span>Updated {fmtDate(article.updatedAt, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
           {otherLang && (
             <Link href={`${basePath}/${article.slug}${otherLang === 'hi' ? '?lang=hi' : ''}`} className="inline-flex items-center gap-1 text-primary underline">
               <Languages className="size-3.5" aria-hidden /> {otherLang === 'hi' ? 'हिंदी में पढ़ें' : 'Read in English'}

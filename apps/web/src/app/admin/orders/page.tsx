@@ -1,6 +1,6 @@
 import { prisma } from '@/server/db';
 import { loadAdminBoardOrders } from '@/server/staff-orders';
-import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
+import { requireTenantAdmin, accessibleOrderScope } from '@/server/tenancy';
 import { OrdersBoard } from './orders-board';
 import { PauseControl } from './pause-control';
 import { isPaused } from '@/server/branch-pause';
@@ -19,12 +19,12 @@ export const revalidate = 0;
 export default async function AdminOrdersPage({ searchParams: _sp }: { searchParams: Promise<{ filter?: string }> }) {
   await _sp; // touched for Next.js dynamic rendering
   await auth();
-  await requireRestaurant(); // role/membership gate (throws 404 for non-tenant users)
+  await requireTenantAdmin(); // role/membership gate (throws 404 for non-tenant users)
 
   // Order monitoring spans EVERY restaurant this account manages — not just the
   // active one — so an order is never invisible because the wrong restaurant is
   // selected. For a single-restaurant operator this is exactly that one branch.
-  const scope = await accessibleOrderScope();
+  const scope = await accessibleOrderScope({ adminOnly: true });
   if (!scope) {
     return <div className="p-4 sm:p-6">No restaurant for this account.</div>;
   }

@@ -272,7 +272,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               <div className="font-mono text-xs">{a.order.code}</div>
               <div className="flex-1 min-w-0">
                 <div className="font-medium text-xs truncate">{a.order.branch.restaurant.name}</div>
-                <div className="text-[10px] text-muted-foreground">{new Date(a.assignedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })} · ₹{Number(a.earningsAmt).toLocaleString('en-IN')}{Number(a.tipAmt) > 0 ? ` + ₹${Number(a.tipAmt)} tip` : ''}</div>
+                <div className="text-[10px] text-muted-foreground">{new Date(a.assignedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} · ₹{Number(a.earningsAmt).toLocaleString('en-IN')}{Number(a.tipAmt) > 0 ? ` + ₹${Number(a.tipAmt)} tip` : ''}</div>
               </div>
               <Badge variant="muted" className="text-[10px]">{a.status}</Badge>
             </li>
@@ -294,7 +294,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                 <div className="flex-1 min-w-0">
                   <div className="font-medium">⭐ {rh.customerRating}/5</div>
                   {rh.customerComment && <div className="text-xs text-muted-foreground italic">"{rh.customerComment}"</div>}
-                  <div className="text-[10px] text-muted-foreground">{new Date(rh.deliveredAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</div>
+                  <div className="text-[10px] text-muted-foreground">{new Date(rh.deliveredAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</div>
                 </div>
               </li>
             ))}

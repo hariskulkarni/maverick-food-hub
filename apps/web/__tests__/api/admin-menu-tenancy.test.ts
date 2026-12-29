@@ -70,6 +70,10 @@ describe('admin menu tenancy', () => {
     expect(r.status).toBe(404);
     expect(writes).toEqual([]);
   });
+  it('refuses a negative price', async () => {
+    expect((await patchItem(req({ price: -1 }), ctx('iA'))).status).toBe(400);
+    expect(writes).toEqual([]);
+  });
   it('refuses moving an own item into a foreign branch or category', async () => {
     expect((await patchItem(req({ branchId: 'bB' }), ctx('iA'))).status).toBe(404);
     expect((await patchItem(req({ categoryId: 'cB' }), ctx('iA'))).status).toBe(404);

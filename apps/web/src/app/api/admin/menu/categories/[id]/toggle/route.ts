@@ -4,6 +4,7 @@ import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
 import { parseOrJsonError } from '@/server/zod-helpers';
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (gate instanceof Response) return gate;
   const session = gate;
   const restaurant = await requireRestaurant();
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { isActive, cascadeItems, reason } = parsed;
 
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     entityId: id,
     before: { isActive: cat.isActive },
     after: { isActive, cascadeItems: !!cascadeItems, itemsAffected: itemCount },
-    ipAddress: req.headers.get('x-forwarded-for') ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 

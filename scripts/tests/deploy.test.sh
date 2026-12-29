@@ -13,6 +13,7 @@ ok()  { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; FAILS=$((FAILS + 1)); }
 is()  { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$2', want '$3')"; fi; }
 has() { if grep -q -- "$2" "$OUT"; then ok "$1"; else bad "$1 (no '$2' in output)"; fi; }
+noted() { if grep -q -- "$2" "$APP/.git/flavrly-deploy-notes.txt" 2>/dev/null; then ok "$1"; else bad "$1 (no '$2' in the notes)"; fi; }
 hasnt() { if grep -rq -- "$2" "$3"; then bad "$1"; else ok "$1"; fi; }
 
 # wait_gone <when>: in a dropped-connection test, wait until nobody reads the output any more.
@@ -39,7 +40,7 @@ stub pm2 'case "$1" in
          n=0; if grep -qx "$v" "$S/looping" 2>/dev/null; then n=$(( $(cat "$S/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$S/n"; fi
          printf "[{\"name\":\"rm-web\",\"pm2_env\":{\"status\":\"%s\",\"restart_time\":%s}}]\n" "$st" "$n" ;;
   restart) echo "pm2 $*" >> "$S/calls"; d=.next; [ -f .next-current ] && d=$(cat .next-current); [ -e "$S/stale-process" ] || cp "$d/BUILD_ID" "$S/running" ;;
-  logs) echo "boom for +91 98765 43210 and a.person@example.com" ;;
+  logs) echo "boom for +91 98765 43210 and a.person@example.com: NEXTAUTH_SECRET is not set, order ORD-AB12CD" ;;
 esac'
 stub curl 'eval "$WAIT_GONE"; wait_gone health
 v=$(cat "$S/running"); url="${*: -1}"; code=200
@@ -101,7 +102,7 @@ is "old build kept" "$(cat "$WEB/.next/BUILD_ID")" v1
 has "warns about a missing cron file" "install-cron" "$OUT"
 is "old static files handed on, own files kept" "$(cd "$WEB/.next-a/static" && cat chunks/v1.js chunks/same.js; ls)" "$(printf 'v1\nv2\nchunks\nv2')"
 cp "$APP/deploy/flavrly-jobs.cron" "$S/cron"
-has "warns about a missing SMS key" "MSG91_AUTH_KEY is not set" "$OUT"
+noted "notes a missing SMS key on the server" "MSG91_AUTH_KEY is not set"; has "public warning" "::warning::1 setting(s)"; hasnt "no setting name in the public log" "MSG91" "$OUT"
 is "tsconfig.json restored" "$(git -C "$APP" status --porcelain)" ""
 is "no leftovers" "$(ls -d "$WEB"/.next-rollback "$WEB"/node_modules.* 2>/dev/null)" ""
 grep -q -- '--max-memory-restart 1500M' "$S/calls" && ok "memory limit set" || bad "memory limit set"
@@ -118,12 +119,13 @@ is "rollback between slots" "$RC $(cat "$WEB/.next-current") $(cat "$S/running")
 setup "sign-in setting warnings"
 printf 'MSG91_AUTH_KEY="k-value"\nOTP_DEMO_MODE="true"\nOTP_DEBUG_LOG=false\nBREAKGLASS_EMAILS=who@example.test\n' > "$WEB/.env"; deploy
 is "exit code" "$RC" 0
-has "demo codes" "OTP_DEMO_MODE is on" "$OUT"; has "break-glass" "BREAKGLASS_EMAILS is set" "$OUT"
-hasnt "no false alarm" "OTP_DEBUG_LOG is on" "$OUT"; hasnt "key present" "MSG91_AUTH_KEY is not set" "$OUT"; hasnt "no values" "k-value\|who@" "$OUT"
-hasnt "no gateway keys, no payment warning" "ONLINE PAYMENT STOPS" "$OUT"
+noted "demo codes" "OTP_DEMO_MODE is on"; noted "break-glass" "BREAKGLASS_EMAILS is set"; has "public warning" "::warning::2 setting(s)"
+hasnt "no setting names in the public log" "OTP_\|BREAKGLASS" "$OUT"; N="$APP/.git/flavrly-deploy-notes.txt"; is "notes are private" "$(ls -l "$N" | cut -c1-10)" "-rw-------"
+hasnt "no false alarm" "OTP_DEBUG_LOG is on" "$N"; hasnt "key present" "MSG91_AUTH_KEY is not set" "$N"; hasnt "no values" "k-value\|who@" "$OUT"; hasnt "no values in the notes" "k-value\|who@" "$N"
+hasnt "no gateway keys, no payment warning" "ONLINE PAYMENT STOPS" "$N"
 setup "platform gateway keys without their group"
-echo 'RAZORPAY_KEY_ID="k-value"' > "$WEB/.env"; deploy; has "warns" "ONLINE PAYMENT STOPS" "$OUT"; hasnt "no values" "k-value" "$OUT"
-echo 'PLATFORM_GATEWAY_GROUP_ID=g-value' >> "$WEB/.env"; commit v3 >/dev/null; deploy; hasnt "quiet once set" "ONLINE PAYMENT STOPS" "$OUT"
+echo 'RAZORPAY_KEY_ID="k-value"' > "$WEB/.env"; deploy; noted "notes it" "ONLINE PAYMENT STOPS"; hasnt "not in the public log" "k-value\|ONLINE PAYMENT" "$OUT"
+echo 'PLATFORM_GATEWAY_GROUP_ID=g-value' >> "$WEB/.env"; commit v3 >/dev/null; deploy; hasnt "quiet once set" "ONLINE PAYMENT STOPS" "$APP/.git/flavrly-deploy-notes.txt"
 setup "one failed build is retried";      echo 1 > "$S/build-fails"; deploy; is "exit and build" "$RC $(cat "$S/running")" "0 v2"
 setup "build fails twice";                echo 2 > "$S/build-fails"; deploy; untouched
 is "no restart" "$(grep -c 'pm2 restart' "$S/calls")" 0
@@ -139,7 +141,7 @@ setup "migration fails";                  touch "$S/fail-migrate"; deploy --migr
 setup "migration succeeds";               deploy --migrate; is "exit code" "$RC" 0
 is "dump comes first" "$(grep -E 'backup|migrate deploy' "$S/calls" | head -1)" "backup --predeploy"
 setup "new build never answers";          echo v2 > "$S/unhealthy"; deploy; untouched; has "says so" "previous build is serving again"
-hasnt "no phone number in the log" "98765" "$OUT"; hasnt "no e-mail in the log" "person@" "$OUT"
+hasnt "no phone number in the log" "98765" "$OUT"; hasnt "no e-mail in the log" "person@" "$OUT"; hasnt "no setting name or order code in the log" "NEXTAUTH\|AB12CD" "$OUT"; noted "full lines on the server" "NEXTAUTH_SECRET is not set"
 setup "pm2 reports errored";              echo v2 > "$S/errored"; deploy; untouched; has "says so" "errored"
 setup "a real page is broken";           echo v2 > "$S/login-broken"; deploy; untouched
 setup "maintenance mode";                 touch "$S/maintenance"; deploy; is "exit and build" "$RC $(cat "$S/running")" "0 v2"

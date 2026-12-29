@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, FileSpreadsheet, LayoutTemplate, Loader2, PencilLine, Upload, CheckCircle2, AlertTriangle } from 'lucide-react';
@@ -51,7 +52,7 @@ export function MenuStep({ data, complete, refresh }: StepProps) {
           <div className="text-sm">
             <span className="font-semibold">Your menu now:</span> {data.menu.itemCount} dish{data.menu.itemCount === 1 ? '' : 'es'} in {data.menu.categories.length} categor{data.menu.categories.length === 1 ? 'y' : 'ies'}, {data.menu.availableCount} available to order.
           </div>
-          <a href="/admin/menu" className="text-xs text-primary hover:underline">Open full menu editor (photos, sizes, add-ons)</a>
+          <Link href="/admin/menu" className="text-xs text-primary hover:underline">Open full menu editor (photos, sizes, add-ons)</Link>
         </div>
         {data.menu.recent.length > 0 && (
           <div className="grid gap-2 md:grid-cols-2">

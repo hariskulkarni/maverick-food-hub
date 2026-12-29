@@ -18,6 +18,7 @@ const db: any = {
     update: vi.fn(async () => ({})),
   },
   userSession: { updateMany: vi.fn(async () => ({ count: 2 })) },
+  emailConfirmation: { updateMany: vi.fn(async () => ({ count: 0 })) },
 };
 db.$transaction = vi.fn(async (cb: any) => cb(db));
 
@@ -144,6 +145,8 @@ describe('consumePasswordReset', () => {
       data: { revokedAt: expect.any(Date), revokedReason: 'password_reset' },
     });
     expect(recordLoginSuccess).toHaveBeenCalledWith('a@x.com');
+    // The link came through the mailbox: a signup's address counts as proven.
+    expect(db.emailConfirmation.updateMany).toHaveBeenCalledWith({ where: { userId: 'u1', confirmedAt: null }, data: { confirmedAt: expect.any(Date), tokenHash: null } });
   });
 
   // F2: mailbox control alone must not let an attacker re-enrol a staff

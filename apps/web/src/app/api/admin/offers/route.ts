@@ -15,6 +15,7 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
+import { couponNumbers } from '../coupons/_schema';
 import { clientIp } from '@/server/http/client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -44,10 +45,7 @@ const Body = z.object({
   description: z.string().max(1000).nullable().optional(),
   type: OfferType,
   code: optionalString(40).nullable(),
-  percentOff: z.number().nullable().optional(),
-  flatOff: z.number().nullable().optional(),
-  maxDiscount: z.number().nullable().optional(),
-  minOrderAmount: z.number().nullable().optional(),
+  ...couponNumbers,
   rewardConfig: z.any().nullable().optional(),
   // Presentation + targeting (BOGO + promo banners)
   imageUrl: z.union([z.string().max(2048), z.literal(''), z.null()]).optional(),
@@ -65,8 +63,6 @@ const Body = z.object({
   minCustomerOrders: z.number().int().min(0).optional(),
   validFrom: z.string().optional().nullable(),
   validTo: z.string().nullable().optional(),
-  usageLimit: z.number().int().nullable().optional(),
-  perUserLimit: z.number().int().min(1).optional(),
   priority: z.number().int().optional(),
   autoApply: z.boolean().optional(),
   stackable: z.boolean().optional(),
@@ -98,7 +94,7 @@ export async function POST(req: NextRequest) {
   const session = gate;
   const r = await requireRestaurant();
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
   // Editor sends `itemIds`; older callers `menuItemIds`. Accept either.

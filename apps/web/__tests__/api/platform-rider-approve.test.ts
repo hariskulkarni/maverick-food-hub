@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const m = vi.hoisted(() => ({ existing: null as any, legacy: null as any, created: null as any, calls: [] as string[] }));
 vi.mock('@/server/api-auth', () => ({ requireSuperAdminApi: async () => ({ user: { id: 'sa1', role: 'SUPER_ADMIN' } }) }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: async () => ({ ok: true }) } }));
+vi.mock('@/server/audit', () => ({ audit: vi.fn() }));
 vi.mock('@/server/db', () => ({
   prisma: {
     riderApplication: {

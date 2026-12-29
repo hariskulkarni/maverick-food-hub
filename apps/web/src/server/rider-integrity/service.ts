@@ -176,6 +176,11 @@ export async function applyIntegrityVerdict(
 ): Promise<RiderIntegrityVerdict> {
   const verdict = result.verdict as RiderIntegrityVerdict;
   try {
+    if (verdict === 'UNEVALUATED') {
+      // Nothing was proven, so sending a useless token must not wipe an earlier failure.
+      const cur = await prisma.riderIntegrityState.findUnique({ where: { riderId }, select: { verdict: true } });
+      if (cur?.verdict === 'FAILED') return 'FAILED';
+    }
     const failed = result.verdict === 'FAILED';
     await prisma.riderIntegrityState.upsert({
       where: { riderId },

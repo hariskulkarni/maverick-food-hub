@@ -1,9 +1,9 @@
 /**
  * Shared helpers for the rider Safety & SOS feature bundle.
  *
- * Kept dependency-free (Node's crypto only) so the route handlers stay thin and
- * the token-generation logic has a single home.
+ * Keeps the route handlers thin and gives the token generation a single home.
  */
+import { prisma } from '@/server/db';
 import { randomStringFromAlphabet } from '@/server/secure-random';
 
 /** URL-safe alphabet — no look-alike characters (0/O, 1/l/I) to keep links readable. */
@@ -53,9 +53,21 @@ export function toFiniteNumber(v: unknown): number | undefined {
 /** Coerce an unknown value to a trimmed non-empty string, or undefined. */
 export function toTrimmedString(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined;
-  const t = v.trim();
+  const t = v.trim().slice(0, 2000);
   return t.length > 0 ? t : undefined;
 }
+
+/** The assignment id from a request, `null` when none was sent, `false` when it is not this rider's delivery. */
+export async function ownAssignmentId(v: unknown, riderProfileId: string): Promise<string | null | false> {
+  const id = toTrimmedString(v);
+  if (!id) return null;
+  const a = await prisma.riderAssignment.findUnique({ where: { id }, select: { riderId: true } });
+  return a?.riderId === riderProfileId ? id : false;
+}
+
+/** Contacts are texted on an SOS, so they must be phone numbers, and few. */
+export const EMERGENCY_PHONE_RE = /^\+?[\d\s().-]{6,20}$/;
+export const MAX_EMERGENCY_CONTACTS = 5;
 
 /** Storage folder for a rider's incident photos (files land at /uploads/<folder>/…). */
 export function incidentPhotoFolder(riderProfileId: string): string {

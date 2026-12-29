@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Building2, MapPin, Bell, Plug, Workflow, ChevronRight } from 'lucide-react';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { BrandingForm } from './branding-form';
 import { parseStorefrontConfig } from '@/server/storefront-cms';
@@ -17,7 +17,10 @@ export const metadata = { title: 'Admin · Settings' };
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
+  const { id, slug, name, tagline, description, cuisine, contactEmail, contactPhone, logoUrl, coverImageUrl } = restaurant;
+  // The form runs in the browser: no PAN, GSTIN, bank digits or commission.
+  const branding = { id, slug, name, tagline, description, cuisine, contactEmail, contactPhone, logoUrl, coverImageUrl };
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },
     orderBy: { createdAt: 'asc' },
@@ -41,7 +44,7 @@ export default async function SettingsPage() {
         branding={
           <section className="space-y-3">
             <SectionHeader icon={Building2} title="Storefront branding" subtitle="What customers see on your restaurant page." />
-            <Card><CardContent className="p-4 sm:p-6"><BrandingForm restaurant={JSON.parse(JSON.stringify(restaurant))} initialConfig={parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig)} /></CardContent></Card>
+            <Card><CardContent className="p-4 sm:p-6"><BrandingForm restaurant={branding} initialConfig={parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig)} /></CardContent></Card>
           </section>
         }
         orderFlow={

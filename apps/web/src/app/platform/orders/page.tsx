@@ -1,4 +1,8 @@
+import { istStartOfDay } from '@/lib/ist';
+import { OrderStatus, PaymentMethod } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { enumParam } from '@/server/http/validate';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { OrdersExplorer } from './explorer';
 import { CANCELLED_STATUSES } from '@/lib/order-actions';
@@ -9,9 +13,10 @@ export const metadata = { title: 'Platform · Orders' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; payment?: string; restaurantId?: string; period?: string }> }) {
+  await requireCapability('ops:read');
   const sp = await searchParams;
-  const status = sp.status || '';
-  const payment = sp.payment || '';
+  const status = sp.status === 'CANCELLED' ? sp.status : enumParam(OrderStatus, sp.status) ?? '';
+  const payment = enumParam(PaymentMethod, sp.payment) ?? '';
   const restaurantId = sp.restaurantId || '';
   const q = sp.q || '';
   const period = sp.period || '30d';
@@ -35,18 +40,20 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
     ];
   }
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+  const today = istStartOfDay();
+  const yesterday = new Date(today.getTime() - 86_400_000);
 
   const [orders, totalMatching, restaurants, paidAgg, todayAgg, yesterdayAgg, slaAgg] = await Promise.all([
     prisma.order.findMany({
       where,
       orderBy: { placedAt: 'desc' },
       take: 300,
-      include: {
+      // This list goes to the browser: no delivery or pickup codes, no rider push token.
+      select: {
+        id: true, code: true, status: true, paymentMethod: true, total: true, placedAt: true,
         customer: { select: { name: true, phone: true } },
-        branch: { include: { restaurant: { select: { name: true } } } },
-        assignment: { include: { rider: { include: { user: { select: { name: true } } } } } }
+        branch: { select: { name: true, restaurant: { select: { name: true } } } },
+        assignment: { select: { rider: { select: { user: { select: { name: true } } } } } }
       }
     }),
     prisma.order.count({ where }),

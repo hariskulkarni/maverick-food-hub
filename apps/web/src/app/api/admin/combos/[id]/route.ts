@@ -12,6 +12,7 @@ import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
 import { imageRef, optionalString, parseOrJsonError } from '@/server/zod-helpers';
@@ -66,7 +67,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await fetchOwned(id, r.id);
   if (!before) return Response.json({ error: 'Combo not found', reason: 'not_found' }, { status: 404 });
 
-  const parsed = parseOrJsonError(Patch, await req.json());
+  const parsed = parseOrJsonError(Patch, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
@@ -124,7 +125,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 
@@ -189,7 +190,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     entityId: id,
     before: serialise(before),
     after: after ? serialise({ ...after, _deleteMode: mode }) : { _deleteMode: mode },
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 

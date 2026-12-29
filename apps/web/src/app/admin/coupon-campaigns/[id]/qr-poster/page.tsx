@@ -16,7 +16,7 @@
  */
 import { notFound } from 'next/navigation';
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { money, fmtDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -31,7 +31,7 @@ export const metadata = { title: 'Campaign · QR poster' };
 const PUBLIC_BASE = brand.url;
 
 export default async function QrPosterPage({ params }: { params: Promise<{ id: string }> }) {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const { id } = await params;
 
   const campaign = await (prisma as any).couponCampaign.findFirst({

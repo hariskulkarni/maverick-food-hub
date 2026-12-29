@@ -2,13 +2,13 @@ import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/utils';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import Link from 'next/link';
 
 export const metadata = { title: 'Admin · Branches' };
 
 export default async function BranchesPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },
     include: { _count: { select: { menuItems: true, orders: true, riders: true } } }

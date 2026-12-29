@@ -5,6 +5,7 @@ import { healthScore } from '@/server/observability/overview';
 import { paymentProviderStatus } from '@/server/observability/providers';
 
 const quiet: AlertSignals = {
+  security: { loginFailures: 0, lockouts: 0, denied: 0, webhookRejects: 0, exports: 0, privileged: [] },
   api5m: { count: 100, errorRate: 0, p95: 120 },
   jobs: [{ job: 'kyc-expiry', health: 'OK', minutesSinceLastRun: 10, periodMin: 1440, consecutiveFailures: 0, lastError: null }],
   stuck: [{ key: 'RECEIVED_NOT_ACCEPTED', label: 'Received', count: 0, oldestMin: null, thresholdMin: 10 }],
@@ -27,6 +28,14 @@ describe('alert rules', () => {
     expect(keys({ ...quiet, api5m: { count: 100, errorRate: 0.03, p95: 100 } })).toEqual(['api_error_rate:WARNING']);
     expect(keys({ ...quiet, api5m: { count: 100, errorRate: 0.2, p95: 100 } })).toEqual(['api_error_rate:CRITICAL']);
     expect(keys({ ...quiet, api5m: { count: THRESHOLDS.minRequests - 1, errorRate: 1, p95: 9000 } })).toEqual([]);
+  });
+  it('suspicious activity: bursts warn, privileged changes always do', () => {
+    const security = { ...quiet.security, loginFailures: THRESHOLDS.loginFailures, denied: THRESHOLDS.denied - 1, exports: THRESHOLDS.exports };
+    expect(keys({ ...quiet, security })).toEqual(['login_failures:WARNING', 'bulk_export:WARNING']);
+    const privileged = [{ action: 'iam.superadmin.create', count: 1 }, { action: 'iam.role.assign', count: 2 }];
+    expect(keys({ ...quiet, security: { ...quiet.security, privileged } })).toEqual([
+      'privileged_change:iam.superadmin.create:CRITICAL', 'privileged_change:iam.role.assign:WARNING',
+    ]);
   });
   it('P95 latency', () => {
     expect(keys({ ...quiet, api5m: { count: 100, errorRate: 0, p95: THRESHOLDS.p95WarnMs } })).toEqual(['api_p95_latency:WARNING']);

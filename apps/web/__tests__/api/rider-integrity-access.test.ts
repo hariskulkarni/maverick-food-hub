@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 describe('GET queue — riders:read', () => {
-  it.each(['SUPER_ADMIN', 'ADMIN_ASSIST', 'QA', 'GUEST'])('%s → 200', async (role) => {
+  it.each(['SUPER_ADMIN', 'ADMIN_ASSIST'])('%s → 200', async (role) => {
     as(role);
     expect((await GET(getReq())).status).toBe(200);
   });

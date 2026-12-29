@@ -20,7 +20,7 @@ vi.mock('next-auth/providers/credentials', () => ({ default: (c: unknown) => c }
 vi.mock('next-auth/providers/google', () => ({ default: (c: unknown) => c }));
 vi.mock('@/server/auth.config', () => ({ authEdgeConfig: {} }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: async () => ({ ok: true }), whatsapp: async () => ({ ok: true }), email: async () => ({ ok: true }) } }));
-vi.mock('@/server/signup-bonus', () => ({ grantSignupBonus: async () => {} }));
+vi.mock('@/server/signup-bonus', () => ({ grantSignupBonus: async () => {}, bindSignupBonusPhone: async () => {} }));
 
 process.env.NEXTAUTH_SECRET ||= 'db-test-secret';
 

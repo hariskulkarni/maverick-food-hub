@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -95,7 +96,9 @@ export async function POST(req: NextRequest) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const session = await auth();
-  const body = CreateBody.parse(await req.json());
+  const input = await parseJsonBody(req, CreateBody);
+  if (!input.ok) return input.response;
+  const body = input.data;
 
   // Derive slug if missing. On collision, append -2, -3… until unique.
   const base = (body.slug ?? slugifyName(body.name)).trim() || slugifyName(body.name);

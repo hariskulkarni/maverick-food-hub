@@ -1,12 +1,12 @@
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { CrossSellClient } from './cross-sell-client';
 
 export const metadata = { title: 'Admin · Cross-sell' };
 export const dynamic = 'force-dynamic';
 
 export default async function CrossSellPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },
     orderBy: { createdAt: 'asc' },

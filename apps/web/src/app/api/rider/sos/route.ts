@@ -10,7 +10,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
-import { toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
+import { ownAssignmentId, toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
 import { runSosRound, serializeRiderSos, SOS_RESPONSE_WAIT_MS } from '@/server/safety/sos';
 
 export const runtime = 'nodejs';
@@ -64,7 +64,8 @@ export async function POST(req: Request) {
   const alert = await prisma.sosAlert.create({
     data: {
       riderId: profile.id,
-      assignmentId: toTrimmedString(b.assignmentId) ?? null,
+      // A wrong or unreadable delivery id is left out; it must never stop a call for help.
+      assignmentId: (await ownAssignmentId(b.assignmentId, profile.id).catch(() => null)) || null,
       lat: toFiniteNumber(b.lat) ?? null,
       lng: toFiniteNumber(b.lng) ?? null,
       note: toTrimmedString(b.note) ?? null,

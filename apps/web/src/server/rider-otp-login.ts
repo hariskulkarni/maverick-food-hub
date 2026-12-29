@@ -14,6 +14,7 @@ import { rateLimit } from '@/server/http/rate-limit';
 import { audit } from '@/server/audit';
 import { startRiderSession, type RiderClient } from '@/server/sessions';
 import { requestMeta } from '@/server/http/client-ip';
+import { log } from '@/server/log';
 
 
 const Body = z.object({
@@ -61,6 +62,7 @@ export async function verifyRiderOtp(req: NextRequest, client: RiderClient) {
       rider: { id: user.id, name: user.name ?? null, phone: user.phone ?? null }
     });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 400 });
+    log.warn({ err: (e as Error).message }, 'rider sign-in failed');
+    return Response.json({ error: 'Could not sign you in. Check the number and code, then try again.' }, { status: 400 });
   }
 }

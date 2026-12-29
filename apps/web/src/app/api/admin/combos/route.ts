@@ -15,6 +15,7 @@ import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
   const session = gate;
   const r = await requireRestaurant();
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest) {
       entityType: 'Combo',
       entityId: created.id,
       after: serialise(created),
-      ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+      ipAddress: clientIp(req.headers),
       userAgent: req.headers.get('user-agent') ?? undefined
     });
 

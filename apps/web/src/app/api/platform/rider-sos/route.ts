@@ -3,6 +3,8 @@
  * Super-admin only. ACTIVE alerts surfaced first; filter by ?status.
  */
 import { NextRequest } from 'next/server';
+import { SosStatus } from '@prisma/client';
+import { enumParam } from '@/server/http/validate';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 import { serializeSos } from './_serializers';
@@ -13,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const gate = await requireCapabilityApi('riders:read');
   if (gate instanceof Response) return gate;
-  const status = req.nextUrl.searchParams.get('status') || undefined;
+  const status = enumParam(SosStatus, req.nextUrl.searchParams.get('status'));
 
   const where: any = {};
   if (status) where.status = status;
