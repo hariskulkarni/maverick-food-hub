@@ -8,6 +8,7 @@
  * type ("+919876500001"), which is also how customer accounts are stored.
  */
 
+/** Codes our own server sends. The MSG91 widget has its own length (msg91-otp.ts, widgetOtpLength). */
 export const OTP_LENGTH = 6;
 
 /**
@@ -61,24 +62,24 @@ export function sanitizeOtp(input: string): string {
  * (one character, or a whole pasted / autofilled code).
  * Returns the new code and which box should take focus next.
  */
-export function applyOtpInput(code: string, index: number, raw: string): { code: string; focus: number } {
+export function applyOtpInput(code: string, index: number, raw: string, length = OTP_LENGTH): { code: string; focus: number } {
   const digits = raw.replace(/\D/g, '');
   if (!digits) return { code, focus: index };
   // A multi-digit value (paste, SMS autofill) fills from the box it landed in.
-  const chars = code.padEnd(OTP_LENGTH, ' ').split('');
-  let i = Math.max(0, Math.min(index, OTP_LENGTH - 1));
+  const chars = code.padEnd(length, ' ').split('');
+  let i = Math.max(0, Math.min(index, length - 1));
   for (const ch of digits) {
-    if (i >= OTP_LENGTH) break;
+    if (i >= length) break;
     chars[i] = ch;
     i += 1;
   }
   const next = chars.join('').replace(/\s+$/, '');
-  return { code: next, focus: Math.min(i, OTP_LENGTH - 1) };
+  return { code: next, focus: Math.min(i, length - 1) };
 }
 
 /** Backspace in box `index`: clear it, or step back and clear the previous one. */
-export function applyOtpBackspace(code: string, index: number): { code: string; focus: number } {
-  const chars = code.padEnd(OTP_LENGTH, ' ').split('');
+export function applyOtpBackspace(code: string, index: number, length = OTP_LENGTH): { code: string; focus: number } {
+  const chars = code.padEnd(length, ' ').split('');
   if (chars[index] && chars[index] !== ' ') {
     chars[index] = ' ';
     return { code: chars.join('').replace(/\s+$/, ''), focus: index };
@@ -89,6 +90,6 @@ export function applyOtpBackspace(code: string, index: number): { code: string; 
 }
 
 /** True once every box holds a digit. */
-export function isCompleteOtp(code: string): boolean {
-  return new RegExp(`^\\d{${OTP_LENGTH}}$`).test(code);
+export function isCompleteOtp(code: string, length = OTP_LENGTH): boolean {
+  return new RegExp(`^\\d{${length}}$`).test(code);
 }

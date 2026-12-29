@@ -1,5 +1,5 @@
 /**
- * POST /api/customer/phone/verify  { phone, code }
+ * POST /api/customer/phone/verify  { phone, code } or { phone, accessToken } (MSG91 widget)
  *
  * Verifies the phone OTP for the signed-in CUSTOMER and saves the number as
  * verified (server/customer-phone.ts → verifyCustomerPhone). Responses:
@@ -21,7 +21,8 @@ import { verifyCustomerPhone } from '@/server/customer-phone';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const Body = z.object({ phone: z.string().trim().max(20), code: z.string().trim().max(12) });
+const Body = z.object({ phone: z.string().trim().max(20), code: z.string().trim().max(12).optional(), accessToken: z.string().trim().min(1).max(4000).optional() })
+  .refine((b) => b.code || b.accessToken);
 
 export async function POST(req: NextRequest) {
   const rl = await rateLimit(req, { name: 'customer-phone-verify', limit: 20, windowMs: 60_000 });
@@ -33,9 +34,9 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Only customer accounts can add a phone here.' }, { status: 403 });
   }
   const parsed = Body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: 'Enter your number and the 6-digit code.' }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: 'Enter your number and the code.' }, { status: 400 });
 
-  const r = await verifyCustomerPhone({ userId: session.user.id, phone: parsed.data.phone, code: parsed.data.code });
+  const r = await verifyCustomerPhone({ userId: session.user.id, ...parsed.data });
   switch (r.status) {
     case 'verified':
       return Response.json(r);

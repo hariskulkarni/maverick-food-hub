@@ -19,7 +19,9 @@ import { Button } from '@/components/ui/button';
 import { PhoneField } from '../phone-field';
 import { OtpField } from '../otp-field';
 import { ConfettiBurst } from './confetti-burst';
-import { formatIndianMobile, isCompleteOtp, isValidIndianMobile, nationalFromE164 } from '@/lib/customer-auth';
+import { OTP_LENGTH, formatIndianMobile, isCompleteOtp, isValidIndianMobile, nationalFromE164 } from '@/lib/customer-auth';
+import { sendWidgetCode } from '@/lib/login-code';
+import { verifyWidgetOtp } from '@/lib/msg91-otp';
 import { welcomeUrl } from '@/lib/onboarding';
 
 export type VerifyPhase = 'phone' | 'otp' | 'success' | 'link' | 'conflict';
@@ -58,6 +60,9 @@ export function VerifyPhoneFlow({
   const [touched, setTouched] = useState(false);
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
+  // Digits in a code texted by the MSG91 widget; null when our own server sent it.
+  const [widgetLength, setWidgetLength] = useState<number | null>(null);
+  const otpLength = widgetLength ?? OTP_LENGTH;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
@@ -98,6 +103,7 @@ export function VerifyPhoneFlow({
         setNow(Date.now());
       }
       if (!r.ok) throw new Error(data?.error || 'Could not send the code. Please try again.');
+      setWidgetLength(data.useWidget ? await sendWidgetCode(phone) : null);
       setResendAt(Date.now() + 45_000);
       setNow(Date.now());
       setDevCode(data.devCode ?? null);
@@ -111,14 +117,25 @@ export function VerifyPhoneFlow({
   }
 
   async function verify(c = code) {
-    if (!isCompleteOtp(c) || busy) return;
+    if (!isCompleteOtp(c, otpLength) || busy) return;
     setBusy(true);
     setError(null);
     try {
+      let proof: { code: string } | { accessToken: string } = { code: c };
+      if (widgetLength) {
+        try {
+          proof = { accessToken: await verifyWidgetOtp(c) };
+        } catch (e) {
+          setError((e as Error).message);
+          setCode('');
+          setShakeKey((k) => k + 1);
+          return;
+        }
+      }
       const r = await fetch('/api/customer/phone/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code: c }),
+        body: JSON.stringify({ phone, ...proof }),
       });
       const data = await r.json().catch(() => ({}));
       if (r.ok && data.status === 'verified') {
@@ -230,7 +247,7 @@ export function VerifyPhoneFlow({
   }
 
   if (phase === 'otp') {
-    const codeOk = isCompleteOtp(code);
+    const codeOk = isCompleteOtp(code, otpLength);
     return (
       <form noValidate className="space-y-5" onSubmit={(e) => { e.preventDefault(); void verify(); }}>
         <div>
@@ -242,7 +259,7 @@ export function VerifyPhoneFlow({
             <ArrowLeft className="size-4" aria-hidden="true" /> Change number
           </button>
           <p id="vp-otp-help" className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-            {devCode ? 'Test account: no SMS is sent for this number.' : <>We texted a 6-digit code to <span className="font-semibold text-foreground">{formatIndianMobile(phone)}</span></>}
+            {devCode ? 'Test account: no SMS is sent for this number.' : <>We texted a {otpLength}-digit code to <span className="font-semibold text-foreground">{formatIndianMobile(phone)}</span></>}
           </p>
         </div>
         {devCode && (
@@ -261,6 +278,7 @@ export function VerifyPhoneFlow({
             disabled={busy}
             invalid={!!error}
             describedBy="vp-otp-help vp-otp-error"
+            length={otpLength}
             animated
           />
         </div>
@@ -306,7 +324,7 @@ export function VerifyPhoneFlow({
         </div>
         <p id="vp-phone-help" className="flex items-center gap-1.5 text-sm text-muted-foreground">
           {phoneOk ? (
-            <><Check className="size-4 text-success" aria-hidden="true" /> Looks good! We&apos;ll text you a 6-digit code.</>
+            <><Check className="size-4 text-success" aria-hidden="true" /> Looks good! We&apos;ll text you a code.</>
           ) : (
             'Riders and restaurants use it to reach you about your order.'
           )}

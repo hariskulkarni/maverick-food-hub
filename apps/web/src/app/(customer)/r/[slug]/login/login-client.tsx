@@ -11,12 +11,16 @@ import { useEffect, useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { toast } from 'sonner';
 import { CustomerPhoneFlow } from '@/components/auth/customer/customer-phone-flow';
+import { OTP_LENGTH } from '@/lib/customer-auth';
+import { CodeSendError, sendLoginCode, signInWithCode, type SentCode } from '@/lib/login-code';
 import { welcomeUrl } from '@/lib/onboarding';
 
 export function CustomerLoginClient({ slug, googleEnabled = false }: { slug: string; googleEnabled?: boolean }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [otpLength, setOtpLength] = useState(OTP_LENGTH);
+  const [codeVia, setCodeVia] = useState<SentCode['via']>('server');
   const [devCode, setDevCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,42 +41,35 @@ export function CustomerLoginClient({ slug, googleEnabled = false }: { slug: str
     setError(null);
     setBusy(true);
     try {
-      const r = await fetch('/api/auth/otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone })
-      });
-      const data = await r.json();
-      if (r.status === 429 && Number(data?.retryAfter) > 0) {
-        setResendAt(Date.now() + Number(data.retryAfter) * 1000);
-        setNow(Date.now());
-      }
-      if (!r.ok) throw new Error(data?.error || 'Could not send the code. Please try again.');
+      const sent = await sendLoginCode(phone);
+      setCodeVia(sent.via);
+      setOtpLength(sent.length);
+      setDevCode(sent.devCode);
       setResendAt(Date.now() + 45_000);
       setNow(Date.now());
       setOtpSent(true);
-      if (data.devCode) {
-        setDevCode(data.devCode);
-        toast.success(`Test code: ${data.devCode}`);
-      } else {
-        toast.success('OTP sent');
-      }
+      toast.success(sent.devCode ? `Test code: ${sent.devCode}` : 'OTP sent');
     } catch (e) {
+      if (e instanceof CodeSendError && e.retryAfterSeconds > 0) {
+        setResendAt(Date.now() + e.retryAfterSeconds * 1000);
+        setNow(Date.now());
+      }
       setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   async function verifyOtp(typed?: string) {
     setBusy(true);
-    // Auto-submit passes the full code: `code` state is one keystroke behind then.
-    const r = await signIn('phone-otp', { phone, code: typed ?? code, purpose: 'login', redirect: false });
-    setBusy(false);
-    if (r?.error) return setError('That code is wrong or has expired. Check it, or tap Resend code.');
-    // Hard-navigate (via /welcome, which onboards brand-new customers) back to
-    // the restaurant page so the layout/header re-renders signed in.
-    window.location.href = welcomeUrl(`/r/${slug}`);
+    try {
+      // Auto-submit passes the full code: `code` state is one keystroke behind then.
+      const problem = await signInWithCode(codeVia, phone, typed ?? code);
+      if (problem) return setError(problem);
+      // Hard-navigate (via /welcome, which onboards brand-new customers) back to
+      // the restaurant page so the layout/header re-renders signed in.
+      window.location.href = welcomeUrl(`/r/${slug}`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally { setBusy(false); }
   }
 
   return (
@@ -81,6 +78,7 @@ export function CustomerLoginClient({ slug, googleEnabled = false }: { slug: str
       phone={phone}
       onPhoneChange={(v) => { setPhone(v); setError(null); }}
       code={code}
+      otpLength={otpLength}
       onCodeChange={(v) => { setCode(v); setError(null); }}
       busy={busy}
       error={error}

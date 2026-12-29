@@ -85,4 +85,11 @@ describe('OTP helpers', () => {
     expect(isCompleteOtp('12345')).toBe(false);
     expect(isCompleteOtp('12 456')).toBe(false);
   });
+
+  it('follows a 4-digit length', () => {
+    expect(applyOtpInput('', 0, '123456', 4)).toEqual({ code: '1234', focus: 3 });
+    expect(applyOtpBackspace('1234', 3, 4)).toEqual({ code: '123', focus: 3 });
+    expect(isCompleteOtp('1234', 4)).toBe(true);
+    expect(isCompleteOtp('123456', 4)).toBe(false);
+  });
 });
