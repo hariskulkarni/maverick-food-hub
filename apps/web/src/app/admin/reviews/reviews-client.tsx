@@ -158,7 +158,7 @@ export function ReviewsClient() {
           {syncMsg && (
             <span className="text-sm text-muted-foreground" role="status">
               {syncMsg.text}
-              {syncMsg.notConnected && (<>{' '}<a href="/admin/settings" className="text-primary underline">Open settings</a></>)}
+              {syncMsg.notConnected && (<>{' '}<Link href="/admin/settings" className="text-primary underline">Open settings</Link></>)}
             </span>
           )}
           <Button asChild variant="outline" className="min-h-[44px] gap-2 rounded-full">

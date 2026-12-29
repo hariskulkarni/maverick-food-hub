@@ -7,6 +7,7 @@
  * serialisable object to the client wizard. Every step writes through the
  * existing admin APIs; router.refresh() re-runs this loader afterwards.
  */
+import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { parseStorefrontConfig } from '@/server/storefront-cms';
@@ -98,10 +99,10 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   return (
     <div className="p-4 sm:p-6 max-w-5xl">
       {novaryqFlagOn() && (
-        <a href="/admin/integrations" className="mb-4 block rounded-xl border bg-card p-4 text-sm transition-colors hover:bg-accent">
+        <Link href="/admin/integrations" className="mb-4 block rounded-xl border bg-card p-4 text-sm transition-colors hover:bg-accent">
           <b>Already on Novaryq India?</b> Connect your POS instead of typing your menu: Flavrly orders go to your Novaryq kitchen,
           and your Novaryq menu, prices and sold-out items stay in sync. <span className="text-primary">Set up POS integration →</span>
-        </a>
+        </Link>
       )}
       <OnboardingWizard data={JSON.parse(JSON.stringify(data))} initialStep={isStepKey(step) ? step : data.progress.currentStep} />
     </div>

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { MenuManager } from './menu-manager';
@@ -58,7 +59,7 @@ export async function MenuWorkspace() {
         <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
           <b>POS: Novaryq.</b> Your menu is managed in Novaryq: names, prices and availability of the {lockedIds.length} linked items sync here automatically.
           You can still edit photos, descriptions, sizes and add-ons, and Flavrly-only items.{' '}
-          <a href="/admin/integrations" className="text-primary underline">POS integration</a>
+          <Link href="/admin/integrations" className="text-primary underline">POS integration</Link>
           {master.manageUrl && <> · <a href={master.manageUrl} target="_blank" rel="noreferrer noopener" className="text-primary underline">Manage in Novaryq</a></>}
         </div>
       ) : (

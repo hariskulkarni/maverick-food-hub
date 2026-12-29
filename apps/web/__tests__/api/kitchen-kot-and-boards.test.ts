@@ -45,7 +45,7 @@ describe('KOT', () => {
     expect(html).toContain('Dine-in · Table T4');
     expect(html).toMatch(/25 Oct 2026, 12:30\s?am/i);
     // The staff policy blocks inline handlers and scripts: printing has to come from a file.
-    expect(html).not.toMatch(/<[^>]+\son\w+=|<script>/);
+    expect(html).not.toMatch(/<[^>]+\son\w+=|<script(?! src=)/i);
     expect(html).toContain('<script src="/kot-print.js">');
     expect(readFileSync('public/kot-print.js', 'utf8')).toContain('print()');
   });
