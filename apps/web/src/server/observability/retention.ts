@@ -6,10 +6,13 @@
  * daily table-size snapshot used for growth tracking.
  * Also prunes rider insights data (GPS breadcrumbs, status events, device
  * context) — see src/server/rider-insights/retention.ts.
+ * Old personal data (messages, sessions, login codes) goes only when a super admin
+ * has switched that on — see src/server/data-retention.ts.
  */
 import { prisma } from '../db';
 import { snapshotTableSizes } from './q-infra';
 import { runRiderInsightsRetention } from '../rider-insights/retention';
+import { runDataRetention } from '../data-retention';
 
 export const RETENTION_DAYS = { requestMinutes: 30, eventMinutes: 30, errors: 14, jobRuns: 90, alerts: 90, probeEvents: 7 } as const;
 
@@ -32,9 +35,11 @@ export async function runRetention() {
   ]);
   // Isolated: a rider-insights failure must not stop observability pruning.
   const riderInsights = await runRiderInsightsRetention().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+  const personalData = await runDataRetention().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
   await snapshotTableSizes();
   return {
     riderInsights,
+    personalData,
     deleted: {
       requestMinutes: req.count,
       eventMinutes: evt.count,

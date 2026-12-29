@@ -7,7 +7,7 @@ import {
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { reportApiError } from '@/lib/api-error';
 import { checkReplySafety } from '@/lib/review-reply-safety';
 import { renderTemplate } from '@/lib/review-templates';
@@ -55,7 +55,7 @@ export function Stars({ n }: { n: number }) {
   );
 }
 
-const fmt = (d: string | null | undefined) => (d ? new Date(d).toLocaleString() : '');
+const fmt = (d: string | null | undefined) => (d ? fmtDate(d) : '');
 
 export function relTime(d: string | null) {
   if (!d) return '';

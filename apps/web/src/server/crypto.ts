@@ -12,6 +12,15 @@
  *     extra setup. This path is unreachable in production.
  *
  * Ciphertext format: base64( iv(12) ‖ authTag(16) ‖ ciphertext )
+ *   Once a previous key is set, new values are written as k<keyId>:<the same>,
+ *   where keyId is the start of the key's SHA-256. A value without it was
+ *   written before any key change and is tried with every key.
+ *
+ * Changing the key: put the old one in INTEGRATION_ENCRYPTION_KEY_PREVIOUS
+ * (comma separated when there are several), set the new
+ * INTEGRATION_ENCRYPTION_KEY and restart. Old values still open and move to the
+ * new key when they are next saved. Remove an old key only when no value needs
+ * it; until then keep both safe. Older app versions cannot read k<keyId> values.
  *
  * Generate a production key with:  openssl rand -base64 32
  */
@@ -20,22 +29,25 @@ import { createCipheriv, createDecipheriv, randomBytes, createHash } from 'crypt
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 
+function parseKey(raw: string, name: string): Buffer {
+  const buf = Buffer.from(raw, 'base64');
+  if (buf.length !== 32) {
+    throw new Error(`${name} must decode to exactly 32 bytes (got ${buf.length}). Generate one with: openssl rand -base64 32`);
+  }
+  return buf;
+}
+
+function previousKeys(): Buffer[] {
+  return (process.env.INTEGRATION_ENCRYPTION_KEY_PREVIOUS ?? '')
+    .split(',').map((k) => k.trim()).filter(Boolean)
+    .map((k) => parseKey(k, 'INTEGRATION_ENCRYPTION_KEY_PREVIOUS'));
+}
+
+const keyId = (key: Buffer) => createHash('sha256').update(key).digest('hex').slice(0, 8);
+
 function resolveKey(): Buffer {
   const raw = process.env.INTEGRATION_ENCRYPTION_KEY;
-  if (raw) {
-    let buf: Buffer;
-    try {
-      buf = Buffer.from(raw, 'base64');
-    } catch {
-      throw new Error('INTEGRATION_ENCRYPTION_KEY is not valid base64. Generate one with: openssl rand -base64 32');
-    }
-    if (buf.length !== 32) {
-      throw new Error(
-        `INTEGRATION_ENCRYPTION_KEY must decode to exactly 32 bytes (got ${buf.length}). Generate one with: openssl rand -base64 32`
-      );
-    }
-    return buf;
-  }
+  if (raw) return parseKey(raw, 'INTEGRATION_ENCRYPTION_KEY');
 
   // No dedicated key set.
   if (IS_PROD) {
@@ -64,20 +76,34 @@ export function encryptJSON(plain: unknown): string {
   const data = Buffer.from(JSON.stringify(plain), 'utf8');
   const enc = Buffer.concat([cipher.update(data), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return Buffer.concat([iv, tag, enc]).toString('base64');
+  const blob = Buffer.concat([iv, tag, enc]).toString('base64');
+  // Tagged only after a key change, so the previous release can still read everything until then.
+  return previousKeys().length ? `k${keyId(key)}:${blob}` : blob;
 }
 
 export function decryptJSON<T = unknown>(blob: string): T {
-  const key = resolveKey();
-  const buf = Buffer.from(blob, 'base64');
+  const [, id, body] = /^k([0-9a-f]{8}):(.*)$/s.exec(blob) ?? [null, null, blob];
+  const keys = [resolveKey(), ...previousKeys()].filter((k) => !id || keyId(k) === id);
+  if (!keys.length) throw new Error(`No encryption key with id ${id} is configured. Add it to INTEGRATION_ENCRYPTION_KEY_PREVIOUS.`);
+  const buf = Buffer.from(body!, 'base64');
   if (buf.length < 12 + 16 + 1) throw new Error('ciphertext too short');
   const iv = buf.subarray(0, 12);
   const tag = buf.subarray(12, 28);
   const ct = buf.subarray(28);
-  const decipher = createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(tag);
-  const dec = Buffer.concat([decipher.update(ct), decipher.final()]);
-  return JSON.parse(dec.toString('utf8')) as T;
+  let failure: unknown;
+  for (const key of keys) {
+    let dec: Buffer;
+    try {
+      const decipher = createDecipheriv('aes-256-gcm', key, iv);
+      decipher.setAuthTag(tag);
+      dec = Buffer.concat([decipher.update(ct), decipher.final()]);
+    } catch (e) {
+      failure = e; // wrong key or changed data: GCM cannot tell which, so try the next key
+      continue;
+    }
+    return JSON.parse(dec.toString('utf8')) as T;
+  }
+  throw failure;
 }
 
 const FIELD_PREFIX = 'enc:v1:';

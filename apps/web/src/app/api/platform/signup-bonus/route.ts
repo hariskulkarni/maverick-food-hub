@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { SIGNUP_BONUS_CONFIG_FIELDS } from '@/server/platform-rows';
 import { audit } from '@/server/audit';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { clientIp } from '@/server/http/client-ip';
@@ -44,9 +45,9 @@ const DEFAULTS = {
 export async function GET() {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
-  let cfg = await (prisma as any).signupBonusConfig.findUnique({ where: { id: 'singleton' } });
+  let cfg = await (prisma as any).signupBonusConfig.findUnique({ where: { id: 'singleton' }, select: SIGNUP_BONUS_CONFIG_FIELDS });
   if (!cfg) {
-    cfg = await (prisma as any).signupBonusConfig.create({ data: DEFAULTS });
+    cfg = await (prisma as any).signupBonusConfig.create({ data: DEFAULTS, select: SIGNUP_BONUS_CONFIG_FIELDS });
   }
   return Response.json(cfg);
 }
@@ -95,5 +96,5 @@ export async function PUT(req: NextRequest) {
     userAgent: req.headers.get('user-agent') ?? null
   });
 
-  return Response.json(after);
+  return Response.json({ ok: true });
 }

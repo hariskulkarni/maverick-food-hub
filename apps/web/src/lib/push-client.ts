@@ -59,10 +59,18 @@ export async function unsubscribeFromPush(): Promise<void> {
   const sub = await getExistingSubscription();
   if (!sub) return;
   const endpoint = sub.endpoint;
-  await fetch('/api/push/unsubscribe', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ endpoint })
-  }).catch(() => undefined);
-  await sub.unsubscribe().catch(() => undefined);
+  // Together: either one alone already stops the alerts, so a hanging request cannot keep them on.
+  await Promise.all([
+    fetch('/api/push/unsubscribe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ endpoint })
+    }).catch(() => undefined),
+    sub.unsubscribe().catch(() => undefined)
+  ]);
+}
+
+/** Before signing out: the next person at this browser must not get this account's alerts. Never holds sign-out up. */
+export async function dropPushBeforeSignOut(): Promise<void> {
+  await Promise.race([unsubscribeFromPush().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
 }

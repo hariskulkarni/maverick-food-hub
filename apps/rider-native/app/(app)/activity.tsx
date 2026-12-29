@@ -28,6 +28,7 @@ import {
 } from '../../lib/api';
 import { colors, spacing, radius, font } from '../../lib/theme';
 import { orderHold } from '../../lib/order-hold';
+import { IST } from '../../lib/ist';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -49,8 +50,8 @@ function rupees(n: number): string {
 function fmtWhen(iso: string | null): string {
   if (!iso) return 'Time n/a';
   const d = new Date(iso);
-  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: IST });
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
   return `${date} · ${time}`;
 }
 

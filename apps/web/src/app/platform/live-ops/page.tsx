@@ -6,6 +6,7 @@
  * that admins acknowledge or resolve. Backed by the stuck-order detector at
  * /api/platform/escalations/scan.
  */
+import { istStartOfDay } from '@/lib/ist';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformLiveOpsPage() {
   await requireCapability('ops:read');
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = istStartOfDay();
 
   const [
     escalations,

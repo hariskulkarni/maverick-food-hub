@@ -234,10 +234,7 @@ Per-restaurant credentials always win over env.
 
 ### 5. Schedule the reconciliation sweep
 
-```
-*/5 * * * * curl -fsS -X POST https://<domain>/api/platform/jobs/phonepe-reconcile/run \
-              -H "x-internal-secret: $INTERNAL_CRON_SECRET"
-```
+It is one of the lines in `deploy/flavrly-jobs.cron`. Install them all with `sudo deploy/phonepe-setup.sh cron`.
 
 This is not optional in production. It is what closes out payments whose webhook
 never arrived and retires orders whose checkout expired unpaid.

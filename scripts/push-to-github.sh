@@ -73,7 +73,9 @@ fi
 USE_SSH="false"
 
 # If user already has an SSH key registered on github.com, prefer SSH
-if ssh -T -o BatchMode=yes -o ConnectTimeout=5 git@github.com 2>&1 | grep -q "successfully authenticated"; then
+# GitHub ends this with exit 1 even when it works, so a pipe under pipefail would always say no.
+ssh_answer="$(ssh -T -o BatchMode=yes -o ConnectTimeout=5 git@github.com 2>&1 || true)"
+if [[ "$ssh_answer" == *"successfully authenticated"* ]]; then
   ok "SSH to github.com works — using SSH"
   USE_SSH="true"
 fi
@@ -100,7 +102,8 @@ if [[ "$USE_SSH" == "false" ]]; then
     fi
 
     say "Adding the public key to your GitHub account"
-    if ! gh ssh-key list 2>/dev/null | grep -q "$(cut -d' ' -f2 < "$SSH_KEY.pub")"; then
+    registered="$(gh ssh-key list 2>/dev/null || true)"
+    if [[ "$registered" != *"$(cut -d' ' -f2 < "$SSH_KEY.pub")"* ]]; then
       # Refresh gh scopes to include admin:public_key if missing
       if ! gh ssh-key add "$SSH_KEY.pub" --title "MacBook $(hostname -s) $(date +%Y-%m-%d)" 2>/dev/null; then
         warn "gh needs more scopes — refreshing"

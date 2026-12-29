@@ -31,6 +31,7 @@ import PayoutsPage from '@/app/platform/rider-payouts/page';
 import DashboardPage from '@/app/platform/page';
 import TeamPage from '@/app/admin/team/page';
 import ChallengesPage from '@/app/admin/challenges/page';
+import PlatformChallengesPage from '@/app/platform/challenges/page';
 import SettingsPage from '@/app/admin/settings/page';
 import MyOrdersPage from '@/app/(customer)/orders/page';
 import BrandPage from '@/app/(customer)/brand/[slug]/page';
@@ -109,6 +110,19 @@ describe('a refused caller reads nothing', () => {
     await DashboardPage();
     expect(lists()[0].args.include.customer).toEqual({ select: { name: true, phone: true } });
   });
+  it('dashboard: money totals are neither read nor shown to a developer', async () => {
+    const at = new Date();
+    h.rows['order.findMany'] = [{ id: 'o1', code: 'X1', status: 'DELIVERED', placedAt: at, total: 98765, customer: { name: 'C' }, branch: { restaurant: { name: 'Test Kitchen', logoUrl: null } } }];
+    h.rows['order.aggregate'] = { _sum: { total: 98765 }, _count: 1 };
+    h.rows['order.groupBy'] = [{ branchId: 'b1', _sum: { total: 98765 }, _count: 1 }];
+    h.rows['branch.findMany'] = [{ id: 'b1', restaurant: { id: 'r1', name: 'Test Kitchen', slug: 'r1', logoUrl: null } }];
+    const show = async (role: string) => { h.user = { id: 'u1', role }; h.queries.length = 0; return JSON.stringify(await DashboardPage(), (k, v) => (k === 'type' || k === 'icon' ? undefined : v)); };
+    const dev = await show('DEVELOPER');
+    expect(dev).not.toMatch(/98,765|98765|GMV/);
+    expect(dev).toContain('Test Kitchen');
+    expect(read('order').filter((q) => q.op === 'aggregate')).toEqual([]);
+    expect(await show('SUPER_ADMIN')).toMatch(/98,765/);
+  });
 });
 
 describe('what a page loads and sends', () => {
@@ -117,6 +131,17 @@ describe('what a page loads and sends', () => {
     await ChallengesPage();
     expect(read('challenge')[0].args.where).toEqual({ restaurantId: 'r1' });
     for (const q of [...read('challengeReward'), ...read('challengeProgress')]) expect(q.args.where.challenge).toEqual({ restaurantId: 'r1' });
+  });
+  it('platform challenges: super admins only, every challenge, with the write buttons', async () => {
+    for (const role of ['ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST', 'ADMIN', 'CUSTOMER']) {
+      h.user = { id: 'u1', role };
+      expect(await status(PlatformChallengesPage()), role).toBe(403);
+    }
+    expect(h.queries).toEqual([]);
+    h.user = { id: 'u1', role: 'SUPER_ADMIN' };
+    const props = propsOf(await PlatformChallengesPage(), 'ChallengesClient');
+    expect(props.canManage).toBe(true);
+    expect(read('challenge')[0].args.where).toEqual({});
   });
   it('settings: the branding form gets no tax, bank or commission fields', async () => {
     member('ADMIN');

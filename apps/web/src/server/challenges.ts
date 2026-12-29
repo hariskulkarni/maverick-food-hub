@@ -43,8 +43,10 @@
  *   - Cancelled/refunded/payment-failed orders never reach this module —
  *     the hook only fires on the DELIVERED transition.
  */
+import { addDaysToKey, istDayKey, istParts } from '@/lib/ist';
 import type { ChallengeType, ChallengeWindow, ChallengeRewardType } from '@prisma/client';
 import { prisma } from './db';
+import { orderedPhoneHash } from './offers';
 import { audit } from './audit';
 import { clampTwo } from '@/lib/utils';
 
@@ -109,24 +111,19 @@ function num(v: any, fallback = 0): number {
 /** Return the Sunday-of-week ISO string for any date. Used by WEEKEND_STREAK
  *  to canonicalise "the customer ordered on Saturday or Sunday of this week". */
 function sundayISO(d: Date): string {
-  const c = new Date(d);
-  const day = c.getDay(); // 0..6 (Sun..Sat)
-  // Move forward to Sunday: 0 stays, 1..6 advance (7-day) - day mod 7
-  const advance = day === 0 ? 0 : 7 - day;
-  c.setDate(c.getDate() + advance);
-  c.setHours(0, 0, 0, 0);
-  return c.toISOString().slice(0, 10);
+  // India week: Sunday stays, Mon..Sat move forward to the coming Sunday.
+  return addDaysToKey(istDayKey(d), (7 - istParts(d).dayOfWeek) % 7);
 }
 
 /** Is the given date on Sat or Sun? */
 function isWeekend(d: Date): boolean {
-  const day = d.getDay();
+  const day = istParts(d).dayOfWeek;
   return day === 0 || day === 6;
 }
 
 /** Calendar-month identifier "YYYY-MM" used to scope MONTHLY windows. */
 function monthKey(d: Date): string {
-  return d.toISOString().slice(0, 7);
+  return istDayKey(d).slice(0, 7);
 }
 function weekKey(d: Date): string {
   // ISO week-ish: use sundayISO as a stable string sort key.
@@ -231,16 +228,16 @@ export function applyOrderToProgress(
         return { next: prev, justCompleted: false };
       }
       const thisSunday = sundayISO(new Date(order.placedAt));
+      // Older rows may hold the Saturday of that weekend; sundayISO moves it to the Sunday.
+      const lastSunday = meta.lastWeekendISO && sundayISO(new Date(meta.lastWeekendISO));
       // First-ever weekend hit
-      if (!meta.lastWeekendISO) {
+      if (!lastSunday) {
         meta.lastWeekendISO = thisSunday;
         value = 1;
-      } else if (thisSunday === meta.lastWeekendISO) {
+      } else if (thisSunday === lastSunday) {
         // Same weekend — no extra credit, but still record the order.
       } else {
-        const lastSundayDate = new Date(meta.lastWeekendISO + 'T00:00:00');
-        const thisSundayDate = new Date(thisSunday + 'T00:00:00');
-        const daysApart = Math.round((thisSundayDate.getTime() - lastSundayDate.getTime()) / 86_400_000);
+        const daysApart = Math.round((Date.parse(thisSunday) - Date.parse(lastSunday)) / 86_400_000);
         if (daysApart === 7) {
           value = prev.value + 1;
           meta.lastWeekendISO = thisSunday;
@@ -389,7 +386,7 @@ export async function issueRewardForCompletion(
   // Refuse if same phone already redeemed (multi-account abuse).
   if (phoneSnapshot) {
     const phoneAbuse = await (prisma as any).challengeReward.count({
-      where: { challengeId: challenge.id, phoneSnapshot, NOT: { userId } }
+      where: { challengeId: challenge.id, phoneSnapshot: { in: [phoneSnapshot, orderedPhoneHash(phoneSnapshot)] }, NOT: { userId } }
     });
     if (phoneAbuse > 0) return null;
   }
@@ -406,7 +403,7 @@ export async function issueRewardForCompletion(
     // Map ChallengeRewardType → Offer's reward shape.
     const offerData: any = {
       name: `Challenge reward · ${challenge.name}`,
-      description: `Auto-issued from "${challenge.name}". Code expires ${expiresAt.toISOString().slice(0, 10)}.`,
+      description: `Auto-issued from "${challenge.name}". Code expires ${istDayKey(expiresAt)}.`,
       type: challenge.rewardType === 'PERCENT_OFF' ? 'PERCENTAGE' : 'FIXED',
       code,
       percentOff: challenge.rewardType === 'PERCENT_OFF' ? Number(challenge.rewardValue) : null,

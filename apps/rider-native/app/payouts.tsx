@@ -33,6 +33,7 @@ import {
   type PayoutMethod,
 } from '../lib/api-payments';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST } from '../lib/ist';
 
 function rupees(n: number): string {
   return Number.isFinite(n) ? `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '₹0';
@@ -41,8 +42,8 @@ function rupees(n: number): string {
 function fmtWhen(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
-  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: IST });
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
   return `${date} · ${time}`;
 }
 

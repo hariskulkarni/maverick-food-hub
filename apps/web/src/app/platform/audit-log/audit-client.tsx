@@ -11,6 +11,7 @@
  * when filters change. We keep ≤200 rows on screen — large investigations
  * should narrow the filters or hit the API directly.
  */
+import { istDayKey } from '@/lib/ist';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { csvLine } from '@/server/reports/csv';
@@ -120,7 +121,7 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `audit-log-${istDayKey()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -199,7 +200,7 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
                   <tr key={r.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => setActiveId(r.id)}>
                     <td className="px-4 py-3 whitespace-nowrap text-xs">
                       <div>{fmtDate(r.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</div>
-                      <div className="text-muted-foreground text-[10px]">{new Date(r.createdAt).toISOString().replace('T', ' ').slice(0, 19)}</div>
+                      <div className="text-muted-foreground text-[10px]">{fmtDate(r.createdAt, { dateStyle: 'medium', timeStyle: 'medium' })}</div>
                     </td>
                     <td className="px-4 py-3">
                       {r.actor ? (
@@ -244,7 +245,7 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
         >
           <DrawerSection title="Context">
             <div className="p-4 grid grid-cols-2 gap-3 text-sm">
-              <Cell label="Time"     value={new Date(activeRow.createdAt).toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'long' })} />
+              <Cell label="Time"     value={fmtDate(activeRow.createdAt, { dateStyle: 'full', timeStyle: 'long' })} />
               <Cell label="Actor"    value={activeRow.actor?.name || activeRow.actor?.email || activeRow.actor?.phone || activeRow.actorId || 'System'} />
               <Cell label="Actor ID" value={activeRow.actorId ?? '—'} mono />
               <Cell label="Entity"   value={`${activeRow.entityType}${activeRow.entityId ? ` · ${activeRow.entityId}` : ''}`} mono />

@@ -5,6 +5,7 @@
  * chips (today / 7d / 30d). Each row is a 1-line summary, with an expandable
  * before/after diff when both snapshots are present.
  */
+import { fmtDate } from '@/lib/utils';
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -25,7 +26,7 @@ function relativeTime(iso: string): string {
   if (hr < 24) return `${hr} hr ago`;
   const days = Math.round(hr / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString();
+  return fmtDate(iso, { dateStyle: 'medium' });
 }
 
 function iconFor(action: string) {

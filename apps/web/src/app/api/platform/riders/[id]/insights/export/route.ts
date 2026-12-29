@@ -10,7 +10,7 @@ import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { csvResponse } from '@/server/reports/csv';
-import { formatIst } from '@/lib/ist';
+import { formatIst, istDayKey } from '@/lib/ist';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -122,5 +122,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     after: { kind, from: from.toISOString(), to: to.toISOString(), rows: rows.length },
   }).catch(() => {});
 
-  return csvResponse({ headers, rows, filename: `rider-${id}-${kind}-${from.toISOString().slice(0, 10)}_${to.toISOString().slice(0, 10)}.csv` });
+  return csvResponse({ headers, rows, filename: `rider-${id}-${kind}-${istDayKey(from)}_${istDayKey(to)}.csv` });
 }

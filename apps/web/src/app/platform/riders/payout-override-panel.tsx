@@ -17,6 +17,7 @@
  * DELETE the same path to revert to platform default. All API mutations are
  * audited server-side.
  */
+import { istInputValue, istInputToDate } from '@/lib/ist';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -116,8 +117,8 @@ export function PayoutOverridePanel({ riderId }: { riderId: string }) {
             maxPayout:      toStr(j.override.maxPayout),
             codHandlingFee: toStr(j.override.codHandlingFee),
             notes:          j.override.notes ?? '',
-            effectiveFrom:  j.override.effectiveFrom ? new Date(j.override.effectiveFrom).toISOString().slice(0, 16) : '',
-            effectiveTo:    j.override.effectiveTo   ? new Date(j.override.effectiveTo).toISOString().slice(0, 16)   : ''
+            effectiveFrom:  istInputValue(j.override.effectiveFrom),
+            effectiveTo:    istInputValue(j.override.effectiveTo)
           });
         } else {
           setDraft(EMPTY_DRAFT);
@@ -170,8 +171,8 @@ export function PayoutOverridePanel({ riderId }: { riderId: string }) {
         maxPayout:      toNumOrNull(draft.maxPayout),
         codHandlingFee: toNumOrNull(draft.codHandlingFee),
         notes: draft.notes || null,
-        effectiveFrom: draft.effectiveFrom ? new Date(draft.effectiveFrom).toISOString() : null,
-        effectiveTo:   draft.effectiveTo   ? new Date(draft.effectiveTo).toISOString()   : null
+        effectiveFrom: draft.effectiveFrom ? istInputToDate(draft.effectiveFrom).toISOString() : null,
+        effectiveTo:   draft.effectiveTo   ? istInputToDate(draft.effectiveTo).toISOString()   : null
       };
       const r = await fetch(`/api/platform/riders/${riderId}/payout-override`, {
         method: 'PUT',

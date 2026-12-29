@@ -1,3 +1,4 @@
+import { istStartOfDay } from '@/lib/ist';
 import { OrderStatus, PaymentMethod } from '@prisma/client';
 import { prisma } from '@/server/db';
 import { enumParam } from '@/server/http/validate';
@@ -39,8 +40,8 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
     ];
   }
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+  const today = istStartOfDay();
+  const yesterday = new Date(today.getTime() - 86_400_000);
 
   const [orders, totalMatching, restaurants, paidAgg, todayAgg, yesterdayAgg, slaAgg] = await Promise.all([
     prisma.order.findMany({

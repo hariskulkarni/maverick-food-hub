@@ -14,6 +14,7 @@
  *   ?limit=200        cap rows (default 200, max 1000)
  */
 import { NextRequest } from 'next/server';
+import { isDayKey, istEndOfDay, istStartOfDay } from '@/lib/ist';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { Prisma } from '@prisma/client';
@@ -43,9 +44,10 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: 'from / to must be valid ISO dates.' }, { status: 400 });
   }
   if (fromDate || toDate) {
+    // A plain day means that whole day in India.
     where.createdAt = {};
-    if (fromDate) (where.createdAt as any).gte = fromDate;
-    if (toDate)   (where.createdAt as any).lte = toDate;
+    if (fromDate) (where.createdAt as any).gte = isDayKey(from!) ? istStartOfDay(from!) : fromDate;
+    if (toDate)   (where.createdAt as any).lte = isDayKey(to!) ? istEndOfDay(to!) : toDate;
   }
   if (q) {
     // AuditLog has no actor relation, so resolve matching actors first.

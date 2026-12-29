@@ -16,15 +16,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { dispatch, type RiderPreferences } from '../lib/api-dispatch';
 import { ApiError } from '../lib/api';
+import { toIstClock } from '../lib/ist';
 
 const DURATIONS = [15, 30, 60] as const;
 
 function formatClock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '--:--';
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
+  return toIstClock(d).toISOString().slice(11, 16);
 }
 
 function minutesLeft(iso: string): number {

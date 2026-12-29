@@ -14,6 +14,7 @@
  * Channel-locked variants (DINE_IN_TO_ONLINE / ONLINE_TO_DINE_IN) force the
  * issuedChannel and redeemChannel — the UI still shows them but greys them out.
  */
+import { istInputValue, istInputToDate } from '@/lib/ist';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -130,8 +131,8 @@ function emptyDraft(seed: Partial<Offer> = {}): Draft {
     usageLimit: seed.usageLimit ?? 0,
     perUserLimit: seed.perUserLimit ?? 1,
     minCustomerOrders: seed.minCustomerOrders ?? 0,
-    validFrom: toLocalDateTime(seed.validFrom),
-    validTo: toLocalDateTime(seed.validTo),
+    validFrom: istInputValue(seed.validFrom),
+    validTo: istInputValue(seed.validTo),
     imageUrl: seed.imageUrl ?? null,
     fulfillmentScope: Array.isArray(seed.fulfillmentScope) ? seed.fulfillmentScope : [],
     scheduleDays,
@@ -1181,8 +1182,8 @@ function buildBody(draft: Draft, restaurantId: string) {
     issuedChannel: lock?.issued ?? draft.issuedChannel,
     redeemChannel: lock?.redeem ?? draft.redeemChannel,
     minCustomerOrders: draft.type === 'REPEAT_CUSTOMER' ? Math.max(1, draft.minCustomerOrders) : 0,
-    validFrom: draft.validFrom ? new Date(draft.validFrom).toISOString() : new Date().toISOString(),
-    validTo: draft.validTo ? new Date(draft.validTo).toISOString() : null,
+    validFrom: draft.validFrom ? istInputToDate(draft.validFrom).toISOString() : new Date().toISOString(),
+    validTo: draft.validTo ? istInputToDate(draft.validTo).toISOString() : null,
     usageLimit: draft.usageLimit > 0 ? draft.usageLimit : null,
     perUserLimit: Math.max(1, draft.perUserLimit),
     isActive: draft.isActive,
@@ -1205,13 +1206,4 @@ function minToTime(m: number): string {
   const h = Math.floor(m / 60);
   const min = m % 60;
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-}
-
-function toLocalDateTime(d: string | Date | null | undefined): string {
-  if (!d) return '';
-  const date = typeof d === 'string' ? new Date(d) : d;
-  if (isNaN(date.getTime())) return '';
-  // YYYY-MM-DDTHH:mm for <input type="datetime-local">
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

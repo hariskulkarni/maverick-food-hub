@@ -11,7 +11,7 @@
  */
 
 import { validateFssai } from '@/lib/onboarding/validators';
-import { formatIst, istDayKey } from '@/lib/ist';
+import { formatIst, istDayKey, istStartOfDay } from '@/lib/ist';
 
 /** Days before expiry at which we start warning (FSSAI renewal lead time). */
 export const EXPIRY_WARN_DAYS = 30;
@@ -49,13 +49,9 @@ export function licenseStatus(
     return { state: hasNumber ? 'valid' : 'none', daysLeft: null, needsAttention: false };
   }
 
-  // Compare at day granularity (midnight-to-midnight) so "expires today" reads
+  // Compare at day granularity (India midnight-to-midnight) so "expires today" reads
   // as 0 days left rather than a fractional value.
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  const startOfExpiry = new Date(exp);
-  startOfExpiry.setHours(0, 0, 0, 0);
-  const daysLeft = Math.round((startOfExpiry.getTime() - startOfToday.getTime()) / 86_400_000);
+  const daysLeft = Math.round((istStartOfDay(exp).getTime() - istStartOfDay(now).getTime()) / 86_400_000);
 
   if (daysLeft < 0) return { state: 'expired', daysLeft, needsAttention: true };
   if (daysLeft <= EXPIRY_WARN_DAYS) return { state: 'expiring', daysLeft, needsAttention: true };

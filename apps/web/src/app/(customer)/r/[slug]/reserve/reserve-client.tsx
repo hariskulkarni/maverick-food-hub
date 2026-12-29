@@ -12,6 +12,7 @@
  * All server work goes through the public availability API and the
  * auth-required create API; this component never touches Prisma.
  */
+import { addDaysToKey, istTodayKey } from '@/lib/ist';
 import { useEffect, useState } from 'react';
 import { openPhonePeCheckout } from '@/lib/phonepe-checkout';
 import Link from 'next/link';
@@ -21,7 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { money } from '@/lib/utils';
+import { money, fmtDate } from '@/lib/utils';
 import {
   CalendarClock, Users, Minus, Plus, BadgePercent, Wallet, CheckCircle2,
   Loader2, ArrowRight, Armchair, Receipt,
@@ -71,8 +72,7 @@ type PaymentMethod = 'cod' | 'online';
 
 // Default to "tomorrow" so the first paint is always a valid future date.
 function defaultDate(): string {
-  const d = new Date(Date.now() + 86_400_000);
-  return d.toISOString().slice(0, 10); // YYYY-MM-DD
+  return addDaysToKey(istTodayKey(), 1);
 }
 
 export function ReserveClient(props: ReserveClientProps) {
@@ -95,7 +95,7 @@ export function ReserveClient(props: ReserveClientProps) {
   // Combine the date + time fields into an ISO string the API expects.
   function reservedAtIso(): string | null {
     if (!date || !time) return null;
-    const dt = new Date(`${date}T${time}`);
+    const dt = new Date(`${date}T${time}+05:30`);
     if (Number.isNaN(dt.getTime())) return null;
     return dt.toISOString();
   }
@@ -288,7 +288,7 @@ export function ReserveClient(props: ReserveClientProps) {
           </div>
 
           <dl className="grid grid-cols-2 gap-3 text-sm">
-            <Detail label="When" value={when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} />
+            <Detail label="When" value={fmtDate(when)} />
             <Detail label="Party" value={`${success.partySize} ${success.partySize === 1 ? 'guest' : 'guests'}`} />
             <Detail label="Table" value={success.tableName ?? '—'} />
             <Detail label="Held for" value={`${success.durationMin} min`} />
@@ -343,7 +343,7 @@ export function ReserveClient(props: ReserveClientProps) {
                 id="rsv-date"
                 type="date"
                 value={date}
-                min={new Date().toISOString().slice(0, 10)}
+                min={istTodayKey()}
                 onChange={(e) => { setDate(e.target.value); setTables(null); }}
               />
             </div>

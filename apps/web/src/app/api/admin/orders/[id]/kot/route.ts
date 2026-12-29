@@ -55,8 +55,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   .svc{font-size:14px;text-align:center;font-weight:700;margin-top:4px}
   .footer{font-size:11px;text-align:center;margin-top:12px;color:#777}
   @media print{ body{margin:0} }
-</style></head>
-<body onload="window.print()">
+</style><script src="/kot-print.js"></script></head>
+<body>
   <h1>KOT</h1>
   <div class="svc">${escape(o.branch.restaurant.name)}</div>
   <div class="meta">${escape(o.branch.name)}</div>

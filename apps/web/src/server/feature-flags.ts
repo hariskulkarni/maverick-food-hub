@@ -32,3 +32,9 @@ export function deploymentSummary() {
     whatsappProvider: env('NOTIFIER_WHATSAPP') || NOT_CONFIGURED,
   };
 }
+
+/** Can the platform itself send email? 'mock' only writes to the log. */
+export function canSendEmail(): boolean {
+  const { emailProvider } = deploymentSummary();
+  return emailProvider !== NOT_CONFIGURED && emailProvider !== 'mock';
+}

@@ -160,7 +160,7 @@ export function RestaurantSignupForm() {
     }
   }
 
-  if (submitted) return <SuccessScreen email={submitted.email} />;
+  if (submitted) return <SuccessScreen email={submitted.email} onEdit={() => { setSubmitted(null); setStep(0); }} />;
 
   return (
     <Card className="overflow-hidden">
@@ -637,7 +637,7 @@ function Pair({ label, value, icon: Icon }: { label: string; value: string; icon
 }
 
 // ─── success screen ─────────────────────────────────────────────────────────
-function SuccessScreen({ email }: { email: string }) {
+function SuccessScreen({ email, onEdit }: { email: string; onEdit: () => void }) {
   return (
     <Card className="border-success/40">
       <CardContent className="p-8 text-center md:p-10">
@@ -649,6 +649,12 @@ function SuccessScreen({ email }: { email: string }) {
           <li>Once approved, the same sign-in opens the setup guide: full menu, delivery zones, staff logins and QR code.</li>
           <li>Finish the setup guide and go live.</li>
         </ol>
+        {/* Shown to everyone: the server does not say whether an address already has an account. */}
+        <div className="mx-auto mt-4 max-w-md rounded-xl border border-warning/40 bg-warning/5 p-4 text-left text-sm">
+          <p><strong>Already have a Flavrly account with this email?</strong> Then no new application was made and nothing was changed. Sign in with your existing password, or send the form again with another email.</p>
+          <p className="mt-2 text-muted-foreground">If we email you a link, open it to confirm the address.</p>
+          <Button type="button" variant="outline" size="sm" className="mt-3 min-h-11" onClick={onEdit}>Use another email</Button>
+        </div>
         <Button asChild size="lg" className="mt-8">
           <Link href="/login?mode=admin&next=/admin">Check application status</Link>
         </Button>

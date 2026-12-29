@@ -35,7 +35,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
       // This list goes to the browser: only what the cards show (no PAN, GSTIN or bank digits).
       select: {
         id: true, name: true, status: true, tagline: true, cuisine: true, logoUrl: true, coverImageUrl: true, commissionPct: true, createdAt: true,
-        owner: { select: { name: true, email: true } },
+        owner: { select: { name: true, email: true, emailConfirmation: { select: { confirmedAt: true } } } },
         branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true } },
         _count: { select: { branches: true, children: true } }
       },
@@ -59,6 +59,8 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
   // Flagged for anything live or waiting for approval; shown on the card.
   const withFssai = rows.map(({ branches, ...r }) => ({
     ...r,
+    // Only signups have a confirmation row; every other account counts as fine.
+    ownerEmailUnconfirmed: !!r.owner.email && !!r.owner.emailConfirmation && !r.owner.emailConfirmation.confirmedAt,
     fssaiIssue: r.status === 'ACTIVE' || r.status === 'PENDING' ? restaurantFssaiBlocker(branches, r._count.children > 0) : null
   }));
 

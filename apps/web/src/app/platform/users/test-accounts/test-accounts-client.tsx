@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Bike, Loader2, ShoppingBag, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -159,7 +160,7 @@ export function TestAccountsClient() {
               <div className="min-w-0">
                 <p className="font-mono text-sm break-all">{a.phone}</p>
                 <p className="text-xs text-muted-foreground">
-                  {roleLabel(a.role)} · {a.name ?? '—'} · created {new Date(a.createdAt).toLocaleDateString('en-IN')}
+                  {roleLabel(a.role)} · {a.name ?? '—'} · created {fmtDate(a.createdAt, { dateStyle: 'medium' })}
                   {a.suspendedAt ? ' · suspended' : ''}
                 </p>
               </div>
@@ -180,7 +181,7 @@ export function TestAccountsClient() {
             <ul className="mt-2 space-y-1">
               {removed.map((a) => (
                 <li key={a.id} className="text-xs text-muted-foreground break-all">
-                  {a.phone} · {roleLabel(a.role)} · deleted {new Date(a.deletedAt!).toLocaleDateString('en-IN')}
+                  {a.phone} · {roleLabel(a.role)} · deleted {fmtDate(a.deletedAt!, { dateStyle: 'medium' })}
                 </li>
               ))}
             </ul>

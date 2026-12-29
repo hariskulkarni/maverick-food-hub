@@ -8,6 +8,8 @@
  * Uses dynamic import of nodemailer so the package stays optional.
  */
 
+import { smtpTarget } from '../smtp-host';
+
 export interface BrevoSmtpConfig {
   host?: string;
   port?: string;
@@ -39,10 +41,10 @@ const DEFAULTS = {
 async function createTransport(cfg: BrevoSmtpConfig) {
   const { default: nodemailer } = await import('nodemailer').catch(() => ({ default: null as any }));
   if (!nodemailer) return null;
-  const host = cfg.host || DEFAULTS.host;
   const port = Number(cfg.port || DEFAULTS.port);
   return (nodemailer as any).createTransport({
-    host,
+    // The host field is typed by the restaurant, so it must be a public mail server.
+    ...(await smtpTarget(cfg.host || DEFAULTS.host)),
     port,
     secure: cfg.secure === 'true' || port === 465,
     auth: { user: cfg.username, pass: cfg.password }

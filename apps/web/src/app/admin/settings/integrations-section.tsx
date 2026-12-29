@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
@@ -142,7 +143,7 @@ function IntegrationCard({ row, onConfigure, setupHref }: { row: IntegrationRow;
           <div className="mt-3 flex items-center justify-between">
             <div className="text-[10px] text-muted-foreground">
               {row.lastTestedAt
-                ? `Last tested ${new Date(row.lastTestedAt).toLocaleString()}`
+                ? `Last tested ${fmtDate(row.lastTestedAt)}`
                 : 'Never tested'}
             </div>
             {setupHref ? (

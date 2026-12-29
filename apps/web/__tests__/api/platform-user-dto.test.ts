@@ -66,7 +66,7 @@ describe('GET /api/platform/restaurants/[id]', () => {
   it('selects only safe owner fields', async () => {
     db.restaurant.findUnique.mockResolvedValue({ id: 'r1', branches: [], owner: { id: 'o1' } });
     await getRestaurant(new Request('http://x/') as any, { params: Promise.resolve({ id: 'r1' }) });
-    const owner = db.restaurant.findUnique.mock.calls[0][0].include.owner;
+    const owner = db.restaurant.findUnique.mock.calls[0][0].select.owner;
     expect(owner).toEqual({ select: { id: true, name: true, email: true, phone: true, role: true } });
   });
 });

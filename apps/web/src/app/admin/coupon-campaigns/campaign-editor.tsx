@@ -16,6 +16,7 @@
  * status) — discount/channel/code are immutable post-creation (changing them
  * would break the link with the existing redeemed Offer).
  */
+import { istInputValue, istInputToDate } from '@/lib/ist';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -52,15 +53,6 @@ type Draft = {
   status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'EXPIRED';
 };
 
-function toLocalDateTime(d: string | null | undefined): string {
-  if (!d) return '';
-  const date = new Date(d);
-  if (isNaN(date.getTime())) return '';
-  const off = date.getTimezoneOffset();
-  const local = new Date(date.getTime() - off * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
 function emptyDraft(seed: CampaignRow | null): Draft {
   return {
     name: seed?.name ?? '',
@@ -73,8 +65,8 @@ function emptyDraft(seed: CampaignRow | null): Draft {
     minOrderAmount: Number(seed?.minOrderAmount ?? 0),
     perUserLimit: seed?.perUserLimit ?? 1,
     maxUses: seed?.maxUses ?? 0,
-    validFrom: toLocalDateTime(seed?.validFrom),
-    expiresAt: toLocalDateTime(seed?.expiresAt),
+    validFrom: istInputValue(seed?.validFrom),
+    expiresAt: istInputValue(seed?.expiresAt),
     distributedCount: seed?.distributedCount ?? 0,
     status: seed?.status ?? 'ACTIVE'
   };
@@ -137,8 +129,8 @@ export function CampaignEditor({
           maxUses: draft.maxUses > 0 ? draft.maxUses : null,
           perUserLimit: Math.max(1, draft.perUserLimit),
           distributedCount: Math.max(0, draft.distributedCount),
-          validFrom: draft.validFrom ? new Date(draft.validFrom).toISOString() : null,
-          expiresAt: draft.expiresAt ? new Date(draft.expiresAt).toISOString() : null
+          validFrom: draft.validFrom ? istInputToDate(draft.validFrom).toISOString() : null,
+          expiresAt: draft.expiresAt ? istInputToDate(draft.expiresAt).toISOString() : null
         };
         const r = await fetch('/api/admin/coupon-campaigns', {
           method: 'POST',

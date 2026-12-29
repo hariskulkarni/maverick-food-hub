@@ -30,7 +30,7 @@ import { prisma } from '../db';
 import { log } from '../log';
 import { maybeAutoAccept, transitionOrder } from '../orders';
 import { resolvePhonePeConfig } from './phonepe';
-import { getOrderStatus, getRefundStatus, type OrderStatusResult } from './phonepe-api';
+import { getOrderStatus, getRefundStatus, toPaisa, type OrderStatusResult } from './phonepe-api';
 import {
   paymentStatusFromPhonePe,
   refundStatusFromPhonePe,
@@ -113,6 +113,16 @@ export async function reconcilePhonePePayment(
 
   // ── Captured ─────────────────────────────────────────────────────────────
   if (mapped === 'CAPTURED') {
+    // Paid counts only for the amount we asked. Anything else waits for a person; the order stays unpaid.
+    const expected = toPaisa(Number(payment.amount));
+    if (status.amount !== expected) {
+      log.error({ paymentId: payment.id, orderId: payment.orderId, merchantOrderId, expected, reported: status.amount ?? null }, 'phonepe reconcile: paid amount does not match; NOT capturing');
+      await prisma.payment.updateMany({
+        where: { id: payment.id, status: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED, PaymentStatus.FAILED] } },
+        data: { errorMessage: 'PhonePe reports a different amount than this payment. Check it in the PhonePe dashboard before accepting or refunding.' },
+      });
+      return { ...base, status: payment.status, captured: false, indeterminate: true };
+    }
     // C7: an order must never hold two captured payments. A customer who
     // abandoned attempt 1 and paid attempt 2 can have both approved at the
     // gateway (a late UPI collect on -1 plus a card on -2). Guard at the ORDER

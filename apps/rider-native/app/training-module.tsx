@@ -25,6 +25,7 @@ import { TrainingMarkdown } from '../components/training-markdown';
 import { growth, type TrainingModuleDetail, type TrainingLesson, type QuizResult, type TrainingLang } from '../lib/api-growth';
 import { cacheKeys, getTrainingLang, readCache, savedAgo, writeCache } from '../lib/training-cache';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST } from '../lib/ist';
 
 function firstOpenStep(m: TrainingModuleDetail): number {
   const lessons = m.lessons ?? [];
@@ -34,8 +35,8 @@ function firstOpenStep(m: TrainingModuleDetail): number {
   return m.quiz && m.status?.state !== 'CERTIFIED' ? lessons.length : 0;
 }
 
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST });
+const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
 
 export default function TrainingModuleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

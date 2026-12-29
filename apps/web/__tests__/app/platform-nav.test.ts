@@ -27,7 +27,7 @@ const PREVIOUS_LINKS = [
 // Added after the grouping: sub-pages that get their own menu entry.
 const ADDED_LINKS = ['/platform/users/test-accounts', '/platform/payment-gateways/razorpay'];
 // Top-level pages added after the grouping (platform:admin, so no delegated role sees them).
-const NEW_PAGES = ['/platform/novaryq', '/platform/safety-alerts'];
+const NEW_PAGES = ['/platform/novaryq', '/platform/safety-alerts', '/platform/challenges'];
 
 describe('platform nav config', () => {
   it('keeps every previous link, each exactly once', () => {
@@ -39,7 +39,7 @@ describe('platform nav config', () => {
   it('links every top-level /platform page and only real pages', () => {
     const dir = path.join(__dirname, '../../src/app/platform');
     const pages = readdirSync(dir, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && !d.name.startsWith('_') && existsSync(path.join(dir, d.name, 'page.tsx')))
+      .filter((d) => d.isDirectory() && !/^[_[]/.test(d.name) && existsSync(path.join(dir, d.name, 'page.tsx')))
       .map((d) => `/platform/${d.name}`);
     const topLevel = allHrefs().filter((h) => !ADDED_LINKS.includes(h));
     expect([...topLevel].sort()).toEqual(['/platform', ...pages].sort());
@@ -110,6 +110,11 @@ describe('filterNavByAccess (capability filtering stays server-side)', () => {
     expect(guest).toContain('/platform/restaurants');
     const groupIds = filterNavByAccess(PLATFORM_NAV, (href) => can('GUEST', pageGateFor(href))).map((g) => g.id);
     expect(groupIds).not.toContain('finance');
+  });
+
+  it('shows challenges to super admins only', () => {
+    for (const role of ['ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST']) expect(visible(role)).not.toContain('/platform/challenges');
+    expect(visible('SUPER_ADMIN')).toContain('/platform/challenges');
   });
 
   it('matches the old per-link filtering for every delegated role', () => {

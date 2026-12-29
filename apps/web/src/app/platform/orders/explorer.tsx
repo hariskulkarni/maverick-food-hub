@@ -1,4 +1,5 @@
 'use client';
+import { istDayKey } from '@/lib/ist';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { csvLine } from '@/server/reports/csv';
@@ -10,7 +11,7 @@ import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { CallLogBlock } from '@/components/admin/call-log-block';
 import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
-import { STATUS_LABELS } from '@/lib/utils';
+import { STATUS_LABELS, fmtDate } from '@/lib/utils';
 import { Search, Download, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
 
 const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'] as const;
@@ -66,7 +67,7 @@ export function OrdersExplorer({ initial, restaurants, filters }: { initial: Ord
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `orders-${istDayKey()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -188,7 +189,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       open
       onOpenChange={(v) => !v && onClose()}
       title={<span className="font-mono">{o.code}</span>}
-      subtitle={`Placed ${new Date(o.placedAt).toLocaleString('en-IN')} · ${o.branch.restaurant.name}`}
+      subtitle={`Placed ${fmtDate(o.placedAt)} · ${o.branch.restaurant.name}`}
       badge={<StatusPill status={o.status} />}
       width="640px"
     >

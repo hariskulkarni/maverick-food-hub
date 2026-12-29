@@ -21,7 +21,7 @@ const ICONS: Record<PlatformNavIcon, LucideIcon> = {
   payoutRules: Receipt, riderPayouts: Wallet, incentives: Trophy, tiers: Award, referrals: UserPlus,
   sos: Siren, incidents: ShieldAlert, riderSupport: Headphones, messages: MessagesSquare,
   settlements: Banknote, cod: Coins, gateways: Landmark, pg: CreditCard, pgAdmin: Gauge,
-  users: Users, testAccounts: FlaskConical, support: LifeBuoy, help: BookOpen, bonus: Gift,
+  users: Users, testAccounts: FlaskConical, support: LifeBuoy, help: BookOpen, bonus: Gift, challenges: Trophy,
   iam: ShieldCheck, approvals: ClipboardCheck, security: Shield, auditLog: History, health: Activity,
   observability: Radar, pos: Plug,
 };

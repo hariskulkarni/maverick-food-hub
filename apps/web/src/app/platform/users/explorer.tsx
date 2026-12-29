@@ -1,4 +1,6 @@
 'use client';
+import { istDayKey } from '@/lib/ist';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { csvLine } from '@/server/reports/csv';
@@ -64,7 +66,7 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `users-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `users-${istDayKey()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -300,7 +302,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                 <Bell className="size-3.5 text-muted-foreground mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{n.subject || n.template || n.channel}</div>
-                  <div className="text-muted-foreground text-[10px]">{new Date(n.createdAt).toLocaleString('en-IN')}</div>
+                  <div className="text-muted-foreground text-[10px]">{fmtDate(n.createdAt)}</div>
                 </div>
                 <Badge variant={n.status === 'SENT' ? 'success' : n.status === 'FAILED' ? 'destructive' : 'warning'} className="text-[9px]">{n.status}</Badge>
               </li>

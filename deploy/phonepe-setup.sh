@@ -151,11 +151,12 @@ fi
 
 hdr "2. Database migration"
 cd "$WEB_DIR"
-if npx prisma migrate status 2>&1 | grep -q "Database schema is up to date"; then
+migrations="$(npx prisma migrate status 2>&1 || true)"   # not piped into grep -q: with pipefail an early exit reads as "no"
+if [[ "$migrations" == *"Database schema is up to date"* ]]; then
   c_ok "schema up to date"
 else
   c_warn "pending migrations — deploy.sh runs 'prisma migrate deploy'"
-  npx prisma migrate status 2>&1 | tail -5 | sed 's/^/      /'
+  tail -5 <<<"$migrations" | sed 's/^/      /'
 fi
 
 hdr "3. Routes reachable (this is what PhonePe's validator sees)"
@@ -181,7 +182,7 @@ if [[ -z "$SECRET" || "$SECRET" == "REPLACE_ME" ]]; then
   FAIL=1
 else
   code="$(curl -s -o /tmp/pp-sweep.json -w '%{http_code}' -X POST --max-time 30 \
-        -H "x-internal-secret: $SECRET" "$SITE_URL/api/platform/jobs/phonepe-reconcile/run" || echo 000)"
+        -H @<(echo "x-internal-secret: $SECRET") "$SITE_URL/api/platform/jobs/phonepe-reconcile/run" || echo 000)"
   if [[ "$code" == "200" ]]; then
     c_ok "sweep responded 200"
     sed 's/^/      /' /tmp/pp-sweep.json 2>/dev/null | head -3

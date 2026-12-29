@@ -54,14 +54,14 @@ Then log in as `deploy` for everything below.
 
 ---
 
-## 2. Install Node 20 (LTS) via nvm
+## 2. Install Node 22 (LTS) via nvm
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
 source ~/.bashrc
-nvm install 20
-nvm alias default 20
-node --version    # v20.x
+nvm install 22
+nvm alias default 22
+node --version    # v22.x
 npm install -g pm2
 pm2 startup systemd -u deploy --hp /home/deploy   # follow the printed instructions
 ```

@@ -3,7 +3,10 @@ import { z } from 'zod';
 import argon2 from 'argon2';
 import { prisma } from '@/server/db';
 import { Role, RestaurantStatus } from '@prisma/client';
+import { canSendEmail } from '@/server/feature-flags';
 import { signupBody } from '@/server/http/signup-guard';
+import { rateLimit } from '@/server/http/rate-limit';
+import { newConfirmToken, sendAddressTakenEmail, sendConfirmEmail } from '@/server/auth/email-confirmation';
 import { findUserByEmail } from '@/server/user-lookup';
 import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
 import { fssaiBlocker } from '@/server/food-license';
@@ -91,16 +94,30 @@ export async function POST(req: NextRequest) {
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
+  const passwordHash = await argon2.hash(data.ownerPassword); // before the lookup, so a known address is not answered faster
+
+  // The same answer whether or not the address has an account; the mailbox owner is told
+  // by email, and the form's last screen explains both cases. Never waited for.
+  const received = (mail: () => Promise<void>) => {
+    void rateLimit(req, { name: 'signup-mail', limit: 2, windowMs: 86_400_000, key: data.ownerEmail, ignoreIp: true })
+      .then((rl) => (rl.ok ? mail() : undefined))
+      .catch(() => {});
+    return Response.json({ ok: true });
+  };
+
+  // Without an email provider nobody could tell a real owner that no application was made,
+  // so until one is set up the form says it. Signups are rate limited either way.
+  const taken = () => canSendEmail()
+    ? received(() => sendAddressTakenEmail(data.ownerEmail))
+    : new Response('This email already has an account, so no application was made. Please use another email address.', { status: 409 });
+
   // C8: this is a PUBLIC, unauthenticated route. If the email already belongs to
-  // any user — including an existing ADMIN — refuse. Previously an existing ADMIN
+  // any user — including an existing ADMIN — nothing is made or changed. Previously an existing ADMIN
   // fell through to the update branch below and had their password hash replaced
   // by an unauthenticated caller (full account takeover). Adding a second
   // restaurant for an existing admin is an authenticated operation handled by the
   // platform wizard (src/app/api/platform/restaurants/wizard/route.ts), not here.
-  const existing = await findUserByEmail(data.ownerEmail);
-  if (existing) {
-    return new Response('That email is already in use', { status: 409 });
-  }
+  if (await findUserByEmail(data.ownerEmail)) return taken();
 
   // Unique restaurant slug
   const baseSlug = slugify(data.restaurantName) || 'restaurant'; // a Hindi or Telugu name has no a-z letters
@@ -109,8 +126,6 @@ export async function POST(req: NextRequest) {
   while (await prisma.restaurant.findUnique({ where: { slug } })) { n++; slug = `${baseSlug}-${n}`; }
 
   const branchSlug = `${slug}-${slugify(data.branchName)}`;
-
-  const passwordHash = await argon2.hash(data.ownerPassword);
 
   // Build hours: convert closed days to openMin=closeMin=0, default to 11–23 if none supplied.
   const hoursCreate = (data.hours ?? Array.from({ length: 7 }).map((_, i) => ({ dayOfWeek: i, openMin: 11 * 60, closeMin: 23 * 60, closed: false }))).map((h) => ({
@@ -123,11 +138,12 @@ export async function POST(req: NextRequest) {
 
   // All or nothing: a half-made signup would leave an account whose email can
   // never sign up again. P2002 = the same email or slug was taken meanwhile.
+  const confirm = newConfirmToken();
   const restaurant = await prisma.$transaction(async (tx) => {
-    // `existing` is guaranteed null here (the guard above 409s otherwise), so this
+    // The address has no account here (the guard above returns otherwise), so this
     // only ever creates a brand-new owner — never mutates an existing account.
     const owner = await tx.user.create({
-      data: { email: data.ownerEmail, name: data.ownerName, passwordHash, role: Role.ADMIN }
+      data: { email: data.ownerEmail, name: data.ownerName, passwordHash, role: Role.ADMIN, emailConfirmation: { create: confirm.data } }
     });
 
     const created = await tx.restaurant.create({
@@ -197,7 +213,10 @@ export async function POST(req: NextRequest) {
     if ((e as { code?: string }).code === 'P2002') return null;
     throw e;
   });
-  if (!restaurant) return new Response('That email or restaurant name was just taken. Please try again.', { status: 409 });
+  if (!restaurant) {
+    if (await findUserByEmail(data.ownerEmail)) return taken();
+    return new Response('That restaurant name was just taken. Please try again.', { status: 409 });
+  }
 
-  return Response.json({ restaurantId: restaurant.id, status: restaurant.status, slug: restaurant.slug });
+  return received(() => sendConfirmEmail(data.ownerEmail, confirm.raw));
 }

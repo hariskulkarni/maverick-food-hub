@@ -4,6 +4,7 @@
  * DELETE /api/rider/shifts/[id] (same slots and rules as the app). Starting
  * and finishing a shift happens in the app, where you go online.
  */
+import { addDaysToKey, istTodayKey } from '@/lib/ist';
 import { useState } from 'react';
 import { CalendarClock, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
-import { cn } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { riderApi } from '../../_lib/api';
 import type { Shift } from '../../_lib/types';
 import { ErrorPanel, PageHeader, Panel, inputCls, useLoad } from '../../_components/bits';
@@ -25,23 +26,18 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   CANCELLED: { label: 'Cancelled', cls: 'bg-muted text-muted-foreground' },
 };
 
-function ymd(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 function upcomingDays() {
-  const base = new Date();
   return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
+    const key = addDaysToKey(istTodayKey(), i);
     return {
-      key: ymd(d),
-      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-IN', { weekday: 'short' }),
-      sub: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      key,
+      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtDate(key, { weekday: 'short' }),
+      sub: fmtDate(key, { day: 'numeric', month: 'short' }),
     };
   });
 }
 function prettyDate(s: string): string {
-  return new Date(`${s.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  return fmtDate(s.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 export function ShiftsView() {
@@ -49,7 +45,7 @@ export function ShiftsView() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
-  const today = ymd(new Date());
+  const today = istTodayKey();
   const all = (shifts.data?.shifts ?? []).slice();
   const upcoming = all
     .filter((s) => (s.status === 'BOOKED' || s.status === 'STARTED') && s.date.slice(0, 10) >= today)

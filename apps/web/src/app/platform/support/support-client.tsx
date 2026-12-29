@@ -5,6 +5,7 @@
  * over rows from the server. Row click opens DetailDrawer with message,
  * related order link, and status/priority/assignment/resolution controls.
  */
+import { fmtDate } from '@/lib/utils';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -21,18 +22,13 @@ import { Inbox, Loader2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-rea
 type Ticket = {
   id: string;
   orderId: string | null;
-  customerId: string | null;
-  restaurantId: string | null;
-  riderId: string | null;
   type: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
   priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
   message: string;
   assignedTo: string | null;
   resolution: string | null;
-  resolvedAt: string | null;
   createdAt: string;
-  updatedAt: string;
 };
 
 type Stats = { OPEN: number; IN_PROGRESS: number; RESOLVED: number; CLOSED: number };
@@ -148,7 +144,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
         open={!!active}
         onOpenChange={(v) => !v && setActiveId(null)}
         title={active ? `Ticket · ${active.type}` : 'Ticket'}
-        subtitle={active ? `Opened ${new Date(active.createdAt).toLocaleString('en-IN')}` : undefined}
+        subtitle={active ? `Opened ${fmtDate(active.createdAt)}` : undefined}
         badge={active ? <StatusBadge s={active.status} /> : undefined}
       >
         {active && (

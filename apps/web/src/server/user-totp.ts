@@ -18,6 +18,7 @@ import { randomStringFromAlphabet } from '@/server/secure-random';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import { prisma } from './db';
+import { log } from './log';
 import { encryptJSON, decryptJSON } from './crypto';
 import { Role } from '@prisma/client';
 
@@ -100,6 +101,48 @@ export async function consumeUserTotp(
     data: { totpLastStep: step },
   });
   return claimed.count === 1;
+}
+
+// ─── Guess limit, per account across all networks ───────────────────────────
+// Counted only after the right password, so somebody without it cannot lock the owner
+// out. The row lives in LoginLockout as `email|totp`: a sign-in, a password reset or a
+// super admin's Unlock clears it (recordLoginSuccess). DB errors fail open, like 2fa.ts.
+const TOTP_FREE_TRIES = 10;
+const TOTP_COUNT_MS = 24 * 60 * 60_000;
+const totpKey = (email: string) => `${email}|totp`;
+
+/** Take one try before the code is checked: 10 in 24 hours, then one per lockout period. */
+export async function claimTotpTry(email: string, lockoutMinutes: number): Promise<boolean> {
+  const key = totpKey(email);
+  const now = new Date();
+  try {
+    await prisma.loginLockout.deleteMany({ where: { email: key, firstFailureAt: { lt: new Date(now.getTime() - TOTP_COUNT_MS) } } });
+    const { failures } = await prisma.loginLockout.upsert({
+      where: { email: key },
+      create: { email: key, failures: 1, firstFailureAt: now },
+      update: { failures: { increment: 1 } },
+    });
+    if (failures < TOTP_FREE_TRIES) return true;
+    // Whoever moves lockedUntil gets the try, so parallel guesses cannot share one.
+    const won = await prisma.loginLockout.updateMany({
+      where: { email: key, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
+      data: { lockedUntil: new Date(now.getTime() + Math.max(1, lockoutMinutes) * 60_000) },
+    });
+    return won.count === 1;
+  } catch (e) {
+    log.warn({ err: (e as Error).message }, 'authenticator limit failed; failing open');
+    return true;
+  }
+}
+
+/** Milliseconds until the next authenticator try is allowed (0 = now). */
+export async function totpWaitMs(email: string): Promise<number> {
+  try {
+    const row = await prisma.loginLockout.findUnique({ where: { email: totpKey(email) } });
+    return Math.max(0, (row?.lockedUntil?.getTime() ?? 0) - Date.now());
+  } catch {
+    return 0;
+  }
 }
 
 export function isTotpEnrolled(user: { totpEnabledAt: Date | null }): boolean {

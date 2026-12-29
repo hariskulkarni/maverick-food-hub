@@ -1,3 +1,4 @@
+import { istStartOfDay, istTodayKey } from '@/lib/ist';
 import { prisma } from '@/server/db';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { OffersClient } from './offers-client';
@@ -52,9 +53,7 @@ export default async function OffersPage() {
   });
 
   // First-of-month boundary so we can show "redemptions this month".
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const monthStart = istStartOfDay(`${istTodayKey().slice(0, 7)}-01`);
 
   const redemptionsThisMonth = await (prisma as any).offerRedemption.count({
     where: {

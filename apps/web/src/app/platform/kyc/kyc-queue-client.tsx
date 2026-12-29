@@ -6,6 +6,7 @@
  *   – Inline image/PDF preview, approve/reject/expire flows
  *   – Optional bulk-approve for selected pending rows
  */
+import { istDayKey } from '@/lib/ist';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { csvLine } from '@/server/reports/csv';
@@ -200,7 +201,7 @@ export function KycQueueClient({ filters }: { filters: Filters }) {
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `kyc-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `kyc-${istDayKey()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }

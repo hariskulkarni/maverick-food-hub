@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { Loader2, PlayCircle } from 'lucide-react';
 import { useObs, Section, LoadState, Empty, StatusPill, Kpi, th, td, fmtAgo, fmtNum, fmtPct, postJson } from './obs-ui';
 
@@ -187,7 +187,7 @@ export function InfraTab({ refreshKey }: { refreshKey: number }) {
             )}
           </Section>
 
-          <Section title={`Largest tables${data.db.growthSince ? ` · growth since ${new Date(data.db.growthSince).toLocaleDateString('en-IN')}` : ''}`}>
+          <Section title={`Largest tables${data.db.growthSince ? ` · growth since ${fmtDate(data.db.growthSince, { dateStyle: 'medium' })}` : ''}`}>
             <div className="overflow-x-auto -mx-1 px-1">
               <table className="w-full text-sm">
                 <thead>

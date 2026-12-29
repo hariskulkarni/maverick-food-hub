@@ -1,3 +1,4 @@
+import { fmtDate } from '@/lib/utils';
 import Link from 'next/link';
 import { Star } from 'lucide-react';
 import type { PublicReview, PublicReviewsPage } from '@/server/reviews/public';
@@ -19,7 +20,7 @@ export function ReviewCard({ r }: { r: PublicReview }) {
         <Stars value={r.rating} />
         <span className="font-medium">{r.author}</span>
         <span className="text-xs text-muted-foreground">
-          {new Date(r.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+          {fmtDate(r.date, { day: 'numeric', month: 'short', year: 'numeric' })}
           {r.source === 'google' ? ' · via Google' : ''}
         </span>
       </div>

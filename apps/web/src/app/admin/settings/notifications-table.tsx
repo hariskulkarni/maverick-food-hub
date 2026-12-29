@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -157,8 +158,8 @@ export function NotificationsTable() {
                   </div>
                   <div className="grid gap-1 grid-cols-2 md:grid-cols-4 text-muted-foreground">
                     <Meta label="Template" value={r.template ?? '—'} />
-                    <Meta label="Sent at" value={r.sentAt ? new Date(r.sentAt).toLocaleString() : '—'} />
-                    <Meta label="Queued at" value={new Date(r.createdAt).toLocaleString()} />
+                    <Meta label="Sent at" value={r.sentAt ? fmtDate(r.sentAt) : '—'} />
+                    <Meta label="Queued at" value={fmtDate(r.createdAt)} />
                     <Meta label="ID" value={r.id.slice(0, 12) + '…'} mono />
                   </div>
                   {r.error && (
@@ -209,5 +210,5 @@ function formatRelative(iso: string) {
   if (diff < 60) return `${Math.floor(diff)}s ago`;
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return new Date(iso).toLocaleDateString();
+  return fmtDate(iso, { dateStyle: 'medium' });
 }

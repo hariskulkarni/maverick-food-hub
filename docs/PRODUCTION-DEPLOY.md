@@ -130,18 +130,35 @@ For Phase 2, you'd issue a **Cloudflare Origin Certificate** (Origin Server → 
 ## 4. Install Node, Postgres, nginx
 
 ```bash
-# Node 20 via nvm (matches engines field in package.json)
+# Node 22 via nvm. The app runs on 20 and 22 (engines in package.json); 20 no longer gets security fixes.
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
 source ~/.bashrc
-nvm install 20
-nvm alias default 20
-node --version    # v20.x
+nvm install 22
+nvm alias default 22
+node --version    # v22.x
 corepack enable   # for any yarn/pnpm needs later
 npm install -g pm2
 
 # pm2 startup — copy and run the command it prints
 pm2 startup systemd -u deploy --hp /home/deploy
 ```
+
+**Moving a running server from Node 20 to 22** (as `deploy`, in a terminal on the server, at a quiet time; the site is away for some seconds):
+
+```bash
+type -a node                 # must be a path under ~/.nvm; a Node from apt needs another way
+pm2 describe rm-web | grep -i 'node.js version'
+nvm install 22 && nvm alias default 22 && nvm use 22
+npm install -g pm2
+pm2 update                   # restarts the pm2 daemon, and with it every process, on the new Node
+pm2 describe rm-web | grep -i 'node.js version'     # must say 22; if not: pm2 restart rm-web --update-env
+curl -fsS http://127.0.0.1:3000/api/system/health
+pm2 save
+pm2 unstartup systemd        # run the command it prints: the old boot entry points to Node 20
+pm2 startup systemd -u deploy --hp /home/deploy     # run the command it prints
+```
+
+Then start one normal deploy, which installs and builds on Node 22. To go back: `nvm alias default 20 && nvm use 20 && pm2 update && pm2 save`. Remove Node 20 only after a good deploy.
 
 ### 4.1 Postgres 16
 
@@ -237,7 +254,7 @@ The example file has every variable commented inline. The minimum block to set b
 - `DATABASE_URL` — from §4.1
 - `NEXTAUTH_URL` — `https://yourdomain.in`
 - `NEXTAUTH_SECRET` — `openssl rand -hex 32`
-- `INTEGRATION_ENCRYPTION_KEY` — `openssl rand -base64 32` (keep a copy offline: without it stored gateway keys cannot be read)
+- `INTEGRATION_ENCRYPTION_KEY` — `openssl rand -base64 32` (keep a copy offline: without it stored gateway keys cannot be read). To change it later, move the old key to `INTEGRATION_ENCRYPTION_KEY_PREVIOUS` (comma separated) and keep it there; values saved after that cannot be read by an older release
 - `RAZORPAY_*` — from your Razorpay dashboard (start in test mode)
 - `MSG91_*` or `FAST2SMS_*` — pick one SMS provider
 - `SMTP_*` — Zoho Mail (Lite is ₹90/user/month) or Brevo (free 300/day)
@@ -330,8 +347,8 @@ The shipped `deploy/backup.sh` reads `RCLONE_REMOTE` from `/etc/default/rm-backu
 ```bash
 # As deploy user
 sudo -u postgres createdb -O APP_DB_USER restaurant_manager_restore_test
-gunzip -c /var/backups/restaurant-manager/daily/rm-$(date -u +%F).dump.gz \
-  | sudo -u postgres pg_restore -d restaurant_manager_restore_test --clean --no-owner --role=APP_DB_USER
+gunzip -c /var/backups/restaurant-manager/daily/rm-$(date +%F).dump.gz \
+  | sudo -u postgres pg_restore -d restaurant_manager_restore_test --exit-on-error --no-owner --no-privileges --role=APP_DB_USER
 # The app's database user must own the tables: row level security hides every row from anyone else.
 sudo -u postgres psql -d restaurant_manager_restore_test \
   -c "set role APP_DB_USER; select count(*) from \"MenuItem\";"
@@ -473,7 +490,7 @@ The `server.url` is baked into the APK at build time. If you build before the pr
 
 - **macOS / Linux / Windows** — Android Studio Arctic Fox+ installed
 - **Java 17** (`brew install temurin@17` on macOS)
-- **Node 20** (already required by the web app)
+- **Node 22** (already required by the web app)
 - The repo cloned locally
 
 ### 11.2 First-time wrapper setup

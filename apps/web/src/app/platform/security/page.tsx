@@ -3,6 +3,7 @@ import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { getPlatformSecurity } from '@/server/2fa';
 import { getOtpMode } from '@/server/otp';
+import { dataRetentionEnabled, previewDataRetention } from '@/server/data-retention';
 import {
   getDiscoveryRadiusKm,
   MIN_DISCOVERY_RADIUS_KM,
@@ -14,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { SecurityClient } from './security-client';
 import { DiscoveryRadiusClient } from './discovery-radius-client';
 import { OtpModeClient } from './otp-mode-client';
+import { DataRetentionClient } from './data-retention-client';
 
 export const metadata = { title: 'Platform · Security' };
 export const dynamic = 'force-dynamic';
@@ -23,6 +25,7 @@ export default async function PlatformSecurityPage() {
   const sec = await getPlatformSecurity();
   const discoveryRadiusKm = await getDiscoveryRadiusKm();
   const otpMode = await getOtpMode();
+  const [retentionOn, retentionRows] = await Promise.all([dataRetentionEnabled(), previewDataRetention()]);
   const recentFailures = await prisma.auditLog.findMany({
     where: { action: { in: ['auth.login.failed', 'auth.login.locked'] } },
     orderBy: { createdAt: 'desc' },
@@ -58,6 +61,8 @@ export default async function PlatformSecurityPage() {
       />
 
       <OtpModeClient initial={{ mode: otpMode }} />
+
+      <DataRetentionClient enabled={retentionOn} rows={retentionRows} />
 
       <section>
         <h3 className="font-semibold mb-3">Recent failed logins</h3>

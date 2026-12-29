@@ -7,6 +7,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { safeNextPath } from '@/lib/onboarding';
 import { AddressesClient, type AddressRow } from './addresses-client';
 
 export const metadata = { title: 'Saved addresses' };
@@ -17,7 +18,8 @@ export const metadata = { title: 'Saved addresses' };
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export default async function AddressesPage() {
+export default async function AddressesPage({ searchParams }: { searchParams: Promise<{ edit?: string | string[]; next?: string | string[] }> }) {
+  const { edit, next } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect('/login?next=/profile/addresses');
 
@@ -47,7 +49,11 @@ export default async function AddressesPage() {
 
   return (
     <div className="container py-8">
-      <AddressesClient addresses={addresses} />
+      <AddressesClient
+        addresses={addresses}
+        editId={typeof edit === 'string' ? edit : null}
+        next={safeNextPath(typeof next === 'string' ? next : null)}
+      />
     </div>
   );
 }

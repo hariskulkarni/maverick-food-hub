@@ -13,6 +13,7 @@
  * because the schema doesn't yet have a `meta` JSON column. Parsing helpers
  * below keep the UI honest about that.
  */
+import { istDayKey, istEndOfDay, istStartOfDay } from '@/lib/ist';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -250,8 +251,8 @@ function CouponDialog({
         minOrderAmount: form.minOrderAmount > 0 ? form.minOrderAmount : null,
         perUserLimit: form.perUserLimit,
         usageLimit: form.usageLimit,
-        validFrom: form.validFrom ? new Date(form.validFrom).toISOString() : null,
-        validTo: form.validTo ? new Date(form.validTo).toISOString() : null,
+        validFrom: form.validFrom ? istStartOfDay(form.validFrom).toISOString() : null,
+        validTo: form.validTo ? istEndOfDay(form.validTo).toISOString() : null,
         isActive: form.isActive
       };
       const url = isNew ? '/api/admin/coupons' : `/api/admin/coupons/${coupon.id}`;
@@ -467,9 +468,5 @@ function toInputDate(d: string | Date | null | undefined): string {
   if (!d) return '';
   const date = typeof d === 'string' ? new Date(d) : d;
   if (isNaN(date.getTime())) return '';
-  // YYYY-MM-DD for <input type="date">
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}`;
+  return istDayKey(date);
 }

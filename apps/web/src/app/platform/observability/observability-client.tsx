@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { RefreshCw, ExternalLink, Pause, Play } from 'lucide-react';
 import type { RangeKey } from './obs-ui';
 import { OverviewTab } from './tab-overview';
@@ -106,7 +106,7 @@ export function ObservabilityClient() {
             {auto ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             {auto ? 'Auto 30s' : 'Paused'}
           </Button>
-          {updatedAt ? <span className="text-xs text-muted-foreground">Updated {updatedAt.toLocaleTimeString('en-IN')}</span> : null}
+          {updatedAt ? <span className="text-xs text-muted-foreground">Updated {fmtDate(updatedAt, { timeStyle: 'medium' })}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Link href="/platform/dispatch-insights" className="inline-flex items-center gap-1 text-primary hover:underline">

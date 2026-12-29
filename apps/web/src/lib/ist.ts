@@ -87,3 +87,16 @@ export function istStartOfWeek(d: Date): Date {
   const dow = istParts(d).dayOfWeek || 7; // Sun → 7
   return new Date(start.getTime() - (dow - 1) * DAY_MS);
 }
+
+// ── <input type="datetime-local"> holds India time, whatever zone the browser is in ──
+
+/** The input's value for an instant; '' for none or an invalid date. */
+export function istInputValue(d: Date | string | null | undefined): string {
+  const t = d ? new Date(d).getTime() : NaN;
+  return Number.isNaN(t) ? '' : new Date(t + IST_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** The instant a filled-in input means. */
+export function istInputToDate(value: string): Date {
+  return new Date(`${value}+05:30`);
+}

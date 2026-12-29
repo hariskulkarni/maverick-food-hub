@@ -304,6 +304,24 @@ async function portalRootRedirect(): Promise<NextResponse> {
   return NextResponse.redirect(new URL(home, `https://${PORTAL_HOST}`));
 }
 
+// Pages that get a nonce instead of 'unsafe-inline'. A static page cannot carry one and would stop
+// working, so only list pages rendered per request. Staff areas have a catch-all page for the same
+// reason: an unknown address there must not fall through to the static root 404.
+const STRICT_CSP_PATH =
+  /^\/(?:(?:platform|admin|kitchen|rider)(?:\/|$)|(?:login|login\/invite-only|forgot-password|reset-password|confirm-email|r\/[^/]+\/login|api\/admin\/orders\/[^/]+\/kot)$)/;
+
+/** Serve the request; on a strict page, with its own nonce. Next reads it from the request header. */
+function serve(req: NextRequest, path: string): NextResponse {
+  const template = process.env.STRICT_CSP; // compiled in by next.config.mjs
+  if (!template || !STRICT_CSP_PATH.test(path)) return NextResponse.next();
+  const csp = template.replace('{nonce}', btoa(crypto.randomUUID()));
+  const headers = new Headers(req.headers);
+  headers.set('Content-Security-Policy', csp);
+  const res = NextResponse.next({ request: { headers } });
+  res.headers.set('Content-Security-Policy', csp); // replaces the one from next.config.mjs
+  return res;
+}
+
 const ROLE_GATES: { prefix: string; roles: string[] }[] = [
   { prefix: '/platform', roles: PLATFORM_ROLES as unknown as string[] },
   { prefix: '/admin', roles: ['ADMIN'] },
@@ -412,7 +430,7 @@ export async function middleware(req: NextRequest) {
 
   // Allow auth callback / login early — nothing role-specific applies here.
   if (path === '/login' || path.startsWith('/login/')) {
-    const res = NextResponse.next();
+    const res = serve(req, path);
     if (onPortalHost) res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return res;
   }
@@ -423,12 +441,12 @@ export async function middleware(req: NextRequest) {
     const csrf = csrfGuard(req, path);
     if (csrf) return csrf;
     const limited = await apiRateLimit(req, path);
-    return limited ?? NextResponse.next();
+    return limited ?? serve(req, path);
   }
 
   const gate = ROLE_GATES.find((g) => path.startsWith(g.prefix));
   if (!gate) {
-    return NextResponse.next();
+    return serve(req, path);
   }
 
   const session = await auth();
@@ -473,7 +491,7 @@ export async function middleware(req: NextRequest) {
   // Passed the role gate — serve it, but flag it uncacheable so no proxy or
   // browser bfcache ever hands back a stale authenticated view. Portal (staff)
   // pages are also marked noindex so they never reach search engines.
-  const gated = noStore(NextResponse.next());
+  const gated = noStore(serve(req, path));
   if (onPortalHost) gated.headers.set('X-Robots-Tag', 'noindex, nofollow');
   return gated;
 }

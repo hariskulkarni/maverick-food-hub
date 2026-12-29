@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, FileText, Mail, Plus, RefreshCw, Save, Send, ShieldCheck, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -310,7 +311,7 @@ function DigestCard({ s, qs, save }: { s: Settings; qs: string; save: SaveFn }) 
           <Toggle id="dg-sms" label="Short version by SMS" checked={f.digestSms} onChange={(v) => setF({ ...f, digestSms: v })} />
           <Toggle id="dg-wa" label="Short version on WhatsApp" checked={f.digestWhatsapp} onChange={(v) => setF({ ...f, digestWhatsapp: v })} />
         </div>
-        {s.digestLastSentAt && <p className="text-[11px] text-muted-foreground">Last sent {new Date(s.digestLastSentAt).toLocaleString()}</p>}
+        {s.digestLastSentAt && <p className="text-[11px] text-muted-foreground">Last sent {fmtDate(s.digestLastSentAt)}</p>}
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button size="sm" className="min-h-[44px]" onClick={() => save(f, 'Digest settings saved.')}><Save className="size-3.5" /> Save digest</Button>
           <Button size="sm" variant="outline" className="min-h-[44px]" disabled={busy} onClick={test}>

@@ -24,8 +24,8 @@ export const revalidate = 0;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true } });
-  return { title: r ? `My account · ${r.name}` : 'My account' };
+  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true, status: true } });
+  return { title: r?.status === 'ACTIVE' ? `My account · ${r.name}` : 'My account' };
 }
 
 export default async function CustomerMePage({ params }: { params: Promise<{ slug: string }> }) {

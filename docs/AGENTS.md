@@ -11,7 +11,7 @@ scaffold and explicitly took on each relevant role in turn while building this a
 | **Frontend Developer** | All four surfaces under `apps/web/src/app/{(customer),admin,kitchen,rider}/`, custom shadcn-derived components in `src/components/ui/*` |
 | **Database Architect** | Prisma schema, indices on hot paths, multi-branch from day one, JSON columns kept narrow |
 | **Payments Engineer** | `src/server/payments/` adapter pattern with Razorpay + mock implementations, HMAC verification, webhook |
-| **DevOps Engineer** | `Dockerfile` (multi-stage), `docker-compose.yml`, `.env.example`, `next.config.mjs` security headers, health/ready endpoints |
+| **DevOps Engineer** | `docker-compose.yml` (local Postgres), `.env.example`, `next.config.mjs` security headers, health/ready endpoints |
 | **Senior QA** | Vitest unit tests (`tests/unit/*`), Playwright e2e (`tests/e2e/*`), test config |
 | **UX / Designer** | Design tokens in `src/styles/globals.css`, Inter + Fraunces typography, mobile-first layouts, ASCII-clean status timeline |
 | **Threat Detection / Security** | Argon2id passwords, single-use OTPs with attempt limiting, RBAC middleware, Razorpay HMAC verification, security headers |

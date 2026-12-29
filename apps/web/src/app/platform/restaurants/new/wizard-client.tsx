@@ -13,6 +13,7 @@
  * validation, previews the go-live readiness checks the owner will see, and
  * only then enables "Launch".
  */
+import { fmtDate } from '@/lib/utils';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -544,7 +545,7 @@ export function WizardClient({ brands, unownedAdmins, defaults }: { brands: Bran
           <p className="text-sm text-muted-foreground">Stand up a new tenant — identity, brand, first branch, staff and riders.</p>
         </div>
         <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
-          {savedAt && <span className="inline-flex items-center gap-1"><Save className="size-3.5" /> Draft saved {savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
+          {savedAt && <span className="inline-flex items-center gap-1"><Save className="size-3.5" /> Draft saved {fmtDate(savedAt, { hour: '2-digit', minute: '2-digit' })}</span>}
           <button type="button" onClick={discardDraft} className="underline hover:text-foreground">Discard draft</button>
         </div>
       </header>

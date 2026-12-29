@@ -44,10 +44,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Setup Node 20 (LTS)
+      - name: Setup Node 22 (LTS)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
 
@@ -129,15 +129,20 @@ jobs:
       - name: Secret scan (gitleaks)
         run: |
           VER=8.18.4
+          # From gitleaks_8.18.4_checksums.txt on the official release page. Change it together with VER.
+          SHA256=ba6dbb656933921c775ee5a2d1c13a91046e7952e9d919f9bac4cec61d628e7d
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/gitleaks_${VER}_linux_x64.tar.gz" -o gitleaks.tgz
+          echo "$SHA256  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
-          # Scans the working tree AND git history; fails the job if any secret is found.
+          bash scripts/tests/gitleaks.test.sh ./gitleaks
+          # Scans the whole git history; fails the job if any secret is found (.gitleaksignore lists the old known ones).
           ./gitleaks detect --source . --redact --no-banner --exit-code 1
 
       - name: Server scripts (shellcheck, deploy and rollback tests)
         run: |
-          shellcheck -x -S warning deploy/backup.sh deploy/restore-drill.sh deploy/pg-env.sh scripts/deploy-remote.sh scripts/deploy-fetch.sh scripts/server-ops.sh scripts/tests/deploy.test.sh
+          shellcheck -x -S warning deploy/backup.sh deploy/restore-drill.sh deploy/pg-env.sh scripts/deploy-remote.sh scripts/deploy-fetch.sh scripts/server-ops.sh scripts/tests/deploy.test.sh scripts/tests/server-ops.test.sh scripts/tests/gitleaks.test.sh
           bash scripts/tests/deploy.test.sh
+          bash scripts/tests/server-ops.test.sh
 
       - name: Dependency audit (apps/web)
         working-directory: apps/web
@@ -165,10 +170,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Setup Node 20 (LTS)
+      - name: Setup Node 22 (LTS)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: apps/rider-native/package-lock.json
 

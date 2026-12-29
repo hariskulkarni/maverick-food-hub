@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { db, auditFn } = vi.hoisted(() => ({
   db: {
     user: { findUnique: vi.fn(), findFirst: vi.fn(async () => null), create: vi.fn(), update: vi.fn() },
+    emailConfirmation: { updateMany: vi.fn(async (_a: any) => ({ count: 0 })) },
     auditLog: { findMany: vi.fn(async () => [] as any[]) },
     userSession: { updateMany: vi.fn(), create: vi.fn(async () => ({ id: 'marker' })) },
   },
@@ -47,6 +48,14 @@ describe('F1: Google sign-in only for CUSTOMER accounts', () => {
       }));
     });
   }
+
+  it('an unconfirmed, never approved signup sends the address owner to say whose it is', async () => {
+    db.user.findUnique.mockResolvedValue({ id: 'u1', role: 'ADMIN', deletedAt: null, suspendedAt: null });
+    db.emailConfirmation.updateMany.mockResolvedValueOnce({ count: 1 });
+    expect(await signIn('owner@x.com')).toMatch(/^\/confirm-email\?token=[\w-]{43}$/);
+    expect(db.emailConfirmation.updateMany.mock.calls[0][0].where).toMatchObject({ userId: 'u1', confirmedAt: null });
+    expect(db.user.create).not.toHaveBeenCalled();
+  });
 
   it('an address Google has not verified is refused', async () => {
     db.user.findUnique.mockResolvedValue({ id: 'c1', role: 'CUSTOMER', deletedAt: null, suspendedAt: null });

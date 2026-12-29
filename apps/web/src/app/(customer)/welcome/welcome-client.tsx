@@ -417,6 +417,7 @@ export function addressError(a: PickedAddress): string | null {
   if (a.line1.trim().length < 2) return 'Add your flat / house and street (line 1).';
   if (!a.city.trim()) return 'Which city is this in?';
   if (!/^\d{6}$/.test(a.postalCode.trim())) return 'PIN codes have 6 digits.';
+  if (a.latitude == null || a.longitude == null) return 'Tap the map to show where this address is.';
   return null;
 }
 

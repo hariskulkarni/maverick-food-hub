@@ -4,6 +4,7 @@
  * with status chips and a date-range filter. No mutations; this is an
  * operational visibility view.
  */
+import { istTodayKey } from '@/lib/ist';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,12 +32,6 @@ interface ShiftRow {
 }
 
 const STATUSES: (ShiftStatus | 'ALL')[] = ['ALL', 'BOOKED', 'STARTED', 'COMPLETED', 'MISSED', 'CANCELLED'];
-
-function todayStr() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString().slice(0, 10);
-}
 
 export function RiderShiftsClient({ initial }: { initial: ShiftRow[] }) {
   const router = useRouter();
@@ -71,7 +66,7 @@ export function RiderShiftsClient({ initial }: { initial: ShiftRow[] }) {
     return r;
   }, [initial, status, from, to]);
 
-  const today = todayStr();
+  const today = istTodayKey();
   const upcoming = filtered
     .filter((s) => s.date >= today)
     .sort((a, b) => (a.date === b.date ? a.startTime.localeCompare(b.startTime) : a.date.localeCompare(b.date)));

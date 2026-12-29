@@ -4,6 +4,7 @@
  */
 import { prisma } from '@/server/db';
 import { requireCapability } from '@/server/tenancy';
+import { SUPPORT_TICKET_FIELDS } from '@/server/platform-rows';
 import { LifeBuoy } from 'lucide-react';
 import { SupportClient } from './support-client';
 
@@ -15,6 +16,7 @@ export default async function PlatformSupportPage() {
 
   const [tickets, counts] = await Promise.all([
     prisma.supportTicket.findMany({
+      select: SUPPORT_TICKET_FIELDS,
       orderBy: [{ status: 'asc' }, { priority: 'desc' }, { createdAt: 'desc' }],
       take: 500
     }),

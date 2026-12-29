@@ -30,6 +30,7 @@ import {
 } from '../lib/api-dispatch';
 import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
+import { toIstClock } from '../lib/ist';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -44,25 +45,15 @@ const TIME_SLOTS = [
   '16:00', '18:00', '20:00', '22:00',
 ];
 
-/** "YYYY-MM-DD" for a Date, in local time. */
-function ymd(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 /** The next 7 calendar days starting today, for the day-chip picker. */
 function upcomingDays(): { key: string; label: string; sub: string }[] {
   const out: { key: string; label: string; sub: string }[] = [];
-  const base = new Date();
   for (let i = 0; i < 7; i++) {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
+    const d = toIstClock(new Date(Date.now() + i * 86_400_000));
     out.push({
-      key: ymd(d),
-      label: i === 0 ? 'Today' : i === 1 ? 'Tmrw' : DAY_NAMES[d.getDay()],
-      sub: `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`,
+      key: d.toISOString().slice(0, 10),
+      label: i === 0 ? 'Today' : i === 1 ? 'Tmrw' : DAY_NAMES[d.getUTCDay()],
+      sub: `${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]}`,
     });
   }
   return out;

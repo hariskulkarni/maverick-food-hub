@@ -25,6 +25,7 @@ import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 import { ProgressRing } from '../../components/progress-ring';
 import { SurgeBanner } from '../../components/surge-banner';
 import { exportEarningsStatement } from '../../lib/export-statement';
+import { IST, istDayKey } from '../../lib/ist';
 
 /** Compact navigation tile into a payments sub-screen. */
 function PayTile({
@@ -65,17 +66,9 @@ function rupees(n: number): string {
 function fmtWhen(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
-  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: IST });
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
   return `${date} · ${time}`;
-}
-
-/** Local YYYY-MM-DD key for a Date — used to bucket deliveries by day. */
-function dayKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = `${d.getMonth() + 1}`.padStart(2, '0');
-  const day = `${d.getDate()}`.padStart(2, '0');
-  return `${y}-${m}-${day}`;
 }
 
 interface DayBucket {
@@ -90,7 +83,7 @@ function buildWeek(recent: EarningsSummary['recent']): DayBucket[] {
   const totals = new Map<string, { total: number; count: number }>();
   for (const r of recent) {
     if (!r.deliveredAt) continue;
-    const k = dayKey(new Date(r.deliveredAt));
+    const k = istDayKey(new Date(r.deliveredAt));
     const bucket = totals.get(k) ?? { total: 0, count: 0 };
     bucket.total += r.earnings;
     bucket.count += 1;
@@ -98,15 +91,12 @@ function buildWeek(recent: EarningsSummary['recent']): DayBucket[] {
   }
 
   const days: DayBucket[] = [];
-  const now = new Date();
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - i);
-    const k = dayKey(d);
+    const k = istDayKey(new Date(Date.now() - i * 86_400_000));
     const b = totals.get(k);
     days.push({
       key: k,
-      label: WEEKDAYS[d.getDay()],
+      label: WEEKDAYS[new Date(k).getUTCDay()],
       total: b?.total ?? 0,
       count: b?.count ?? 0,
     });
@@ -167,7 +157,7 @@ export default function EarningsScreen() {
       serverDays
         ? serverDays.map((d) => ({
             key: d.date,
-            label: WEEKDAYS[new Date(`${d.date}T12:00:00`).getDay()],
+            label: WEEKDAYS[new Date(d.date).getUTCDay()],
             total: d.earnings,
             count: d.deliveries,
           }))

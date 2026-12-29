@@ -14,6 +14,7 @@
  *
  * Footer is sticky: Save / Cancel / (Deactivate when editing an active rule).
  */
+import { istInputValue, istInputToDate } from '@/lib/ist';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -81,8 +82,8 @@ function emptyDraft(seed: Partial<Rule> = {}): Draft {
     schedules: (seed.schedules ?? []).map((s) => ({
       dayOfWeek: s.dayOfWeek, startMin: s.startMin, endMin: s.endMin
     })),
-    validFrom: toLocalDateTime(seed.validFrom) || toLocalDateTime(new Date()),
-    validTo: toLocalDateTime(seed.validTo)
+    validFrom: istInputValue(seed.validFrom) || istInputValue(new Date()),
+    validTo: istInputValue(seed.validTo)
   };
 }
 
@@ -650,8 +651,8 @@ function PreviewPanel({ draft }: { draft: Draft }) {
           fixedPrice: draft.discountType === 'FIXED_PRICE' ? draft.fixedPrice : null,
           amountOff: draft.discountType === 'FIXED_AMOUNT_OFF' ? draft.amountOff : null,
           minPrice: draft.minPrice > 0 ? draft.minPrice : null,
-          validFrom: draft.validFrom ? new Date(draft.validFrom).toISOString() : new Date().toISOString(),
-          validTo: draft.validTo ? new Date(draft.validTo).toISOString() : null,
+          validFrom: draft.validFrom ? istInputToDate(draft.validFrom).toISOString() : new Date().toISOString(),
+          validTo: draft.validTo ? istInputToDate(draft.validTo).toISOString() : null,
           isActive: draft.isActive,
           schedules: draft.schedules
         },
@@ -872,8 +873,8 @@ function buildBody(draft: Draft) {
     fixedPrice: draft.discountType === 'FIXED_PRICE' ? draft.fixedPrice : null,
     amountOff: draft.discountType === 'FIXED_AMOUNT_OFF' ? draft.amountOff : null,
     minPrice: draft.minPrice > 0 ? draft.minPrice : null,
-    validFrom: draft.validFrom ? new Date(draft.validFrom).toISOString() : new Date().toISOString(),
-    validTo: draft.validTo ? new Date(draft.validTo).toISOString() : null,
+    validFrom: draft.validFrom ? istInputToDate(draft.validFrom).toISOString() : new Date().toISOString(),
+    validTo: draft.validTo ? istInputToDate(draft.validTo).toISOString() : null,
     priority: draft.priority,
     isActive: draft.isActive,
     schedules: draft.schedules
@@ -887,12 +888,4 @@ function mToTime(m: number): string {
 function tToMin(s: string): number {
   const [h, m] = s.split(':').map((v) => Number(v) || 0);
   return h * 60 + m;
-}
-
-function toLocalDateTime(d: string | Date | null | undefined): string {
-  if (!d) return '';
-  const date = typeof d === 'string' ? new Date(d) : d;
-  if (isNaN(date.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

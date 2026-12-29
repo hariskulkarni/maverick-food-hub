@@ -31,6 +31,7 @@ import {
   type TicketMessage,
 } from '../lib/api-growth';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST } from '../lib/ist';
 
 const STATUS_STYLE: Record<TicketStatus, { bg: string; fg: string; label: string }> = {
   OPEN: { bg: colors.primarySoft, fg: colors.primary, label: 'Open' },
@@ -42,8 +43,8 @@ const STATUS_STYLE: Record<TicketStatus, { bg: string; fg: string; label: string
 
 function fmtWhen(iso: string): string {
   const d = new Date(iso);
-  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: IST });
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
   return `${date} · ${time}`;
 }
 

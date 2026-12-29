@@ -1,3 +1,4 @@
+import { isDayKey, istStartOfDay, istEndOfDay } from '@/lib/ist';
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { AuditClient } from './audit-client';
@@ -19,8 +20,8 @@ export default async function AuditLogPage({
   if (sp.entityType) where.entityType = sp.entityType;
   if (sp.from || sp.to) {
     where.createdAt = {};
-    if (sp.from) where.createdAt.gte = new Date(sp.from);
-    if (sp.to)   where.createdAt.lte = new Date(sp.to);
+    if (sp.from) where.createdAt.gte = isDayKey(sp.from) ? istStartOfDay(sp.from) : new Date(sp.from);
+    if (sp.to)   where.createdAt.lte = isDayKey(sp.to) ? istEndOfDay(sp.to) : new Date(sp.to);
   }
   if (sp.q?.trim()) {
     const q = sp.q.trim();

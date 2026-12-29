@@ -39,10 +39,13 @@
  *   - "Eligible" = passes all gating rules
  *   - "Reward" = the ₹ amount actually discounted (after caps)
  */
-import type { OfferType, ChannelScope, Prisma } from '@prisma/client';
+import { createHmac } from 'node:crypto';
+import type { OfferType, ChannelScope, OrderStatus, Prisma } from '@prisma/client';
 import { clampTwo } from '@/lib/utils';
 import { prisma } from './db';
 import { istClock } from '@/lib/ist-time';
+import { toIndianMobileE164 } from './phone';
+import { FIRST_ORDER_COUPON } from './coupons';
 
 /**
  * Resolve the authoritative branch for an offer evaluation from the cart's menu
@@ -105,6 +108,62 @@ export async function couponCodeExistsElsewhere(code: string, customerId: string
   return Boolean(found);
 }
 
+// ── First order ───────────────────────────────────────────────────────────
+
+/** Orders that never happened: they do not make the next one a second order. */
+const NOT_ORDERED: OrderStatus[] = ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'];
+
+/** Keyed: without the server's secret nobody can find the phone by hashing every number. A new secret forgets old phones. */
+export function orderedPhoneHash(phone: string): string {
+  const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+  if (!secret) throw new Error('NEXTAUTH_SECRET is required');
+  return createHmac('sha256', secret).update(`flavrly:ordered-phone:v1.${toIndianMobileE164(phone) ?? phone}`).digest('hex');
+}
+
+/** Has this person ordered before, on this account or on an earlier one with the same phone? */
+export async function firstOrderUsed(db: Prisma.TransactionClient, userId: string, exceptOrderId?: string): Promise<boolean> {
+  const earlier = await db.order.count({
+    where: {
+      customerId: userId,
+      ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}),
+      OR: [
+        { status: { notIn: NOT_ORDERED } },
+        // A failed payment can still be retried, so a first-order discount it holds stays used until it is cancelled.
+        { status: 'PAYMENT_FAILED', offerRedemptions: { some: { offer: { type: 'FIRST_ORDER' } } } },
+        { status: 'PAYMENT_FAILED', couponRedemption: { is: { coupon: { description: { startsWith: FIRST_ORDER_COUPON } } } } }
+      ]
+    }
+  });
+  if (earlier > 0) return true;
+  const user = await db.user.findUnique({ where: { id: userId }, select: { phone: true } });
+  return !!user?.phone && !!(await db.orderedPhone.findUnique({ where: { phoneHash: orderedPhoneHash(user.phone) } }));
+}
+
+/** Before a phone leaves an account (deleted or changed): remember, as a hash only, that it has ordered. */
+export async function rememberOrderedPhone(db: Prisma.TransactionClient, userId: string, phone: string | null): Promise<void> {
+  if (!phone || !(await firstOrderUsed(db, userId))) return;
+  await db.orderedPhone.createMany({ data: [{ phoneHash: orderedPhoneHash(phone) }], skipDuplicates: true });
+}
+
+/**
+ * One order at a time per customer until commit, so what is counted next includes every other order.
+ * NO KEY UPDATE, because the new order row already holds a key-share lock on its customer.
+ */
+export async function lockCustomer(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+}
+
+/** Inside the order transaction, after lockCustomer: refuse a first-order discount on a later order. */
+export async function assertFirstOrder(tx: Prisma.TransactionClient, userId: string, orderId: string): Promise<void> {
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phone: true, suspendedReason: true } });
+  // The account was deleted while this order was being placed; its phone can register again.
+  const deleted = !user.phone && user.suspendedReason === ACCOUNT_DELETED_REASON;
+  if (deleted || (await firstOrderUsed(tx, userId, orderId))) throw new Error('This first-order offer is only for your first order.');
+}
+
+/** Marks a customer account deleted by its owner. */
+export const ACCOUNT_DELETED_REASON = 'Account deleted at user request';
+
 // ── Public types ──────────────────────────────────────────────────────────
 
 export interface OfferCartLine {
@@ -130,6 +189,8 @@ export interface OfferContext {
   restaurantId: string | null;
   /** Number of *completed* prior orders for this customer (used by FIRST_ORDER + REPEAT_CUSTOMER). */
   customerOrderCount: number;
+  /** firstOrderUsed(): true also when an earlier account with this phone ordered. */
+  firstOrderUsed?: boolean;
   /** Number of times this specific customer has previously redeemed THIS offer. */
   customerRedemptionsForOffer?: number;
   /** UTC now — injected for test determinism. */
@@ -387,7 +448,7 @@ function checkGates(offer: OfferRow, ctx: OfferContext): OfferEvalFailure | null
   if (minOrder > 0 && ctx.subtotal < minOrder) return no(`cart subtotal must be at least ₹${minOrder}`);
 
   // Customer lifecycle gates
-  if (offer.type === 'FIRST_ORDER' && ctx.customerOrderCount > 0) return no('first-order offer — customer already ordered');
+  if (offer.type === 'FIRST_ORDER' && (ctx.customerOrderCount > 0 || ctx.firstOrderUsed)) return no('first-order offer — customer already ordered');
   if (offer.type === 'REPEAT_CUSTOMER' && ctx.customerOrderCount < (offer.minCustomerOrders || 1)) {
     return no(`offer requires at least ${offer.minCustomerOrders || 1} prior order(s)`);
   }
@@ -561,7 +622,7 @@ export async function loadAndApplyOffers(
     customerOrderCount = await prisma.order.count({
       where: {
         customerId: ctx.customerId,
-        status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'] }
+        status: { notIn: NOT_ORDERED }
       }
     });
   }
@@ -608,6 +669,7 @@ export async function loadAndApplyOffers(
     branchId: ctx.branchId,
     restaurantId: ctx.restaurantId,
     customerOrderCount,
+    firstOrderUsed: !!ctx.customerId && offers.some((o) => o.type === 'FIRST_ORDER') && (await firstOrderUsed(prisma, ctx.customerId)),
     customerRedemptionsForOffer: 0, // applied per offer below
     now
   };
@@ -672,18 +734,14 @@ export async function recordRedemption(
   // P1-9: the eligibility read (per-customer count, first-order count) happened outside this
   // transaction, so concurrent checkouts by one customer could all pass it. Serialise on the Offer
   // row, then recount with everything committed before the lock was granted.
+  await lockCustomer(tx, userId);
   const locked = await tx.$queryRaw<{ type: string; perUserLimit: number }[]>`
     SELECT "type"::text AS "type", "perUserLimit" FROM "Offer" WHERE "id" = ${offerId} FOR UPDATE`;
   const row = locked[0];
   if (!row) throw new Error('This offer is no longer available.');
   const prior = await tx.offerRedemption.count({ where: { offerId, userId } });
   if (prior >= row.perUserLimit) throw new Error('You have already used this offer the maximum number of times.');
-  if (row.type === 'FIRST_ORDER') {
-    const others = await tx.order.count({
-      where: { customerId: userId, id: { not: orderId }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'] } }
-    });
-    if (others > 0) throw new Error('This first-order offer is only for your first order.');
-  }
+  if (row.type === 'FIRST_ORDER') await assertFirstOrder(tx, userId, orderId);
   await tx.offerRedemption.create({
     data: { offerId, orderId, userId, amountOff: amountOff as any, breakdown: breakdown ?? undefined, channel }
   });

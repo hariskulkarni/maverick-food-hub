@@ -17,7 +17,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
 } from '@/components/ui/dialog';
 import { ArrowLeft, Trash2, Plus, Layers, Loader2, Save, ExternalLink, BarChart3 } from 'lucide-react';
-import { money } from '@/lib/utils';
+import { money, fmtDate } from '@/lib/utils';
 
 interface BrandLite {
   id: string;
@@ -346,7 +346,7 @@ function ReportsTab({ brandId, initial }: { brandId: string; initial: ReportResu
         </div>
         <div className="ml-auto text-xs text-muted-foreground inline-flex items-center gap-2">
           {loading && <Loader2 className="size-3.5 animate-spin" />}
-          Range: {new Date(report.range.from).toLocaleDateString('en-IN')} → {new Date(report.range.to).toLocaleDateString('en-IN')}
+          Range: {fmtDate(report.range.from, { dateStyle: 'medium' })} → {fmtDate(report.range.to, { dateStyle: 'medium' })}
         </div>
       </div>
 

@@ -9,6 +9,7 @@
  * Triggered from /api/platform/jobs/food-license-expiry/run on a daily cron
  * (or on demand from the super-admin dashboard). Mirrors the KYC expiry sweep.
  */
+import { istEndOfDay, addDaysToKey, istDayKey } from '@/lib/ist';
 import { prisma } from '../db';
 import { log } from '../log';
 import { licenseStatus, EXPIRY_WARN_DAYS } from '../food-license';
@@ -23,9 +24,7 @@ export async function runFoodLicenseExpirySweep(now: Date = new Date()): Promise
   notified: number;
 }> {
   // Only branches with an expiry on or before the warning horizon are candidates.
-  const horizon = new Date(now);
-  horizon.setDate(horizon.getDate() + EXPIRY_WARN_DAYS);
-  horizon.setHours(23, 59, 59, 999);
+  const horizon = istEndOfDay(addDaysToKey(istDayKey(now), EXPIRY_WARN_DAYS));
 
   const due = await (prisma as any).branch.findMany({
     where: {

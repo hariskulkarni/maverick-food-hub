@@ -1,3 +1,4 @@
+import { istStartOfDay } from '@/lib/ist';
 import Link from 'next/link';
 import Image from 'next/image';
 import { prisma } from '@/server/db';
@@ -17,21 +18,22 @@ import { PushToggle } from '@/components/push/push-toggle';
 export const metadata = { title: 'Platform · Dashboard' };
 export const dynamic = 'force-dynamic';
 
-function dayStart(d: Date) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
 function daysAgo(n: number) { return new Date(Date.now() - n * 86_400_000); }
 
 export default async function PlatformDashboard() {
   const session = await requireCapability('platform:view');
   // Same rule as /platform/orders: customer names and phones need ops:read.
   const canSeeOrders = can(session.user.role, 'ops:read');
+  // Money totals: the same people who may open single orders, not Developer, QA or Guest.
+  const canSeeMoney = canSeeOrders;
   const canSeeRiders = can(session.user.role, 'riders:read');
   const isPlatformAdmin = can(session.user.role, 'platform:admin');
   const now = new Date();
-  const today = dayStart(now);
-  const yesterday = dayStart(daysAgo(1));
-  const sevenDaysAgo = dayStart(daysAgo(7));
-  const fourteenDaysAgo = dayStart(daysAgo(14));
-  const thirtyDaysAgo = dayStart(daysAgo(30));
+  const today = istStartOfDay(now);
+  const yesterday = istStartOfDay(daysAgo(1));
+  const sevenDaysAgo = istStartOfDay(daysAgo(7));
+  const fourteenDaysAgo = istStartOfDay(daysAgo(14));
+  const thirtyDaysAgo = istStartOfDay(daysAgo(30));
 
   const PAID = { status: { notIn: ['CANCELLED' as const, 'PAYMENT_FAILED' as const] } };
 
@@ -54,9 +56,9 @@ export default async function PlatformDashboard() {
     prisma.restaurant.count({ where: { status: 'PENDING' } }),
     prisma.restaurant.count({ where: { status: 'SUSPENDED' } }),
     prisma.order.count(),
-    prisma.order.aggregate({ _sum: { total: true }, where: PAID }),
-    prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
-    prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
+    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, where: PAID }),
+    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
+    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.order.count({ where: { placedAt: { gte: sevenDaysAgo } } }),
     prisma.order.count({ where: { placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
@@ -73,7 +75,7 @@ export default async function PlatformDashboard() {
     // 30-day window grouped per-day for sparkline. Pulling raw rows is cheap at our volumes.
     prisma.order.findMany({
       where: { ...PAID, placedAt: { gte: thirtyDaysAgo } },
-      select: { placedAt: true, total: true }
+      select: { placedAt: true, total: canSeeMoney }
     }),
     prisma.order.groupBy({
       by: ['branchId'],
@@ -103,7 +105,7 @@ export default async function PlatformDashboard() {
   const dailyOrders: number[] = Array.from({ length: 30 }, () => 0);
   for (const o of last30Orders) {
     const dayIdx = Math.min(29, Math.max(0, Math.floor((+o.placedAt - +thirtyDaysAgo) / 86_400_000)));
-    dailyGmv[dayIdx] += Number(o.total);
+    dailyGmv[dayIdx] += Number(o.total ?? 0);
     dailyOrders[dayIdx] += 1;
   }
   const dailyCustomers: number[] = Array.from({ length: 30 }, () => 0); // we don't easily have per-day user signups; use orders as a proxy for activity
@@ -121,7 +123,7 @@ export default async function PlatformDashboard() {
       restaurantName: b?.restaurant.name ?? 'Unknown',
       restaurantSlug: b?.restaurant.slug,
       logoUrl: b?.restaurant.logoUrl,
-      gmv: Number(r._sum.total ?? 0),
+      gmv: canSeeMoney ? Number(r._sum.total ?? 0) : null,
       orders: r._count
     };
   });
@@ -148,8 +150,8 @@ export default async function PlatformDashboard() {
   const totalStatus = statusCounts.reduce((s, x) => s + x.count, 0);
 
   // ── Deltas vs last week
-  const gmvThis = Number(paidAggThisWeek._sum.total ?? 0);
-  const gmvLast = Number(paidAggLastWeek._sum.total ?? 0);
+  const gmvThis = Number(paidAggThisWeek?._sum.total ?? 0);
+  const gmvLast = Number(paidAggLastWeek?._sum.total ?? 0);
   const gmvDelta = gmvLast === 0 ? (gmvThis > 0 ? 100 : 0) : ((gmvThis - gmvLast) / gmvLast) * 100;
   const ordersDelta = ordersLastWeek === 0 ? (ordersThisWeek > 0 ? 100 : 0) : ((ordersThisWeek - ordersLastWeek) / ordersLastWeek) * 100;
   const customersDelta = customersLastWeek === 0 ? (customersThisWeek > 0 ? 100 : 0) : ((customersThisWeek - customersLastWeek) / customersLastWeek) * 100;
@@ -162,7 +164,7 @@ export default async function PlatformDashboard() {
       <header className="flex flex-wrap items-end justify-between gap-3 reveal">
         <div>
           <h1 className="display text-3xl font-semibold">Platform overview</h1>
-          <p className="text-sm text-muted-foreground mt-1">Real-time GMV, growth deltas, and the queue of work that needs you.</p>
+          <p className="text-sm text-muted-foreground mt-1">{canSeeMoney ? 'Real-time GMV, growth deltas,' : 'Growth deltas'} and the queue of work that needs you.</p>
         </div>
         <div className="text-right text-xs text-muted-foreground">
           <div>{now.toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</div>
@@ -190,7 +192,7 @@ export default async function PlatformDashboard() {
 
       {/* KPI strip */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 reveal-stagger">
-        <KpiCard
+        {canSeeMoney && <KpiCard
           title="GMV · 7 days"
           value={money(gmvThis)}
           icon={Wallet}
@@ -198,7 +200,7 @@ export default async function PlatformDashboard() {
           deltaPct={gmvDelta}
           sparkline={dailyGmv.slice(-14)}
           accentColor="primary"
-        />
+        />}
         <KpiCard
           title="Orders · 7 days"
           value={ordersThisWeek.toLocaleString('en-IN')}
@@ -230,13 +232,13 @@ export default async function PlatformDashboard() {
         <SmallStat icon={Building2}  label="Total restaurants" value={restaurants.toLocaleString('en-IN')} sub={`${pendingRestaurants} pending · ${suspendedRestaurants} suspended`} href="/platform/restaurants" />
         <SmallStat icon={Users}      label="Total customers"   value={totalCustomers.toLocaleString('en-IN')} sub="all-time signups" href={isPlatformAdmin ? '/platform/users?role=CUSTOMER' : undefined} />
         <SmallStat icon={ScrollText} label="Lifetime orders"   value={totalOrders.toLocaleString('en-IN')} sub={`avg ${totalOrders > 0 ? Math.round(totalOrders / Math.max(1, restaurants)) : 0} per restaurant`} href={canSeeOrders ? '/platform/orders' : undefined} />
-        <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime._sum.total ?? 0))} sub="captured payments" />
+        {canSeeMoney && <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime?._sum.total ?? 0))} sub="captured payments" />}
       </div>
 
       {/* Body grid */}
       <div className="grid gap-6 lg:grid-cols-3 reveal-stagger">
         {/* 30-day revenue chart */}
-        <Card className="lg:col-span-2">
+        {canSeeMoney && <Card className="lg:col-span-2">
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -254,7 +256,7 @@ export default async function PlatformDashboard() {
               <div className="text-right">Peak ₹{Math.round(Math.max(...dailyGmv)).toLocaleString('en-IN')}</div>
             </div>
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Order status mix */}
         <Card>
@@ -300,10 +302,10 @@ export default async function PlatformDashboard() {
                       <div className="font-medium truncate">{r.restaurantName}</div>
                       <div className="text-xs text-muted-foreground">{r.orders.toLocaleString('en-IN')} orders</div>
                     </div>
-                    <div className="text-right">
+                    {r.gmv !== null && <div className="text-right">
                       <div className="font-bold text-primary">{money(r.gmv)}</div>
                       <div className="text-[10px] text-muted-foreground">GMV</div>
-                    </div>
+                    </div>}
                   </div>
                 </Link>
               ))}

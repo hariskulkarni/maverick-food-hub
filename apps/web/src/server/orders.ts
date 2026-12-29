@@ -20,7 +20,7 @@ import { youpiEnabledForRestaurant } from './payments';
 import { isCategoryAvailableNow } from './category-availability';
 import { log } from './log';
 import { brand } from '@/lib/brand';
-import { loadAndApplyOffers, loadOfferByCode, recordRedemption, type OfferCartLine } from './offers';
+import { assertFirstOrder, firstOrderUsed, loadAndApplyOffers, loadOfferByCode, lockCustomer, recordRedemption, type OfferCartLine } from './offers';
 import { audit } from './audit';
 import { notifyRidersOfNewOrder } from './rider-push';
 import { maybeOfferAsBatch } from './batch-dispatch';
@@ -35,10 +35,10 @@ import { pushOrderMilestone } from './push/milestones';
 import { pushNewOrderToStaff } from './push/staff-orders';
 import { requestFeedbackOnDelivered } from './reviews/feedback-request';
 import { resolveLineSelections } from './menu-selections';
-import { isLegacyCouponUsable } from './coupons';
+import { isFirstOrderCoupon, isLegacyCouponUsable } from './coupons';
 import { groupOrderChannel } from './group-scope';
 import { resolveDeliveryTerms } from './delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, OUT_OF_RANGE } from './checkout-rules';
+import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from './checkout-rules';
 import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
@@ -345,14 +345,17 @@ export async function placeOrder(input: PlaceOrderInput) {
     }
   }
 
-  let coupon: { id: string; flatOff?: number | null; percentOff?: number | null; minOrderAmount?: number | null; maxDiscount?: number | null; perUserLimit: number } | null = null;
+  let coupon: { id: string; flatOff?: number | null; percentOff?: number | null; minOrderAmount?: number | null; maxDiscount?: number | null; perUserLimit: number; firstOrderOnly: boolean } | null = null;
   if (input.couponCode) {
     const found = await prisma.coupon.findUnique({
       where: { code: input.couponCode },
       include: { branch: { select: { restaurantId: true } } }
     });
     // Restaurant scope + start/end date + usage limit (see server/coupons.ts).
-    if (found && isLegacyCouponUsable(found, { restaurantId: branch.restaurantId })) {
+    if (
+      found && isLegacyCouponUsable(found, { restaurantId: branch.restaurantId }) &&
+      !(isFirstOrderCoupon(found) && (await firstOrderUsed(prisma, input.customerId)))
+    ) {
       coupon = {
         id: found.id,
         flatOff: found.flatOff ? Number(found.flatOff) : null,
@@ -361,7 +364,8 @@ export async function placeOrder(input: PlaceOrderInput) {
         maxDiscount: found.maxDiscount ? Number(found.maxDiscount) : null,
         // H19: carry perUserLimit so the order path can enforce it (it was
         // written by the admin UI and rendered as "N/user" but never checked).
-        perUserLimit: found.perUserLimit ?? 1
+        perUserLimit: found.perUserLimit ?? 1,
+        firstOrderOnly: isFirstOrderCoupon(found)
       };
     }
   }
@@ -476,6 +480,8 @@ export async function placeOrder(input: PlaceOrderInput) {
   // minimum order, or pay the wrong fee. No zones configured => legacy fee.
   let deliveryFeeOverride: number | undefined;
   if (isDelivery && address) {
+    // Without a position neither the delivery area nor the distance fee can be checked.
+    if (!hasMapPosition(address)) throw new CheckoutRejectedError(PIN_REQUIRED);
     const terms = await resolveDeliveryTerms({
       branch,
       address,
@@ -631,6 +637,12 @@ export async function placeOrder(input: PlaceOrderInput) {
       // letting one customer redeem a legacy coupon unlimited times). Lock the
       // coupon row FOR UPDATE so concurrent checkouts by the same user serialize,
       // then count this user's prior redemptions.
+      await lockCustomer(tx, input.customerId);
+      if (coupon.firstOrderOnly) {
+        await assertFirstOrder(tx, input.customerId, o.id).catch((e) => {
+          throw e instanceof Error && e.constructor === Error ? new CheckoutRejectedError(e.message) : e;
+        });
+      }
       await tx.$executeRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${coupon.id} FOR UPDATE`;
       const priorForUser = await tx.couponRedemption.count({ where: { couponId: coupon.id, userId: input.customerId } });
       if (priorForUser >= coupon.perUserLimit) {

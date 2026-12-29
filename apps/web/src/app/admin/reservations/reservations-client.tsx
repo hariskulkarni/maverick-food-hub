@@ -1,4 +1,5 @@
 'use client';
+import { fmtDate } from '@/lib/utils';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -170,7 +171,7 @@ function Action({
 }
 
 function fmt(iso: string) {
-  return new Date(iso).toLocaleString('en-IN', {
+  return fmtDate(iso, {
     weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'
   });
 }

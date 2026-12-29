@@ -37,11 +37,15 @@ export function chooseDiscounts<C extends NonNullable<PricingInputs['coupon']>>(
   return { offers: offers.map(reward), coupon: null };
 }
 
+export const PIN_REQUIRED = 'Please set this address on the map. We need its location to check that we deliver there and to work out the delivery fee.';
+
+export const hasMapPosition = (a: { latitude: number | null; longitude: number | null }) => a.latitude != null && a.longitude != null;
+
 export const OUT_OF_RANGE = 'This address is outside our delivery area.';
 
 /**
  * For a branch without delivery zones: is the address beyond its service radius (the check
- * validate-address makes)? An address with no map position cannot be measured and is let through.
+ * validate-address makes)? A branch with no map position cannot be measured and lets every address through.
  */
 export async function beyondServiceRadius(
   branch: { latitude: number | null; longitude: number | null; serviceRadiusKm: number },

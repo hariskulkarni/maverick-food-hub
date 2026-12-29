@@ -91,13 +91,20 @@ describe('C3: payment verify route', () => {
   });
 
   it('captures a PENDING payment and preserves providerRef for PhonePe', async () => {
-    payment = { id: 'pay1', status: 'PENDING', providerName: 'phonepe', providerData: {}, providerRef: 'merchant-order-1' };
-    verifyResult = { ok: true, status: 'CAPTURED' };
+    payment = { id: 'pay1', status: 'PENDING', providerName: 'phonepe', amount: 300, providerData: {}, providerRef: 'merchant-order-1' };
+    verifyResult = { ok: true, status: 'CAPTURED', amount: 300 };
     const res = await post();
     expect(res.status).toBe(200);
     expect(payment.status).toBe('CAPTURED');
     expect(payment.providerRef).toBe('merchant-order-1'); // not overwritten with pp1
   });
+});
+
+it.each([{ amount: 1 }, {}])('PhonePe reports another amount or none (%j): not captured', async (reported) => {
+  payment = { id: 'pay1', orderId: 'o1', status: 'PENDING', providerName: 'phonepe', amount: 300, providerData: {}, providerRef: 'm-1' };
+  verifyResult = { ok: true, status: 'CAPTURED', ...reported };
+  expect((await post()).status).toBe(202);
+  expect(payment.status).toBe('PENDING');
 });
 
 describe('Flavrly PG payments are never captured by browser verify', () => {
@@ -110,7 +117,8 @@ describe('Flavrly PG payments are never captured by browser verify', () => {
 
   it('P0-4: a PhonePe verify capture releases the PAYMENT_PENDING order', async () => {
     rec.release.mockClear();
-    payment = { id: 'pay1', orderId: 'o1', status: 'PENDING', providerName: 'phonepe', providerData: {}, providerRef: 'm-1' };
+    payment = { id: 'pay1', orderId: 'o1', status: 'PENDING', providerName: 'phonepe', amount: 300, providerData: {}, providerRef: 'm-1' };
+    verifyResult = { ok: true, status: 'CAPTURED', amount: 300 };
     await post();
     expect(rec.release).toHaveBeenCalledWith('o1', expect.stringContaining('captured'));
   });

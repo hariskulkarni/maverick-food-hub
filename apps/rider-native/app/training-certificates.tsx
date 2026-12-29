@@ -15,6 +15,7 @@ import { ScreenHeader } from '../components/screen-header';
 import { growth, type TrainingCertificate } from '../lib/api-growth';
 import { cacheKeys, getTrainingLang, readCache, savedAgo, writeCache } from '../lib/training-cache';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST } from '../lib/ist';
 
 export default function TrainingCertificatesScreen() {
   const [certs, setCerts] = useState<TrainingCertificate[] | null>(null);
@@ -81,7 +82,7 @@ export default function TrainingCertificatesScreen() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.title}>{c.moduleTitle}</Text>
                   <Text style={styles.meta}>
-                    Issued {new Date(c.issuedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · version {c.moduleVersion}
+                    Issued {new Date(c.issuedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST })} · version {c.moduleVersion}
                     {c.scorePct !== null ? ` · ${c.scorePct}%` : ''}
                   </Text>
                   <Text style={styles.code}>{c.code}</Text>

@@ -328,6 +328,7 @@ model User {
   reservations          Reservation[]        @relation("CustomerReservations")
   sessions              UserSession[]
   passwordResetTokens   PasswordResetToken[]
+  emailConfirmation     EmailConfirmation?
   approvalsRequested    ApprovalRequest[]    @relation("ApprovalRequester")
   approvalsReviewed     ApprovalRequest[]    @relation("ApprovalReviewer")
   webPushSubscriptions  WebPushSubscription[]
@@ -357,6 +358,16 @@ model PasswordResetToken {
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Restaurant signup: was the typed email proven? No row = nothing to confirm.
+model EmailConfirmation {
+  userId      String    @id
+  tokenHash   String?   @unique // sha256 hex of the emailed token; null once used
+  expiresAt   DateTime?
+  confirmedAt DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UserSession {
@@ -1664,6 +1675,12 @@ model OfferSchedule {
 
   @@index([offerId])
   @@index([offerId, dayOfWeek])
+}
+
+/// Keyed hash of a phone that already ordered on an account that was deleted or changed its number.
+model OrderedPhone {
+  phoneHash String   @id
+  createdAt DateTime @default(now())
 }
 
 // Append-only redemption log. One row per (offer, order). The per-user cap is

@@ -3,6 +3,7 @@
  * P2-13 staff boards never select full User rows. P2-15 active orders load
  * separately from the recent window.
  */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/app/api/admin/orders/_helpers', () => ({
@@ -43,6 +44,10 @@ describe('KOT', () => {
     expect(html).toContain('[FREE GIFT]');
     expect(html).toContain('Dine-in · Table T4');
     expect(html).toMatch(/25 Oct 2026, 12:30\s?am/i);
+    // The staff policy blocks inline handlers and scripts: printing has to come from a file.
+    expect(html).not.toMatch(/<[^>]+\son\w+=|<script>/);
+    expect(html).toContain('<script src="/kot-print.js">');
+    expect(readFileSync('public/kot-print.js', 'utf8')).toContain('print()');
   });
 });
 

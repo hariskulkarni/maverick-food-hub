@@ -38,9 +38,10 @@ jobs:
       - name: Apply Google sign-in config
         env:
           APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
-          GOOGLE_SIGNIN_CLIENT_ID: ${{ inputs.client_id }}
           GOOGLE_SIGNIN_CLIENT_SECRET: ${{ inputs.use_secret && secrets.GOOGLE_SIGNIN_CLIENT_SECRET || '' }}
         run: |
+          # Not through env: GitHub prints a step's env in the log, which anyone can read.
+          GOOGLE_SIGNIN_CLIENT_ID=$(jq -r '.inputs.client_id // ""' "$GITHUB_EVENT_PATH")
           # The secret goes over standard input, so it is on no command line.
           remote="cd $(printf '%q' "$APP_DIR") && GOOGLE_SIGNIN_CLIENT_ID=$(printf '%q' "$GOOGLE_SIGNIN_CLIENT_ID") bash scripts/configure-google-signin.sh"
           printf '%s\n' "$GOOGLE_SIGNIN_CLIENT_SECRET" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \

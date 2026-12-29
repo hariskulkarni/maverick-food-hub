@@ -37,9 +37,10 @@ jobs:
         env:
           APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
           MSG91_AUTH_KEY: ${{ secrets.MSG91_AUTH_KEY }}
-          MSG91_OTP_TEMPLATE_ID: ${{ inputs.otp_template_id }}
-          SMS_TEMPLATES: ${{ inputs.sms_templates }}
         run: |
+          # Not through env: GitHub prints a step's env in the log, which anyone can read.
+          MSG91_OTP_TEMPLATE_ID=$(jq -r '.inputs.otp_template_id // ""' "$GITHUB_EVENT_PATH")
+          SMS_TEMPLATES=$(jq -r '.inputs.sms_templates // ""' "$GITHUB_EVENT_PATH")
           if [ -z "${MSG91_AUTH_KEY}" ]; then
             echo "::error::MSG91_AUTH_KEY GitHub Actions secret is not set. Add it in Settings → Secrets → Actions."
             exit 1

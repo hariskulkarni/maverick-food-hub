@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, useState } from 'react';
-import { cn } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { ChevronRight } from 'lucide-react';
 import { useObs, Section, LoadState, Empty, StatusPill, Kpi, th, td, fmtAgo, fmtMs, fmtPct, fmtMin, fmtNum, type RangeKey } from './obs-ui';
 
@@ -81,7 +81,7 @@ export function JobsTab({ range, refreshKey }: { range: RangeKey; refreshKey: nu
                                   {j.runs.map((r) => (
                                     <li key={r.id} className="py-1.5 flex flex-wrap items-start gap-2">
                                       <StatusPill status={r.status} />
-                                      <span className="whitespace-nowrap">{new Date(r.startedAt).toLocaleString('en-IN')}</span>
+                                      <span className="whitespace-nowrap">{fmtDate(r.startedAt, { dateStyle: 'medium', timeStyle: 'medium' })}</span>
                                       <span className="text-muted-foreground">{fmtMs(r.durationMs)} · {r.trigger.toLowerCase()}{r.httpStatus ? ` · HTTP ${r.httpStatus}` : ''}</span>
                                       {r.error ? <span className="basis-full text-destructive break-words">{r.error}</span> : null}
                                       {r.summary ? <span className="basis-full font-mono text-muted-foreground break-all">{r.summary}</span> : null}

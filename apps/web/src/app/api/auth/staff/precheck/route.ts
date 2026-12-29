@@ -22,7 +22,7 @@ import { requestMeta } from '@/server/http/client-ip';
 import { passwordMatches } from '@/server/auth/password';
 import { findUserByEmail, normalizeEmail } from '@/server/user-lookup';
 import { getPlatformSecurity, isLockedOut, lockoutRemainingMs, recordLoginFailure } from '@/server/2fa';
-import { isStaffTotpRole, isTotpEnrolled, startEnrollment } from '@/server/user-totp';
+import { isStaffTotpRole, isTotpEnrolled, startEnrollment, totpWaitMs } from '@/server/user-totp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -81,5 +81,7 @@ export async function POST(req: NextRequest) {
     const { qr, secret, otpauth } = await startEnrollment(user.id, user.email ?? email);
     return Response.json({ ok: true, status: 'enroll', qr, secret, otpauth });
   }
+  const wait = await totpWaitMs(email);
+  if (wait > 0) return Response.json({ ok: false, locked: true, retryAfterSeconds: Math.ceil(wait / 1000) });
   return Response.json({ ok: true, status: 'totp' });
 }

@@ -137,7 +137,7 @@ endpoint, so update the gateway and Flavrly together.
 ## 7. Not done / open
 
 - Cron entry for the worker. `deploy/flavrly-jobs.cron` is not owned by Agent B; the lead should
-  add: `* * * * * … curl -fsS -m 60 -X POST -H "x-internal-secret: $INTERNAL_CRON_SECRET" https://flavrly.in/api/platform/jobs/pg-worker/run`.
+  add: `* * * * * … curl -fsS -m 60 -X POST -H @<(echo "x-internal-secret: $INTERNAL_CRON_SECRET") https://flavrly.in/api/platform/jobs/pg-worker/run`.
 - `applyWebhookObservation()` in `pg/inbox.ts` still calls only `reconcileYoupiPayment`. At
   integration the lead adds `recordObservation({...webhookObservation(ev), paymentId})` from
   `pg/reconcile-engine.ts`.

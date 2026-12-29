@@ -259,6 +259,10 @@ export default function PrivacyPage() {
               everywhere. Past orders stay for tax and accounting, but no longer show your name or contact details.
             </li>
             <li>
+              If you have ordered or received an offer, we keep a scrambled fingerprint of your phone number, not the
+              number itself, so that first-order offers and sign-up rewards cannot be claimed again with the same phone.
+            </li>
+            <li>
               Riders can ask us to delete their account and documents from the Profile page of the rider app.
               Restaurant staff: contact support.
             </li>

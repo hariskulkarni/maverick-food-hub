@@ -1,4 +1,6 @@
 'use client';
+import { istDayKey, istTodayKey } from '@/lib/ist';
+import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -519,11 +521,9 @@ function FulfillmentBadge({ type }: { type?: string | null }) {
 
 /** Format a scheduled slot as a short local time, e.g. "Scheduled 7:30 PM". */
 function fmtSlot(iso: string): string {
-  const d = new Date(iso);
-  const today = new Date();
-  const sameDay = d.toDateString() === today.toDateString();
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-  return sameDay ? `Scheduled ${time}` : `Scheduled ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} ${time}`;
+  const sameDay = istDayKey(new Date(iso)) === istTodayKey();
+  const time = fmtDate(iso, { hour: 'numeric', minute: '2-digit' });
+  return sameDay ? `Scheduled ${time}` : `Scheduled ${fmtDate(iso, { day: 'numeric', month: 'short' })} ${time}`;
 }
 
 /**

@@ -12,13 +12,13 @@ import { Role } from '@prisma/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { money } from '@/lib/utils';
+import { money, fmtDate } from '@/lib/utils';
 import { CalendarClock, Users, Armchair, Wallet, ArrowLeft, Plus, CalendarOff } from 'lucide-react';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true } });
-  return { title: r ? `My reservations · ${r.name}` : 'My reservations' };
+  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { name: true, status: true } });
+  return { title: r?.status === 'ACTIVE' ? `My reservations · ${r.name}` : 'My reservations' };
 }
 
 const STATUS_VARIANT: Record<string, 'default' | 'success' | 'muted' | 'destructive' | 'secondary'> = {
@@ -104,7 +104,7 @@ export default async function MyReservationsPage({ params }: { params: Promise<{
                       </div>
                       <dl className="grid grid-cols-2 gap-2 text-sm">
                         <Field icon={<CalendarClock className="size-3.5" />} label="When"
-                          value={when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} />
+                          value={fmtDate(when)} />
                         <Field icon={<Users className="size-3.5" />} label="Party"
                           value={`${r.partySize} ${r.partySize === 1 ? 'guest' : 'guests'}`} />
                         <Field icon={<Armchair className="size-3.5" />} label="Table"

@@ -8,7 +8,7 @@
 ![Prisma](https://img.shields.io/badge/Prisma-5.22-2D3748?logo=prisma)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15%2B-4169E1?logo=postgresql)
 ![Expo](https://img.shields.io/badge/Expo-SDK%2054-000020?logo=expo)
-![Node](https://img.shields.io/badge/Node-20%20LTS-5FA04E?logo=nodedotjs)
+![Node](https://img.shields.io/badge/Node-22%20LTS-5FA04E?logo=nodedotjs)
 
 Flavrly is a production-grade, self-hostable food ordering and delivery platform built for the Indian market. One Next.js deployment serves the customer storefront, restaurant admin, kitchen, super-admin platform and a rider web portal; a native Android app (Expo / React Native) serves delivery riders. Many independent restaurants — and parent/child restaurant groups — run side by side on one database with strict tenant isolation.
 
@@ -376,7 +376,7 @@ Payments threat model: [`docs/flavrly-pg/SECURITY_THREAT_MODEL.md`](docs/flavrly
 | Logging | pino |
 | Rider app | Expo SDK 54, React Native 0.81, expo-router, expo-location, EAS Build |
 | Testing | Vitest, Playwright, real-PostgreSQL integration suite |
-| Hosting | VPS, nginx, PM2, Node 20 LTS, GitHub Actions |
+| Hosting | VPS, nginx, PM2, Node 22 LTS, GitHub Actions |
 
 ---
 
@@ -472,7 +472,7 @@ flowchart LR
 ├── docs/                          architecture, runbooks, flavrly-pg/, diagrams
 ├── scripts/                       deploy-remote.sh, go-live.sh, checks, pg-uat/
 ├── .github/workflows/             ci.yml, codeql.yml, deploy.yml
-├── docker-compose.yml, Dockerfile
+├── docker-compose.yml             local Postgres
 └── README.md
 ```
 
@@ -480,13 +480,10 @@ flowchart LR
 
 ## Local development
 
-Requires **Node 20+** and **PostgreSQL 15+** (or Docker).
+Requires **Node 22** (20 also works) and **PostgreSQL 15+** (or Docker).
 
 ```bash
-# Option A: Docker (Postgres + app)
-docker compose up --build
-
-# Option B: local
+docker compose up -d            # local Postgres; skip it when you run your own
 cd apps/web
 cp .env.example .env            # set DATABASE_URL, NEXTAUTH_SECRET, ...
 npm install

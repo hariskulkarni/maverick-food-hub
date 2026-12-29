@@ -16,6 +16,7 @@
  * never hit the network or need credentials.
  */
 import { createSign } from 'node:crypto';
+import { signToken, verifyToken } from '../signed-token';
 
 export type IntegrityVerdict =
   | 'MEETS_DEVICE_INTEGRITY'
@@ -34,6 +35,9 @@ export interface IntegrityResult {
 export interface DecodedIntegrity {
   deviceRecognitionVerdict: string[];
   appRecognitionVerdict?: string;
+  /** The app that asked Google for the token, and the nonce it passed. */
+  requestPackageName?: string;
+  nonce?: string;
 }
 
 export interface DecodeClient {
@@ -63,6 +67,18 @@ function loadServiceAccount(): ServiceAccount | null {
 /** True when the Play Integrity project + credentials are configured. */
 export function isPlayIntegrityConfigured(): boolean {
   return !!process.env.PLAY_INTEGRITY_PACKAGE_NAME && !!loadServiceAccount();
+}
+
+const NONCE_TTL_SECONDS = 5 * 60;
+
+/** Nonce for one rider's next attestation. base64url as a whole, because Google accepts nothing else. */
+export async function issueIntegrityNonce(riderId: string): Promise<string> {
+  return Buffer.from(await signToken({ scope: `play-integrity:${riderId}` }, NONCE_TTL_SECONDS)).toString('base64url');
+}
+
+/** True when `nonce` is one we gave this rider in the last five minutes. */
+async function nonceIsOurs(nonce: string | undefined, riderId: string): Promise<boolean> {
+  return !!nonce && !!(await verifyToken(Buffer.from(nonce, 'base64url').toString('utf8'), { scope: `play-integrity:${riderId}` }));
 }
 
 /**
@@ -138,29 +154,37 @@ function defaultClient(): DecodeClient | null {
         tokenPayloadExternal?: {
           deviceIntegrity?: { deviceRecognitionVerdict?: string[] };
           appIntegrity?: { appRecognitionVerdict?: string };
+          requestDetails?: { requestPackageName?: string; nonce?: string };
         };
       };
       const payload = body.tokenPayloadExternal;
       return {
         deviceRecognitionVerdict: payload?.deviceIntegrity?.deviceRecognitionVerdict ?? [],
         appRecognitionVerdict: payload?.appIntegrity?.appRecognitionVerdict,
+        requestPackageName: payload?.requestDetails?.requestPackageName,
+        nonce: payload?.requestDetails?.nonce,
       };
     },
   };
 }
 
 /**
- * Verify a Play Integrity token. Pass a `client` in tests; in production the
+ * Verify a Play Integrity token of `riderId`. A token from another app is FAILED;
+ * one without our fresh nonce (replayed, someone else's, too slow) proves nothing
+ * and is UNEVALUATED. Pass a `client` in tests; in production the
  * default REST client is used when credentials are configured.
  */
 export async function verifyIntegrityToken(
   token: string,
+  riderId: string,
   client?: DecodeClient,
 ): Promise<IntegrityResult> {
   const c = client ?? defaultClient();
   if (!c) return { configured: false, verdict: 'UNEVALUATED', detail: 'not_configured' };
   try {
     const decoded = await c.decode(token);
+    if (decoded.requestPackageName !== process.env.PLAY_INTEGRITY_PACKAGE_NAME) return { configured: true, verdict: 'FAILED', detail: 'wrong_app' };
+    if (!(await nonceIsOurs(decoded.nonce, riderId))) return { configured: true, verdict: 'UNEVALUATED', detail: 'bad_nonce' };
     const verdict = mapVerdict(decoded.deviceRecognitionVerdict, decoded.appRecognitionVerdict);
     const detail =
       decoded.deviceRecognitionVerdict.length > 0 ? decoded.deviceRecognitionVerdict.join(',') : 'no_device_verdict';

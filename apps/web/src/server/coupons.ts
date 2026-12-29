@@ -11,6 +11,10 @@
  *
  * Shared by placeOrder() and the checkout quote so the preview matches the charge.
  */
+/** How the coupon screen stores its "First order only" rule: at the start of the description. */
+export const FIRST_ORDER_COUPON = '[FIRST_ORDER]';
+export const isFirstOrderCoupon = (c: { description?: string | null }) => !!c.description?.startsWith(FIRST_ORDER_COUPON);
+
 export type LegacyCouponRow = {
   isActive: boolean;
   validFrom: Date | null;

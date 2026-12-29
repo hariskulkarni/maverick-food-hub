@@ -180,7 +180,7 @@ If you accidentally commit a secret, **rotate it immediately** even after `git r
 - Rotate Razorpay keys in the dashboard
 - Rotate MSG91 auth key
 - Reset SMTP password in Zoho/Brevo
-- Regenerate `NEXTAUTH_SECRET` (signs everyone out). Changing `INTEGRATION_ENCRYPTION_KEY` makes stored gateway keys unreadable, so enter those again
+- Regenerate `NEXTAUTH_SECRET` (signs everyone out). To change `INTEGRATION_ENCRYPTION_KEY`, first put the old key in `INTEGRATION_ENCRYPTION_KEY_PREVIOUS`; without it stored gateway keys cannot be read. If the old key leaked, also replace the gateway keys themselves
 
 ---
 

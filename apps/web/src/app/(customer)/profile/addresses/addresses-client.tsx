@@ -69,22 +69,29 @@ const LABEL_CHIPS: { value: LabelType; text: string }[] = [
 const chipLabel = (a: AddressRow) =>
   a.labelType === 'OTHER' ? a.labelName || 'Other' : a.labelType ? LABEL_CHIPS.find((c) => c.value === a.labelType)!.text : a.label;
 
+const hasPin = (a: { latitude: number | null; longitude: number | null }) => a.latitude != null && a.longitude != null;
+
 interface Props {
   addresses: AddressRow[];
+  /** Open this address right away (checkout sends the customer here to add the missing map position). */
+  editId?: string | null;
+  /** Where to go once it is saved. */
+  next?: string | null;
 }
 
-export function AddressesClient({ addresses }: Props) {
+export function AddressesClient({ addresses, editId = null, next = null }: Props) {
+  const toPin = addresses.find((a) => a.id === editId) ?? null;
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<AddressRow | null>(null);
+  const [open, setOpen] = useState(!!toPin);
+  const [editing, setEditing] = useState<AddressRow | null>(toPin);
   const [picked, setPicked] = useState<PickedAddress | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [landmark, setLandmark] = useState('');
-  const [floor, setFloor] = useState('');
-  const [instructions, setInstructions] = useState('');
-  const [labelType, setLabelType] = useState<LabelType>('HOME');
-  const [labelName, setLabelName] = useState('');
+  const [landmark, setLandmark] = useState(toPin?.landmark ?? '');
+  const [floor, setFloor] = useState(toPin?.floor ?? '');
+  const [instructions, setInstructions] = useState(toPin?.instructions ?? '');
+  const [labelType, setLabelType] = useState<LabelType>(toPin?.labelType ?? 'HOME');
+  const [labelName, setLabelName] = useState(toPin?.labelName ?? '');
 
   function loadDetails(a: AddressRow | null) {
     setLandmark(a?.landmark ?? '');
@@ -112,6 +119,10 @@ export function AddressesClient({ addresses }: Props) {
     if (!picked) return;
     if (!picked.line1.trim() || !picked.city.trim() || !picked.postalCode.trim()) {
       toast.error('Address line 1, city and PIN code are required');
+      return;
+    }
+    if (!hasPin(picked)) {
+      toast.error('Tap the map to show where this address is');
       return;
     }
     if (labelType === 'OTHER' && !labelName.trim()) {
@@ -142,11 +153,13 @@ export function AddressesClient({ addresses }: Props) {
         body: JSON.stringify(body)
       });
       if (!r.ok) {
-        toast.error('Could not save address');
+        const data = (await r.json().catch(() => null)) as { message?: string } | null;
+        toast.error(data?.message || 'Could not save address');
         return;
       }
       toast.success(editing ? 'Address updated' : 'Address saved');
       setOpen(false);
+      if (next && editing?.id === editId) return router.push(next);
       router.refresh();
     } finally {
       setSaving(false);
@@ -317,6 +330,7 @@ export function AddressesClient({ addresses }: Props) {
                     <div className="flex items-center gap-2">
                       <span className="font-semibold">{chipLabel(a)}</span>
                       {a.isDefault && <Badge variant="success">Default</Badge>}
+                      {!hasPin(a) && <Badge variant="warning">Not on the map yet</Badge>}
                     </div>
                     <div className="mt-1 text-sm text-muted-foreground">
                       {a.line1}
@@ -337,6 +351,11 @@ export function AddressesClient({ addresses }: Props) {
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
+                  {!hasPin(a) && (
+                    <Button size="sm" onClick={() => startEdit(a)} disabled={busyId === a.id} className="tap-press">
+                      <MapPin className="size-4" /> Set on map
+                    </Button>
+                  )}
                   {!a.isDefault && (
                     <Button
                       size="sm"

@@ -14,6 +14,7 @@
  */
 import { useEffect, useState } from 'react';
 import { signIn, signOut } from 'next-auth/react';
+import { dropPushBeforeSignOut } from '@/lib/push-client';
 import { ArrowLeft, ArrowRight, Check, FlaskConical, Link2, Loader2, MessageSquareText, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PhoneField } from '../phone-field';
@@ -234,7 +235,7 @@ export function VerifyPhoneFlow({
             type="button"
             size="lg"
             className="h-14 w-full rounded-xl text-base font-bold"
-            onClick={() => void signOut({ callbackUrl: `/login?next=${encodeURIComponent(next)}` })}
+            onClick={() => void dropPushBeforeSignOut().then(() => signOut({ callbackUrl: `/login?next=${encodeURIComponent(next)}` }))}
           >
             Sign in with this number instead
           </Button>

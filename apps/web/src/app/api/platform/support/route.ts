@@ -5,6 +5,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireCapabilityApi } from '@/server/api-auth';
+import { SUPPORT_TICKET_FIELDS } from '@/server/platform-rows';
 import { enumParam } from '@/server/http/validate';
 import { Prisma, TicketStatus, TicketPriority, TicketType } from '@prisma/client';
 
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
 
   const tickets = await prisma.supportTicket.findMany({
     where,
+    select: SUPPORT_TICKET_FIELDS,
     orderBy: [{ status: 'asc' }, { priority: 'desc' }, { createdAt: 'desc' }],
     take: 500
   });

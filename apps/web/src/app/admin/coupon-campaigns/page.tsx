@@ -8,6 +8,7 @@
  * Lifecycle is derived (active | paused | expired | draft) so the UI doesn't
  * need to query for the current time on the server multiple times.
  */
+import { istStartOfDay, istTodayKey } from '@/lib/ist';
 import { prisma } from '@/server/db';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { CampaignsClient, type CampaignRow } from './campaigns-client';
@@ -81,9 +82,7 @@ export default async function CouponCampaignsPage() {
   });
 
   // KPI strip data — Active count, redemptions this month, total revenue, avg conversion
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const monthStart = istStartOfDay(`${istTodayKey().slice(0, 7)}-01`);
 
   const offerIds = campaigns.flatMap((c) => (c.offer ? [c.offer.id] : []));
   let redemptionsThisMonth = 0;

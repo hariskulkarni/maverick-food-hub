@@ -32,6 +32,7 @@ import {
   type TicketStatus,
 } from '../lib/api-growth';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { IST, istDayKey } from '../lib/ist';
 
 const CATEGORIES: { value: TicketCategory; label: string }[] = [
   { value: 'PAYMENT', label: 'Payment' },
@@ -53,12 +54,11 @@ const STATUS_STYLE: Record<TicketStatus, { bg: string; fg: string; label: string
 
 function fmtWhen(iso: string): string {
   const d = new Date(iso);
-  const now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
+  const sameDay = istDayKey(d) === istDayKey();
   if (sameDay) {
-    return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
   }
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: IST });
 }
 
 export default function SupportScreen() {

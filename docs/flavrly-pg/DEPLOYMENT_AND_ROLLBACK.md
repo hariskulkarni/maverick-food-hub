@@ -110,8 +110,8 @@ Never `git reset --hard` away unpushed work on the VPS, and never force-push.
   - `deploy/restore-drill.sh <throwaway_db> [--keep]` automates steps 1, 2, 4 (counts and the `PgAllocation` duplicate check) and 6 below; see OPERATIONS_RUNBOOK.md §5.
 - Gateway SQLite: `sqlite3 data/youpi_pg.sqlite "VACUUM INTO 'data/backups/youpi_pg.$(date +%Y%m%d-%H%M%S).sqlite'"`, which gives a consistent copy while running.
 - **Restore drill** (before every schema release, and at least quarterly; record the results in `~/flavrly-pg-evidence/<date>/restore-drill.md`):
-  1. `createdb flavrly_restore_<date>` on a **non-production** server or port.
-  2. `gunzip -c <dump>.gz | pg_restore --no-owner -d flavrly_restore_<date>`.
+  1. `createdb -O <app db user> flavrly_restore_<date>` on a **non-production** server or port.
+  2. `gunzip -c <dump>.gz | pg_restore --exit-on-error --no-owner --no-privileges --role=<app db user> -d flavrly_restore_<date>`. The app's database user must own the tables: row level security hides every row from any other user, and the app would start on a database that looks empty. A real recovery uses the same two commands. Do the counts of step 4 as that user (`set role <app db user>`).
   3. `DATABASE_URL=<restore> npx prisma migrate status`, then `migrate deploy` (rehearse §2).
   4. Integrity counts: `Order`, `Payment` by status, `PaymentWebhookEvent`, and every `Pg*` table. `PgAllocation` must have no duplicate `bankTransactionId`. `PgFinancialEvent` sum by account must equal allocations.
   5. Point a local app at the restore and run `npm run test:db` (the schema is valid). Record durations: the RTO estimate is the restore time plus the migration time.
@@ -128,7 +128,7 @@ Times are server-local (IST).
 ```cron
 # Flavrly PG worker — webhook inbox, transactional outbox (ORDER_RELEASE etc.), gateway-status sweep.
 # Each stage runs under its own PgJobLease, so overlap with the legacy youpi-reconcile line is safe.
-* * * * * deploy . /opt/restaurant-manager/apps/web/.env; curl -fsS -m 55 -X POST -H "x-internal-secret: $INTERNAL_CRON_SECRET" https://flavrly.in/api/platform/jobs/pg-worker/run >> /var/log/restaurant-manager/jobs.log 2>&1
+* * * * * deploy . /opt/restaurant-manager/apps/web/.env; curl -fsS -m 55 -X POST -H @<(echo "x-internal-secret: $INTERNAL_CRON_SECRET") https://flavrly.in/api/platform/jobs/pg-worker/run >> /var/log/restaurant-manager/jobs.log 2>&1
 ```
 
 - Keep the existing `*/3 … youpi-reconcile/run` line until B confirms `pg-worker` covers the sweep. It shares the `youpi-reconcile-sweep` lease, so running both is safe.

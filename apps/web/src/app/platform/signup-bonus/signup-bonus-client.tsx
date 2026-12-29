@@ -28,7 +28,6 @@ import { money, fmtDate } from '@/lib/utils';
 import { RevokeButton } from './revoke-button';
 
 type Config = {
-  id: string;
   isActive: boolean;
   totalAmount: string | number;
   splitCount: number;
@@ -52,13 +51,11 @@ type GrantRow = {
   id: string;
   totalAmount: string | number;
   usedAmount: string | number;
-  pendingAmount: string | number;
   remainingOrders: number;
   expiresAt: string | null;
   revokedAt: string | null;
-  revokedReason: string | null;
   createdAt: string;
-  user: { id: string; name: string | null; phone: string | null; email: string | null };
+  user: { name: string | null; phone: string | null; email: string | null };
 };
 
 export function SignupBonusClient({

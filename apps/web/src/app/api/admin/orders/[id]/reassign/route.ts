@@ -9,6 +9,8 @@ import { Role } from '@prisma/client';
 import { assignRider, RiderAssignError } from '@/server/rider-allocator';
 import { testIsolationAllows } from '@/server/rider-sourcing';
 
+const notFound = () => Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
+
 const Body = z.object({ riderId: z.string(), reason: z.string().max(500).optional() });
 
 /**
@@ -36,17 +38,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     where: { id },
     include: { branch: { select: { restaurantId: true } }, assignment: true, customer: { select: { isTestAccount: true } } }
   });
-  if (!order) {
-    return Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
-  }
+  if (!order) return notFound();
 
   // Tenancy: restaurant admin must belong to the order's restaurant.
   if (role === Role.ADMIN) {
     // Membership-aware: a KITCHEN grant on this restaurant may not reassign riders.
     const access = (await accessibleSet(session.user.id)).get(order.branch.restaurantId);
-    if (access?.role !== Role.ADMIN) {
-      return forbidden('That order belongs to a different restaurant.');
-    }
+    // Another restaurant's order answers exactly like an unknown id.
+    if (!access) return notFound();
+    if (access.role !== Role.ADMIN) return forbidden('Only a restaurant admin can do that.');
   }
 
   // Bail if the order is already delivered/cancelled — nothing to reassign.

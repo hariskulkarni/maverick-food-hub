@@ -64,7 +64,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const r = await prisma.restaurant.findUnique({ where: { slug } });
-  if (!r) return { title: 'Restaurant' };
+  if (r?.status !== 'ACTIVE') return { title: 'Restaurant' };
   const cms = parseStorefrontConfig((r as { storefrontConfig?: unknown }).storefrontConfig);
   const name = cleanText(r.name) ?? r.name;
   const title = cms.seo.metaTitle || name;

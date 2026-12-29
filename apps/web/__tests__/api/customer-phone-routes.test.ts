@@ -21,7 +21,7 @@ vi.mock('@/server/otp', () => {
   class OtpDeliveryError extends Error {}
   return { sendOtp: h.sendOtp, OtpRateLimitedError, OtpDeliveryError, verifyOtp: vi.fn() };
 });
-vi.mock('@/server/db', () => ({ prisma: { user: { update: h.userUpdate, findFirst: vi.fn(async () => null) } } }));
+vi.mock('@/server/db', () => ({ prisma: { user: { update: h.userUpdate, findFirst: vi.fn(async () => null), findUnique: vi.fn(async () => null) } } }));
 vi.mock('@/server/audit', () => ({ audit: vi.fn(async () => {}) }));
 vi.mock('@/app/api/r/[slug]/reservations/_helpers', () => ({ resolveBranchForSlug: h.resolveBranch, serializeReservation: (r: unknown) => r }));
 vi.mock('@/server/reservations', () => ({ createReservation: h.createReservation, confirmReservation: vi.fn(), attachDepositOrder: vi.fn() }));

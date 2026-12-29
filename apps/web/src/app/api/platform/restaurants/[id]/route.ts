@@ -13,14 +13,23 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const r = await prisma.restaurant.findUnique({
     where: { id },
-    include: {
+    // Only what the restaurants drawer shows: no tax, bank or legal fields.
+    select: {
+      id: true, slug: true, name: true, tagline: true, cuisine: true, status: true, deletedAt: true, rejectedReason: true,
+      commissionPct: true, parentId: true,
       // DTO: never ship the owner's passwordHash / TOTP secrets.
       owner: { select: { id: true, name: true, email: true, phone: true, role: true } },
       parent: { select: { id: true, name: true, slug: true } },
       children: { orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true, status: true } },
-      branches: { include: { _count: { select: { menuItems: true, orders: true } } } },
-      members: { include: { user: { select: { id: true, name: true, email: true, role: true } } } },
-      integrations: { select: { provider: true, status: true, summary: true, lastTestedAt: true } }
+      branches: {
+        select: {
+          id: true, name: true, line1: true, city: true, postalCode: true, serviceRadiusKm: true, taxRatePct: true, isActive: true,
+          fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiLicenseImageUrl: true,
+          _count: { select: { menuItems: true, orders: true } }
+        }
+      },
+      members: { select: { user: { select: { id: true, name: true, email: true, role: true } } } },
+      integrations: { select: { provider: true, status: true, lastTestedAt: true } }
     }
   });
   if (!r) return new Response('Not found', { status: 404 });

@@ -26,6 +26,8 @@
 import { prisma } from './db';
 import { audit } from './audit';
 import { clampTwo } from '@/lib/utils';
+import { orderedPhoneHash } from './offers';
+import { BenefitUnavailableError } from './order-benefits';
 
 // ── Public types ─────────────────────────────────────────────────────────
 
@@ -130,7 +132,7 @@ export async function grantSignupBonus(userId: string, opts: GrantOpts = {}) {
   // Abuse checks
   const reasons: string[] = [];
   if (cfg.phoneCheckEnabled && opts.phone) {
-    const hit = await (prisma as any).signupBonusGrant.findFirst({ where: { phoneSnapshot: opts.phone, NOT: { userId } } });
+    const hit = await (prisma as any).signupBonusGrant.findFirst({ where: { phoneSnapshot: { in: [opts.phone, orderedPhoneHash(opts.phone)] }, NOT: { userId } } });
     if (hit) reasons.push('phone already received a signup bonus');
   }
   if (cfg.ipCheckEnabled && opts.ipAddress) {
@@ -239,7 +241,7 @@ export async function holdSignupBonusForOrder(
   // between preview and commit (very rare race, but worth the guard).
   const balance = Number(grant.totalAmount) - Number(grant.usedAmount) - Number(grant.pendingAmount);
   if (balance < appliedAmount || grant.remainingOrders <= 0) {
-    throw new Error('Signup bonus no longer available for this order');
+    throw new BenefitUnavailableError('Your signup bonus was just used on another order. Refresh the page to see the new total.');
   }
   await tx.signupBonusGrant.update({
     where: { id: grant.id },

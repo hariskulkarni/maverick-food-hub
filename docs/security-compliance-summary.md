@@ -52,7 +52,7 @@ Data lives in **PostgreSQL on the VPS (India)**; uploads on the VPS/S3; payments
 1. **CI:** add `gitleaks` (secret scan) + `npm audit` (dependency CVEs) — the two blind spots of a static review.
 2. **Confirm prod runtime:** https origin (HSTS active), OTP rate-limits on, demo mode off.
 3. **Grievance Officer + retention periods** on `/privacy`; secure the **DB backups** (they hold all PII).
-4. **Nonce-based CSP** (drop `unsafe-inline`) — meaningful XSS hardening.
+4. **Nonce-based CSP on public pages** — staff, kitchen, rider and login pages already have it.
 5. **Origin check** on state-changing routes (CSRF defense-in-depth).
 6. **Redis rate-limit store** when you scale beyond one instance.
 7. External **pentest** before a major launch.

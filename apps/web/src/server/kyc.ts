@@ -14,6 +14,7 @@
  *
  * Validation regexes are India-specific (Aadhaar, RTO licence format, PAN, RC).
  */
+import { istStartOfDay } from '@/lib/ist';
 import { KycDocumentStatus, KycDocumentType } from '@prisma/client';
 import { prisma } from './db';
 import { encryptJSON, decryptJSON, maskSecret } from './crypto';
@@ -72,9 +73,7 @@ export function validateExpiry(d: Date | null | undefined): { ok: true } | { ok:
   if (!d) return { ok: true };
   const t = new Date(d).getTime();
   if (Number.isNaN(t)) return { ok: false, error: 'Invalid expiry date.' };
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (t < today.getTime()) return { ok: false, error: 'Expiry date is already in the past.' };
+  if (t < istStartOfDay().getTime()) return { ok: false, error: 'Expiry date is already in the past.' };
   return { ok: true };
 }
 

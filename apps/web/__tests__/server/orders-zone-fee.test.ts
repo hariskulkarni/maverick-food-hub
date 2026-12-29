@@ -70,7 +70,8 @@ vi.mock('@/server/operating-hours', () => ({
   isScheduledTimeInsideOpenWindow: () => true
 }));
 
-import { placeOrder } from '@/server/orders';
+import { CheckoutRejectedError, placeOrder } from '@/server/orders';
+import { PIN_REQUIRED } from '@/server/checkout-rules';
 
 const STOP = '__STOP_AFTER_PRICING__';
 
@@ -119,6 +120,14 @@ describe('placeOrder zone fee authority', () => {
     expect(h.captured.inputs.deliveryFeeOverride).toBe(49);
     expect(h.captured.result.deliveryFee).toBe(49);
     expect(h.matchZone).toHaveBeenCalledWith('b1', { lat: 12.95, lng: 77.65, pincode: '560001' });
+  });
+
+  it('no map position: delivery is refused before any fee, even when the PIN code matches a zone; pickup goes on', async () => {
+    h.prisma.address.findFirst.mockResolvedValue({ id: 'a1', latitude: null, longitude: null, postalCode: '560001' });
+    h.matchZone.mockResolvedValue(zone());
+    await expect(placeOrder(baseInput())).rejects.toThrow(new CheckoutRejectedError(PIN_REQUIRED));
+    expect(h.captured.inputs).toBeNull();
+    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP' }))).rejects.toThrow(STOP);
   });
 
   it('zone free bracket (charge 0) => deliveryFee 0, not legacy', async () => {

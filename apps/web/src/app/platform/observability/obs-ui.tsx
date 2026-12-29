@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line } from 'recharts';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { Loader2, AlertTriangle } from 'lucide-react';
 
 export type RangeKey = '15m' | '1h' | '24h' | '7d';
@@ -78,10 +78,7 @@ export function fmtMin(m: number | null | undefined): string {
   return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
 }
 export function fmtTime(iso: string, range: RangeKey): string {
-  const d = new Date(iso);
-  return range === '7d'
-    ? d.toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  return fmtDate(iso, { weekday: range === '7d' ? 'short' : undefined, hour: '2-digit', minute: '2-digit' });
 }
 
 // ─── status ──────────────────────────────────────────────────────────────────
@@ -196,7 +193,7 @@ export function TrafficChart({ data, range }: { data: Array<{ t: string; count: 
           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
           <XAxis dataKey="t" tickFormatter={(v) => fmtTime(v, range)} minTickGap={32} fontSize={11} />
           <YAxis allowDecimals={false} fontSize={11} />
-          <Tooltip labelFormatter={(v) => new Date(String(v)).toLocaleString('en-IN')} />
+          <Tooltip labelFormatter={(v) => fmtDate(String(v))} />
           <Area type="monotone" dataKey="count" name="Requests" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.15} />
           <Area type="monotone" dataKey="s4xx" name="4xx" stroke="hsl(var(--warning))" fill="hsl(var(--warning))" fillOpacity={0.15} />
           <Area type="monotone" dataKey="s5xx" name="5xx" stroke="hsl(var(--destructive))" fill="hsl(var(--destructive))" fillOpacity={0.25} />
@@ -215,7 +212,7 @@ export function LatencyChart({ data, range }: { data: Array<{ t: string; p50: nu
           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
           <XAxis dataKey="t" tickFormatter={(v) => fmtTime(v, range)} minTickGap={32} fontSize={11} />
           <YAxis fontSize={11} unit="ms" />
-          <Tooltip labelFormatter={(v) => new Date(String(v)).toLocaleString('en-IN')} formatter={(v) => fmtMs(Number(v))} />
+          <Tooltip labelFormatter={(v) => fmtDate(String(v))} formatter={(v) => fmtMs(Number(v))} />
           <Line type="monotone" dataKey="p50" name="P50" dot={false} stroke="hsl(var(--success))" connectNulls />
           <Line type="monotone" dataKey="p95" name="P95" dot={false} stroke="hsl(var(--warning))" connectNulls />
           <Line type="monotone" dataKey="p99" name="P99" dot={false} stroke="hsl(var(--destructive))" connectNulls />
@@ -234,7 +231,7 @@ export function CountChart({ data, range, label = 'Count' }: { data: Array<{ t: 
           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
           <XAxis dataKey="t" tickFormatter={(v) => fmtTime(v, range)} minTickGap={32} fontSize={11} />
           <YAxis allowDecimals={false} fontSize={11} />
-          <Tooltip labelFormatter={(v) => new Date(String(v)).toLocaleString('en-IN')} />
+          <Tooltip labelFormatter={(v) => fmtDate(String(v))} />
           <Area type="monotone" dataKey="count" name={label} stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.15} />
         </AreaChart>
       </ResponsiveContainer>

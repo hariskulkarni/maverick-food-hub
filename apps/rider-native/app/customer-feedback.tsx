@@ -14,6 +14,7 @@ import { ApiError } from '../lib/api';
 import { growth, type RiderFeedbackResponse } from '../lib/api-growth';
 import { colors, spacing, radius, font } from '../lib/theme';
 import { ScreenHeader } from '../components/screen-header';
+import { IST } from '../lib/ist';
 
 export default function CustomerFeedbackScreen() {
   const [data, setData] = useState<RiderFeedbackResponse | null>(null);
@@ -89,7 +90,7 @@ export default function CustomerFeedbackScreen() {
                 {item.deliveryRating != null ? `${item.deliveryRating} ★` : 'No delivery rating'}
               </Text>
               {item.comment ? <Text style={styles.comment}>&ldquo;{item.comment}&rdquo;</Text> : null}
-              <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+              <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST })}</Text>
             </View>
           )}
         />
