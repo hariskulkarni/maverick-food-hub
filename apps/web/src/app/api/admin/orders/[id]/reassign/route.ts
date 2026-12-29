@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { unauthenticated, forbidden } from '@/server/api-auth';
+import { accessibleSet } from '@/server/tenancy';
 import { Role } from '@prisma/client';
 import { assignRider, RiderAssignError } from '@/server/rider-allocator';
 import { testIsolationAllows } from '@/server/rider-sourcing';
@@ -39,10 +40,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Tenancy: restaurant admin must belong to the order's restaurant.
   if (role === Role.ADMIN) {
     // Membership-aware: a KITCHEN grant on this restaurant may not reassign riders.
-    const membership = await prisma.restaurantUser.findFirst({
-      where: { userId: session.user.id, restaurantId: order.branch.restaurantId, role: Role.ADMIN }
-    });
-    if (!membership) {
+    const access = (await accessibleSet(session.user.id)).get(order.branch.restaurantId);
+    if (access?.role !== Role.ADMIN) {
       return forbidden('That order belongs to a different restaurant.');
     }
   }

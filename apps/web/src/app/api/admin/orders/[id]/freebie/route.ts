@@ -6,15 +6,15 @@
  *           item belonging to the same freebie rule's branch. Body: { menuItemId }.
  *
  * Only allowed while the order is RECEIVED or ACCEPTED (before prep starts).
- * The order must belong to the signed-in admin's primary branch. ADMIN only.
+ * The caller must be an ADMIN of the order's restaurant.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
-import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { restoreFreebieStock } from '@/server/freebies';
-import { primaryBranchForCurrentRestaurant, menuItemInBranch } from '../../../freebies/_helpers';
+import { menuItemInBranch } from '../../../freebies/_helpers';
+import { requireOwnedOrderForAdmin } from '../../_helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,21 +24,16 @@ const SwapBody = z.object({
   menuItemId: z.string().min(1)
 });
 
-async function loadEditableOrder(id: string, branchId: string) {
-  const order = await prisma.order.findFirst({
-    where: { id, branchId },
-    include: { items: true }
-  });
-  return order;
+function loadEditableOrder(id: string) {
+  return prisma.order.findUnique({ where: { id }, include: { items: true } });
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireRestaurantAdminApi();
-  if (gate instanceof Response) return gate;
-  const { branch } = await primaryBranchForCurrentRestaurant();
   const { id } = await params;
+  const owned = await requireOwnedOrderForAdmin(id);
+  if ('error' in owned) return owned.error;
 
-  const order = await loadEditableOrder(id, branch.id);
+  const order = await loadEditableOrder(id);
   if (!order) return Response.json({ error: 'Order not found', reason: 'not_found' }, { status: 404 });
   if (!EDITABLE_STATUSES.includes(order.status as any)) {
     return Response.json({ error: 'Freebie can only be changed before prep (RECEIVED/ACCEPTED)', reason: 'status_locked' }, { status: 409 });
@@ -60,14 +55,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireRestaurantAdminApi();
-  if (gate instanceof Response) return gate;
-  const { branch } = await primaryBranchForCurrentRestaurant();
   const { id } = await params;
+  const owned = await requireOwnedOrderForAdmin(id);
+  if ('error' in owned) return owned.error;
 
   const data = SwapBody.parse(await req.json());
 
-  const order = await loadEditableOrder(id, branch.id);
+  const order = await loadEditableOrder(id);
   if (!order) return Response.json({ error: 'Order not found', reason: 'not_found' }, { status: 404 });
   if (!EDITABLE_STATUSES.includes(order.status as any)) {
     return Response.json({ error: 'Freebie can only be changed before prep (RECEIVED/ACCEPTED)', reason: 'status_locked' }, { status: 409 });
@@ -76,7 +70,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const freebieLine = order.items.find((i) => i.isFreebie);
   if (!freebieLine) return Response.json({ error: 'This order has no freebie to swap', reason: 'no_freebie' }, { status: 404 });
 
-  if (!(await menuItemInBranch(data.menuItemId, branch.id))) {
+  if (!(await menuItemInBranch(data.menuItemId, order.branchId))) {
     return Response.json({ error: 'Gift item does not belong to this branch', reason: 'item_not_in_branch' }, { status: 400 });
   }
 

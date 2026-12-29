@@ -10,7 +10,7 @@ import { Phone, Star, MessageSquare } from 'lucide-react';
 import { findFeedbackByOrder, visibleForRole } from '@/server/feedback';
 import { accessibleOrderScope } from '@/server/tenancy';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
-import { itemOptions, FULFILLMENT_LABEL } from '@/lib/kot';
+import { itemOptions, isUnpaid, FULFILLMENT_LABEL } from '@/lib/kot';
 import { formatIst } from '@/lib/ist';
 
 const TAG_LABEL: Record<string, string> = {
@@ -59,7 +59,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
         </div>
         <div className="flex gap-2">
           <Button variant="outline" asChild><Link href="/admin/orders">← All orders</Link></Button>
-          <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer">KOT</a></Button>
+          {!isUnpaid(o.status) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer">KOT</a></Button>}
           <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer">Invoice PDF</a></Button>
         </div>
       </div>

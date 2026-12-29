@@ -28,3 +28,8 @@ export const FULFILLMENT_LABEL: Record<string, string> = {
   PICKUP: 'Pickup',
   DINE_IN: 'Dine-in',
 };
+
+/** A prepaid order that is not paid yet: it must not reach the kitchen, including on a printed ticket. */
+export function isUnpaid(status: string): boolean {
+  return status === 'PAYMENT_PENDING' || status === 'PAYMENT_FAILED';
+}

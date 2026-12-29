@@ -1,10 +1,9 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { OrderStatus, Role } from '@prisma/client';
+import { OrderStatus } from '@prisma/client';
 import type { CancelRefund } from '@/server/cancel-refund';
 import { transitionOrder, OrderTransitionError } from '@/server/orders';
 import { prisma } from '@/server/db';
-import { activeMembership } from '@/server/tenancy';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { sourceForRole } from '@/server/dispatch/events';
 import { requireOwnedOrder, orderScopeWhere } from '../../_helpers';
@@ -30,12 +29,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   });
   if (!order) return Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
 
-  // P0-3: staff may only drive operational targets; the MEMBERSHIP role (not
-  // the global role) decides who may cancel.
-  const role = session.user.role === Role.SUPER_ADMIN
-    ? Role.SUPER_ADMIN
-    : (await activeMembership())?.role ?? Role.KITCHEN;
-  const denied = staffTransitionError(order, body.status, role);
+  // P0-3: staff may only drive operational targets; the role in the order's
+  // restaurant (not the global role) decides who may cancel.
+  const denied = staffTransitionError(order, body.status, scope.role);
   if (denied) return Response.json({ error: denied.error, reason: 'illegal_transition' }, { status: denied.status });
 
   try {

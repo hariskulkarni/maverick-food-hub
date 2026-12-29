@@ -151,7 +151,7 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
     title: gstin ? 'Tax invoice' : 'Bill of supply / receipt',
     seller: [
       restaurant.legalName?.trim() ? `Legal name: ${restaurant.legalName.trim()}` : '',
-      `${o.branch.line1}, ${o.branch.city}, ${o.branch.state} ${o.branch.postalCode}`,
+      `${o.branch.line1}, ${o.branch.city}, ${[o.branch.state, o.branch.postalCode].filter(Boolean).join(' ')}`,
       gstin ? `GSTIN: ${gstin}   SAC: ${FOOD_SAC}` : '',
       o.branch.fssaiLicenseNumber?.trim() ? `FSSAI licence: ${o.branch.fssaiLicenseNumber.trim()}` : '',
     ].filter(Boolean),
@@ -163,7 +163,7 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
 export async function invoicePdf(orderId: string): Promise<Buffer> {
   const o = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
-    include: { items: true, customer: true, address: true, branch: { include: { restaurant: { select: { legalName: true, gstin: true } } } }, payments: true }
+    include: { items: true, customer: true, address: true, branch: { include: { restaurant: { select: { name: true, legalName: true, gstin: true } } } }, payments: true }
   });
   const content = invoiceContent(o);
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
@@ -171,7 +171,7 @@ export async function invoicePdf(orderId: string): Promise<Buffer> {
   doc.on('data', (c) => chunks.push(c as Buffer));
   const done = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(chunks))));
 
-  doc.fontSize(20).text(o.branch.name);
+  doc.fontSize(20).text(o.branch.restaurant.name);
   doc.fontSize(10).fillColor('#666');
   for (const line of content.seller) doc.text(line);
   doc.moveDown();

@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import { completionAction, hasRider, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
 import { ACTIVE_BOARD_STATUSES } from '@/server/staff-orders';
-import { itemLabel } from '@/lib/kot';
+import { itemLabel, isUnpaid } from '@/lib/kot';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
 // AssignRiderDialog removed — riders self-claim from the platform pool now.
@@ -460,9 +460,11 @@ export function OrdersBoard({
                     <X className="size-4" /> Cancel order
                   </Button>
                 )}
-                <Button size="sm" variant="outline" asChild>
-                  <a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a>
-                </Button>
+                {!isUnpaid(o.status) && (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a>
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" asChild>
                   <a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" /> Invoice</a>
                 </Button>

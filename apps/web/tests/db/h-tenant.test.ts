@@ -46,6 +46,7 @@ import { POST as workerPOST } from '@/app/api/platform/jobs/pg-worker/run/route'
 import * as reconcileRoute from '@/app/api/platform/jobs/youpi-reconcile/run/route';
 import { POST as payPOST } from '@/app/api/orders/[id]/pay/route';
 import { GET as kotGET } from '@/app/api/admin/orders/[id]/kot/route';
+import { GET as invoiceGET } from '@/app/api/admin/orders/[id]/invoice.pdf/route';
 import { POST as statementsPOST } from '@/app/api/admin/pg/statements/route';
 import { GET as reportGET } from '@/app/api/admin/pg/report/route';
 import { POST as refundActionPOST } from '@/app/api/admin/pg/refunds/[refundId]/route';
@@ -159,6 +160,25 @@ describe('H tenant isolation: PG routes', () => {
     as(A.ownerId, 'ADMIN');
     const res = await payPOST(req(`/api/orders/${orderB}/pay`, { method: 'POST', body: {} }), { params: Promise.resolve({ id: orderB }) });
     expect(res.status).toBe(403);
+  });
+
+  it("KOT and invoice open for every restaurant in the owner's group, not just the selected one", async () => {
+    const parent = await makeTenant();
+    const child = await makeTenant();
+    const { id: orderId } = await makePendingOrder(child, 25000);
+    await prisma.order.update({ where: { id: orderId }, data: { status: 'RECEIVED' } });
+    const p = { params: Promise.resolve({ id: orderId }) };
+    as(parent.ownerId, 'ADMIN');
+    expect((await kotGET(req(`/api/admin/orders/${orderId}/kot`), p)).status).toBe(404); // not in the group yet
+    await prisma.restaurant.update({ where: { id: child.restaurantId }, data: { parentId: parent.restaurantId } });
+    const kot = await kotGET(req(`/api/admin/orders/${orderId}/kot`), p);
+    expect(kot.status).toBe(200);
+    const { name } = await prisma.restaurant.findUniqueOrThrow({ where: { id: child.restaurantId } });
+    expect(await kot.text()).toContain(name);
+    const invoice = await invoiceGET(req(`/api/admin/orders/${orderId}/invoice.pdf`), p);
+    expect(invoice.status).toBe(200);
+    const pdf = Buffer.from(await invoice.arrayBuffer());
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   });
 
   it('KOT for an unpaid youpi order is refused (own tenant)', async () => {
