@@ -13,10 +13,9 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/app/api/admin/orders/_helpers', () => ({
-  requireOwnedOrder: async () => ({ session: { user: { id: 'u1', role: 'ADMIN' } }, scopeRestaurantId: 'A' }),
+  requireOwnedOrder: async () => ({ session: { user: { id: 'u1', role: 'ADMIN' } }, scopeRestaurantId: 'A', role: h.role }),
   orderScopeWhere: (id: string, r: string) => ({ id, branch: { restaurantId: r } }),
 }));
-vi.mock('@/server/tenancy', () => ({ activeMembership: async () => ({ role: h.role, restaurant: { id: 'A' }, userId: 'u1' }) }));
 vi.mock('@/server/orders', () => {
   class OrderTransitionError extends Error {}
   return { transitionOrder: h.transitionOrder, OrderTransitionError };

@@ -1,25 +1,25 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
-import { itemOptions, FULFILLMENT_LABEL } from '@/lib/kot';
+import { itemOptions, isUnpaid, FULFILLMENT_LABEL } from '@/lib/kot';
 import { formatIst } from '@/lib/ist';
-import { requireOrderAdminScope, orderScopeWhere } from '../../_helpers';
+import { requireOwnedOrder, orderScopeWhere } from '../../_helpers';
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // C12: role gate + tenant ownership (scoped find, fail closed).
-  const scope = await requireOrderAdminScope();
+  const scope = await requireOwnedOrder(id);
   if ('error' in scope) return scope.error;
   const o = await prisma.order.findFirst({
     where: orderScopeWhere(id, scope.scopeRestaurantId),
     include: {
       items: { include: { combo: { include: { items: { include: { menuItem: { select: { name: true } } } } } } } },
-      branch: { select: { name: true } },
+      branch: { select: { name: true, restaurant: { select: { name: true } } } },
       reservation: { select: { table: { select: { name: true } } } },
     },
   });
   if (!o) return Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
   // An unpaid prepaid order must not reach the kitchen, including via a printed ticket.
-  if (o.status === 'PAYMENT_PENDING' || o.status === 'PAYMENT_FAILED') {
+  if (isUnpaid(o.status)) {
     return Response.json({ error: 'Order is awaiting payment.', reason: 'awaiting_payment' }, { status: 409 });
   }
   // Plain HTML KOT, auto-print on load. P1-10: every line carries its variant,
@@ -58,6 +58,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 </style></head>
 <body onload="window.print()">
   <h1>KOT</h1>
+  <div class="svc">${escape(o.branch.restaurant.name)}</div>
   <div class="meta">${escape(o.branch.name)}</div>
   <div class="meta">${o.code} · ${escape(formatIst(o.placedAt))}</div>
   <div class="svc">${escape(service)}</div>

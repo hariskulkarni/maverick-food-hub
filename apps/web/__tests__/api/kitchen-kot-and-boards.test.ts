@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/app/api/admin/orders/_helpers', () => ({
-  requireOrderAdminScope: async () => ({ session: { user: { id: 'k1', role: 'KITCHEN' } }, scopeRestaurantId: 'A' }),
+  requireOwnedOrder: async () => ({ session: { user: { id: 'k1', role: 'KITCHEN' } }, scopeRestaurantId: 'A' }),
   orderScopeWhere: (id: string) => ({ id }),
 }));
 vi.mock('@/server/db', () => ({
@@ -18,7 +18,7 @@ vi.mock('@/server/db', () => ({
         fulfillmentType: 'DINE_IN',
         scheduledFor: null,
         customerNotes: 'Ring twice',
-        branch: { name: 'Indiranagar' },
+        branch: { name: 'Indiranagar', restaurant: { name: 'Test Kitchen' } },
         reservation: { table: { name: 'T4' } },
         items: [
           { quantity: 2, name: 'Chicken Biryani', selectedVariantName: 'Full', modifiersSummary: 'Extra raita', notes: 'less spicy', isFreebie: false, combo: null },
@@ -36,6 +36,7 @@ import { ADMIN_BOARD_INCLUDE, KITCHEN_BOARD_INCLUDE, loadAdminBoardOrders, ACTIV
 describe('KOT', () => {
   it('prints options, notes, combo parts, gifts, service + IST time', async () => {
     const html = await (await kot({} as any, { params: Promise.resolve({ id: 'o1' }) })).text();
+    expect(html).toContain('Test Kitchen');
     expect(html).toContain('Full · Extra raita');
     expect(html).toContain('Note: less spicy');
     expect(html).toContain('↳ Coke ×2');

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 let order: any;
 vi.mock('@/app/api/admin/orders/_helpers', () => ({
-  requireOrderAdminScope: async () => ({ session: {}, scopeRestaurantId: 'r1' }),
+  requireOwnedOrder: async () => ({ session: {}, scopeRestaurantId: 'r1' }),
   orderScopeWhere: (id: string) => ({ id }),
 }));
 vi.mock('@/server/db', () => ({ prisma: { order: { findFirst: async () => order } } }));
@@ -12,7 +12,7 @@ vi.mock('@/server/pg/fulfillment', () => ({ handleOrderRelease: (p: unknown) => 
 import { GET as kot } from '@/app/api/admin/orders/[id]/kot/route';
 import { outboxHandlers } from '@/server/pg/outbox-handlers';
 
-const base = { id: 'o1', code: 'ORD-1', items: [], branch: { name: 'B' }, placedAt: new Date(), customerNotes: null };
+const base = { id: 'o1', code: 'ORD-1', items: [], branch: { name: 'B', restaurant: { name: 'R' } }, placedAt: new Date(), customerNotes: null };
 
 describe('KOT never prints an unpaid prepaid order', () => {
   it.each(['PAYMENT_PENDING', 'PAYMENT_FAILED'])('409 for %s', async (status) => {
