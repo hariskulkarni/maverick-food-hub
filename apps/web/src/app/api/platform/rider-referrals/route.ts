@@ -4,6 +4,8 @@
  * REWARDED). Optional ?status filter.
  */
 import { NextRequest } from 'next/server';
+import { RiderReferralStatus } from '@prisma/client';
+import { enumParam } from '@/server/http/validate';
 import { prisma } from '@/server/db';
 import { requireCapabilityApi } from '@/server/api-auth';
 
@@ -13,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const gate = await requireCapabilityApi('riders:read');
   if (gate instanceof Response) return gate;
-  const status = new URL(req.url).searchParams.get('status') || undefined;
+  const status = enumParam(RiderReferralStatus, new URL(req.url).searchParams.get('status'));
 
   const where: any = {};
   if (status) where.status = status;

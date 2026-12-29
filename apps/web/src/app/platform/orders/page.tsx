@@ -1,4 +1,6 @@
+import { OrderStatus, PaymentMethod } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { enumParam } from '@/server/http/validate';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { OrdersExplorer } from './explorer';
@@ -12,8 +14,8 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; payment?: string; restaurantId?: string; period?: string }> }) {
   await requireCapability('ops:read');
   const sp = await searchParams;
-  const status = sp.status || '';
-  const payment = sp.payment || '';
+  const status = sp.status === 'CANCELLED' ? sp.status : enumParam(OrderStatus, sp.status) ?? '';
+  const payment = enumParam(PaymentMethod, sp.payment) ?? '';
   const restaurantId = sp.restaurantId || '';
   const q = sp.q || '';
   const period = sp.period || '30d';
