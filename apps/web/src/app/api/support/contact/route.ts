@@ -23,6 +23,7 @@ const TOPICS = {
   account: { label: 'My account', type: TicketType.OTHER },
   restaurant: { label: 'Restaurant partnership', type: TicketType.OTHER },
   rider: { label: 'Riding with us', type: TicketType.OTHER },
+  complaint: { label: 'Complaint', type: TicketType.OTHER },
   other: { label: 'Something else', type: TicketType.OTHER }
 } as const;
 

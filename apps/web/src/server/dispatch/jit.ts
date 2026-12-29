@@ -236,6 +236,9 @@ export async function onFoodReady(orderId: string, now: Date = new Date()): Prom
       await prisma.orderDispatchPlan.updateMany({ where: { orderId, releasedAt: null }, data: { releasedAt: now, releaseReason: 'food_ready' } });
     }
     await recordOrderEvent({ orderId, type: OrderEventType.INVITED, source: OrderEventSource.SYSTEM, at: now, dedupeKey: 'INVITED:pool', meta: { via: 'pool', reason: 'food_ready' } });
+    // Nobody can take it right now: tell the restaurant at once, not after a timeout.
+    const { alertIfNoRider } = await import('./watchdog');
+    alertIfNoRider(orderId, now).catch((e) => safeWarn({ err: (e as Error).message, orderId }, 'no-rider alert failed'));
     return { alreadyNotified };
   } catch (e) {
     safeWarn({ err: (e as Error).message, orderId }, 'dispatch onFoodReady failed');

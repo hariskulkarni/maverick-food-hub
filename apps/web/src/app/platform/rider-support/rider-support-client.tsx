@@ -15,6 +15,7 @@ import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from 'sonner';
 import { fmtDate, relTime } from '@/lib/utils';
+import { DELETION_TICKET_SUBJECT } from '@/lib/rider-consent';
 import { LifeBuoy, Phone, Bike, MessageSquare, Loader2, Send } from 'lucide-react';
 
 type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_ON_RIDER' | 'RESOLVED' | 'CLOSED';
@@ -169,6 +170,7 @@ function TicketDrawer({
   const [status, setStatus] = useState<TicketStatus>(ticket.status);
   const [sending, setSending] = useState(false);
   const [savingStatus, setSavingStatus] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   async function sendReply() {
     if (!reply.trim()) return;
@@ -185,6 +187,17 @@ function TicketDrawer({
     setReply('');
     setStatus(updated.status);
     onUpdated(updated);
+  }
+
+  async function completeDeletion() {
+    if (!window.confirm('Permanently delete this rider’s documents and contact details? Pay out anything the rider is owed first. This cannot be undone.')) return;
+    setDeleting(true);
+    const r = await fetch(`/api/platform/riders/${ticket.riderId}/delete-account`, { method: 'POST' });
+    setDeleting(false);
+    const d = await r.json().catch(() => null);
+    if (!r.ok) return toast.error(d?.error ?? 'Deletion failed');
+    if (d.filesLeft > 0) toast.warning(`Account deleted, but ${d.filesLeft} document file(s) could not be removed. Run it again.`);
+    else toast.success('Account and documents deleted. Now close the ticket.');
   }
 
   async function saveStatus() {
@@ -241,6 +254,19 @@ function TicketDrawer({
           )}
         </div>
       </DrawerSection>
+
+      {ticket.subject === DELETION_TICKET_SUBJECT && (
+        <DrawerSection title="Account deletion">
+          <div className="p-4 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Super admin only. Refused while the rider has an active delivery or undeposited cash. Delivery and payout records stay.
+            </p>
+            <Button size="sm" variant="destructive" onClick={completeDeletion} disabled={deleting}>
+              {deleting && <Loader2 className="size-3.5 animate-spin" />} Delete account and documents
+            </Button>
+          </div>
+        </DrawerSection>
+      )}
 
       <DrawerSection title="Status">
         <div className="p-4 flex items-end gap-2">

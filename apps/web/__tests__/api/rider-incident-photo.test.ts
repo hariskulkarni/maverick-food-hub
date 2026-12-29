@@ -14,9 +14,12 @@ vi.mock('@/server/storage', () => ({
     put: async (file: any, opts: any) => { puts.push({ file, opts }); return { url: `/uploads/${opts.folder}/abc.jpg`, key: 'k' }; }
   })
 }));
+vi.mock('@/server/push/webpush', () => ({ sendWebPush: async () => ({ sent: 0 }) }));
 vi.mock('@/server/db', () => ({
   prisma: {
     riderProfile: { findUnique: async () => ({ id: 'rp1' }) },
+    user: { findMany: async () => [{ id: 'sa1' }] },
+    notificationLog: { create: async () => ({}) },
     riderIncidentReport: { create: async ({ data }: any) => { created.push(data); return { id: 'i1', createdAt: new Date(), updatedAt: new Date(), resolution: null, ...data }; } }
   }
 }));

@@ -10,7 +10,8 @@ import { fmtDate } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
-import { completionAction, isCancelledStatus, needsRider } from '@/lib/order-actions';
+import { completionAction, hasRider, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
+import { ACTIVE_BOARD_STATUSES } from '@/server/staff-orders';
 import { itemLabel } from '@/lib/kot';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
@@ -19,7 +20,7 @@ import { SoundToggle } from '@/components/sound-toggle';
 type Order = any;
 
 const FILTERS = [
-  { key: 'ACTIVE', label: 'Active', match: (o: any) => ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(o.status) },
+  { key: 'ACTIVE', label: 'Active', match: (o: any) => (ACTIVE_BOARD_STATUSES as string[]).includes(o.status) },
   { key: 'all', label: 'All' },
   { key: 'PENDING', label: 'Pending', match: (o: any) => o.status === 'RECEIVED' },
   { key: 'PREPARING', label: 'Preparing', match: (o: any) => ['ACCEPTED', 'PREPARING', 'READY'].includes(o.status) },
@@ -27,7 +28,7 @@ const FILTERS = [
   { key: 'COMPLETED', label: 'Completed', match: (o: any) => o.status === 'DELIVERED' },
   { key: 'CANCELLED', label: 'Cancelled', match: (o: any) => isCancelledStatus(o.status) },
   { key: 'COD', label: 'COD', match: (o: any) => o.paymentMethod === 'COD' },
-  { key: 'ONLINE', label: 'Online paid', match: (o: any) => o.paymentMethod === 'RAZORPAY' }
+  { key: 'ONLINE', label: 'Online paid', match: (o: any) => o.paymentMethod === 'RAZORPAY' || o.paymentMethod === 'PHONEPE' }
 ] as const;
 
 const PAGE_SIZE = 20;
@@ -66,7 +67,7 @@ export function OrdersBoard({
   // Fall back to the legacy branch channel when no channel prop is passed.
   const activeChannel = channel ?? `branch:${branchId}:orders`;
   const [busy, setBusy] = useState<Record<string, boolean>>({});
-  const [alerts, setAlerts] = useState<PendingAlert[]>([]);
+  const [alerts, setAlerts] = useState<PendingAlert[]>(() => initial.filter((o) => o.status === 'RECEIVED').map((o) => ({ orderId: o.id, code: o.code })));
   // Sync safety net — tracks last successful pull from /api/admin/orders/snapshot.
   // Triggers the amber "Synced Xs ago" pill in the header when stale.
   const [lastSyncAt, setLastSyncAt] = useState<number>(Date.now());
@@ -278,8 +279,8 @@ export function OrdersBoard({
       // Apply the server's result immediately (don't wait for SSE/polling).
       const res = await r.json().catch(() => null) as { status?: string; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
       if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status } : o)));
-      if (res?.refund === 'STARTED') toast.success('Order rejected. The customer’s refund has started.');
-      if (res?.refund === 'REVIEW') toast.warning('Order rejected. Flavrly will review the customer’s refund. No money has been sent back yet.');
+      if (res?.refund === 'STARTED') toast.success('Order cancelled. The customer’s refund has started.');
+      if (res?.refund === 'REVIEW') toast.warning('Order cancelled. Flavrly will review the customer’s refund. No money has been sent back yet.');
     } finally {
       setBusy((b) => ({ ...b, [id]: false }));
     }
@@ -435,19 +436,29 @@ export function OrdersBoard({
                   </Button>
                 )}
                 {completionAction(o) && (
-                  <Button size="sm" disabled={busy[o.id]} onClick={() => transition(o.id, completionAction(o)!.next)}>
+                  <Button size="sm" disabled={busy[o.id]} onClick={() => { if (!needsRider(o) || confirm(OWN_DELIVERY_CONFIRM)) transition(o.id, completionAction(o)!.next); }}>
                     <Check className="size-4" /> {completionAction(o)!.label}
                   </Button>
                 )}
-                {o.status === 'READY' && needsRider(o) && !o.assignment && (
+                {o.status === 'READY' && needsRider(o) && !hasRider(o) && (
                   <span className="inline-flex items-center gap-2 rounded-md bg-warning/10 px-3 py-1.5 text-xs text-warning font-medium">
                     <Bike className="size-3.5" /> Waiting for a rider to pick this up
                   </span>
                 )}
-                {o.status === 'READY' && needsRider(o) && o.assignment && (
+                {o.status === 'READY' && needsRider(o) && hasRider(o) && (
                   <span className="inline-flex items-center gap-2 rounded-md bg-success/10 px-3 py-1.5 text-xs text-success font-medium">
-                    <Bike className="size-3.5" /> {o.assignment.rider?.user?.name ?? 'Rider'} picked it up
+                    <Bike className="size-3.5" /> {o.assignment.rider?.user?.name ?? 'Rider'} {o.assignment.status === 'PICKED_UP' ? 'picked it up' : o.assignment.status === 'ACCEPTED' ? 'is coming to collect it' : 'was asked and has not accepted yet'}
                   </span>
+                )}
+                {o.status === 'READY' && !hasRider(o) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy[o.id]}
+                    onClick={() => { if (confirm(`Cancel order ${o.code}? If the customer has paid, they are refunded.`)) transition(o.id, 'CANCELLED_BY_RESTAURANT', { note: 'Cancelled by restaurant' }); }}
+                  >
+                    <X className="size-4" /> Cancel order
+                  </Button>
                 )}
                 <Button size="sm" variant="outline" asChild>
                   <a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a>

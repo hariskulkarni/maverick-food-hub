@@ -17,9 +17,10 @@
  */
 import { NextRequest } from 'next/server';
 import argon2 from 'argon2';
-import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/http/rate-limit';
+import { requestMeta } from '@/server/http/client-ip';
+import { findUserByEmail, normalizeEmail } from '@/server/user-lookup';
 import { getPlatformSecurity, isLockedOut, lockoutRemainingMs, recordLoginFailure } from '@/server/2fa';
 import { isStaffTotpRole, isTotpEnrolled, startEnrollment } from '@/server/user-totp';
 
@@ -32,7 +33,8 @@ export async function POST(req: NextRequest) {
 
   let body: { email?: string; password?: string } = {};
   try { body = await req.json(); } catch { /* ignore */ }
-  const email = String(body.email ?? '').toLowerCase().trim();
+  const email = normalizeEmail(body.email);
+  const meta = requestMeta(req.headers);
   const password = String(body.password ?? '');
   if (!email || !password) return Response.json({ ok: false });
 
@@ -41,21 +43,26 @@ export async function POST(req: NextRequest) {
   // The lockout is keyed by email whether or not the account exists (failures
   // are recorded for unknown emails too), so saying "locked, wait N min" leaks
   // nothing and stops a legitimate user from thinking their password is wrong.
-  if (await isLockedOut(email)) {
-    await audit('auth.login.locked', { entityType: 'User', after: { email, via: 'staff.precheck' } }).catch(() => {});
-    return Response.json({ ok: false, locked: true, retryAfterSeconds: Math.ceil(await lockoutRemainingMs(email) / 1000) });
+  if (await isLockedOut(email, meta.ipAddress)) {
+    await audit('auth.login.locked', { ...meta, entityType: 'User', after: { email, via: 'staff.precheck' } }).catch(() => {});
+    return Response.json({ ok: false, locked: true, retryAfterSeconds: Math.ceil(await lockoutRemainingMs(email, meta.ipAddress) / 1000) });
   }
   const sec = await getPlatformSecurity().catch(() => ({ lockoutMinutes: undefined }));
   const lockoutMinutes = sec.lockoutMinutes ?? 15;
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const failed = async (reason: string, u: { id: string } | null) => {
+    await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
+    await audit('auth.login.failed', { ...meta, actorId: u?.id, entityType: 'User', entityId: u?.id, after: { reason, email, via: 'staff.precheck' } }).catch(() => {});
+  };
+
+  const user = await findUserByEmail(email);
   if (!user || !user.passwordHash || !isStaffTotpRole(user.role)) {
-    await recordLoginFailure(email, lockoutMinutes);
+    await failed(user ? 'not_allowed' : 'unknown_account', user);
     return Response.json({ ok: false });
   }
   const okPw = await argon2.verify(user.passwordHash, password).catch(() => false);
   if (!okPw) {
-    await recordLoginFailure(email, lockoutMinutes);
+    await failed('bad_password', user);
     return Response.json({ ok: false });
   }
   // Only AFTER a correct password: tell a blocked user why, instead of a

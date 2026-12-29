@@ -157,7 +157,7 @@ export default function EmergencyContactsScreen() {
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <Text style={styles.intro}>
-            When you trigger SOS, we alert the Flavrly safety team and text your
+            When you trigger SOS, we try to alert the Flavrly team and text your
             emergency contacts with your location. Add at least one person you trust.
           </Text>
 
@@ -277,7 +277,7 @@ export default function EmergencyContactsScreen() {
               <View style={styles.switchText}>
                 <Text style={styles.switchLabel}>Set as primary contact</Text>
                 <Text style={styles.switchSub}>
-                  The first person we alert during an SOS
+                  The first person we try to text during an SOS
                 </Text>
               </View>
               <Switch

@@ -76,7 +76,7 @@ describe('exempt paths — must keep working while closed', () => {
   });
 
   it('lets Razorpay payments already begun finish, and opens nothing next to them', () => {
-    for (const p of ['/api/platform/jobs/razorpay/run', '/api/platform/jobs/razorpay-daily/run', '/api/payments/verify', '/api/payments/rzp/status']) {
+    for (const p of ['/api/platform/jobs/pg-worker/run', '/api/platform/jobs/youpi-reconcile/run', '/api/platform/jobs/safety-alerts/run', '/api/platform/jobs/obs-alerts/run', '/api/platform/jobs/unaccepted-orders', '/api/platform/escalations/scan', '/api/platform/jobs/razorpay/run', '/api/platform/jobs/razorpay-daily/run', '/api/payments/verify', '/api/payments/rzp/status']) {
       expect(isMaintenanceExemptPath(p)).toBe(true);
       expect(isMaintenanceExemptPath(`${p}/x`)).toBe(false);
     }

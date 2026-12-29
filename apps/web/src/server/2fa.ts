@@ -20,6 +20,8 @@
  */
 
 import { authenticator } from 'otplib';
+import { ipLimitKey } from './http/client-ip';
+import { isBreakGlassEmail } from './user-totp';
 import { prisma } from './db';
 import { log } from './log';
 import { encryptJSON, decryptJSON } from './crypto';
@@ -76,6 +78,11 @@ export async function ensurePlatformRestaurant(): Promise<void> {
   });
 }
 
+/**
+ * Saved platform settings; `{}` when none were ever saved. THROWS when a saved
+ * row cannot be decrypted, so a security check can refuse instead of treating
+ * "unreadable" as "no allowlist", and a save cannot overwrite what is there.
+ */
 export async function getPlatformSecurity(): Promise<PlatformSecurity> {
   // Cached: hit on every authenticated request to check IP allowlist / TOTP.
   // Invalidation happens in setPlatformSecurity (below) via the same tag.
@@ -96,11 +103,12 @@ export async function getPlatformSecurity(): Promise<PlatformSecurity> {
       try {
         return decryptJSON<PlatformSecurity>(row.configEncrypted);
       } catch {
-        return {} as PlatformSecurity;
+        return null; // unreadable: cached briefly, thrown below
       }
     },
   );
-  return cached ?? {};
+  if (!cached) throw new Error('Platform security settings cannot be decrypted. Restore INTEGRATION_ENCRYPTION_KEY.');
+  return cached;
 }
 
 export async function setPlatformSecurity(input: PlatformSecurity): Promise<void> {
@@ -209,50 +217,65 @@ export function ipMatchesAllowlist(ip: string, allowlist: string[]): boolean {
 //  email, whether or not the account exists) so a deploy/restart or another
 //  PM2 instance cannot reset a lockout, and a super admin's Unlock clears it
 //  everywhere. DB errors fail OPEN (logged): a blip must not lock everyone out.
+//
+//  Two counters per email: `email|ip` locks after 5 failures, so one stranger's
+//  typing locks out only their own network and not the account's owner; the
+//  email-wide counter locks after 50, which stops guessing spread over many IPs.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FAILURE_WINDOW_MS = 10 * 60_000;
 const MAX_FAILURES = 5;
+const MAX_FAILURES_ALL_IPS = 50;
 
-async function lockoutRow(email: string) {
+/**
+ * The counters for one attempt. Without an IP the email-wide row keeps the strict
+ * limit. Break-glass emails skip only the email-wide counter, so strangers cannot
+ * lock out the last way in; their per-network limit still applies.
+ */
+function lockoutKeys(email: string, ip?: string | null): { key: string; max: number }[] {
+  if (!ip) return [{ key: email, max: MAX_FAILURES }];
+  const perIp = { key: `${email}|${ipLimitKey(ip)}`, max: MAX_FAILURES };
+  return isBreakGlassEmail(email) ? [perIp] : [perIp, { key: email, max: MAX_FAILURES_ALL_IPS }];
+}
+
+export async function isLockedOut(email: string, ip?: string | null): Promise<boolean> {
+  return (await lockoutRemainingMs(email, ip)) > 0;
+}
+
+/** Milliseconds left on an active lockout for `email` from `ip` (0 when not locked). */
+export async function lockoutRemainingMs(email: string, ip?: string | null): Promise<number> {
   try {
-    return await prisma.loginLockout.findUnique({ where: { email } });
+    const rows = await Promise.all(lockoutKeys(email, ip).map(({ key }) => prisma.loginLockout.findUnique({ where: { email: key } })));
+    return Math.max(0, ...rows.map((r) => (r?.lockedUntil ? r.lockedUntil.getTime() - Date.now() : 0)));
   } catch (e) {
     log.warn({ err: (e as Error).message }, 'login lockout read failed; failing open');
-    return null;
+    return 0;
   }
 }
 
-export async function isLockedOut(email: string): Promise<boolean> {
-  return (await lockoutRemainingMs(email)) > 0;
-}
-
-/** Milliseconds left on an active lockout for `email` (0 when not locked). */
-export async function lockoutRemainingMs(email: string): Promise<number> {
-  const until = (await lockoutRow(email))?.lockedUntil?.getTime();
-  return until ? Math.max(0, until - Date.now()) : 0;
-}
-
-export async function recordLoginFailure(email: string, lockoutMinutes: number): Promise<void> {
+export async function recordLoginFailure(email: string, lockoutMinutes: number, ip?: string | null): Promise<void> {
   try {
     const now = new Date();
-    const rec = await prisma.loginLockout.findUnique({ where: { email } });
-    const fresh = !rec || now.getTime() - rec.firstFailureAt.getTime() > FAILURE_WINDOW_MS;
-    const failures = fresh ? 1 : rec!.failures + 1;
-    const lockedUntil = failures >= MAX_FAILURES ? new Date(now.getTime() + Math.max(1, lockoutMinutes) * 60_000) : null;
-    await prisma.loginLockout.upsert({
-      where: { email },
-      create: { email, failures, firstFailureAt: now, lockedUntil },
-      update: fresh ? { failures, firstFailureAt: now, lockedUntil } : { failures, lockedUntil },
-    });
+    for (const { key, max } of lockoutKeys(email, ip)) {
+      const rec = await prisma.loginLockout.findUnique({ where: { email: key } });
+      const fresh = !rec || now.getTime() - rec.firstFailureAt.getTime() > FAILURE_WINDOW_MS;
+      const failures = fresh ? 1 : rec!.failures + 1;
+      const lockedUntil = failures >= max ? new Date(now.getTime() + Math.max(1, lockoutMinutes) * 60_000) : null;
+      await prisma.loginLockout.upsert({
+        where: { email: key },
+        create: { email: key, failures, firstFailureAt: now, lockedUntil },
+        update: fresh ? { failures, firstFailureAt: now, lockedUntil } : { failures, lockedUntil },
+      });
+    }
   } catch (e) {
     log.warn({ err: (e as Error).message }, 'login lockout write failed');
   }
 }
 
+/** Clears the email's lockout from every IP (successful sign-in, password reset, super-admin Unlock). */
 export async function recordLoginSuccess(email: string): Promise<void> {
   try {
-    await prisma.loginLockout.deleteMany({ where: { email } });
+    await prisma.loginLockout.deleteMany({ where: { OR: [{ email }, { email: { startsWith: `${email}|` } }] } });
   } catch (e) {
     log.warn({ err: (e as Error).message }, 'login lockout clear failed');
   }

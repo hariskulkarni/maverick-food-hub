@@ -26,6 +26,7 @@ import {
   Role,
 } from '@prisma/client';
 import argon2 from 'argon2';
+import { refuseProductionSeed, seedPassword } from './seed-guard';
 
 const prisma = new PrismaClient();
 
@@ -288,6 +289,7 @@ const KYC_DOC_ASSETS: Record<
 };
 
 async function main() {
+  refuseProductionSeed();
   console.log('Seeding rider competitor-feature demo data…');
 
   // ── Surge zones ────────────────────────────────────────────────────────────
@@ -519,7 +521,7 @@ async function main() {
   // ── Super-admin account ────────────────────────────────────────────────────
   // The cuisines seed creates per-restaurant admins + kitchen users but no
   // platform super-admin. Guarantee one here so the demo is self-contained.
-  const superPass = await argon2.hash('Super@12345');
+  const superPass = await argon2.hash(seedPassword('SEED_SUPER_PASSWORD'));
   await prisma.user.upsert({
     where: { email: 'super@platform.local' },
     update: { role: Role.SUPER_ADMIN, passwordHash: superPass },
@@ -530,7 +532,7 @@ async function main() {
       passwordHash: superPass,
     },
   });
-  console.log('  ✓ super-admin: super@platform.local / Super@12345');
+  console.log('  ✓ super-admin: super@platform.local (password: SEED_SUPER_PASSWORD)');
 
   // ── Print the full demo-account directory ──────────────────────────────────
   // Queries the DB so the credentials list always reflects reality. Staff
@@ -540,7 +542,7 @@ async function main() {
   console.log('\n────────────────────────────────────────────────────────');
   console.log(' DEMO ACCOUNTS');
   console.log('────────────────────────────────────────────────────────');
-  console.log(' SUPER ADMIN   super@platform.local   / Super@12345');
+  console.log(' SUPER ADMIN   super@platform.local   (password: SEED_SUPER_PASSWORD)');
   console.log('');
   const restaurantsForTable = await prisma.restaurant.findMany({
     orderBy: { createdAt: 'asc' },
@@ -555,8 +557,8 @@ async function main() {
     console.log(` ${r.name}`);
     for (const m of r.members) {
       if (!m.user.email) continue;
-      const pwd = m.role === 'KITCHEN' ? 'Kitchen@12345' : 'Admin@12345';
-      console.log(`   ${m.role.padEnd(8)} ${m.user.email}  / ${pwd}`);
+      const pwd = m.role === 'KITCHEN' ? 'SEED_KITCHEN_PASSWORD' : 'SEED_ADMIN_PASSWORD';
+      console.log(`   ${m.role.padEnd(8)} ${m.user.email}  (password: ${pwd})`);
     }
   }
   const riders = await prisma.user.findMany({

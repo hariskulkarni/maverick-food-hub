@@ -4,13 +4,15 @@
  *
  * GET  — lists the RiderProfile records currently DEDICATED to this
  *        restaurant (resolved from the ADMIN's session).
- * POST — { phone } — finds the APPROVED RiderProfile whose user.phone
- *        matches and dedicates them to this restaurant. Returns clear
- *        errors for: not found, not approved, already dedicated elsewhere.
+ * POST — { phone } — dedicates an APPROVED rider who already belongs to this
+ *        restaurant (attached to one of its branches). Any other number gets
+ *        the same 404.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { findUserByPhone } from '@/server/user-lookup';
+import { ridesFor } from '@/server/restaurant-riders';
 import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 
@@ -61,17 +63,18 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Enter a valid phone number.' }, { status: 400 });
   }
 
-  // Normalise: compare on the trimmed phone string.
-  const phone = data.phone.trim();
-
-  const profile = await prisma.riderProfile.findFirst({
-    where: { user: { phone } },
+  // Only a rider who already belongs to this restaurant. Every other number gets
+  // one answer, so this cannot be used to look people up or take another
+  // restaurant's rider.
+  const user = await findUserByPhone(data.phone, 'RIDER');
+  const profile = user && (await prisma.riderProfile.findFirst({
+    where: { userId: user.id, ...ridesFor(restaurant.id) },
     include: { user: { select: { name: true, phone: true } } }
-  });
+  }));
 
   if (!profile) {
     return Response.json(
-      { error: `No rider found with phone ${phone}. They must register on the platform first.` },
+      { error: 'No rider of your restaurant has this number. Add them with "Add rider" first, or ask Flavrly support to assign a Flavrly rider to you.' },
       { status: 404 }
     );
   }

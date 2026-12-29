@@ -54,6 +54,9 @@ jobs:
       - name: Install (npm ci)
         run: npm ci
 
+      - name: Web push key script
+        run: node ../../scripts/tests/ensure-vapid.test.cjs
+
       - name: Prisma generate
         run: npm run db:generate
 
@@ -91,9 +94,26 @@ jobs:
         run: npm run test:db
 
       - name: Build
+        env:
+          # Node's default 2 GB heap runs out in the type check; the VPS deploy raises it too.
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           ulimit -n 8192 || true
-          npm run build
+          # One retry, as in scripts/deploy-remote.sh: next/font's Google download fails now and then.
+          npm run build || { rm -rf .next/cache; npm run build; }
+
+      # Boots the production build and opens a few public pages in a browser. No payment, SMS, map
+      # or mail service is involved. Not blocking yet: drop continue-on-error after a few green runs.
+      - name: Browser smoke test
+        continue-on-error: true
+        env:
+          INTEGRATION_ENCRYPTION_KEY: ci-placeholder-key-not-used-in-production
+          PLAYWRIGHT_NO_SERVER: "1"
+        run: |
+          npx playwright install --with-deps chromium
+          npm start > server.log 2>&1 &
+          for _ in $(seq 30); do curl -fsS http://localhost:3000/api/system/health >/dev/null 2>&1 && break; sleep 2; done
+          npx playwright test e2e/smoke.spec.ts || { tail -n 50 server.log; exit 1; }
 
   security:
     name: Security scans
@@ -110,6 +130,11 @@ jobs:
           tar -xzf gitleaks.tgz gitleaks
           # Scans the working tree AND git history; fails the job if any secret is found.
           ./gitleaks detect --source . --redact --no-banner --exit-code 1
+
+      - name: Server scripts (shellcheck, deploy and rollback tests)
+        run: |
+          shellcheck -x -S warning deploy/backup.sh deploy/restore-drill.sh deploy/pg-env.sh scripts/deploy-remote.sh scripts/deploy-fetch.sh scripts/server-ops.sh scripts/tests/deploy.test.sh
+          bash scripts/tests/deploy.test.sh
 
       - name: Dependency audit (apps/web)
         working-directory: apps/web

@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { cancelPendingPauses } from '@/server/branch-pause';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
+import { validateFssai } from '@/lib/onboarding/validators';
 
 const HoursDay = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
@@ -82,7 +84,20 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data = parsed;
   const { hours, ...rest } = data;
 
+  // Checked only when it changes, so an older branch with a bad number can still save other fields.
+  if (rest.fssaiLicenseNumber) rest.fssaiLicenseNumber = rest.fssaiLicenseNumber.replace(/\s+/g, '');
+  if (rest.fssaiLicenseNumber !== undefined && rest.fssaiLicenseNumber !== branch.fssaiLicenseNumber) {
+    const bad = validateFssai(rest.fssaiLicenseNumber);
+    if (bad) return Response.json({ error: bad, message: bad }, { status: 400 });
+  }
+  if (rest.fssaiExpiresOn === null && branch.fssaiExpiresOn) {
+    const bad = 'Enter the date your FSSAI licence is valid until.';
+    return Response.json({ error: bad, message: bad }, { status: 400 });
+  }
+
   await prisma.$transaction(async (tx) => {
+    // Only a real change: saving other fields during a timed pause must not turn it into "switched off".
+    if (rest.isActive !== undefined && rest.isActive !== branch.isActive) await cancelPendingPauses(tx, id);
     await tx.branch.update({
       where: { id },
       data: {

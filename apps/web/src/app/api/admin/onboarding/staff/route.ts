@@ -16,6 +16,7 @@ import { z } from 'zod';
 import argon2 from 'argon2';
 import { Role } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { findUserByEmail } from '@/server/user-lookup';
 import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/http/rate-limit';
 import { parseOrJsonError } from '@/server/zod-helpers';
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
     const branch = await prisma.branch.findFirst({ where: { id: parsed.branchId, restaurantId: scope.restaurant.id }, select: { id: true } });
     if (!branch) return Response.json({ error: 'Branch not found.', reason: 'not_found' }, { status: 404 });
   }
-  const existing = await prisma.user.findUnique({ where: { email: parsed.email }, select: { id: true } });
+  const existing = await findUserByEmail(parsed.email);
   if (existing) {
     return Response.json({ error: 'Someone already uses that email on Flavrly. Use a different email for this staff login.', reason: 'email_taken' }, { status: 409 });
   }

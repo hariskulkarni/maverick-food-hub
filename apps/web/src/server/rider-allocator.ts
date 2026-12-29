@@ -5,13 +5,15 @@
 
 import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
-import { AssignmentStatus, OrderStatus, Prisma, RiderType } from '@prisma/client';
+import { AssignmentStatus, OrderEventSource, OrderStatus, Prisma, RiderType } from '@prisma/client';
 import { publish } from './realtime';
 import { riderCanClaimOrder, resolveDedicatedGroup } from './rider-sourcing';
 import { checkRiderEligibility } from './rider-eligibility';
 import { computeBasePayout } from './payouts';
 import { ensureCodCollection } from './rider-cod';
 import { recordOrderEvent } from './dispatch/events';
+import { sendAssignmentPush } from './rider-push';
+import { lockOrderStatus } from './rider-assignment-release';
 
 export interface RiderScore {
   riderId: string;
@@ -106,17 +108,51 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
     .sort((a, b) => a.score - b.score);
 }
 
-export async function autoAssign(orderId: string): Promise<{ riderId: string } | null> {
-  const candidates = await suggestRiders(orderId);
-  const best = candidates[0];
-  if (!best) return null;
-  await assignRider(orderId, best.riderId);
-  return { riderId: best.riderId };
+/** Reasons that concern the order, not the candidate: trying the next rider cannot help. */
+const ORDER_LEVEL_CODES = new Set(['order_state', 'picked_up', 'conflict']);
+
+/** Assign the best-scored rider who passes every rule; null when nobody does. */
+export async function autoAssign(
+  orderId: string,
+  opts: AssignOpts & { excludeRiderIds?: string[] } = {},
+): Promise<{ riderId: string } | null> {
+  const { excludeRiderIds = [], ...assignOpts } = opts;
+  for (const c of await suggestRiders(orderId)) {
+    if (excludeRiderIds.includes(c.riderId)) continue;
+    try {
+      await assignRider(orderId, c.riderId, assignOpts);
+      return { riderId: c.riderId };
+    } catch (e) {
+      if (!(e instanceof RiderAssignError) || ORDER_LEVEL_CODES.has(e.code)) throw e;
+    }
+  }
+  return null;
 }
+
+export interface AssignOpts {
+  /** Who is assigning, for the order event log. Default ADMIN. */
+  source?: OrderEventSource;
+  actorId?: string | null;
+  /** Event-log label. Default "assign". */
+  via?: string;
+  /** Ops only: hand over an order the current rider has already picked up. */
+  allowInFlight?: boolean;
+  /** Replace the current assignment only while it is still unaccepted. */
+  onlyIfUnaccepted?: boolean;
+}
+
+const IN_FLIGHT_STATUSES: OrderStatus[] = [
+  OrderStatus.RIDER_ASSIGNED,
+  OrderStatus.RIDER_REACHED_RESTAURANT,
+  OrderStatus.PICKED_UP,
+  OrderStatus.OUT_FOR_DELIVERY,
+  OrderStatus.RIDER_REACHED_CUSTOMER,
+];
 
 /**
  * Admin/dispatcher assignment (P1-10).
- *   - order must be ACCEPTED/PREPARING/READY and not already picked up;
+ *   - order must be ACCEPTED/PREPARING/READY and not already picked up
+ *     (`allowInFlight` lifts this for an ops hand-over on the road);
  *   - the rider must pass `checkRiderEligibility` (approved, active account,
  *     online, dispatch policy — fleet fallback wait waived for an explicit
  *     admin pick — KYC, concurrent-order cap);
@@ -126,20 +162,26 @@ export async function autoAssign(orderId: string): Promise<{ riderId: string } |
  *     order's CodCollection follows the rider.
  * Throws RiderAssignError with an HTTP status on any rule violation.
  */
-export async function assignRider(orderId: string, riderId: string) {
+export async function assignRider(orderId: string, riderId: string, opts: AssignOpts = {}) {
   const order = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
     include: { assignment: true, branch: { include: { restaurant: true } }, customer: { select: { isTestAccount: true } } }
   });
-  const eligibleStatuses: OrderStatus[] = [OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY];
+  const eligibleStatuses: OrderStatus[] = [
+    OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY, ...(opts.allowInFlight ? IN_FLIGHT_STATUSES : []),
+  ];
   if (!eligibleStatuses.includes(order.status)) {
     throw new RiderAssignError('Order is not eligible for rider assignment', 409, 'order_state');
   }
   const prev = order.assignment;
-  if (prev && prev.status === AssignmentStatus.PICKED_UP) {
+  if (opts.onlyIfUnaccepted && prev?.status !== AssignmentStatus.PENDING) {
+    throw new RiderAssignError('The rider has already responded to this order.', 409, 'conflict');
+  }
+  if (prev && prev.status === AssignmentStatus.PICKED_UP && !opts.allowInFlight) {
     throw new RiderAssignError('The current rider already has the food — reassignment is not possible.', 409, 'picked_up');
   }
-  const prevActive = prev && (prev.status === AssignmentStatus.PENDING || prev.status === AssignmentStatus.ACCEPTED);
+  const prevActive =
+    prev && (prev.status === AssignmentStatus.PENDING || prev.status === AssignmentStatus.ACCEPTED || prev.status === AssignmentStatus.PICKED_UP);
   if (prevActive && prev.riderId === riderId) return prev; // already theirs
 
   const eligible = await checkRiderEligibility(riderId, order, { requireOnline: true, ignoreFleetFallbackWindow: true });
@@ -154,6 +196,10 @@ export async function assignRider(orderId: string, riderId: string) {
   };
 
   const a = await prisma.$transaction(async (tx) => {
+    // Staff may have delivered or cancelled the order since we read it.
+    if (!eligibleStatuses.includes(await lockOrderStatus(tx, orderId))) {
+      throw new RiderAssignError('The order changed while assigning — refresh and try again.', 409, 'conflict');
+    }
     let assn;
     if (prev) {
       // Single winner: only replace the row in the state we validated.
@@ -192,6 +238,14 @@ export async function assignRider(orderId: string, riderId: string) {
   if (prevActive && prev) publish(`rider:${prev.riderId}`, { kind: 'status', orderId, status: order.status, at: new Date().toISOString() });
   publish(`rider:${riderId}`, { kind: 'assigned', orderId, riderId });
   publish(`order:${orderId}`, { kind: 'assigned', orderId, riderId });
-  await recordOrderEvent({ orderId, type: 'ASSIGNED', source: 'ADMIN', riderId, meta: { via: 'assign' } });
+  await recordOrderEvent({
+    orderId,
+    type: 'ASSIGNED',
+    source: opts.source ?? 'ADMIN',
+    actorId: opts.actorId ?? null,
+    riderId,
+    meta: { via: opts.via ?? 'assign', ...(prev ? { previousRiderId: prev.riderId } : {}) },
+  });
+  sendAssignmentPush(riderId, orderId).catch(() => {});
   return a;
 }

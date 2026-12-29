@@ -15,6 +15,7 @@ export function ContactSupport({ context }: { context?: string }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [orderId, setOrderId] = useState('');
+  const [ticketId, setTicketId] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
 
   async function submit(e: React.FormEvent) {
@@ -22,6 +23,7 @@ export function ContactSupport({ context }: { context?: string }) {
     setState('sending');
     const description = context ? `${message.trim()}\n\n— ${context}` : message.trim();
     const r = await submitIssue({ category: 'OTHER', description, orderId });
+    if (r.ok) setTicketId(r.ticketId);
     setState(r.ok ? 'done' : 'error');
   }
 
@@ -33,7 +35,8 @@ export function ContactSupport({ context }: { context?: string }) {
           <h2 className="text-sm font-semibold">Still need help?</h2>
           {state === 'done' ? (
             <p className="mt-1 text-sm text-muted-foreground">
-              Your request has been sent to the Flavrly support team. They will get back to you.
+              Your request has been sent to the Flavrly support team. Your ticket number is{' '}
+              <strong className="break-all font-mono">{ticketId}</strong>.
             </p>
           ) : !open ? (
             <>

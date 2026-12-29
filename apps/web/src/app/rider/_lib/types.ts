@@ -30,12 +30,12 @@ export interface Assignment {
 }
 
 export interface EarningsSummary {
-  lifetime: { totalEarnings: number; totalTips: number; totalDeliveries: number; rating: number };
+  lifetime: { totalEarnings: number; totalDeliveries: number; rating: number };
   today: { earnings: number; deliveries: number };
   week?: { earnings: number; deliveries: number };
   last7Days?: { date: string; earnings: number; deliveries: number }[];
   goals?: { daily: number; weekly: number };
-  recent: { id: string; orderCode: string; deliveredAt: string | null; earnings: number; base: number; tip: number }[];
+  recent: { id: string; orderCode: string; deliveredAt: string | null; earnings: number; base: number }[];
 }
 
 export type PayoutStatus = 'REQUESTED' | 'PROCESSING' | 'PAID' | 'FAILED';
@@ -103,6 +103,7 @@ export interface KycResponse {
   accept?: string[];
   maxBytes?: number;
   gating?: KycGating;
+  consent?: { version: string; title: string; points: string[]; accept: string; acceptedAt: string | null };
 }
 
 export type ShiftStatus = 'BOOKED' | 'STARTED' | 'COMPLETED' | 'MISSED' | 'CANCELLED';

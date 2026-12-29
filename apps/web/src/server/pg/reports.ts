@@ -11,7 +11,7 @@
  */
 import { PgAllocationKind, PgEvidenceSource, PgEvidenceStatus, PgExceptionStatus, RefundStatus } from '@prisma/client';
 import { prisma } from '../db';
-import { computeSettlementLine } from '../settlement';
+import { SETTLEMENT_ORDER_SELECT, settlementLineOf } from '../settlement';
 import { decimalToPaise } from './money';
 
 export type PgRefundState = 'NONE' | 'PENDING' | 'PARTIAL' | 'REFUNDED' | 'FAILED';
@@ -110,10 +110,7 @@ export async function buildPgReconciliationReport(input: { restaurantId: string;
     prisma.order.findMany({
       // branch filter is defence in depth: an attempt can only point at this tenant's orders.
       where: { id: { in: orderIds }, branch: { restaurantId } },
-      select: {
-        id: true, code: true, status: true, placedAt: true, paymentMethod: true, fulfillmentType: true,
-        subtotal: true, packagingFee: true, deliveryFee: true, discountAmount: true, signupBonusApplied: true, taxAmount: true,
-      },
+      select: SETTLEMENT_ORDER_SELECT,
     }),
     prisma.pgRefundRecord.findMany({
       where: { attemptId: { in: attemptIds } },
@@ -147,16 +144,7 @@ export async function buildPgReconciliationReport(input: { restaurantId: string;
 
     let commission = 0;
     if (order && orderPaid) {
-      const line = computeSettlementLine(
-        {
-          id: order.id, code: order.code, placedAt: order.placedAt, status: order.status,
-          paymentMethod: order.paymentMethod, fulfillmentType: order.fulfillmentType, discountConstruct: '',
-          subtotal: Number(order.subtotal), packagingFee: Number(order.packagingFee), deliveryFee: Number(order.deliveryFee),
-          discountAmount: Number(order.discountAmount), signupBonusApplied: Number(order.signupBonusApplied), taxAmount: Number(order.taxAmount),
-          directToMerchant: true,
-        },
-        { commissionPct: restaurant.commissionPct, paymentFeePct: restaurant.paymentFeePct },
-      );
+      const line = settlementLineOf(order, { commissionPct: restaurant.commissionPct, paymentFeePct: restaurant.paymentFeePct });
       // Same rupee figure the settlement report shows, converted exactly (D12).
       commission = decimalToPaise(line.commission.toFixed(2));
     }

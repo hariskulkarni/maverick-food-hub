@@ -21,6 +21,7 @@
  * The pure formatters + maskSecret are exported separately so unit tests can
  * assert the exact email body without spinning up the DB or the SMTP layer.
  */
+import { brand } from '@/lib/brand';
 import { prisma } from './db';
 import { notify } from './notifications';
 import { log } from './log';
@@ -65,13 +66,14 @@ export function maskSecret(value: string | null | undefined, keep = 4): string {
 export function maskCredentials(input: any): Record<string, string> {
   if (!input) return {};
   if (typeof input !== 'object') return { value: maskSecret(String(input)) };
-  const out: Record<string, string> = {};
+  // A Map: a key such as __proto__ must stay plain data.
+  const out = new Map<string, string>();
   for (const [k, v] of Object.entries(input)) {
     const lower = k.toLowerCase();
     const sensitive = /(secret|key|token|password|credential|api[_-]?key|auth)/i.test(lower);
-    out[k] = sensitive ? maskSecret(v == null ? null : String(v)) : (v == null ? '(not set)' : String(v));
+    out.set(k, sensitive ? maskSecret(v == null ? null : String(v)) : (v == null ? '(not set)' : String(v)));
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 // ── Pure formatters ───────────────────────────────────────────────────────
@@ -134,7 +136,7 @@ export function formatAvailabilityEmail(ctx: MenuToggleAlertCtx): { subject: str
       ${row('Timestamp', ctx.timestamp.toISOString())}
     </table>
     ${ctx.detailUrl ? `<p style="margin-top:18px;"><a href="${escapeAttr(ctx.detailUrl)}" style="display:inline-block;padding:10px 16px;background:#b34a00;color:#fff;text-decoration:none;border-radius:6px;font-weight:500;">View in admin →</a></p>` : ''}
-    <p style="margin-top:18px;color:#888;font-size:11px;">You are receiving this because you administer this restaurant or are a Reshee Tech Super Admin. Repeated toggles within a ${DEBOUNCE_WINDOW_MIN}-minute window are bundled into a single alert to keep your inbox quiet.</p>
+    <p style="margin-top:18px;color:#888;font-size:11px;">You are receiving this because you administer this restaurant or are a ${escapeHtml(brand.name)} super admin. Repeated toggles within a ${DEBOUNCE_WINDOW_MIN}-minute window are bundled into a single alert to keep your inbox quiet.</p>
   </div>
 </div>`.trim();
 
@@ -309,14 +311,16 @@ export async function sendMenuToggleAlert(opts: SendMenuToggleOpts): Promise<{ s
   // Fire one email per recipient — notify.email writes its own NotificationLog
   // entries. We don't await all of them serially in production code, but
   // sequencing keeps the call simple and rare (this is admin-side, low volume).
+  let sent = false;
   for (const to of recipients) {
-    await notify.email({
+    const r = await notify.email({
       to, subject, body: text, html, template: `alert.${debounceKind}`,
       restaurantId: opts.restaurantId,
       meta: { payload: { ...opts, timestamp: opts.timestamp.toISOString() } }
-    }).catch((e) => log.error({ err: (e as Error).message, to }, 'alert email failed'));
+    }).catch((e) => { log.error({ err: (e as Error).message, to }, 'alert email failed'); return null; });
+    if (r?.ok) sent = true;
   }
-  return { sent: true, recipients };
+  return sent ? { sent, recipients } : { sent, recipients, reason: 'not delivered' };
 }
 
 export interface SendIntegrationAlertOpts extends IntegrationAlertCtx {
@@ -339,14 +343,16 @@ export async function sendIntegrationAlert(opts: SendIntegrationAlertOpts): Prom
 
   const { subject, html, text } = formatIntegrationEmail(opts);
 
+  let sent = false;
   for (const to of recipients) {
-    await notify.email({
+    const r = await notify.email({
       to, subject, body: text, html, template: `alert.${debounceKind}`,
       restaurantId: opts.restaurantId,
       meta: { provider: opts.provider, category: opts.category, testStatus: opts.testStatus }
-    }).catch((e) => log.error({ err: (e as Error).message, to }, 'integration alert email failed'));
+    }).catch((e) => { log.error({ err: (e as Error).message, to }, 'integration alert email failed'); return null; });
+    if (r?.ok) sent = true;
   }
-  return { sent: true, recipients };
+  return sent ? { sent, recipients } : { sent, recipients, reason: 'not delivered' };
 }
 
 // ── Food-license expiry alert (email + SMS) ───────────────────────────────
@@ -446,19 +452,29 @@ export async function sendLicenseExpiryAlert(
 
   const { subject, html, text, sms } = formatLicenseExpiryEmail(opts);
 
+  let sent = false;
   for (const to of emails) {
-    await notify.email({
+    const r = await notify.email({
       to, subject, body: text, html, template: 'alert.license.expiry',
       restaurantId: opts.restaurantId,
       meta: { branchId: opts.branchId, state: opts.state, daysLeft: opts.daysLeft }
-    }).catch((e) => log.error({ err: (e as Error).message, to }, 'license alert email failed'));
+    }).catch((e) => { log.error({ err: (e as Error).message, to }, 'license alert email failed'); return null; });
+    if (r?.ok) sent = true;
   }
   for (const to of phones) {
-    await notify.sms({
+    const r = await notify.sms({
       to, body: sms, template: 'alert.license.expiry',
       restaurantId: opts.restaurantId,
       meta: { branchId: opts.branchId, state: opts.state }
-    }).catch((e) => log.error({ err: (e as Error).message, to }, 'license alert sms failed'));
+    }).catch((e) => { log.error({ err: (e as Error).message, to }, 'license alert sms failed'); return null; });
+    if (r?.ok) sent = true;
   }
-  return { sent: true, emails, phones };
+  if (!sent) {
+    // Nobody got it: clear the 3-day debounce so tomorrow's sweep tries again.
+    await (prisma as any).alertDebounce.deleteMany({
+      where: { entityType: 'Branch', entityId: opts.branchId, kind: 'license.expiry' }
+    }).catch((e: Error) => log.error({ err: e.message }, 'license alert debounce reset failed'));
+    return { sent, emails, phones, reason: 'not delivered' };
+  }
+  return { sent, emails, phones };
 }

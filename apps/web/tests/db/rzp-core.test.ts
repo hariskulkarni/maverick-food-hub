@@ -449,7 +449,7 @@ describe('recovery', () => {
     await reconcileRazorpayPayment(paymentId, 't');
     expect(await answer(orderId)).toEqual({ state: 'PAID' });
 
-    // Support cancelled it, so a person decides. A restaurant's own cancel refunds by itself (rzp-cancel-refund.test.ts).
+    // Cancelled just now: the job waits a minute before it refunds what the cancel itself did not (rzp-cancel-refund.test.ts).
     await transitionOrder(orderId, 'CANCELLED_BY_ADMIN');
     await transitionOrder(orderId, 'REFUND_PENDING');
     await runRazorpaySweep();

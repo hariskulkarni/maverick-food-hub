@@ -14,9 +14,9 @@ import {
 } from '@/server/maintenance-paths';
 import { PLATFORM_ROLES, pageGateFor, can } from '@/server/permissions';
 import { PUBLIC_HOST, PORTAL_HOST, isPortalHost, hostSplitActive, isStaffPath } from '@/server/hosts';
-import { clientIp } from '@/server/http/client-ip';
+import { clientIp, ipLimitKey } from '@/server/http/client-ip';
 import { csrfGuard, isWebhookPath } from '@/server/http/csrf';
-import { isAuthRateLimitPath } from '@/server/http/rate-limit-paths';
+import { isAuthRateLimitPath, isSharedIpAuthPath } from '@/server/http/rate-limit-paths';
 
 const { auth } = NextAuth(authEdgeConfig);
 
@@ -182,7 +182,7 @@ function rlSweep(now: number): void {
 function rlClientIp(req: NextRequest): string {
   // C10: trust CF-Connecting-IP / X-Real-IP / the LAST XFF hop, never the
   // client-supplied first hop (which defeated this limiter and the auth backoff).
-  return clientIp(req.headers) || 'unknown';
+  return ipLimitKey(clientIp(req.headers) || 'unknown');
 }
 function rlTooMany(retryAfterSec: number): NextResponse {
   return new NextResponse(
@@ -200,24 +200,27 @@ async function apiRateLimit(req: NextRequest, path: string): Promise<NextRespons
     const ip = rlClientIp(req);
     const windowMs = 60_000;
     const authTier = rlIsAuthPath(path);
+    // Customer/rider sign-in from shared mobile IPs: own bucket, higher cap, 1 min max back-off.
+    const shared = authTier && isSharedIpAuthPath(path);
+    const penKey = `${shared ? 's' : 'a'}:${ip}`;
 
     // Exponential-backoff lockout window (auth paths only).
     if (authTier) {
-      const pen = RL_AUTH_PENALTY.get(ip);
+      const pen = RL_AUTH_PENALTY.get(penKey);
       if (pen && pen.until > now) return rlTooMany(Math.ceil((pen.until - now) / 1000));
     }
 
     // Per-IP window. Auth paths get a strict cap; on breach we escalate a
     // doubling cooldown (2s, 4s, 8s … capped at 15 min) to defeat brute force.
-    const ipLimit = authTier ? 20 : 600;
-    const ipCount = rlHit(`${authTier ? 'a' : 'g'}:ip:${ip}`, windowMs, now);
+    const ipLimit = shared ? 120 : authTier ? 20 : 600;
+    const ipCount = rlHit(`${shared ? 's' : authTier ? 'a' : 'g'}:ip:${ip}`, windowMs, now);
     if (ipCount > ipLimit) {
       if (authTier) {
-        const pen = RL_AUTH_PENALTY.get(ip) ?? { until: 0, strikes: 0 };
+        const pen = RL_AUTH_PENALTY.get(penKey) ?? { until: 0, strikes: 0 };
         pen.strikes = Math.min(pen.strikes + 1, 12);
-        const cooldownMs = Math.min(15 * 60_000, 1000 * Math.pow(2, pen.strikes));
+        const cooldownMs = Math.min(shared ? 60_000 : 15 * 60_000, 1000 * Math.pow(2, pen.strikes));
         pen.until = now + cooldownMs;
-        RL_AUTH_PENALTY.set(ip, pen);
+        RL_AUTH_PENALTY.set(penKey, pen);
         return rlTooMany(Math.ceil(cooldownMs / 1000));
       }
       return rlTooMany(Math.ceil(windowMs / 1000));

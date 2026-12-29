@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const { db, otp } = vi.hoisted(() => ({
-  db: { user: { findUnique: vi.fn(), update: vi.fn() } },
+  db: { user: { findUnique: vi.fn(), findFirst: vi.fn(async () => null), update: vi.fn() } },
   otp: { verifyOtp: vi.fn() },
 }));
 vi.mock('@/server/db', () => ({ prisma: db }));

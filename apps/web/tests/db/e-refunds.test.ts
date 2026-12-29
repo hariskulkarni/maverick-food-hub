@@ -153,7 +153,7 @@ describe('manual bank refund lifecycle', () => {
     const row = await prisma.refund.findUniqueOrThrow({ where: { id: r.refundId } });
     expect(row).toMatchObject({ status: 'PENDING', destination: 'ORIGINAL_PAYMENT', providerRef: null, createdById: requester });
     expect(String(row.amount)).toBe('300');
-    expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe('REFUND_PENDING');
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe('DELIVERED');
 
     const evidence = { note: 'Bank portal screenshot filed in ticket T-1' };
     await expect(completePgRefund({ refundId: r.refundId, bankReference: 'UTR1234567', evidence, actor: { id: approver } })).rejects.toThrow(
@@ -193,14 +193,14 @@ describe('manual bank refund lifecycle', () => {
     await expect(failPgRefund({ refundId: r.refundId, reason: 'x', actor: { id: approver } })).rejects.toMatchObject({ status: 409 });
   });
 
-  it('partial ORDER refund keeps Payment CAPTURED; attempt REFUND_PENDING; order REFUND_INITIATED', async () => {
+  it('partial ORDER refund keeps Payment CAPTURED; attempt REFUND_PENDING; order stays DELIVERED', async () => {
     const { attemptId, orderId, paymentId } = await paidAttempt();
     const r = await req(attemptId, 10000);
     await approvePgRefund({ refundId: r.refundId, actor: { id: approver } });
     await completePgRefund({ refundId: r.refundId, bankReference: ref(), evidence: { note: 'stmt' }, actor: { id: approver } });
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('CAPTURED');
     expect((await prisma.pgPaymentAttempt.findUniqueOrThrow({ where: { id: attemptId } })).state).toBe('REFUND_PENDING');
-    expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe('REFUND_INITIATED');
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe('DELIVERED');
   });
 
   it('a bank reference cannot be reused on a second refund', async () => {

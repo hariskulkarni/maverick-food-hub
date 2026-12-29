@@ -285,7 +285,6 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <Cell label="Vehicle" value={`${data.riderProfile.vehicleType} ${data.riderProfile.vehicleNumber ?? ''}`} />
             <Cell label="Deliveries" value={String(data.riderProfile.totalDeliveries)} />
             <Cell label="Earnings"   value={`₹${Number(data.riderProfile.totalEarnings).toLocaleString('en-IN')}`} />
-            <Cell label="Tips"       value={`₹${Number(data.riderProfile.totalTips).toLocaleString('en-IN')}`} />
             <Cell label="Rating"     value={`⭐ ${Number(data.riderProfile.rating ?? 0).toFixed(1)}`} />
           </div>
         </DrawerSection>

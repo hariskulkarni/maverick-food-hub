@@ -6,6 +6,7 @@
  * 2fa.ts) so there's no extra table/migration.
  */
 
+import { DEFAULT_TCS_PCT, DEFAULT_TDS_PCT, type SettlementTaxes } from '@/lib/platform-fees';
 import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 
 /** Fallback radius when nothing is configured — matches the Branch.serviceRadiusKm default. */
@@ -99,4 +100,21 @@ export async function setRiderOpsSettings(patch: Partial<RiderOpsSettings>): Pro
   if (patch.weeklyGoal !== undefined) next.riderWeeklyGoal = patch.weeklyGoal;
   await setPlatformSecurity(next as Parameters<typeof setPlatformSecurity>[0]);
   return getRiderOpsSettings();
+}
+
+// ── Settlement tax rates ─────────────────────────────────────────────────────
+
+/** Highest rate the settings accept; anything above is a typing mistake. */
+export const MAX_SETTLEMENT_TAX_PCT = 10;
+
+/** TCS and TDS used by every settlement. Unset or invalid values fall back to the documented defaults. */
+export async function getSettlementTaxes(): Promise<SettlementTaxes> {
+  const c = ((await getPlatformSecurity().catch(() => ({}))) ?? {}) as Partial<SettlementTaxes>;
+  const pct = (v: unknown, fallback: number) => (typeof v === 'number' && v >= 0 && v <= MAX_SETTLEMENT_TAX_PCT ? v : fallback);
+  return { tcsPct: pct(c.tcsPct, DEFAULT_TCS_PCT), tdsPct: pct(c.tdsPct, DEFAULT_TDS_PCT) };
+}
+
+export async function setSettlementTaxes(taxes: SettlementTaxes): Promise<SettlementTaxes> {
+  await setPlatformSecurity({ tcsPct: taxes.tcsPct, tdsPct: taxes.tdsPct } as Parameters<typeof setPlatformSecurity>[0]);
+  return getSettlementTaxes();
 }

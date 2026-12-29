@@ -15,7 +15,9 @@ import { CookieConsent } from '@/components/cookie-consent';
 
 const POLICY_LINKS = [
   { label: 'Delivery Policy', href: '/delivery' },
-  { label: 'Pricing & Charges', href: '/pricing' }
+  { label: 'Pricing & Charges', href: '/pricing' },
+  { label: 'Partner Terms', href: '/partner-terms' },
+  { label: 'Complaints', href: '/contact#grievance' }
 ];
 
 /** The footer is CMS-edited, so a saved one lacks newer policy pages: add them beside the refund policy. */

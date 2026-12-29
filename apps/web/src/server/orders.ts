@@ -32,15 +32,17 @@ import { refreshChallengeProgressForOrder } from './challenges';
 import { previewSignupBonusForUser, holdSignupBonusForOrder, commitSignupBonusForOrder, restoreSignupBonusForOrder } from './signup-bonus';
 import { sendDeliveryOtpSms } from './notify-templates';
 import { pushOrderMilestone } from './push/milestones';
+import { pushNewOrderToStaff } from './push/staff-orders';
 import { requestFeedbackOnDelivered } from './reviews/feedback-request';
 import { resolveLineSelections } from './menu-selections';
 import { isLegacyCouponUsable } from './coupons';
 import { groupOrderChannel } from './group-scope';
 import { resolveDeliveryTerms } from './delivery/placement';
-import { branchHasActiveZones } from './delivery/zones';
+import { beyondServiceRadius, chooseDiscounts, OUT_OF_RANGE } from './checkout-rules';
+import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
-import { debitWalletForOrder, redeemPointsForOrder, releaseOrderBenefitsOnCancel } from './order-benefits';
+import { debitWalletForOrder, redeemPointsForOrder, releaseOrderBenefitsOnCancel, takeBackEarnedPoints } from './order-benefits';
 import { enqueueNovaryqCancel, enqueueNovaryqComplete, enqueueNovaryqPush } from './novaryq/push';
 
 // State machine. Cancellation is allowed from any pre-delivery state into the
@@ -56,20 +58,22 @@ export const ALLOWED_NEXT: Record<OrderStatus, OrderStatus[]> = {
   // DELIVERED is reachable directly from READY for PICKUP + DINE_IN orders
   // (customer collects at counter / meal served at table — no rider leg). The
   // transition handler gates the rider-pool dispatch on fulfillmentType, so a
-  // DELIVERY order still flows READY → OUT_FOR_DELIVERY as before.
-  READY:                    [OrderStatus.RIDER_ASSIGNED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED, OrderStatus.CANCELLED_BY_ADMIN, OrderStatus.CANCELLED],
+  // DELIVERY order still flows READY → OUT_FOR_DELIVERY as before. A DELIVERY order
+  // no rider has taken may be delivered or cancelled by the restaurant (noActiveRider).
+  READY:                    [OrderStatus.RIDER_ASSIGNED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED, OrderStatus.CANCELLED_BY_RESTAURANT, OrderStatus.CANCELLED_BY_ADMIN, OrderStatus.CANCELLED],
   // Rider funnel
   RIDER_ASSIGNED:           [OrderStatus.RIDER_REACHED_RESTAURANT, OrderStatus.PICKED_UP, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.CANCELLED_BY_ADMIN],
   RIDER_REACHED_RESTAURANT: [OrderStatus.PICKED_UP, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.CANCELLED_BY_ADMIN],
-  PICKED_UP:                [OrderStatus.OUT_FOR_DELIVERY, OrderStatus.RIDER_REACHED_CUSTOMER, OrderStatus.DELIVERY_FAILED],
+  PICKED_UP:                [OrderStatus.OUT_FOR_DELIVERY, OrderStatus.RIDER_REACHED_CUSTOMER, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED_BY_ADMIN],
   OUT_FOR_DELIVERY:         [OrderStatus.RIDER_REACHED_CUSTOMER, OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED_BY_ADMIN, OrderStatus.CANCELLED],
-  RIDER_REACHED_CUSTOMER:   [OrderStatus.DELIVERED, OrderStatus.DELIVERY_OTP_FAILED, OrderStatus.CUSTOMER_UNREACHABLE, OrderStatus.DELIVERY_FAILED],
+  RIDER_REACHED_CUSTOMER:   [OrderStatus.DELIVERED, OrderStatus.DELIVERY_OTP_FAILED, OrderStatus.CUSTOMER_UNREACHABLE, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED_BY_ADMIN],
   // Delivery failure recovery
   DELIVERY_OTP_FAILED:      [OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED_BY_ADMIN],
   CUSTOMER_UNREACHABLE:     [OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED_BY_ADMIN],
   DELIVERY_FAILED:          [OrderStatus.REFUND_PENDING, OrderStatus.CANCELLED_BY_ADMIN],
-  // Happy ending → refund path
-  DELIVERED:                [OrderStatus.REFUND_PENDING, OrderStatus.REFUND_INITIATED],
+  // Happy ending. A refund in progress leaves the order DELIVERED (transitionOrder ignores
+  // REFUND_PENDING / REFUND_INITIATED here); only a completed full refund ends in REFUNDED.
+  DELIVERED:                [OrderStatus.REFUND_PENDING, OrderStatus.REFUND_INITIATED, OrderStatus.REFUNDED],
   // Cancellation terminals
   CANCELLED:                [],
   CANCELLED_BY_CUSTOMER:    [OrderStatus.REFUND_PENDING],
@@ -141,12 +145,11 @@ export async function placeOrder(input: PlaceOrderInput) {
     where: { id: input.branchId },
     include: { hours: true } as any,
   } as any) as any;
-  if (!branch.isActive) {
-    // Paused/inactive branches reject *new* orders. In-flight orders continue
-    // through transitionOrder unaffected. validate-address surfaces this earlier
-    // in the funnel but a direct POST to /api/orders must still be guarded.
-    throw new Error('Branch is not accepting new orders right now');
-  }
+  // Paused/inactive branches reject *new* orders. In-flight orders continue
+  // through transitionOrder unaffected. validate-address surfaces this earlier
+  // in the funnel but a direct POST to /api/orders must still be guarded.
+  const ordering = await branchOrdering(branch);
+  if (!ordering.open) throw new CheckoutRejectedError(ordering.message);
   // Flavrly PG: refuse BEFORE committing an order. Otherwise a disabled or
   // unconfigured restaurant would leave a PAYMENT_PENDING order with no session.
   if (directUpiAwaitingBank && !(await youpiEnabledForRestaurant(branch.restaurantId))) {
@@ -171,16 +174,16 @@ export async function placeOrder(input: PlaceOrderInput) {
     : null;
   if (scheduledForGuard && !Number.isNaN(scheduledForGuard.getTime())) {
     if (scheduledForGuard.getTime() <= nowForHours.getTime()) {
-      throw new Error('Scheduled time must be in the future.');
+      throw new CheckoutRejectedError('Scheduled time must be in the future.');
     }
     if (!isScheduledTimeInsideOpenWindow((branch.hours ?? []) as any, scheduledForGuard)) {
-      throw new Error(
+      throw new CheckoutRejectedError(
         `Scheduled time is outside operating hours. ${openStatus.label}`,
       );
     }
   } else if (!openStatus.isOpen) {
     // No scheduledFor + branch closed = trying to order ASAP outside hours.
-    throw new Error(
+    throw new CheckoutRejectedError(
       `Restaurant is closed. ${openStatus.label}. Pick a scheduled time to pre-order.`,
     );
   }
@@ -192,7 +195,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     ? await prisma.address.findFirst({ where: { id: input.addressId, userId: input.customerId } })
     : null;
   if (input.addressId && !address) {
-    throw new Error('Selected address could not be found');
+    throw new CheckoutRejectedError('Selected address could not be found');
   }
 
   // Load happy-hour rules once for the branch's restaurant. The resolver
@@ -241,8 +244,8 @@ export async function placeOrder(input: PlaceOrderInput) {
           modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } }
         }
       });
-      if (!m) throw new Error('Item not found for this branch');
-      if (!m.isAvailable) throw new Error(`Item not available: ${m.name}`);
+      if (!m) throw new CheckoutRejectedError('Item not found for this branch');
+      if (!m.isAvailable) throw new CheckoutRejectedError(`Item not available: ${m.name}`);
       // Category schedule guard: if the parent category is disabled or
       // currently off-hours, the item cannot be ordered — even if the item
       // itself is marked available. The customer UI already filters these
@@ -260,7 +263,7 @@ export async function placeOrder(input: PlaceOrderInput) {
           : catStatus.reason === 'off_hours'
             ? `category "${m.category.name}" is outside ordering hours`
             : `category "${m.category.name}" has no active schedule`;
-        throw new Error(`Cannot order ${m.name}: ${reason}`);
+        throw new CheckoutRejectedError(`Cannot order ${m.name}: ${reason}`);
       }
       // Variant + modifier resolution. Server-authoritative: the chosen variant
       // price REPLACES the base, and modifier deltas ADD on top. Validation of
@@ -315,13 +318,13 @@ export async function placeOrder(input: PlaceOrderInput) {
         where: { id: it.comboId, branchId: input.branchId },
         include: { items: { include: { menuItem: true } } }
       });
-      if (!c) throw new Error('Combo not found for this branch');
-      if (!c.isAvailable) throw new Error(`Combo not available: ${c.name}`);
+      if (!c) throw new CheckoutRejectedError('Combo not found for this branch');
+      if (!c.isAvailable) throw new CheckoutRejectedError(`Combo not available: ${c.name}`);
       // Combo is gated on every constituent menu item being available — if any
       // ingredient is 86'd the whole combo cannot be ordered.
       const unavailableItem = c.items.find((i) => !i.menuItem.isAvailable);
       if (unavailableItem) {
-        throw new Error(`Combo cannot be ordered: ${unavailableItem.menuItem.name} is currently unavailable`);
+        throw new CheckoutRejectedError(`Combo cannot be ordered: ${unavailableItem.menuItem.name} is currently unavailable`);
       }
       // Combos have no menu-category — offers that scope by category won't
       // match combo lines; that's intentional. Happy-hour rules with COMBO or
@@ -361,12 +364,8 @@ export async function placeOrder(input: PlaceOrderInput) {
     }
   }
 
-  // Offer engine resolution. Two passes:
-  //   1. autoOnly — discover auto-apply campaign winners regardless of code.
-  //   2. by-code  — if the customer typed an offerCode, also evaluate it.
-  // Both winner sets are merged, deduped by offerId, and handed to pricing.
-  // The engine internally handles stacking + priority within each pass; here
-  // we just union them since a typed code is an explicit customer choice.
+  // Offer engine resolution: auto-apply winners plus the typed code, then chooseDiscounts keeps
+  // only what may be combined.
   // TODO: when the dine-in flow lands, pass channel='DINE_IN' instead.
   const offerCart: OfferCartLine[] = lines
     .filter((l) => l.menuItemId)
@@ -385,32 +384,12 @@ export async function placeOrder(input: PlaceOrderInput) {
     now: new Date()
   };
 
-  const offerWinners: { id: string; name: string; amountOff: number; breakdown: Record<string, unknown> | null }[] = [];
-  const seenOfferIds = new Set<string>();
-
-  if (offerCart.length > 0) {
-    // Pass 1: auto-apply discovery.
-    const autoPick = await loadAndApplyOffers(offerCtxBase, { autoOnly: true });
-    for (const w of autoPick.winners) {
-      if (seenOfferIds.has(w.offer.id)) continue;
-      seenOfferIds.add(w.offer.id);
-      offerWinners.push({ id: w.offer.id, name: w.offer.name, amountOff: w.result.amountOff, breakdown: w.result.breakdown });
-    }
-
-    // Pass 2: typed code, if any.
-    if (input.offerCode) {
-      const byCode = await loadOfferByCode(input.offerCode, offerCtxBase);
-      if (byCode?.winner && !seenOfferIds.has(byCode.winner.offer.id)) {
-        seenOfferIds.add(byCode.winner.offer.id);
-        offerWinners.push({
-          id: byCode.winner.offer.id,
-          name: byCode.winner.offer.name,
-          amountOff: byCode.winner.result.amountOff,
-          breakdown: byCode.winner.result.breakdown
-        });
-      }
-    }
-  }
+  const autoOffers = offerCart.length > 0 ? (await loadAndApplyOffers(offerCtxBase, { autoOnly: true })).winners : [];
+  const typedOffer = offerCart.length > 0 && input.offerCode ? (await loadOfferByCode(input.offerCode, offerCtxBase))?.winner ?? null : null;
+  // Same rule as the checkout quote, so the previewed discount is the charged one.
+  const chosen = chooseDiscounts({ subtotal: offerSubtotal, auto: autoOffers, typed: typedOffer, coupon });
+  coupon = chosen.coupon;
+  const offerWinners = chosen.offers;
 
   const offerRewards: OfferReward[] = offerWinners.map((w) => ({
     id: w.id,
@@ -445,10 +424,10 @@ export async function placeOrder(input: PlaceOrderInput) {
   // restaurant has switched off.
   const flow = branchWithRestaurant?.restaurant;
   if (fulfillmentType === FulfillmentType.PICKUP && flow && !flow.selfPickupEnabled) {
-    throw new Error('Self-pickup is not available at this restaurant');
+    throw new CheckoutRejectedError('Self-pickup is not available at this restaurant');
   }
   if (fulfillmentType === FulfillmentType.DINE_IN && flow && !flow.dineInEnabled) {
-    throw new Error('Dine-in is not available at this restaurant');
+    throw new CheckoutRejectedError('Dine-in is not available at this restaurant');
   }
 
   // DINE_IN must carry a CONFIRMED reservation belonging to this customer +
@@ -456,13 +435,13 @@ export async function placeOrder(input: PlaceOrderInput) {
   // discount % (the reservation honours what was agreed at booking time).
   let reservation: { id: string; depositAmount: number; depositPaid: boolean; discountPct: number } | null = null;
   if (fulfillmentType === FulfillmentType.DINE_IN) {
-    if (!input.reservationId) throw new Error('Dine-in orders require a reservation');
+    if (!input.reservationId) throw new CheckoutRejectedError('Dine-in orders require a reservation');
     const r = await prisma.reservation.findUnique({ where: { id: input.reservationId }, include: { order: true } });
-    if (!r) throw new Error('Reservation not found');
-    if (r.customerId !== input.customerId) throw new Error('Reservation belongs to another customer');
-    if (r.branchId !== branch.id) throw new Error('Reservation is for a different branch');
-    if (r.order) throw new Error('This reservation has already been redeemed by another order');
-    if (r.status === 'CANCELLED' || r.status === 'NO_SHOW') throw new Error('Reservation is no longer active');
+    if (!r) throw new CheckoutRejectedError('Reservation not found');
+    if (r.customerId !== input.customerId) throw new CheckoutRejectedError('Reservation belongs to another customer');
+    if (r.branchId !== branch.id) throw new CheckoutRejectedError('Reservation is for a different branch');
+    if (r.order) throw new CheckoutRejectedError('This reservation has already been redeemed by another order');
+    if (r.status === 'CANCELLED' || r.status === 'NO_SHOW') throw new CheckoutRejectedError('Reservation is no longer active');
     reservation = {
       id: r.id,
       depositAmount: Number(r.depositAmount),
@@ -499,12 +478,12 @@ export async function placeOrder(input: PlaceOrderInput) {
       address,
       subtotalPaise: Math.round(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0) * 100)
     });
-    if (terms.kind === 'reject') throw new Error(terms.message);
+    if (terms.kind === 'reject') throw new CheckoutRejectedError(terms.message);
     if (terms.kind === 'zone') deliveryFeeOverride = terms.feeRupees;
-  } else if (isDelivery && (await branchHasActiveZones(branch.id))) {
-    // A zoned branch cannot take a delivery order with no address to zone-check
-    // (would otherwise dodge serviceability, min-order and zone fee).
-    throw new Error('ZONE_UNAVAILABLE: a delivery address is required');
+    if (terms.kind === 'legacy' && (await beyondServiceRadius(branch, address))) throw new CheckoutRejectedError(OUT_OF_RANGE);
+  } else if (isDelivery) {
+    // No address means nothing to check: serviceability, minimum order and fee would all be skipped.
+    throw new CheckoutRejectedError('ZONE_UNAVAILABLE: a delivery address is required');
   }
 
   const priced = pricing({
@@ -652,7 +631,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       await tx.$executeRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${coupon.id} FOR UPDATE`;
       const priorForUser = await tx.couponRedemption.count({ where: { couponId: coupon.id, userId: input.customerId } });
       if (priorForUser >= coupon.perUserLimit) {
-        throw new Error('You have already used this coupon the maximum number of times.');
+        throw new CheckoutRejectedError('You have already used this coupon the maximum number of times.');
       }
       await tx.couponRedemption.create({
         data: { couponId: coupon.id, orderId: o.id, userId: input.customerId, amountOff: couponAmount as any }
@@ -667,13 +646,16 @@ export async function placeOrder(input: PlaceOrderInput) {
         WHERE "id" = ${coupon.id}
           AND ("usageLimit" IS NULL OR "usedCount" < "usageLimit")`;
       if (bumped === 0) {
-        throw new Error('This coupon has reached its usage limit.');
+        throw new CheckoutRejectedError('This coupon has reached its usage limit.');
       }
     }
     // Offer-engine redemptions: one row per winning offer. Audit logs fire
     // after the txn commits (audit() is best-effort and must not roll us back).
     for (const w of offerWinners) {
-      await recordRedemption(tx, w.id, o.id, input.customerId, w.amountOff, w.breakdown, 'ONLINE');
+      await recordRedemption(tx, w.id, o.id, input.customerId, w.amountOff, w.breakdown, 'ONLINE').catch((e) => {
+        // Its own refusals (used up, first order only) are plain Errors for the customer; database errors are not.
+        throw e instanceof Error && e.constructor === Error ? new CheckoutRejectedError(e.message) : e;
+      });
     }
     // Signup-bonus pending hold — inside the same transaction so we can't
     // double-claim. The bonus moves from `pendingAmount` to `usedAmount` once
@@ -700,6 +682,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     publish(`branch:${branch.id}:orders`, { kind: 'order:new', orderId: order.id, branchId: branch.id });
     const groupRootId = branchWithRestaurant?.restaurant?.parentId ?? branch.restaurantId;
     publish(groupOrderChannel(groupRootId), { kind: 'order:new', orderId: order.id, branchId: branch.id });
+    void alertStaffOfNewOrder(order.id);
   }
   publish(`order:${order.id}`, { kind: 'status', orderId: order.id, status: awaitingPayment ? 'PAYMENT_PENDING' : 'RECEIVED', at: new Date().toISOString() });
 
@@ -834,6 +817,16 @@ export async function maybeAutoAccept(orderId: string, restaurantId: string, act
   });
 }
 
+/** Tell the restaurant about a new order, only the first time it reaches the kitchen. Never throws. */
+async function alertStaffOfNewOrder(orderId: string): Promise<void> {
+  try {
+    const arrivals = await prisma.orderStatusEvent.count({ where: { orderId, status: OrderStatus.RECEIVED } });
+    if (arrivals === 1) await pushNewOrderToStaff(orderId);
+  } catch (e) {
+    log.error({ err: (e as Error).message, orderId }, 'new-order staff alert failed');
+  }
+}
+
 export async function transitionOrder(
   orderId: string,
   next: OrderStatus,
@@ -849,6 +842,8 @@ export async function transitionOrder(
     eventSource?: OrderEventSource;
     /** Rider deliver route runs incentives itself (to show unlocked bonuses). */
     skipRiderIncentives?: boolean;
+    /** Restaurant finishing or cancelling a delivery itself: refuse if a rider has the order. */
+    noActiveRider?: boolean;
   } = {}
 ) {
   // C12: when an untrusted (tenant-admin) caller passes scopeRestaurantId, the
@@ -864,6 +859,9 @@ export async function transitionOrder(
   }
   // Idempotent: a double-click or replay that targets the current state is a no-op success.
   if (order.status === next) return order;
+  // The food was delivered and stays delivered while a refund is on its way or only partial: the Refund
+  // rows hold that progress. Moving the status would drop the order from the restaurant's settlement.
+  if (order.status === OrderStatus.DELIVERED && (next === OrderStatus.REFUND_PENDING || next === OrderStatus.REFUND_INITIATED)) return order;
   if (!ALLOWED_NEXT[order.status].includes(next)) {
     throw new OrderTransitionError(`Cannot transition ${order.status} → ${next}`);
   }
@@ -905,10 +903,16 @@ export async function transitionOrder(
     // the loyalty/assignment side-effects below run at most once.
     const guard = await tx.order.updateMany({
       where: { id: orderId, status: order.status },
-      data: { status: next, ...(stamp as any), cancelReason: next === 'CANCELLED' ? opts.note : undefined }
+      data: { status: next, ...(stamp as any), ...(isCancelStatus(next) ? { cancelReason: opts.note, cancelledBy: opts.actorId } : {}) }
     });
     if (guard.count === 0) {
       throw new OrderTransitionError('Order was changed concurrently; please retry.');
+    }
+    if (opts.noActiveRider) {
+      const taken = await tx.riderAssignment.findUnique({ where: { orderId }, select: { status: true } });
+      if (taken && RIDER_ACTIVE_ASSIGNMENT.includes(taken.status)) {
+        throw new OrderTransitionError('A rider has just taken this order. Refresh to see the latest status.');
+      }
     }
     await tx.orderStatusEvent.create({ data: { orderId, status: next, actorId: opts.actorId, note: opts.note } });
     // Flavrly PG (P1-7 / P1-10): close payable attempts; give back wallet/points of a never-paid PG order.
@@ -916,6 +920,11 @@ export async function transitionOrder(
       await settlePgOrderOnCancel(tx, orderId, order.status);
       // P0-3 / P1-10: wallet, points (if nothing was captured), coupon and offer usage come back.
       await releaseOrderBenefitsOnCancel(tx, orderId);
+      // The table booking (and its deposit) can be used for another order.
+      if (order.reservationId) {
+        await tx.order.update({ where: { id: orderId }, data: { reservationId: null } });
+        await tx.reservation.updateMany({ where: { id: order.reservationId, status: 'SEATED' }, data: { status: 'CONFIRMED' } });
+      }
       // Novaryq POS outbox: cancel a pushed order there too (no-op when never pushed).
       await enqueueNovaryqCancel(tx, orderId);
     }
@@ -923,6 +932,7 @@ export async function transitionOrder(
     if (next === OrderStatus.RECEIVED) await enqueueNovaryqPush(tx, orderId, order.branchId);
     // Novaryq POS outbox: a delivered / handed-over order is closed there too (no-op when never pushed).
     if (next === OrderStatus.DELIVERED) await enqueueNovaryqComplete(tx, orderId);
+    if (next === OrderStatus.REFUNDED) await takeBackEarnedPoints(tx, orderId);
     if (next === OrderStatus.DELIVERED) {
       // Earn loyalty (rate shared with customer copy: src/lib/loyalty.ts)
       const account = await tx.loyaltyAccount.upsert({ where: { userId: order.customerId }, update: {}, create: { userId: order.customerId } });
@@ -935,7 +945,7 @@ export async function transitionOrder(
       // DELIVERED — for the rider's own deliver route and for admin/system
       // force-deliveries alike. Flip it conditionally (single winner), then in
       // the same txn: free the load slot, count the delivery, credit the
-      // assignment's earnings (+ tip) and mark COD cash as collected.
+      // assignment's earnings (without any tip) and mark COD cash as collected.
       const a = await tx.riderAssignment.findUnique({ where: { orderId } });
       if (a && RIDER_ACTIVE_ASSIGNMENT.includes(a.status)) {
         const flipped = await tx.riderAssignment.updateMany({
@@ -947,8 +957,7 @@ export async function transitionOrder(
             where: { id: a.riderId },
             data: {
               totalDeliveries: { increment: 1 },
-              totalEarnings: { increment: a.earningsAmt },
-              totalTips: { increment: a.tipAmt }
+              totalEarnings: { increment: a.earningsAmt.minus(a.tipAmt) } // an old tip was never charged to the customer
             }
           });
           await tx.riderProfile.updateMany({
@@ -958,6 +967,10 @@ export async function transitionOrder(
           await markCodCollectedOnDelivery(tx, orderId);
           forceDeliveredRiderId = a.riderId;
         }
+      } else if (order.fulfillmentType === FulfillmentType.DELIVERY) {
+        // Delivered by the restaurant, which took the cash. Settlement reads "no cash record" as exactly that;
+        // a WAIVED row would mean Flavrly's rider cash was written off.
+        await tx.codCollection.deleteMany({ where: { orderId, status: 'PENDING_COLLECTION' } });
       }
     }
     releasedRiderId = await releaseAssignmentOnOrderClose(tx, orderId, next);
@@ -987,6 +1000,7 @@ export async function transitionOrder(
     publish(groupOrderChannel(transRootId), { kind: 'order:new', orderId, branchId: order.branchId });
   }
   publish(groupOrderChannel(transRootId), { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+  if (next === OrderStatus.RECEIVED) void alertStaffOfNewOrder(orderId);
   // OUT_FOR_DELIVERY → send the customer their delivery OTP via SMS so they
   // can hand it to the rider at the door. Fire-and-forget: a notification
   // failure must never roll back or block the transition. The previous-state

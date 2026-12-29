@@ -20,10 +20,6 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 }
 
-function absolute(p: string): string {
-  return `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://flavrly.in').replace(/\/+$/, '')}${p}`;
-}
-
 export async function AppDownloadCard({
   variant = 'full',
   className,
@@ -38,10 +34,9 @@ export async function AppDownloadCard({
 }) {
   const info = given ?? (await getRiderAppDownloadInfo());
   const a = info.android;
-  const href = a ? a.downloadUrl : info.legacy?.url ?? null;
-  const size = formatBytes(a ? a.fileSize : info.legacy?.fileSize);
-  const qrTarget = a ? a.downloadUrl : info.legacy ? absolute(info.legacy.url) : null;
-  const qr = qrTarget && variant === 'full' ? await qrPngDataUrl(qrTarget, 240) : null;
+  const href = a?.downloadUrl ?? null;
+  const size = formatBytes(a?.fileSize);
+  const qr = href && variant === 'full' ? await qrPngDataUrl(href, 240) : null;
   const titleId = id ? `${id}-title` : undefined;
 
   return (
@@ -125,8 +120,7 @@ export async function AppDownloadCard({
             <div className="mt-4 flex items-start gap-2 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm">
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" />
               <p>
-                The app download is being updated right now. Please check back shortly, or ask Flavrly rider support on WhatsApp for the
-                latest link.
+                There is no version of the Rider app to download right now. This page will show it when one is published.
               </p>
             </div>
           )}

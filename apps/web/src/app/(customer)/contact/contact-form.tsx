@@ -9,7 +9,8 @@ const fieldCls = 'mt-1 block w-full rounded-md border border-input bg-background
 /** Public contact form → POST /api/support/contact (creates a support ticket). */
 export function ContactForm() {
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  // The ticket number once sent; '' when the server gave none.
+  const [sent, setSent] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,8 +34,9 @@ export function ContactForm() {
         await reportApiError(res, 'Could not send your message');
         return;
       }
+      const data = (await res.json().catch(() => ({}))) as { ticketId?: string };
       form.reset();
-      setSent(true);
+      setSent(data.ticketId ?? '');
       toast.success('Message sent. Our support team will reply by email.');
     } catch {
       toast.error('Could not send your message. Check your connection and try again.');
@@ -43,11 +45,16 @@ export function ContactForm() {
     }
   }
 
-  if (sent) {
+  if (sent !== null) {
     return (
       <div className="mt-4 rounded-md border bg-muted/30 p-4 text-sm" role="status">
+        {sent && (
+          <p className="mb-2">
+            Your ticket number: <strong className="break-all font-mono">{sent}</strong>. Please keep it.
+          </p>
+        )}
         Thanks — your message has reached our support team. We&apos;ll reply to the email you gave.{' '}
-        <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => setSent(false)}>
+        <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => setSent(null)}>
           Send another
         </button>
       </div>
@@ -74,6 +81,7 @@ export function ContactForm() {
           <option value="account">My account</option>
           <option value="restaurant">Restaurant partnership</option>
           <option value="rider">Riding with us</option>
+          <option value="complaint">Complaint</option>
           <option value="other">Something else</option>
         </select>
       </div>

@@ -43,15 +43,14 @@ export async function GET(req: NextRequest) {
       a.deliveredAt?.toISOString() ?? '',
       Number(a.baseEarningsAmt).toFixed(2),
       Number(a.bonusAmt).toFixed(2),
-      Number(a.tipAmt).toFixed(2),
-      Number(a.earningsAmt).toFixed(2),
+      (Number(a.earningsAmt) - Number(a.tipAmt)).toFixed(2), // old tips were never charged to anyone
       codCollected.toFixed(2)
     ];
   });
 
   return deliverReport({
     format,
-    headers: ['orderCode', 'deliveredAt', 'base', 'bonus', 'tip', 'total', 'codCollected'],
+    headers: ['orderCode', 'deliveredAt', 'base', 'bonus', 'total', 'codCollected'],
     rows,
     basename: 'rider-statement'
   });

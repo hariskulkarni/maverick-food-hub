@@ -64,15 +64,11 @@ Restore drill before step 3 is mandatory (§5). Rehearse steps 2–3 on a restor
 
 ## 3. Deploy
 
-The existing path: GitHub "Deploy to VPS" runs after green CI on `main`, SSHes in, does `git reset --hard origin/main` and runs `scripts/deploy-remote.sh`. With `migrate=true` on manual dispatch it runs `db push` today; replace that per §2.1. Manual equivalent on the VPS:
+GitHub "Deploy to VPS" runs after a green CI run of a push to `main`, or by hand from `main`. Both check that CI passed for that exact commit; only the `emergency_skip_ci` input skips the check. It sends `scripts/deploy-fetch.sh` over SSH, with the job's short-lived token on standard input, so the fetch works for a public and a private repo and nothing is stored on the server.
 
-```bash
-cd /opt/restaurant-manager && git fetch origin main && git checkout <reviewed-sha>
-cd apps/web && npm install --no-audit --no-fund
-npx prisma migrate deploy            # §2, only after the baseline step
-npm run build && pm2 restart <rm-web|flavrly-prod> --update-env
-curl -fsS http://127.0.0.1:3000/api/system/health
-```
+`scripts/deploy-remote.sh` then: takes a dump, applies migrations (only with `migrate=true`; otherwise a pending migration stops the deploy), builds into the idle one of `apps/web/.next-a` and `.next-b`, switches, and polls the health check. If the new build is unhealthy it returns to the previous build and exits non-zero. An interrupted deploy is repaired by the next run. The live build is never overwritten.
+
+By hand on the VPS: `cd /opt/restaurant-manager && bash scripts/deploy-remote.sh [--commit <sha>] [--migrate]`.
 
 Then install or refresh the cron (§6), and confirm the jobs log shows `pg.worker.metrics` lines within 2 minutes.
 
@@ -98,7 +94,7 @@ every action in `ci.yml` is pinned to a full commit SHA with a version comment (
 |---|---|---|
 | **Stop new PG checkouts (seconds)** | Set `FLAVRLY_PG_NEW_PAYMENTS_ENABLED=false` (or delete it) in `apps/web/.env`, then `pm2 restart <app> --update-env`. Next loads `.env` at start, so a restart is required. | `src/server/payments/index.ts:172-185` blocks only NEW provider selection. Webhook, status, sweep and `pg-worker` keep reconciling in-flight attempts. |
 | **Stop one restaurant** | D7: set `PgReceivingAccount.disabledForNewAt=now()` or status `SUSPENDED` (merchant/platform UI, Agent F). Legacy: super-admin decision `DISABLE`. | `disabledForNewAt`/SUSPENDED blocks new sessions only. **Caution:** on the base branch the legacy DISABLE also stops reconciliation of that restaurant's in-flight payments (threat model T-05). Until A's fix is integrated, prefer the global flag plus manual review. |
-| **Code rollback** | `git checkout <previous-sha>` in `/opt/restaurant-manager`, `npm install`, `npm run build`, pm2 restart. | The schema change is additive. Old code ignores the new tables. **Do not** roll back the migration. |
+| **Code rollback** | Automatic when a deploy is unhealthy. Later: `bash scripts/deploy-remote.sh --commit <previous-sha>` (not older than the two-slot layout). | The schema change is additive. Old code ignores the new tables. **Do not** roll back the migration. |
 | **Schema rollback** | Not routine. Restore from the pre-deploy dump to a **new** database, verify it, then switch `DATABASE_URL` (§5). | It destroys financial records written after the backup. Owner approval is needed, plus reconciliation of the gap from bank statements. |
 | **Gateway rollback** | Per `DEPLOY-pg-hardening.md`: `pm2 stop youpi-pg; git checkout pre-pg-hardening; cp data/backups/youpi_pg.sqlite.20261022-224404 data/youpi_pg.sqlite; rm -f data/youpi_pg.sqlite-wal data/youpi_pg.sqlite-shm; pm2 restart youpi-pg --update-env`. | Restores the 2026-10-22 state. Gateway sessions created after that backup are lost, so reconcile them from Flavrly attempts and bank statements. |
 
@@ -106,8 +102,11 @@ Never `git reset --hard` away unpushed work on the VPS, and never force-push.
 
 ## 5. Backups and restore drill
 
-- `deploy/backup.sh` does `pg_dump -Fc | gzip`, keeps 7 daily and 4 weekly, and runs an optional `rclone` copy.
-  - Encryption (T-22): with `BACKUP_AGE_RECIPIENT` (or `BACKUP_GPG_RECIPIENT`) set it also writes `rm-<date>.dump.gz.age` (`.gpg`) and rclone uploads **only** the encrypted files. With `RCLONE_REMOTE` set and no recipient it keeps the local dump, refuses the upload and exits 3, unless `BACKUP_ALLOW_PLAINTEXT_OFFHOST=1`. The private key is held offline by the owner.
+- `deploy/backup.sh` runs nightly from `deploy/flavrly-jobs.cron` and before every migration. It saves the database, uploads, private uploads and the gateway SQLite file, keeps 7 daily, 4 weekly and 5 pre-deploy database dumps and 3 daily and 2 weekly file archives, and can copy them off the server with `rclone`. Settings are read from `apps/web/.env`.
+  - The result is stored in the `last-backup` platform flag. After 30 hours without a good backup, or after a failed run, `/api/system/health` says `degraded` and a platform alert is raised.
+  - "Server ops" in GitHub Actions has `backup-now`, `backup-status` and `restore-drill`.
+  - `.env` is not in the backup. Keep its encryption keys in a password manager: without them saved gateway credentials cannot be read after a restore.
+  - Encryption (T-22): with `BACKUP_AGE_RECIPIENT` (or `BACKUP_GPG_RECIPIENT`) set it writes `rm-<date>.dump.gz.age` (`.gpg`), keeps only the newest unencrypted pair (for the restore drill on the server), and rclone uploads **only** the encrypted files. With `RCLONE_REMOTE` set and no recipient it keeps the local dump, refuses the upload and exits 3, unless `BACKUP_ALLOW_PLAINTEXT_OFFHOST=1`. The private key is held offline by the owner.
   - `deploy/restore-drill.sh <throwaway_db> [--keep]` automates steps 1, 2, 4 (counts and the `PgAllocation` duplicate check) and 6 below; see OPERATIONS_RUNBOOK.md §5.
 - Gateway SQLite: `sqlite3 data/youpi_pg.sqlite "VACUUM INTO 'data/backups/youpi_pg.$(date +%Y%m%d-%H%M%S).sqlite'"`, which gives a consistent copy while running.
 - **Restore drill** (before every schema release, and at least quarterly; record the results in `~/flavrly-pg-evidence/<date>/restore-drill.md`):

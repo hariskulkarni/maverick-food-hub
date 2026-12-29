@@ -445,7 +445,7 @@ export async function sweepRazorpayRefunds(opts: { deadline: number }): Promise<
       payment: { is: { providerName: 'razorpay' } },
       OR: [
         { payment: { is: { status: PaymentStatus.CAPTURED } } },
-        { payment: { is: { status: PaymentStatus.REFUNDED } }, order: { status: { in: [OrderStatus.REFUND_PENDING, OrderStatus.REFUND_INITIATED] } } },
+        { payment: { is: { status: PaymentStatus.REFUNDED } }, order: { status: { in: [OrderStatus.REFUND_PENDING, OrderStatus.REFUND_INITIATED, OrderStatus.DELIVERED] } } },
       ],
     },
     distinct: ['paymentId'],

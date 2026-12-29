@@ -12,17 +12,20 @@ function configure(): boolean {
   return true;
 }
 
-/** Fan a notification out to every subscription of a user; prune dead (404/410) endpoints. */
-export async function sendWebPush(userId: string, payload: PushPayload): Promise<void> {
-  if (!configure()) return;
+/** Fan a notification out to every subscription of a user; prune dead (404/410) endpoints.
+ *  `sent` = devices whose push service accepted it (0 when push is not configured). */
+export async function sendWebPush(userId: string, payload: PushPayload): Promise<{ sent: number }> {
+  if (!configure()) return { sent: 0 };
   const subs = await prisma.webPushSubscription.findMany({ where: { userId } });
-  if (subs.length === 0) return;
+  if (subs.length === 0) return { sent: 0 };
   const body = JSON.stringify(payload);
   const dead: string[] = [];
+  let sent = 0;
   await Promise.all(
     subs.map(async (s) => {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body);
+        sent++;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) dead.push(s.endpoint);
@@ -31,4 +34,5 @@ export async function sendWebPush(userId: string, payload: PushPayload): Promise
     })
   );
   if (dead.length) await prisma.webPushSubscription.deleteMany({ where: { endpoint: { in: dead } } });
+  return { sent };
 }

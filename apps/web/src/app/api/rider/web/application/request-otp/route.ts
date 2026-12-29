@@ -6,14 +6,19 @@
  * counters from login) only when an application exists for the phone AND the
  * phone isn't already a rider account (riders sign in normally instead).
  *
- * Body: { phone }   200: { ok: true, devCode? }   404: { error: 'no_application' }
+ * Body: { phone }   200: { ok: true, devCode? }, also when nothing was sent because
+ * there is no application (or the phone is a rider): the answer must not say which.
+ * 502: { error } when the code could not be delivered. 429: asked again too soon.
  * Same-origin only (riderCookieRequestAllowed).
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { sendOtp, OtpRateLimitedError } from '@/server/otp';
+import { sendOtp, OtpDeliveryError, OtpRateLimitedError } from '@/server/otp';
+import { legacyPhoneForms } from '@/server/phone';
+import { findUserByPhone } from '@/server/user-lookup';
 import { rateLimit } from '@/server/http/rate-limit';
+import { otpRequestGate } from '@/server/http/otp-request-gate';
 import { clientIp } from '@/server/http/client-ip';
 import { riderCookieRequestAllowed } from '@/server/rider-auth';
 import { parseOrJsonError } from '@/server/zod-helpers';
@@ -32,13 +37,15 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { phone } = parsed;
+  const blocked = await otpRequestGate(req, 'rider-application-otp', phone);
+  if (blocked) return blocked;
 
   const [application, user] = await Promise.all([
-    prisma.riderApplication.findUnique({ where: { phone }, select: { id: true } }),
-    prisma.user.findUnique({ where: { phone }, select: { role: true } }),
+    prisma.riderApplication.findFirst({ where: { phone: { in: [phone, ...legacyPhoneForms(phone)] } }, select: { id: true } }),
+    findUserByPhone(phone, 'RIDER'),
   ]);
   if (!application || user?.role === 'RIDER') {
-    return Response.json({ error: 'no_application' }, { status: 404 });
+    return Response.json({ ok: true });
   }
   try {
     const r = await sendOtp({ phone, purpose: 'phone_verify', ipAddress: clientIp(req.headers) ?? undefined });
@@ -50,6 +57,7 @@ export async function POST(req: NextRequest) {
         { status: 429, headers: { 'Retry-After': String(e.retryAfterSeconds) } },
       );
     }
+    if (e instanceof OtpDeliveryError) return Response.json({ error: e.message }, { status: 502 });
     return Response.json({ error: 'Could not send the code. Please try again.' }, { status: 502 });
   }
 }

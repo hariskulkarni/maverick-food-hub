@@ -7,13 +7,13 @@
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { prisma } from '@/server/db';
+import { findUserByPhone } from '@/server/user-lookup';
 import { verifyOtp } from '@/server/otp';
 import { signRiderToken } from '@/server/rider-auth';
 import { rateLimit } from '@/server/http/rate-limit';
 import { audit } from '@/server/audit';
 import { startRiderSession, type RiderClient } from '@/server/sessions';
-import { clientIp } from '@/server/http/client-ip';
+import { requestMeta } from '@/server/http/client-ip';
 
 
 const Body = z.object({
@@ -27,25 +27,23 @@ const Body = z.object({
  * session the new login supersedes — never the other surface's.
  */
 export async function verifyRiderOtp(req: NextRequest, client: RiderClient) {
-  const rl = await rateLimit(req, { name: 'rider-otp-verify', limit: 20, windowMs: 60_000 });
+  const rl = await rateLimit(req, { name: 'rider-otp-verify', limit: 60, windowMs: 60_000 });
   if (!rl.ok) return rl.response;
 
   try {
     const { phone, code } = Body.parse(await req.json());
 
-    // Role check first — so a non-rider hitting this directly never even
-    // consumes an OTP token.
-    const user = await prisma.user.findUnique({
-      where: { phone },
-      select: { id: true, name: true, phone: true, role: true, suspendedAt: true, deletedAt: true }
-    });
-    if (!user || user.role !== 'RIDER' || user.deletedAt) {
-      return Response.json({ error: 'not_a_rider' }, { status: 403 });
-    }
-    // Suspended accounts cannot log in (a super-admin has blocked them). Mirror
-    // the web NextAuth flow so suspension reaches the native rider app too.
+    // Anyone who is not a rider gets the same answer as a wrong code, so this
+    // route cannot be used to find out whose number belongs to a rider.
+    const user = await findUserByPhone(phone, 'RIDER');
+    const ok = !!user && user.role === 'RIDER' && !user.deletedAt && (await verifyOtp({ phone, code, purpose: 'login' }));
+    if (!ok) return Response.json({ error: 'invalid_code' }, { status: 401 });
+
+    // Suspended accounts cannot log in (a super-admin has blocked them); said
+    // only after the code proved the caller owns the number.
     if (user.suspendedAt) {
       await audit('auth.login.failed', {
+        ...requestMeta(req.headers),
         actorId: user.id,
         entityType: 'User',
         entityId: user.id,
@@ -54,15 +52,7 @@ export async function verifyRiderOtp(req: NextRequest, client: RiderClient) {
       return Response.json({ error: 'suspended' }, { status: 403 });
     }
 
-    const ok = await verifyOtp({ phone, code, purpose: 'login' });
-    if (!ok) {
-      return Response.json({ error: 'invalid_code' }, { status: 401 });
-    }
-
-    const sid = await startRiderSession(user.id, client, {
-      userAgent: req.headers.get('user-agent'),
-      ipAddress: clientIp(req.headers)
-    });
+    const sid = await startRiderSession(user.id, client, requestMeta(req.headers));
     if (!sid) return Response.json({ error: 'Could not start a session. Please try again.' }, { status: 503 });
     const { token, expiresAt } = signRiderToken(user.id, sid);
     return Response.json({

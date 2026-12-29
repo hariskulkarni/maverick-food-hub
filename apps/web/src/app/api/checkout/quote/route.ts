@@ -5,6 +5,7 @@ import { pricing, type OfferReward } from '@/server/pricing';
 import { auth } from '@/server/auth';
 import { loadAndApplyOffers, loadOfferByCode } from '@/server/offers';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
+import { beyondServiceRadius, chooseDiscounts, OUT_OF_RANGE } from '@/server/checkout-rules';
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
@@ -119,9 +120,9 @@ export async function POST(req: NextRequest) {
 
   // New Offer engine — auto-applied offers + the entered code. This MUST mirror
   // placeOrder() exactly so the previewed total equals the charged total.
-  const offers: OfferReward[] = [];
+  let offers: OfferReward[] = [];
   if (session?.user?.id && offerCart.length > 0) {
-    const offerSubtotal = offerCart.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+    const offerSubtotal = clampTwo(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0)); // combos count too
     const offerCtx = {
       cart: offerCart,
       subtotal: offerSubtotal,
@@ -133,26 +134,10 @@ export async function POST(req: NextRequest) {
       customerId: session.user.id,
       now: new Date()
     };
-    const seen = new Set<string>();
     try {
-      const auto = await loadAndApplyOffers(offerCtx, { autoOnly: true });
-      for (const w of auto.winners) {
-        if (seen.has(w.offer.id)) continue;
-        seen.add(w.offer.id);
-        offers.push({ id: w.offer.id, name: w.offer.name, amountOff: w.result.amountOff, breakdown: w.result.breakdown });
-      }
-      if (body.couponCode) {
-        const byCode = await loadOfferByCode(body.couponCode, offerCtx);
-        if (byCode?.winner && !seen.has(byCode.winner.offer.id)) {
-          seen.add(byCode.winner.offer.id);
-          offers.push({
-            id: byCode.winner.offer.id,
-            name: byCode.winner.offer.name,
-            amountOff: byCode.winner.result.amountOff,
-            breakdown: byCode.winner.result.breakdown
-          });
-        }
-      }
+      const auto = (await loadAndApplyOffers(offerCtx, { autoOnly: true })).winners;
+      const typed = body.couponCode ? (await loadOfferByCode(body.couponCode, offerCtx))?.winner ?? null : null;
+      ({ offers, coupon } = chooseDiscounts({ subtotal: offerSubtotal, auto, typed, coupon }));
     } catch {
       /* offer resolution is best-effort for the preview — never blocks a quote */
     }
@@ -172,6 +157,8 @@ export async function POST(req: NextRequest) {
       zone = { etaMinutes: terms.etaMinutes, minOrderPaise: terms.minOrderPaise };
     } else if (terms.kind === 'reject') {
       zoneBlock = { reason: terms.reason, message: terms.message.replace(/^[A-Z_]+: /, ''), minOrderPaise: terms.minOrderPaise };
+    } else if (await beyondServiceRadius(branch, address)) {
+      zoneBlock = { reason: 'OUT_OF_RANGE', message: OUT_OF_RANGE };
     }
   }
 

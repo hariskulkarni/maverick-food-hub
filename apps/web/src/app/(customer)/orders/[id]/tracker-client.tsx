@@ -6,7 +6,7 @@ import { OrderStatusBadge } from '@/components/order-status-badge';
 import { fmtDate, STATUS_LABELS, STATUS_PROGRESSION } from '@/lib/utils';
 import { useSSE } from '@/hooks/use-sse';
 import { toast } from 'sonner';
-import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Heart, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText } from 'lucide-react';
+import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText, Download } from 'lucide-react';
 import { brand } from '@/lib/brand';
 import DeliveryMap from './delivery-map';
 import { ReorderButton } from './reorder-button';
@@ -16,6 +16,10 @@ import Link from 'next/link';
 import { canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
 import { usePayNow } from '../use-pay-now';
 import { PaymentCard, type RefundView } from './payment-card';
+import { stageEtaMinutes } from './stage-eta';
+import { PushToggle } from '@/components/push/push-toggle';
+import { CallRiderButton } from '@/components/rider/call-rider-button';
+import { IST_TIME_ZONE } from '@/lib/ist';
 import { GoogleReviewBlock } from '@/components/reviews/google-review-button';
 
 // Equirectangular distance approximation in km between two lat/lng points.
@@ -140,12 +144,14 @@ export function OrderTrackerClient({
   const underReview = order.status === 'REFUND_PENDING' && noRefund;
   const events: any[] = underReview ? order.statusEvents.filter((e: any) => e.status !== 'REFUND_PENDING') : order.statusEvents;
 
-  // ETA — naive client estimate based on remaining stages
-  const etaMins = useMemo(() => {
-    if (idx < 0 || isTerminal || isDelivered) return null;
-    const stagesLeft = STATUS_PROGRESSION.length - idx - 1;
-    return Math.max(5, stagesLeft * 7 + 3); // rough heuristic
-  }, [idx, isTerminal, isDelivered]);
+  // Null until the page is live in the browser: the server's clock would not match.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const etaMins = now == null ? null : stageEtaMinutes(order, now);
 
   return (
     <div className="container py-8 max-w-4xl">
@@ -158,13 +164,14 @@ export function OrderTrackerClient({
             <OrderStatusBadge status={underReview ? events.at(-1)?.status ?? order.status : order.status} />
           </h1>
           <p className="text-sm text-muted-foreground">Placed {fmtDate(order.placedAt)}</p>
+          {isTerminal && order.cancelReason && <p className="mt-1 text-sm">Why it was cancelled: {order.cancelReason}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <span className="rounded-full border bg-muted px-2 py-0.5 text-[11px] font-medium">
               {order.fulfillmentType === 'PICKUP' ? '🥡 Pickup' : order.fulfillmentType === 'DINE_IN' ? '🍽️ Dine-in' : '🛵 Delivery'}
             </span>
             {order.scheduledFor && (
               <span className="rounded-full border bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-medium inline-flex items-center gap-1">
-                <Clock className="size-3" /> Scheduled {new Date(order.scheduledFor).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                <Clock className="size-3" /> Scheduled {new Date(order.scheduledFor).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: IST_TIME_ZONE })}
               </span>
             )}
           </div>
@@ -228,7 +235,7 @@ export function OrderTrackerClient({
             </div>
             <div className="flex-1">
               <div className="display text-xl font-semibold">Delivered. Enjoy! 🎉</div>
-              <div className="text-sm text-muted-foreground">Your order arrived at the door. Don't forget to tip your rider.</div>
+              <div className="text-sm text-muted-foreground">{order.fulfillmentType === 'DELIVERY' ? 'Your order arrived at the door.' : 'Your order is complete.'}</div>
             </div>
           </CardContent>
         </Card>
@@ -350,10 +357,8 @@ export function OrderTrackerClient({
                 <h3 className="font-semibold mb-2 flex items-center gap-2"><Bike className="size-4 text-primary" /> Your rider</h3>
                 <div className="text-sm">{order.assignment.rider.user.name}</div>
                 <div className="text-xs text-muted-foreground">{order.assignment.rider.vehicleNumber}</div>
-                <div className="mt-3 flex gap-2">
-                  <a href={`tel:${order.assignment.rider.user.phone}`} className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-accent tap-press">
-                    <Phone className="size-4" /> Call rider
-                  </a>
+                <div className="mt-3">
+                  <CallRiderButton orderId={order.id} />
                 </div>
               </CardContent>
             </Card>
@@ -367,7 +372,14 @@ export function OrderTrackerClient({
             <PickupCodeCard code={order.pickupCode} status={order.status} />
           )}
 
-          {isDelivered && order.assignment && <TipCard order={order} />}
+          {isDelivered && order.assignment?.deliveryPhotoUrl && (
+            <Card className="card-lift overflow-hidden">
+              <img src={order.assignment.deliveryPhotoUrl} alt="Your order at handover" className="h-40 w-full object-cover" />
+              <p className="p-3 text-xs text-muted-foreground">Photo taken by {order.assignment.rider?.user?.name ?? 'the rider'} at handover</p>
+            </Card>
+          )}
+
+          {!isDelivered && !isTerminal && <PushToggle />}
 
           {isDelivered && (
             <Card className="card-lift">
@@ -377,6 +389,12 @@ export function OrderTrackerClient({
                 <ReorderButton orderId={order.id} />
               </CardContent>
             </Card>
+          )}
+
+          {isDelivered && (
+            <Button asChild variant="outline" className="w-full">
+              <a href={`/api/orders/${order.id}/invoice`} download><Download className="size-4" /> Download bill</a>
+            </Button>
           )}
 
           {/* Desktop timeline — list inside a single card. */}
@@ -390,7 +408,7 @@ export function OrderTrackerClient({
                       <span className="size-1.5 rounded-full bg-primary" />
                       {STATUS_LABELS[e.status as keyof typeof STATUS_LABELS] ?? e.status}
                     </span>
-                    <span className="text-muted-foreground text-xs font-mono">{new Date(e.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span className="text-muted-foreground text-xs font-mono">{new Date(e.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: IST_TIME_ZONE })}</span>
                   </li>
                 ))}
               </ul>
@@ -409,7 +427,7 @@ export function OrderTrackerClient({
                     {STATUS_LABELS[e.status as keyof typeof STATUS_LABELS] ?? e.status}
                   </span>
                   <span className="text-muted-foreground text-xs font-mono">
-                    {new Date(e.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(e.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: IST_TIME_ZONE })}
                   </span>
                 </CardContent>
               </Card>
@@ -757,85 +775,6 @@ function PickupCodeCard({ code, status }: { code: string; status: string }) {
           <ShieldCheck className="size-3.5 text-success shrink-0" />
           <span>Staff verify this code when they hand over your order.</span>
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function TipCard({ order }: { order: any }) {
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<number>(Number(order.assignment?.tipAmt ?? 0));
-  const [selected, setSelected] = useState<number | null>(null);
-  const [custom, setCustom] = useState('');
-  const presets = [20, 50, 100];
-
-  async function tip(amount: number) {
-    if (!amount || amount < 1) return;
-    setBusy(true);
-    setSelected(amount);
-    const r = await fetch(`/api/orders/${order.id}/tip`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount }) });
-    setBusy(false);
-    if (!r.ok) {
-      setSelected(null);
-      return import('sonner').then((m) => m.toast.error('Tip failed'));
-    }
-    setSent(amount);
-    import('sonner').then((m) => m.toast.success(`₹${amount} tip sent to ${order.assignment.rider?.user?.name ?? 'the rider'} ❤️`));
-  }
-
-  const done = sent > 0;
-  const riderName = order.assignment?.rider?.user?.name?.split(' ')[0] ?? 'your rider';
-
-  return (
-    <Card className={`card-lift overflow-hidden ${done ? 'border-success/40 bg-gradient-to-br from-success/5 to-card' : 'border-warning/30 bg-gradient-to-br from-warning/5 via-card to-primary/5'}`}>
-      <CardContent className="p-5">
-        <h3 className="font-semibold flex items-center gap-2">
-          <Heart className={`size-4 ${done ? 'fill-success text-success' : 'text-primary'} ${done ? 'burst' : ''}`} />
-          {done ? `Thanks for tipping ${riderName}!` : 'Tip your rider'}
-        </h3>
-
-        {order.assignment?.deliveryPhotoUrl && (
-          <div className="mt-3 overflow-hidden rounded-xl border">
-            <img src={order.assignment.deliveryPhotoUrl} alt="Delivery proof" className="w-full h-40 object-cover" style={{ width: '100%', height: '10rem', objectFit: 'cover' }} />
-            <p className="text-xs text-muted-foreground p-2 bg-card">📸 Photo taken by {order.assignment.rider?.user?.name ?? 'rider'} at handoff</p>
-          </div>
-        )}
-
-        {done ? (
-          <div className="mt-3 rounded-xl bg-success/10 p-3 text-sm text-success flex items-center gap-2">
-            <CheckCircle2 className="size-4" />
-            <span>₹{sent} delivered. 100% goes to {riderName} — no commission taken.</span>
-          </div>
-        ) : (
-          <>
-            <p className="mt-2 text-sm text-muted-foreground">100% goes to the rider. No commission taken.</p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {presets.map((p) => (
-                <button
-                  key={p}
-                  disabled={busy}
-                  onClick={() => tip(p)}
-                  className={`relative rounded-xl border-2 px-3 py-3 text-base font-semibold transition-all tap-press ${
-                    selected === p
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-card hover:border-primary hover:bg-primary/5 hover:text-primary'
-                  } disabled:opacity-50`}
-                >
-                  ₹{p}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <input
-                type="number" min={1} placeholder="Custom amount" value={custom} onChange={(e) => setCustom(e.target.value)}
-                className="h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:border-primary"
-              />
-              <Button disabled={busy || !custom} onClick={() => tip(Number(custom))} className="px-5">
-                <Heart className="size-4" /> Send
-              </Button>
-            </div>
-          </>
-        )}
       </CardContent>
     </Card>
   );

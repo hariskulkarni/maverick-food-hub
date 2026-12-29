@@ -139,7 +139,7 @@ function runOnceShared<T>(
   inflight.set(key, p);
   // Whether the promise resolves or rejects, drop it from inflight so the
   // next caller can retry on failure.
-  p.finally(() => inflight.delete(key));
+  p.finally(() => inflight.delete(key)).catch(() => {}); // the caller gets the error from p itself
   return p;
 }
 

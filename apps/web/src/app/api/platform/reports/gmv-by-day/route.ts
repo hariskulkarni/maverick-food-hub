@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport } from '@/server/reports/range';
+import { SETTLEMENT_ORDER_SELECT, settlementLineOf } from '@/server/settlement';
+import { istDayKey } from '@/lib/ist';
 
 export async function GET(req: NextRequest) {
   const gate = await requireSuperAdminApi();
@@ -11,12 +13,10 @@ export async function GET(req: NextRequest) {
   const orders = await prisma.order.findMany({
     where: { placedAt: { gte: from, lte: to } },
     select: {
-      placedAt: true,
+      ...SETTLEMENT_ORDER_SELECT,
       total: true,
-      deliveryFee: true,
-      status: true,
-      branch: { select: { restaurant: { select: { commissionPct: true } } } },
-      assignment: { select: { earningsAmt: true } }
+      branch: { select: { restaurant: { select: { commissionPct: true, paymentFeePct: true } } } },
+      assignment: { select: { earningsAmt: true, tipAmt: true } }
     }
   });
 
@@ -24,15 +24,14 @@ export async function GET(req: NextRequest) {
   const buckets = new Map<string, { orders: number; gmv: number; commission: number; deliveryFees: number; riderPayouts: number }>();
   for (const o of orders) {
     if (ignored.has(o.status)) continue;
-    const day = o.placedAt.toISOString().slice(0, 10);
+    const day = istDayKey(o.placedAt);
     const b = buckets.get(day) ?? { orders: 0, gmv: 0, commission: 0, deliveryFees: 0, riderPayouts: 0 };
     const gmv = Number(o.total);
-    const commissionPct = o.branch.restaurant.commissionPct ?? 0;
     b.orders += 1;
     b.gmv += gmv;
-    b.commission += +(gmv * commissionPct / 100).toFixed(2);
+    b.commission += settlementLineOf(o, o.branch.restaurant).commission;
     b.deliveryFees += Number(o.deliveryFee);
-    b.riderPayouts += Number(o.assignment?.earningsAmt ?? 0);
+    b.riderPayouts += Number(o.assignment?.earningsAmt ?? 0) - Number(o.assignment?.tipAmt ?? 0); // tips were never charged
     buckets.set(day, b);
   }
 

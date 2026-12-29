@@ -5,10 +5,11 @@
  *   - OTP length 6, expiry 5 min
  *   - Resend cooldown: 45s between consecutive sends to the same phone
  *   - Per-phone: max 10 OTPs/hour, max 20 OTPs/day
- *   - Per-IP:    max 40 OTPs/hour
+ *   - Per-IP:    max 40 OTPs/hour, max 100 OTPs/day (an IPv6 /64 counts as one IP)
  *   - Per-OTP:   max 5 failed verify attempts → invalidate
  *   - Lockout:   30 minutes after repeated failures
  *   - Platform:  SMS_DAILY_BUDGET hard ceiling so a bug can't drain SMS credit
+ *                (sends that failed do not count)
  *
  * Env overrides — handy for staging, load tests, demos, etc.:
  *   OTP_RATE_LIMITS_DISABLED=true → skip ALL abuse limits (only resend cooldown
@@ -17,7 +18,12 @@
  *   OTP_MAX_PER_HOUR_PHONE        → override the 10/hr per-phone cap
  *   OTP_MAX_PER_DAY_PHONE         → override the 20/day per-phone cap
  *   OTP_MAX_PER_HOUR_IP           → override the 40/hr per-IP cap
+ *   OTP_MAX_PER_DAY_IP            → override the 100/day per-IP cap
  *   SMS_DAILY_BUDGET              → override the 1000/day platform cap
+ *
+ * A production build returns or logs a code only when DEMO_MODE=true (a demo
+ * deployment). Without it the stored otpMode and OTP_* variables cannot switch
+ * that on, and a send that no provider accepted is an error, never "sent".
  *
  * Demo mode (OTP_DEMO_MODE / OTP_DEBUG_LOG): rate limits are AUTOMATICALLY
  * skipped  there's no real SMS leaving the system, so 'abuse protection'
@@ -34,6 +40,8 @@ import { log } from './log';
 import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 import type { Role } from '@prisma/client';
 import { findActiveTestAccount } from './test-accounts';
+import { maskPhone, toIndianMobileE164 } from './phone';
+import { ipLimitKey } from './http/client-ip';
 /** Parse a positive integer env var with a default. Tolerant of empty/NaN. */
 function envInt(name: string, dflt: number): number {
   const raw = process.env[name];
@@ -46,11 +54,14 @@ const RESEND_COOLDOWN_MS = 45 * 1000;
 const MAX_OTP_PER_HOUR_PHONE = envInt('OTP_MAX_PER_HOUR_PHONE', 10);
 const MAX_OTP_PER_DAY_PHONE  = envInt('OTP_MAX_PER_DAY_PHONE',  20);
 const MAX_OTP_PER_HOUR_IP    = envInt('OTP_MAX_PER_HOUR_IP',    40);
+const MAX_OTP_PER_DAY_IP     = envInt('OTP_MAX_PER_DAY_IP',     100);
 const MAX_FAILED_VERIFY      = 5;
 const LOCKOUT_MS             = 30 * 60 * 1000;
 const SMS_DAILY_BUDGET       = envInt('SMS_DAILY_BUDGET',     1000); // total SMS the platform will send today
 const RATE_LIMITS_DISABLED   = process.env.OTP_RATE_LIMITS_DISABLED === 'true';
 const IS_PROD = process.env.NODE_ENV === 'production';
+/** The only gate for showing or logging a code: any non-production build, or a demo deployment. */
+const CODES_MAY_SURFACE = !IS_PROD || process.env.DEMO_MODE === 'true';
 // Is a REAL SMS provider configured? (anything other than the no-op "mock")
 // F12: same setting the dispatcher reads — NOTIFIER_SMS, legacy alias SMS_PROVIDER.
 const SMS_PROVIDER = (process.env.NOTIFIER_SMS || process.env.SMS_PROVIDER || 'mock').toLowerCase().trim();
@@ -87,7 +98,9 @@ if (DELIVERY_IS_REAL && OTP_DEMO_MODE) {
 }
 // Loud, repeated reminder when demo mode is live in production (mock SMS). This
 // is acceptable ONLY for a pre-launch demo with no real users.
-if (IS_PROD && OTP_DEMO_MODE) {
+if (IS_PROD && OTP_DEMO_MODE && !CODES_MAY_SURFACE) {
+  log.error('[otp] OTP_DEMO_MODE/OTP_DEBUG_LOG ignored: this is a production build without DEMO_MODE=true.');
+} else if (IS_PROD && OTP_DEMO_MODE) {
   log.warn(
     '[otp] DEMO MODE ACTIVE  OTP codes are surfaced in API responses/logs (no real SMS gateway). ' +
       'Configure NOTIFIER_SMS + set OTP_DEMO_MODE=false before launch.'
@@ -97,11 +110,11 @@ if (IS_PROD && OTP_DEMO_MODE) {
 // tells you whether limits are on, off, or in demo bypass — without diving
 // into source.
 {
-  const policy = OTP_DEMO_MODE
+  const policy = OTP_DEMO_MODE && CODES_MAY_SURFACE
     ? 'DEMO BYPASS (codes surfaced, abuse limits skipped)'
     : RATE_LIMITS_DISABLED
       ? 'DISABLED (OTP_RATE_LIMITS_DISABLED=true — staging escape hatch)'
-      : `phone ${MAX_OTP_PER_HOUR_PHONE}/hr ${MAX_OTP_PER_DAY_PHONE}/day · ip ${MAX_OTP_PER_HOUR_IP}/hr · platform ${SMS_DAILY_BUDGET}/day`;
+      : `phone ${MAX_OTP_PER_HOUR_PHONE}/hr ${MAX_OTP_PER_DAY_PHONE}/day · ip ${MAX_OTP_PER_HOUR_IP}/hr ${MAX_OTP_PER_DAY_IP}/day · platform ${SMS_DAILY_BUDGET}/day`;
   log.info(`[otp] rate-limit policy: ${policy}`);
 }
 function genCode(): string {
@@ -120,7 +133,19 @@ export function realOtpDeliveryConfigured(): boolean {
   return DELIVERY_IS_REAL;
 }
 
+/** False when no code can reach anyone: nothing to deliver with, and codes may not be shown. */
+export function otpSendConfigured(): boolean {
+  return CODES_MAY_SURFACE || DELIVERY_IS_REAL || !!(process.env.MSG91_AUTH_KEY ?? process.env.MSG91_AUTHKEY);
+}
+
+/** Whether demo mode may be switched on at all in this deployment. */
+export function otpDemoAllowed(): boolean {
+  return CODES_MAY_SURFACE && !DELIVERY_IS_REAL;
+}
+
 export async function getOtpMode(): Promise<OtpMode> {
+  // Decided before the settings are read, so unreadable settings cannot change it.
+  if (!CODES_MAY_SURFACE) return 'production';
   let mode: OtpMode = OTP_DEMO_MODE ? 'demo' : 'production';
   try {
     const cfg = await getPlatformSecurity();
@@ -150,6 +175,9 @@ export async function setOtpMode(mode: OtpMode): Promise<OtpMode> {
         'it would surface live OTP codes in API responses and logs.'
     );
   }
+  if (m === 'demo' && !CODES_MAY_SURFACE) {
+    throw new Error('OTP demo mode is only available on a demo deployment (DEMO_MODE=true).');
+  }
   await setPlatformSecurity({ otpMode: m } as unknown as Parameters<typeof setPlatformSecurity>[0]);
   return m;
 }
@@ -173,7 +201,7 @@ async function sendMsg91OtpDirect(phone: string, code: string): Promise<boolean>
     });
     const t = await res.text();
     const ok = res.ok && t.replace(/\s/g, '').toLowerCase().includes('"type":"success"');
-    if (ok) log.info({ mobile }, '[otp] MSG91 SendOTP ok');
+    if (ok) log.info({ phone: maskPhone(phone) }, '[otp] MSG91 SendOTP ok');
     else log.error({ status: res.status, body: t.slice(0, 200) }, '[otp] MSG91 SendOTP failed');
     return ok;
   } catch (e) {
@@ -254,6 +282,30 @@ export class OtpRateLimitedError extends Error {
 /** H25: thrown when a real provider could not deliver the OTP in production, so
  * the caller never reports a false "sent". */
 export class OtpDeliveryError extends Error {}
+/** The number is not an Indian mobile number, so no code can be sent. */
+export class OtpInvalidPhoneError extends Error {
+  constructor() { super('Enter a valid 10-digit Indian mobile number.'); }
+}
+
+/** One daily email to the super admins once half the SMS budget is used. Never blocks a send. */
+async function alertBudgetHalfUsed(sent: number): Promise<void> {
+  try {
+    const { checkAndStamp, recipientsForRestaurant } = await import('./alerts');
+    const gate = await checkAndStamp('Platform', 'otp', 'sms.budget.half', { sent, budget: SMS_DAILY_BUDGET }, 24 * 60);
+    if (gate.skipped) return;
+    log.error({ sent, budget: SMS_DAILY_BUDGET }, '[otp] half of the daily SMS budget is used');
+    for (const to of await recipientsForRestaurant(null)) {
+      await notify.email({
+        to,
+        subject: 'Login code budget: half used',
+        body: `${sent} of ${SMS_DAILY_BUDGET} login codes allowed in 24 hours have been sent. At the limit, no more codes go out. Check for abuse, or raise SMS_DAILY_BUDGET.`,
+        template: 'otp.budget',
+      });
+    }
+  } catch (e) {
+    log.error({ err: (e as Error).message }, '[otp] budget alert failed');
+  }
+}
 /**
  * Request an OTP. Throws `OtpRateLimitedError` if any of the limits are tripped.
  * `ipAddress` is required in production paths so the per-IP throttle works.
@@ -265,6 +317,9 @@ export async function sendOtp(args: {
   /** Which test-account roles may get the code on screen (default: CUSTOMER). */
   testAccountRoles?: Role[];
 }): Promise<{ ok: true; devCode?: string; testAccount?: true }> {
+  // One spelling per number before any cooldown, cap or row, so "+91 98…" and "98…" share a counter.
+  const phone = toIndianMobileE164(args.phone);
+  if (!phone) throw new OtpInvalidPhoneError();
   const purposeEnum = normalizePurposeEnum(args.purpose);
   // H20: canonicalize the purpose used for OtpToken storage AND every cooldown /
   // count query. Previously the raw free-form string was used, so rotating it
@@ -273,17 +328,18 @@ export async function sendOtp(args: {
   // enum keeps the stored format compatible with existing rows.
   const purpose = purposeEnum.toLowerCase();
   const demo = (await getOtpMode()) === 'demo';
+  const ipKey = args.ipAddress ? ipLimitKey(args.ipAddress) : null;
   const now = new Date();
   const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
   const dayAgo  = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   // ── Per-phone tracker (one row per phone/purpose)
-  const trackerId = `${args.phone}:${purposeEnum}`;
+  const trackerId = `${phone}:${purposeEnum}`;
   const tracker = await prisma.otpAttempt.upsert({
     where: { id: trackerId },
     update: {},
     create: {
       id: trackerId,
-      phone: args.phone,
+      phone,
       purpose: purposeEnum as any,
       ipAddress: args.ipAddress
     }
@@ -295,7 +351,7 @@ export async function sendOtp(args: {
   }
   // Resend cooldown  compare with the latest OtpToken creation
   const latest = await prisma.otpToken.findFirst({
-    where: { phone: args.phone, purpose },
+    where: { phone, purpose },
     orderBy: { createdAt: 'desc' }
   });
   if (latest && now.getTime() - latest.createdAt.getTime() < RESEND_COOLDOWN_MS) {
@@ -312,12 +368,12 @@ export async function sendOtp(args: {
   // cost guards) and stay on in every environment.
   if (!demo && !RATE_LIMITS_DISABLED) {
     // Per-phone window limits
-    const sentInLastHour = await prisma.otpToken.count({ where: { phone: args.phone, purpose, createdAt: { gte: hourAgo } } });
+    const sentInLastHour = await prisma.otpToken.count({ where: { phone, purpose, createdAt: { gte: hourAgo } } });
     if (sentInLastHour >= MAX_OTP_PER_HOUR_PHONE) {
       // Figure out when the oldest in-window code drops out — that's the real
       // retry-after, not a flat 60 minutes.
       const oldestInHour = await prisma.otpToken.findFirst({
-        where: { phone: args.phone, purpose, createdAt: { gte: hourAgo } },
+        where: { phone, purpose, createdAt: { gte: hourAgo } },
         orderBy: { createdAt: 'asc' },
         select: { createdAt: true },
       });
@@ -326,10 +382,10 @@ export async function sendOtp(args: {
         : 60 * 60;
       throw new OtpRateLimitedError(wait, `Too many code requests this hour. Try again in ${humanWait(wait)}.`);
     }
-    const sentInLastDay = await prisma.otpToken.count({ where: { phone: args.phone, purpose, createdAt: { gte: dayAgo } } });
+    const sentInLastDay = await prisma.otpToken.count({ where: { phone, purpose, createdAt: { gte: dayAgo } } });
     if (sentInLastDay >= MAX_OTP_PER_DAY_PHONE) {
       const oldestInDay = await prisma.otpToken.findFirst({
-        where: { phone: args.phone, purpose, createdAt: { gte: dayAgo } },
+        where: { phone, purpose, createdAt: { gte: dayAgo } },
         orderBy: { createdAt: 'asc' },
         select: { createdAt: true },
       });
@@ -339,36 +395,39 @@ export async function sendOtp(args: {
       throw new OtpRateLimitedError(wait, `Daily code limit reached. Try again in ${humanWait(wait)}.`);
     }
     // Per-IP window limit
-    if (args.ipAddress) {
-      const sentByIp = await prisma.otpAttempt.aggregate({
-        where: { ipAddress: args.ipAddress, createdAt: { gte: hourAgo } },
-        _sum: { sentCount: true }
-      });
-      if ((sentByIp._sum.sentCount ?? 0) >= MAX_OTP_PER_HOUR_IP) {
+    if (ipKey) {
+      const sentByIp = await prisma.otpToken.count({ where: { ipAddress: ipKey, createdAt: { gte: hourAgo } } });
+      if (sentByIp >= MAX_OTP_PER_HOUR_IP) {
         throw new OtpRateLimitedError(60 * 60, 'Too many requests from this network. Try again in an hour.');
+      }
+      const sentByIpToday = await prisma.otpToken.count({ where: { ipAddress: ipKey, createdAt: { gte: dayAgo } } });
+      if (sentByIpToday >= MAX_OTP_PER_DAY_IP) {
+        throw new OtpRateLimitedError(60 * 60, 'Too many requests from this network today. Please try again later.');
       }
     }
     // Platform-wide SMS daily budget  flat ceiling so a bug can't drain SMS credit
-    const sentTodayAll = await prisma.otpToken.count({ where: { createdAt: { gte: dayAgo } } });
+    const sentTodayAll = await prisma.otpToken.count({ where: { createdAt: { gte: dayAgo }, attempts: { gte: 0 } } }); // -1 = the send failed
     if (sentTodayAll >= SMS_DAILY_BUDGET) {
       log.error({ sentTodayAll, SMS_DAILY_BUDGET }, 'SMS daily budget reached  refusing further OTPs');
       throw new OtpRateLimitedError(60 * 60, 'Verification temporarily unavailable. Please try again later.');
     }
+    if (sentTodayAll + 1 >= SMS_DAILY_BUDGET / 2) void alertBudgetHalfUsed(sentTodayAll + 1);
   }
   // ── Issue
   const code = genCode();
   const codeHash = await argon2.hash(code);
   // Invalidate prior outstanding OTPs
   await prisma.otpToken.updateMany({
-    where: { phone: args.phone, purpose, consumedAt: null },
+    where: { phone, purpose, consumedAt: null },
     data: { consumedAt: now }
   });
-  await prisma.$transaction([
+  const [token] = await prisma.$transaction([
     prisma.otpToken.create({
       data: {
-        phone: args.phone,
+        phone,
         purpose,
         codeHash,
+        ipAddress: ipKey,
         expiresAt: new Date(now.getTime() + OTP_TTL_MS)
       }
     }),
@@ -384,28 +443,34 @@ export async function sendOtp(args: {
       }
     })
   ]);
+  // A code nobody received is dead, and attempts = -1 keeps it out of the platform
+  // budget. The row stays, so the cooldown and the phone and IP caps still count it.
+  const sendFailed = async () => {
+    await prisma.otpToken.update({ where: { id: token.id }, data: { consumedAt: new Date(), attempts: -1 } });
+    return new OtpDeliveryError('Could not send the verification code right now. Please try again.');
+  };
   // Pre-launch test customer (server/test-accounts.ts): never deliver to the
-  // dummy number; the code is returned for the login screen instead. Deleting
+  // dummy number; where codes may be shown it is returned for the login screen,
+  // elsewhere the send fails. Deleting
   // the test account turns this off at once.
-  const testAccount = await findActiveTestAccount(args.phone, args.testAccountRoles);
+  const testAccount = await findActiveTestAccount(phone, args.testAccountRoles);
   if (testAccount) {
+    if (!CODES_MAY_SURFACE) throw await sendFailed();
     log.info({ userId: testAccount.id, purpose }, 'OTP issued for test account (shown on screen, not sent)');
     return { ok: true, devCode: code, testAccount: true };
   }
-  const delivery = await deliverOtp(args.phone, code, demo);
-  // H25: never report a false "sent". With a real provider in production, a
-  // failed delivery is a hard error rather than the mock-success fallback.
-  if (!demo && IS_PROD && DELIVERY_IS_REAL && !delivery.ok) {
-    throw new OtpDeliveryError('Could not send the verification code right now. Please try again.');
-  }
+  const delivery = await deliverOtp(phone, code, demo);
+  // H25: never report a false "sent". In production a send no provider accepted
+  // (including "no provider configured") is a hard error.
+  if (!demo && IS_PROD && !delivery.ok) throw await sendFailed();
   // Surface the code only when it's safe to do so:
   //   - Demo mode (OTP_DEMO_MODE/OTP_DEBUG_LOG) with a mock SMS provider  the
   //     real-provider + demo combination is rejected at module load above, so
   //     reaching here in demo mode guarantees there are no real users to leak.
   //   - Local dev convenience (non-production), regardless of flag.
-  // With a real SMS provider in production, the code is NEVER logged or returned.
+  // getOtpMode() never answers 'demo' in production without DEMO_MODE=true.
   if (demo) {
-    log.info({ phone: args.phone, purpose, code }, 'OTP issued (demo mode  code surfaced)');
+    log.info({ phone: maskPhone(phone), purpose, code }, 'OTP issued (demo mode  code surfaced)');
     return { ok: true, devCode: code };
   }
   if (!IS_PROD) {
@@ -414,42 +479,38 @@ export async function sendOtp(args: {
   return { ok: true };
 }
 export async function verifyOtp(args: { phone: string; code: string; purpose?: string }): Promise<boolean> {
+  const phone = toIndianMobileE164(args.phone);
+  if (!phone) return false;
   // H20: use the same canonical purpose the token was stored under.
   const purposeEnum = normalizePurposeEnum(args.purpose);
   const purpose = purposeEnum.toLowerCase();
-  const trackerId = `${args.phone}:${purposeEnum}`;
+  const trackerId = `${phone}:${purposeEnum}`;
   const tracker = await prisma.otpAttempt.findUnique({ where: { id: trackerId } });
   if (tracker?.lockedUntil && tracker.lockedUntil > new Date()) return false;
   const token = await prisma.otpToken.findFirst({
-    where: { phone: args.phone, purpose, consumedAt: null, expiresAt: { gt: new Date() } },
+    where: { phone, purpose, consumedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: 'desc' }
   });
   if (!token) return false;
-  if (token.attempts >= MAX_FAILED_VERIFY) {
-    await prisma.otpToken.update({ where: { id: token.id }, data: { consumedAt: new Date() } });
-    if (tracker) {
-      await prisma.otpAttempt.update({
-        where: { id: trackerId },
-        data: { lockedUntil: new Date(Date.now() + LOCKOUT_MS) }
-      });
-    }
-    return false;
-  }
-  const ok = await argon2.verify(token.codeHash, args.code);
-  await prisma.otpToken.update({
-    where: { id: token.id },
-    data: ok ? { consumedAt: new Date() } : { attempts: { increment: 1 } }
+  // Claim one of the 5 guesses before the slow hash check, so parallel guesses cannot share one.
+  const claim = await prisma.otpToken.updateMany({
+    where: { id: token.id, consumedAt: null, attempts: { lt: MAX_FAILED_VERIFY } },
+    data: { attempts: { increment: 1 } }
   });
+  if (claim.count === 0) return false;
+  if (await argon2.verify(token.codeHash, args.code)) {
+    // Conditional, so one code signs in once.
+    const used = await prisma.otpToken.updateMany({ where: { id: token.id, consumedAt: null }, data: { consumedAt: new Date() } });
+    if (used.count === 0) return false;
+    // Reset failure counter on success
+    if (tracker) await prisma.otpAttempt.update({ where: { id: trackerId }, data: { attempts: 0, lockedUntil: null } });
+    return true;
+  }
   if (tracker) {
-    if (ok) {
-      // Reset failure counter on success
-      await prisma.otpAttempt.update({ where: { id: trackerId }, data: { attempts: 0, lockedUntil: null } });
-    } else {
-      const failed = (tracker.attempts ?? 0) + 1;
-      const update: any = { attempts: failed };
-      if (failed >= MAX_FAILED_VERIFY) update.lockedUntil = new Date(Date.now() + LOCKOUT_MS);
-      await prisma.otpAttempt.update({ where: { id: trackerId }, data: update });
+    const { attempts } = await prisma.otpAttempt.update({ where: { id: trackerId }, data: { attempts: { increment: 1 } } });
+    if (attempts >= MAX_FAILED_VERIFY) {
+      await prisma.otpAttempt.update({ where: { id: trackerId }, data: { lockedUntil: new Date(Date.now() + LOCKOUT_MS) } });
     }
   }
-  return ok;
+  return false;
 }

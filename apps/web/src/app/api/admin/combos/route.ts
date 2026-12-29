@@ -37,7 +37,7 @@ const Body = z.object({
 });
 
 function slugify(s: string) {
-  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 export async function GET(_req: NextRequest) {

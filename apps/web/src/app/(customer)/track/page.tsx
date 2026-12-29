@@ -26,8 +26,8 @@ export default function TrackPage() {
               router.push(`/orders/${j.id}`);
             }}
           >
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="ORD-XXXXXX" />
-            <Button><Search className="size-4" /> Track</Button>
+            <Input aria-label="Order code" required value={code} onChange={(e) => setCode(e.target.value)} placeholder="ORD-XXXXXX" />
+            <Button type="submit"><Search className="size-4" /> Track</Button>
           </form>
         </CardContent>
       </Card>

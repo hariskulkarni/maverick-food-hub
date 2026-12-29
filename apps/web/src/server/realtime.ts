@@ -31,9 +31,11 @@ declare global {
   var __batchExpirySweeper: ReturnType<typeof setInterval> | undefined;
 }
 
+// Global in production too: Next gives instrumentation (the Redis bridge) and the routes separate
+// copies of this module, and they must share one bus.
 export const bus = global.__bus ?? new Bus();
 bus.setMaxListeners(0);
-if (process.env.NODE_ENV !== 'production') global.__bus = bus;
+global.__bus = bus;
 
 export type RealtimeEvent =
   | { kind: 'status'; orderId: string; status: string; at: string }
@@ -59,10 +61,10 @@ export interface BufferedEvent {
 const RING_CAP = 100;
 
 const buffer: Map<string, BufferedEvent[]> = global.__busBuffer ?? new Map();
-if (process.env.NODE_ENV !== 'production') global.__busBuffer = buffer;
+global.__busBuffer = buffer;
 
 const seqState = global.__busSeq ?? { n: 0 };
-if (process.env.NODE_ENV !== 'production') global.__busSeq = seqState;
+global.__busSeq = seqState;
 
 function appendToRing(channel: string, event: RealtimeEvent): BufferedEvent {
   const entry: BufferedEvent = { seq: ++seqState.n, at: new Date().toISOString(), event };
@@ -113,7 +115,8 @@ export function publish(channel: string, event: RealtimeEvent): void {
 // route handler (e.g. tests), call `expireStaleBatchInvitations()` directly.
 // ─────────────────────────────────────────────────────────────────────────────
 const BATCH_EXPIRY_INTERVAL_MS = 5_000;
-if (!global.__batchExpirySweeper) {
+// Not under vitest: a tick there would hit whatever database mock the current test uses.
+if (!global.__batchExpirySweeper && !process.env.VITEST) {
   // Dynamic import so realtime.ts (which is imported during build by route
   // handlers) doesn't pull in @prisma/client when Next.js is statically
   // analysing pages — Prisma's bootstrap is heavier than the bus needs.

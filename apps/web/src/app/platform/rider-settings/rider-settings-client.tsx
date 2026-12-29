@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { BadgeCheck, GraduationCap, Layers, Wallet, Timer, RefreshCw, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { BadgeCheck, GraduationCap, Layers, Wallet, Banknote, Timer, RefreshCw, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,10 +15,12 @@ import {
   type RiderSettingsDto,
   type RiderGateImpact,
   MAX_ACTIVE_ORDERS_BOUNDS,
+  COD_LIMIT_BOUNDS,
   DAILY_GOAL_MAX,
   WEEKLY_GOAL_MAX,
   validateMaxActiveOrders,
   validateGoal,
+  validateCodLimit,
 } from '@/lib/rider-settings';
 
 const KYC_LABEL: Record<string, string> = {
@@ -39,9 +41,11 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
   const [pending, setPending] = useState<Pending>(null);
 
   const [cap, setCap] = useState(String(initial.maxActiveOrders));
+  const [cod, setCod] = useState(String(initial.codLimit));
   const [daily, setDaily] = useState(String(initial.dailyGoal));
   const [weekly, setWeekly] = useState(String(initial.weeklyGoal));
   const capError = validateMaxActiveOrders(cap);
+  const codError = validateCodLimit(cod);
   const dailyError = validateGoal(daily, DAILY_GOAL_MAX);
   const weeklyError = validateGoal(weekly, WEEKLY_GOAL_MAX);
 
@@ -70,6 +74,7 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
       const next: RiderSettingsDto = await r.json();
       setSettings(next);
       setCap(String(next.maxActiveOrders));
+      setCod(String(next.codLimit));
       setDaily(String(next.dailyGoal));
       setWeekly(String(next.weeklyGoal));
       toast.success(success);
@@ -96,6 +101,7 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
   }
 
   const capDirty = !capError && Number(cap) !== settings.maxActiveOrders;
+  const codDirty = !codError && Number(cod) !== settings.codLimit;
   const goalsDirty = !dailyError && !weeklyError && (Number(daily) !== settings.dailyGoal || Number(weekly) !== settings.weeklyGoal);
 
   return (
@@ -136,9 +142,9 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
       >
         <p>
           When on, a rider can only go online, claim an order from the pool, accept a batch invitation or be assigned by a
-          restaurant when all four required documents — Aadhaar, driving licence, vehicle RC and vehicle insurance — are
+          restaurant when all four required documents — an identity document (Aadhaar or PAN), driving licence, vehicle RC and vehicle insurance — are
           approved and not expired. An expired document still counts for 3 days (grace) so a renewal under review doesn&apos;t
-          strand the rider. PAN is not required here.
+          strand the rider.
         </p>
         <p>
           When off, riders can work without approved KYC. Recommended: keep it on.
@@ -221,6 +227,31 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
           </div>
           <Button type="submit" className="sm:mt-5" disabled={!capDirty || saving !== null}>
             {saving === 'cap' && <Loader2 className="size-4 mr-2 animate-spin" />}Save
+          </Button>
+        </form>
+      </SettingCard>
+
+      {/* COD cash limit */}
+      <SettingCard icon={<Banknote className="size-5" />} title="Cash (COD) limit per rider">
+        <p>
+          The most cash one fleet rider may carry. Riders dedicated to a restaurant have no limit, because their cash goes to
+          the restaurant. It counts cash already collected and not yet deposited, plus cash still to be
+          collected on orders the rider has now. At the limit, new cash orders go to other riders; prepaid orders are not
+          affected. A rider carrying no cash can always take one cash order. Default: ₹3,000.
+        </p>
+        <form
+          className="flex flex-col gap-2 sm:flex-row sm:items-start"
+          onSubmit={(e) => { e.preventDefault(); if (codDirty) void save({ codLimit: Number(cod) }, 'cod', 'Cash limit saved'); }}
+        >
+          <div className="sm:w-40">
+            <label htmlFor="rs-cod" className="text-xs font-medium text-muted-foreground">Limit per rider (₹)</label>
+            <Input id="rs-cod" type="number" inputMode="numeric" min={COD_LIMIT_BOUNDS.min} max={COD_LIMIT_BOUNDS.max} step={1} value={cod}
+              onChange={(e) => setCod(e.target.value)} aria-invalid={!!codError}
+              aria-describedby={codError ? 'rs-cod-err' : undefined} className="mt-1" />
+            {codError && <p id="rs-cod-err" className="mt-1 text-xs text-destructive">{codError}</p>}
+          </div>
+          <Button type="submit" className="sm:mt-5" disabled={!codDirty || saving !== null}>
+            {saving === 'cod' && <Loader2 className="size-4 mr-2 animate-spin" />}Save
           </Button>
         </form>
       </SettingCard>

@@ -21,6 +21,7 @@
 
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
+import { inflateRawSync } from 'node:zlib';
 import { prisma } from './db';
 import { INDIAN_MENU_CATALOG } from './indian-menu-catalog';
 
@@ -92,7 +93,7 @@ function parseBool(v: unknown): boolean | undefined {
 }
 
 export function slugify(s: string): string {
-  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'item';
+  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'item';
 }
 
 /**
@@ -154,6 +155,46 @@ function findHeaderRow(ws: ExcelJS.Worksheet): { rowNumber: number; colMap: Map<
   return null;
 }
 
+const MAX_UNZIPPED_BYTES = 40 * 1024 * 1024;
+const TOO_BIG = 'That workbook is too large once unpacked. Keep only the menu sheet and upload it again.';
+
+/**
+ * An .xlsx is a zip, and a few KB can unpack to gigabytes. Unpack every entry
+ * with a hard total cap before ExcelJS does it without one. The sizes written in
+ * the file are never trusted. Buffers without a zip directory are left for
+ * ExcelJS to reject with its own message.
+ */
+export function assertUnzippedSizeOk(buf: Buffer, max = MAX_UNZIPPED_BYTES): void {
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (eocd < 0 || eocd + 22 > buf.length) return;
+  let at = buf.readUInt32LE(eocd + 16);
+  // Any all-ones field sends the reader to a zip64 directory; no menu needs one.
+  const zip64 = [4, 6, 8, 10].some((o) => buf.readUInt16LE(eocd + o) === 0xffff) || buf.readUInt32LE(eocd + 12) === 0xffffffff || at === 0xffffffff;
+  if (zip64) throw new Error(TOO_BIG);
+  if (at + 4 > buf.length || buf.readUInt32LE(at) !== 0x02014b50) throw new Error('bad zip directory');
+  let left = max;
+  // Walk by signature like the reader ExcelJS uses; the stated entry count can lie.
+  while (at + 46 <= buf.length && buf.readUInt32LE(at) === 0x02014b50) {
+    const method = buf.readUInt16LE(at + 10);
+    const packed = buf.readUInt32LE(at + 20);
+    const local = buf.readUInt32LE(at + 42);
+    if (local + 30 > buf.length) throw new Error('bad zip directory');
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    if (method === 0) left -= packed;
+    else {
+      try {
+        // Read to the end of the file, not to the stated size, which could be understated.
+        left -= inflateRawSync(buf.subarray(start), { maxOutputLength: Math.max(1, left) }).length;
+      } catch (e) {
+        if ((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') throw new Error(TOO_BIG);
+        throw e;
+      }
+    }
+    if (left < 0) throw new Error(TOO_BIG);
+    at += 46 + buf.readUInt16LE(at + 28) + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+  }
+}
+
 /**
  * Parse a CSV or .xlsx buffer into raw MenuRows. Resilient to:
  *   - the header being on row 2 or 3 (banner row above), within the first 5 rows;
@@ -173,6 +214,7 @@ export async function parseMenuFile(buffer: Buffer, filename: string): Promise<M
       const stream = Readable.from(buffer.toString('utf8'));
       await wb.csv.read(stream);
     } else {
+      assertUnzippedSizeOk(buffer);
       await wb.xlsx.load(buffer as any);
     }
   } catch (e) {
@@ -182,6 +224,7 @@ export async function parseMenuFile(buffer: Buffer, filename: string): Promise<M
     if (/central directory/i.test(msg) || /not a valid zip/i.test(msg)) {
       throw new Error('That file isn\'t a valid .xlsx workbook. If it\'s an older .xls, open it in Excel and "Save As .xlsx" first.');
     }
+    if (msg === TOO_BIG) throw e;
     if (/encrypted/i.test(msg) || /password/i.test(msg)) {
       throw new Error('This workbook is password-protected. Remove the password and re-upload.');
     }
@@ -201,7 +244,9 @@ export async function parseMenuFile(buffer: Buffer, filename: string): Promise<M
 
   const rows: MenuRow[] = [];
   for (let r = header.rowNumber + 1; r <= ws.rowCount; r++) {
-    const row = ws.getRow(r);
+    // findRow, not getRow: getRow would create every missing row up to a far-away last one.
+    const row = ws.findRow(r);
+    if (!row) continue;
     const raw: Record<string, unknown> = {};
     header.colMap.forEach((field, colNumber) => {
       raw[field] = row.getCell(colNumber).value;

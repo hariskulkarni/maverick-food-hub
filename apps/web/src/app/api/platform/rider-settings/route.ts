@@ -3,6 +3,7 @@
  * (rider audit r3; UI: /platform/rider-settings):
  *   kycGate          — require approved, in-date KYC to go online / get orders (default true)
  *   maxActiveOrders  — concurrent active deliveries per rider, 1–10 (default 2)
+ *   codLimit         — ₹ of COD cash a rider may carry before new COD orders are withheld (default 3000)
  *   dailyGoal / weeklyGoal — ₹ goals on the rider app's Earnings tab (1500 / 9000)
  *   trainingShiftGate — riders must pass shift-blocking safety modules before
  *                       going online (default false; same flag as
@@ -18,6 +19,7 @@ import {
   getTrainingShiftGate,
   setTrainingShiftGate,
 } from '@/server/platform-settings';
+import { getRiderCodLimit, setRiderCodLimit, RIDER_COD_LIMIT_BOUNDS } from '@/server/rider-cod';
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
 
@@ -28,6 +30,7 @@ const Body = z
   .object({
     kycGate: z.boolean().optional(),
     maxActiveOrders: z.number().int().min(1).max(10).optional(),
+    codLimit: z.number().int().min(RIDER_COD_LIMIT_BOUNDS.min).max(RIDER_COD_LIMIT_BOUNDS.max).optional(),
     dailyGoal: z.number().positive().max(100000).optional(),
     weeklyGoal: z.number().positive().max(1000000).optional(),
     trainingShiftGate: z.boolean().optional()
@@ -46,8 +49,8 @@ async function guard(): Promise<Session | Response> {
 }
 
 async function readAll() {
-  const [ops, trainingShiftGate] = await Promise.all([getRiderOpsSettings(), getTrainingShiftGate()]);
-  return { ...ops, trainingShiftGate };
+  const [ops, trainingShiftGate, codLimit] = await Promise.all([getRiderOpsSettings(), getTrainingShiftGate(), getRiderCodLimit()]);
+  return { ...ops, trainingShiftGate, codLimit };
 }
 
 export async function GET() {
@@ -61,10 +64,11 @@ export async function PATCH(req: NextRequest) {
   if (session instanceof Response) return session;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? 'Invalid settings' }, { status: 400 });
-  const { trainingShiftGate, ...ops } = parsed.data;
+  const { trainingShiftGate, codLimit, ...ops } = parsed.data;
   const before = await readAll();
   if (Object.keys(ops).length > 0) await setRiderOpsSettings(ops);
   if (trainingShiftGate !== undefined) await setTrainingShiftGate(trainingShiftGate);
+  if (codLimit !== undefined) await setRiderCodLimit(codLimit);
   const after = await readAll();
   await audit('platform.rider-settings.update', {
     actorId: session.user.id,

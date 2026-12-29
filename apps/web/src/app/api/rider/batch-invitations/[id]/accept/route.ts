@@ -36,6 +36,7 @@ import { log } from '@/server/log';
 import { requireRider } from '../../_helpers';
 import { checkRiderEligibility } from '@/server/rider-eligibility';
 import { ensureCodCollection } from '@/server/rider-cod';
+import { lockOrderStatus } from '@/server/rider-assignment-release';
 import { recordOrderEvent } from '@/server/dispatch/events';
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -75,6 +76,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   let assignmentId: string;
   try {
     assignmentId = await prisma.$transaction(async (tx) => {
+      // Staff may have delivered or cancelled the order since we read it.
+      if ((await lockOrderStatus(tx, inv.orderId)) !== OrderStatus.READY) throw new Error('CONFLICT:status');
+
       // Re-verify inside the txn so concurrent accepts can't both win.
       const fresh = await tx.batchInvitation.findUnique({ where: { id } });
       if (!fresh || fresh.status !== BatchInvitationStatus.PENDING) {
@@ -145,6 +149,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const msg = (e as Error).message;
     if (msg === 'CONFLICT:invitation' || msg === 'CONFLICT:order') {
       return new Response('This order was just taken by another rider', { status: 409 });
+    }
+    if (msg === 'CONFLICT:status') {
+      return new Response('This order is no longer available', { status: 409 });
     }
     // Unique constraint on RiderAssignment.orderId — same race outcome.
     if ((e as { code?: string }).code === 'P2002') {

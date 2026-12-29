@@ -10,7 +10,7 @@
  *                     minSupportedVersionCode (the app shows a blocking screen).
  */
 import { NextRequest } from 'next/server';
-import { getActiveRelease, parseChannel, parsePlatform, toPublicDto, updateStatus } from '@/server/app-releases';
+import { getDownloadableRelease, parseChannel, parsePlatform, toPublicDto, updateStatus } from '@/server/app-releases';
 import { rateLimit } from '@/server/http/rate-limit';
 
 export const runtime = 'nodejs';
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   if (!platform || !channel) return Response.json({ error: 'Unknown platform or channel.' }, { status: 400 });
   const rawCode = sp.get('versionCode');
   const current = rawCode != null && /^\d{1,10}$/.test(rawCode) ? Number(rawCode) : null;
-  const release = await getActiveRelease(platform, channel);
+  const release = await getDownloadableRelease(platform, channel); // never force an update nobody can download
   const latest = release ? toPublicDto(release) : null;
   return Response.json(
     { latest, ...updateStatus(current, latest) },

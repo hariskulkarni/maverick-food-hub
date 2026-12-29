@@ -19,6 +19,7 @@
 import { Role, RiderType } from '@prisma/client';
 import { prisma } from './db';
 import { normalizePhone } from './msg91-widget';
+import { findUserByPhone } from './user-lookup';
 
 /**
  * The active test account for this exact phone string, if any. `roles` scopes
@@ -72,7 +73,7 @@ export async function createTestAccount(
   if (!phone) return { ok: false, message: 'Give a 10-digit Indian mobile number (e.g. 9XXXXXXXXX or +919XXXXXXXXX).' };
   const label = role === 'RIDER' ? 'rider' : 'customer';
   const displayName = (name ?? '').trim() || DEFAULT_NAME[role];
-  const existing = await prisma.user.findUnique({ where: { phone } });
+  const existing = await findUserByPhone(phone);
 
   if (existing?.deletedAt) {
     return { ok: false, message: `Refused: ${phone} belongs to a deleted account. Use a different number.` };

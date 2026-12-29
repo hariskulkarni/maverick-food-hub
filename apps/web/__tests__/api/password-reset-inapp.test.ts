@@ -124,6 +124,13 @@ describe('POST /api/account/change-password', () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
+  it('a kitchen login ends every session, since the newest tablet may not be this one', async () => {
+    argon.verify.mockResolvedValue(true);
+    db.user.findUnique.mockResolvedValue({ id: 'u1', role: 'KITCHEN', passwordHash: 'oldhash', currentSessionId: 'sess-cur', deletedAt: null });
+    expect((await changePw(req({ currentPassword: 'old-password-123', newPassword: NEW }))).status).toBe(200);
+    expect(db.userSession.updateMany.mock.calls[0][0].where).toEqual({ userId: 'u1', revokedAt: null });
+  });
+
   it('correct -> updates hash, keeps current session, revokes others, no password in audit/response', async () => {
     argon.verify.mockResolvedValue(true);
     const r = await changePw(req({ currentPassword: 'old-password-123', newPassword: NEW }));

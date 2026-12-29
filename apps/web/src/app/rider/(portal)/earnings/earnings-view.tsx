@@ -55,7 +55,7 @@ export function EarningsView() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat tone="primary" label="Today" value={rupees(earn.data.today.earnings)} sub={goalSub(earn.data.today.earnings, earn.data.goals?.daily, `${earn.data.today.deliveries} deliveries`)} />
             <Stat label="This week" value={rupees(earn.data.week?.earnings ?? 0)} sub={goalSub(earn.data.week?.earnings ?? 0, earn.data.goals?.weekly, `${earn.data.week?.deliveries ?? 0} deliveries`)} />
-            <Stat label="Lifetime" value={rupees(earn.data.lifetime.totalEarnings)} sub={`incl. ${rupees(earn.data.lifetime.totalTips)} tips`} />
+            <Stat label="Lifetime" value={rupees(earn.data.lifetime.totalEarnings)} />
             <Stat label="Deliveries" value={String(earn.data.lifetime.totalDeliveries)} sub={`${earn.data.lifetime.rating.toFixed(1)} ★ rating`} />
           </div>
 
@@ -128,7 +128,6 @@ export function EarningsView() {
                 </div>
                 <div className="text-right">
                   <div className="font-semibold">{rupees(r.earnings)}</div>
-                  {r.tip > 0 && <div className="text-xs text-success">+{rupees(r.tip)} tip</div>}
                 </div>
               </li>
             ))}

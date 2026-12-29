@@ -8,7 +8,7 @@ import { activeMembership } from '@/server/tenancy';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { sourceForRole } from '@/server/dispatch/events';
 import { requireOwnedOrder, orderScopeWhere } from '../../_helpers';
-import { staffTransitionError, afterRestaurantCancel } from '../../_staff-transition';
+import { staffTransitionError, afterRestaurantCancel, mustHaveNoRider } from '../../_staff-transition';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const order = await prisma.order.findFirst({
     where: orderScopeWhere(id, scope.scopeRestaurantId),
-    select: { status: true, fulfillmentType: true },
+    select: { status: true, fulfillmentType: true, assignment: { select: { status: true } } },
   });
   if (!order) return Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
 
@@ -43,6 +43,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     let o = await transitionOrder(id, body.status, {
       actorId: session?.user.id,
       note: body.note,
+      // The rights above were decided on this status and on no rider having the order.
+      ...(body.status === OrderStatus.CANCELLED_BY_RESTAURANT && !wasAlready ? { from: order.status } : {}),
+      ...(mustHaveNoRider(order, body.status) ? { from: order.status, noActiveRider: true } : {}),
       scopeRestaurantId: scope.scopeRestaurantId ?? undefined,
       eventSource: sourceForRole((session?.user as { role?: string } | undefined)?.role)
     });

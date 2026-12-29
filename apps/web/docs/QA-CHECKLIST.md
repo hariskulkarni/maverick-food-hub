@@ -4,10 +4,10 @@ Demo-readiness pass for the Restaurant Manager platform. Walk each section top-t
 
 Seed credentials (from `prisma/seed.ts`):
 
-- Super admin: `super@platform.local` / `Super@12345`
-- Restaurant admin (Saffron & Smoke): `admin@restaurant.local` / `Admin@12345`
-- Restaurant admin (Bistro Cinque): `admin@bistro-cinque.local` / `Admin@12345`
-- Kitchen: `kitchen@restaurant.local` / `Kitchen@12345`
+- Super admin: `super@platform.local` / `SEED_SUPER_PASSWORD`
+- Restaurant admin (Saffron & Smoke): `admin@restaurant.local` / `SEED_ADMIN_PASSWORD`
+- Restaurant admin (Bistro Cinque): `admin@bistro-cinque.local` / `SEED_ADMIN_PASSWORD`
+- Kitchen: `kitchen@restaurant.local` / `SEED_KITCHEN_PASSWORD`
 - Customer Priya: phone `+919876500001` (OTP via dev console)
 - Rider Sandeep: phone `+919876500011` (OTP via dev console)
 

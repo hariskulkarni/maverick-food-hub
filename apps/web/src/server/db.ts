@@ -5,9 +5,19 @@ declare global {
   var __prisma: PrismaClient | undefined;
 }
 
+/**
+ * Prisma's default pool is 2 × CPUs + 1 = 5 on the server, which the polling boards and the
+ * once-a-minute jobs can use up. `connection_limit` in DATABASE_URL still wins.
+ */
+export function withPoolSize(url: string | undefined): string | undefined {
+  if (!url || /[?&]connection_limit=/.test(url)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}connection_limit=15`;
+}
+
 export const prisma =
   global.__prisma ??
   new PrismaClient({
+    datasourceUrl: withPoolSize(process.env.DATABASE_URL),
     log: process.env.NODE_ENV === 'production' ? ['error'] : ['warn', 'error']
   });
 

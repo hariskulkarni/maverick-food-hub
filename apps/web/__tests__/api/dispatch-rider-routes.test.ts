@@ -16,6 +16,8 @@ let lastPoolWhere: any;
 const events: any[] = [];
 const transitions: any[] = [];
 let created: any[] = [];
+/** Status the row lock reads, when staff changed it after the first read. */
+let lockedStatus: string | null;
 
 vi.mock('@/server/rider-auth', () => ({ auth: async () => session }));
 vi.mock('@/server/realtime', () => ({ publish: vi.fn() }));
@@ -39,6 +41,7 @@ vi.mock('@/server/orders', () => ({
 }));
 vi.mock('@/server/db', () => {
   const tx = {
+    $queryRaw: async (sql: TemplateStringsArray) => { expect(sql.join('?')).toContain('FOR UPDATE'); return [{ status: lockedStatus ?? order.status }]; },
     riderAssignment: { create: async ({ data }: any) => { created.push(data); return { id: 'a-new', ...data }; } },
     riderProfile: { update: async () => ({}) },
   };
@@ -84,6 +87,7 @@ beforeEach(() => {
   events.length = 0;
   transitions.length = 0;
   created = [];
+  lockedStatus = null;
 });
 
 describe('GET /api/rider/pool', () => {
@@ -112,6 +116,12 @@ describe('POST /api/rider/pool/[orderId]/claim', () => {
     expect(r.status).toBe(200);
     expect(created).toHaveLength(1);
     expect(events[0]).toMatchObject({ orderId: 'o1', type: 'ASSIGNED', source: 'RIDER', riderId: 'rp1', lat: 12.9, lng: 77.6, meta: { via: 'pool', preReady: false } });
+  });
+  it.each(['DELIVERED', 'CANCELLED_BY_RESTAURANT'])('loses to staff who set the order %s after the first read', async (s) => {
+    lockedStatus = s;
+    expect((await claim({} as any, p('orderId', 'o1'))).status).toBe(409);
+    expect(created).toHaveLength(0);
+    expect(events).toHaveLength(0);
   });
   it('rejects a pre-ready order JIT has not released', async () => {
     order.status = 'PREPARING';

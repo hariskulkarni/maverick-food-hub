@@ -4,7 +4,8 @@
  *   evaluateRules(signals)  — PURE: signals in, alert candidates out (unit-tested).
  *   runAlertEvaluation()    — gathers signals from the DB, reconciles candidates
  *                             with ObsAlert rows (fire / keep / resolve), and sends
- *                             debounced e-mail (+ SMS for CRITICAL) to super-admins.
+ *                             debounced web push and e-mail (+ SMS for CRITICAL) to super-admins.
+ *                             An alert counts as notified only when a channel really delivered it.
  *
  * Mutes suppress NOTIFICATIONS only — a muted alert still shows as firing.
  */
@@ -13,6 +14,9 @@ import { ts } from './sql-time';
 import { windowTotals } from './q-api';
 import { stuckOrders, type StuckSummary } from './q-business';
 import { dbConnections, diskFree, notifierConfig, isProductionInstance } from './q-infra';
+import { getMaintenance } from '../maintenance';
+import { isMaintenanceExemptPath } from '../maintenance-paths';
+import { backupHealth, BACKUP_STALE_HOURS, type BackupStatus } from './backup';
 import { jobSchedules, computeJobHealth, overdueAfterMin, type JobHealth } from './jobs';
 
 export type Severity = 'CRITICAL' | 'WARNING';
@@ -28,6 +32,8 @@ export interface AlertCandidate {
 }
 
 const RULE_P95 = 'api_p95_latency';
+/** Jobs that move money, protect riders or refund customers: critical when they stop. */
+const CRITICAL_JOBS = /^(phonepe|youpi|razorpay|pg-worker|safety-alerts|unaccepted-orders)/;
 
 export const THRESHOLDS = {
   minRequests: 20,
@@ -55,6 +61,8 @@ export interface AlertSignals {
   mockInProduction: string[]; // channels
   probesDown: Array<{ target: string; label: string; detail: string | null }>;
   sos: { open: number; oldestMin: number | null };
+  /** null = could not be read. */
+  backup: { status: BackupStatus; ageHours: number | null } | null;
   /** Minutes the observability system has been collecting data (null = unknown). */
   collectingForMin: number | null;
 }
@@ -96,7 +104,7 @@ export function evaluateRules(s: AlertSignals, t = THRESHOLDS): AlertCandidate[]
       out.push({
         rule: 'job_overdue',
         ruleKey: `job_overdue:${j.job}`,
-        severity: j.job.startsWith('phonepe') || j.job.startsWith('youpi') ? 'CRITICAL' : 'WARNING',
+        severity: CRITICAL_JOBS.test(j.job) ? 'CRITICAL' : 'WARNING',
         title: `Job "${j.job}" is overdue`,
         detail: `Last run ${j.minutesSinceLastRun ?? '?'} min ago; expected every ${j.periodMin ?? '?'} min. Check /etc/cron.d/flavrly-jobs and the jobs log.`,
         value: j.minutesSinceLastRun,
@@ -191,6 +199,18 @@ export function evaluateRules(s: AlertSignals, t = THRESHOLDS): AlertCandidate[]
     });
   }
 
+  if (s.backup && s.backup.status !== 'ok') {
+    out.push({
+      rule: 'backup',
+      ruleKey: 'backup',
+      severity: s.backup.status === 'failed' ? 'WARNING' : 'CRITICAL',
+      title: s.backup.status === 'failed' ? 'The last backup run failed' : s.backup.status === 'never' ? 'No backup has ever finished' : `Last good backup is ${s.backup.ageHours} h old`,
+      detail: 'See backup.log on the server, or run "Server ops" → backup-status, then backup-now.',
+      value: s.backup.ageHours,
+      threshold: BACKUP_STALE_HOURS,
+    });
+  }
+
   if (s.mockInProduction.length) {
     out.push({
       rule: 'mock_notifier',
@@ -244,7 +264,9 @@ export async function gatherSignals(): Promise<AlertSignals> {
   const now = new Date();
   const fiveMin = new Date(now.getTime() - 5 * 60_000);
   const thirtyMin = new Date(now.getTime() - 30 * 60_000);
-  const schedules = jobSchedules();
+  // Maintenance mode answers 503 to the other jobs on purpose; they are not overdue.
+  const maintenance = await safe(() => getMaintenance().then((m) => m.on), false);
+  const schedules = jobSchedules().filter((s) => !maintenance || isMaintenanceExemptPath(`/api/platform/jobs/${s.job}/run`));
 
   const [api, jobRuns, stuck, notify, db, disk, mockEvents, probes, sos] = await Promise.all([
     safe(() => windowTotals(fiveMin, 'API'), null),
@@ -285,6 +307,7 @@ export async function gatherSignals(): Promise<AlertSignals> {
 
   const cfg = notifierConfig();
   const prod = isProductionInstance();
+  const backup = prod ? await safe(() => backupHealth(), null) : null;
   const mockChannels = new Set<string>();
   if (prod) {
     for (const e of mockEvents) if ((e._sum.count ?? 0) > 0) mockChannels.add(e.dim1);
@@ -306,6 +329,7 @@ export async function gatherSignals(): Promise<AlertSignals> {
     mockInProduction: [...mockChannels],
     probesDown: probes.map((p) => ({ target: p.target, label: p.label, detail: p.detail })),
     sos: { open: sosOpen, oldestMin: sos ? Math.round((now.getTime() - sos.triggeredAt.getTime()) / 60_000) : null },
+    backup,
     collectingForMin: firstMinute ? Math.round((now.getTime() - firstMinute.minute.getTime()) / 60_000) : null,
   };
 }
@@ -330,7 +354,8 @@ export function isMuted(ruleKey: string, rule: string, mutes: Array<{ key: strin
   return mutes.some((m) => (m.key === ruleKey || m.key === rule) && m.until.getTime() > now.getTime());
 }
 
-async function notifySuperAdmins(alert: AlertCandidate, reminder: boolean): Promise<boolean> {
+/** True only when at least one channel reports a real delivery. */
+export async function notifySuperAdmins(alert: AlertCandidate, reminder: boolean): Promise<boolean> {
   try {
     // Debounce across processes / overlapping runs with the shared AlertDebounce table.
     const key = { entityType: 'ObsAlert', entityId: alert.ruleKey, kind: 'obs.alert' };
@@ -343,21 +368,27 @@ async function notifySuperAdmins(alert: AlertCandidate, reminder: boolean): Prom
     });
 
     const { notify } = await import('../notifications');
+    const { sendWebPush } = await import('../push/webpush');
     const admins = await prisma.user.findMany({
       where: { role: 'SUPER_ADMIN', suspendedAt: null, deletedAt: null },
-      select: { email: true, phone: true },
+      select: { id: true, email: true, phone: true },
     });
     const base = process.env.NEXTAUTH_URL ? `${process.env.NEXTAUTH_URL.replace(/\/$/, '')}/platform/observability?tab=alerts` : '/platform/observability?tab=alerts';
     const subject = `[Flavrly ${alert.severity}]${reminder ? ' (still firing)' : ''} ${alert.title}`;
     const text = `${alert.title}\n\n${alert.detail}\n\nOpen: ${base}`;
     const html = `<p><strong>${escapeHtml(alert.title)}</strong></p><p>${escapeHtml(alert.detail)}</p><p><a href="${base}">Open the Observability Center</a></p>`;
+    let delivered = false;
     for (const a of admins) {
-      if (a.email) await notify.email({ to: a.email, subject, body: text, html, template: 'alert.obs', meta: { ruleKey: alert.ruleKey } }).catch(() => null);
+      const pushed = await sendWebPush(a.id, { title: subject, body: alert.detail, url: base, tag: `obs-${alert.ruleKey}` }).catch(() => null);
+      if (pushed?.sent) delivered = true;
+      const mail = a.email ? await notify.email({ to: a.email, subject, body: text, html, template: 'alert.obs', meta: { ruleKey: alert.ruleKey } }).catch(() => null) : null;
+      if (mail?.ok) delivered = true;
       if (alert.severity === 'CRITICAL' && a.phone) {
-        await notify.sms({ to: a.phone, body: `Flavrly ${alert.severity}: ${alert.title}`.slice(0, 300), template: 'alert.obs' }).catch(() => null);
+        const sms = await notify.sms({ to: a.phone, body: `Flavrly ${alert.severity}: ${alert.title}`.slice(0, 300), template: 'alert.obs' }).catch(() => null);
+        if (sms?.ok) delivered = true;
       }
     }
-    return admins.length > 0;
+    return delivered;
   } catch {
     return false;
   }

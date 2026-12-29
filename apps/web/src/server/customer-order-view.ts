@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 /**
  * What the customer order tracker (orders/[id]) loads. P1-5: explicit selects — the result is
- * serialised to the browser, so it must not carry the rider's user row (email, session/push tokens…),
+ * serialised to the browser, so it must not carry the rider's user row (phone, email, session/push tokens…),
  * branch internals or raw gateway providerData.
  */
 export const CUSTOMER_ORDER_INCLUDE = {
@@ -18,7 +18,7 @@ export const CUSTOMER_ORDER_INCLUDE = {
       tipAmt: true,
       deliveryPhotoUrl: true,
       deliveredAt: true,
-      rider: { select: { id: true, vehicleNumber: true, user: { select: { name: true, phone: true } } } }
+      rider: { select: { id: true, vehicleNumber: true, user: { select: { name: true } } } }
     }
   }
 } satisfies Prisma.OrderInclude;

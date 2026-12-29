@@ -17,6 +17,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import argon2 from 'argon2';
 import { prisma } from '@/server/db';
+import { findUserByEmail } from '@/server/user-lookup';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { requireCapabilityApi } from '@/server/api-auth';
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest) {
   }
 
   const email = body.email.toLowerCase().trim();
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const existing = await findUserByEmail(email);
   if (existing) {
     return Response.json({ error: 'email_taken', message: 'A user with that email already exists.' }, { status: 409 });
   }

@@ -13,6 +13,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
+import { userCanAccessRestaurant } from '@/server/tenancy';
 import { clampTwo } from '@/lib/utils';
 import { routeDistance } from '@/server/geo/routing';
 
@@ -49,9 +50,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
   // from the public order code) got the live rider GPS-derived ETA.
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
-  if (session.user.role === 'CUSTOMER' && order.customerId !== session.user.id) {
-    return new Response('Forbidden', { status: 403 });
-  }
+  const uid = session.user.id;
+  const allowed =
+    order.customerId === uid ||
+    session.user.role === 'SUPER_ADMIN' ||
+    (session.user.role === 'RIDER' && order.assignment?.rider?.userId === uid) ||
+    ((session.user.role === 'ADMIN' || session.user.role === 'KITCHEN') &&
+      (await userCanAccessRestaurant(uid, order.branch.restaurantId)));
+  if (!allowed) return new Response('Forbidden', { status: 403 });
 
   if (TERMINAL_STATUSES.has(order.status)) {
     return Response.json({

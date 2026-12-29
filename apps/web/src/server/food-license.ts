@@ -10,6 +10,9 @@
  * in the client form, and unit-tested without a database.
  */
 
+import { validateFssai } from '@/lib/onboarding/validators';
+import { formatIst, istDayKey } from '@/lib/ist';
+
 /** Days before expiry at which we start warning (FSSAI renewal lead time). */
 export const EXPIRY_WARN_DAYS = 30;
 
@@ -76,4 +79,34 @@ export function licenseStatusLabel(s: LicenseStatus): string {
     default:
       return s.daysLeft == null ? 'On file' : `Valid · ${s.daysLeft} days left`;
   }
+}
+
+/**
+ * Why this licence does not allow a restaurant to be live, or null when it does:
+ * a well-formed number plus an expiry date that has not passed (India time).
+ */
+export function fssaiBlocker(number: string | null | undefined, expiresOn: Date | string | null | undefined, now: Date = new Date()): string | null {
+  const bad = validateFssai(number);
+  if (bad) return number?.trim() ? bad : 'FSSAI number missing';
+  const exp = expiresOn ? new Date(expiresOn) : null;
+  if (!exp || Number.isNaN(exp.getTime())) return 'FSSAI expiry date missing';
+  return istDayKey(exp) < istDayKey(now) ? `FSSAI licence expired on ${formatIst(exp, { dateStyle: 'medium' })}` : null;
+}
+
+/**
+ * First blocker over a restaurant's active branches (a licence is per premises),
+ * naming the branch. A group parent whose outlets trade has no branch of its own.
+ */
+export function restaurantFssaiBlocker(
+  allBranches: { name: string; isActive: boolean; fssaiLicenseNumber: string | null; fssaiExpiresOn: Date | string | null }[],
+  hasOutlets = false,
+  now: Date = new Date()
+): string | null {
+  const branches = allBranches.filter((b) => b.isActive);
+  if (branches.length === 0) return hasOutlets ? null : 'No active branch on file';
+  for (const b of branches) {
+    const why = fssaiBlocker(b.fssaiLicenseNumber, b.fssaiExpiresOn, now);
+    if (why) return branches.length > 1 ? `${b.name}: ${why}` : why;
+  }
+  return null;
 }

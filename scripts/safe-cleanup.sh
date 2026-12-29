@@ -55,12 +55,11 @@ done
 echo
 
 echo "── 1. Next.js build cache (.next/cache) ────────────────────"
-if [ -d "$APP_DIR/.next/cache" ]; then
-  echo "  size: $(du -sh "$APP_DIR/.next/cache" 2>/dev/null | cut -f1)"
-  run "clear $APP_DIR/.next/cache" rm -rf "$APP_DIR/.next/cache"
-else
-  echo "  (no .next/cache — nothing to do)"
-fi
+for d in "$APP_DIR/.next/cache" "$APP_DIR/.next-a/cache" "$APP_DIR/.next-b/cache"; do   # both build slots
+  [ -d "$d" ] || continue
+  echo "  size: $(du -sh "$d" 2>/dev/null | cut -f1)"
+  run "clear $d" rm -rf "$d"
+done
 echo
 
 echo "── 2. npm cache ────────────────────────────────────────────"

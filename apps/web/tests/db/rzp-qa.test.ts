@@ -828,7 +828,7 @@ describe('amounts', () => {
     expect((await refund(o.orderId, 40, 'WALLET')).body.status).toBe('COMPLETED');
     expect((await refund(o.orderId, 200)).status).toBe(400); // more than Razorpay still holds
     expect((await refund(o.orderId, 179.45)).body.status).toBe('COMPLETED');
-    expect(await status(o.orderId)).toBe('REFUND_INITIATED');
+    expect(await status(o.orderId)).toBe('DELIVERED');
     expect((await refund(o.orderId, 60.01, 'WALLET')).status).toBe(400);
     expect((await refund(o.orderId, 60, 'WALLET')).body.status).toBe('COMPLETED');
     expect([heldPaise(pay), await balance(), await status(o.orderId)]).toEqual([0, start, 'REFUNDED']);
@@ -912,7 +912,7 @@ describe('operator routes', () => {
     expect(rzp.refundsOf(pay.id)).toHaveLength(0);
   });
 
-  it('R18: settlement export: platform money is paid out, own-key and unknown money is not, and the sheet adds up', async () => {
+  it('R18: settlement export: platform money is paid out, own-key orders owe commission, unknown money is held, and the sheet adds up', async () => {
     const s = await shop({ connect: false });
     vi.stubEnv('PAYMENT_PROVIDER', 'razorpay');
     vi.stubEnv('RAZORPAY_KEY_ID', s.keyId);
@@ -947,17 +947,17 @@ describe('operator routes', () => {
       const { code } = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
       return rows.find((r) => r['Order ID'] === code)!;
     };
-    // ₹300: 30 commission, 6 gateway fee, 1.08 + 5.40 GST, 3 TCS, 3 TDS
-    expect(await line(viaPlatform.orderId)).toMatchObject({ 'Payment fee': 6, 'GST on fee': 6.48, 'Payout (E)': 251.52, 'Settlement mode': 'PLATFORM_COLLECTED' });
-    expect(await line(viaOwn.orderId)).toMatchObject({ 'Payment fee': 0, 'Payout (E)': 0, 'Collected by restaurant (F)': 300, 'Settlement mode': 'DIRECT_TO_MERCHANT' });
-    expect(await line(lostOwner.orderId)).toMatchObject({ 'Payout (E)': 0, 'Held back (H)': 251.52, 'Needs check': 'YES' });
+    // ₹300: 30 commission, 6 gateway fee, 1.08 + 5.40 GST, 0.30 TDS
+    expect(await line(viaPlatform.orderId)).toMatchObject({ 'Payment fee': 6, 'GST on fee': 6.48, 'Settlement (E)': 257.22, 'Settlement mode': 'PLATFORM_COLLECTED' });
+    expect(await line(viaOwn.orderId)).toMatchObject({ 'Payment fee': 0, 'Settlement (E)': -35.7, 'Collected by restaurant (F)': 300, 'Settlement mode': 'DIRECT_TO_MERCHANT' });
+    expect(await line(lostOwner.orderId)).toMatchObject({ 'Settlement (E)': 0, 'Held back (H)': 257.22, 'Needs check': 'YES' });
     for (const r of rows) {
-      const e = r['Net order value (A)'] - r['Net deductions (C)'] + r['Net additions (D)'] - r['Collected by restaurant (F)'] + r['Receivable from restaurant (G)'] - r['Held back (H)'];
-      expect(e).toBeCloseTo(r['Payout (E)'], 2);
+      const e = r['Net order value (A)'] - r['Net deductions (C)'] + r['Paid by Flavrly (D)'] - r['Collected by restaurant (F)'] - r['Held back (H)'];
+      expect(e).toBeCloseTo(r['Settlement (E)'], 2);
     }
     const summary: Record<string, any> = {};
     wb.getWorksheet('Summary')!.eachRow((r) => void (summary[String(r.getCell(1).value)] = r.getCell(2).value));
-    expect(summary).toMatchObject({ 'Net payout': 251.52, 'Payout held back until checked': 251.52, 'Orders to check (collecting account not recorded)': 1, 'Direct orders (restaurant holds funds)': 1 });
+    expect(summary).toMatchObject({ 'Net settlement (negative: restaurant owes Flavrly)': 221.52, 'Held back': 257.22, 'Orders to check (collecting account not recorded)': 1, 'Orders the restaurant collected': 1 });
   });
 });
 

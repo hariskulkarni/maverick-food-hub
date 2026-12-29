@@ -28,6 +28,13 @@ describe('collectionOf', () => {
     expect(collectionOf([pay({ providerName: 'youpi', credentialOwnerId: null })])).toEqual({ directToMerchant: true });
   });
 
+  it('cash of a restaurant that delivered itself is the restaurant\'s; waived rider cash is Flavrly\'s', () => {
+    const cod = [pay({ providerName: 'cod', status: 'PENDING', credentialOwnerId: null })];
+    // orders.ts deletes the open cash record when no rider delivered (order-close-rules.test.ts).
+    expect(collectionOf(cod, null)).toEqual({ directToMerchant: true });
+    expect(collectionOf(cod, { status: 'WAIVED', rider: { riderType: 'FLEET' } })).toEqual({ directToMerchant: false, cashPending: false });
+  });
+
   it('uses the real fee in rupees when it is stored', () => {
     expect(collectionOf([pay({ gatewayFeePaise: 708, gatewayTaxPaise: 108 })]).gatewayFee).toEqual({ fee: 7.08, tax: 1.08 });
   });

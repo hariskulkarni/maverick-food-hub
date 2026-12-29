@@ -7,6 +7,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { platformOpsUsers, pushToStaff } from '@/server/safety/staff-alert';
 import { isIncidentType, isOwnIncidentPhotoUrl, toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
 
 export const runtime = 'nodejs';
@@ -104,5 +105,17 @@ export async function POST(req: Request) {
     },
   });
 
-  return Response.json({ incident: serialize(incident) }, { status: 201 });
+  // The report is saved either way; tell the rider only what really reached staff.
+  const label = b.type.replaceAll('_', ' ').toLowerCase();
+  const alerted = await platformOpsUsers()
+    .then((staff) =>
+      pushToStaff(
+        staff.map((u) => u.id),
+        { title: `Rider incident: ${label}`, body: 'A rider filed an incident report. Open it and follow up.', url: '/platform/rider-incidents', tag: `incident-${incident.id}` },
+        'rider.incident.staff',
+      ),
+    )
+    .catch(() => ({ targets: 0, sent: 0 }));
+
+  return Response.json({ incident: serialize(incident), staffAlerted: alerted.sent }, { status: 201 });
 }

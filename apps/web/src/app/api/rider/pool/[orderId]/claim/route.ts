@@ -14,6 +14,7 @@ import { computeBasePayout } from '@/server/payouts';
 import { publish } from '@/server/realtime';
 import { checkRiderEligibility } from '@/server/rider-eligibility';
 import { ensureCodCollection } from '@/server/rider-cod';
+import { lockOrderStatus } from '@/server/rider-assignment-release';
 import { log } from '@/server/log';
 import { OrderEventSource, OrderEventType, FulfillmentType } from '@prisma/client';
 import { recordOrderEvent } from '@/server/dispatch/events';
@@ -23,6 +24,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const TAKEN = 'Order just got claimed by another rider';
+class OrderGone extends Error {}
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
@@ -61,6 +63,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ or
   const payout = await computeBasePayout(orderId, { riderId: profile.id });
   try {
     const assignment = await prisma.$transaction(async (tx) => {
+      // Staff may have delivered or cancelled the order since we read it.
+      const status = await lockOrderStatus(tx, orderId);
+      if (status !== OrderStatus.READY && status !== order.status) throw new OrderGone();
       const a = await tx.riderAssignment.create({
         data: {
           orderId,
@@ -92,6 +97,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ or
     });
     return Response.json(assignment);
   } catch (e) {
+    if (e instanceof OrderGone) return new Response('This order is no longer available', { status: 409 });
     // P2-22: only a unique-constraint violation means the race was lost;
     // anything else is a real failure and must not be disguised as one.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {

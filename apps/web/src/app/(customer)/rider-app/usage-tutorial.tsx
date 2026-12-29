@@ -14,27 +14,27 @@ const STEPS = [
   {
     n: 1, icon: LogIn,
     title: 'Sign in with your phone',
-    body: 'Open the app, enter your mobile number, type the 6-digit OTP we send. That\'s it — no passwords.',
+    body: 'Open the app, enter your mobile number, type the OTP we send. No password needed.',
   },
   {
     n: 2, icon: Wifi,
     title: 'Toggle online',
-    body: 'On the home screen, flip the big toggle at the top. You\'re now visible to the dispatch engine.',
+    body: 'On the home screen, flip the big toggle at the top. You can now receive orders.',
   },
   {
     n: 3, icon: BellRing,
     title: 'Accept an order',
-    body: 'A popup pings with the restaurant, distance, and your payout. You have 30 seconds to tap "Accept".',
+    body: 'A popup shows the restaurant, the distance and what it pays. Tap "Accept" to take it.',
   },
   {
     n: 4, icon: Package,
     title: 'Pickup at the restaurant',
-    body: 'Show the 4-digit pickup OTP to the kitchen. They confirm, app marks the order PICKED UP.',
+    body: 'Collect the order from the kitchen and mark it picked up in the app.',
   },
   {
     n: 5, icon: KeyRound,
-    title: 'Deliver + get paid',
-    body: 'At the customer\'s door, enter the 4-digit delivery OTP. The instant you tap DELIVERED, your earnings hit your wallet.',
+    title: 'Deliver',
+    body: 'At the customer\'s door, enter the delivery OTP they give you. When you confirm, what the delivery pays is added to your earnings balance.',
   },
 ] as const;
 
@@ -131,7 +131,7 @@ function LoginMockup() {
       <p className="mt-1 text-xs text-white/85 max-w-[200px]">Enter your phone to get started</p>
       <div className="mt-6 w-full rounded-2xl bg-white/15 backdrop-blur p-4 text-left">
         <div className="text-[10px] uppercase tracking-wider text-white/70">Mobile number</div>
-        <div className="display text-xl font-bold tracking-wider mt-1">+91 98765 43210</div>
+        <div className="display text-xl font-bold tracking-wider mt-1">+91 ••••• •••••</div>
       </div>
       <button className="mt-4 w-full rounded-xl bg-white text-primary font-bold text-sm py-3 shadow-lg">
         Send OTP
@@ -165,18 +165,17 @@ function AcceptMockup() {
   return (
     <PhoneFrame accent="from-warning via-warning to-primary">
       <div className="text-[11px] uppercase tracking-wider text-white/80">New order</div>
-      <div className="display text-3xl font-extrabold mt-1">₹78</div>
-      <div className="text-xs text-white/85 mt-0.5">Includes ₹12 surge bonus</div>
+      <div className="display text-3xl font-extrabold mt-1">Example</div>
+      <div className="text-xs text-white/85 mt-0.5">The amount it pays shows here</div>
       <div className="mt-5 w-full rounded-2xl bg-white/15 backdrop-blur p-4 text-left text-xs space-y-1.5">
-        <div className="flex justify-between"><span className="opacity-80">Restaurant</span><span className="font-bold">Bowl &amp; Barbeque</span></div>
-        <div className="flex justify-between"><span className="opacity-80">Drop-off area</span><span className="font-bold">Brodipet</span></div>
-        <div className="flex justify-between"><span className="opacity-80">Total trip</span><span className="font-bold">2.4 km · ~12 min</span></div>
+        <div className="flex justify-between"><span className="opacity-80">Restaurant</span><span className="font-bold">Example Kitchen</span></div>
+        <div className="flex justify-between"><span className="opacity-80">Drop-off area</span><span className="font-bold">Example area</span></div>
+        <div className="flex justify-between"><span className="opacity-80">Total trip</span><span className="font-bold">Distance and time</span></div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 w-full">
         <button className="rounded-xl bg-white/20 text-white text-sm font-semibold py-3">Skip</button>
         <button className="rounded-xl bg-white text-warning text-sm font-bold py-3 shadow-lg">Accept</button>
       </div>
-      <div className="text-[10px] text-white/70 mt-2">0:24 remaining</div>
     </PhoneFrame>
   );
 }
@@ -184,15 +183,14 @@ function AcceptMockup() {
 function PickupMockup() {
   return (
     <PhoneFrame accent="from-berry via-primary to-warning">
-      <div className="text-[11px] uppercase tracking-wider text-white/80">Pickup OTP</div>
-      <div className="display text-5xl font-extrabold tracking-[0.3em] mt-2 pop-in">4218</div>
-      <div className="text-xs text-white/85 mt-2 max-w-[220px]">Show this code to the kitchen — they confirm and you&apos;re off.</div>
+      <div className="text-[11px] uppercase tracking-wider text-white/80">Pickup</div>
+      <div className="display text-2xl font-extrabold mt-2 pop-in">Collect the order</div>
+      <div className="text-xs text-white/85 mt-2 max-w-[220px]">Check it with the kitchen, then mark it picked up.</div>
       <div className="mt-5 w-full rounded-xl bg-white/15 backdrop-blur p-3 text-left text-xs">
         <div className="flex items-center gap-2">
           <div className="size-2 rounded-full bg-warning pulse-soft" />
-          <span className="font-semibold">Picking up at Bowl &amp; Barbeque</span>
+          <span className="font-semibold">Picking up at Example Kitchen</span>
         </div>
-        <div className="opacity-80 mt-0.5 pl-4">Arriving 14 Sept Plaza · 0.0 km</div>
       </div>
     </PhoneFrame>
   );
@@ -205,12 +203,7 @@ function DeliveredMockup() {
         <Check className="size-10" />
       </div>
       <div className="display text-2xl font-extrabold mt-4">Delivered ✨</div>
-      <div className="mt-2 text-xs text-white/85">+₹78 added to your wallet</div>
-      <div className="mt-6 w-full rounded-2xl bg-white/15 backdrop-blur p-4 text-left">
-        <div className="text-[10px] uppercase tracking-wider text-white/70">Today</div>
-        <div className="display text-2xl font-extrabold">₹78</div>
-        <div className="text-[11px] text-white/85 mt-0.5">1 delivery · 4.9 ★</div>
-      </div>
+      <div className="mt-2 text-xs text-white/85">Added to your earnings balance</div>
     </PhoneFrame>
   );
 }

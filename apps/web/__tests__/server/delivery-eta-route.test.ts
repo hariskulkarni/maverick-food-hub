@@ -9,6 +9,7 @@ let order: any;
 
 vi.mock('@/server/auth', () => ({ auth: async () => session }));
 vi.mock('@/server/db', () => ({ prisma: { order: { findUnique: async () => order } } }));
+vi.mock('@/server/tenancy', () => ({ userCanAccessRestaurant: async (_u: string, r: string) => r === 'mine' }));
 vi.mock('@/lib/utils', () => ({ haversineKm: () => 1, clampTwo: (n: number) => n }));
 
 import { GET } from '@/app/api/delivery/eta/[orderId]/route';
@@ -28,6 +29,19 @@ describe('H3: delivery ETA auth', () => {
   it('403 for a customer who does not own the order', async () => {
     session = { user: { id: 'other', role: 'CUSTOMER' } };
     expect((await get()).status).toBe(403);
+  });
+  it('staff only for their own restaurant, a rider only when assigned', async () => {
+    order.branch = { restaurantId: 'theirs' };
+    order.assignment = { rider: { userId: 'rider1' } };
+    for (const user of [{ id: 'a', role: 'ADMIN' }, { id: 'k', role: 'KITCHEN' }, { id: 'rider2', role: 'RIDER' }]) {
+      session = { user };
+      expect((await get()).status).toBe(403);
+    }
+    session = { user: { id: 'rider1', role: 'RIDER' } };
+    expect((await get()).status).toBe(200);
+    order.branch = { restaurantId: 'mine' };
+    session = { user: { id: 'a', role: 'ADMIN' } };
+    expect((await get()).status).toBe(200);
   });
   it('200 for the owning customer', async () => {
     expect((await get()).status).toBe(200);

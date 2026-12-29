@@ -380,7 +380,7 @@ const Msg91: ProviderDef = {
   key: 'MSG91',
   title: 'SMS via MSG91',
   vendor: 'MSG91',
-  description: 'India-friendly transactional SMS with DLT template support. Cheap per-SMS pricing and dependable delivery to Indian carriers.',
+  description: 'Not used to send texts at the moment: messages go out from the Flavrly account, which holds the approved templates. Connecting only checks your balance.',
   docsUrl: 'https://docs.msg91.com/sms/',
   fields: [
     { key: 'authKey',       label: 'Auth key',        type: 'password', required: true, secret: true, hint: 'From MSG91 dashboard → API.' },
@@ -390,7 +390,7 @@ const Msg91: ProviderDef = {
   ],
   buildSummary: (c) => ({ senderId: c.senderId, route: c.route || '4', authKey: maskSecret(c.authKey) }),
   async test(c) {
-    const res = await checkMsg91Balance({ authKey: c.authKey, senderId: c.senderId, route: c.route });
+    const res = await checkMsg91Balance({ authKey: c.authKey, route: c.route });
     if (res.ok) return { ok: true, detail: `Wallet balance: ${res.balance} credits.` };
     return { ok: false, error: res.error };
   }

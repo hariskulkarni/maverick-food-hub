@@ -38,3 +38,29 @@ export function clientIp(headers: { get(name: string): string | null } | Headers
   }
   return null;
 }
+
+/** Who is calling, for audit and session rows. */
+export function requestMeta(headers: { get(name: string): string | null } | null | undefined): { ipAddress: string | null; userAgent: string | null } {
+  return { ipAddress: headers ? clientIp(headers) : null, userAgent: headers?.get('user-agent') ?? null };
+}
+
+/**
+ * The key a rate limit or lockout counts under. One IPv6 customer holds a whole
+ * /64, so counting single addresses would hand them unlimited fresh counters.
+ * Never use this for audit rows or the allowlist: those need the full address.
+ */
+export function ipLimitKey(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  let host: string;
+  try {
+    host = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1); // canonical spelling
+  } catch {
+    return ip;
+  }
+  const v4 = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/.exec(host);
+  if (v4) return v4.slice(1).flatMap((h) => { const n = parseInt(h, 16); return [n >> 8, n & 255]; }).join('.');
+  const [head, tail] = host.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  return [...left, ...Array(8 - left.length - right.length).fill('0'), ...right].slice(0, 4).join(':') + '::/64';
+}

@@ -1,6 +1,7 @@
 /**
- * A restaurant cancelled an order. When the customer already paid, the whole payment goes back by itself, to
- * where it came from, and so do the wallet money and points used on the order.
+ * A restaurant (or Flavrly support, or the unaccepted-orders job) cancelled an order. When the customer
+ * already paid, the whole payment goes back by itself, to where it came from, and so do the wallet money
+ * and points used on the order.
  *
  * The order is first queued as REFUND_PENDING, so whatever stops the automatic refund leaves it in the review
  * queue for a super admin. Once any refund exists for the order, a person is handling it and nothing is sent.
@@ -32,6 +33,9 @@ export async function refundAfterRestaurantCancel(orderId: string, actorId?: str
       await autoRefundRazorpay(paid.id, 'RESTAURANT_CANCEL', actorId);
     } else if (paid.providerName === 'phonepe' || paid.providerName === 'mock') {
       await refundOnce(orderId, Number(paid.amount), actorId);
+    } else if (paid.providerName === 'youpi') {
+      // The bank money is returned by hand; the wallet money and points on the order are ours to give back now.
+      await giveBackOnce(orderId);
     }
     // Flavrly PG and cash have no gateway to send money back: they stay in the queue.
   } catch (e) {
@@ -50,8 +54,9 @@ export async function refundAfterRestaurantCancel(orderId: string, actorId?: str
   return sent ? 'STARTED' : 'REVIEW';
 }
 
-async function refundOnce(orderId: string, amount: number, actorId?: string): Promise<void> {
-  const clear = await prisma.$transaction(
+/** False, and nothing given back, when a refund already exists. */
+function giveBackOnce(orderId: string): Promise<boolean> {
+  return prisma.$transaction(
     async (tx) => {
       await lockOrder(tx, orderId);
       if (await tx.refund.count({ where: { orderId } })) return false;
@@ -60,5 +65,8 @@ async function refundOnce(orderId: string, amount: number, actorId?: string): Pr
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
-  if (clear) await refundOrder({ orderId, amount, destination: 'ORIGINAL_PAYMENT', reason: REASON, actorId });
+}
+
+async function refundOnce(orderId: string, amount: number, actorId?: string): Promise<void> {
+  if (await giveBackOnce(orderId)) await refundOrder({ orderId, amount, destination: 'ORIGINAL_PAYMENT', reason: REASON, actorId });
 }

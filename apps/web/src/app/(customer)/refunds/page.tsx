@@ -1,11 +1,11 @@
 import { brand } from '@/lib/brand';
+import { POLICIES_UPDATED } from '@/lib/legal';
+import { LegalIdentity } from '@/components/legal-identity';
 
 export const metadata = {
   title: 'Refund & Cancellation Policy',
   description: `How cancellations and refunds work on ${brand.name}.`
 };
-
-const UPDATED = '27 December 2026';
 
 export default function RefundsPage() {
   return (
@@ -14,7 +14,7 @@ export default function RefundsPage() {
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">
         Refund &amp; Cancellation Policy
       </h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: {UPDATED}</p>
+      <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         This policy explains when you can cancel an order on {brand.name} and when you are
@@ -44,7 +44,11 @@ export default function RefundsPage() {
             </li>
             <li>
               The restaurant may also decline or cancel an order (for example, if an item is
-              unavailable). You will be notified when this happens.
+              unavailable). Your order page shows this.
+            </li>
+            <li>
+              If the restaurant does not accept your order in time, the order is cancelled
+              automatically.
             </li>
           </ul>
         </section>
@@ -52,12 +56,11 @@ export default function RefundsPage() {
         <section>
           <h2 className="display text-xl font-semibold">2. When you are entitled to a refund</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            We will arrange a full or partial refund (or, at your choice, platform credit) in
-            cases such as:
+            We arrange a full or partial refund in cases such as:
           </p>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>The order was never delivered.</li>
-            <li>The restaurant cancelled the order after you paid.</li>
+            <li>The restaurant cancelled the order, or did not accept it, after you paid.</li>
             <li>Items were missing from your order.</li>
             <li>
               You received the wrong items, or items that were materially different from what
@@ -111,23 +114,28 @@ export default function RefundsPage() {
           <h2 className="display text-xl font-semibold">5. How refunds are paid</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
-              Refunds are not automatic, including when an order is cancelled. The {brand.name}{' '}
-              support team reviews each case and issues the refund. The one exception is an extra or
-              late Razorpay payment, described in section 6.
+              <span className="font-medium text-foreground">If the restaurant cancels an order you paid for online</span>{' '}
+              — through Razorpay or PhonePe — we send the full payment back automatically to the method you
+              paid with. You don&apos;t need to ask. Any wallet money or points you used are given back too.
             </li>
             <li>
-              <span className="font-medium text-foreground">{brand.name} wallet (default)</span> —
-              approved refunds are normally credited to your {brand.name} wallet. The credit is
-              available as soon as it is issued and can be used on your next orders.
+              <span className="font-medium text-foreground">Direct UPI payments</span> — a person on our team
+              checks the payment and sends the refund to you by bank transfer or UPI.
             </li>
             <li>
-              <span className="font-medium text-foreground">Original payment method</span> — in
-              some cases we refund an online payment back to the method you paid with instead. How
-              long it takes to reach you then depends on your bank or payment provider.
+              <span className="font-medium text-foreground">Other refunds</span>, such as missing or wrong
+              items — our support team looks at each case and issues the refund.
             </li>
             <li>
-              <span className="font-medium text-foreground">Cash on delivery</span> — refunds are
-              credited to your {brand.name} wallet.
+              Refunds go back to the original payment method. We credit your {brand.name} wallet instead only
+              if you choose it.
+            </li>
+            <li>
+              <span className="font-medium text-foreground">Cash orders</span> — there is no card or UPI payment
+              to send the money back to, so support agrees with you how to refund it. Wallet credit is one way.
+            </li>
+            <li>
+              Once we send a refund, how long it takes to reach you depends on your bank or payment provider.
             </li>
             <li>
               Your order page shows each refund: the amount, where it is going, whether it has been
@@ -144,8 +152,8 @@ export default function RefundsPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
               If you pay a different amount from the one shown, or pay after the payment window
-              has expired, the payment is still recorded and reconciled. Any amount due back to
-              you is reviewed and refunded by our support team (see section 5).
+              has expired, the payment is still recorded and reconciled. Our support team checks any amount
+              due back to you and refunds it (see section 5).
             </li>
             <li>
               If a payment made through Razorpay arrives after your order was cancelled, or you are
@@ -185,16 +193,17 @@ export default function RefundsPage() {
             <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">
               {brand.supportEmail}
             </a>
-            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'} Or{' '}
+            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'} You can also{' '}
             <a href="/help" className="text-primary underline">
               report a problem with an order
-            </a>{' '}
-            directly. You can also reach us through the{' '}
-            <a href="/contact" className="text-primary underline">
-              contact page
+            </a>
+            . If you are not happy with the answer, use our{' '}
+            <a href="/contact#grievance" className="text-primary underline">
+              complaint process
             </a>
             .
           </p>
+          <LegalIdentity />
         </section>
       </div>
     </div>

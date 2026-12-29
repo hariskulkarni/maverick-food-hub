@@ -234,7 +234,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <Cell label="Trips"     value={String(p.totalDeliveries)} />
           <Cell label="Rating"    value={`⭐ ${Number(p.rating ?? 0).toFixed(1)}`} />
           <Cell label="Earnings"  value={`₹${Number(p.totalEarnings).toLocaleString('en-IN')}`} />
-          <Cell label="Tips"      value={`₹${Number(p.totalTips).toLocaleString('en-IN')}`} />
+          <Cell label="Tips (not charged)" value={`₹${Number(p.totalTips).toLocaleString('en-IN')}`} />
         </div>
       </DrawerSection>
 
@@ -243,7 +243,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <Cell label="Trips" value={String(data.earnings30d._count ?? 0)} />
           <Cell label="Base"  value={`₹${Number(data.earnings30d._sum.baseEarningsAmt ?? 0).toLocaleString('en-IN')}`} />
           <Cell label="Bonus" value={`₹${Number(data.earnings30d._sum.bonusAmt ?? 0).toLocaleString('en-IN')}`} />
-          <Cell label="Tips"  value={`₹${Number(data.earnings30d._sum.tipAmt ?? 0).toLocaleString('en-IN')}`} />
+          <Cell label="Tips (not charged)" value={`₹${Number(data.earnings30d._sum.tipAmt ?? 0).toLocaleString('en-IN')}`} />
         </div>
       </DrawerSection>
 

@@ -19,7 +19,7 @@
  *   - Show distinct states: idle / asking / loading / granted / outside-radius
  *     / denied. Each gets its own affordance.
  *   - When permission is denied or geolocation isn't supported, render the
- *     city-level fallback ("~35 min typical").
+ *     reason and a way to try again.
  */
 import { useEffect, useState } from 'react';
 import { MapPin, AlertTriangle, CheckCircle2, Locate } from 'lucide-react';
@@ -211,7 +211,7 @@ export function DeliveryEtaCard({ branchId, branchName, branchCity }: Props) {
         <div className="flex w-full items-center gap-2.5">
           <MapPin className="size-4 shrink-0 text-muted-foreground" />
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium leading-tight">~35 min{branchCity ? ` · ${branchCity}` : ''}</div>
+            <div className="text-sm font-medium leading-tight">Checkout shows the delivery time{branchCity ? ` · ${branchCity}` : ''}</div>
             <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{state.reason}</div>
           </div>
           <Button size="sm" variant="outline" onClick={requestLocation} className="h-11 sm:h-8 shrink-0 px-3 text-xs">

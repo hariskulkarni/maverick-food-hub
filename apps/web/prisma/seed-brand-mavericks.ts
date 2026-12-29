@@ -44,6 +44,7 @@
 
 import { PrismaClient, Role, RestaurantStatus, OrderStatus, PaymentMethod, CancellationReason } from '@prisma/client';
 import argon2 from 'argon2';
+import { refuseProductionSeed, seedPassword } from './seed-guard';
 
 const prisma = new PrismaClient();
 
@@ -589,9 +590,6 @@ const CUISINES: CuisineSeed[] = [
 ];
 
 // ─── seed runners ─────────────────────────────────────────────────────────
-
-const ADMIN_PASSWORD = 'Admin@12345';
-const KITCHEN_PASSWORD = 'Kitchen@12345';
 
 interface SeededCounts {
   itemCount: number;
@@ -1246,10 +1244,11 @@ async function seedCuisine(c: CuisineSeed, brandId: string, adminPass: string, k
 }
 
 async function main() {
+  refuseProductionSeed();
   console.log('▶︎ Seeding Group of Cuisines …');
 
-  const adminPass = await argon2.hash(ADMIN_PASSWORD);
-  const kitchenPass = await argon2.hash(KITCHEN_PASSWORD);
+  const adminPass = await argon2.hash(seedPassword('SEED_ADMIN_PASSWORD'));
+  const kitchenPass = await argon2.hash(seedPassword('SEED_KITCHEN_PASSWORD'));
 
   const brand = await ensureBrand();
   console.log(`  brand          : ok (slug=${brand.slug}, id=${brand.id})`);
@@ -1287,7 +1286,7 @@ async function main() {
   console.log(`   Totals: ${restaurantSummaries.length} restaurants, ${totalItems} items, ${totalCombos} combos, ${totalOrders} orders`);
   console.log('');
   // Never print passwords: seed output lands in CI logs and terminal scrollback.
-  console.log('   Login accounts (demo passwords: ADMIN_PASSWORD / KITCHEN_PASSWORD in this seed file):');
+  console.log('   Login accounts (passwords: SEED_ADMIN_PASSWORD / SEED_KITCHEN_PASSWORD):');
   for (const cred of credentials) {
     console.log(`     [${cred.role.padEnd(8)}] ${cred.email}`);
   }

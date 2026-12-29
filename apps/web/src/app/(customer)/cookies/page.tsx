@@ -1,11 +1,10 @@
 import { brand } from '@/lib/brand';
+import { POLICIES_UPDATED } from '@/lib/legal';
 
 export const metadata = {
   title: 'Cookie Policy',
   description: `How ${brand.name} uses cookies and similar technologies.`
 };
-
-const UPDATED = '15 May 2026';
 
 const COOKIE_TYPES = [
   {
@@ -14,15 +13,7 @@ const COOKIE_TYPES = [
   },
   {
     t: 'Preferences',
-    d: 'Remember choices such as your selected currency, saved addresses and display settings, so you do not have to set them again each visit.'
-  },
-  {
-    t: 'Analytics',
-    d: 'Help us understand how the platform is used — which pages are visited, where people run into trouble — so we can fix and improve it. This data is aggregated.'
-  },
-  {
-    t: 'Marketing',
-    d: 'Used only where you have opted in, to measure the performance of our campaigns and show you more relevant offers. We do not sell this data.'
+    d: 'Remember choices such as your delivery location, your cookie choice and display settings, so you do not have to set them again each visit.'
   }
 ];
 
@@ -31,7 +22,7 @@ export default function CookiesPage() {
     <div className="container py-12 md:py-16 max-w-3xl">
       <div className="text-xs font-semibold uppercase tracking-wider text-primary">Legal</div>
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">Cookie Policy</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: {UPDATED}</p>
+      <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         This Cookie Policy explains how {brand.name} uses cookies and similar technologies when
@@ -47,8 +38,8 @@ export default function CookiesPage() {
           <h2 className="display text-xl font-semibold">1. What are cookies?</h2>
           <p className="mt-3 text-sm text-muted-foreground">
             Cookies are small text files stored on your device when you visit a website. They
-            let the site remember your actions and preferences over time. We also use related
-            technologies such as local storage and pixels — we refer to all of these as
+            let the site remember your actions and preferences over time. We also use your
+            browser&apos;s local storage, for example for your cart. We call all of these
             &ldquo;cookies&rdquo; in this policy.
           </p>
         </section>
@@ -68,18 +59,17 @@ export default function CookiesPage() {
         <section>
           <h2 className="display text-xl font-semibold">3. Third-party cookies</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            Some cookies are set by trusted third parties who provide services on our behalf —
-            for example payment processing, mapping for live order tracking, and analytics.
-            These providers may set their own cookies, governed by their own privacy policies.
+            Google, Razorpay, PhonePe and MSG91 may set their own cookies when you sign in or pay
+            through them. Their own privacy policies apply. We do not use analytics or advertising cookies.
           </p>
         </section>
 
         <section>
           <h2 className="display text-xl font-semibold">4. Managing your cookies</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            Where required, we ask for your consent to non-essential cookies and you can change
-            your choice at any time. You can also control or delete cookies through your browser
-            settings. Please note that blocking strictly necessary cookies will stop parts of
+            If we ever add optional cookies, we use them only if you chose &ldquo;Accept all&rdquo;.
+            To change your choice, or to delete cookies, clear this site&apos;s data in your browser
+            settings, and we ask you again. Please note that blocking strictly necessary cookies will stop parts of
             the platform — such as signing in and checking out — from working.
           </p>
         </section>

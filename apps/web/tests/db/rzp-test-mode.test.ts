@@ -26,7 +26,7 @@ let rzp: FakeRazorpay;
 async function shop(): Promise<Shop> {
   const id = uid();
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `tm-${id}@test.invalid` } });
-  const r = await prisma.restaurant.create({ data: { slug: `tm-${id}`, name: `TM ${id}`, ownerUserId: owner.id } });
+  const r = await prisma.restaurant.create({ data: { slug: `tm-${id}`, name: `TM ${id}`, status: 'ACTIVE', ownerUserId: owner.id } });
   const s = { id: r.id, ownerId: owner.id, keyId: `rzp_test_${id}`, secret: `s-${id}`, hook: `hook-secret-${id}` };
   rzp.addKey(s.keyId, s.secret);
   return s;

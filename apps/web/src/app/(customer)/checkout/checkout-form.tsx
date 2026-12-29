@@ -48,7 +48,7 @@ interface FulfillmentCtx {
   reservationDiscountPct: number;
 }
 
-export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly' }: {
+export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly', notTakingOrders = null, closedLabel = null }: {
   branchId: string;
   addresses: Addr[];
   walletBalance: number;
@@ -61,6 +61,10 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   onlineAvailable?: boolean;
   /** Shown in the Razorpay checkout window. */
   merchantName?: string;
+  /** Why the restaurant takes no order at all now (paused), or null. */
+  notTakingOrders?: string | null;
+  /** Set while the restaurant is outside its opening hours, e.g. "Closed — opens Monday 11:00 AM". */
+  closedLabel?: string | null;
 }) {
   const { lines, clear } = useCart();
   const router = useRouter();
@@ -132,8 +136,14 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const isPickup = fulfillmentType === 'PICKUP';
 
   // Scheduled ordering. When "later", scheduledAt holds a datetime-local string.
-  const [schedule, setSchedule] = useState<'now' | 'later'>('now');
+  const [schedule, setSchedule] = useState<'now' | 'later'>(closedLabel && fulfillment.scheduledOrdersEnabled ? 'later' : 'now');
   const [scheduledAt, setScheduledAt] = useState<string>('');
+
+  // Why this order cannot be placed as it stands. The server checks the same again.
+  const blocked = notTakingOrders ?? (closedLabel && schedule === 'now'
+    ? `${closedLabel}. ${fulfillment.scheduledOrdersEnabled ? 'Choose “Schedule for later” to pre-order.' : 'You can order when the restaurant opens.'}`
+    : null);
+  const newAddressHref = `/profile/addresses/new?next=${encodeURIComponent(`/checkout?branchId=${branchId}`)}`;
 
   // Recalculate pricing whenever inputs change
   useEffect(() => {
@@ -220,6 +230,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   }
 
   async function placeOrder() {
+    if (blocked) return toast.error(blocked);
     if (isDelivery && !addressId) return toast.error('Pick a delivery address');
     if (isDelivery && zoneBlock) return toast.error(zoneBlock.message);
 
@@ -370,7 +381,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
             <CardContent className="p-5">
               <h3 className="font-semibold mb-3">Deliver to</h3>
               {addresses.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No addresses yet. <Link href="/profile/addresses/new" className="text-primary underline">Add one</Link>.</p>
+                <p className="text-sm text-muted-foreground">No addresses yet. <Link href={newAddressHref} className="text-primary underline">Add one</Link>.</p>
               ) : (
                 <div className="space-y-2">
                   {addresses.map((a) => (
@@ -384,7 +395,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                       </div>
                     </label>
                   ))}
-                  <Link href="/profile/addresses/new" className="text-sm text-primary hover:underline">+ Add another address</Link>
+                  <Link href={newAddressHref} className="text-sm text-primary hover:underline">+ Add another address</Link>
                 </div>
               )}
             </CardContent>
@@ -409,6 +420,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 <FulfillmentChoice value="now" current={schedule} onChange={setSchedule} title="Order now" subtitle="As soon as possible" />
                 <FulfillmentChoice value="later" current={schedule} onChange={setSchedule} title="Schedule for later" subtitle="Pick a date & time" />
               </div>
+              {closedLabel && <p className="mt-3 text-sm text-muted-foreground">{closedLabel}. Pick a time when the restaurant is open.</p>}
               {schedule === 'later' && (
                 <div className="mt-3">
                   <Label htmlFor="scheduledAt">Scheduled time</Label>
@@ -417,7 +429,9 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                     type="datetime-local"
                     className="mt-2"
                     value={scheduledAt}
-                    min={new Date(Date.now() + 60_000).toISOString().slice(0, 16)}
+                    // Local wall-clock time, as this input expects. The server's zone may differ.
+                    suppressHydrationWarning
+                    min={localInputValue(new Date(Date.now() + 60_000))}
                     onChange={(e) => setScheduledAt(e.target.value)}
                   />
                 </div>
@@ -574,7 +588,12 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 {quoteError}
               </div>
             )}
-            <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
+            {blocked && (
+              <div role="alert" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm break-words">
+                {blocked}
+              </div>
+            )}
+            <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || !!blocked || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
               {busy ? 'Placing order…' : `${payingOnline && pricing?.total > 0 ? 'Pay' : 'Place order ·'} ${exactMoney(pricing?.total ?? 0)}`}
             </Button>
             <p className="mt-2 text-xs text-muted-foreground text-center">By placing this order you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/refunds" className="underline">Refund Policy</Link>.</p>
@@ -583,6 +602,11 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       </aside>
     </div>
   );
+}
+
+/** A Date as the value of a datetime-local input. */
+function localInputValue(d: Date): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 function Row({ label, value }: { label: string; value: string }) {

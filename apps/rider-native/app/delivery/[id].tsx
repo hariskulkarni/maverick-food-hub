@@ -744,8 +744,8 @@ export default function DeliveryScreen() {
                 <Text style={styles.holdTitle}>Customer unreachable</Text>
               </View>
               <Text style={styles.holdBody}>
-                Flavrly support has been alerted; wait for instructions. Stay at the drop
-                location with the order — support will call you or update this screen.
+                This is now on the support team&apos;s list. Stay at the drop location with the
+                order and check this screen for updates.
               </Text>
               <Text style={styles.holdBody}>
                 If the customer turns up, hand over the order with their delivery code below.

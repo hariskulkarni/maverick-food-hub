@@ -10,8 +10,9 @@ const rupees = (n: number) => money(n, { decimal: true });
 /** Money the restaurant already has, what it owes us, and orders nobody should pay out yet. */
 export function WhoHoldsMoney({ report }: { report: Pick<SettlementReport, 'summary' | 'lines'> }) {
   const s = report.summary;
-  if (!s.directToMerchantOrders && !s.needsCheckOrders) return null;
+  if (!s.directToMerchantOrders && !s.needsCheckOrders && !s.cashPendingOrders) return null;
   const check = report.lines.filter((l) => l.needsCheck);
+  const held = (lines: typeof check) => rupees(lines.reduce((sum, l) => sum + l.payoutHeld, 0));
   return (
     <section className="space-y-3" aria-labelledby="who-holds-money">
       <h2 id="who-holds-money" className="display text-xl font-semibold">Who holds the money</h2>
@@ -25,13 +26,20 @@ export function WhoHoldsMoney({ report }: { report: Pick<SettlementReport, 'summ
               <dd className="text-xs text-muted-foreground">{s.directToMerchantOrders} {s.directToMerchantOrders === 1 ? 'order' : 'orders'}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Restaurant owes Flavrly</dt>
+              <dt className="text-sm text-muted-foreground">Owed to Flavrly on single orders</dt>
               <dd className="text-xl font-bold tabular-nums">{rupees(s.commissionReceivable)}</dd>
-              <dd className="text-xs text-muted-foreground">Commission, fees and taxes on those orders</dd>
+              <dd className="text-xs text-muted-foreground">Already taken off the settlement above</dd>
             </div>
           </dl>
-          <p className="text-sm">These payments went straight to the restaurant&apos;s own account. They are not in the net payout, so do not pay them out again.</p>
+          <p className="text-sm">The restaurant already has this money: cash, direct UPI or its own gateway. It is not in the settlement, so do not pay them out again.</p>
         </CardContent></Card>
+      )}
+
+      {s.cashPendingOrders > 0 && (
+        <p className="rounded-xl border border-warning/50 bg-warning/10 p-4 text-sm">
+          Riders collected cash on {s.cashPendingOrders} {s.cashPendingOrders === 1 ? 'order' : 'orders'} that is not reconciled yet.
+          {' '}<strong>{held(report.lines.filter((l) => l.cashPending))}</strong> is held back until you mark it on the <Link className="underline underline-offset-4" href="/platform/cod">COD page</Link>.
+        </p>
       )}
 
       {s.needsCheckOrders > 0 && (
@@ -39,7 +47,7 @@ export function WhoHoldsMoney({ report }: { report: Pick<SettlementReport, 'summ
           <h3 className="flex items-start gap-2 font-semibold"><AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden /> {s.needsCheckOrders} {s.needsCheckOrders === 1 ? 'order needs' : 'orders need'} an ownership check</h3>
           <p className="text-sm">
             We have no clear record of whose account collected these payments. Find each one in the gateway dashboard before you pay the restaurant.
-            {' '}<strong>{rupees(s.payoutHeld)}</strong> is held back from the net payout until then.
+            {' '}<strong>{held(check)}</strong> is held back from the settlement until then.
           </p>
           <ResponsiveTable
             columns={[

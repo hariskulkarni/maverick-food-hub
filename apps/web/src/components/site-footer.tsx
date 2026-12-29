@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { brand } from '@/lib/brand';
 import { BrandMark } from '@/components/brand-mark';
+import { LegalIdentity } from '@/components/legal-identity';
 import type { DiscoveryConfig } from '@/server/discovery-cms';
 
 /**
@@ -121,6 +122,7 @@ export function SiteFooter({ footer, year }: { footer: FooterCfg; year: number }
         <div className="container py-4 text-xs text-muted-foreground flex flex-wrap justify-between gap-2">
           <span>{footer.legalLeft || `© ${year} ${brand.name}. All rights reserved.`}</span>
           {footer.legalRight && <span>{footer.legalRight}</span>}
+          <LegalIdentity className="w-full" />
         </div>
       </div>
     </footer>

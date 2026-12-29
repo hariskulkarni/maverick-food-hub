@@ -272,7 +272,6 @@ export interface ClaimResult {
 export interface EarningsSummary {
   lifetime: {
     totalEarnings: number;
-    totalTips: number;
     totalDeliveries: number;
     rating: number;
   };
@@ -289,7 +288,6 @@ export interface EarningsSummary {
     deliveredAt: string | null;
     earnings: number;
     base: number;
-    tip: number;
   }[];
 }
 
@@ -335,6 +333,8 @@ export interface KycResponse {
   accept?: string[];
   maxBytes?: number;
   gating?: KycGating;
+  /** Notice to accept before the first upload; acceptedAt null = not accepted yet. */
+  consent?: { version: string; title: string; points: string[]; accept: string; acceptedAt: string | null };
 }
 
 /** Rider-facing reasons for "Can't complete this delivery". */
@@ -618,6 +618,14 @@ export const api = {
   // ── Profile & KYC ─────────────────────────────────────────────────────────
   /** Rider's KYC documents (masked) + status summary. */
   kyc: () => request<KycResponse>('/api/rider/kyc'),
+
+  /** Record that the rider accepted a privacy notice (versions: web lib/rider-consent.ts). */
+  recordConsent: (kind: 'kyc' | 'location', version: string) =>
+    request<{ ok: true }>('/api/rider/consent', { method: 'POST', body: { kind, version } }),
+
+  /** Ask for the account and documents to be deleted. */
+  requestAccountDeletion: () =>
+    request<{ requestedAt: string; settleFirst: string[] }>('/api/rider/account-deletion', { method: 'POST' }),
 
   /**
    * Multipart upload of one KYC document (replaces any earlier upload of the

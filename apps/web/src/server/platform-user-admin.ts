@@ -31,6 +31,7 @@ import { prisma } from './db';
 import { audit } from './audit';
 import { recordLoginSuccess } from './2fa';
 import { isStaffTotpRole } from './user-totp';
+import { toIndianMobileE164 } from './phone';
 
 export const ADMIN_MIN_PASSWORD_LENGTH = 12;
 
@@ -158,7 +159,7 @@ export async function adminUnlock(actor: Actor, targetId: string, meta: ReqMeta 
   // Phone-OTP lockouts are DB rows keyed `${phone}:${PURPOSE}`.
   if (target.phone) {
     await prisma.otpAttempt.updateMany({
-      where: { id: { startsWith: `${target.phone}:` } },
+      where: { id: { startsWith: `${toIndianMobileE164(target.phone) ?? target.phone}:` } },
       data: { attempts: 0, lockedUntil: null },
     });
   }

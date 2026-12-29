@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { HeartButton } from '@/components/heart-button';
+import { imageSrcSet } from '@/lib/image-loader';
 import {
   HERO_WIDTH_WRAP_CLASS,
   HERO_WIDTH_INNER_CLASS,
@@ -97,7 +98,7 @@ function HeroSlideVideo({ s, active, mediaCls, alt }: { s: HeroCarouselSlide; ac
   const info = heroVideoInfo(s.videoSrc || '');
   const posterImg = stillPoster ? (
     /* eslint-disable-next-line @next/next/no-img-element */
-    <img src={stillPoster} alt={alt} className={`absolute inset-0 h-full w-full ${mediaCls}`} />
+    <img src={stillPoster} srcSet={imageSrcSet(stillPoster)} sizes="100vw" alt={alt} className={`absolute inset-0 h-full w-full ${mediaCls}`} />
   ) : <div className="absolute inset-0 bg-black" />;
 
   if (info.kind === 'youtube' || info.kind === 'vimeo') {

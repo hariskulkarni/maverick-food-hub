@@ -49,7 +49,8 @@ describe('F12: provider env is case-insensitive and unified', () => {
     vi.stubEnv('NOTIFIER_SMS', 'MSG91');
     vi.stubEnv('MSG91_AUTH_KEY', 'k');
     vi.stubEnv('MSG91_SENDER_ID', 'FLVRLY');
-    await notify.sms({ to: '+9199', body: 'Order ready', template: 'order.ready' });
+    vi.stubEnv('SMS_TEMPLATE_ORDER_STATUS', 't1');
+    await notify.sms({ to: '+9199', body: 'Flavrly: Order FH-1 — Ready.', template: 'order.ready' });
     expect(msg91).toHaveBeenCalled();
   });
 

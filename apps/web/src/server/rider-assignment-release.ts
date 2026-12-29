@@ -22,6 +22,11 @@ export async function releaseAssignmentOnOrderClose(
   next: OrderStatus,
 ): Promise<string | null> {
   if (!DELIVERY_CLOSED_STATUSES.includes(next)) return null;
+  // The order will never be handed over, so there is no cash to collect, even when its rider already gave it up.
+  await tx.codCollection.updateMany({
+    where: { orderId, status: 'PENDING_COLLECTION' },
+    data: { status: 'WAIVED', notes: `Order closed (${next}) before hand-over — no cash collected.` },
+  });
   const a = await tx.riderAssignment.findUnique({ where: { orderId } });
   if (!a || !ACTIVE.includes(a.status)) return null;
   const closed = await tx.riderAssignment.updateMany({
@@ -33,11 +38,6 @@ export async function releaseAssignmentOnOrderClose(
     where: { id: a.riderId, currentLoad: { gt: 0 } },
     data: { currentLoad: { decrement: 1 } },
   });
-  // The order will never be handed over, so there is no cash to collect.
-  await tx.codCollection.updateMany({
-    where: { orderId, status: 'PENDING_COLLECTION' },
-    data: { status: 'WAIVED', notes: `Order closed (${next}) before hand-over — no cash collected.` },
-  });
   return a.riderId;
 }
 
@@ -46,14 +46,15 @@ export async function releaseAssignmentOnOrderClose(
  * restaurant problem). Before pickup the ORDER is fine — only the rider leg
  * failed — so we remove the assignment, free the load slot and leave the order
  * READY for the pool. Single-winner on the assignment status. Returns false if
- * the assignment was no longer ACCEPTED/PENDING.
+ * the assignment was no longer in one of the `from` statuses.
  */
 export async function releaseAssignmentBeforePickup(
   tx: Prisma.TransactionClient,
   assignmentId: string,
+  from: readonly AssignmentStatus[] = [AssignmentStatus.ACCEPTED, AssignmentStatus.PENDING],
 ): Promise<boolean> {
   const a = await tx.riderAssignment.findUnique({ where: { id: assignmentId } });
-  if (!a || (a.status !== AssignmentStatus.ACCEPTED && a.status !== AssignmentStatus.PENDING)) return false;
+  if (!a || !from.includes(a.status)) return false;
   // RiderAssignment.orderId is unique and the pool lists only orders with no
   // assignment, so the row is removed (single winner on its status) rather
   // than kept as CANCELLED; the caller writes the audit trail.
@@ -64,4 +65,14 @@ export async function releaseAssignmentBeforePickup(
     data: { currentLoad: { decrement: 1 } },
   });
   return true;
+}
+
+/**
+ * Lock the order row until this transaction ends and return its status as of
+ * now. Everything that gives an order to a rider calls this first, so it cannot
+ * race a staff delivery or cancellation of the same order.
+ */
+export async function lockOrderStatus(tx: Prisma.TransactionClient, orderId: string): Promise<OrderStatus> {
+  const [row] = await tx.$queryRaw<{ status: OrderStatus }[]>`SELECT "status" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+  return row.status;
 }

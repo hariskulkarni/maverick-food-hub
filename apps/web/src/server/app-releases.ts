@@ -276,25 +276,45 @@ export function formatBytes(n: number | null | undefined): string | null {
 
 // ─── Download card data (rider-app page, portal, help) ──────────────────────
 
-/** Legacy pre-AppRelease APK path some deployments still serve from /public. */
-export const LEGACY_APK_PATH = '/downloads/flavrly-rider.apk';
-
 export interface RiderAppDownloadInfo {
   android: PublicReleaseDto | null;
   ios: PublicReleaseDto | null;
-  /** Only when no Android release is published but the legacy file is on disk. */
-  legacy: { url: string; fileSize: number } | null;
+}
+
+const LINK_CHECK_TTL_MS = 5 * 60_000;
+const linkChecks = new Map<string, { ok: boolean; at: number }>();
+
+/** An external link is dead when it answers 404/410 or does not answer at all. Remembered for 5 minutes. */
+async function linkWorks(url: string): Promise<boolean> {
+  const hit = linkChecks.get(url);
+  if (hit && Date.now() - hit.at < LINK_CHECK_TTL_MS) return hit.ok;
+  const ok = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(4_000) })
+    .then((r) => r.status !== 404 && r.status !== 410)
+    .catch(() => false);
+  linkChecks.set(url, { ok, at: Date.now() });
+  return ok;
+}
+
+/**
+ * Where a published release can really be fetched from right now, or null.
+ * An "active" row is not enough: external build links expire.
+ */
+export async function workingSource(r: AppRelease): Promise<{ kind: 'file'; ref: string } | { kind: 'url'; url: string } | null> {
+  if (r.fileRef) return { kind: 'file', ref: r.fileRef };
+  for (const url of [r.downloadUrl, r.storeUrl]) if (url && (await linkWorks(url))) return { kind: 'url', url };
+  return null;
+}
+
+/** The active release, only when people can actually download it. */
+export async function getDownloadableRelease(platform: ReleasePlatform, channel: ReleaseChannel = 'STABLE'): Promise<AppRelease | null> {
+  const r = await getActiveRelease(platform, channel);
+  return r && (await workingSource(r)) ? r : null;
 }
 
 export async function getRiderAppDownloadInfo(): Promise<RiderAppDownloadInfo> {
   const [android, ios] = await Promise.all([
-    getActiveRelease('ANDROID', 'STABLE').catch(() => null),
-    getActiveRelease('IOS', 'STABLE').catch(() => null),
+    getDownloadableRelease('ANDROID').catch(() => null),
+    getDownloadableRelease('IOS').catch(() => null),
   ]);
-  let legacy: RiderAppDownloadInfo['legacy'] = null;
-  if (!android) {
-    const st = await fs.stat(path.join(process.cwd(), 'public', LEGACY_APK_PATH)).catch(() => null);
-    if (st?.isFile()) legacy = { url: LEGACY_APK_PATH, fileSize: st.size };
-  }
-  return { android: android ? toPublicDto(android) : null, ios: ios ? toPublicDto(ios) : null, legacy };
+  return { android: android ? toPublicDto(android) : null, ios: ios ? toPublicDto(ios) : null };
 }

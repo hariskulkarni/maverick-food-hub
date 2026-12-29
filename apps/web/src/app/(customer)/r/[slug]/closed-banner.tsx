@@ -24,6 +24,7 @@ interface Props {
   label: string;
   nextChangeAtIso: string | null;
   reason: string;
+  canOrderForLater: boolean;
 }
 
 function formatCountdown(deltaMs: number): string {
@@ -37,7 +38,7 @@ function formatCountdown(deltaMs: number): string {
   return `${mins}m`;
 }
 
-export function ClosedBanner({ label, nextChangeAtIso, reason }: Props) {
+export function ClosedBanner({ label, nextChangeAtIso, reason, canOrderForLater }: Props) {
   const [countdown, setCountdown] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,16 +58,14 @@ export function ClosedBanner({ label, nextChangeAtIso, reason }: Props) {
     >
       <div className="container py-2.5 flex items-center gap-2 text-amber-900 dark:text-amber-200">
         <Clock className="size-4 shrink-0" />
-        <div className="flex-1 min-w-0 text-sm font-medium truncate">
+        <div className="flex-1 min-w-0 text-sm font-medium">
           {label}
           {countdown && (
             <span className="ml-2 inline-block px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900 text-xs">
               in {countdown}
             </span>
           )}
-        </div>
-        <div className="hidden sm:block text-xs text-amber-700 dark:text-amber-400 shrink-0">
-          You can still place an order — we&apos;ll prepare it at opening time.
+          {canOrderForLater && <div className="text-xs font-normal">You can order now for later: choose a time at checkout.</div>}
         </div>
       </div>
     </div>

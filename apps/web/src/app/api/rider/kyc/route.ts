@@ -29,15 +29,17 @@ import {
 } from '@/server/kyc';
 import { log } from '@/server/log';
 import { KycDocumentType } from '@prisma/client';
-import { REQUIRED_KYC_TYPES, riderKycGate, kycTypeLabel } from '@/server/rider-kyc-gate';
+import { IDENTITY_KYC_TYPES, REQUIRED_KYC_TYPES, riderKycGate, kycTypeLabel } from '@/server/rider-kyc-gate';
+import { RIDER_CONSENT } from '@/lib/rider-consent';
+import { removeKycFile } from '@/server/rider-deletion';
 import { clientIp as resolveClientIp } from '@/server/http/client-ip';
 
 const KYC_REQUIREMENTS: { type: KycDocumentType; label: string; needsExpiry: boolean; numberLabel: string; numberPlaceholder: string; hint: string }[] = [
-  { type: 'AADHAAR', label: kycTypeLabel('AADHAAR'), needsExpiry: false, numberLabel: 'Aadhaar number', numberPlaceholder: '1234 5678 9012', hint: 'Front side, all 12 digits readable.' },
+  { type: 'AADHAAR', label: kycTypeLabel('AADHAAR'), needsExpiry: false, numberLabel: 'Aadhaar number', numberPlaceholder: '1234 5678 9012', hint: 'Identity: upload this or your PAN card, not both. You may hide the first 8 digits in the image.' },
   { type: 'DRIVING_LICENSE', label: kycTypeLabel('DRIVING_LICENSE'), needsExpiry: true, numberLabel: 'Licence number', numberPlaceholder: 'MH1420110012345', hint: 'Photo page with your name, licence number and validity.' },
   { type: 'VEHICLE_RC', label: kycTypeLabel('VEHICLE_RC'), needsExpiry: true, numberLabel: 'Registration number', numberPlaceholder: 'MH12AB1234', hint: 'Registration certificate of the vehicle you ride.' },
   { type: 'VEHICLE_INSURANCE', label: kycTypeLabel('VEHICLE_INSURANCE'), needsExpiry: true, numberLabel: 'Policy number', numberPlaceholder: 'POL/2026/123456', hint: 'Current policy page showing the validity dates.' },
-  { type: 'PAN_CARD', label: kycTypeLabel('PAN_CARD'), needsExpiry: false, numberLabel: 'PAN', numberPlaceholder: 'ABCDE1234F', hint: 'Optional — needed for tax on payouts.' }
+  { type: 'PAN_CARD', label: kycTypeLabel('PAN_CARD'), needsExpiry: false, numberLabel: 'PAN', numberPlaceholder: 'ABCDE1234F', hint: 'Identity: upload this or your Aadhaar card, not both.' }
 ];
 
 export const runtime = 'nodejs';
@@ -56,6 +58,8 @@ async function resolveRider(userId: string) {
     select: {
       id: true,
       userId: true,
+      kycConsentVersion: true,
+      kycConsentAt: true,
       user: { select: { name: true } }
     }
   });
@@ -77,7 +81,9 @@ export async function GET(_req: NextRequest) {
     documents: docs.map(toPublicDoc),
     summary,
     // Drives the rider app's KYC upload screen (P1-14).
-    requirements: KYC_REQUIREMENTS.map((r) => ({ ...r, required: REQUIRED_KYC_TYPES.includes(r.type) })),
+    requirements: KYC_REQUIREMENTS.map((r) => ({ ...r, required: REQUIRED_KYC_TYPES.includes(r.type) && !IDENTITY_KYC_TYPES.includes(r.type) })),
+    // The notice to accept before the first upload (POST /api/rider/consent).
+    consent: { ...RIDER_CONSENT.kyc, acceptedAt: profile.kycConsentVersion === RIDER_CONSENT.kyc.version ? profile.kycConsentAt : null },
     accept: [...ALLOWED_MIME].filter((m) => m !== 'image/jpg'),
     maxBytes: MAX_BYTES,
     gating
@@ -90,6 +96,14 @@ export async function POST(req: NextRequest) {
 
   const profile = await resolveRider(session.user.id);
   if (!profile) return new Response('No rider profile', { status: 404 });
+
+  if (profile.kycConsentVersion !== RIDER_CONSENT.kyc.version) {
+    // Plain text: app builds without the notice show this answer word for word.
+    return new Response(
+      'This app version cannot show the document notice. Open flavrly.in/rider/kyc in your browser, sign in, accept the notice and upload there.',
+      { status: 428 },
+    );
+  }
 
   let form: FormData;
   try {
@@ -185,6 +199,9 @@ export async function POST(req: NextRequest) {
       uploadedFromIp: ip
     }
   });
+
+  // The replaced file is no longer needed for anything; do not keep identity papers around.
+  if (existing && existing.fileUrl !== url) await removeKycFile(existing.fileUrl);
 
   await audit(existing ? 'kyc.replace' : 'kyc.upload', {
     actorId: session.user.id,

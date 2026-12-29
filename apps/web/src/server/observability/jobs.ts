@@ -39,6 +39,8 @@ export const DEFAULT_CRON_TEXT = `
 */5 * * * * curl https://x/api/platform/jobs/review-requests/run
 0 9 * * 1 curl https://x/api/platform/jobs/review-digest/run
 * * * * * curl https://x/api/platform/jobs/obs-alerts/run
+* * * * * curl https://x/api/platform/jobs/unaccepted-orders
+* * * * * curl https://x/api/platform/jobs/branch-pause-sweep
 30 3 * * * curl https://x/api/platform/jobs/obs-retention/run
 * * * * * curl https://x/api/platform/jobs/dispatch-jit/run
 */2 * * * * curl https://x/api/platform/jobs/rider-stationary/run
@@ -86,7 +88,7 @@ export function parseCronFile(text: string): JobSchedule[] {
       lastComment = line.replace(/^#\s*/, '');
       continue;
     }
-    const m = /\/api\/platform\/jobs\/([a-z0-9-]+)\/run/.exec(line);
+    const m = /\/api\/platform\/jobs\/([a-z0-9-]+)/.exec(line);
     if (!m) continue;
     const cron = line.split(/\s+/).slice(0, 5).join(' ');
     out.push({ job: m[1], cron, periodMin: cronPeriodMinutes(cron), description: lastComment.slice(0, 160) });

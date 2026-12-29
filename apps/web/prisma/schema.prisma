@@ -387,11 +387,14 @@ model OtpToken {
   consumedAt DateTime?
   attempts   Int       @default(0)
   purpose    String // login | delivery_verify | etc
+  ipAddress  String? // who asked for the code; the per-IP cap counts sends by createdAt
   createdAt  DateTime  @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([phone, purpose])
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
 }
 
 model Address {
@@ -496,6 +499,9 @@ model Restaurant {
   status               RestaurantStatus  @default(PENDING)
   deletedAt            DateTime?         // archive (soft-delete): hidden from customers + listings, restorable by super-admin; distinct from a manual Suspend
   ownerUserId          String // primary owner — User.role=ADMIN
+  // Partner terms accepted at signup: which version, and when.
+  partnerTermsVersion    String?
+  partnerTermsAcceptedAt DateTime?
   approvedAt           DateTime?
   rejectedReason       String?
   commissionPct        Float             @default(15.0) // platform's cut
@@ -1311,6 +1317,7 @@ model Order {
   // Masked rider→customer calls (Exotel) — see model CallLog.
   callLogs          CallLog[]
 
+  @@index([branchId, placedAt])
   @@index([branchId, status])
   @@index([branchId, status, createdAt])
   @@index([customerId, createdAt])
@@ -2164,6 +2171,13 @@ model RiderProfile {
   // evidence lives in RiderIntegrityState + RiderSpoofEvent.
   locationSuspect       Boolean   @default(false) // flagged for ops review (fake GPS / failed device integrity)
   offersPaused          Boolean   @default(false) // new order offers withheld (only set when the auto-pause setting is on)
+  // Privacy consents: which notice version the rider accepted, and when (lib/rider-consent.ts).
+  kycConsentVersion      String?
+  kycConsentAt           DateTime?
+  locationConsentVersion String?
+  locationConsentAt      DateTime?
+  // Rider asked for the account and documents to be deleted.
+  deletionRequestedAt    DateTime?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -2532,6 +2546,8 @@ model IntegrationCredential {
 model NotificationLog {
   id        String              @id @default(cuid())
   userId    String?
+  // Restaurant the message was sent for; null = platform message, hidden from restaurant admins.
+  restaurantId String?
   channel   NotificationChannel
   status    NotificationStatus  @default(QUEUED)
   to        String // phone or email
@@ -2547,6 +2563,7 @@ model NotificationLog {
 
   @@index([userId, createdAt])
   @@index([channel, status])
+  @@index([restaurantId, createdAt])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3277,6 +3294,13 @@ model SosAlert {
   triggeredAt  DateTime  @default(now())
   resolvedAt   DateTime?
   resolvedNote String?
+  // Someone on the platform team took ownership. Until then the alert keeps escalating.
+  acknowledgedAt   DateTime?
+  acknowledgedById String?
+  // What each channel really did, per attempt round (server/safety/sos.ts).
+  channelOutcomes  Json?
+  lastAlertedAt    DateTime?
+  alertRounds      Int       @default(0)
 
   rider RiderProfile @relation(fields: [riderId], references: [id], onDelete: Cascade)
 

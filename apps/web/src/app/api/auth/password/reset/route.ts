@@ -4,6 +4,7 @@
  */
 import { NextRequest } from 'next/server';
 import { rateLimit } from '@/server/http/rate-limit';
+import { requestMeta } from '@/server/http/client-ip';
 import { consumePasswordReset } from '@/server/auth/password-reset';
 
 export const runtime = 'nodejs';
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
   } catch { /* falls through to invalid */ }
   if (!token) return Response.json({ ok: false, reason: 'invalid' }, { status: 400 });
 
-  const r = await consumePasswordReset(token, password);
+  const r = await consumePasswordReset(token, password, requestMeta(req.headers));
   if (!r.ok) return Response.json({ ok: false, reason: r.reason }, { status: 400 });
   return Response.json({ ok: true, staffReenroll: r.staffReenroll });
 }

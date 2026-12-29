@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 let superAdmin = true;
 let ops: any;
 let trainingGate = false;
+let codLimit = 3000;
 const audits: any[] = [];
 const opsWrites: any[] = [];
 const impact = { activeRiders: 5, onlineRiders: 2, kyc: { blocked: 2, blockedOnline: 1, byType: { AADHAAR: 2 } }, training: { blocked: 0, blockedOnline: 0 }, computedAt: 'x' };
@@ -24,6 +25,13 @@ vi.mock('@/server/platform-settings', () => ({
   getTrainingShiftGate: async () => trainingGate,
   setTrainingShiftGate: async (on: boolean) => { trainingGate = on; return on; },
 }));
+vi.mock('@/server/2fa', () => ({}));
+vi.mock('@/server/db', () => ({ prisma: {} }));
+vi.mock('@/server/rider-cod', async (orig) => ({
+  ...(await orig<typeof import('@/server/rider-cod')>()),
+  getRiderCodLimit: async () => codLimit,
+  setRiderCodLimit: async (n: number) => { codLimit = n; return n; },
+}));
 vi.mock('@/server/audit', () => ({ audit: async (action: string, opts: any) => { audits.push({ action, opts }); } }));
 vi.mock('@/server/http/client-ip', () => ({ clientIp: () => '127.0.0.1' }));
 vi.mock('@/server/rider-settings-impact', () => ({ computeRiderGateImpact: async () => impact }));
@@ -37,6 +45,7 @@ beforeEach(() => {
   superAdmin = true;
   ops = { kycGate: true, maxActiveOrders: 2, dailyGoal: 1500, weeklyGoal: 9000 };
   trainingGate = false;
+  codLimit = 3000;
   audits.length = 0;
   opsWrites.length = 0;
 });
@@ -56,7 +65,7 @@ describe('auth', () => {
 describe('GET', () => {
   it('returns rider-ops settings plus the training shift gate', async () => {
     trainingGate = true;
-    expect(await (await GET()).json()).toEqual({ kycGate: true, maxActiveOrders: 2, dailyGoal: 1500, weeklyGoal: 9000, trainingShiftGate: true });
+    expect(await (await GET()).json()).toEqual({ kycGate: true, maxActiveOrders: 2, dailyGoal: 1500, weeklyGoal: 9000, trainingShiftGate: true, codLimit: 3000 });
   });
 });
 
@@ -66,9 +75,15 @@ describe('PATCH', () => {
     expect((await patch({ maxActiveOrders: 1.5 })).status).toBe(400);
     expect((await patch({ dailyGoal: 0 })).status).toBe(400);
     expect((await patch({ trainingShiftGate: 'yes' })).status).toBe(400);
+    expect((await patch({ codLimit: 100 })).status).toBe(400);
     expect((await patch({ bogus: 1 })).status).toBe(400);
     expect((await patch(null)).status).toBe(400);
     expect(audits).toHaveLength(0);
+  });
+
+  it('saves the COD cash limit', async () => {
+    expect(await (await patch({ codLimit: 2000 })).json()).toMatchObject({ codLimit: 2000 });
+    expect(audits).toHaveLength(1);
   });
 
   it('saves rider-ops keys and audits before/after', async () => {

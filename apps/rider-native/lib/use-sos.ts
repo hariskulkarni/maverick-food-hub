@@ -23,14 +23,20 @@ interface UseSosResult {
   resolve: (resolvedNote?: string) => Promise<void>;
 }
 
-/** Best-effort one-shot GPS fix — never throws, returns null if unavailable. */
+/** An SOS must not wait for a slow GPS lock. */
+const FIX_TIMEOUT_MS = 5_000;
+
+/** Best-effort one-shot GPS fix — never throws, returns null if unavailable or slow. */
 async function getCurrentFix(): Promise<{ lat: number; lng: number } | null> {
   try {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') return null;
-    const loc = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.High,
-    });
+    const loc =
+      (await Promise.race([
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+        new Promise<null>((r) => setTimeout(() => r(null), FIX_TIMEOUT_MS)),
+      ])) ?? (await Location.getLastKnownPositionAsync());
+    if (!loc) return null;
     return { lat: loc.coords.latitude, lng: loc.coords.longitude };
   } catch {
     return null;

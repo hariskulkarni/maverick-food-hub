@@ -31,6 +31,8 @@ interface SosRow {
   triggeredAt: string;
   resolvedAt: string | null;
   resolvedNote: string | null;
+  alertRounds: number;
+  delivery: { staffReached: number; contactsReached: number; contactsConfigured: number; acknowledgedAt: string | null };
   rider: { id: string; name: string | null; phone: string | null };
 }
 
@@ -90,7 +92,7 @@ export function RiderSosClient({ initial }: { initial: SosRow[] }) {
                     {r.rider.name ?? r.rider.phone ?? 'Unknown rider'}
                   </div>
                   <Badge variant="destructive" className="text-[10px]">
-                    ACTIVE
+                    {r.delivery.acknowledgedAt ? 'ACKNOWLEDGED' : 'NOT ACKNOWLEDGED'}
                   </Badge>
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5">
@@ -228,6 +230,7 @@ function SosDrawer({
   onUpdated: (r: SosRow) => void;
 }) {
   const [note, setNote] = useState('');
+  const [acking, setAcking] = useState(false);
   const [busy, setBusy] = useState<'RESOLVED' | 'CANCELLED' | null>(null);
   const [confirm, setConfirm] = useState<'RESOLVED' | 'CANCELLED' | null>(null);
 
@@ -245,6 +248,16 @@ function SosDrawer({
     toast.success(status === 'RESOLVED' ? 'Alert resolved' : 'Alert cancelled');
     onUpdated(alert);
     onClose();
+  }
+
+  async function acknowledge() {
+    setAcking(true);
+    const r = await fetch(`/api/platform/rider-sos/${row.id}/acknowledge`, { method: 'POST' });
+    setAcking(false);
+    if (!r.ok) return toast.error(`Action failed: ${await r.text()}`);
+    const { alert } = await r.json();
+    toast.success('Acknowledged. Call the rider now.');
+    onUpdated(alert);
   }
 
   const isActive = row.status === 'ACTIVE';
@@ -278,6 +291,11 @@ function SosDrawer({
             </div>
           ) : (
             <div className="flex items-center justify-end gap-2">
+              {!row.delivery.acknowledgedAt && (
+                <Button size="sm" onClick={acknowledge} disabled={acking} className="mr-auto">
+                  Acknowledge: I am handling this
+                </Button>
+              )}
               <Button size="sm" variant="success" onClick={() => setConfirm('RESOLVED')}>
                 <CheckCircle2 className="size-3.5" /> Resolve
               </Button>
@@ -317,6 +335,10 @@ function SosDrawer({
         <div className="p-4 text-sm space-y-2">
           <Row label="Status" value={<StatusPill status={row.status} />} />
           <Row label="Triggered" value={fmtDate(row.triggeredAt)} />
+          <Row label="Acknowledged" value={row.delivery.acknowledgedAt ? fmtDate(row.delivery.acknowledgedAt) : 'Not yet'} />
+          <Row label="Alert rounds sent" value={String(row.alertRounds)} />
+          <Row label="Staff reached" value={row.delivery.staffReached === 0 ? 'Nobody' : String(row.delivery.staffReached)} />
+          <Row label="Emergency contacts texted" value={`${row.delivery.contactsReached} of ${row.delivery.contactsConfigured}`} />
           {row.assignmentId && <Row label="Assignment" value={<span className="font-mono text-xs">{row.assignmentId}</span>} />}
           {row.lat != null && row.lng != null ? (
             <Row

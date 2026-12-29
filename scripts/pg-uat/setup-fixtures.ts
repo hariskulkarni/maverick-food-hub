@@ -31,19 +31,19 @@ async function main() {
 
   // Staff: seed users + one extra SUPER_ADMIN (verifier/approver) + one extra restaurant ADMIN (refund approver).
   const staff: Record<string, { email: string; password: string; totp: string; role: Role }> = {};
-  const want: Array<{ key: string; email: string; role: Role; password?: string }> = [
-    { key: 'super', email: 'super@platform.local', role: Role.SUPER_ADMIN, password: 'Super@12345' },
+  const want: Array<{ key: string; email: string; role: Role }> = [
+    { key: 'super', email: 'super@platform.local', role: Role.SUPER_ADMIN },
     { key: 'super2', email: 'super2@uat.local', role: Role.SUPER_ADMIN },
-    { key: 'admin', email: 'admin@restaurant.local', role: Role.ADMIN, password: 'Admin@12345' },
+    { key: 'admin', email: 'admin@restaurant.local', role: Role.ADMIN },
     { key: 'admin2', email: 'admin2@uat.local', role: Role.ADMIN },
-    { key: 'kitchen', email: 'kitchen@restaurant.local', role: Role.KITCHEN, password: 'Kitchen@12345' },
+    { key: 'kitchen', email: 'kitchen@restaurant.local', role: Role.KITCHEN },
   ];
   for (const w of want) {
-    const password = w.password ?? `Uat-${crypto.randomBytes(9).toString('base64url')}`;
+    const password = `Uat-${crypto.randomBytes(9).toString('base64url')}`;
     const totp = authenticator.generateSecret();
     const user = await prisma.user.upsert({
       where: { email: w.email },
-      update: { totpSecret: encryptJSON({ s: totp }), totpEnabledAt: new Date(), ...(w.password ? {} : { passwordHash: await argon2.hash(password) }) },
+      update: { totpSecret: encryptJSON({ s: totp }), totpEnabledAt: new Date(), passwordHash: await argon2.hash(password) },
       create: {
         email: w.email,
         name: `UAT ${w.key}`,

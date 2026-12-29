@@ -117,12 +117,14 @@ describe('restaurant cancels a paid order', () => {
     expect((await state(o)).status).toBe('REFUNDED');
   });
 
-  it('the job leaves support cancellations and failed deliveries to a person', async () => {
-    const o = await paid();
-    await transitionOrder(o.id, 'CANCELLED_BY_ADMIN');
-    await transitionOrder(o.id, 'REFUND_PENDING');
-    await sweepLater(o.id);
-    expect(await refunds(o.id)).toEqual([]);
+  it('the job also finishes a support cancellation, before and after it was queued for review', async () => {
+    for (const queued of [false, true]) {
+      const o = await paid();
+      await transitionOrder(o.id, 'CANCELLED_BY_ADMIN');
+      if (queued) await transitionOrder(o.id, 'REFUND_PENDING');
+      await sweepLater(o.id);
+      expect(sentBack(o)).toBe(25000);
+    }
   });
 
   it('an unanswered refund stays on its way; a refused one waits for a person, who can send it', async () => {

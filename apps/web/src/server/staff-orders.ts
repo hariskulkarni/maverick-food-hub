@@ -36,6 +36,7 @@ export const KITCHEN_BOARD_INCLUDE = {
   items: { include: { combo: { include: { items: { include: { menuItem: { select: { name: true } } } } } } } },
   customer: { select: STAFF_USER_SELECT },
   reservation: { select: { table: { select: { name: true } } } },
+  assignment: { select: { status: true } }, // whether a rider has it, never who
 } satisfies Prisma.OrderInclude;
 
 /**

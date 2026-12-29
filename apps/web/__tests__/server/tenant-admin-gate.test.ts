@@ -78,6 +78,21 @@ describe('requireTenantAdmin', () => {
   });
 });
 
+describe('restaurants that are not approved', () => {
+  it.each(['PENDING', 'REJECTED'])('%s has no admin powers', async (status) => {
+    h.auth.mockResolvedValue({ user: { id: 'u1', role: 'ADMIN' } });
+    h.memberships = [{ restaurantId: 'A', role: 'ADMIN', restaurant: { ...R('A'), status } }];
+    expect((await requireTenantAdmin().catch((e) => e)).status).toBe(403);
+    expect((await requireManagedRestaurant().catch((e) => e)).status).toBe(403);
+    expect(((await requireRestaurantAdminApi()) as Response).status).toBe(403);
+  });
+  it('SUSPENDED can still finish orders in progress', async () => {
+    h.auth.mockResolvedValue({ user: { id: 'u1', role: 'ADMIN' } });
+    h.memberships = [{ restaurantId: 'A', role: 'ADMIN', restaurant: { ...R('A'), status: 'SUSPENDED' } }];
+    await expect(requireManagedRestaurant()).resolves.toMatchObject({ id: 'A' });
+  });
+});
+
 describe('requireManagedRestaurant', () => {
   it('honours an explicit restaurantId only for SUPER_ADMIN', async () => {
     h.auth.mockResolvedValue({ user: { id: 's', role: 'SUPER_ADMIN' } });

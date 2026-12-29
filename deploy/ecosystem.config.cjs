@@ -29,7 +29,7 @@ module.exports = {
       args: 'start --port 3000',
       instances: 1,                 // bump to 'max' on 4+ vCPU once you confirm SSE works under cluster
       exec_mode: 'fork',            // 'cluster' if instances > 1
-      max_memory_restart: '700M',
+      max_memory_restart: '1500M', // deploy-remote.sh sets the same limit on the running process
       kill_timeout: 8000,
       wait_ready: true,
       listen_timeout: 15000,

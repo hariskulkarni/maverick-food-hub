@@ -36,7 +36,7 @@ export function describeUserAgent(ua: string | null | undefined): string {
   else os = 'Unknown OS';
 
   // A native app webview (Capacitor) won't always look like a normal browser.
-  if (/Capacitor/i.test(s)) return `Reshee app on ${os}`;
+  if (/Capacitor/i.test(s)) return `Flavrly app on ${os}`;
 
   return `${browser} on ${os}`;
 }

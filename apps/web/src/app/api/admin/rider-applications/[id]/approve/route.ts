@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { tenantAdminOrError } from '@/server/tenancy';
+import { toIndianMobileE164 } from '@/server/phone';
+import { findUserByPhone } from '@/server/user-lookup';
+import { ridesFor, PHONE_TAKEN_BY_ACCOUNT } from '@/server/restaurant-riders';
 import { notify } from '@/server/notifications';
 import { brand } from '@/lib/brand';
 
@@ -21,28 +24,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const branch = await prisma.branch.findFirst({ where: { id: branchId, restaurantId: restaurant.id } });
   if (!branch) return new Response('Branch not in your restaurant', { status: 403 });
 
-  // H24: NEVER demote/overwrite an existing privileged account. The public,
-  // unauthenticated rider-application create accepts any phone with no ownership
-  // proof, and this upsert used to flip whatever user owned that phone to RIDER —
-  // submit a SUPER_ADMIN's phone, approve it, and they are locked out of /platform.
-  // Allow-list promotion: only an unclaimed phone or an existing CUSTOMER/RIDER may
-  // become a rider (allow-list so a future role defaults to non-promotable).
-  const existingUser = await prisma.user.findUnique({ where: { phone: app.phone } });
-  const PROMOTABLE: Role[] = [Role.CUSTOMER, Role.RIDER];
-  if (existingUser && !PROMOTABLE.includes(existingUser.role)) {
-    return new Response(
-      'That phone already belongs to a non-rider account and cannot be approved as a rider.',
-      { status: 409 }
-    );
+  // H24: the application form is public and proves nothing about the phone, so
+  // approving one never changes an existing account's role, name or rider
+  // profile. Only a new number, or a rider who already belongs to this
+  // restaurant, can be approved here.
+  const phone = toIndianMobileE164(app.phone);
+  if (!phone) return new Response('This application has no valid Indian mobile number.', { status: 400 });
+  const vehicle = { branchId, vehicleType: app.vehicleType, vehicleNumber: app.vehicleNumber };
+  let user = await findUserByPhone(phone, Role.RIDER);
+  if (user) {
+    const own = await prisma.riderProfile.findFirst({ where: { userId: user.id, ...ridesFor(restaurant.id) }, select: { id: true } });
+    if (user.role !== Role.RIDER || !own) return new Response(PHONE_TAKEN_BY_ACCOUNT, { status: 409 });
+    await prisma.riderProfile.update({ where: { id: own.id }, data: vehicle });
+  } else {
+    user = await prisma.user.create({ data: { phone, name: app.name, role: Role.RIDER } });
+    await prisma.riderProfile.create({ data: { userId: user.id, ...vehicle } });
   }
-  const user = existingUser
-    ? await prisma.user.update({ where: { id: existingUser.id }, data: { role: Role.RIDER, name: existingUser.name ?? app.name } })
-    : await prisma.user.create({ data: { phone: app.phone, name: app.name, role: Role.RIDER } });
-  await prisma.riderProfile.upsert({
-    where: { userId: user.id },
-    update: { branchId, vehicleType: app.vehicleType, vehicleNumber: app.vehicleNumber },
-    create: { userId: user.id, branchId, vehicleType: app.vehicleType, vehicleNumber: app.vehicleNumber }
-  });
   await prisma.riderApplication.update({
     where: { id },
     data: { status: 'APPROVED', reviewedAt: new Date() }

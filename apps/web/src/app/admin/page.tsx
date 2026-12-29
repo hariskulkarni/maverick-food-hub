@@ -8,6 +8,8 @@ import { money } from '@/lib/utils';
 import { ChartsClient } from './charts-client';
 import { ArrowRight, ScrollText, Truck, Wallet, Users, History, Network, Info } from 'lucide-react';
 import { requireRestaurant } from '@/server/tenancy';
+import { BranchStatusCard } from './branch-status-card';
+import { StaffOrderAlerts } from '@/components/push/staff-order-alerts';
 import { NoBranchNotice } from './no-branch-notice';
 import { getOnboardingState } from '@/server/onboarding';
 import { SetupChecklist } from './setup-checklist';
@@ -94,6 +96,11 @@ export default async function AdminDashboardPage() {
           </p>
         </div>
       </header>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <BranchStatusCard restaurantId={restaurant.id} />
+        <StaffOrderAlerts />
+      </div>
 
       {showChecklist && <SetupChecklist state={onboarding} />}
 

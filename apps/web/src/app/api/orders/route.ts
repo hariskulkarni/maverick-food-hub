@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { placeOrder, PgUnavailableError, CheckoutRejectedError } from '@/server/orders';
 import { BenefitUnavailableError } from '@/server/order-benefits';
+import { MenuSelectionError } from '@/server/menu-selections';
 import { PaymentMethod, FulfillmentType, type Order } from '@prisma/client';
 import { PAYABLE_ORDER_STATUSES } from '@/lib/checkout-helpers';
 import { prisma } from '@/server/db';
@@ -133,8 +134,9 @@ export async function POST(req: NextRequest) {
     // Ids only: the request body carries customer address/phone (PII).
     log.error({ err: message, branchId: (body as { branchId?: unknown } | null)?.branchId ?? null, stack: (err as Error).stack }, 'placeOrder failed');
     if (err instanceof PgUnavailableError) return Response.json({ error: message }, { status: 409 });
-    if (err instanceof CheckoutRejectedError || err instanceof BenefitUnavailableError) {
-      return Response.json({ error: message }, { status: 400 });
+    if (err instanceof CheckoutRejectedError || err instanceof BenefitUnavailableError || err instanceof MenuSelectionError) {
+      // Delivery refusals carry a machine code in front ("ZONE_UNAVAILABLE: ..."), as in the quote.
+      return Response.json({ error: message.replace(/^[A-Z_]+: /, '') }, { status: 400 });
     }
     return Response.json({ error: 'Failed to place order' }, { status: 500 });
   }

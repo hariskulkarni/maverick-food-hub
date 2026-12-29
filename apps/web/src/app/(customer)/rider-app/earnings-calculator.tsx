@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Wallet, TrendingUp, Award, Star } from 'lucide-react';
+import { Wallet, Award, Star } from 'lucide-react';
 
 import { computeFromRule } from '@/lib/payout-math';
 import { TIERS as TIER_LADDER } from '@/lib/rider-tiers';
@@ -136,11 +136,6 @@ export function EarningsCalculator() {
           <Row label={`Distance · ₹5/km after the first km`} value={breakdown.distance} />
           {breakdown.surgeAdd > 0 && <Row label={`Surge ${surge}×`} value={breakdown.surgeAdd} positive />}
           {breakdown.tierAdd > 0 && <Row label={`${TIERS[tierIdx].name} tier surge share`} value={breakdown.tierAdd} positive />}
-        </div>
-
-        <div className="mt-5 rounded-xl bg-white/10 backdrop-blur p-3 text-xs flex items-start gap-2">
-          <TrendingUp className="size-4 shrink-0 mt-0.5" />
-          <div>Doing 25 deliveries like this in a day = <strong>₹{(breakdown.total * 25).toFixed(0)}</strong></div>
         </div>
       </div>
     </div>

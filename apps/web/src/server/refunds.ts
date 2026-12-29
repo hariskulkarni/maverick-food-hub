@@ -1,10 +1,10 @@
 /**
  * Order refund engine.
  *
- * Platform policy (Flavrly): refunds go to the customer's WALLET by default —
- * instant, keeps money on-platform, no gateway fee. A super-admin may instead
- * choose ORIGINAL_PAYMENT to reverse the charge on the original method (gateway
- * path). The chosen destination is always recorded on the Refund row for audit.
+ * Platform policy (Flavrly, as /refunds promises): money goes back to the ORIGINAL
+ * payment method. WALLET is for cash and wallet orders, the wallet share of an order,
+ * or when the customer asks for wallet credit. The chosen destination is always
+ * recorded on the Refund row for audit.
  *
  * The amount is capped at the order total minus anything already refunded, so a
  * sequence of partial refunds can never exceed the order value.

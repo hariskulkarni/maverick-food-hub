@@ -38,8 +38,8 @@ OUT_DIR="$REPO_ROOT/out"
 
 # ── sanity checks ─────────────────────────────────────────────────────────
 echo "→ Checking $FOODHUB_URL is reachable"
-if ! curl -fsS --max-time 5 "$FOODHUB_URL/api/system/health" | grep -q '"ok":true'; then
-  echo "✗ $FOODHUB_URL/api/system/health did not return ok=true"
+if ! curl -fsS --max-time 5 "$FOODHUB_URL/api/system/health" >/dev/null; then
+  echo "✗ $FOODHUB_URL/api/system/health did not answer 200"
   echo "  Make sure the web app is deployed and healthy before building the APK."
   echo "  (You can override this check by passing --force as the second arg.)"
   if [[ "${2:-}" != "--force" ]]; then

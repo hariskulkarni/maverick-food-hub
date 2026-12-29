@@ -4,6 +4,8 @@ import { prisma } from '@/server/db';
 import { CheckoutForm } from './checkout-form';
 import { checkoutGateway, youpiEnabledForRestaurant } from '@/server/payments';
 import { welcomeUrl } from '@/lib/onboarding';
+import { branchOrdering } from '@/server/branch-pause';
+import { isBranchOpenAt } from '@/server/operating-hours';
 
 export const metadata = { title: 'Checkout' };
 // Read addresses live every time — never serve a cached render that could show
@@ -37,21 +39,20 @@ export default async function CheckoutPage({
   }
 
   const branchInclude = {
+    hours: true,
     restaurant: { select: { slug: true, name: true, scheduledOrdersEnabled: true, selfPickupEnabled: true, dineInEnabled: true, reservationDiscountPct: true } }
   };
-  // Prefer the branch the cart is actually ordering from (passed as ?branchId=).
+  // Use the branch the cart is actually ordering from (passed as ?branchId=).
   // This is what makes offers/coupons resolve to the right restaurant in the
-  // multi-tenant marketplace. Fall back to the first active branch for legacy
-  // links that don't carry it.
-  const branch =
-    (sp.branchId
-      ? await prisma.branch.findFirst({ where: { id: sp.branchId, isActive: true }, include: branchInclude })
-      : null) ??
-    (await prisma.branch.findFirstOrThrow({
-      where: { isActive: true },
-      orderBy: { createdAt: 'asc' },
-      include: branchInclude
-    }));
+  // multi-tenant marketplace. A paused branch stays on this page with a clear
+  // message; it must never be swapped for another restaurant. Only legacy links
+  // that carry no branch fall back to the first active one.
+  const branch = sp.branchId
+    ? await prisma.branch.findUnique({ where: { id: sp.branchId }, include: branchInclude })
+    : await prisma.branch.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'asc' }, include: branchInclude });
+  if (!branch) redirect('/restaurants');
+  const ordering = await branchOrdering(branch);
+  const open = isBranchOpenAt(branch.hours, new Date());
   const addresses = await prisma.address.findMany({ where: { userId: session.user.id }, orderBy: { isDefault: 'desc' } });
   const wallet = await prisma.wallet.findUnique({ where: { userId: session.user.id } });
   const loyalty = await prisma.loyaltyAccount.findUnique({ where: { userId: session.user.id } });
@@ -94,6 +95,8 @@ export default async function CheckoutPage({
         youpiEnabled={youpiEnabled}
         onlineAvailable={onlineAvailable}
         merchantName={branch.restaurant.name}
+        notTakingOrders={ordering.open ? null : ordering.message}
+        closedLabel={open.isOpen ? null : open.label}
       />
     </div>
   );

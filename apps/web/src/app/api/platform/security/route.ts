@@ -9,8 +9,9 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { getPlatformSecurity, setPlatformSecurity } from '@/server/2fa';
-import { getOtpMode, setOtpMode, realOtpDeliveryConfigured } from '@/server/otp';
+import { getOtpMode, setOtpMode, realOtpDeliveryConfigured, otpDemoAllowed } from '@/server/otp';
 import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export async function GET() {
@@ -46,6 +47,9 @@ export async function PATCH(req: NextRequest) {
       { status: 400 }
     );
   }
+  if (body.otpMode === 'demo' && !otpDemoAllowed()) {
+    return Response.json({ error: 'OTP demo mode is only available on a demo deployment.' }, { status: 400 });
+  }
   const before = await getPlatformSecurity();
   await setPlatformSecurity({
     allowlist: body.allowlist?.map((s) => s.trim()).filter(Boolean),
@@ -56,6 +60,7 @@ export async function PATCH(req: NextRequest) {
     actorId: session.user.id,
     actorRole: session.user.role,
     entityType: 'PlatformSecurity',
+    ...requestMeta(req.headers),
     before: { allowlistCount: before.allowlist?.length ?? 0, lockoutMinutes: before.lockoutMinutes ?? null },
     after: { allowlistCount: body.allowlist?.length ?? 0, lockoutMinutes: body.lockoutMinutes ?? null }
   });

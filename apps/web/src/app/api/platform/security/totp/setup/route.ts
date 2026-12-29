@@ -4,6 +4,7 @@
  * the caller must POST `/totp/verify` with a valid code to activate it.
  */
 
+import type { NextRequest } from 'next/server';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import {
   buildOtpAuthUrl,
@@ -12,8 +13,9 @@ import {
   setPlatformSecurity
 } from '@/server/2fa';
 import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   const session = await requireSuperAdminApi();
   if (session instanceof Response) return session;
   const secret = generateTotpSecret();
@@ -31,7 +33,8 @@ export async function POST() {
   await audit('platform.security.totp.setup', {
     actorId: session.user.id,
     actorRole: session.user.role,
-    entityType: 'PlatformSecurity'
+    entityType: 'PlatformSecurity',
+    ...requestMeta(req.headers)
   });
 
   return Response.json({ otpauthUrl, secret, qrDataUrl });

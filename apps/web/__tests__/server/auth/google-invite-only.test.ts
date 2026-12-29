@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const { db, auditFn, session } = vi.hoisted(() => ({
-  db: { user: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() } },
+  db: { user: { findUnique: vi.fn(), findFirst: vi.fn(async () => null), create: vi.fn(), update: vi.fn() }, $queryRaw: vi.fn(async () => []), auditLog: { findMany: vi.fn(async () => []) } },
   auditFn: vi.fn(async () => {}),
   session: { isSessionActive: vi.fn(async () => true), startSession: vi.fn(async () => 'sid1'), revokeSession: vi.fn() },
 }));

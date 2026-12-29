@@ -13,10 +13,12 @@
  *   ESC_OUT_FOR_DELIVERY_LATE_MIN=20  // OUT_FOR_DELIVERY beyond expected ETA + this
  *   ESC_PAYMENT_WEBHOOK_MIN=10        // PAYMENT_PENDING beyond this
  */
+import { isBranchOpenAt, type OperatingHoursRow } from './operating-hours';
+import { alertUnacceptedOrder } from './push/staff-orders';
 import { prisma } from './db';
 import { OrderStatus } from '@prisma/client';
 
-function envMin(key: string, fallback: number): number {
+export function envMin(key: string, fallback: number): number {
   const v = parseInt(process.env[key] ?? '', 10);
   return Number.isFinite(v) && v > 0 ? v : fallback;
 }
@@ -43,6 +45,26 @@ async function open(orderId: string, type: string, severity: 'LOW' | 'MEDIUM' | 
   });
 }
 
+/** Longest a kitchen is expected to need before a scheduled slot. */
+const SCHEDULED_PREP_MIN = 30;
+
+/**
+ * When the restaurant's time to accept starts: when the order reached RECEIVED (the kitchen saw it), not
+ * at placement, because a Flavrly PG order is released only after its bank credit is matched, possibly
+ * hours later. A scheduled order waits until its preparation has to start. While the branch is closed
+ * nobody is there to accept, so the time never starts before it opens.
+ */
+export function acceptClockStart(
+  o: { placedAt: Date; scheduledFor: Date | null; branch: { hours: OperatingHoursRow[] } },
+  receivedAt?: Date | null,
+): Date {
+  const since = receivedAt ?? o.placedAt;
+  const prepStart = o.scheduledFor ? new Date(+o.scheduledFor - SCHEDULED_PREP_MIN * 60_000) : null;
+  const start = prepStart && prepStart > since ? prepStart : since;
+  const at = isBranchOpenAt(o.branch.hours, start);
+  return at.isOpen ? start : at.nextChangeAt ?? start;
+}
+
 export async function runEscalationScan(): Promise<{ created: number; checked: number }> {
   const now = new Date();
   let created = 0;
@@ -63,23 +85,22 @@ export async function runEscalationScan(): Promise<{ created: number; checked: n
   // 2) RECEIVED with no accept
   const notAccepted = await prisma.order.findMany({
     where: { status: OrderStatus.RECEIVED, placedAt: { lt: new Date(now.getTime() - T.notAccepted * 60_000) } },
-    select: { id: true, code: true, placedAt: true }
+    select: { id: true, code: true, placedAt: true, scheduledFor: true, branch: { select: { hours: true } } }
   });
   checked += notAccepted.length;
   for (const o of notAccepted) {
-    // The clock starts when the order reached RECEIVED (the kitchen saw it), not at placement: a
-    // Flavrly PG order is released only after its bank credit is matched, possibly hours later.
     const received = await prisma.orderStatusEvent.findFirst({
       where: { orderId: o.id, status: OrderStatus.RECEIVED },
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true }
     });
-    const since = received?.createdAt ?? o.placedAt;
+    const since = acceptClockStart(o, received?.createdAt);
     if (+now - +since < T.notAccepted * 60_000) continue;
     const ageMin = Math.round((+now - +since) / 60_000);
     const sev = ageMin > 15 ? 'CRITICAL' : ageMin > 10 ? 'HIGH' : 'MEDIUM';
     const r = await open(o.id, 'ORDER_NOT_ACCEPTED', sev as any, `${o.code} not accepted in ${ageMin}m`);
     if (r.createdAt.getTime() > now.getTime() - 5_000) created++;
+    await alertUnacceptedOrder(o.id, ageMin); // repeats itself and never throws
   }
 
   // 3) PREPARING beyond promised prep + buffer (use 25 min default if items have no prepTimeMin)
@@ -98,6 +119,7 @@ export async function runEscalationScan(): Promise<{ created: number; checked: n
   const noRider = await prisma.order.findMany({
     where: {
       status: OrderStatus.READY,
+      fulfillmentType: 'DELIVERY',
       readyAt: { lt: new Date(now.getTime() - T.noRider * 60_000) },
       assignment: null
     },

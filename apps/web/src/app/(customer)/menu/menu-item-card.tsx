@@ -5,6 +5,7 @@ import { Plus, Minus, Flame, Clock, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HeartButton } from '@/components/heart-button';
 import { money } from '@/lib/utils';
+import { cleanText } from '@/lib/clean-text';
 import { imageFor } from '@/lib/food-images';
 import { useCart } from '../cart-context';
 import { CrossSellStrip } from './cross-sell-strip';
@@ -40,6 +41,7 @@ export interface MenuItemForCard {
 
 export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branchId: string }) {
   const { lines, add, setQty, remove } = useCart();
+  const description = cleanText(item.description);
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
   // An item is "customizable" when it has size variants and/or add-on groups.
@@ -153,9 +155,9 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
               </>
             )}
           </div>
-          {item.description && (
+          {description && (
             <p className="text-sm text-muted-foreground line-clamp-2 break-words max-w-full overflow-hidden">
-              {item.description}
+              {description}
             </p>
           )}
           <div className="pt-1">
@@ -247,9 +249,9 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
               </>
             )}
           </div>
-          {item.description && (
+          {description && (
             <p className="mt-2 text-sm text-muted-foreground line-clamp-2 break-words max-w-full">
-              {item.description}
+              {description}
             </p>
           )}
           <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">

@@ -396,7 +396,7 @@ export function LoginClient({
           {!otpSent && (
             <div>
               <h2 className="font-display text-2xl font-extrabold tracking-tight">Sign in or sign up</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Order from every kitchen in town, track it live.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Order from restaurants on Flavrly and track it live.</p>
             </div>
           )}
           {customerPhoneFlow}

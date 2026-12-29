@@ -82,7 +82,7 @@ describe.skipIf(!URL_)('observability against Postgres', () => {
     const { runAlertEvaluation } = await import('@/server/observability/alerts');
     const signals = {
       api5m: { count: 100, errorRate: 0.1, p95: 100 }, jobs: [], stuck: [], notify30m: [], db: null, disk: null,
-      mockInProduction: [], probesDown: [], sos: { open: 0, oldestMin: null }, collectingForMin: 10,
+      backup: null, mockInProduction: [], probesDown: [], sos: { open: 0, oldestMin: null }, collectingForMin: 10,
     };
     const r1 = await runAlertEvaluation({ signals, notify: false });
     expect(r1.fired).toBe(1);

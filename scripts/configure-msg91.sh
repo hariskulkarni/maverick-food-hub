@@ -6,15 +6,15 @@
 #
 # Required env (passed by the workflow):
 #   MSG91_AUTH_KEY           (secret; from GitHub Actions secret)
-#   MSG91_SENDER_ID          6-char DLT-approved sender/header
+#                            Read from standard input when it is not in the environment.
 #   MSG91_OTP_TEMPLATE_ID    MSG91 OTP template/flow id (for login & phone verify)
-#   MSG91_TXN_DLT_TEMPLATE_ID DLT template id for transactional SMS (order/alert texts)
 # Optional:
-#   MSG91_ROUTE              default 4 (transactional)
+#   SMS_TEMPLATES            "SMS_TEMPLATE_ORDER_PLACED=<id> SMS_TEMPLATE_…=<id> …", one id per text,
+#                            as listed in docs/SMS-DLT-TEMPLATES.md
 #
-# It sets in .env: NOTIFIER_SMS=msg91, the MSG91_* values (code reads
-# MSG91_TEMPLATE_ID for OTP and MSG91_DLT_TEMPLATE_ID for transactional), and
-# OTP_DEMO_MODE=false (codes stop surfacing on screen the moment real SMS is on).
+# It sets in .env: NOTIFIER_SMS=msg91, MSG91_AUTH_KEY, MSG91_TEMPLATE_ID, the given
+# SMS_TEMPLATE_* ids, and OTP_DEMO_MODE=false (codes stop surfacing on screen the moment
+# real SMS is on). A text without its own template id stays off: the app does not send it.
 # Never prints the auth key.
 set -euo pipefail
 
@@ -23,11 +23,20 @@ WEB_DIR="$APP_DIR/apps/web"
 PM2_APP="${PM2_APP:-rm-web}"
 ENV="$WEB_DIR/.env"
 
+[ -n "${MSG91_AUTH_KEY:-}" ] || IFS= read -r MSG91_AUTH_KEY || true
 : "${MSG91_AUTH_KEY:?MSG91_AUTH_KEY not provided (add it as a GitHub Actions secret)}"
-: "${MSG91_SENDER_ID:?MSG91_SENDER_ID not provided}"
 : "${MSG91_OTP_TEMPLATE_ID:?MSG91_OTP_TEMPLATE_ID not provided}"
-: "${MSG91_TXN_DLT_TEMPLATE_ID:?MSG91_TXN_DLT_TEMPLATE_ID not provided}"
-MSG91_ROUTE="${MSG91_ROUTE:-4}"
+[[ "$MSG91_OTP_TEMPLATE_ID" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "ERROR: bad OTP template id"; exit 1; }
+
+# Check every template before anything is written: a known name, and never one id for two texts.
+seen=" $MSG91_OTP_TEMPLATE_ID "
+for pair in ${SMS_TEMPLATES:-}; do
+  name="${pair%%=*}" id="${pair#*=}"
+  [[ "$pair" =~ ^SMS_TEMPLATE_[A-Z_]+=[A-Za-z0-9_-]+$ ]] || { echo "ERROR: expected SMS_TEMPLATE_NAME=id, got: $pair"; exit 1; }
+  grep -qE "^# $name=" "$APP_DIR/deploy/.env.production.example" || { echo "ERROR: unknown template name $name (see docs/SMS-DLT-TEMPLATES.md)"; exit 1; }
+  case "$seen" in *" $id "*) echo "ERROR: template id $id is given twice; every text needs its own"; exit 1 ;; esac
+  seen="$seen$id "
+done
 
 load_node() {
   command -v npm >/dev/null 2>&1 && return 0
@@ -45,31 +54,27 @@ set_env() {
   local k="$1" v="$2"
   if grep -qE "^${k}=" "$ENV"; then
     # Use a temp file to avoid sed quoting issues with arbitrary values.
-    grep -vE "^${k}=" "$ENV" > "$ENV.tmp"
+    (umask 077; grep -vE "^${k}=" "$ENV" > "$ENV.tmp")
     printf '%s=%s\n' "$k" "$v" >> "$ENV.tmp"
-    mv "$ENV.tmp" "$ENV"
+    cat "$ENV.tmp" > "$ENV" && rm -f "$ENV.tmp"   # keeps the file's owner and permissions
   else
     printf '%s=%s\n' "$k" "$v" >> "$ENV"
   fi
 }
 
 [ -f "$ENV" ] || { echo "ERROR: $ENV not found"; exit 2; }
-cp "$ENV" "$ENV.bak-$(date +%Y%m%d-%H%M%S)"
+cp -p "$ENV" "$ENV.bak-$(date +%Y%m%d-%H%M%S)"
 
 set_env NOTIFIER_SMS msg91
 set_env MSG91_AUTH_KEY "$MSG91_AUTH_KEY"
-set_env MSG91_SENDER_ID "$MSG91_SENDER_ID"
 set_env MSG91_TEMPLATE_ID "$MSG91_OTP_TEMPLATE_ID"
-set_env MSG91_DLT_TEMPLATE_ID "$MSG91_TXN_DLT_TEMPLATE_ID"
-set_env MSG91_ROUTE "$MSG91_ROUTE"
+for pair in ${SMS_TEMPLATES:-}; do set_env "${pair%%=*}" "${pair#*=}"; done
 set_env OTP_DEMO_MODE false
 
 echo "Applied MSG91 config (auth key length ${#MSG91_AUTH_KEY}, not shown):"
 echo "  NOTIFIER_SMS       = msg91"
-echo "  MSG91_SENDER_ID    = $MSG91_SENDER_ID"
 echo "  MSG91_TEMPLATE_ID  = $MSG91_OTP_TEMPLATE_ID    (OTP)"
-echo "  MSG91_DLT_TEMPLATE_ID = $MSG91_TXN_DLT_TEMPLATE_ID  (transactional)"
-echo "  MSG91_ROUTE        = $MSG91_ROUTE"
+echo "  texts with a template now: $(grep -cE '^SMS_TEMPLATE_[A-Z_]+=.' "$ENV" || true) (the others stay off)"
 echo "  OTP_DEMO_MODE      = false"
 
 load_node || true

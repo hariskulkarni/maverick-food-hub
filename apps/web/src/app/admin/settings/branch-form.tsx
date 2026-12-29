@@ -89,7 +89,6 @@ export function BranchForm({ branch }: { branch: Branch }) {
     baseDeliveryFee: Number(branch.baseDeliveryFee),
     perKmDeliveryFee: Number(branch.perKmDeliveryFee),
     packagingFee: Number(branch.packagingFee),
-    isActive: branch.isActive,
     // FSSAI food-license
     fssaiLicenseNumber: branch.fssaiLicenseNumber ?? '',
     fssaiLicenseHolder: branch.fssaiLicenseHolder ?? '',
@@ -108,6 +107,8 @@ export function BranchForm({ branch }: { branch: Branch }) {
     return { dayOfWeek: d, openMin: h.openMin, closeMin: h.closeMin, closed: h.openMin === 0 && h.closeMin === 0 };
   });
   const [hours, setHours] = useState(initialHours);
+  // Sent only when the operator used the switch: a pause can end by itself while this form is open.
+  const [active, setActive] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const hasCoords = branch.latitude != null && branch.longitude != null;
   const [mapOpen, setMapOpen] = useState(!hasCoords);
@@ -137,10 +138,11 @@ export function BranchForm({ branch }: { branch: Branch }) {
       const r = await fetch(`/api/admin/settings/branch/${branch.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...f, hours })
+        body: JSON.stringify({ ...f, isActive: active, hours })
       });
       if (!r.ok) { await reportApiError(r, 'Save failed'); return; }
       toast.success(`${branch.name} saved`);
+      setActive(undefined);
       router.refresh();
     } finally {
       setBusy(false);
@@ -165,7 +167,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
         </div>
         <div className="flex items-center gap-3">
           <Label htmlFor={`active-${branch.id}`} className="text-xs text-muted-foreground">Accepting orders</Label>
-          <Switch id={`active-${branch.id}`} checked={f.isActive} onCheckedChange={(v) => set('isActive', v)} />
+          <Switch id={`active-${branch.id}`} checked={active ?? branch.isActive} onCheckedChange={setActive} />
         </div>
       </div>
 

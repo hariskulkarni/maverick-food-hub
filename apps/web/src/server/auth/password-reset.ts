@@ -23,6 +23,7 @@ import { audit } from '../audit';
 import { log } from '../log';
 import { notify } from '../notifications';
 import { recordLoginSuccess } from '../2fa';
+import { findUserByEmail, normalizeEmail } from '../user-lookup';
 import { brand } from '@/lib/brand';
 
 export const RESET_TTL_MS = 30 * 60_000;
@@ -39,10 +40,10 @@ export function sha256hex(input: string): string {
 }
 
 export async function requestPasswordReset(email: string, ip?: string): Promise<void> {
-  const normalized = String(email ?? '').toLowerCase().trim();
+  const normalized = normalizeEmail(email);
   if (!normalized) return;
 
-  const user = await prisma.user.findUnique({ where: { email: normalized } });
+  const user = await findUserByEmail(normalized);
   if (!user || !user.passwordHash || !user.email || user.deletedAt) return; // silent: no enumeration
 
   const now = new Date();
@@ -93,7 +94,11 @@ export type ConsumeResult =
   | { ok: true; staffReenroll: boolean }
   | { ok: false; reason: 'invalid' | 'expired' | 'weak' };
 
-export async function consumePasswordReset(rawToken: string, newPassword: string): Promise<ConsumeResult> {
+export async function consumePasswordReset(
+  rawToken: string,
+  newPassword: string,
+  meta: { ipAddress?: string | null; userAgent?: string | null } = {},
+): Promise<ConsumeResult> {
   if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
     return { ok: false, reason: 'weak' };
   }
@@ -142,6 +147,7 @@ export async function consumePasswordReset(rawToken: string, newPassword: string
 
   if (row.user.email) await recordLoginSuccess(row.user.email.toLowerCase().trim()); // clear failure lockout
   await audit('auth.password.reset', {
+    ...meta,
     actorId: row.userId,
     actorRole: row.user.role,
     entityType: 'User',

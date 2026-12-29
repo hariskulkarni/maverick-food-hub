@@ -6,7 +6,8 @@
 import { NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
 import { requireSuperAdminApi } from '@/server/api-auth';
-import { buildSettlementReport } from '@/server/settlement';
+import { buildSettlementReport, SETTLEMENT_DAYS } from '@/server/settlement';
+import { parseRange, reportRoute } from '@/server/reports/range';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,15 +15,13 @@ export const dynamic = 'force-dynamic';
 const INR = '₹#,##0.00;[Red]-₹#,##0.00;"-"';
 const HEADER_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF23E5C' } };
 
-export async function GET(req: NextRequest) {
+export const GET = reportRoute(async (req: NextRequest) => {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const sp = new URL(req.url).searchParams;
   const restaurantId = sp.get('restaurantId') ?? '';
   if (!restaurantId) return new Response('restaurantId required', { status: 400 });
-  const now = new Date();
-  const to = sp.get('to') ? new Date(sp.get('to')! + 'T23:59:59') : now;
-  const from = sp.get('from') ? new Date(sp.get('from')! + 'T00:00:00') : new Date(to.getTime() - 6 * 86400000);
+  const { from, to } = parseRange(new URL(req.url), SETTLEMENT_DAYS);
 
   const rep = await buildSettlementReport(restaurantId, from, to);
   const wb = new ExcelJS.Workbook();
@@ -43,16 +42,19 @@ export async function GET(req: NextRequest) {
     ['Period', `${rep.period.from} to ${rep.period.to}`],
     ['Delivered orders', rep.summary.deliveredOrders], ['Cancelled orders', rep.summary.cancelledOrders],
     ['Net order value', rep.summary.netOrderValue], ['Net deductions', rep.summary.netDeductions],
-    ['Net additions', rep.summary.netAdditions], ['Net payout', rep.summary.netPayout],
-    ['Direct orders (restaurant holds funds)', rep.summary.directToMerchantOrders],
-    ['Collected directly by restaurant', rep.summary.collectedByMerchant],
-    ['Receivable from restaurant', rep.summary.commissionReceivable],
+    ['Paid by Flavrly (offers, signup bonus)', rep.summary.netAdditions],
+    ['Net settlement (negative: restaurant owes Flavrly)', rep.summary.netPayout],
+    ['TCS % (check with your CA)', rep.taxes.tcsPct], ['TDS % (check with your CA)', rep.taxes.tdsPct],
+    ['Orders the restaurant collected', rep.summary.directToMerchantOrders],
+    ['Collected by the restaurant', rep.summary.collectedByMerchant],
+    ['Owed by the restaurant on single orders', rep.summary.commissionReceivable],
     ['Orders to check (collecting account not recorded)', rep.summary.needsCheckOrders],
-    ['Payout held back until checked', rep.summary.payoutHeld],
+    ['Orders with rider cash not reconciled', rep.summary.cashPendingOrders],
+    ['Held back', rep.summary.payoutHeld],
   ];
   let r = 3;
   for (const [k, v] of meta) { s.getCell(`A${r}`).value = k; s.getCell(`A${r}`).font = { bold: true }; s.getCell(`B${r}`).value = v as ExcelJS.CellValue; r++; }
-  s.getColumn(1).width = 22; s.getColumn(2).width = 30;
+  s.getColumn(1).width = 46; s.getColumn(2).width = 30;
 
   // Payout Breakup
   const pb = wb.addWorksheet('Payout Breakup');
@@ -60,26 +62,26 @@ export async function GET(req: NextRequest) {
   for (const b of rep.payoutBreakup) {
     const row = pb.addRow([b.sno, b.particular, b.delivered, b.cancelled, b.total]);
     for (const c of [3, 4, 5]) row.getCell(c).numFmt = INR;
-    if (['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].includes(b.sno)) row.font = { bold: true };
+    if (['A', 'B', 'C', 'D', 'E', 'F', 'H'].includes(b.sno)) row.font = { bold: true };
   }
-  pb.getColumn(2).width = 38; [3, 4, 5].forEach((c) => (pb.getColumn(c).width = 16));
+  pb.getColumn(2).width = 70; [3, 4, 5].forEach((c) => (pb.getColumn(c).width = 16));
 
   // Order Level
   const ol = wb.addWorksheet('Order Level');
   const olHeads = ['S.no', 'Order ID', 'Date', 'Status', 'Payment', 'Fulfillment', 'Discount construct',
-    'Subtotal', 'Packaging', 'Delivery', 'Promo disc', 'Bonus disc', 'GST collected', 'Net order value (A)',
+    'Subtotal', 'Packaging', 'Delivery', 'Promo disc', 'Bonus disc', 'GST collected', 'Refunds', 'Net order value (A)',
     'Commissionable', 'Commission %', 'Commission', 'Payment fee', 'GST on fee', 'TCS', 'TDS', 'Govt charges',
-    'Net deductions (C)', 'Net additions (D)', 'Payout (E)',
-    'Settlement mode', 'Collected by restaurant (F)', 'Receivable from restaurant (G)', 'Held back (H)', 'Needs check'];
+    'Net deductions (C)', 'Paid by Flavrly (D)', 'Settlement (E)',
+    'Settlement mode', 'Collected by restaurant (F)', 'Owed by restaurant', 'Held back (H)', 'Needs check', 'Rider cash pending'];
   ol.addRow(olHeads); headerRow(ol, 1, olHeads.length);
   rep.lines.forEach((l, i) => {
     const row = ol.addRow([i + 1, l.code, l.date, l.status, l.paymentMethod, l.fulfillmentType, l.discountConstruct,
-      l.subtotal, l.packaging, l.delivery, l.discountPromo, l.discountBonus, l.gstCollected, l.netOrderValue,
+      l.subtotal, l.packaging, l.delivery, l.discountPromo, l.discountBonus, l.gstCollected, l.refunded, l.netOrderValue,
       l.commissionableValue, l.commissionPct, l.commission, l.paymentFee, l.gstOnFee, l.tcs, l.tds, l.govtCharges,
       l.netDeductions, l.netAdditions, l.payout,
-      l.settlementMode, l.collectedByMerchant, l.commissionReceivable, l.payoutHeld, l.needsCheck ? 'YES' : '']);
-    for (let c = 8; c <= 25; c++) if (c !== 16) row.getCell(c).numFmt = INR;
-    for (const c of [27, 28, 29]) row.getCell(c).numFmt = INR;
+      l.settlementMode, l.collectedByMerchant, l.commissionReceivable, l.payoutHeld, l.needsCheck ? 'YES' : '', l.cashPending ? 'YES' : '']);
+    for (let c = 8; c <= 26; c++) if (c !== 17) row.getCell(c).numFmt = INR;
+    for (const c of [28, 29, 30]) row.getCell(c).numFmt = INR;
   });
   ol.columns.forEach((c, i) => (c.width = i < 7 ? 16 : 13));
   ol.views = [{ state: 'frozen', ySplit: 1 }];
@@ -108,4 +110,4 @@ export async function GET(req: NextRequest) {
       'Cache-Control': 'no-store',
     },
   });
-}
+});

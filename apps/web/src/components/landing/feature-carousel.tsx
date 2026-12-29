@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { DISCOVERY_BANNERS } from '@/lib/discovery-banners';
+import imageLoader, { imageSrcSet } from '@/lib/image-loader';
 import {
   HERO_WIDTH_WRAP_CLASS,
   HERO_WIDTH_INNER_CLASS,
@@ -146,6 +147,8 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError 
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
       src={src}
+      srcSet={imageSrcSet(src)}
+      sizes="100vw"
       alt={s.alt}
       loading={isActive ? 'eager' : 'lazy'}
       className={'absolute inset-0 h-full w-full ' + (kenBurns ? 'animate-kenburns' : '')}
@@ -554,7 +557,7 @@ function SlideContent(props: {
       {!isFailed && (s.poster || s.src) && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
-          src={s.poster || s.src}
+          src={imageLoader({ src: s.poster || s.src, width: 64 })}
           alt=""
           aria-hidden="true"
           loading="lazy"

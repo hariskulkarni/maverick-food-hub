@@ -1,34 +1,39 @@
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
-import { buildSettlementReport, type SettlementReport } from '@/server/settlement';
+import { buildSettlementReport, SETTLEMENT_DAYS, type SettlementReport } from '@/server/settlement';
+import { getSettlementTaxes } from '@/server/platform-settings';
+import { parseRange } from '@/server/reports/range';
+import { GST_ON_FEE_PCT } from '@/lib/platform-fees';
+import { addDaysToKey, isDayKey, istTodayKey } from '@/lib/ist';
 import { Card, CardContent } from '@/components/ui/card';
-import { money } from '@/lib/utils';
+import { money as wholeRupees } from '@/lib/utils';
 import { SettlementControls } from './controls';
+import { TaxRates } from './tax-rates';
 import { WhoHoldsMoney } from './who-holds-money';
 import { Wallet, Receipt, MinusCircle, Banknote } from 'lucide-react';
 
 export const metadata = { title: 'Platform · Settlements' };
 export const dynamic = 'force-dynamic';
 
-function ymd(d: Date) { return d.toISOString().slice(0, 10); }
+const money = (n: number) => wholeRupees(n, { decimal: true });
 
 export default async function SettlementsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
   const restaurants = await prisma.restaurant.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
 
-  const today = new Date();
-  const defFrom = new Date(today.getTime() - 6 * 86400000);
+  const taxes = await getSettlementTaxes();
   const restaurantId = sp.restaurantId || restaurants[0]?.id || '';
-  const from = sp.from || ymd(defFrom);
-  const to = sp.to || ymd(today);
+  const to = sp.to && isDayKey(sp.to) ? sp.to : istTodayKey();
+  const from = sp.from && isDayKey(sp.from) ? sp.from : addDaysToKey(to, -SETTLEMENT_DAYS);
 
   let report: SettlementReport | null = null;
   let error: string | null = null;
   if (restaurantId) {
     try {
-      report = await buildSettlementReport(restaurantId, new Date(from + 'T00:00:00'), new Date(to + 'T23:59:59'));
-    } catch (e) { error = (e as Error).message; }
+      const range = parseRange(new URL(`http://settlements/?from=${from}&to=${to}`));
+      report = await buildSettlementReport(restaurantId, range.from, range.to);
+    } catch (e) { error = e instanceof Response ? await e.text() : (e as Error).message; }
   }
 
   return (
@@ -36,13 +41,15 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
       <header>
         <h1 className="display text-3xl font-semibold">Settlements</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Partner settlement &amp; payout reconciliation — net order value → commission &amp; fees → GST/TCS/TDS → net payout. Export the file partners expect.
+          What each restaurant is due, or owes Flavrly, for orders delivered in the period (India time). This is a statement, not a payment instruction. A later refund changes past figures, so keep the exported file as the record.
         </p>
       </header>
 
       <Card><CardContent className="p-4">
         <SettlementControls restaurants={restaurants} restaurantId={restaurantId} from={from} to={to} />
       </CardContent></Card>
+
+      <TaxRates {...taxes} />
 
       {!restaurantId && <Empty msg="Add a restaurant to generate settlements." />}
       {error && <Empty msg={`Could not build report: ${error}`} />}
@@ -64,8 +71,8 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
             <Kpi icon={Receipt} label="Net order value (A)" value={money(report.summary.netOrderValue)} tone="primary"
                  sub={`${report.summary.deliveredOrders} delivered · ${report.summary.cancelledOrders} cancelled`} />
             <Kpi icon={MinusCircle} label="Net deductions (C)" value={money(report.summary.netDeductions)} tone="warning" />
-            <Kpi icon={Wallet} label="Net additions (D)" value={money(report.summary.netAdditions)} tone="success" />
-            <Kpi icon={Banknote} label="Net payout (E)" value={money(report.summary.netPayout)} tone="primary" big />
+            <Kpi icon={Wallet} label="Paid by Flavrly (D)" value={money(report.summary.netAdditions)} tone="success" />
+            <Kpi icon={Banknote} label={report.summary.netPayout < 0 ? 'Restaurant owes Flavrly (E)' : 'Due to the restaurant (E)'} value={money(Math.abs(report.summary.netPayout))} tone="primary" big />
           </div>
 
           <WhoHoldsMoney report={report} />
@@ -79,7 +86,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
               </tr></thead>
               <tbody className="divide-y">
                 {report.payoutBreakup.map((b) => {
-                  const bold = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].includes(b.sno);
+                  const bold = ['A', 'B', 'C', 'D', 'E', 'F', 'H'].includes(b.sno);
                   return (
                     <tr key={b.sno + b.particular} className={bold ? 'bg-muted/30 font-semibold' : ''}>
                       <td className="px-3 py-2 text-muted-foreground">{b.sno}</td>
@@ -100,7 +107,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
             <div className="overflow-x-auto">
               <table className="w-full text-xs whitespace-nowrap">
                 <thead className="bg-muted/40 border-b"><tr>
-                  {['Order ID','Date','Status','Pay','Collected by','Construct','Subtotal','Pack','Delivery','Promo','Bonus','GST','Net (A)','Comm.','Pay fee','GST/fee','TCS','TDS','Deduct (C)','Payout (E)']
+                  {['Order ID','Date','Status','Pay','Collected by','Construct','Subtotal','Pack','Delivery','Promo','Bonus','GST','Refunds','Net (A)','Comm.','Pay fee','GST/fee','TCS','TDS','Deduct (C)','Paid by Flavrly (D)','Restaurant has (F)','Settlement (E)']
                     .map((h, i) => <Th key={h} align={i >= 6 ? 'right' : 'left'}>{h}</Th>)}
                 </tr></thead>
                 <tbody className="divide-y">
@@ -112,11 +119,11 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
                       <td className="px-2 py-1.5">{l.paymentMethod}</td>
                       <td className="px-2 py-1.5">{l.needsCheck ? <strong>Check first</strong> : !l.delivered ? '—' : l.settlementMode === 'DIRECT_TO_MERCHANT' ? 'Restaurant' : 'Flavrly'}</td>
                       <td className="px-2 py-1.5">{l.discountConstruct}</td>
-                      {[l.subtotal,l.packaging,l.delivery,l.discountPromo,l.discountBonus,l.gstCollected,l.netOrderValue,l.commission,l.paymentFee,l.gstOnFee,l.tcs,l.tds,l.netDeductions,l.payout]
+                      {[l.subtotal,l.packaging,l.delivery,l.discountPromo,l.discountBonus,l.gstCollected,l.refunded,l.netOrderValue,l.commission,l.paymentFee,l.gstOnFee,l.tcs,l.tds,l.netDeductions,l.netAdditions,l.collectedByMerchant,l.payout]
                         .map((v, i) => <td key={i} className="px-2 py-1.5 text-right tabular-nums">{money(v)}</td>)}
                     </tr>
                   ))}
-                  {report.lines.length === 0 && <tr><td colSpan={20} className="p-8 text-center text-muted-foreground">No orders in this period.</td></tr>}
+                  {report.lines.length === 0 && <tr><td colSpan={23} className="p-8 text-center text-muted-foreground">No orders in this period.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -168,7 +175,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            GST/TCS/TDS rates are configurable defaults (GST-on-fee {18}%, TCS {1}%, TDS 194O {1}%); validate tax treatment with your finance team / CA. Flavrly is not a tax advisor.
+            Rates used: GST on fees {GST_ON_FEE_PCT}%, TCS {report.taxes.tcsPct}%, TDS {report.taxes.tdsPct}%. GST on the food is shown as money due to the restaurant; ask your CA who must pay it to the government. Flavrly is not a tax advisor.
           </p>
         </>
       )}

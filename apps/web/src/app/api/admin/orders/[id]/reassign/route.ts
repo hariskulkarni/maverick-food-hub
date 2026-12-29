@@ -2,10 +2,9 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
-import { publish } from '@/server/realtime';
 import { unauthenticated, forbidden } from '@/server/api-auth';
-import { AssignmentStatus, Role } from '@prisma/client';
-import { recordOrderEvent } from '@/server/dispatch/events';
+import { Role } from '@prisma/client';
+import { assignRider, RiderAssignError } from '@/server/rider-allocator';
 import { testIsolationAllows } from '@/server/rider-sourcing';
 
 const Body = z.object({ riderId: z.string(), reason: z.string().max(500).optional() });
@@ -16,10 +15,7 @@ const Body = z.object({ riderId: z.string(), reason: z.string().max(500).optiona
  * Auth: SUPER_ADMIN may reassign any order; ADMIN may only reassign orders
  * for branches inside their own restaurant.
  *
- * Side effects:
- *   - cancels the existing RiderAssignment (if any) and decrements its load
- *   - creates a fresh PENDING assignment on the new rider via assignRider()
- *   - publishes a `reassigned` event on `order:{id}` so listeners refresh
+ * The hand-over itself is assignRider().
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -94,49 +90,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  // Bypass the rider-allocator's status guard (which only allows ACCEPTED/
-  // PREPARING/READY) — we want to be able to reassign mid-flight as well.
-  // Single transaction: free up the old rider, hand the row to the new one.
-  const prevRiderId = order.assignment?.riderId ?? null;
-  const reassignActive =
-    order.assignment &&
-    (order.assignment.status === AssignmentStatus.PENDING ||
-      order.assignment.status === AssignmentStatus.ACCEPTED ||
-      order.assignment.status === AssignmentStatus.PICKED_UP);
-
-  const a = await prisma.$transaction(async (tx) => {
-    if (reassignActive && prevRiderId) {
-      await tx.riderProfile.update({
-        where: { id: prevRiderId },
-        data: { currentLoad: { decrement: 1 } }
-      });
-    }
-    const assn = await tx.riderAssignment.upsert({
-      where: { orderId: id },
-      update: {
-        riderId: body.riderId,
-        status: AssignmentStatus.PENDING,
-        assignedAt: new Date(),
-        acceptedAt: null,
-        pickedUpAt: null,
-        notes: body.reason ?? 'Reassigned by ops'
-      },
-      create: { orderId: id, riderId: body.riderId, status: AssignmentStatus.PENDING }
-    });
-    await tx.riderProfile.update({
-      where: { id: body.riderId },
-      data: { currentLoad: { increment: 1 } }
-    });
-    return assn;
-  });
-
-  if (prevRiderId) {
-    // No first-class "unassigned" event; emit a synthetic status so the old
-    // rider's app refreshes its assignment list.
-    publish(`rider:${prevRiderId}`, { kind: 'status', orderId: id, status: 'REASSIGNED_AWAY', at: new Date().toISOString() });
+  // assignRider checks the rider (approval, KYC, capacity, cash limit), frees the old rider's slot, resets the
+  // pay and the code attempts, and moves the cash record to the new rider.
+  try {
+    const a = await assignRider(id, body.riderId, { allowInFlight: true, actorId: session.user.id, via: 'reassign' });
+    await prisma.riderAssignment.update({ where: { id: a.id }, data: { notes: body.reason ?? 'Reassigned by ops' } });
+    return Response.json(a);
+  } catch (e) {
+    if (e instanceof RiderAssignError) return Response.json({ error: e.message, reason: e.code }, { status: e.status });
+    throw e;
   }
-  publish(`rider:${body.riderId}`, { kind: 'assigned', orderId: id, riderId: body.riderId });
-  publish(`order:${id}`, { kind: 'assigned', orderId: id, riderId: body.riderId });
-  await recordOrderEvent({ orderId: id, type: 'ASSIGNED', source: 'ADMIN', actorId: session.user.id, riderId: body.riderId, meta: { via: 'reassign', previousRiderId: prevRiderId ?? null } });
-  return Response.json(a);
 }

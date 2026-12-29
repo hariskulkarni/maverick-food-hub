@@ -23,6 +23,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSos } from '../lib/use-sos';
 import { ApiError } from '../lib/api';
+import { call112, sosStatusText } from '../lib/sos-copy';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
 interface SosButtonProps {
@@ -55,8 +56,9 @@ export function SosButton({ assignmentId }: SosButtonProps) {
     if (busy) return;
     Alert.alert(
       'Trigger SOS?',
-      'The Flavrly safety team and your emergency contacts will be alerted with your location. Use this if you feel unsafe or need urgent help.',
+      'In danger? Call 112 first. SOS tries to alert the Flavrly team and text your emergency contacts with your location, and shows you who was reached.',
       [
+        { text: 'Call 112', onPress: call112 },
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Trigger SOS',
@@ -68,7 +70,8 @@ export function SosButton({ assignmentId }: SosButtonProps) {
             } catch (e) {
               Alert.alert(
                 'Could not send SOS',
-                e instanceof ApiError ? e.message : 'Please try again, or call 112 directly.'
+                `Nobody was alerted. ${e instanceof ApiError ? e.message : ''}`.trim(),
+                [{ text: 'Close', style: 'cancel' }, { text: 'Call 112', onPress: call112 }]
               );
             } finally {
               setBusy(false);
@@ -128,10 +131,11 @@ export function SosButton({ assignmentId }: SosButtonProps) {
             <View style={styles.activeDot} />
             <Text style={styles.activeTitle}>SOS ACTIVE</Text>
           </View>
-          <Text style={styles.activeBody}>
-            Help has been alerted with your location. Stay where you are if it&apos;s
-            safe. Call 112 if you&apos;re in immediate danger.
-          </Text>
+          <Text style={styles.activeBody} accessibilityLiveRegion="polite">{sosStatusText(activeAlert)}</Text>
+          <Pressable style={styles.call112Btn} onPress={call112} accessibilityRole="button">
+            <Ionicons name="call" size={18} color={colors.white} />
+            <Text style={styles.call112Text}>Call 112</Text>
+          </Pressable>
           <Pressable
             style={({ pressed }) => [styles.safeBtn, pressed && styles.safeBtnPressed]}
             onPress={confirmResolve}
@@ -153,6 +157,7 @@ export function SosButton({ assignmentId }: SosButtonProps) {
 
   // ── Idle state ────────────────────────────────────────────────────────────
   return (
+    <View>
     <Pressable
       style={({ pressed }) => [styles.idleBtn, pressed && styles.idleBtnPressed]}
       onPress={confirmTrigger}
@@ -165,11 +170,16 @@ export function SosButton({ assignmentId }: SosButtonProps) {
           <Ionicons name="alert-circle" size={28} color={colors.white} />
           <View style={styles.idleTextWrap}>
             <Text style={styles.idleTitle}>SOS — Emergency</Text>
-            <Text style={styles.idleSub}>Tap to alert support & your contact</Text>
+            <Text style={styles.idleSub}>Tries to alert Flavrly and your contacts</Text>
           </View>
         </>
       )}
     </Pressable>
+      <Pressable style={[styles.call112Btn, styles.call112Idle]} onPress={call112} accessibilityRole="button">
+        <Ionicons name="call" size={18} color={colors.white} />
+        <Text style={styles.call112Text}>Call 112</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -199,6 +209,19 @@ const styles = StyleSheet.create({
     fontSize: font.size.xs,
     marginTop: 2,
   },
+
+  call112Btn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: colors.danger,
+    marginBottom: spacing.sm,
+  },
+  call112Idle: { marginTop: spacing.sm, marginBottom: 0 },
+  call112Text: { color: colors.white, fontSize: font.size.md, fontWeight: font.weight.bold },
 
   activeWrap: { position: 'relative' },
   activeHalo: {

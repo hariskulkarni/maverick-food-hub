@@ -34,7 +34,8 @@ export async function GET(req: NextRequest) {
     row.base += Number(a.baseEarningsAmt);
     row.bonus += Number(a.bonusAmt);
     row.tip += Number(a.tipAmt);
-    row.total += Number(a.earningsAmt);
+    // Tips on existing rows were never charged to a customer, so they are listed but not owed.
+    row.total += Number(a.earningsAmt) - Number(a.tipAmt);
     agg.set(id, row);
   }
 
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
 
   return deliverReport({
     format,
-    headers: ['riderId', 'name', 'trips', 'base', 'bonus', 'tips', 'total'],
+    headers: ['riderId', 'name', 'trips', 'base', 'bonus', 'tipsNotCharged', 'total'],
     rows,
     basename: 'rider-earnings'
   });

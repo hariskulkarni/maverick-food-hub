@@ -11,6 +11,7 @@
  */
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/auth';
+import { userCanAccessRestaurant } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { rateLimit } from '@/server/http/rate-limit';
 import { reconcilePhonePePayment } from '@/server/payments/reconcile';
@@ -35,6 +36,7 @@ export async function GET(req: NextRequest) {
       id: true,
       code: true,
       customerId: true,
+      branch: { select: { restaurantId: true } },
       status: true,
       payments: {
         where: { providerName: 'phonepe' },
@@ -45,10 +47,13 @@ export async function GET(req: NextRequest) {
     },
   });
   if (!order) return new Response('Not found', { status: 404 });
-  // Customers may only poll their own orders.
-  if (order.customerId !== session.user.id && session.user.role === 'CUSTOMER') {
-    return new Response('Forbidden', { status: 403 });
-  }
+  // The customer who placed it, that restaurant's team, or a super admin.
+  const { id: uid, role } = session.user;
+  const allowed =
+    order.customerId === uid ||
+    role === 'SUPER_ADMIN' ||
+    ((role === 'ADMIN' || role === 'KITCHEN') && (await userCanAccessRestaurant(uid, order.branch.restaurantId)));
+  if (!allowed) return new Response('Forbidden', { status: 403 });
 
   const payment = order.payments[0];
   if (!payment) {

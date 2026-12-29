@@ -9,33 +9,10 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { toTrimmedString } from '@/server/rider-safety';
+import { serializeRiderSos } from '@/server/safety/sos';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function serialize(alert: {
-  id: string;
-  assignmentId: string | null;
-  lat: number | null;
-  lng: number | null;
-  status: string;
-  note: string | null;
-  triggeredAt: Date;
-  resolvedAt: Date | null;
-  resolvedNote: string | null;
-}) {
-  return {
-    id: alert.id,
-    assignmentId: alert.assignmentId,
-    lat: alert.lat,
-    lng: alert.lng,
-    status: alert.status,
-    note: alert.note,
-    triggeredAt: alert.triggeredAt.toISOString(),
-    resolvedAt: alert.resolvedAt?.toISOString() ?? null,
-    resolvedNote: alert.resolvedNote,
-  };
-}
 
 export async function POST(
   req: NextRequest,
@@ -67,7 +44,7 @@ export async function POST(
 
   // Already resolved / cancelled — return as-is rather than overwriting history.
   if (alert.status !== 'ACTIVE') {
-    return Response.json({ alert: serialize(alert) });
+    return Response.json({ alert: serializeRiderSos(alert) });
   }
 
   const updated = await prisma.sosAlert.update({
@@ -79,5 +56,5 @@ export async function POST(
     },
   });
 
-  return Response.json({ alert: serialize(updated) });
+  return Response.json({ alert: serializeRiderSos(updated) });
 }

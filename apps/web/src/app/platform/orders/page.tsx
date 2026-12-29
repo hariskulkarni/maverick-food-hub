@@ -1,6 +1,7 @@
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { OrdersExplorer } from './explorer';
+import { CANCELLED_STATUSES } from '@/lib/order-actions';
 import { money } from '@/lib/utils';
 import { ScrollText, Wallet, Clock, AlertTriangle } from 'lucide-react';
 
@@ -22,7 +23,7 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
   : null;
 
   const where: any = {};
-  if (status) where.status = status;
+  if (status) where.status = status === 'CANCELLED' ? { in: [...CANCELLED_STATUSES] } : status;
   if (payment) where.paymentMethod = payment;
   if (since) where.placedAt = { gte: since };
   if (restaurantId) where.branch = { restaurantId };
@@ -50,9 +51,9 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
     }),
     prisma.order.count({ where }),
     prisma.restaurant.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
-    prisma.order.aggregate({ where: { ...where, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED'] } }, _sum: { total: true } }),
-    prisma.order.aggregate({ where: { status: { notIn: ['CANCELLED', 'PAYMENT_FAILED'] }, placedAt: { gte: today } }, _sum: { total: true }, _count: true }),
-    prisma.order.aggregate({ where: { status: { notIn: ['CANCELLED', 'PAYMENT_FAILED'] }, placedAt: { gte: yesterday, lt: today } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { ...where, status: { notIn: [...CANCELLED_STATUSES, 'PAYMENT_FAILED'] } }, _sum: { total: true } }),
+    prisma.order.aggregate({ where: { status: { notIn: [...CANCELLED_STATUSES, 'PAYMENT_FAILED'] }, placedAt: { gte: today } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { status: { notIn: [...CANCELLED_STATUSES, 'PAYMENT_FAILED'] }, placedAt: { gte: yesterday, lt: today } }, _sum: { total: true }, _count: true }),
     // Avg fulfillment time over the matching window for delivered orders
     prisma.order.findMany({
       where: { ...where, status: 'DELIVERED', placedAt: { not: undefined }, deliveredAt: { not: null } },

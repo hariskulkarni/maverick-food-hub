@@ -236,6 +236,33 @@ export default function ProfileScreen() {
     ]);
   }
 
+  function confirmDeletion() {
+    Alert.alert(
+      'Delete your account and documents?',
+      'We delete your identity documents, name, phone, email, photo and emergency contacts. Delivery, payout and cash records stay without your contact details.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Ask for deletion',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const r = await api.requestAccountDeletion();
+              Alert.alert(
+                'Request saved',
+                r.settleFirst.length > 0
+                  ? `Our team completes it after this is settled: ${r.settleFirst.join(', ')}.`
+                  : 'Our team will complete it. You can follow it under Help & Support.'
+              );
+            } catch (e) {
+              Alert.alert('Could not send the request', e instanceof ApiError ? e.message : 'Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  }
+
   function confirmSignOut() {
     Alert.alert('Sign out', 'You will need your phone number and an OTP to sign back in.', [
       { text: 'Cancel', style: 'cancel' },
@@ -512,6 +539,16 @@ export default function ProfileScreen() {
             route="/support"
           />
         </View>
+
+        {/* Privacy */}
+        <Pressable
+          style={({ pressed }) => [styles.kycUploadBtn, pressed && styles.kycRowPressed]}
+          onPress={confirmDeletion}
+          accessibilityRole="button"
+        >
+          <Ionicons name="trash-outline" size={18} color={colors.danger} />
+          <Text style={[styles.kycUploadText, { color: colors.danger }]}>Delete my account and documents</Text>
+        </Pressable>
 
         {/* Sign out */}
         <Pressable style={styles.signOut} onPress={confirmSignOut}>

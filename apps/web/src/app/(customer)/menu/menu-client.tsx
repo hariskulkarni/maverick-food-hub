@@ -89,7 +89,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
         {showSearch && (
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search menu" className="pl-9" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search menu" placeholder="Search menu" className="pl-9" />
           </div>
         )}
         {showFilters && <DietPicker diet={diet} setDiet={setDiet} />}
@@ -119,7 +119,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
         <div className="flex gap-2 items-center">
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search dishes" className="pl-9 h-9" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search dishes" placeholder="Search dishes" className="pl-9 h-9" />
           </div>
           <div className="shrink-0">
             <DietPicker diet={diet} setDiet={setDiet} compact />
@@ -206,6 +206,8 @@ function DietPicker({ diet, setDiet, compact = false }: { diet: Diet; setDiet: (
             key={o.value}
             data-active={active}
             onClick={() => setDiet(o.value)}
+            aria-label={o.label}
+            aria-pressed={active}
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${active ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent text-muted-foreground'} ${o.cls}`}
           >
             {Icon && <Icon className="size-3" />}

@@ -4,7 +4,7 @@
  *
  * Two paths:
  *   - Android / Chromium: captures the `beforeinstallprompt` event, suppresses
- *     the browser's mini-infobar, and surfaces our own branded card with an
+ *     the browser's mini-infobar, and surfaces our own slim bar with an
  *     Install button that triggers the native prompt.
  *   - iOS Safari: never fires `beforeinstallprompt`, so we detect it and show
  *     "tap Share → Add to Home Screen" instructions instead.
@@ -18,7 +18,8 @@
  * access happens inside effects.
  */
 import { useEffect, useState } from 'react';
-import { Download, Share, X, Smartphone, Plus } from 'lucide-react';
+import { Download, Share, X } from 'lucide-react';
+import { COOKIE_CHOICE_EVENT, hasCookieChoice } from '@/components/cookie-consent';
 
 /** Minimal type for the non-standard `beforeinstallprompt` event. */
 interface BeforeInstallPromptEvent extends Event {
@@ -65,6 +66,14 @@ export function InstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIos, setShowIos] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  // Never on top of the cookie banner: wait until that choice is made.
+  const [cookieDone, setCookieDone] = useState(false);
+  useEffect(() => {
+    setCookieDone(hasCookieChoice());
+    const done = () => setCookieDone(true);
+    window.addEventListener(COOKIE_CHOICE_EVENT, done);
+    return () => window.removeEventListener(COOKIE_CHOICE_EVENT, done);
+  }, []);
 
   useEffect(() => {
     // Bail entirely if installed or recently dismissed.
@@ -117,7 +126,7 @@ export function InstallPrompt() {
 
   if (dismissed) return null;
   const visible = Boolean(deferred) || showIos;
-  if (!visible) return null;
+  if (!visible || !cookieDone) return null;
 
   return (
     <div
@@ -128,71 +137,35 @@ export function InstallPrompt() {
       aria-label="Install Flavrly app"
     >
       <div className="mx-auto max-w-md px-3 md:mx-0 md:max-w-sm md:px-0">
-        <div className="reveal relative overflow-hidden rounded-2xl border border-primary/15 bg-background/90 p-4 shadow-xl shadow-primary/15 backdrop-blur-md">
-          {/* Coral accent wash */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 -top-px h-1 bg-gradient-to-r from-primary via-primary/70 to-transparent"
-          />
-
+        <div className="reveal flex items-center gap-2 rounded-xl border border-primary/15 bg-background/95 py-1 pl-3 pr-1 text-sm shadow-lg backdrop-blur-md">
+          <p className="min-w-0 flex-1">
+            {showIos ? (
+              // iOS Safari can't be triggered programmatically — guide the gesture.
+              <>
+                Install: tap <Share className="inline size-4 text-primary" aria-hidden="true" /> Share, then Add to Home Screen
+              </>
+            ) : (
+              'Add Flavrly to your home screen'
+            )}
+          </p>
+          {!showIos && (
+            <button
+              type="button"
+              onClick={onInstall}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 font-semibold text-primary-foreground tap-press"
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Install
+            </button>
+          )}
           <button
             type="button"
             onClick={persistDismiss}
             aria-label="Dismiss install prompt"
-            className="absolute right-2 top-2 grid size-8 place-items-center rounded-full text-muted-foreground tap-press hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground tap-press hover:bg-accent"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
-
-          <div className="flex items-start gap-3 pr-6">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Smartphone className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="display text-base font-semibold leading-tight">Install Flavrly</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                Add to your home screen for faster ordering, offline browsing &amp; order tracking.
-              </p>
-            </div>
-          </div>
-
-          {showIos ? (
-            // iOS Safari can't be triggered programmatically — guide the gesture.
-            <div className="mt-3 rounded-xl bg-muted/50 px-3 py-2.5 text-sm text-foreground">
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                Tap
-                <span className="inline-flex items-center gap-1 rounded-md bg-background px-1.5 py-0.5 font-medium shadow-sm">
-                  <Share className="size-3.5 text-primary" aria-hidden="true" />
-                  Share
-                </span>
-                then
-                <span className="inline-flex items-center gap-1 rounded-md bg-background px-1.5 py-0.5 font-medium shadow-sm">
-                  <Plus className="size-3.5 text-primary" aria-hidden="true" />
-                  Add to Home Screen
-                </span>
-              </span>
-            </div>
-          ) : (
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onInstall}
-                aria-label="Install Flavrly to your home screen"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/90 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 tap-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              >
-                <Download className="size-4" aria-hidden="true" />
-                Install
-              </button>
-              <button
-                type="button"
-                onClick={persistDismiss}
-                aria-label="Not now"
-                className="rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground tap-press hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                Not now
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </div>

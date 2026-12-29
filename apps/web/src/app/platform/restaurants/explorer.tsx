@@ -9,7 +9,10 @@ import { Badge } from '@/components/ui/badge';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { QrCard } from '@/components/qr-card';
 import { AddStaffDialog } from './[id]/add-staff-dialog';
+import { BranchFssai } from './[id]/branch-fssai';
+import { showOwnerNotice } from './[id]/owner-notice';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
 import {
   DndContext,
   DragEndEvent,
@@ -235,6 +238,11 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
             </div>
             <Button size="sm" variant="outline" onClick={onOpen}>Open <ArrowUpRight className="size-3.5" /></Button>
           </div>
+          {r.fssaiIssue && (
+            <p className={`mt-2 flex items-start gap-1.5 text-xs font-medium ${r.status === 'ACTIVE' ? 'text-destructive' : 'text-warning'}`}>
+              <AlertTriangle className="size-3.5 shrink-0 mt-px" /> {r.fssaiIssue}{r.status === 'ACTIVE' ? ' (restaurant is live)' : ''}
+            </p>
+          )}
           {r.tagline && <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{r.tagline}</p>}
           <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
             <Mini label="Owner"      value={r.owner?.name || r.owner?.email || '—'} />
@@ -303,8 +311,11 @@ function RestaurantDrawer({ id, onClose, onChanged }: { id: string; onClose: () 
 
   async function lifecycle(action: 'approve' | 'reject' | 'suspend', body?: any) {
     const r = await fetch(`/api/platform/restaurants/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    if (!r.ok) return toast.error('Failed: ' + (await r.text()));
-    toast.success('Done');
+    if (!r.ok) return reportApiError(r, 'Not done');
+    const d = await r.json().catch(() => ({} as any));
+    if (r.status === 202) toast.info('Sent for approval', { description: d.summary });
+    else if (d.ownerNotice) showOwnerNotice(d.ownerNotice);
+    else toast.success('Done');
     load(); onChanged();
   }
 
@@ -637,6 +648,7 @@ function RestaurantDrawer({ id, onClose, onChanged }: { id: string; onClose: () 
                 <div className="font-medium truncate">{b.name}</div>
                 <div className="text-[11px] text-muted-foreground truncate">{b.line1}, {b.city} {b.postalCode}</div>
                 <div className="text-[10px] text-muted-foreground">Service radius {b.serviceRadiusKm}km · Tax {b.taxRatePct}% · {b.isActive ? 'Active' : 'Paused'}</div>
+                <BranchFssai restaurantId={r.id} branch={b} onSaved={() => { void load(); onChanged(); }} />
               </div>
               <div className="text-right text-xs text-muted-foreground tabular-nums">
                 <div>{b._count.menuItems} dishes</div>

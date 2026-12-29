@@ -22,18 +22,20 @@ import {
   QrType
 } from '@prisma/client';
 import argon2 from 'argon2';
+import { refuseProductionSeed, seedPassword } from './seed-guard';
 import { nanoid } from 'nanoid';
 import { FOOD_IMAGES, COMBO_IMAGES, CATEGORY_IMAGES, FOOD_FALLBACK } from '../src/lib/food-images';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  refuseProductionSeed();
   console.log('▶︎ Seeding database…');
 
   // ── Users (passwords) ────────────────────────────────────────────────────
-  const adminPass = await argon2.hash('Admin@12345');
-  const kitchenPass = await argon2.hash('Kitchen@12345');
-  const superPass = await argon2.hash('Super@12345');
+  const adminPass = await argon2.hash(seedPassword('SEED_ADMIN_PASSWORD'));
+  const kitchenPass = await argon2.hash(seedPassword('SEED_KITCHEN_PASSWORD'));
+  const superPass = await argon2.hash(seedPassword('SEED_SUPER_PASSWORD'));
 
   // ── Platform super admin ──────────────────────────────────────────────────
   await prisma.user.upsert({
@@ -798,11 +800,11 @@ async function main() {
   }
 
   console.log('✓ Seed complete.');
-  console.log('  Super admin:    super@platform.local / Super@12345  → /platform');
-  console.log('  Restaurant 1:   admin@restaurant.local / Admin@12345  → /admin   (Combo Nation, ACTIVE, Indian — 17 items + 1 combo)');
-  console.log('  Restaurant 2:   owner@spice-route.local / Admin@12345 → /admin   (Spice Route, PENDING — approve at /platform)');
-  console.log('  Restaurant 3:   admin@bistro-cinque.local / Admin@12345 → /admin (Wrap n Roll, ACTIVE, Italian — 12 items, AT Agraharam branch)');
-  console.log('  Kitchen:        kitchen@restaurant.local / Kitchen@12345 → /kitchen');
+  console.log('  Super admin:    super@platform.local / (SEED_SUPER_PASSWORD)  → /platform');
+  console.log('  Restaurant 1:   admin@restaurant.local / (SEED_ADMIN_PASSWORD)  → /admin   (Combo Nation, ACTIVE, Indian — 17 items + 1 combo)');
+  console.log('  Restaurant 2:   owner@spice-route.local / (SEED_ADMIN_PASSWORD) → /admin   (Spice Route, PENDING — approve at /platform)');
+  console.log('  Restaurant 3:   admin@bistro-cinque.local / (SEED_ADMIN_PASSWORD) → /admin (Wrap n Roll, ACTIVE, Italian — 12 items, AT Agraharam branch)');
+  console.log('  Kitchen:        kitchen@restaurant.local / (SEED_KITCHEN_PASSWORD) → /kitchen');
   console.log('  Customer:       +919876500001  (Priya — favorites Combo Nation + Hyderabadi Biryani)');
   console.log('  Customer:       +919876500002  (Rahul)');
   console.log('  Rider:          +919876500011  (Sandeep K. — has active OFD delivery + 2 pending COD reconciliations = ₹450)');

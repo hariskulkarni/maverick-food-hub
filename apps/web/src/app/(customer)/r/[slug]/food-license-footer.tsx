@@ -10,7 +10,7 @@ interface Props {
 /**
  * Public FSSAI licence footer, shown at the bottom of a restaurant's menu —
  * the same trust signal Swiggy/Zomato display ("Lic. No. …"). Renders nothing
- * when the restaurant hasn't captured a licence number yet. If a scan/photo is
+ * when there is no valid, unexpired licence number (see publicFssai). If a scan/photo is
  * on file, the number links out to view it in a new tab so customers can
  * verify it themselves.
  *

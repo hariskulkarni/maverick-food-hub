@@ -113,3 +113,20 @@ export async function giveBackWalletAndPoints(tx: Tx, orderId: string): Promise<
   }
   return out;
 }
+
+/** A fully refunded order earns nothing. Takes back at most what the customer still has; the marker row makes a repeat do nothing. */
+export async function takeBackEarnedPoints(tx: Tx, orderId: string): Promise<number> {
+  const earned = await tx.loyaltyTransaction.findFirst({ where: { orderId, type: 'EARN' }, select: { accountId: true, points: true } });
+  if (!earned || earned.points <= 0) return 0;
+  if (await tx.loyaltyTransaction.findFirst({ where: { orderId, type: 'ADJUSTMENT', points: { lt: 0 } }, select: { id: true } })) return 0;
+  const account = await tx.loyaltyAccount.findUniqueOrThrow({ where: { id: earned.accountId }, select: { pointsBalance: true } });
+  const points = Math.min(earned.points, account.pointsBalance);
+  if (points <= 0) return 0;
+  const taken = await tx.loyaltyAccount.updateMany({
+    where: { id: earned.accountId, pointsBalance: { gte: points } },
+    data: { pointsBalance: { decrement: points }, lifetimeEarn: { decrement: points } },
+  });
+  if (taken.count === 0) return 0; // spent at this very moment: keep the refund, not the points
+  await tx.loyaltyTransaction.create({ data: { accountId: earned.accountId, orderId, type: 'ADJUSTMENT', points: -points, note: 'Points removed: order refunded' } });
+  return points;
+}

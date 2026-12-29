@@ -84,7 +84,7 @@ beforeAll(async () => {
 });
 
 describe('settlement report rail detection (DB)', () => {
-  it('youpi delivered order: no fee, no payout, receivable; platform-collected PhonePe order is paid out', async () => {
+  it('youpi delivered order: no fee, the restaurant owes the deductions; platform-collected PhonePe order is paid out', async () => {
     const t = await tenant('es');
     await order(t.branchId, { status: 'DELIVERED', provider: 'youpi' });
     const { orderId } = await order(t.branchId, { status: 'DELIVERED', provider: 'phonepe' });
@@ -94,9 +94,9 @@ describe('settlement report rail detection (DB)', () => {
     const psp = rep.lines.find((l) => l.settlementMode === 'PLATFORM_COLLECTED')!;
     expect(psp).toMatchObject({ paymentFee: 2, commission: 10 });
     expect(psp.payout).toBeGreaterThan(0);
-    expect(direct).toMatchObject({ paymentFee: 0, commission: 10, payout: 0, collectedByMerchant: 100 });
+    expect(direct).toMatchObject({ paymentFee: 0, commission: 10, payout: -11.9, collectedByMerchant: 100 }); // 10 + 1.80 GST + 0.10 TDS
     expect(direct.commissionReceivable).toBe(direct.netDeductions);
-    expect(rep.summary.netPayout).toBe(psp.payout);
+    expect(rep.summary.netPayout).toBeCloseTo(psp.payout - 11.9, 2);
     expect(rep.summary.directToMerchantOrders).toBe(1);
     expect(rep.summary.commissionReceivable).toBe(direct.commissionReceivable);
   });
@@ -128,7 +128,7 @@ describe('buildPgReconciliationReport', () => {
       orderId: o1.orderId, gatewayId: `gw-${o1.orderId}`, merchant: 'ea kitchen', receivingAccount: 'ea***@okbank / XXXX4321',
       utr: 'UTRA1000001', expectedAmountPaise: 10000, observedAmountPaise: 10000, bankConfirmedAmountPaise: 20000,
       reconStatus: 'CAPTURED', refundStatus: 'PARTIAL', refundedPaise: 2500, refundPendingPaise: 0, adjustmentsPaise: 10000,
-      feesPaise: 0, platformCommissionPaise: 1000, netMerchantValuePaise: 20000 - 2500 - 0 - 1000,
+      feesPaise: 0, platformCommissionPaise: 750, netMerchantValuePaise: 20000 - 2500 - 0 - 750, // 10% of the 75 kept
       exceptionReason: 'OVERCOLLECTION: order already has a live payment',
     });
     for (const k of Object.keys(r1) as (keyof typeof r1)[]) {
@@ -136,7 +136,7 @@ describe('buildPgReconciliationReport', () => {
     }
     const r2 = rep.rows.find((r) => r.attemptId === a2)!;
     expect(r2).toMatchObject({ bankConfirmedAmountPaise: 0, platformCommissionPaise: 0, netMerchantValuePaise: 0, refundStatus: 'NONE', reconStatus: 'OBSERVED' });
-    expect(rep.totals).toMatchObject({ bankConfirmedAmountPaise: 20000, refundedPaise: 2500, platformCommissionPaise: 1000, feesPaise: 0 });
+    expect(rep.totals).toMatchObject({ bankConfirmedAmountPaise: 20000, refundedPaise: 2500, platformCommissionPaise: 750, feesPaise: 0 });
 
     const csv = pgReconciliationCsv(rep);
     const lines = csv.split('\r\n');

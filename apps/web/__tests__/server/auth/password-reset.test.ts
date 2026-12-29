@@ -9,6 +9,7 @@ const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
 const { db, audit, emailSend, recordLoginSuccess } = vi.hoisted(() => {
 const db: any = {
+  $queryRaw: vi.fn(async () => []),
   user: { findUnique: vi.fn(), update: vi.fn(async () => ({})) },
   passwordResetToken: {
     create: vi.fn(async () => ({})),

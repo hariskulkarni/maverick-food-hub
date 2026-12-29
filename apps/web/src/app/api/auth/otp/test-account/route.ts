@@ -10,23 +10,25 @@
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { sendOtp, OtpRateLimitedError } from '@/server/otp';
+import { sendOtp, OtpRateLimitedError, OtpDeliveryError } from '@/server/otp';
 import { findActiveTestAccount } from '@/server/test-accounts';
 import { parseJsonBody } from '@/server/http/validate';
 import { rateLimit } from '@/server/http/rate-limit';
+import { toIndianMobileE164 } from '@/server/phone';
 import { clientIp } from '@/server/http/client-ip';
 
 const Body = z.object({ phone: z.string().min(8).max(20) });
 
 export async function POST(req: NextRequest) {
-  const rl = await rateLimit(req, { name: 'otp-test-account', limit: 10, windowMs: 60_000 });
+  const rl = await rateLimit(req, { name: 'otp-test-account', limit: 30, windowMs: 60_000 });
   if (!rl.ok) return rl.response;
 
   const parsed = await parseJsonBody(req, Body);
   if (!parsed.ok) return parsed.response;
-  if (!(await findActiveTestAccount(parsed.data.phone))) return Response.json({ testAccount: false });
+  const phone = toIndianMobileE164(parsed.data.phone);
+  if (!phone || !(await findActiveTestAccount(phone))) return Response.json({ testAccount: false });
   try {
-    const r = await sendOtp({ phone: parsed.data.phone, purpose: 'login', ipAddress: clientIp(req.headers) ?? undefined });
+    const r = await sendOtp({ phone, purpose: 'login', ipAddress: clientIp(req.headers) ?? undefined });
     return Response.json({ testAccount: true, ...r });
   } catch (e) {
     if (e instanceof OtpRateLimitedError) {
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
         { status: 429, headers: { 'Retry-After': String(e.retryAfterSeconds) } }
       );
     }
+    if (e instanceof OtpDeliveryError) return Response.json({ testAccount: true, error: e.message }, { status: 502 });
     return Response.json({ testAccount: true, error: (e as Error).message }, { status: 400 });
   }
 }

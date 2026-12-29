@@ -18,6 +18,12 @@ import { Cookie, X } from 'lucide-react';
  * Values: 'all' (accepted non-essential) | 'essential' (declined non-essential).
  */
 const KEY = 'flavrly_cookie_consent';
+/** Fired once the visitor has chosen, so other prompts can wait their turn. */
+export const COOKIE_CHOICE_EVENT = 'flavrly:cookie-choice';
+
+export function hasCookieChoice(): boolean {
+  try { return !!localStorage.getItem(KEY); } catch { return false; }
+}
 
 function persist(value: 'all' | 'essential') {
   try {
@@ -42,9 +48,7 @@ export function CookieConsent() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    let decided = false;
-    try { decided = !!localStorage.getItem(KEY); } catch { decided = false; }
-    if (!decided) setShow(true);
+    if (!hasCookieChoice()) setShow(true);
   }, []);
 
   // While the banner is up, pad the page by its height so it never sits on top
@@ -66,6 +70,7 @@ export function CookieConsent() {
   function choose(value: 'all' | 'essential') {
     persist(value);
     setShow(false);
+    window.dispatchEvent(new Event(COOKIE_CHOICE_EVENT));
   }
 
   return (
@@ -78,36 +83,36 @@ export function CookieConsent() {
     >
       {/* Compact on phones (one short line + two small buttons); full copy from md up. */}
       <div className="mx-auto max-w-3xl rounded-xl md:rounded-2xl border bg-card/95 backdrop-blur shadow-lg p-3 md:p-5">
-        <div className="flex items-center md:items-start gap-3">
+        <div className="flex items-start gap-3">
           <div className="hidden md:grid size-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
             <Cookie className="size-5" />
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs md:hidden text-muted-foreground">
-              We use essential cookies to keep you signed in.{' '}
+          <div className="min-w-0 flex-1 max-md:flex max-md:items-center max-md:gap-2">
+            <p className="flex-1 text-xs md:hidden text-muted-foreground">
+              We use essential cookies.{' '}
               <Link href="/cookies" className="text-primary underline underline-offset-2">Policy</Link>
             </p>
             <p className="hidden md:block text-sm font-semibold">We use cookies</p>
             <p className="hidden md:block mt-1 text-[13px] leading-relaxed text-muted-foreground">
               We use strictly-necessary cookies to keep you signed in and remember your cart.
-              With your consent we may also use optional cookies to understand usage and improve
-              the app. See our{' '}
+              We use no analytics or advertising cookies today. If you accept all, we may use optional
+              ones later. See our{' '}
               <Link href="/cookies" className="text-primary underline underline-offset-2">Cookie Policy</Link>.
             </p>
-            <div className="mt-2 md:mt-3 flex flex-wrap items-center gap-2">
+            <div className="md:mt-3 flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => choose('all')}
                 className="inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-xs md:text-sm font-semibold text-primary-foreground hover:bg-primary/90"
               >
-                Accept all
+                Accept<span className="max-md:sr-only">&nbsp;all</span>
               </button>
               <button
                 type="button"
                 onClick={() => choose('essential')}
                 className="inline-flex min-h-11 items-center rounded-md border bg-card px-3 text-xs md:text-sm font-medium hover:bg-accent"
               >
-                Essential only
+                Essential<span className="max-md:sr-only">&nbsp;only</span>
               </button>
             </div>
           </div>

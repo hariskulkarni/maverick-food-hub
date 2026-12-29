@@ -5,15 +5,16 @@
  *   - Hosted APK  → streamed from PRIVATE storage (never a static URL) with
  *                   Content-Type, Content-Disposition, Content-Length and the
  *                   SHA-256 in X-Checksum-SHA256.
- *   - External    → 302 to the registered download URL / store listing.
- *   - None active → 302 back to /rider-app?download=unavailable.
+ *   - External    → 302 to the registered download URL / store listing, after
+ *                   checking that the link still works.
+ *   - None usable → 302 back to /rider-app?download=unavailable.
  * Every successful hand-off increments AppRelease.downloadCount. Rate-limited
  * per IP (the APK is large; this stops a single client hammering it).
  */
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { openPrivateStream } from '@/server/storage';
-import { APK_MIME, downloadFileName, getActiveRelease, parseChannel, parsePlatform } from '@/server/app-releases';
+import { APK_MIME, downloadFileName, getActiveRelease, parseChannel, parsePlatform, workingSource } from '@/server/app-releases';
 import { rateLimit } from '@/server/http/rate-limit';
 import { log } from '@/server/log';
 
@@ -35,11 +36,17 @@ export async function GET(req: NextRequest) {
   const release = await getActiveRelease(platform, channel);
   if (!release) return unavailable('unavailable');
 
+  const source = await workingSource(release);
+  if (!source) {
+    log.error({ releaseId: release.id }, 'rider-app download: the registered link is dead');
+    return unavailable('unavailable');
+  }
+
   const count = () =>
     prisma.appRelease.update({ where: { id: release.id }, data: { downloadCount: { increment: 1 } } }).catch(() => {});
 
-  if (release.fileRef) {
-    const file = await openPrivateStream(release.fileRef);
+  if (source.kind === 'file') {
+    const file = await openPrivateStream(source.ref);
     if (!file) {
       log.error({ releaseId: release.id }, 'rider-app download: release file missing from private storage');
       return unavailable('unavailable');
@@ -56,8 +63,6 @@ export async function GET(req: NextRequest) {
     return new Response(file.stream, { status: 200, headers });
   }
 
-  const target = release.downloadUrl || release.storeUrl;
-  if (!target) return unavailable('unavailable');
   await count();
-  return new Response(null, { status: 302, headers: { Location: target, 'Cache-Control': 'no-store' } });
+  return new Response(null, { status: 302, headers: { Location: source.url, 'Cache-Control': 'no-store' } });
 }

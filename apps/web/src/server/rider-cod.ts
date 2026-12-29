@@ -14,6 +14,7 @@
  * All helpers take a transaction client and are idempotent.
  */
 import { PaymentMethod, type Prisma } from '@prisma/client';
+import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 
 /** Statuses where the rider is still physically holding the cash. */
 export const COD_CASH_HELD_STATUSES = ['COLLECTED', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING'] as const;
@@ -76,4 +77,56 @@ export async function codCashInHand(
     _sum: { amountCollected: true },
   });
   return Math.round(Number(agg._sum.amountCollected ?? 0) * 100) / 100;
+}
+
+/**
+ * Most COD cash (₹) one fleet rider may carry before new COD orders are withheld.
+ * Default 3000: a handful of typical orders, so a loss or theft stays small
+ * while a rider can still work a shift between deposits. Prepaid orders are
+ * never affected, nor are dedicated riders (their cash goes to the restaurant;
+ * see checkRiderEligibility). Edited on /platform/rider-settings.
+ */
+export const DEFAULT_RIDER_COD_LIMIT = 3000;
+export const RIDER_COD_LIMIT_BOUNDS = { min: 500, max: 50_000 } as const;
+
+// Stored in the shared platform config blob, typed locally like the other rider settings.
+type CodLimitConfig = { riderCodLimit?: number };
+
+export async function getRiderCodLimit(): Promise<number> {
+  const n = Number(((await getPlatformSecurity().catch(() => ({}))) as CodLimitConfig)?.riderCodLimit);
+  return n >= RIDER_COD_LIMIT_BOUNDS.min && n <= RIDER_COD_LIMIT_BOUNDS.max ? n : DEFAULT_RIDER_COD_LIMIT;
+}
+
+export async function setRiderCodLimit(limit: number): Promise<void> {
+  await setPlatformSecurity({ riderCodLimit: limit } as Parameters<typeof setPlatformSecurity>[0]);
+}
+
+/**
+ * May this rider take a COD order worth `amount`? Counts cash in hand plus cash
+ * still to be collected on orders the rider holds now. A rider carrying nothing
+ * may always take one order, so a single large order is never undeliverable.
+ * shortcut: checked before the claim transaction, two simultaneous claims can
+ * pass together; move inside the transaction if riders are seen going over.
+ */
+export async function codLimitAllows(
+  db: Pick<Prisma.TransactionClient, 'codCollection'>,
+  riderId: string,
+  amount: number,
+  orderId?: string,
+): Promise<{ ok: boolean; outstanding: number; limit: number }> {
+  const [limit, held, pending] = await Promise.all([
+    getRiderCodLimit(),
+    codCashInHand(db, riderId),
+    db.codCollection.aggregate({
+      where: {
+        riderId,
+        status: 'PENDING_COLLECTION',
+        orderId: orderId ? { not: orderId } : undefined,
+        order: { assignment: { riderId, status: { in: ['PENDING', 'ACCEPTED', 'PICKED_UP'] } } },
+      },
+      _sum: { amountToCollect: true },
+    }),
+  ]);
+  const outstanding = Math.round((held + Number(pending._sum.amountToCollect ?? 0)) * 100) / 100;
+  return { ok: outstanding === 0 || outstanding + amount <= limit, outstanding, limit };
 }

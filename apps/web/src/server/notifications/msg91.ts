@@ -1,27 +1,28 @@
 /**
- * MSG91 SMS adapter — India-friendly transactional SMS provider.
+ * MSG91 SMS adapter, on the v5 Flow API (one approved template per message).
  *
- * We use the simpler `sendhttp.php` endpoint for plain transactional sends.
- * If a `dltTemplateId` is supplied we forward it as the DLT_TE_ID query param,
- * which MSG91 requires for Indian DLT-registered templates.
+ * POST https://control.msg91.com/api/v5/flow, header `authkey`, body
+ *   { template_id, short_url, recipients: [{ mobiles, VAR1, VAR2, … }] }
+ * and { type: 'success', message: <request id> } when accepted. The sender id
+ * and the DLT template id are stored on the MSG91 template, not sent here.
  *
- * Docs: https://docs.msg91.com/sms/
+ * Docs: https://docs.msg91.com/sms/send-sms.openapi.yml (checked 2026-12-28)
  *
- * No external SDK — uses global fetch.
+ * No external SDK: uses global fetch.
  */
 
 export interface Msg91Config {
   authKey: string;
-  senderId: string;
-  /** MSG91 route: '4' = transactional, '1' = promotional. Default '4'. */
+  /** Only used by the balance check. */
   route?: string;
-  /** DLT template ID (mandatory for India transactional SMS). */
-  dltTemplateId?: string;
 }
 
 interface SendArgs {
   to: string;
-  body: string;
+  /** MSG91 template id of the approved message. */
+  templateId: string;
+  /** Values for ##VAR1##, ##VAR2##… keyed VAR1, VAR2… */
+  vars: Record<string, string>;
 }
 
 export interface SendResult {
@@ -30,37 +31,28 @@ export interface SendResult {
   error?: string;
 }
 
-/** Strip leading + and non-digits — MSG91 wants plain country-code + number. */
+/** MSG91 wants country code + number, digits only. */
 function normalizeNumber(to: string): string {
-  return to.replace(/[^\d]/g, '');
+  const digits = to.replace(/[^\d]/g, '');
+  return digits.length === 10 ? `91${digits}` : digits;
 }
 
 export async function sendMsg91(cfg: Msg91Config, args: SendArgs): Promise<SendResult> {
   try {
-    const params = new URLSearchParams({
-      authkey: cfg.authKey,
-      mobiles: normalizeNumber(args.to),
-      message: args.body,
-      sender: cfg.senderId,
-      route: cfg.route || '4',
-      country: '91',
-      response: 'json'
+    const res = await fetch('https://control.msg91.com/api/v5/flow', {
+      method: 'POST',
+      headers: { authkey: cfg.authKey, accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        template_id: args.templateId,
+        short_url: '0',
+        recipients: [{ mobiles: normalizeNumber(args.to), ...args.vars }]
+      })
     });
-    if (cfg.dltTemplateId) params.set('DLT_TE_ID', cfg.dltTemplateId);
-
-    const res = await fetch(`https://api.msg91.com/api/sendhttp.php?${params.toString()}`, {
-      method: 'GET'
-    });
-    const text = await res.text();
-    if (!res.ok) return { ok: false, error: `MSG91 HTTP ${res.status}: ${text.slice(0, 200)}` };
-
-    // MSG91 sendhttp.php returns a plain request-id string on success, or an
-    // error message starting with "ERROR" or containing "fail".
-    const trimmed = text.trim();
-    if (/^(error|fail)/i.test(trimmed) || trimmed.length === 0) {
-      return { ok: false, error: trimmed || 'Empty response' };
+    const json = (await res.json().catch(() => ({}))) as { type?: string; message?: string };
+    if (!res.ok || json.type !== 'success') {
+      return { ok: false, error: `MSG91 HTTP ${res.status}: ${String(json.message ?? 'no message').slice(0, 200)}` };
     }
-    return { ok: true, providerId: trimmed };
+    return { ok: true, providerId: json.message };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

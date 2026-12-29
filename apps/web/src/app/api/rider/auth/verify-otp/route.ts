@@ -9,8 +9,8 @@
  *
  * Body: { phone: string, code: string }
  * 200:  { token: string, expiresAt: string, rider: { id, name, phone } }
- * 401:  { error: 'invalid_code' }
- * 403:  { error: 'not_a_rider' | 'suspended' }
+ * 401:  { error: 'invalid_code' } (also when the number is not a rider)
+ * 403:  { error: 'suspended' }
  */
 import { NextRequest } from 'next/server';
 import { verifyRiderOtp } from '@/server/rider-otp-login';

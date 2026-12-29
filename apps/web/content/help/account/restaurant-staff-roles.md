@@ -21,14 +21,18 @@ Restaurant staff use one of two roles. Each account is linked to your restaurant
 ## Kitchen
 
 - Uses the [kitchen board](help:kitchen-board) at [/kitchen](/kitchen) to accept orders, move them to Preparing and Ready, and print KOTs.
+- Can mark a dish sold out, or put it back on sale, at [/kitchen/menu](/kitchen/menu). Prices and other menu details stay with admins.
 - Cannot open the admin pages – trying to sends them back to the sign-in page.
 - A kitchen login attached to a parent restaurant covers the kitchens of its child restaurants on one consolidated board.
 
 ## How staff accounts are created
 
 - The **owner account** is created when you sign up your restaurant and has the Admin role. See [Sign up and get approved](help:restaurant-signup-and-approval).
-- Additional Admin and Kitchen accounts are created by the platform team when they set up your restaurant. Each new account gets a temporary password, which the platform team shares with you.
-- There is currently no page in the restaurant admin to add or remove staff yourself. Contact platform support to add a team member, change a role or remove access.
+- An admin adds everyone else under **Team** at [/admin/team](/admin/team). The new login gets a temporary password that is shown once.
+
+## Change a role or remove someone
+
+Open [/admin/team](/admin/team). Change the role in the list, or tap the bin icon to remove access. The person is signed out everywhere at once. Admins can manage Kitchen logins; only the owner can change or remove another admin. The owner cannot be removed.
 
 ## Good to know
 

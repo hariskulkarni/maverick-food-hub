@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Pause, Play, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,7 +17,13 @@ const PRESETS = [
 
 const REASONS = ['Too busy', 'Out of stock', 'Equipment issue', 'Closing early', 'Other'];
 
-export function PauseControl({ branchId, initial }: { branchId: string; initial: Status }) {
+export function PauseControl({ branchId, initial, notOpen = null }: {
+  branchId: string;
+  initial: Status;
+  /** Why customers find it closed although it is not paused (outside opening hours, switched off). */
+  notOpen?: string | null;
+}) {
+  const router = useRouter();
   const [status, setStatus] = useState<Status>(initial);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,7 +70,8 @@ export function PauseControl({ branchId, initial }: { branchId: string; initial:
       if (!r.ok) { await reportApiError(r, 'Could not resume'); return; }
       const data = await r.json();
       setStatus(data);
-      toast.success('Branch is taking orders again');
+      toast.success('Pause ended');
+      router.refresh(); // the opening-hours text comes from the server
     } finally {
       setBusy(false);
     }
@@ -79,6 +87,11 @@ export function PauseControl({ branchId, initial }: { branchId: string; initial:
           Paused
           {status.indefinite ? ' — until you resume' : minutesLeft != null ? ` — ${minutesLeft} min left` : ''}
           {status.reason ? ` · ${status.reason}` : ''}
+        </span>
+      ) : notOpen ? (
+        <span className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm font-medium text-muted-foreground">
+          <span className="inline-block size-2 rounded-full bg-muted-foreground" />
+          {notOpen}
         </span>
       ) : (
         <span className="inline-flex items-center gap-2 rounded-full bg-success/10 px-3 py-1.5 text-sm font-medium text-success">

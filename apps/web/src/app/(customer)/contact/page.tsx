@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { brand } from '@/lib/brand';
+import { LegalIdentity } from '@/components/legal-identity';
 import { Card, CardContent } from '@/components/ui/card';
 import { ContactForm } from './contact-form';
 import {
   Phone,
   MessageCircle,
-  Clock,
   Mail,
   ShoppingBag,
   ChefHat,
@@ -15,7 +15,7 @@ import {
 
 export const metadata = {
   title: 'Contact',
-  description: `Get in touch with ${brand.name} — support hours, channels and help for customers, restaurants and riders.`
+  description: `Get in touch with ${brand.name} — support, complaints and help for customers, restaurants and riders.`
 };
 
 export default function ContactPage() {
@@ -55,7 +55,7 @@ export default function ContactPage() {
               {brand.supportWhatsapp}
             </a>
             <p className="mt-1 text-xs text-muted-foreground">
-              Fastest for order updates and quick questions.
+              For order updates and quick questions.
             </p>
           </CardContent>
         </Card>
@@ -70,17 +70,6 @@ export default function ContactPage() {
             </a>
             <p className="mt-1 text-xs text-muted-foreground">
               For refunds, billing and anything non-urgent.
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <h3 className="font-semibold flex items-center gap-2">
-              <Clock className="size-4" /> Support hours
-            </h3>
-            <p className="mt-2 text-sm text-foreground/90">Customer support: 9:00 — 23:00, every day</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Partner &amp; rider support: 8:00 — 22:00, Mon–Sat
             </p>
           </CardContent>
         </Card>
@@ -140,10 +129,30 @@ export default function ContactPage() {
       <section className="mt-12">
         <h2 className="display text-2xl font-semibold">Send us a message</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Fill this in and our support team will get back to you, usually within one business
-          day.
+          You get a ticket number as soon as you send this. Our support team replies by email.
         </p>
         <ContactForm />
+      </section>
+
+      <section id="grievance" className="mt-12 scroll-mt-20">
+        <h2 className="display text-2xl font-semibold">Complaints</h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>
+            Send your complaint with the form above and choose &ldquo;Complaint&rdquo;. For an order,{' '}
+            <Link href="/help" className="text-primary underline">report a problem</Link> and add the order number.
+          </li>
+          <li>
+            You see a ticket number on the screen at once. This confirms that we have your complaint. Keep the number.
+            An email does not get a ticket number, so please use the form.
+          </li>
+          <li>A person on our team looks at it and replies. We aim to resolve every complaint within one month.</li>
+          <li>Not solved? Send the form again with your ticket number and say that you want a second review.</li>
+        </ol>
+        <p className="mt-3 text-sm text-muted-foreground">
+          You can also call the National Consumer Helpline on 1915. For privacy, email{' '}
+          <a href={`mailto:${brand.privacyEmail}`} className="text-primary underline">{brand.privacyEmail}</a>.
+        </p>
+        <LegalIdentity className="mt-4" />
       </section>
 
       {/* The site footer is hidden on phones, so the policies are linked here too. */}
@@ -153,6 +162,7 @@ export default function ContactPage() {
             ['/refunds', 'Refund & Cancellation'],
             ['/delivery', 'Delivery Policy'],
             ['/pricing', 'Pricing & Charges'],
+            ['/partner-terms', 'Partner Terms'],
             ['/terms', 'Terms of Service'],
             ['/privacy', 'Privacy Policy']
           ].map(([href, label]) => (

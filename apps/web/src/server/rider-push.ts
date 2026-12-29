@@ -9,6 +9,7 @@
  * Every send is best-effort: a failure here must never break the order flow.
  */
 import { log } from './log';
+import { prisma } from './db';
 import { targetRidersForNewOrder } from './rider-sourcing';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -20,16 +21,26 @@ interface PushMessage {
   data?: Record<string, unknown>;
 }
 
+/** Android channel created by the rider app (lib/use-push-registration.ts). */
+const ORDERS_CHANNEL = 'orders';
+
 async function sendExpoPush(messages: PushMessage[]): Promise<void> {
   if (messages.length === 0) return;
   try {
     const res = await fetch(EXPO_PUSH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(messages),
+      body: JSON.stringify(messages.map((m) => ({ ...m, channelId: ORDERS_CHANNEL, priority: 'high', sound: 'default' }))),
     });
     if (!res.ok) {
       log.error({ status: res.status }, 'expo push send returned non-OK');
+      return;
+    }
+    // HTTP 200 still carries one ticket per message; a bad token or missing FCM key only shows there.
+    const { data } = (await res.json().catch(() => ({}))) as { data?: { status: string; message?: string; details?: { error?: string } }[] };
+    const errors = (Array.isArray(data) ? data : []).filter((t) => t.status === 'error');
+    if (errors.length > 0) {
+      log.error({ failed: errors.length, of: messages.length, reason: errors[0]?.details?.error ?? errors[0]?.message }, 'expo rejected rider push messages');
     }
   } catch (err) {
     log.error({ err }, 'expo push send threw');
@@ -58,6 +69,19 @@ export async function notifyRidersOfNewOrder(orderId: string): Promise<void> {
     await sendExpoPush(messages);
   } catch (err) {
     log.error({ err, orderId }, 'notifyRidersOfNewOrder failed');
+  }
+}
+
+/** Tell one rider that an order was assigned to them and needs an answer. Never throws. */
+export async function sendAssignmentPush(riderId: string, orderId: string): Promise<void> {
+  try {
+    const r = await prisma.riderProfile.findUnique({ where: { id: riderId }, select: { expoPushToken: true } });
+    if (!r?.expoPushToken) return;
+    await sendExpoPush([
+      { to: r.expoPushToken, title: 'Order assigned to you', body: 'Open the app and accept it, or it goes to another rider.', data: { kind: 'assigned', orderId } },
+    ]);
+  } catch (err) {
+    log.error({ err, orderId }, 'sendAssignmentPush failed');
   }
 }
 

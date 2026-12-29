@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const { db, verify, start, confirm, sec } = vi.hoisted(() => ({
-  db: { user: { findUnique: vi.fn() } },
+  db: { user: { findUnique: vi.fn() }, $queryRaw: vi.fn(async () => []) },
   verify: vi.fn(async () => true),
   start: vi.fn(async () => ({ qr: 'q', secret: 's', otpauth: 'o' })),
   confirm: vi.fn(async () => true),
@@ -66,7 +66,7 @@ describe('F6: precheck / enroll honour the login lockout', () => {
     sec.isLockedOut.mockReturnValue(true);
     db.user.findUnique.mockResolvedValue(user('ADMIN'));
     expect(await (await precheck(mk({ email: 'A@x.com', password: 'p' }))).json()).toEqual({ ok: false, locked: true, retryAfterSeconds: 120 });
-    expect(sec.isLockedOut).toHaveBeenCalledWith('a@x.com');
+    expect(sec.isLockedOut).toHaveBeenCalledWith('a@x.com', null);
     expect(verify).not.toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
   });
@@ -74,12 +74,12 @@ describe('F6: precheck / enroll honour the login lockout', () => {
     verify.mockResolvedValue(false);
     db.user.findUnique.mockResolvedValue(user('ADMIN'));
     expect(await (await precheck(mk({ email: 'a@x.com', password: 'bad' }))).json()).toEqual({ ok: false });
-    expect(sec.recordLoginFailure).toHaveBeenCalledWith('a@x.com', 15);
+    expect(sec.recordLoginFailure).toHaveBeenCalledWith('a@x.com', 15, null);
   });
   it('precheck: unknown email records a login failure', async () => {
     db.user.findUnique.mockResolvedValue(null);
     await precheck(mk({ email: 'nobody@x.com', password: 'p' }));
-    expect(sec.recordLoginFailure).toHaveBeenCalledWith('nobody@x.com', 15);
+    expect(sec.recordLoginFailure).toHaveBeenCalledWith('nobody@x.com', 15, null);
   });
   it('enroll: locked-out email -> ok:false, nothing confirmed', async () => {
     sec.isLockedOut.mockReturnValue(true);

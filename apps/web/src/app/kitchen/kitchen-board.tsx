@@ -10,7 +10,7 @@ import { KotLine } from './kot-line';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
 import { KitchenAttentionBanner } from '@/components/kitchen-attention-banner';
-import { completionAction } from '@/lib/order-actions';
+import { completionAction, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
 
 // Four-column board:
 //   RECEIVED  → customer just placed it, needs Accept (kitchen or admin can)
@@ -46,7 +46,8 @@ export function KitchenBoard({
 }) {
   const [orders, setOrders] = useState<any[]>(initial);
   const [now, setNow] = useState(Date.now());
-  const [unacked, setUnacked] = useState<Set<string>>(new Set());
+  // Orders nobody has accepted yet ring from the start, so a reload cannot silence them.
+  const [unacked, setUnacked] = useState<Set<string>>(() => new Set(initial.filter((o: any) => o.status === 'RECEIVED').map((o: any) => o.id)));
   // Per-restaurant filter for the consolidated (umbrella) kitchen console.
   // 'all' shows every kitchen's orders; selecting a restaurant narrows the
   // board to just that kitchen. Only surfaced when the account spans >1.
@@ -154,15 +155,14 @@ export function KitchenBoard({
       // Track new ids — for unacked attention we only mark RECEIVED arrivals
       // (the kitchen cares about new customer orders to acknowledge; an
       // ACCEPTED-by-admin already-known order shouldn't re-trigger the bell).
-      if (fresh.length > 0) {
-        setUnacked((prev) => {
-          const next = new Set(prev);
-          for (const o of fresh) {
-            if (o.status === 'RECEIVED' || o.status === 'ACCEPTED') next.add(o.id);
-          }
-          return next;
-        });
-      }
+      // Orders that left the board (cancelled, handed over) stop ringing.
+      setUnacked((prev) => {
+        const next = new Set([...prev].filter((id) => serverIds.has(id)));
+        for (const o of fresh) {
+          if (o.status === 'RECEIVED' || o.status === 'ACCEPTED') next.add(o.id);
+        }
+        return next.size === prev.size && [...next].every((id) => prev.has(id)) ? prev : next;
+      });
       knownOrderIdsRef.current = serverIds;
       setLastSyncAt(Date.now());
     } catch {
@@ -275,16 +275,19 @@ export function KitchenBoard({
     setUnacked(new Set());
   }
 
-  async function transition(id: string, next: string) {
-    const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next }) });
+  async function transition(id: string, next: string, note?: string) {
+    const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note }) });
     if (!r.ok) {
       const err = await r.json().catch(() => null) as { error?: string } | null;
       toast.error(err?.error ?? 'Could not change order status');
       return;
     }
     // P2-17: apply the result locally so the card moves now, not on the next SSE/poll.
-    const res = await r.json().catch(() => null) as { status?: string } | null;
+    const res = await r.json().catch(() => null) as { status?: string; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
     if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status } : o)));
+    setUnacked((prev) => new Set([...prev].filter((x) => x !== id)));
+    if (res?.refund === 'STARTED') toast.success('Order rejected. The customer’s refund has started.');
+    if (res?.refund === 'REVIEW') toast.warning('Order rejected. Flavrly will review the customer’s refund. No money has been sent back yet.');
   }
 
   // Single-tap "Food ready": idempotent + audited server-side; feeds the
@@ -421,7 +424,16 @@ export function KitchenBoard({
                       {o.customerNotes && <p className="mt-2 text-xs text-warning bg-warning/10 rounded p-2">⚠ {o.customerNotes}</p>}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {o.status === 'RECEIVED' && (
-                          <Button size="sm" onClick={() => transition(o.id, 'ACCEPTED')}>Accept order</Button>
+                          <>
+                            <Button size="sm" onClick={() => transition(o.id, 'ACCEPTED')}>Accept order</Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => { if (confirm(`Reject order ${o.code}? If the customer has paid, they are refunded.`)) transition(o.id, 'CANCELLED_BY_RESTAURANT', 'Rejected by restaurant'); }}
+                            >
+                              Reject
+                            </Button>
+                          </>
                         )}
                         {o.status === 'ACCEPTED' && <Button size="sm" onClick={() => transition(o.id, 'PREPARING')}>Start preparing</Button>}
                         {o.status === 'PREPARING' && (
@@ -435,7 +447,7 @@ export function KitchenBoard({
                           </Button>
                         )}
                         {completionAction(o) && (
-                          <Button size="sm" onClick={() => transition(o.id, completionAction(o)!.next)}>{completionAction(o)!.label}</Button>
+                          <Button size="sm" onClick={() => { if (!needsRider(o) || confirm(OWN_DELIVERY_CONFIRM)) transition(o.id, completionAction(o)!.next); }}>{completionAction(o)!.label}</Button>
                         )}
                         <Button size="sm" variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a></Button>
                       </div>

@@ -63,7 +63,7 @@ export function KycView() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Documents (KYC)" intro="Upload your ID, licence and vehicle documents. Our team reviews each one, usually within 24 hours." />
+      <PageHeader title="Documents (KYC)" intro="Upload your ID, licence and vehicle documents. Our team reviews each one." />
 
       {kyc.error ? (
         <ErrorPanel message={kyc.error} onRetry={kyc.reload} />
@@ -84,7 +84,9 @@ export function KycView() {
             </div>
           )}
 
-          {reqs.length === 0 ? (
+          {kyc.data?.consent && !kyc.data.consent.acceptedAt ? (
+            <ConsentPanel consent={kyc.data.consent} onAccepted={kyc.reload} />
+          ) : reqs.length === 0 ? (
             <Panel>
               <p className="text-sm text-muted-foreground">No documents are required for your account right now.</p>
             </Panel>
@@ -154,6 +156,36 @@ export function KycView() {
         </>
       )}
     </div>
+  );
+}
+
+function ConsentPanel({ consent, onAccepted }: { consent: NonNullable<KycResponse['consent']>; onAccepted: () => Promise<unknown> | void }) {
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function accept() {
+    setBusy(true);
+    try {
+      await riderApi('/api/rider/consent', { method: 'POST', body: { kind: 'kyc', version: consent.version } });
+      await onAccepted();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Panel title={consent.title}>
+      <ul className="list-disc space-y-1.5 pl-5 text-sm">
+        {consent.points.map((p) => <li key={p}>{p}</li>)}
+      </ul>
+      <label className="mt-4 flex min-h-11 items-center gap-2 text-sm font-medium">
+        <input type="checkbox" className="size-5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+        {consent.accept}
+      </label>
+      <Button className="mt-2 min-h-11" disabled={!agreed || busy} onClick={accept}>
+        {busy && <Loader2 className="animate-spin" />} Continue
+      </Button>
+    </Panel>
   );
 }
 

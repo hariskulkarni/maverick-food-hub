@@ -7,12 +7,15 @@
  * review catches up). Controlled by the platform setting `riderKycGate`
  * (default ON — toggle via PATCH /api/platform/rider-settings).
  *
- * Required: Aadhaar (identity), driving licence, vehicle RC, vehicle
- * insurance. PAN is optional (only needed for TDS at payout time).
+ * Required: one identity document (Aadhaar OR PAN card: Aadhaar is never the
+ * only way), driving licence, vehicle RC, vehicle insurance.
  */
 import type { KycDocumentStatus, KycDocumentType } from '@prisma/client';
 import { prisma } from './db';
 import { getRiderKycGate } from './platform-settings';
+
+/** Either one proves identity. AADHAAR stands for this slot in `blockingTypes`. */
+export const IDENTITY_KYC_TYPES: KycDocumentType[] = ['AADHAAR', 'PAN_CARD'];
 
 export const REQUIRED_KYC_TYPES: KycDocumentType[] = ['AADHAAR', 'DRIVING_LICENSE', 'VEHICLE_RC', 'VEHICLE_INSURANCE'];
 
@@ -46,12 +49,11 @@ type GateDoc = { type: KycDocumentType; status: KycDocumentStatus; expiresOn: Da
 export function evaluateKycGate(docs: GateDoc[], enforced: boolean, now: Date = new Date()): KycGateResult {
   const graceMs = KYC_EXPIRY_GRACE_DAYS * 24 * 60 * 60 * 1000;
   const byType = new Map(docs.map((d) => [d.type, d]));
-  const blockingTypes = REQUIRED_KYC_TYPES.filter((t) => {
+  const valid = (t: KycDocumentType) => {
     const d = byType.get(t);
-    if (!d || d.status !== 'APPROVED') return true;
-    if (d.expiresOn && d.expiresOn.getTime() + graceMs < now.getTime()) return true;
-    return false;
-  });
+    return d?.status === 'APPROVED' && !(d.expiresOn && d.expiresOn.getTime() + graceMs < now.getTime());
+  };
+  const blockingTypes = REQUIRED_KYC_TYPES.filter((t) => (t === 'AADHAAR' ? !IDENTITY_KYC_TYPES.some(valid) : !valid(t)));
   if (!enforced) return { enforced, canGoOnline: true, blockingTypes, message: null };
   const ok = blockingTypes.length === 0;
   return {
@@ -60,7 +62,7 @@ export function evaluateKycGate(docs: GateDoc[], enforced: boolean, now: Date = 
     blockingTypes,
     message: ok
       ? null
-      : `Your KYC is incomplete: ${blockingTypes.map(kycTypeLabel).join(', ')} must be uploaded and approved before you can go online.`,
+      : `Your KYC is incomplete: ${blockingTypes.map((t) => (t === 'AADHAAR' ? 'Aadhaar card or PAN card' : kycTypeLabel(t))).join(', ')} must be uploaded and approved before you can go online.`,
   };
 }
 

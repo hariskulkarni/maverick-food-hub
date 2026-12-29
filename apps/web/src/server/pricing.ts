@@ -90,8 +90,8 @@ export interface PricingResult {
  *      and hands resolved rewards down to pricing as a list of
  *      `{ id, amountOff, name }`.
  *
- * Both may apply on the same order. We sum coupon discount + every offer
- * amountOff into `discountAmount`. `couponApplied` only reflects the legacy
+ * Which of them may combine is decided earlier, by `chooseDiscounts`
+ * (checkout-rules.ts). We sum what we are given into `discountAmount`. `couponApplied` only reflects the legacy
  * coupon path; the new path surfaces via `offerBreakdown`.
  *
  * Once the legacy coupon screen is retired, the `coupon` parameter can be

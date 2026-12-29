@@ -5,6 +5,9 @@
  * from RiderProfile plus today's tally and the most recent delivered runs.
  * (The CSV/XLSX statement lives at /api/rider/reports/statement; this is the
  * lightweight in-app view.)
+ *
+ * Tips on old orders were recorded but never charged to anyone, so they are not
+ * earnings and are left out. `tip` and `totalTips` stay as 0 for older app builds.
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
@@ -13,6 +16,8 @@ import { istDayKey, istStartOfDay, istStartOfWeek } from '@/lib/ist';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const earned = (a: { earningsAmt: unknown; tipAmt: unknown }) => Math.round((Number(a.earningsAmt ?? 0) - Number(a.tipAmt ?? 0)) * 100) / 100;
 
 export async function GET() {
   const session = await auth();
@@ -23,7 +28,6 @@ export async function GET() {
     select: {
       id: true,
       totalEarnings: true,
-      totalTips: true,
       totalDeliveries: true,
       rating: true,
     },
@@ -52,9 +56,9 @@ export async function GET() {
   const sevenDaysStart = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
   const delivered = { riderId: profile.id, status: 'DELIVERED' as const };
   const [todayAgg, weekAgg, lastSeven, goals] = await Promise.all([
-    prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: todayStart } }, _sum: { earningsAmt: true }, _count: { _all: true } }),
-    prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: weekStart } }, _sum: { earningsAmt: true }, _count: { _all: true } }),
-    prisma.riderAssignment.findMany({ where: { ...delivered, deliveredAt: { gte: sevenDaysStart } }, select: { deliveredAt: true, earningsAmt: true } }),
+    prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: todayStart } }, _sum: { earningsAmt: true, tipAmt: true }, _count: { _all: true } }),
+    prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: weekStart } }, _sum: { earningsAmt: true, tipAmt: true }, _count: { _all: true } }),
+    prisma.riderAssignment.findMany({ where: { ...delivered, deliveredAt: { gte: sevenDaysStart } }, select: { deliveredAt: true, earningsAmt: true, tipAmt: true } }),
     getRiderEarningsGoals(),
   ]);
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -65,7 +69,7 @@ export async function GET() {
     if (!r.deliveredAt) continue;
     const day = days.find((x) => x.date === istDayKey(r.deliveredAt!));
     if (day) {
-      day.earnings = Math.round((day.earnings + Number(r.earningsAmt)) * 100) / 100;
+      day.earnings = Math.round((day.earnings + earned(r)) * 100) / 100;
       day.deliveries += 1;
     }
   }
@@ -73,21 +77,21 @@ export async function GET() {
   return Response.json({
     lifetime: {
       totalEarnings: Number(profile.totalEarnings),
-      totalTips: Number(profile.totalTips),
+      totalTips: 0,
       totalDeliveries: profile.totalDeliveries,
       rating: profile.rating,
     },
-    today: { earnings: Number(todayAgg._sum.earningsAmt ?? 0), deliveries: todayAgg._count._all },
-    week: { earnings: Number(weekAgg._sum.earningsAmt ?? 0), deliveries: weekAgg._count._all },
+    today: { earnings: earned(todayAgg._sum), deliveries: todayAgg._count._all },
+    week: { earnings: earned(weekAgg._sum), deliveries: weekAgg._count._all },
     goals,
     last7Days: days,
     recent: recent.map((r) => ({
       id: r.id,
       orderCode: r.order.code,
       deliveredAt: r.deliveredAt?.toISOString() ?? null,
-      earnings: Number(r.earningsAmt),
+      earnings: earned(r),
       base: Number(r.baseEarningsAmt),
-      tip: Number(r.tipAmt),
+      tip: 0,
     })),
   });
 }

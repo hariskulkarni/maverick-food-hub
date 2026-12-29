@@ -109,7 +109,6 @@ export async function riderLeaderboard(limit = 10) {
     name: r.user.name ?? r.user.phone ?? r.id,
     deliveries: r.totalDeliveries,
     earnings: Number(r.totalEarnings),
-    tips: Number(r.totalTips),
     rating: r.rating
   })));
 }

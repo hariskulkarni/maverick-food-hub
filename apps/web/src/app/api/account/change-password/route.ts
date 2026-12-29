@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,26 +32,30 @@ export async function POST(req: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, passwordHash: true, currentSessionId: true, deletedAt: true },
+    select: { id: true, passwordHash: true, currentSessionId: true, role: true, deletedAt: true },
   });
   const ok = !!user && !user.deletedAt && !!user.passwordHash && (await argon2.verify(user.passwordHash, currentPassword).catch(() => false));
   if (!user || !ok) return Response.json({ error: 'invalid_current' }, { status: 400 });
 
   const passwordHash = await argon2.hash(newPassword);
   const now = new Date();
+  // A kitchen login is open on several tablets and currentSessionId is only the
+  // newest of them, not necessarily this one, so all of them sign in again.
+  const keepId = user.role === 'KITCHEN' ? null : user.currentSessionId;
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: false } });
     await tx.userSession.updateMany({
       where: {
         userId: user.id,
         revokedAt: null,
-        ...(user.currentSessionId ? { id: { not: user.currentSessionId } } : {}),
+        ...(keepId ? { id: { not: keepId } } : {}),
       },
       data: { revokedAt: now, revokedReason: 'password_changed' },
     });
   });
 
   await audit('account.password.change', {
+    ...requestMeta(req.headers),
     actorId: user.id,
     actorRole: session.user.role,
     entityType: 'User',
