@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { useSSE } from '@/hooks/use-sse';
+import { useStaffSession } from '@/hooks/use-staff-session';
 import { exactMoney } from '@/lib/checkout-helpers';
 import { fmtDate } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
@@ -119,6 +120,8 @@ export function OrdersBoard({
     return () => clearInterval(t);
   }, [alerts, orders, fireAlert]);
 
+  const reportPollStatus = useStaffSession();
+
   /**
    * Snapshot refresh — re-fetch the full order list and reconcile state.
    * Same safety-net pattern as the kitchen board: defends against SSE
@@ -130,6 +133,7 @@ export function OrdersBoard({
     if (!silent) setRefreshing(true);
     try {
       const r = await fetch('/api/admin/orders/snapshot', { cache: 'no-store' });
+      reportPollStatus(r.status);
       if (!r.ok) return;
       const body = await r.json() as { at: string; orders: Order[] };
       const fresh = body.orders.filter((o: Order) => !knownOrderIdsRef.current.has(o.id));
@@ -156,7 +160,7 @@ export function OrdersBoard({
     } finally {
       if (!silent) setRefreshing(false);
     }
-  }, [fireAlert]);
+  }, [reportPollStatus, fireAlert]);
 
   // Periodic snapshot — every 15s. Safety net for any silent SSE failure.
   useEffect(() => {

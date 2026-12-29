@@ -106,11 +106,11 @@ describe('requireManagedRestaurant', () => {
     await expect(requireManagedRestaurant()).resolves.toMatchObject({ id: 'A' });
   });
 
-  it('404s a signed-out caller even when a restaurantId is supplied', async () => {
+  it('401s a signed-out caller even when a restaurantId is supplied', async () => {
     h.auth.mockResolvedValue(null);
     const err = await requireManagedRestaurant('X').catch((e) => e);
     expect(err).toBeInstanceOf(Response);
-    expect(err.status).toBe(404);
+    expect(err.status).toBe(401);
   });
 });
 

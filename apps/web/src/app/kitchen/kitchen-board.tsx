@@ -4,6 +4,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useSSE } from '@/hooks/use-sse';
+import { useStaffSession } from '@/hooks/use-staff-session';
 import { ChefHat, Package, Clock, Printer, AlertTriangle, BellRing, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { KotLine } from './kot-line';
@@ -129,6 +130,8 @@ export function KitchenBoard({
     if (!chime.enabled) chimePlayingRef.current = false;
   }, [chime.enabled]);
 
+  const reportPollStatus = useStaffSession();
+
   /**
    * Snapshot refresh — re-fetch the full order list and reconcile it with
    * local state. Called on a 15s interval, on tab-visible, and from the
@@ -146,6 +149,7 @@ export function KitchenBoard({
     if (!silent) setRefreshing(true);
     try {
       const r = await fetch('/api/kitchen/orders', { cache: 'no-store' });
+      reportPollStatus(r.status);
       if (!r.ok) return;
       const body = await r.json() as { at: string; orders: any[] };
       const serverIds = new Set<string>(body.orders.map((o) => o.id));
@@ -170,7 +174,7 @@ export function KitchenBoard({
     } finally {
       if (!silent) setRefreshing(false);
     }
-  }, []);
+  }, [reportPollStatus]);
 
   // Periodic snapshot — every 15s. Defends against any silent SSE failure
   // (nginx restart, laptop sleep, mobile data tower hand-off). The SSE

@@ -152,7 +152,10 @@ function assertApproved(r: { status: string }): void {
 
 export async function requireRestaurant() {
   const r = await currentRestaurant();
-  if (!r) throw new Response('No restaurant for this user', { status: 404 });
+  if (!r) {
+    if (!(await auth())?.user) throw tenantAuthError(401, 'You are signed out. Please sign in again to continue.');
+    throw new Response('No restaurant for this user', { status: 404 });
+  }
   assertApproved(r);
   return r;
 }

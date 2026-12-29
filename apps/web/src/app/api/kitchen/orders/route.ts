@@ -19,7 +19,12 @@ export const runtime = 'nodejs';
  * pass; the resolver throws on anonymous / wrong-role.
  */
 export async function GET() {
-  await requireRestaurant(); // role/membership gate
+  try {
+    await requireRestaurant(); // role/membership gate
+  } catch (e) {
+    if (e instanceof Response) return e; // a thrown Response would become a 500
+    throw e;
+  }
   // Span every restaurant this account manages — same scope as the SSR page.
   const scope = await accessibleOrderScope();
   if (!scope) return new Response('No restaurant for this user', { status: 404 });
