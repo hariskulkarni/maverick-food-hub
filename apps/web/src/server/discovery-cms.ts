@@ -24,6 +24,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { prisma } from '@/server/db';
+import { cmsUrl } from '@/lib/safe-media-url';
 import { DISCOVERY_BANNERS } from '@/lib/discovery-banners';
 import { DISCOVERY_CATEGORIES, getDiscoveryCategory, type DiscoveryCategory } from '@/lib/discovery-categories';
 import { wrap, invalidateTag, keys } from '@/server/cache';
@@ -313,7 +314,7 @@ const clampInt = (v: unknown, min: number, max: number, dflt: number) => {
 };
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 const bool = (v: unknown, dflt: boolean) => (typeof v === 'boolean' ? v : dflt);
-const url = (v: unknown, max = 2048) => str(v, max).trim();
+const url = (v: unknown, max = 2048) => cmsUrl(str(v, max));
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], dflt: T): T =>
   typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : dflt;
 const idList = (v: unknown, max = 50) =>

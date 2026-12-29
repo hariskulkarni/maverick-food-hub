@@ -10,6 +10,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { rateLimit } from '@/server/http/rate-limit';
 import { genReferralCode, newReferralRowCode } from '@/server/rider-growth';
 
 export const runtime = 'nodejs';
@@ -75,6 +76,10 @@ export async function POST(req: Request) {
   });
   if (!profile) return new Response('No rider profile', { status: 404 });
 
+  // The answers below say whether a number is already a rider.
+  const rl = await rateLimit(req, { name: 'rider-referral', key: profile.id, ignoreIp: true, limit: 20, windowMs: 60 * 60_000 });
+  if (!rl.ok) return rl.response;
+
   let body: { refereePhone?: unknown; refereeName?: unknown };
   try {
     body = await req.json();
@@ -85,7 +90,7 @@ export async function POST(req: Request) {
   const refereePhone =
     typeof body.refereePhone === 'string' ? body.refereePhone.trim() : '';
   const refereeName =
-    typeof body.refereeName === 'string' ? body.refereeName.trim() : '';
+    typeof body.refereeName === 'string' ? body.refereeName.trim().slice(0, 80) : '';
 
   // Validate the phone defensively — a 10-digit Indian mobile, optionally with
   // a +91 / 0 prefix that we strip down to the bare 10 digits.

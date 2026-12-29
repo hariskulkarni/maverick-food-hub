@@ -14,6 +14,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/server/signed-token';
+import { safeNextPath } from '@/lib/onboarding';
 import {
   MAINTENANCE_BYPASS_COOKIE,
   MAINTENANCE_BYPASS_SCOPE,
@@ -61,8 +62,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Land on `next` when it is a safe same-site path, else the home page.
-  const rawNext = url.searchParams.get('next') ?? '/';
-  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+  const next = safeNextPath(url.searchParams.get('next')) ?? '/';
 
   const res = NextResponse.redirect(here(next));
   res.cookies.set(MAINTENANCE_BYPASS_COOKIE, token, {

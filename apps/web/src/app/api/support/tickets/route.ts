@@ -9,9 +9,11 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Role, TicketType } from '@prisma/client';
 import { rateLimit } from '@/server/http/rate-limit';
+import { parseOrJsonError } from '@/server/zod-helpers';
+import { userCanAccessRestaurant } from '@/server/tenancy';
 
 const Body = z.object({
-  orderId: z.string().optional(),
+  orderId: z.string().trim().max(64).optional(),
   type: z.nativeEnum(TicketType),
   message: z.string().min(3).max(2000)
 });
@@ -22,7 +24,8 @@ export async function POST(req: NextRequest) {
 
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
-  const body = Body.parse(await req.json());
+  const body = parseOrJsonError(Body, await req.json().catch(() => null));
+  if (body instanceof Response) return body;
 
   // Resolve role-specific fields. RIDERs map to riderId via RiderProfile.
   let restaurantId: string | undefined;
@@ -39,25 +42,38 @@ export async function POST(req: NextRequest) {
     customerId = session.user.id;
   }
 
-  // If they reference an order, sanity-check it exists; not a hard requirement.
-  let derivedRestaurantId = restaurantId;
-  if (body.orderId && !derivedRestaurantId) {
-    const order = await prisma.order.findUnique({
-      where: { id: body.orderId },
-      select: { branch: { select: { restaurantId: true } } }
+  // Link the order only if it is theirs. People type this by hand (id or code), so a wrong one still
+  // opens the ticket and support sees what was typed.
+  let orderId: string | undefined;
+  let message = body.message;
+  if (body.orderId) {
+    const order = await prisma.order.findFirst({
+      where: { OR: [{ id: body.orderId }, { code: body.orderId }] },
+      select: { id: true, customerId: true, branch: { select: { restaurantId: true } }, assignment: { select: { riderId: true } } }
     });
-    if (order) derivedRestaurantId = order.branch.restaurantId;
+    const theirs = order && (
+      customerId ? session.user.role === Role.SUPER_ADMIN || order.customerId === customerId
+      : riderId ? order.assignment?.riderId === riderId
+      : !!restaurantId && (await userCanAccessRestaurant(session.user.id, order.branch.restaurantId))
+    );
+    if (theirs) {
+      orderId = order.id;
+      restaurantId ??= order.branch.restaurantId;
+    } else {
+      message += `\n\n[Order given, not matched to this account: ${body.orderId}]`;
+    }
   }
 
   const ticket = await prisma.supportTicket.create({
     data: {
-      orderId: body.orderId,
+      orderId,
       type: body.type,
-      message: body.message,
+      message,
       customerId,
       riderId,
-      restaurantId: derivedRestaurantId
-    }
+      restaurantId
+    },
+    select: { id: true, status: true, createdAt: true }
   });
   return Response.json({ ticket });
 }

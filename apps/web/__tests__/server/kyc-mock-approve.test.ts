@@ -24,8 +24,17 @@ describe('C13: mock PASS does not auto-approve', () => {
     expect(updateData.status).toBeUndefined();
   });
 
-  it('real verifier PASS on a PAN auto-approves', async () => {
-    outcome = { status: 'PASS', provider: 'karza' };
+  it('real verifier PASS without a confirmed name match goes to manual review', async () => {
+    for (const nameMatch of [undefined, false]) {
+      outcome = { status: 'PASS', provider: 'karza', nameMatch, details: { name: 'Test Person' } };
+      await liveVerifyAndPersist('d1', { type: 'PAN_CARD', number: 'ABCDE1234F' } as any);
+      expect(updateData.status).toBeUndefined();
+      expect(updateData).not.toHaveProperty('verifierResponse');
+    }
+  });
+
+  it('real verifier PASS with a matching name on a PAN auto-approves', async () => {
+    outcome = { status: 'PASS', provider: 'karza', nameMatch: true };
     await liveVerifyAndPersist('d1', { type: 'PAN_CARD', number: 'ABCDE1234F' } as any);
     expect(updateData.status).toBe('APPROVED');
   });

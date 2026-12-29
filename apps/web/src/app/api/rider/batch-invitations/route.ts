@@ -26,7 +26,7 @@ export async function GET() {
       order: {
         include: {
           branch: { select: { name: true } },
-          address: { select: { line1: true, city: true } },
+          address: { select: { city: true, postalCode: true } },
         },
       },
     },

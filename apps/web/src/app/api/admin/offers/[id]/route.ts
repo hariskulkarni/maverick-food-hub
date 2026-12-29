@@ -15,7 +15,8 @@ import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
-import { optionalString } from '@/server/zod-helpers';
+import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
+import { couponNumbers } from '../../coupons/_schema';
 import { clientIp } from '@/server/http/client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -45,10 +46,7 @@ const Patch = z.object({
   description: z.string().max(1000).nullable().optional(),
   type: OfferType.optional(),
   code: optionalString(40).nullable(),
-  percentOff: z.number().nullable().optional(),
-  flatOff: z.number().nullable().optional(),
-  maxDiscount: z.number().nullable().optional(),
-  minOrderAmount: z.number().nullable().optional(),
+  ...couponNumbers,
   rewardConfig: z.any().nullable().optional(),
   imageUrl: z.union([z.string().max(2048), z.literal(''), z.null()]).optional(),
   fulfillmentScope: z.array(FulfillmentType).optional(),
@@ -62,8 +60,6 @@ const Patch = z.object({
   minCustomerOrders: z.number().int().min(0).optional(),
   validFrom: z.string().nullable().optional(),
   validTo: z.string().nullable().optional(),
-  usageLimit: z.number().int().nullable().optional(),
-  perUserLimit: z.number().int().min(1).optional(),
   priority: z.number().int().optional(),
   autoApply: z.boolean().optional(),
   stackable: z.boolean().optional(),
@@ -99,7 +95,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const before = await fetchOwned(id, r.id);
   if (!before) return Response.json({ error: 'Offer not found', reason: 'not_found' }, { status: 404 });
 
-  const data = Patch.parse(await req.json());
+  const data = parseOrJsonError(Patch, await req.json());
+  if (data instanceof Response) return data;
   // Editor sends `itemIds`; accept both as the per-item scope list.
   const itemIdsProvided = data.menuItemIds ?? data.itemIds;
 

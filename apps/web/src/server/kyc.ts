@@ -231,8 +231,8 @@ export function assertTransition(from: KycDocumentStatus, to: KycDocumentStatus)
  * Run the configured live verifier against an authoritative source (Karza /
  * Surepass / mock) and persist the outcome onto the RiderKycDocument row.
  *
- * PAN and Driving License auto-approve on a verifier `PASS` because the
- * authoritative source has already attested. Insurance and RC stay `PENDING`
+ * PAN and Driving License auto-approve on a verifier `PASS` whose name matches
+ * the rider, because the authoritative source has already attested. Insurance and RC stay `PENDING`
  * for human review because the photo of the certificate is what an admin
  * actually inspects — there is no Indian public registry to query.
  *
@@ -247,7 +247,6 @@ export async function liveVerifyAndPersist(documentId: string, input: VerifyInpu
       verifierProvider: outcome.provider,
       verifierStatus: outcome.status,
       verifierMessage: 'reason' in outcome ? outcome.reason : null,
-      verifierResponse: 'details' in outcome ? (outcome.details as any) : null,
       verifierExternalRef: 'externalRef' in outcome ? outcome.externalRef : null,
       verifiedAt: outcome.status === 'PASS' || outcome.status === 'FAIL' ? new Date() : null,
       // PAN/DL auto-approve only when a REAL verifier says PASS. Insurance/RC
@@ -258,6 +257,8 @@ export async function liveVerifyAndPersist(documentId: string, input: VerifyInpu
       // PENDING for manual review.
       ...(outcome.status === 'PASS' &&
       outcome.provider !== 'mock' &&
+      // A real document in someone else's name also gets PASS, so the name must match too.
+      outcome.nameMatch === true &&
       (input.type === 'PAN_CARD' || input.type === 'DRIVING_LICENSE')
         ? { status: 'APPROVED', reviewedAt: new Date() }
         : {})

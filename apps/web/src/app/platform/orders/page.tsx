@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { OrdersExplorer } from './explorer';
 import { CANCELLED_STATUSES } from '@/lib/order-actions';
@@ -9,6 +10,7 @@ export const metadata = { title: 'Platform · Orders' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; payment?: string; restaurantId?: string; period?: string }> }) {
+  await requireCapability('ops:read');
   const sp = await searchParams;
   const status = sp.status || '';
   const payment = sp.payment || '';
@@ -43,10 +45,12 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
       where,
       orderBy: { placedAt: 'desc' },
       take: 300,
-      include: {
+      // This list goes to the browser: no delivery or pickup codes, no rider push token.
+      select: {
+        id: true, code: true, status: true, paymentMethod: true, total: true, placedAt: true,
         customer: { select: { name: true, phone: true } },
-        branch: { include: { restaurant: { select: { name: true } } } },
-        assignment: { include: { rider: { include: { user: { select: { name: true } } } } } }
+        branch: { select: { name: true, restaurant: { select: { name: true } } } },
+        assignment: { select: { rider: { select: { user: { select: { name: true } } } } } }
       }
     }),
     prisma.order.count({ where }),

@@ -9,7 +9,7 @@
  * (platform-wide pool) or DEDICATED to one restaurant. This page lets the
  * restaurant choose its dispatch mode and manage its own dedicated roster.
  */
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { resolveGroupContext } from '@/server/group-scope';
 import { prisma } from '@/server/db';
 import { DedicatedRidersClient } from './dedicated-riders-client';
@@ -19,7 +19,7 @@ export const metadata = { title: 'Admin · Dedicated Riders' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminRidersPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   // Riders are shared across a group: when the active restaurant is a group
   // parent, list every dedicated rider across the group (parent + children),

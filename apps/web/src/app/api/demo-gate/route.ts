@@ -19,6 +19,7 @@ import {
 } from '@/lib/demo';
 import { signDemoToken } from '@/server/demo-token';
 import { log } from '@/server/log';
+import { rateLimit } from '@/server/http/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,10 @@ export async function POST(req: NextRequest) {
   if (!isDemoMode()) {
     return new Response('Not found', { status: 404 });
   }
+
+  // The middleware limiter exempts this path.
+  const rl = await rateLimit(req, { name: 'demo-gate', limit: 10, windowMs: 60_000 });
+  if (!rl.ok) return rl.response;
 
   const expected = process.env.DEMO_GATE_PASSWORD;
   if (!expected) {

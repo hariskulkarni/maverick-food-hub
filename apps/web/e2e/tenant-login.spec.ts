@@ -1,22 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { SEEDED } from './fixtures/auth';
 
 /**
  * Per-restaurant login routes under `/r/<slug>/login` and `/r/<slug>/staff`.
  *
- * The seeded restaurant `saffron-smoke` ("Saffron & Smoke") is owned by the
- * `admin@restaurant.local` admin, so signing in as that admin from the staff
- * route should land on `/admin/*`.
- *
- * Specs:
- *   1. `/r/saffron-smoke` (anon) shows a prominent "Sign in" CTA whose href
- *      points at `/r/saffron-smoke/login` (URL-encoded `next` is fine).
- *   2. `/r/saffron-smoke/login` references the restaurant name, carries a
- *      phone OTP form for customers, plus a staff-login link/tab.
- *   3. `/r/saffron-smoke/staff` references the restaurant name and carries
- *      the email/password form.
- *   4. Signing in as admin from `/r/saffron-smoke/staff` lands on `/admin/*`.
- *   5. An unknown slug yields a 404 / graceful "not found".
+ *   1. `/r/saffron-smoke` (anon) shows a "Sign in" CTA to `/r/saffron-smoke/login`.
+ *   2. `/r/saffron-smoke/login` names the restaurant and has the customer phone
+ *      form plus a staff link.
+ *   3. `/r/saffron-smoke/staff` redirects to `/login?role=staff`.
+ *   4. An unknown slug yields a 404 / graceful "not found".
  */
 test.describe('Tenant login routes', () => {
   test('storefront has a "Sign in" CTA that links to /r/saffron-smoke/login', async ({ page }) => {
@@ -59,37 +50,11 @@ test.describe('Tenant login routes', () => {
     await expect(staffLink.first()).toBeVisible();
   });
 
-  test('tenant /staff page surfaces email/password form and restaurant name', async ({ page }) => {
+  test('tenant /staff opens the staff form of /login', async ({ page }) => {
     await page.goto('/r/saffron-smoke/staff');
-
-    // Restaurant name visible.
-    await expect(page.getByText(/saffron\s*&\s*smoke/i).first()).toBeVisible({
-      timeout: 10_000
-    });
-
-    // Email + password inputs.
-    await expect(page.locator('#email, input[type="email"]').first()).toBeVisible();
-    await expect(page.locator('#password, input[type="password"]').first()).toBeVisible();
-  });
-
-  test('admin sign-in from /r/saffron-smoke/staff lands on /admin/*', async ({ page, context }) => {
-    await page.goto('/r/saffron-smoke/staff');
-
-    await page.locator('#email, input[type="email"]').first().fill(SEEDED.admin.email);
-    await page.locator('#password, input[type="password"]').first().fill(SEEDED.admin.password);
-
-    // The submit button copy may be "Sign in", "Log in", or "Continue".
-    const submit = page
-      .getByRole('button', { name: /^sign in$/i })
-      .or(page.getByRole('button', { name: /^log in$/i }))
-      .or(page.getByRole('button', { name: /continue/i }));
-    await submit.first().click();
-
-    await page.waitForURL(/\/admin(?:\/|$|\?)/, { timeout: 15_000 });
-    expect(page.url()).toMatch(/\/admin(?:\/|$|\?)/);
-
-    // Clean up so this spec doesn't leak session state.
-    await context.clearCookies();
+    await expect(page).toHaveURL(/\/login\?role=staff$/);
+    await expect(page.locator('#email')).toBeVisible();
+    await expect(page.locator('#password')).toBeVisible();
   });
 
   test('unknown tenant slug returns 404 or graceful not-found', async ({ page }) => {

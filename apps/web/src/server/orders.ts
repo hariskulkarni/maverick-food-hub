@@ -340,6 +340,8 @@ export async function placeOrder(input: PlaceOrderInput) {
         });
       }
       lines.push({ name: c.name, unitPrice: priced.effectivePrice, quantity: it.quantity, comboId: c.id, categoryId: null, notes: it.notes });
+    } else {
+      throw new CheckoutRejectedError('An item in your cart is missing. Please add it again.');
     }
   }
 
@@ -441,7 +443,8 @@ export async function placeOrder(input: PlaceOrderInput) {
     if (r.customerId !== input.customerId) throw new CheckoutRejectedError('Reservation belongs to another customer');
     if (r.branchId !== branch.id) throw new CheckoutRejectedError('Reservation is for a different branch');
     if (r.order) throw new CheckoutRejectedError('This reservation has already been redeemed by another order');
-    if (r.status === 'CANCELLED' || r.status === 'NO_SHOW') throw new CheckoutRejectedError('Reservation is no longer active');
+    if (r.status === 'PENDING') throw new CheckoutRejectedError('Please pay the reservation deposit before ordering');
+    if (r.status !== 'CONFIRMED' && r.status !== 'SEATED') throw new CheckoutRejectedError('Reservation is no longer active');
     reservation = {
       id: r.id,
       depositAmount: Number(r.depositAmount),

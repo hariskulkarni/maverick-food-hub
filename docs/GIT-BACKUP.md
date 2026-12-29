@@ -7,7 +7,7 @@ Two layers protect against data loss:
 1. **Manual commits** — you run `./scripts/backup.sh "message"` when you finish a meaningful change. Standard developer workflow, clean history on `main`.
 2. **Hourly safety net** — a launchd job snapshots your working tree (including uncommitted changes) every hour and force-pushes to a `backup/auto` branch on GitHub. If your Mac drowns, the most you ever lose is the last 60 minutes of work.
 
-Both push to the same private GitHub repo. The VPS pulls `main` (never `backup/auto`) using a read-only deploy key.
+Both push to the same GitHub repo. The hourly job pushes only while that repo is private. The VPS pulls `main` (never `backup/auto`) using a read-only deploy key.
 
 ---
 
@@ -180,7 +180,7 @@ If you accidentally commit a secret, **rotate it immediately** even after `git r
 - Rotate Razorpay keys in the dashboard
 - Rotate MSG91 auth key
 - Reset SMTP password in Zoho/Brevo
-- Regenerate `NEXTAUTH_SECRET` and `APP_ENCRYPTION_KEY`
+- Regenerate `NEXTAUTH_SECRET` (signs everyone out). Changing `INTEGRATION_ENCRYPTION_KEY` makes stored gateway keys unreadable, so enter those again
 
 ---
 

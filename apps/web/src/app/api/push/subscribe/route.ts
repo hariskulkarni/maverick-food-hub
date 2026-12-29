@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { isPushService } from '@/server/push/webpush';
 
 const Body = z.object({
-  endpoint: z.string().url(),
-  keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) })
+  endpoint: z.string().max(2048).refine(isPushService),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) })
 });
 
 export async function POST(req: Request) {

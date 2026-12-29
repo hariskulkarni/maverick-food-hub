@@ -1,5 +1,5 @@
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { auth } from '@/server/auth';
 import { redirect } from 'next/navigation';
 import { CombosManager } from './combos-manager';
@@ -14,7 +14,7 @@ export default async function AdminCombosPage() {
   if (!session?.user || session.user.role !== 'ADMIN') {
     redirect('/login?next=/admin/combos&mode=admin');
   }
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   // Combos live under branches; for now we operate against the first active
   // branch — matching the rest of the admin surface (menu, kitchen, etc.).
   const branch = await prisma.branch.findFirst({

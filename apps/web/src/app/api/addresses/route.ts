@@ -7,12 +7,12 @@ import { parseOrJsonError } from '@/server/zod-helpers';
 const Body = z.object({
   label: z.string().min(1).max(40),
   line1: z.string().min(2).max(200),
-  line2: z.string().optional(),
+  line2: z.string().max(200).optional(),
   city: z.string().min(1).max(60),
-  state: z.string().optional(),
+  state: z.string().max(60).optional(),
   postalCode: z.string().min(3).max(12),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
   isDefault: z.boolean().optional()
 });
 

@@ -86,6 +86,7 @@ interface Props {
   onWaitingChange?: (waiting: WaitingRider[]) => void;
 }
 
+/** Leaflet writes icon and tooltip strings with innerHTML, so every name goes through this. */
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
@@ -238,7 +239,7 @@ export function LiveRiderFleetMap({
     for (const b of branches) {
       if (typeof b.lat !== 'number' || typeof b.lng !== 'number') continue;
       const m = L.marker([b.lat, b.lng], { icon: branchIcon() })
-        .bindTooltip(b.name, { direction: 'top', offset: [0, -10] })
+        .bindTooltip(escapeHtml(b.name), { direction: 'top', offset: [0, -10] })
         .addTo(map);
       branchMarkers.current.push(m);
     }
@@ -254,7 +255,7 @@ export function LiveRiderFleetMap({
     for (const c of customers) {
       if (typeof c.lat !== 'number' || typeof c.lng !== 'number') continue;
       const m = L.marker([c.lat, c.lng], { icon: customerIcon() })
-        .bindTooltip(c.name ?? 'Customer', { direction: 'top', offset: [0, -8] })
+        .bindTooltip(escapeHtml(c.name ?? 'Customer'), { direction: 'top', offset: [0, -8] })
         .addTo(map);
       customerMarkers.current.push(m);
     }

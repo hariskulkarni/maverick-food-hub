@@ -8,7 +8,7 @@
  * existing admin APIs; router.refresh() re-runs this loader afterwards.
  */
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { parseStorefrontConfig } from '@/server/storefront-cms';
 import { listForRestaurant } from '@/server/integrations';
 import { getOnboardingState } from '@/server/onboarding';
@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · Get your restaurant live' };
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const { step } = await searchParams;
 
   const [branches, items, categories, members, integrations, qr, state] = await Promise.all([

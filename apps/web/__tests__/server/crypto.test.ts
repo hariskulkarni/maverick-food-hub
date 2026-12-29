@@ -16,7 +16,13 @@ afterAll(() => {
   else process.env.NEXTAUTH_SECRET = ORIGINAL_SEED;
 });
 
-import { encryptJSON, decryptJSON, maskSecret } from '@/server/crypto';
+import { encryptJSON, decryptJSON, encryptField, decryptField, maskSecret } from '@/server/crypto';
+
+it('encryptField hides the value; decryptField also reads rows stored before encryption', () => {
+  const stored = encryptField('name@upi');
+  expect(stored).not.toContain('name@upi');
+  expect([decryptField(stored), decryptField('old@upi'), decryptField(null)]).toEqual(['name@upi', 'old@upi', null]);
+});
 
 describe('crypto — round trip', () => {
   it('encryptJSON → decryptJSON preserves a simple object', () => {

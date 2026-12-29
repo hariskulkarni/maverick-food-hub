@@ -131,6 +131,14 @@ describe('C8: public restaurant signup', () => {
     expect(calls).not.toContain('user.create');
   });
 
+  it('refuses a short password, a filled decoy field and a body that is not JSON', async () => {
+    expect((await post('a@owner.com', { ownerPassword: 'elevenchars' })).status).toBe(400);
+    expect((await post('a@owner.com', { faxNumber: '123' })).status).toBe(400);
+    expect((await POST(new Request('http://x/', { method: 'POST', body: '{' }) as any)).status).toBe(400);
+    expect(calls).not.toContain('user.create');
+    expect((await post('a@owner.com', { faxNumber: '' })).status).toBe(200);
+  });
+
   it('stores the food licence on the branch', async () => {
     expect((await post('a@owner.com')).status).toBe(200);
     expect(created[1].branches.create).toMatchObject({ fssaiLicenseNumber: '10000000000000', fssaiExpiresOn: new Date('2099-03-31') });

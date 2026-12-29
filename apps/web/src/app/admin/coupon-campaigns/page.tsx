@@ -9,14 +9,14 @@
  * need to query for the current time on the server multiple times.
  */
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { CampaignsClient, type CampaignRow } from './campaigns-client';
 
 export const metadata = { title: 'Admin · Coupon campaigns' };
 export const dynamic = 'force-dynamic';
 
 export default async function CouponCampaignsPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const rows = await (prisma as any).couponCampaign.findMany({
     where: { restaurantId: restaurant.id },

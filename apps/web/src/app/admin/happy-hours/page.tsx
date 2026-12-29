@@ -9,7 +9,7 @@
  * render the Active / Upcoming / Expired counts without re-computing.
  */
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { lifecycleBucket, type HappyHourRuleLite } from '@/server/happy-hours';
 import { HappyHoursClient } from './happy-hours-client';
 
@@ -17,7 +17,7 @@ export const metadata = { title: 'Admin · Happy Hours' };
 export const dynamic = 'force-dynamic';
 
 export default async function HappyHoursPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },

@@ -32,3 +32,14 @@ export function safeBlobUrl(raw: string | null | undefined): string | null {
   if (/["&<>'\s\\`]/.test(raw)) return null;
   return raw.startsWith('blob:') ? raw : null;
 }
+
+/**
+ * A link or media address typed into a CMS. Paths, `#anchors`, `?queries` and bare text (a WhatsApp
+ * number) pass unchanged; a value with a scheme must use one from this list, otherwise ''. Browsers
+ * ignore control characters inside a scheme, so they are removed before the check.
+ */
+export function cmsUrl(raw: string): string {
+  const v = raw.trim();
+  const bare = v.replace(/[\x00-\x20]/g, '');
+  return /^[a-z][a-z0-9+.-]*:/i.test(bare) && !/^(https?:|mailto:|tel:|sms:|whatsapp:|data:image\/)/i.test(bare) ? '' : v;
+}

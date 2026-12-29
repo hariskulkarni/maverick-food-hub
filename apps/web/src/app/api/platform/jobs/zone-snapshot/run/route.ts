@@ -16,5 +16,3 @@ export async function POST(req: NextRequest) {
   const result = await runZoneSnapshot();
   return Response.json({ ok: true, ...result, at: new Date().toISOString() });
 }
-
-export const GET = POST;

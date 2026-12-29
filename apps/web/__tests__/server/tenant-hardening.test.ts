@@ -50,6 +50,12 @@ it('the notification log is limited to messages sent for this restaurant, withou
   expect(h.db.notificationLog.findMany.mock.calls[0][0].where).toEqual({ restaurantId: 'A', NOT: { to: { in: ['root@example.com'] } } });
 });
 
+it('a delivery code in an old notification row is masked for the restaurant', async () => {
+  h.db.notificationLog.findMany.mockResolvedValueOnce([{ id: 'n', template: 'delivery.otp', body: 'Your delivery code is 0000. Order ORD-X.' }] as any);
+  const [row] = await (await notifications(new Request('http://x/api/admin/notifications') as any)).json();
+  expect(row.body).not.toContain('0000');
+});
+
 it("PhonePe status is refused for another restaurant's staff and for riders", async () => {
   const get = () => phonepeStatus(new Request('http://x/api?orderId=o1') as any);
   h.db.order.findUnique.mockResolvedValue({ id: 'o1', customerId: 'c', branch: { restaurantId: 'B' }, payments: [] });

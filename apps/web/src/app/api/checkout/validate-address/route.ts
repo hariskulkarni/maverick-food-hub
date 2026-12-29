@@ -19,9 +19,9 @@ import { matchZone, computeZoneDelivery, branchHasActiveZones } from '@/server/d
 
 const Body = z.object({
   branchId: z.string(),
-  lat: z.number(),
-  lng: z.number(),
-  pincode: z.string().optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  pincode: z.string().max(12).optional(),
   // Cart subtotal selects the fee bracket. The fee itself is never client-supplied.
   subtotalPaise: z.number().int().nonnegative().optional()
 });

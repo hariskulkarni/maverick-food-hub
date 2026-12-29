@@ -1,6 +1,17 @@
 import webpush from 'web-push';
 import { prisma } from '@/server/db';
 
+// The server POSTs to these addresses, so only the browsers' own push services are accepted.
+const PUSH_HOST = /^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+export function isPushService(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && !u.port && PUSH_HOST.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
 function configure(): boolean {
@@ -16,7 +27,7 @@ function configure(): boolean {
  *  `sent` = devices whose push service accepted it (0 when push is not configured). */
 export async function sendWebPush(userId: string, payload: PushPayload): Promise<{ sent: number }> {
   if (!configure()) return { sent: 0 };
-  const subs = await prisma.webPushSubscription.findMany({ where: { userId } });
+  const subs = (await prisma.webPushSubscription.findMany({ where: { userId } })).filter((s) => isPushService(s.endpoint));
   if (subs.length === 0) return { sent: 0 };
   const body = JSON.stringify(payload);
   const dead: string[] = [];

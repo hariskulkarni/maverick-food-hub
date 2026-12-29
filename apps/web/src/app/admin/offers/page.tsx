@@ -1,12 +1,12 @@
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { OffersClient } from './offers-client';
 
 export const metadata = { title: 'Admin · Offers' };
 export const dynamic = 'force-dynamic';
 
 export default async function OffersPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },

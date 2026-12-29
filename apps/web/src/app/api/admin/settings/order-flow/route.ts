@@ -15,6 +15,7 @@ import { auth } from '@/server/auth';
 import { unauthenticated, forbidden } from '@/server/api-auth';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,7 +85,7 @@ export async function PATCH(req: NextRequest) {
     entityId: restaurant.id,
     before: JSON.parse(JSON.stringify(before)),
     after: JSON.parse(JSON.stringify(updated)),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 

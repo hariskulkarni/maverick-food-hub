@@ -80,6 +80,17 @@ export function decryptJSON<T = unknown>(blob: string): T {
   return JSON.parse(dec.toString('utf8')) as T;
 }
 
+const FIELD_PREFIX = 'enc:v1:';
+
+/** For a text column that already holds clear values: new values are encrypted, old ones stay readable. */
+export function encryptField(plain: string): string {
+  return FIELD_PREFIX + encryptJSON(plain);
+}
+
+export function decryptField(stored: string | null): string | null {
+  return stored?.startsWith(FIELD_PREFIX) ? decryptJSON<string>(stored.slice(FIELD_PREFIX.length)) : stored;
+}
+
 /** Mask: show last `tail` chars (default 4) and replace the rest with bullets. */
 export function maskSecret(s: string | undefined | null, tail = 4): string {
   if (!s) return '';

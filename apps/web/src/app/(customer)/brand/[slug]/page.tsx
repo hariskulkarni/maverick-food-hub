@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function BrandPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const found = await getBrandBySlug(slug);
-  if (!found) return notFound();
+  if (found?.status !== 'ACTIVE') return notFound();
   const brand = { ...cleanRow(found), cuisines: found.cuisines.map(cleanRow) };
 
   // Roll-up stats for the strip under the hero. Computed in TS so the strip

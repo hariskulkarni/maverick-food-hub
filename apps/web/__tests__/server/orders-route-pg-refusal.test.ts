@@ -10,6 +10,7 @@ vi.mock('@/server/orders', async () => {
 });
 
 import { POST } from '@/app/api/orders/route';
+import { auth } from '@/server/auth';
 import { PgUnavailableError, CheckoutRejectedError } from '@/server/orders';
 import { BenefitUnavailableError } from '@/server/order-benefits';
 
@@ -37,6 +38,15 @@ describe('POST /api/orders PG refusal', () => {
     const longNote = { json: async () => ({ branchId: 'b1', items: [{ menuItemId: 'm1', quantity: 1, notes: 'x'.repeat(5000) }], paymentMethod: 'COD' }) } as any;
     expect((await POST(longNote)).status).toBe(400);
     expect(h.placeOrder).not.toHaveBeenCalled();
+  });
+  it('one person cannot flood a kitchen with orders', async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'flooder', role: 'CUSTOMER', phoneVerified: true } } as never);
+    h.placeOrder.mockReset();
+    h.placeOrder.mockRejectedValue(new CheckoutRejectedError('closed'));
+    for (let i = 0; i < 20; i++) expect((await POST(req())).status).toBe(400);
+    expect((await POST(req())).status).toBe(429);
+    expect(h.placeOrder).toHaveBeenCalledTimes(20);
+    vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'CUSTOMER', phoneVerified: true } } as never);
   });
   it('keeps other failures at 500', async () => {
     h.placeOrder.mockRejectedValueOnce(new Error('boom'));

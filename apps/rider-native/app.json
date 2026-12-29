@@ -22,6 +22,7 @@
     },
     "android": {
       "package": "com.flavrly.rider",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#f23e5c",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

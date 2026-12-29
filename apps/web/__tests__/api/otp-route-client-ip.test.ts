@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const sendOtp = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
-vi.mock('@/server/otp', () => ({ sendOtp, OtpRateLimitedError: class extends Error {} }));
+vi.mock('@/server/otp', () => ({ sendOtp, OtpRateLimitedError: class extends Error {}, OtpDeliveryError: class extends Error {}, OtpInvalidPhoneError: class extends Error {} }));
 vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => ({ ok: true }) }));
 
 import { POST } from '@/app/api/auth/otp/route';
@@ -20,6 +20,14 @@ describe('client IP', () => {
       body: JSON.stringify({ phone: '+919876500001' }),
     }) as any);
     expect(sendOtp).toHaveBeenCalledWith(expect.objectContaining({ ipAddress: '9.9.9.9' }));
+  });
+  it('always sends a login code, whatever purpose the caller asks for', async () => {
+    await POST(new Request('http://x/', { method: 'POST', body: JSON.stringify({ phone: '+919876500001', purpose: 'phone_verify' }) }) as any);
+    expect(sendOtp).toHaveBeenLastCalledWith(expect.objectContaining({ purpose: 'login' }));
+  });
+  it('an unexpected error is not shown to the caller', async () => {
+    sendOtp.mockRejectedValueOnce(new Error('internal detail'));
+    await expect(POST(new Request('http://x/', { method: 'POST', body: JSON.stringify({ phone: '+919876500001' }) }) as any)).rejects.toThrow('internal detail');
   });
   it('no /api/platform audit uses the first XFF hop (rider-payouts excepted: rider stream)', () => {
     const root = path.resolve(__dirname, '../../src/app/api/platform');

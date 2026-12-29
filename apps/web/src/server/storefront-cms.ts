@@ -23,6 +23,8 @@
  * malformed config can never break rendering.
  */
 
+import { cmsUrl } from '@/lib/safe-media-url';
+
 export type HeroType = 'cover' | 'carousel';
 export type HeroTransition = 'slide' | 'fade' | 'zoom';
 /**
@@ -543,8 +545,8 @@ const bool = (v: unknown, dflt: boolean) => (typeof v === 'boolean' ? v : dflt);
 const hex = (v: unknown, dflt: string) => (HEX.test(str(v)) ? str(v) : dflt);
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], dflt: T): T =>
   (typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : dflt);
-/** A URL/path field: trimmed, length-bounded, '' when absent. */
-const url = (v: unknown, max = 2048) => str(v, max).trim();
+/** A URL/path field: trimmed, length-bounded, '' when absent or an unsafe scheme. */
+const url = (v: unknown, max = 2048) => cmsUrl(str(v, max));
 
 /**
  * Validate the logoDisplay subtree. Falls back to defaults on any missing or

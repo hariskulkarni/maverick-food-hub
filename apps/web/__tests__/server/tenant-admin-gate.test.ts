@@ -18,6 +18,7 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('@/server/db', () => ({
   prisma: {
+    branch: { findMany: async ({ where }: any) => where.restaurantId.in.map((id: string) => ({ id: `br-${id}`, name: id, restaurantId: id })) },
     restaurantUser: { findMany: async () => h.memberships },
     restaurant: {
       findMany: async ({ where }: any) => (where.ownerUserId ? h.owned : []),
@@ -26,7 +27,7 @@ vi.mock('@/server/db', () => ({
   },
 }));
 
-import { requireTenantAdmin, activeMembership, requireManagedRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin, activeMembership, requireManagedRestaurant, accessibleOrderScope } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 
 const R = (id: string) => ({ id, name: id, parentId: null });
@@ -134,5 +135,18 @@ describe('requireRestaurantAdminApi (membership aware)', () => {
     h.auth.mockResolvedValue({ user: { id: 'o1', role: 'ADMIN' } });
     h.owned = [R('A')];
     expect(await requireRestaurantAdminApi()).not.toBeInstanceOf(Response);
+  });
+});
+
+describe('accessibleOrderScope', () => {
+  it('adminOnly leaves out a restaurant where the user is only kitchen, even when it is active', async () => {
+    h.auth.mockResolvedValue({ user: { id: 'u1', role: 'ADMIN' } });
+    h.memberships = [
+      { restaurantId: 'A', role: 'ADMIN', restaurant: R('A') },
+      { restaurantId: 'B', role: 'KITCHEN', restaurant: R('B') },
+    ];
+    h.cookie = 'B';
+    expect((await accessibleOrderScope())?.branchIds).toEqual(['br-A', 'br-B']);
+    expect(await accessibleOrderScope({ adminOnly: true })).toMatchObject({ branchIds: ['br-A'], activeRestaurantId: 'A', groupChannel: 'group:A:orders' });
   });
 });

@@ -8,7 +8,7 @@ import { OrderStatusBadge } from '@/components/order-status-badge';
 import { money, STATUS_LABELS } from '@/lib/utils';
 import { Phone, Star, MessageSquare } from 'lucide-react';
 import { findFeedbackByOrder, visibleForRole } from '@/server/feedback';
-import { accessibleOrderScope } from '@/server/tenancy';
+import { accessibleOrderScope, requireTenantAdmin } from '@/server/tenancy';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
 import { itemOptions, isUnpaid, FULFILLMENT_LABEL } from '@/lib/kot';
 import { formatIst } from '@/lib/ist';
@@ -23,9 +23,10 @@ export const metadata = { title: 'Admin · Order' };
 
 export default async function AdminOrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await requireTenantAdmin();
   // Tenant scope: only orders in a restaurant this account can operate (the
   // lookup was by bare id, so any admin could open any tenant's order).
-  const scope = await accessibleOrderScope();
+  const scope = await accessibleOrderScope({ adminOnly: true });
   if (!scope) return notFound();
   const o = await prisma.order.findFirst({
     where: { id, branchId: { in: scope.branchIds } },

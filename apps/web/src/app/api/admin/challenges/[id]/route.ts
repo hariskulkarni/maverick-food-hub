@@ -17,8 +17,9 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
-import { requireSuperAdmin } from '@/server/tenancy';
+import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -50,7 +51,8 @@ const Patch = z.object({
 });
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireSuperAdmin();
+  const gate = await requireSuperAdminApi();
+  if (gate instanceof Response) return gate;
   const { id } = await params;
 
   const challenge = await (prisma as any).challenge.findUnique({ where: { id } });
@@ -70,7 +72,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  await requireSuperAdmin();
+  const gate = await requireSuperAdminApi();
+  if (gate instanceof Response) return gate;
   const { id } = await params;
 
   const before = await (prisma as any).challenge.findUnique({ where: { id } });
@@ -115,7 +118,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 
@@ -124,7 +127,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  await requireSuperAdmin();
+  const gate = await requireSuperAdminApi();
+  if (gate instanceof Response) return gate;
   const { id } = await params;
 
   const before = await (prisma as any).challenge.findUnique({ where: { id } });
@@ -142,7 +146,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 

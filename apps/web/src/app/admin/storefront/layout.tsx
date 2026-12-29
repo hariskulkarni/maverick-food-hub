@@ -1,4 +1,4 @@
-import { requireRestaurant, accessibleRestaurants } from '@/server/tenancy';
+import { requireTenantAdmin, accessibleRestaurants } from '@/server/tenancy';
 import { CmsRestaurantPicker } from './cms-restaurant-picker';
 import { CmsTabs } from './cms-tabs';
 import { LogoMark } from '@/components/brand/logo';
@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * dashboard) get room; narrow forms self-constrain their own width.
  */
 export default async function StorefrontCmsLayout({ children }: { children: React.ReactNode }) {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const access = await accessibleRestaurants();
 
   return (

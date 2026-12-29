@@ -53,9 +53,13 @@ export function toFiniteNumber(v: unknown): number | undefined {
 /** Coerce an unknown value to a trimmed non-empty string, or undefined. */
 export function toTrimmedString(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined;
-  const t = v.trim();
+  const t = v.trim().slice(0, 2000);
   return t.length > 0 ? t : undefined;
 }
+
+/** Contacts are texted on an SOS, so they must be phone numbers, and few. */
+export const EMERGENCY_PHONE_RE = /^\+?[\d\s().-]{6,20}$/;
+export const MAX_EMERGENCY_CONTACTS = 5;
 
 /** Storage folder for a rider's incident photos (files land at /uploads/<folder>/…). */
 export function incidentPhotoFolder(riderProfileId: string): string {

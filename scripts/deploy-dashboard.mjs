@@ -211,6 +211,13 @@ const server = createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && req.url?.startsWith('/api/')) {
+    // Any web page open in this browser can post here; only this page may start a push or a deploy.
+    const own = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
+    if (!own.includes(req.headers.host) || req.headers.origin !== `http://${req.headers.host}`) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden');
+      return;
+    }
     const action = req.url.slice('/api/'.length);
     let body = '';
     req.on('data', (c) => (body += c));

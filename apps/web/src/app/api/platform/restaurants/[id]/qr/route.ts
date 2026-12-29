@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { customAlphabet } from 'nanoid';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
+import { audit } from '@/server/audit';
+import { requestMeta } from '@/server/http/client-ip';
 import { QrType } from '@prisma/client';
 import { qrPngDataUrl, qrScanUrl } from '@/server/qr-image';
 
@@ -51,6 +53,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const restaurant = await prisma.restaurant.findUnique({ where: { id }, select: { id: true } });
   if (!restaurant) return new Response('Restaurant not found', { status: 404 });
 
+  // A code must not open another restaurant's branch or table.
+  if (body.branchId && !(await prisma.branch.count({ where: { id: body.branchId, restaurantId: id } }))) {
+    return new Response('That branch is not part of this restaurant', { status: 400 });
+  }
+  if (body.tableId && !(await prisma.restaurantTable.count({ where: { id: body.tableId, branch: { restaurantId: id } } }))) {
+    return new Response('That table is not part of this restaurant', { status: 400 });
+  }
+
   let qr;
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = nano();
@@ -71,6 +81,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
   }
   if (!qr) return new Response('Failed to generate code', { status: 500 });
+  await audit('platform.qr.create', {
+    actorId: gate.user.id,
+    actorRole: gate.user.role,
+    restaurantId: id,
+    entityType: 'QrCode',
+    entityId: qr.id,
+    ...requestMeta(req.headers),
+    after: { code: qr.code, type: qr.type, branchId: qr.branchId, tableId: qr.tableId },
+  });
   const url = qrScanUrl(qr.code);
   return Response.json({ qr: { ...qr, url, qrPng: await qrPngDataUrl(url) } });
 }

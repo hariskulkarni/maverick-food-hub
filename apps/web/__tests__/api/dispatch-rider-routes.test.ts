@@ -101,6 +101,12 @@ describe('GET /api/rider/pool', () => {
     await pool({} as any);
     expect(lastPoolWhere.customer).toEqual({ isTestAccount: true });
   });
+  it('shows the area of the drop, never the door address or its coordinates', async () => {
+    poolCandidates = [{ ...poolOrder('o1', 'READY'), address: { line1: 'Flat 9, Fake House', line2: 'x', city: 'Pune', postalCode: '411001', latitude: 18.5123, longitude: 73.8567 } }];
+    const text = await (await pool({} as any)).text();
+    expect(text).not.toMatch(/Fake House|18\.5123|73\.8567/);
+    expect(JSON.parse(text)[0].delivery.line).toBe('Pune 411001');
+  });
   it('adds JIT-released pre-ready delivery orders, flagged foodReady:false', async () => {
     jitIds = ['o2'];
     poolCandidates = [poolOrder('o1', 'READY'), poolOrder('o2', 'PREPARING')];
@@ -182,6 +188,13 @@ describe('arrival taps', () => {
     expect(r.status).toBe(200);
     expect(events[0]).toMatchObject({ orderId: 'o1', type: 'ARRIVED_RESTAURANT', source: 'RIDER', lat: 12.9 });
     expect(transitions[0].opts.eventSource).toBe('RIDER');
+  });
+  it.each(['PENDING', 'CANCELLED', 'DELIVERED'])('are refused on a %s assignment', async (status) => {
+    assignment.status = status;
+    expect((await reachRestaurant({} as any, p('id', 'a1'))).status).toBe(409);
+    expect((await reachCustomer({} as any, p('id', 'a1'))).status).toBe(409);
+    expect(events).toHaveLength(0);
+    expect(transitions).toHaveLength(0);
   });
   it('reach-customer records ARRIVED_CUSTOMER', async () => {
     await reachCustomer({} as any, p('id', 'a1'));

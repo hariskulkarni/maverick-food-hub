@@ -38,6 +38,9 @@ load_node() {
   command -v npm >/dev/null 2>&1
 }
 
+# GitHub keeps this output: no phone numbers or e-mail addresses in it.
+mask() { sed -E 's/\+[0-9][0-9 -]{8,}[0-9]|[0-9]{10,}/[number]/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[email]/g'; }
+
 env_set() { if [ -n "$(env_val_public "$1")" ]; then echo set; else echo MISSING; fi; }
 env_val_public() { grep -E "^$1=" "$WEB_DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'" || true; }
 
@@ -59,7 +62,7 @@ status() {
     printf '  %-28s = %s\n' "$k" "$(env_val_public "$k")"
   done
   echo "== firing alerts"
-  load_node >/dev/null && (cd "$WEB_DIR" && npx tsx scripts/obs-firing.ts) || echo "  (could not query alerts)"
+  load_node >/dev/null && (cd "$WEB_DIR" && npx tsx scripts/obs-firing.ts 2>&1 | mask) || echo "  (could not query alerts)"
   echo "== disk"; df -h / | tail -1
 }
 

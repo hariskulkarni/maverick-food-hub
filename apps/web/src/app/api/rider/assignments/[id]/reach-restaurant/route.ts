@@ -21,13 +21,18 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
   const a = await prisma.riderAssignment.findUnique({ where: { id } });
   if (!a || !profile || a.riderId !== profile.id) return new Response('Not found', { status: 404 });
+  if (a.status !== 'ACCEPTED' && a.status !== 'PICKED_UP') {
+    return Response.json({ error: 'This delivery is no longer active.' }, { status: 409 });
+  }
 
   // Stamp a marker on the assignment so we can show "Waiting at restaurant" badge.
   // We keep AssignmentStatus on ACCEPTED — picked-up is a separate explicit step.
-  await prisma.riderAssignment.update({
-    where: { id: a.id },
-    data: { notes: ((a.notes ?? '') + '\n[reached-restaurant ' + new Date().toISOString() + ']').trim() }
-  });
+  if (!a.notes?.includes('[reached-restaurant')) {
+    await prisma.riderAssignment.update({
+      where: { id: a.id },
+      data: { notes: ((a.notes ?? '') + '\n[reached-restaurant ' + new Date().toISOString() + ']').trim() }
+    });
+  }
   // Telemetry milestone is recorded directly: a pool-claimed order is still
   // READY, from which the status machine does not allow RIDER_REACHED_RESTAURANT.
   await recordOrderEvent({

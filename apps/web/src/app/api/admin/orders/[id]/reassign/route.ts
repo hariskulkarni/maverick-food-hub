@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const a = await assignRider(id, body.riderId, { allowInFlight: true, actorId: session.user.id, via: 'reassign' });
     await prisma.riderAssignment.update({ where: { id: a.id }, data: { notes: body.reason ?? 'Reassigned by ops' } });
-    return Response.json(a);
+    return Response.json({ id: a.id, riderId: a.riderId, status: a.status });
   } catch (e) {
     if (e instanceof RiderAssignError) return Response.json({ error: e.message, reason: e.code }, { status: e.status });
     throw e;

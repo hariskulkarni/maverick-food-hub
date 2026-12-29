@@ -17,6 +17,7 @@
  * Every send is journaled in `NotificationLog`; SENT means a provider accepted it.
  */
 
+import { smtpTarget } from './smtp-host';
 import { prisma } from './db';
 import { log } from './log';
 import { recordNotifyOutcome } from './observability/hooks';
@@ -76,8 +77,11 @@ export function redactSecretLinks(template: string | undefined, text: string): s
 function isOtpSend(args: SendArgs): boolean {
   return (args.template ?? '').startsWith('otp');
 }
+/** The restaurant reads this journal, so doorstep codes and customers' review links stay out of it too. */
 function redactForStorage(args: SendArgs): string {
-  return isOtpSend(args) ? args.body.replace(/\d{4,8}/g, '••••') : redactSecretLinks(args.template, args.body);
+  if (isOtpSend(args)) return args.body.replace(/\d{4,8}/g, '••••');
+  if (args.template === 'delivery.otp') return args.body.replace(/(code is )\d+/, '$1••••');
+  return redactSecretLinks(args.template, args.body).replace(/\/rv\/[A-Za-z0-9_-]+/g, '/rv/[redacted]');
 }
 
 /** Provider env value, normalised (the dispatcher and otp.ts read the same way). */
@@ -127,12 +131,13 @@ async function sendTwilioWhatsApp(cfg: { accountSid: string; authToken: string; 
   }
 }
 
-async function sendSmtp(cfg: { host: string; port: string; username: string; password: string; fromEmail: string; secure?: string }, args: SendArgs): Promise<SendResult> {
+async function sendSmtp(cfg: { host: string; port: string; username: string; password: string; fromEmail: string; secure?: string; tls?: { servername: string } }, args: SendArgs): Promise<SendResult> {
   try {
     const { default: nodemailer } = await import('nodemailer').catch(() => ({ default: null as any }));
     if (!nodemailer) return sendMock('EMAIL', args);
     const transporter = (nodemailer as any).createTransport({
       host: cfg.host,
+      tls: cfg.tls,
       port: Number(cfg.port),
       secure: cfg.secure === 'true' || Number(cfg.port) === 465,
       auth: { user: cfg.username, pass: cfg.password }
@@ -209,7 +214,14 @@ async function sendOnChannel(channel: Channel, args: SendArgs): Promise<SendResu
         return sendBrevoSmtp(brevo as any, args);
       }
       const smtp = await safeGetConfig(args.restaurantId, 'SMTP');
-      if (smtp?.host && smtp?.username && smtp?.password) return sendSmtp(smtp as any, args);
+      if (smtp?.host && smtp?.username && smtp?.password) {
+        // Checked again here: the host may have been saved before the rule, or its DNS changed since.
+        try {
+          return await sendSmtp({ ...(smtp as any), ...(await smtpTarget(smtp.host)) }, args);
+        } catch (e) {
+          return { ok: false, error: (e as Error).message };
+        }
+      }
     }
   }
 

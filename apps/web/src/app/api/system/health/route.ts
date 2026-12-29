@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db';
 import { checkCacheHealth } from '@/server/cache';
 import { auth } from '@/server/auth';
+import { clientIp } from '@/server/http/client-ip';
 import { secretMatches } from '@/server/http/secret-compare';
 import { backupHealth } from '@/server/observability/backup';
 
@@ -25,16 +26,6 @@ export const runtime = 'nodejs';
 const WINDOW_MS = 60_000;          // 1 minute
 const MAX_HITS = 30;               // 30 hits/minute/IP — plenty for any monitor
 const hits = new Map<string, { count: number; resetAt: number }>();
-
-function clientIp(req: NextRequest): string {
-  // Cloudflare → nginx → Node: prefer CF-Connecting-IP, fall back through
-  // X-Forwarded-For, then NextRequest.ip.
-  const cf = req.headers.get('cf-connecting-ip');
-  if (cf) return cf;
-  const xff = req.headers.get('x-forwarded-for');
-  if (xff) return xff.split(',')[0]!.trim();
-  return req.headers.get('x-real-ip') || 'unknown';
-}
 
 function rateLimit(ip: string): boolean {
   const now = Date.now();
@@ -57,7 +48,7 @@ function gc() {
 
 export async function GET(req: NextRequest) {
   gc();
-  const ip = clientIp(req);
+  const ip = clientIp(req.headers) ?? 'unknown';
   if (!rateLimit(ip)) {
     return NextResponse.json(
       { ok: false, error: 'rate_limited' },

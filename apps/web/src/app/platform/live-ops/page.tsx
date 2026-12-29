@@ -38,10 +38,12 @@ export default async function PlatformLiveOpsPage() {
       where: { status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
       include: {
         order: {
-          include: {
+          // This list goes to the browser: no delivery or pickup codes, no rider push token.
+          select: {
+            id: true, code: true, status: true,
             customer: { select: { id: true, name: true, phone: true } },
-            branch: { include: { restaurant: { select: { id: true, name: true } } } },
-            assignment: { include: { rider: { include: { user: { select: { name: true, phone: true } } } } } }
+            branch: { select: { name: true, restaurant: { select: { id: true, name: true } } } },
+            assignment: { select: { rider: { select: { id: true, user: { select: { name: true, phone: true } } } } } }
           }
         }
       },

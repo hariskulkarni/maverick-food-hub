@@ -13,7 +13,8 @@
  * worked examples and inline errors; after approval the owner signs in and
  * lands in the guided setup at /admin/onboarding.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DecoyField } from '../decoy-field';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -90,6 +91,7 @@ export function RestaurantSignupForm() {
   const [showErrors, setShowErrors] = useState(false);
   // Not saved with the draft: acceptance must be a fresh, deliberate tick.
   const [accepted, setAccepted] = useState(false);
+  const decoy = useRef<HTMLInputElement>(null);
 
   // Hydrate from localStorage on first mount
   useEffect(() => {
@@ -141,6 +143,7 @@ export function RestaurantSignupForm() {
     try {
       const payload = {
         ...data,
+        faxNumber: decoy.current?.value,
         fssaiLicenseNumber: data.fssaiLicenseNumber.replace(/\s+/g, ''),
         acceptPartnerTerms: true,
         partnerTermsVersion: PARTNER_TERMS_VERSION,
@@ -172,6 +175,7 @@ export function RestaurantSignupForm() {
           {step === 4 && <StepReview data={data} accepted={accepted} setAccepted={setAccepted} />}
         </div>
 
+        <DecoyField ref={decoy} />
         <div className="border-t bg-muted/20 p-4 flex items-center justify-between gap-2">
           <Button
             variant="outline"
@@ -250,7 +254,7 @@ function StepAccount({ data, update, errors }: { data: FormData; update: <K exte
       <Field label="Email" required error={errors.ownerEmail} hint="You sign in with this to see the decision on your application.">
         <Input type="email" value={data.ownerEmail} onChange={(e) => update('ownerEmail', e.target.value)} placeholder="you@yourrestaurant.com" />
       </Field>
-      <Field label="Password (min 8 characters)" required error={errors.ownerPassword} hint="Tip: a short phrase like “masala-dosa-at-7” is strong and easy to remember.">
+      <Field label="Password (min 12 characters)" required error={errors.ownerPassword} hint="Tip: a short phrase like “masala-dosa-at-7” is strong and easy to remember.">
         <Input type="password" value={data.ownerPassword} onChange={(e) => update('ownerPassword', e.target.value)} placeholder="Choose a strong password" />
         <PasswordStrength value={data.ownerPassword} />
       </Field>
@@ -588,7 +592,7 @@ function stepErrors(step: number, d: FormData): Errors {
   if (step === 0) {
     put('ownerName', d.ownerName.trim().length >= 2 ? null : 'Enter your name, e.g. Priya Sharma.');
     put('ownerEmail', validateEmail(d.ownerEmail, { required: true }));
-    put('ownerPassword', d.ownerPassword.length >= 8 ? null : 'Use at least 8 characters.');
+    put('ownerPassword', d.ownerPassword.length >= 12 ? null : 'Use at least 12 characters.');
   }
   if (step === 1) {
     put('restaurantName', d.restaurantName.trim().length >= 2 ? null : 'Enter your restaurant name, e.g. The Saffron Kitchen.');

@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
 import { formatIst } from '@/lib/ist';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +10,7 @@ export const metadata = { title: 'Platform · Payout rules' };
 export const dynamic = 'force-dynamic';
 
 export default async function PayoutRulesPage() {
+  await requireCapability('finance:read');
   const [rule, history, stats] = await Promise.all([
     prisma.deliveryPayoutRule.findFirst({ where: { isActive: true }, orderBy: { effectiveFrom: 'desc' } }),
     prisma.deliveryPayoutRule.findMany({ orderBy: { effectiveFrom: 'desc' }, take: 20 }),

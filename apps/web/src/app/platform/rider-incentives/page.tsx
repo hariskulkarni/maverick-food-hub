@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Trophy, Zap, CalendarDays } from 'lucide-react';
 import { RiderIncentivesClient } from './rider-incentives-client';
@@ -7,6 +8,7 @@ export const metadata = { title: 'Platform · Rider incentives' };
 export const dynamic = 'force-dynamic';
 
 export default async function RiderIncentivesPage() {
+  await requireCapability('finance:read');
   const incentives = await prisma.riderIncentive.findMany({ orderBy: { createdAt: 'desc' } });
 
   const rows = incentives.map((i) => ({

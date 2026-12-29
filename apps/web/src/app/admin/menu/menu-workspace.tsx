@@ -1,5 +1,5 @@
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { MenuManager } from './menu-manager';
 import { ImportExportPanel } from './import-export-panel';
 import { isCategoryAvailableNow } from '@/server/category-availability';
@@ -17,7 +17,7 @@ import { menuMasterState } from '@/server/novaryq/menu-master';
  * fetch logic, no divergence.
  */
 export async function MenuWorkspace() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const branch = await prisma.branch.findFirst({
     where: { restaurantId: restaurant.id },
     orderBy: STAFF_BRANCH_ORDER,

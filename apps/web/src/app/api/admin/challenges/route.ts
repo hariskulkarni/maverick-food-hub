@@ -13,8 +13,9 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
-import { requireSuperAdmin } from '@/server/tenancy';
+import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -60,7 +61,8 @@ function lifecycle(c: { validFrom: Date | string; validTo: Date | string | null;
 }
 
 export async function GET(_req: NextRequest) {
-  await requireSuperAdmin();
+  const gate = await requireSuperAdminApi();
+  if (gate instanceof Response) return gate;
   const rows = await (prisma as any).challenge.findMany({
     orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }]
   });
@@ -71,7 +73,8 @@ export async function GET(_req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  await requireSuperAdmin();
+  const gate = await requireSuperAdminApi();
+  if (gate instanceof Response) return gate;
 
   const parsed = parseOrJsonError(Body, await req.json());
   if (parsed instanceof Response) return parsed;
@@ -108,7 +111,7 @@ export async function POST(req: NextRequest) {
     entityType: 'Challenge',
     entityId: created.id,
     after: serialise(created),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 

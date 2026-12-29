@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const restaurant = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true } });
-  if (!restaurant) return new Response('Not found', { status: 404 });
+  const restaurant = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true, status: true } });
+  if (restaurant?.status !== 'ACTIVE') return new Response('Not found', { status: 404 });
   const sp = new URL(req.url).searchParams;
   const data = await loadPublicReviews(restaurant.id, {
     page: Number(sp.get('page')) || 1,

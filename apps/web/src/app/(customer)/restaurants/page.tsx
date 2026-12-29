@@ -118,7 +118,7 @@ export default async function RestaurantsListPage({
   const now = new Date();
   const offerLimit = cms.topOffers.limit;
   const pinnedOfferIds = cms.topOffers.pinnedOfferIds;
-  const offerWhere = { isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] };
+  const offerWhere = { challengeReward: { is: null }, isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] };
   const [active, radiusKm, rawOffers, rawPinned, ratings] = await Promise.all([
     prisma.restaurant.findMany({
       where: { status: 'ACTIVE' },

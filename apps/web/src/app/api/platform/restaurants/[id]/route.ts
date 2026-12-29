@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { log } from '@/server/log';
+import { requestMeta } from '@/server/http/client-ip';
 import { revalidateRestaurantSurfaces } from '@/server/revalidate';
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -163,6 +165,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       after: Object.fromEntries(changedIdentity.map((k) => [k, next[k]])),
     });
   }
+  // Commission is money: record who changed it and from what.
+  if ('commissionPct' in next && Number(before.commissionPct) !== next.commissionPct) {
+    await audit('restaurant.commission.update', {
+      actorId: session.user.id,
+      actorRole: session.user.role,
+      restaurantId: id,
+      entityType: 'Restaurant',
+      entityId: id,
+      ...requestMeta(req.headers),
+      before: { commissionPct: Number(before.commissionPct) },
+      after: { commissionPct: next.commissionPct },
+    });
+  }
 
   return Response.json({ ok: true });
 }
@@ -184,7 +199,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const { id } = await params;
   const force = new URL(req.url).searchParams.get('force') === '1';
 
-  const target = await prisma.restaurant.findUnique({ where: { id }, select: { slug: true } });
+  const target = await prisma.restaurant.findUnique({ where: { id }, select: { slug: true, name: true } });
+  if (!target) return new Response('Not found', { status: 404 });
   const branches = await prisma.branch.findMany({ where: { restaurantId: id }, select: { id: true } });
   const branchIds = branches.map((b) => b.id);
 
@@ -228,9 +244,18 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       await tx.restaurant.delete({ where: { id } });
     });
   } catch (e) {
-    return Response.json({ error: 'delete_failed', detail: (e as Error).message }, { status: 500 });
+    log.error({ err: e, restaurantId: id }, 'restaurant delete failed');
+    return Response.json({ error: 'delete_failed' }, { status: 500 });
   }
 
-  revalidateRestaurantSurfaces(target?.slug);
+  await audit('restaurant.delete', {
+    actorId: gate.user.id,
+    actorRole: gate.user.role,
+    entityType: 'Restaurant',
+    entityId: id,
+    ...requestMeta(req.headers),
+    before: { name: target.name, slug: target.slug, branches: branchIds.length, force },
+  });
+  revalidateRestaurantSurfaces(target.slug);
   return Response.json({ ok: true });
 }

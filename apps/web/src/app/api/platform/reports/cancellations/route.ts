@@ -1,11 +1,11 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
-import { parseRange, deliverReport } from '@/server/reports/range';
+import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 
 const CANCELLED_STATUSES = ['CANCELLED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'] as const;
 
-export async function GET(req: NextRequest) {
+export const GET = reportRoute(async (req: NextRequest) => {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const { from, to, format } = parseRange(new URL(req.url));
@@ -50,4 +50,4 @@ export async function GET(req: NextRequest) {
     rows,
     basename: 'cancellations'
   });
-}
+});

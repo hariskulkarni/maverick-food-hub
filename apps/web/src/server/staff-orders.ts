@@ -23,12 +23,18 @@ export const KITCHEN_STATUSES: OrderStatus[] = ['RECEIVED', 'ACCEPTED', 'PREPARI
 /** Recent (any status) orders shown under the active ones on the admin board. */
 export const BOARD_RECENT_LIMIT = 100;
 
+/** Never for staff screens: the delivery code proves the rider met the customer. */
+export function forStaff<T extends object>(o: T): Omit<T, 'deliveryOtp' | 'clientRequestId'> {
+  const { deliveryOtp: _otp, clientRequestId: _key, ...rest } = o as T & { deliveryOtp?: unknown; clientRequestId?: unknown };
+  return rest as Omit<T, 'deliveryOtp' | 'clientRequestId'>;
+}
+
 /** Include for admin board rows. */
 export const ADMIN_BOARD_INCLUDE = {
   customer: { select: STAFF_USER_SELECT },
   items: true,
   address: true,
-  assignment: { include: { rider: { include: { user: { select: STAFF_USER_SELECT } } } } },
+  assignment: { select: { status: true, rider: { select: { id: true, user: { select: STAFF_USER_SELECT } } } } },
 } satisfies Prisma.OrderInclude;
 
 /** Include for kitchen board rows (combo constituents for the breakdown). */
@@ -63,13 +69,14 @@ export async function loadAdminBoardOrders(
   const seen = new Set<string>();
   return [...active, ...recent]
     .filter((o) => (seen.has(o.id) ? false : (seen.add(o.id), true)))
-    .sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
+    .sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime())
+    .map(forStaff);
 }
 
 /** Pre-compute `comboBreakdown` per line so the kitchen client stays dumb. */
 export function withComboBreakdown<T extends { items: any[] }>(o: T) {
   return {
-    ...o,
+    ...forStaff(o),
     items: o.items.map((i: any) => ({
       ...i,
       comboBreakdown: i.combo

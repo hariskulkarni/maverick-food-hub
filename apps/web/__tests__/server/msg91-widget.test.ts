@@ -34,6 +34,21 @@ describe('H23: msg91-widget phone trust', () => {
     expect(await verifyWidgetAccessToken('tok', '9000000001')).toEqual({ ok: true, phone: '+919000000001' });
   });
 
+  it.each([
+    ['a foreign number that has ten digits', { mobile: '6590000001' }],
+    ['a foreign number in the message', { message: '6590000001' }],
+    ['an email identifier made of digits', { identifier: '9000000001@example.com' }],
+    ['an email identifier with a country code', { identifier: '919000000001@example.com' }],
+  ])('never reads %s as an Indian mobile', async (_n, body) => {
+    mockFetch({ type: 'success', ...body });
+    expect(await verifyWidgetAccessToken('tok')).toEqual({ ok: false, phone: null });
+  });
+
+  it('reads the number from the message', async () => {
+    mockFetch({ type: 'success', message: '919000000001' });
+    expect(await verifyWidgetAccessToken('tok')).toEqual({ ok: true, phone: '+919000000001' });
+  });
+
   it('ok:false when the verified response carries no phone', async () => {
     mockFetch({ type: 'success', message: 'OTP verified successfully' });
     expect(await verifyWidgetAccessToken('tok', '+919999999999')).toEqual({ ok: false, phone: null });

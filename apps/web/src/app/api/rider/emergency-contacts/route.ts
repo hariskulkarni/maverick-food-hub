@@ -7,7 +7,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
-import { toTrimmedString } from '@/server/rider-safety';
+import { EMERGENCY_PHONE_RE, MAX_EMERGENCY_CONTACTS, toTrimmedString } from '@/server/rider-safety';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,6 +70,10 @@ export async function POST(req: Request) {
   const phone = toTrimmedString(b.phone);
   if (!name) return Response.json({ error: 'Name is required.' }, { status: 400 });
   if (!phone) return Response.json({ error: 'Phone number is required.' }, { status: 400 });
+  if (!EMERGENCY_PHONE_RE.test(phone)) return Response.json({ error: 'Enter a valid phone number.' }, { status: 400 });
+  if ((await prisma.riderEmergencyContact.count({ where: { riderId: profile.id } })) >= MAX_EMERGENCY_CONTACTS) {
+    return Response.json({ error: `You can save up to ${MAX_EMERGENCY_CONTACTS} emergency contacts. Remove one first.` }, { status: 409 });
+  }
 
   const relation = toTrimmedString(b.relation) ?? null;
   const isPrimary = b.isPrimary === true;

@@ -26,6 +26,12 @@ const RULES = [
   { rule: 'disk_low', label: 'Disk space low', condition: `≤ ${THRESHOLDS.diskFreeWarnPct}% free (critical ≤ ${THRESHOLDS.diskFreeCritPct}%)` },
   { rule: 'mock_notifier', label: 'Mock notifier in production', condition: 'A channel delivers via the mock provider on the production instance' },
   { rule: 'probe_down', label: 'Core probe down', condition: 'DB / app / server / TLS / DNS probe DOWN' },
+  { rule: 'login_failures', label: 'Burst of failed sign-ins', condition: `≥ ${THRESHOLDS.loginFailures} failed sign-ins in the security window` },
+  { rule: 'login_lockouts', label: 'Attempts on locked accounts', condition: `≥ ${THRESHOLDS.lockouts} attempts in the security window` },
+  { rule: 'access_denied', label: 'Burst of refused requests', condition: `≥ ${THRESHOLDS.denied} refusals in the security window` },
+  { rule: 'webhook_rejects', label: 'Webhooks with a bad signature', condition: `≥ ${THRESHOLDS.webhookRejects} rejects in the security window` },
+  { rule: 'bulk_export', label: 'Many spreadsheet exports', condition: `≥ ${THRESHOLDS.exports} exports in the security window` },
+  { rule: 'privileged_change', label: 'Privileged account or setting change', condition: 'Any change (critical for the most sensitive)' },
   { rule: 'sos_open', label: 'Rider SOS open', condition: `Active SOS older than ${THRESHOLDS.sosAckMin} min` },
 ];
 

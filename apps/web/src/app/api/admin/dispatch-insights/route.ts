@@ -2,12 +2,12 @@
  * GET /api/admin/dispatch-insights?from&to[&restaurantId]
  *
  * The restaurant's own dispatch KPIs (ready-tap rate, prep accuracy, rider
- * wait, food waiting for rider, on-time %). Tenancy: requireManagedRestaurant
+ * wait, food waiting for rider, on-time %). Tenancy: requireTenantAdmin
  * (super admin may pass restaurantId).
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireManagedRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { getDispatchInsights, defaultRange } from '@/server/dispatch/insights';
 import { getJitConfig } from '@/server/dispatch/settings';
@@ -23,7 +23,7 @@ const Query = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const restaurant = await requireManagedRestaurant(req.nextUrl.searchParams.get('restaurantId'));
+    const restaurant = await requireTenantAdmin(req.nextUrl.searchParams.get('restaurantId'));
     const q = parseOrJsonError(Query, Object.fromEntries(req.nextUrl.searchParams));
     if (q instanceof Response) return q;
     const d = defaultRange();

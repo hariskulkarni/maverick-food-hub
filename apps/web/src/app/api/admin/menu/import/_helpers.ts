@@ -22,7 +22,7 @@
  */
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
-import { activeMembership } from '@/server/tenancy';
+import { activeMembership, tenantAdminOrError } from '@/server/tenancy';
 import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 
 export type ScopeError = {
@@ -83,17 +83,10 @@ export async function resolveBranchScope(): Promise<BranchScope> {
     };
   }
 
-  // 3b) Membership role: the ADMIN check above is the GLOBAL role; the caller
-  //     must also be an ADMIN *of this restaurant* (not a KITCHEN grant).
-  if (membership.role !== 'ADMIN') {
-    return {
-      error: jsonError({
-        status: 403,
-        reason: 'role',
-        error: 'Only a restaurant admin can bulk-import the menu.',
-      }),
-    };
-  }
+  // 3b) The ADMIN check above is the GLOBAL role; the caller must also be an
+  //     ADMIN *of this restaurant*, and Flavrly must have approved it.
+  const allowed = await tenantAdminOrError();
+  if (allowed instanceof Response) return { error: allowed };
 
   // 4) Branch. Menus live on a Branch, so we need at least one branch of the
   //    selected restaurant. A paused branch (isActive=false) still counts —

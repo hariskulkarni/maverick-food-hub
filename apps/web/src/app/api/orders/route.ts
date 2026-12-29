@@ -13,6 +13,7 @@ import { isOnlineMethod, startOnlinePayment, type OnlinePaymentSession } from '@
 import { log } from '@/server/log';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { phoneGateResponse } from '@/server/customer-phone';
+import { rateLimit } from '@/server/http/rate-limit';
 
 const Body = z.object({
   branchId: z.string(),
@@ -79,6 +80,10 @@ export async function POST(req: NextRequest) {
   // Customers must have an OTP-verified phone (delivery contact) to order.
   const phoneGate = phoneGateResponse(session, '/checkout');
   if (phoneGate) return phoneGate;
+
+  // Per person, on any network: a script must not flood a kitchen with cash orders.
+  const rl = await rateLimit(req, { name: 'place-order', limit: 20, windowMs: 600_000, key: session.user.id, ignoreIp: true });
+  if (!rl.ok) return rl.response;
 
   const parsed = parseOrJsonError(Body, await req.json());
   if (parsed instanceof Response) return parsed;

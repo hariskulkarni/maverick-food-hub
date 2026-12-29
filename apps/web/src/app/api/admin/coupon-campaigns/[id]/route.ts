@@ -15,6 +15,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { clientIp } from '@/server/http/client-ip';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit, type AuditAction } from '@/server/audit';
@@ -121,7 +122,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 
@@ -161,7 +162,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 

@@ -29,6 +29,13 @@ describe('H6: OTP redaction in NotificationLog', () => {
     expect(logged.restaurantId).toBeNull();
   });
 
+  it('keeps the doorstep code and the review link from the restaurant that can read the journal', async () => {
+    await notify.sms({ to: '+9199', body: 'Order ORD-1234 is near. Your delivery code is 4821. Share only with the rider.', template: 'delivery.otp' });
+    expect(logged.body).toBe('Order ORD-1234 is near. Your delivery code is ••••. Share only with the rider.');
+    await notify.sms({ to: '+9199', body: 'Rate us: https://x.test/rv/abc_DEF-123 Stop: https://x.test/rv/abc_DEF-123/stop', template: 'review.request' });
+    expect(logged.body).toBe('Rate us: https://x.test/rv/[redacted] Stop: https://x.test/rv/[redacted]/stop');
+  });
+
   it('stores a non-OTP body verbatim', async () => {
     await notify.sms({ to: '+9199', body: 'Your order ORD-1 is out for delivery.', template: 'order.ofd' });
     expect(logged.body).toBe('Your order ORD-1 is out for delivery.');

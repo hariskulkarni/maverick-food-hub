@@ -1,7 +1,7 @@
 /**
- * Platform-admin Challenges dashboard.
+ * Restaurant-admin view of the challenges tied to their own restaurant.
  *
- * Server component. Loads every challenge with its computed `lifecycle` bucket
+ * Server component. Loads the restaurant's challenges with their computed `lifecycle` bucket
  * and pre-aggregates two counter maps:
  *   • totalIssued per challenge — via ChallengeReward.groupBy(challengeId)
  *   • completed/total per challenge — via ChallengeProgress.groupBy(challengeId,completed)
@@ -10,6 +10,7 @@
  * per-card progress bars without follow-up fetches.
  */
 import { prisma } from '@/server/db';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { ChallengesClient } from './challenges-client';
 
 export const metadata = { title: 'Admin · Challenges' };
@@ -26,7 +27,10 @@ function lifecycle(c: { validFrom: Date | string; validTo: Date | string | null;
 }
 
 export default async function ChallengesPage() {
+  const restaurant = await requireTenantAdmin();
+  const mine = { challenge: { restaurantId: restaurant.id } };
   const challenges = await (prisma as any).challenge.findMany({
+    where: { restaurantId: restaurant.id },
     orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }]
   });
 
@@ -34,10 +38,12 @@ export default async function ChallengesPage() {
   const [issuedGroups, progressGroups] = await Promise.all([
     (prisma as any).challengeReward.groupBy({
       by: ['challengeId'],
+      where: mine,
       _count: { _all: true }
     }),
     (prisma as any).challengeProgress.groupBy({
       by: ['challengeId', 'completed'],
+      where: mine,
       _count: { _all: true }
     })
   ]);
@@ -58,7 +64,7 @@ export default async function ChallengesPage() {
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
   const rewardsThisMonth = await (prisma as any).challengeReward.count({
-    where: { issuedAt: { gte: monthStart } }
+    where: { ...mine, issuedAt: { gte: monthStart } }
   });
 
   const now = new Date();

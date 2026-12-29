@@ -69,7 +69,12 @@ export async function POST(req: NextRequest) {
     }
   }
   const before = await prisma.riderProfile.findUnique({ where: { userId: session.user.id }, select: { isOnline: true } });
-  const p = await prisma.riderProfile.update({ where: { userId: session.user.id }, data: { isOnline: online } });
+  const p = await prisma.riderProfile.update({
+    where: { userId: session.user.id },
+    data: { isOnline: online },
+    // Not the whole row: it carries internal fraud-review flags.
+    select: { id: true, isOnline: true, currentLoad: true, rating: true, totalDeliveries: true },
+  });
   // Rider insights: one ONLINE/OFFLINE event per real transition (re-asserting
   // the current state records nothing).
   if (before && before.isOnline !== online) {

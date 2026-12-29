@@ -30,11 +30,11 @@ vi.mock('@/server/db', () => {
 
 import { POST } from '@/app/api/rider/payouts/route';
 
-const post = () =>
+const post = (over: Record<string, unknown> = {}) =>
   POST(new Request('http://x/api/rider/payouts', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ amount: 200, method: 'UPI', upiId: 'rider@upi' })
+    body: JSON.stringify({ amount: 200, method: 'UPI', upiId: 'rider@upi', ...over })
   }));
 
 beforeEach(() => {
@@ -45,13 +45,16 @@ beforeEach(() => {
 
 describe('C6: rider payout request', () => {
   it('records the payout as REQUESTED with no fake reference or processedAt', async () => {
+    vi.stubEnv('NEXTAUTH_SECRET', 'test-only');
     const res = await post();
+    expect(created.upiId).not.toContain('rider@upi'); // stored encrypted
     expect(res.status).toBe(200);
     expect(created.status).toBe('REQUESTED');
     expect(created.reference).toBeUndefined(); // not set
     expect(created.processedAt).toBeUndefined();
     const body = await res.json();
     expect(body.payout.status).toBe('REQUESTED');
+    expect(body.payout.upiId).toBe('rider@upi');
     expect(body.payout.processedAt).toBeNull();
   });
 });
@@ -66,3 +69,11 @@ describe('test riders', () => {
   });
 });
 
+
+describe('withdrawal input', () => {
+  it('refuses an amount below one paisa and a malformed UPI ID', async () => {
+    expect((await post({ amount: 0.004 })).status).toBe(400);
+    expect((await post({ upiId: 'not a upi id' })).status).toBe(400);
+    expect(created).toBeNull();
+  });
+});

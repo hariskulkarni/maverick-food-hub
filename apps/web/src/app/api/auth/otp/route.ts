@@ -1,12 +1,12 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { sendOtp, OtpRateLimitedError, OtpDeliveryError } from '@/server/otp';
+import { sendOtp, OtpRateLimitedError, OtpDeliveryError, OtpInvalidPhoneError } from '@/server/otp';
 import { parseJsonBody } from '@/server/http/validate';
 import { rateLimit } from '@/server/http/rate-limit';
 // C10: the per-IP OTP caps must key on a header the client cannot forge.
 import { clientIp } from '@/server/http/client-ip';
 
-const Body = z.object({ phone: z.string().min(8).max(20), purpose: z.string().max(40).optional() });
+const Body = z.object({ phone: z.string().min(8).max(20) });
 
 
 export async function POST(req: NextRequest) {
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const parsed = await parseJsonBody(req, Body);
   if (!parsed.ok) return parsed.response;
   try {
-    const r = await sendOtp({ phone: parsed.data.phone, purpose: parsed.data.purpose, ipAddress: clientIp(req.headers) ?? undefined });
+    const r = await sendOtp({ phone: parsed.data.phone, purpose: 'login', ipAddress: clientIp(req.headers) ?? undefined });
     return Response.json(r);
   } catch (e) {
     if (e instanceof OtpRateLimitedError) {
@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
       );
     }
     if (e instanceof OtpDeliveryError) return Response.json({ error: e.message }, { status: 502 });
-    return Response.json({ error: (e as Error).message }, { status: 400 });
+    if (e instanceof OtpInvalidPhoneError) return Response.json({ error: e.message }, { status: 400 });
+    throw e; // unexpected: logged by onRequestError, and the caller gets a plain 500
   }
 }

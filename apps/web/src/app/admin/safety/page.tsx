@@ -9,7 +9,7 @@
  * the platform safety team's job — but they need to KNOW when one of their
  * riders is in trouble.
  */
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { RiderSafetyClient } from './rider-safety-client';
 
@@ -17,7 +17,7 @@ export const metadata = { title: 'Admin · Rider Safety' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminSafetyPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
 
   const riders = await prisma.riderProfile.findMany({
     where: { riderType: 'DEDICATED', dedicatedRestaurantId: restaurant.id },

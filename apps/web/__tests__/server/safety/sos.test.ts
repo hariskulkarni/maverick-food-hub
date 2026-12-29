@@ -1,11 +1,12 @@
 /** SOS rounds record what each channel really did, and repeat until acknowledged. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const m = vi.hoisted(() => ({ alert: null as any, pushSent: 0, smsOk: false, contactsSent: 0, pushes: 0, logs: [] as any[] }));
+const m = vi.hoisted(() => ({ alert: null as any, pushSent: 0, smsOk: false, contactsSent: 0, pushes: 0, recent: 1, logs: [] as any[] }));
 vi.mock('@/server/db', () => ({
   prisma: {
     sosAlert: {
       findUnique: async () => ({ ...m.alert }),
+      count: async () => m.recent,
       findMany: async () => (m.alert.status === 'ACTIVE' && !m.alert.acknowledgedAt ? [{ id: m.alert.id }] : []),
       updateMany: async ({ where, data }: any) => {
         if (m.alert.alertRounds !== where.alertRounds || m.alert.acknowledgedAt) return { count: 0 };
@@ -26,7 +27,7 @@ vi.mock('@/server/log', () => ({ log: { error: () => {}, warn: () => {}, info: (
 import { runSosEscalation, runSosRound, sosDelivery } from '@/server/safety/sos';
 
 beforeEach(() => {
-  m.pushSent = 0; m.smsOk = false; m.contactsSent = 0; m.pushes = 0; m.logs = [];
+  m.pushSent = 0; m.smsOk = false; m.contactsSent = 0; m.pushes = 0; m.recent = 1; m.logs = [];
   m.alert = {
     id: 's1', status: 'ACTIVE', acknowledgedAt: null, alertRounds: 0, channelOutcomes: null, lastAlertedAt: null,
     triggeredAt: new Date(), lat: null, lng: null,
@@ -44,6 +45,11 @@ describe('SOS alert rounds', () => {
     m.pushSent = 2; m.contactsSent = 1;
     await runSosRound('s1');
     expect(sosDelivery(m.alert)).toMatchObject({ staffReached: 1, contactsReached: 1 });
+  });
+  it('stops texting contacts after three alerts in an hour, but still alerts staff', async () => {
+    m.pushSent = 1; m.contactsSent = 1; m.recent = 4;
+    await runSosRound('s1');
+    expect(sosDelivery(m.alert)).toMatchObject({ staffReached: 1, contactsReached: 0, contactsConfigured: 1 });
   });
   it('repeats the staff push, not the contact texts, until acknowledged', async () => {
     await runSosRound('s1');

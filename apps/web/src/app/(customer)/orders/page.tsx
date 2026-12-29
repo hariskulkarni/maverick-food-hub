@@ -17,7 +17,13 @@ export default async function OrdersPage() {
     include: {
       items: true,
       assignment: { select: { deliveredAt: true } },
-      ...({ feedback: true } as any)
+      // No staff ids or flag reason: the row goes to the browser.
+      feedback: {
+        select: {
+          id: true, orderId: true, customerId: true, foodRating: true, deliveryRating: true, overallRating: true, comment: true,
+          issueTags: true, imageUrl: true, shareCommentWithRider: true, sharePublicly: true, windowEndsAt: true, createdAt: true, editedAt: true
+        }
+      }
     },
     orderBy: { placedAt: 'desc' }
   });

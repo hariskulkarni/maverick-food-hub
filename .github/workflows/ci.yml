@@ -57,6 +57,9 @@ jobs:
       - name: Web push key script
         run: node ../../scripts/tests/ensure-vapid.test.cjs
 
+      - name: Deploy dashboard accepts only its own page
+        run: node ../../scripts/tests/deploy-dashboard.test.cjs
+
       - name: Prisma generate
         run: npm run db:generate
 
@@ -138,14 +141,12 @@ jobs:
 
       - name: Dependency audit (apps/web)
         working-directory: apps/web
-        # Reports High/Critical advisories. Non-blocking for now so a transitive
-        # advisory can't stop deploys — tighten to blocking once the tree is clean.
+        # Fails on High/Critical advisories. For an urgent deploy meanwhile: emergency_skip_ci in deploy.yml.
         # Always writes a JSON report (artifact) and a severity summary to the job summary.
         run: |
           npm audit --json > npm-audit.json || true
           node -e 'const v=(require("./npm-audit.json").metadata||{}).vulnerabilities||{};console.log("### npm audit (apps/web)\n\n| severity | count |\n|---|---|\n"+Object.entries(v).map(([k,n])=>"| "+k+" | "+n+" |").join("\n"))' >> "$GITHUB_STEP_SUMMARY"
           npm audit --audit-level=high
-        continue-on-error: true
 
       - name: Upload npm audit report
         if: always()

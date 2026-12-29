@@ -12,7 +12,9 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { decryptField, encryptField } from '@/server/crypto';
 import { computeAvailableBalance } from '@/server/rider-payments';
+import { VPA_RE } from '@/server/pg/receiving-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,7 +58,7 @@ export async function GET() {
       amount: Number(p.amount),
       status: p.status,
       method: p.method,
-      upiId: p.upiId,
+      upiId: decryptField(p.upiId),
       reference: p.reference,
       note: p.note,
       requestedAt: p.requestedAt.toISOString(),
@@ -91,7 +93,8 @@ export async function POST(req: Request) {
   }
 
   const amount = typeof body.amount === 'number' ? body.amount : Number(body.amount);
-  if (!Number.isFinite(amount) || amount <= 0) {
+  const amountPaise = Math.round(amount * 100);
+  if (!Number.isFinite(amount) || amountPaise < 1) {
     return Response.json({ error: 'Enter a withdrawal amount greater than ₹0.' }, { status: 400 });
   }
 
@@ -102,10 +105,13 @@ export async function POST(req: Request) {
     return Response.json({ error: 'A UPI ID is required for UPI withdrawals.' }, { status: 400 });
   }
 
+  if (upiId && !VPA_RE.test(upiId)) {
+    return Response.json({ error: 'Enter a valid UPI ID like name@bank.' }, { status: 400 });
+  }
+
   // P1-6: balance check + insert are one serialised unit per rider. The
   // transaction-scoped advisory lock makes concurrent withdrawals queue behind
   // each other, so the second one sees the first one's REQUESTED row.
-  const amountPaise = Math.round(amount * 100);
   const result = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'rider-payout:' + profile.id}))`;
     const available = await computeAvailableBalance(profile.id, tx);
@@ -116,7 +122,7 @@ export async function POST(req: Request) {
         riderId: profile.id,
         amount: amountPaise / 100,
         method,
-        upiId,
+        upiId: upiId && encryptField(upiId),
         // C6: recorded as a request; an admin settles it out-of-band and marks it
         // PAID after a real transfer. No fabricated reference, no processedAt.
         status: 'REQUESTED',
@@ -149,7 +155,7 @@ export async function POST(req: Request) {
       amount: Number(payout.amount),
       status: payout.status,
       method: payout.method,
-      upiId: payout.upiId,
+      upiId: decryptField(payout.upiId),
       reference: payout.reference,
       note: payout.note,
       requestedAt: payout.requestedAt.toISOString(),

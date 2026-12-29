@@ -39,7 +39,7 @@
  *   - "Eligible" = passes all gating rules
  *   - "Reward" = the ₹ amount actually discounted (after caps)
  */
-import type { OfferType, ChannelScope } from '@prisma/client';
+import type { OfferType, ChannelScope, Prisma } from '@prisma/client';
 import { clampTwo } from '@/lib/utils';
 import { prisma } from './db';
 import { istClock } from '@/lib/ist-time';
@@ -76,12 +76,17 @@ export async function resolveCartBranch(
   return null;
 }
 
+/** A challenge reward belongs to the customer who earned it; every other offer is open to all. */
+const openTo = (customerId: string | null): Prisma.OfferWhereInput => ({
+  OR: [{ challengeReward: { is: null } }, ...(customerId ? [{ challengeReward: { is: { userId: customerId } } }] : [])]
+});
+
 /**
  * Does a coupon with this code exist ANYWHERE (any restaurant)? Used to give a
  * precise "valid at a different restaurant" message instead of a flat "invalid"
  * when a customer pastes a code that doesn't belong to their cart's restaurant.
  */
-export async function couponCodeExistsElsewhere(code: string): Promise<boolean> {
+export async function couponCodeExistsElsewhere(code: string, customerId: string | null): Promise<boolean> {
   const trimmed = code.trim();
   if (!trimmed) return false;
   const now = new Date();
@@ -91,7 +96,8 @@ export async function couponCodeExistsElsewhere(code: string): Promise<boolean> 
         code: { equals: trimmed, mode: 'insensitive' },
         isActive: true,
         validFrom: { lte: now },
-        OR: [{ validTo: null }, { validTo: { gt: now } }]
+        OR: [{ validTo: null }, { validTo: { gt: now } }],
+        AND: [openTo(customerId)]
       },
       select: { id: true }
     })
@@ -567,7 +573,8 @@ export async function loadAndApplyOffers(
     OR: [{ validTo: null }, { validTo: { gt: now } }],
     AND: [
       { OR: [{ restaurantId: null }, { restaurantId: ctx.restaurantId ?? undefined }] },
-      { OR: [{ branchId: null }, { branchId: ctx.branchId ?? undefined }] }
+      { OR: [{ branchId: null }, { branchId: ctx.branchId ?? undefined }] },
+      openTo(ctx.customerId)
     ]
   };
   if (opts.code) whereScope.code = opts.code;
@@ -624,6 +631,12 @@ export async function loadAndApplyOffers(
     customerOrderCount
   };
 }
+
+/** The offer fields a customer may see: no usage counts, staff ids or campaign links. */
+export const customerOffer = (o: OfferRow) => {
+  const { id, name, description, type, code, percentOff, flatOff, minOrderAmount, autoApply } = o as OfferRow & { description?: string | null };
+  return { id, name, description, type, code, percentOff, flatOff, minOrderAmount, autoApply };
+};
 
 /**
  * Look up an offer by user-typed code. Returns the eligibility result (so the

@@ -11,6 +11,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { requestMeta } from '@/server/http/client-ip';
+import { rateLimit } from '@/server/http/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,12 +31,19 @@ export async function POST(req: NextRequest) {
   }
   const { currentPassword, newPassword } = parsed.data;
 
+  // Per account: a stolen session must not be able to guess the password from many IPs.
+  const rl = await rateLimit(req, { name: 'account-change-password', key: session.user.id, ignoreIp: true, limit: 10, windowMs: 900_000 });
+  if (!rl.ok) return Response.json({ error: 'rate_limited', message: 'Too many attempts. Try again in 15 minutes.' }, { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } });
+
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: { id: true, passwordHash: true, currentSessionId: true, role: true, deletedAt: true },
   });
   const ok = !!user && !user.deletedAt && !!user.passwordHash && (await argon2.verify(user.passwordHash, currentPassword).catch(() => false));
-  if (!user || !ok) return Response.json({ error: 'invalid_current' }, { status: 400 });
+  if (!user || !ok) {
+    await audit('auth.login.failed', { ...requestMeta(req.headers), actorId: session.user.id, entityType: 'User', entityId: session.user.id, after: { reason: 'bad_password', via: 'account.change-password' } }).catch(() => {});
+    return Response.json({ error: 'invalid_current' }, { status: 400 });
+  }
 
   const passwordHash = await argon2.hash(newPassword);
   const now = new Date();

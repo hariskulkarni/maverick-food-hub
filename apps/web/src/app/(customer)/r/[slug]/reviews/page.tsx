@@ -15,8 +15,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ReviewsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true, name: true } });
-  if (!r) notFound();
+  const r = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true, name: true, status: true } });
+  if (r?.status !== 'ACTIVE') notFound();
   const data = await loadPublicReviews(r.id, { pageSize: 10 });
   return (
     <div className="container py-8 max-w-3xl">

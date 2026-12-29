@@ -6,6 +6,7 @@
  * rider avatar upload. Returns `{ url }`, which the client then sends as
  * `photoUrl` on POST /api/rider/incidents.
  */
+import sharp from 'sharp';
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
@@ -42,7 +43,9 @@ export async function POST(req: NextRequest) {
   if (!ALLOWED_TYPES.includes(type)) return Response.json({ error: 'Unsupported image type.' }, { status: 400 });
   if (file.size > MAX_BYTES) return Response.json({ error: 'Image too large (max 8 MB).' }, { status: 400 });
 
-  const data = Buffer.from(await file.arrayBuffer());
+  const raw = Buffer.from(await file.arrayBuffer());
+  // Drops the phone's GPS position. HEIC may not decode here; keep the original then.
+  const data = await sharp(raw).rotate().toBuffer().catch(() => raw);
   const name = (file as File).name || 'incident.jpg';
   const { url } = await storage().put({ name, type, data }, { folder: incidentPhotoFolder(profile.id) });
   return Response.json({ url }, { status: 201 });

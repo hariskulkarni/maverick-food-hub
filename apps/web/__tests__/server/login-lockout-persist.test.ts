@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const rows = new Map<string, any>();
 const db = vi.hoisted(() => ({
-  loginLockout: { findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
+  loginLockout: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
 }));
 vi.mock('@/server/db', () => ({ prisma: db }));
 
@@ -16,11 +16,19 @@ beforeEach(() => {
   db.loginLockout.findUnique.mockImplementation(async ({ where }: any) => rows.get(where.email) ?? null);
   db.loginLockout.upsert.mockImplementation(async ({ where, create, update }: any) => {
     const cur = rows.get(where.email);
-    const next = cur ? { ...cur, ...update } : { ...create };
+    const next = cur ? { ...cur, failures: cur.failures + update.failures.increment } : { ...create };
     rows.set(where.email, next);
     return next;
   });
+  db.loginLockout.update.mockImplementation(async ({ where, data }: any) => {
+    rows.set(where.email, { ...rows.get(where.email), ...data });
+  });
   db.loginLockout.deleteMany.mockImplementation(async ({ where }: any) => {
+    if (!where.OR) { // expired failure window
+      const row = rows.get(where.email);
+      if (row && row.firstFailureAt < where.firstFailureAt.lt) rows.delete(where.email);
+      return { count: 0 };
+    }
     const [exact, prefix] = [where.OR[0].email, where.OR[1].email.startsWith];
     for (const k of [...rows.keys()]) if (k === exact || k.startsWith(prefix)) rows.delete(k);
     return { count: 1 };
@@ -38,6 +46,18 @@ describe('persistent login lockout', () => {
     const left = await m.lockoutRemainingMs('a@x.com');
     expect(left).toBeGreaterThan(14 * 60_000);
     expect(left).toBeLessThanOrEqual(15 * 60_000);
+  });
+  it('parallel failures are all counted', async () => {
+    const m = await import('@/server/2fa');
+    await Promise.all(Array.from({ length: 5 }, () => m.recordLoginFailure('p@x.com', 15)));
+    expect(await m.isLockedOut('p@x.com')).toBe(true);
+  });
+  it('failures older than the window are forgotten', async () => {
+    const m = await import('@/server/2fa');
+    rows.set('o@x.com', { email: 'o@x.com', failures: 4, firstFailureAt: new Date(Date.now() - 11 * 60_000), lockedUntil: null });
+    await m.recordLoginFailure('o@x.com', 15);
+    expect(rows.get('o@x.com').failures).toBe(1);
+    expect(await m.isLockedOut('o@x.com')).toBe(false);
   });
   it('4 failures do not lock; success clears the counter', async () => {
     const m = await import('@/server/2fa');

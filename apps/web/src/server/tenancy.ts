@@ -344,17 +344,19 @@ export interface OrderScope {
  * sees orders from all of them — an order can never be "invisible" just because
  * the wrong restaurant is active. Each order is labelled with its restaurant.
  * For a single-restaurant user this collapses to exactly that one restaurant.
+ * `adminOnly` drops restaurants where the user only holds a kitchen login.
  */
-export async function accessibleOrderScope(): Promise<OrderScope | null> {
+export async function accessibleOrderScope({ adminOnly = false } = {}): Promise<OrderScope | null> {
   const session = await auth();
   if (!session?.user || !TENANT_ROLES.includes(session.user.role)) return null;
   const set = await accessibleSet(session.user.id);
-  if (set.size === 0) return null;
-  const entries = [...set.values()];
+  const entries = [...set.values()].filter((e) => !adminOnly || e.role === Role.ADMIN);
+  if (entries.length === 0) return null;
 
   // Active restaurant first (honours the switcher cookie), then the rest — so
   // the filter dropdown and primary branch default to what the user picked.
-  const active = await currentRestaurant();
+  const current = await currentRestaurant();
+  const active = entries.some((e) => e.restaurant.id === current?.id) ? current : entries[0].restaurant;
   const restaurantIds = entries.map((e) => e.restaurant.id);
   const ordered = [
     ...(active ? [active.id] : []),

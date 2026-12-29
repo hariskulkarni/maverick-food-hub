@@ -33,6 +33,7 @@ import { IDENTITY_KYC_TYPES, REQUIRED_KYC_TYPES, riderKycGate, kycTypeLabel } fr
 import { RIDER_CONSENT } from '@/lib/rider-consent';
 import { removeKycFile } from '@/server/rider-deletion';
 import { clientIp as resolveClientIp } from '@/server/http/client-ip';
+import { rateLimit } from '@/server/http/rate-limit';
 
 const KYC_REQUIREMENTS: { type: KycDocumentType; label: string; needsExpiry: boolean; numberLabel: string; numberPlaceholder: string; hint: string }[] = [
   { type: 'AADHAAR', label: kycTypeLabel('AADHAAR'), needsExpiry: false, numberLabel: 'Aadhaar number', numberPlaceholder: '1234 5678 9012', hint: 'Identity: upload this or your PAN card, not both. You may hide the first 8 digits in the image.' },
@@ -104,6 +105,10 @@ export async function POST(req: NextRequest) {
       { status: 428 },
     );
   }
+
+  // Each upload stores a file, mails every super-admin and may call a paid verifier.
+  const rl = await rateLimit(req, { name: 'rider-kyc-upload', key: profile.id, ignoreIp: true, limit: 30, windowMs: 60 * 60_000 });
+  if (!rl.ok) return new Response('Too many uploads. Please try again in an hour.', { status: 429 });
 
   let form: FormData;
   try {

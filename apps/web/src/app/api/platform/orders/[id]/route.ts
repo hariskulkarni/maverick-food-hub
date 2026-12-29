@@ -17,7 +17,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       customer: { select: { id: true, name: true, phone: true, email: true } },
       address: true,
       branch: { include: { restaurant: { select: { id: true, name: true, slug: true } } } },
-      assignment: { include: { rider: { include: { user: { select: { id: true, name: true, phone: true } } } } } },
+      assignment: { include: { rider: { select: { id: true, vehicleType: true, vehicleNumber: true, user: { select: { id: true, name: true, phone: true } } } } } },
       payments: true,
       statusEvents: { orderBy: { createdAt: 'asc' } },
       refunds: { orderBy: { createdAt: 'desc' } }
@@ -26,7 +26,9 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (!order) return new Response('Not found', { status: 404 });
   // Raw gateway payloads stay on the server.
   const bare = <T extends { providerData: unknown }>({ providerData: _, ...rest }: T) => rest;
-  return Response.json({ ...order, payments: order.payments.map(bare), refunds: order.refunds.map(bare) });
+  // Handover codes prove a delivery or pickup happened, so staff screens never get them.
+  const { deliveryOtp: _d, pickupCode: _p, ...safe } = order;
+  return Response.json({ ...safe, payments: order.payments.map(bare), refunds: order.refunds.map(bare) });
 }
 
 const RefundBody = z.object({

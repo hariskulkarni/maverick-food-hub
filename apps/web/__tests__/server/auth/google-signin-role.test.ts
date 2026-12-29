@@ -48,6 +48,13 @@ describe('F1: Google sign-in only for CUSTOMER accounts', () => {
     });
   }
 
+  it('an address Google has not verified is refused', async () => {
+    db.user.findUnique.mockResolvedValue({ id: 'c1', role: 'CUSTOMER', deletedAt: null, suspendedAt: null });
+    const args = { user: { email: 'c@x.com' }, account: { provider: 'google' } };
+    expect(await (authConfig.callbacks!.signIn as any)({ ...args, profile: { email_verified: false } })).toBe(false);
+    expect(await (authConfig.callbacks!.signIn as any)({ ...args, profile: { email_verified: true } })).toBe(true);
+  });
+
   it('suspended CUSTOMER is refused', async () => {
     db.user.findUnique.mockResolvedValue({ id: 'c2', role: 'CUSTOMER', deletedAt: null, suspendedAt: new Date() });
     expect(await signIn('c2@x.com')).toBe(false);
@@ -72,6 +79,17 @@ describe('an email somebody only typed does not open their phone account', () =>
     db.auditLog.findMany.mockResolvedValue([typed]);
     expect(await run()).toEqual({ result: true, id: 'new1' });
     expect(db.user.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { email: null } });
+  });
+  it('a rider who typed it does not block its owner, and is not signed in', async () => {
+    db.user.findUnique.mockResolvedValue({ ...phoneAccount, role: 'RIDER' });
+    db.auditLog.findMany.mockResolvedValue([typed]);
+    expect(await run()).toEqual({ result: true, id: 'new1' });
+    expect(db.user.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { email: null } });
+  });
+  it('a rider with no phone is still refused', async () => {
+    db.user.findUnique.mockResolvedValue({ ...phoneAccount, role: 'RIDER', phone: null });
+    db.auditLog.findMany.mockResolvedValue([typed]);
+    expect((await run()).result).toBe(false);
   });
   it.each([
     ['nobody typed it', []],

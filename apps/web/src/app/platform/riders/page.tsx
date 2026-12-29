@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { RidersExplorer } from './explorer';
@@ -11,14 +12,21 @@ export const metadata = { title: 'Platform · Riders' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformRidersPage() {
+  await requireCapability('riders:read');
   const [riders, applications, top] = await Promise.all([
     prisma.riderProfile.findMany({
-      include: { user: true, branch: { include: { restaurant: { select: { name: true } } } } },
+      // This list goes to the browser: only the columns RidersExplorer shows, never a whole User row.
+      select: {
+        id: true, vehicleType: true, vehicleNumber: true, isOnline: true, currentLat: true, currentLng: true, currentLoad: true,
+        rating: true, totalDeliveries: true, totalEarnings: true, totalTips: true, approvedAt: true,
+        user: { select: { id: true, name: true, phone: true, createdAt: true } },
+        branch: { select: { name: true } }
+      },
       orderBy: [{ isOnline: 'desc' }, { totalDeliveries: 'desc' }]
     }),
     prisma.riderApplication.findMany({
       where: { status: 'PENDING' },
-      include: { restaurant: true },
+      include: { restaurant: { select: { name: true } } },
       orderBy: { createdAt: 'desc' }
     }),
     prisma.riderProfile.findMany({

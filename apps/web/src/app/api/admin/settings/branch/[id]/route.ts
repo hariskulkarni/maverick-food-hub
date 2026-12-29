@@ -68,7 +68,7 @@ const Body = z.object({
   // "/uploads/food-licenses/x.jpg" (local-storage driver). z.string().url()
   // rejects relative paths, which 500'd the save whenever a licence photo was
   // uploaded in local-storage mode — so validate as a bounded string instead.
-  fssaiLicenseImageUrl: z.union([z.string().max(2048), z.null()]).optional().transform((v) => (v === undefined ? undefined : v === null || v.trim() === '' ? null : v.trim())),
+  fssaiLicenseImageUrl: z.union([z.string().max(2048), z.null()]).optional().transform((v) => (v === undefined ? undefined : v === null || v.trim() === '' ? null : v.trim())).refine((v) => !v || /^(\/|https?:\/\/)/i.test(v), 'Must be a URL or a path starting with /'),
   fssaiLicenseNotes:    NullableText(500)
 });
 

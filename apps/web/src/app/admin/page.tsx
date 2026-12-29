@@ -7,7 +7,7 @@ import { dashboardKpis, salesSeries, bestSellers, peakHours, paymentMixToday, cu
 import { money } from '@/lib/utils';
 import { ChartsClient } from './charts-client';
 import { ArrowRight, ScrollText, Truck, Wallet, Users, History, Network, Info } from 'lucide-react';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { BranchStatusCard } from './branch-status-card';
 import { StaffOrderAlerts } from '@/components/push/staff-order-alerts';
 import { NoBranchNotice } from './no-branch-notice';
@@ -25,14 +25,14 @@ import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 // Route Cache served a stale render keyed to the OLD active_restaurant
 // cookie — and the dashboard appeared stuck on the previous outlet
 // even though the cookie had been updated. Forcing dynamic re-reads
-// cookies on every request, which is what `requireRestaurant()` needs.
+// cookies on every request, which is what `requireTenantAdmin()` needs.
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const metadata = { title: 'Admin · Dashboard' };
 
 export default async function AdminDashboardPage() {
   const session = await auth();
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   // Guided onboarding: a brand-new restaurant (never opened the setup guide,
   // never taken an order) lands in the wizard; established tenants are left
   // alone. The wizard marks itself "started" on first view, so this only

@@ -18,6 +18,8 @@ export const prisma =
   global.__prisma ??
   new PrismaClient({
     datasourceUrl: withPoolSize(process.env.DATABASE_URL),
+    // The default format prints the failing query's arguments (names, phones, hashes) into the logs.
+    errorFormat: process.env.NODE_ENV === 'production' ? 'minimal' : 'colorless',
     log: process.env.NODE_ENV === 'production' ? ['error'] : ['warn', 'error']
   });
 

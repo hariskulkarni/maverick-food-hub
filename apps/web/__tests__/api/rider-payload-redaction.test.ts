@@ -12,6 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const query = vi.hoisted(() => ({ args: null as any }));
 const CUSTOMER_PHONE = '+919876543210';
 
 vi.mock('@/server/rider-auth', () => ({ auth: async () => ({ user: { id: 'u1', role: 'RIDER' } }) }));
@@ -20,7 +21,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     riderProfile: { findUnique: async () => ({ id: 'rp1' }) },
     riderAssignment: {
-      findMany: async () => [
+      findMany: async (args: any) => (query.args = args) && [
         {
           id: 'a1',
           riderId: 'rp1',
@@ -53,6 +54,17 @@ describe('rider assignments payload', () => {
     expect(text).not.toContain('"phone"');
     const [a] = JSON.parse(text);
     expect(a.order.customer).toEqual({ id: 'c1', name: 'Asha', maskedPhone: '+91 ******10' });
+  });
+});
+
+describe('rider assignments query', () => {
+  it('reads named order, address and branch fields, never whole rows', async () => {
+    await GET();
+    const order = query.args.include.order;
+    expect(order.include).toBeUndefined();
+    expect(Object.keys(order.select)).not.toContain('pickupCode');
+    expect(Object.keys(order.select.address.select)).not.toContain('userId');
+    expect(Object.keys(order.select.branch.select).sort()).toEqual(['city', 'id', 'latitude', 'line1', 'longitude', 'name', 'restaurant']);
   });
 });
 

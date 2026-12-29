@@ -1,38 +1,37 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { rateLimit } from '@/server/http/rate-limit';
+import { signupBody } from '@/server/http/signup-guard';
 import { legacyPhoneForms, toIndianMobileE164 } from '@/server/phone';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
-  restaurantId: z.string().optional(),    // optional hint only
-  name: z.string().min(2),
+  restaurantId: z.string().max(60).optional(),    // optional hint only
+  name: z.string().min(2).max(120),
   phone: z.string().min(8).max(20),
-  vehicleType: z.string().default('BIKE'),
-  vehicleNumber: z.string().optional(),
-  preferredZone: z.string().optional(),
-  notes: z.string().optional()
+  vehicleType: z.string().max(40).default('BIKE'),
+  vehicleNumber: z.string().max(40).optional(),
+  preferredZone: z.string().max(200).optional(),
+  notes: z.string().max(2000).optional()
 });
 
 export async function POST(req: NextRequest) {
-  const rl = await rateLimit(req, { name: 'signup-rider', limit: 5, windowMs: 600_000 });
-  if (!rl.ok) return rl.response;
+  const input = await signupBody(req, 'signup-rider');
+  if (input instanceof Response) return input;
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, input.body);
   if (parsed instanceof Response) return parsed;
   const phone = toIndianMobileE164(parsed.phone);
-  if (!phone) return new Response('Enter a valid 10-digit Indian mobile number.', { status: 400 });
+  if (!phone) return Response.json({ error: 'Enter a valid 10-digit Indian mobile number.' }, { status: 400 });
   const data = { ...parsed, phone };
   // Older applications kept the number exactly as it was typed.
   const existing = await prisma.riderApplication.findFirst({
     where: { phone: { in: [phone, ...legacyPhoneForms(parsed.phone)] } },
     orderBy: { createdAt: 'desc' },
   });
-  if (existing) {
-    if (existing.status === 'PENDING') return new Response('You already applied — check back soon', { status: 409 });
-    if (existing.status === 'APPROVED') return new Response('You are already approved — sign in at /login', { status: 409 });
-  }
+  // Same answer as a new application: anyone can type any number here, so it must not say
+  // who rides for us. The applicant sees the real status at /rider/login, after a code.
+  if (existing && existing.status !== 'REJECTED') return Response.json({ status: 'PENDING' });
   // A REJECTED applicant may re-apply: phone is unique, so reopen their row
   // (fresh details, back to PENDING) instead of a create that would 500.
   const app = existing
@@ -41,5 +40,5 @@ export async function POST(req: NextRequest) {
         data: { ...data, status: 'PENDING', reviewedById: null, reviewedAt: null, rejectedReason: null, createdAt: new Date() },
       })
     : await prisma.riderApplication.create({ data });
-  return Response.json({ id: app.id, status: app.status });
+  return Response.json({ status: app.status });
 }

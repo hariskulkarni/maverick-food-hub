@@ -8,6 +8,7 @@ import { sendIntegrationAlert } from '@/server/alerts';
 import { categoryFromProvider } from '@/server/integration-categories';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
+import { smtpHostError } from '@/server/smtp-host';
 
 const Body = z.object({ config: z.record(z.string(), z.string()) });
 
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
       return Response.json({ ok: false, error: `Missing required field: ${f.label}` }, { status: 400 });
     }
   }
+  const badHost = await smtpHostError(provider, config);
+  if (badHost) return Response.json({ ok: false, error: badHost }, { status: 422 });
   const result = await testConfig(provider as ProviderKey, config);
 
   // Alert hook — every test invocation fires (debouncing handled by the

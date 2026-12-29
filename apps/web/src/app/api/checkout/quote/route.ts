@@ -97,6 +97,8 @@ export async function POST(req: NextRequest) {
         const priced = priceForCombo({ id: c.id, price: Number(c.price) }, hhRules, hhNow);
         lines.push({ unitPrice: priced.effectivePrice, quantity: it.quantity });
       }
+    } else {
+      return Response.json({ error: 'An item in your cart is missing. Please add it again.' }, { status: 400 });
     }
   }
 

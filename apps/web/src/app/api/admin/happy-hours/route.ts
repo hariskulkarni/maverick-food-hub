@@ -20,6 +20,7 @@ import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { lifecycleBucket, type HappyHourRuleLite } from '@/server/happy-hours';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
@@ -175,7 +176,7 @@ export async function POST(req: NextRequest) {
     entityType: 'HappyHourRule',
     entityId: created?.id ?? null,
     after: serialise(created),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 

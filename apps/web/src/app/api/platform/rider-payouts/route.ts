@@ -4,6 +4,7 @@
  */
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
+import { decryptField } from '@/server/crypto';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { Prisma, RiderPayoutStatus } from '@prisma/client';
 
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
       amount: Number(p.amount),
       status: p.status,
       method: p.method,
-      upiId: p.upiId,
+      upiId: decryptField(p.upiId),
       reference: p.reference,
       note: p.note,
       requestedAt: p.requestedAt,

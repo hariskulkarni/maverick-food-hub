@@ -1,12 +1,12 @@
 # Maverick Food Hub — Demo-Day Runbook
 
-_Production: **http://148.230.66.124** (served over HTTP — see "Known constraints"). Single VPS, pm2 process `rm-web`._
+_Written for the May 2026 demo. Run demos on a separate demo site (`DEMO_MODE=true`, own database), never on the live site: there, codes are not shown on screen and the demo seeds refuse to run._
 
 ---
 
 ## 0. Pre-demo checklist (run ~30 min before)
 
-- [ ] **Site loads:** open `http://148.230.66.124/` in a fresh/incognito window → landing page renders with CSS + images.
+- [ ] **Site loads:** open `https://<demo-site>/` in a fresh/incognito window → landing page renders with CSS + images.
 - [ ] **Deploy is current:** local repo has nothing un-deployed: `git status` is clean and `git log --oneline -1` matches what's live. If unsure, run the deploy (Section 4).
 - [ ] **Demo OTP is on:** phone logins show the code on screen (no SMS gateway yet). This is expected in demo mode.
 - [ ] **Health is green:** super-admin → **Platform → Observability** → "Run checks now" → DB / System / App = UP.
@@ -60,7 +60,7 @@ ssh deploy@148.230.66.124 'bash -s' < scripts/fix-prod.sh
 - If the build fails, the script **stops before restarting** (no crash-loop) and prints the error.
 
 **Symptom → fix:**
-- **CSS/images broken / unstyled page** → almost always browser cache: hard-refresh **Cmd+Shift+R**. (CSP `upgrade-insecure-requests` is disabled on HTTP, so assets load fine.)
+- **CSS/images broken / unstyled page** → almost always browser cache: hard-refresh **Cmd+Shift+R**.
 - **"Application error" / pages 500** → run the redeploy above; clears any stale `.next`.
 - **Login code not showing** → confirm `OTP_DEMO_MODE=true` in the VPS `apps/web/.env`.
 - **Check what's wrong fast** → Platform → Observability → Run checks now → read the status cards + error explorer.
@@ -70,7 +70,6 @@ ssh deploy@148.230.66.124 'bash -s' < scripts/fix-prod.sh
 
 ## 5. Known constraints (so nothing surprises you on stage)
 
-- **HTTP, not HTTPS** — the site is on a bare IP with no TLS. Browser shows "Not secure"; that's expected. (HTTPS-only headers auto-enable once a domain + TLS are added — set `NEXTAUTH_URL=https://...`.)
 - **Demo SMS** — OTPs are shown on screen, not texted. Plug-and-play to real SMS later: set `NOTIFIER_SMS=<provider>` + key and `OTP_DEMO_MODE=false`, then redeploy.
 - **Guest order tracking** — anonymous `/track` won't get *live* SSE updates (order channels require the owning customer/rider/admin); the page still shows order status from the server.
 - **Observability error capture** — captures errors logged by the app; auto-capturing every RSC render error is a planned follow-up.
@@ -79,6 +78,5 @@ ssh deploy@148.230.66.124 'bash -s' < scripts/fix-prod.sh
 
 ## 6. Post-demo nice-to-haves (not blocking)
 
-- Add a domain + HTTPS (Caddy/Let's Encrypt) → flips on HSTS/secure cookies/`upgrade-insecure-requests` automatically.
 - Wire a real SMS provider (2Factor recommended for India).
 - Observability v2: active per-page uptime pings + response-time charts + alerting.

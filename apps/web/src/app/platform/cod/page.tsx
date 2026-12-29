@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
 import { istStartOfDay } from '@/lib/ist';
@@ -9,6 +10,7 @@ export const metadata = { title: 'Platform · COD' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformCodPage() {
+  await requireCapability('finance:read');
   const startOfToday = istStartOfDay();
 
   const [collections, riders, pendingAgg, collectedTodayAgg, depositPendingAgg, mismatchCount] = await Promise.all([
@@ -16,7 +18,7 @@ export default async function PlatformCodPage() {
       orderBy: { createdAt: 'desc' },
       include: {
         order: { select: { code: true, total: true } },
-        rider: { include: { user: { select: { name: true, phone: true } } } }
+        rider: { select: { id: true, user: { select: { name: true, phone: true } } } }
       },
       take: 500
     }),

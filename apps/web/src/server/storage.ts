@@ -65,6 +65,30 @@ export function buildKey(name: string, folder: string | undefined): string {
   return `uploads/${sub}/${Date.now()}-${nanoid(8)}${ext}`;
 }
 
+/**
+ * Extension for a PUBLIC upload, read from its first bytes. The browser's type and the file name are
+ * both chosen by the sender, so they never decide what we serve the file as. '' (unknown) stores as .bin.
+ */
+export function sniffExt(b: Buffer): string {
+  const at = (from: number, to: number) => b.toString('latin1', from, to);
+  if (b.length < 12) return '';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return '.jpg';
+  if (at(0, 8) === '\x89PNG\r\n\x1a\n') return '.png';
+  if (at(0, 4) === 'GIF8') return '.gif';
+  if (at(0, 4) === 'RIFF' && at(8, 12) === 'WEBP') return '.webp';
+  if (at(0, 5) === '%PDF-') return '.pdf';
+  if (at(0, 4) === '\x1aE\xdf\xa3') return '.webm';
+  if (at(4, 8) === 'ftyp') {
+    // Major brand, then the compatible brands listed after it.
+    const major = at(8, 12);
+    if (/avi[fs]/.test(major + at(16, Math.min(b.readUInt32BE(0), 64)))) return '.avif';
+    if (/^(hei|hev|mif1|msf1)/.test(major)) return ''; // HEIC: browsers cannot show it
+    return major === 'qt  ' ? '.mov' : '.mp4';
+  }
+  if (/^(moov|mdat|wide|free|skip)$/.test(at(4, 8))) return '.mov';
+  return '';
+}
+
 const MIN_FREE_BYTES = 1024 ** 3;
 
 /** Uploads share the disk with the database, so stop storing files before it is full. */
@@ -75,7 +99,7 @@ async function assertDiskSpace(dir: string): Promise<void> {
 
 class LocalStorage implements StorageDriver {
   async put(file: { name: string; type: string; data: Buffer }, opts: { folder?: string } = {}) {
-    const key = buildKey(file.name, opts.folder);
+    const key = buildKey(`x${sniffExt(file.data)}`, opts.folder);
     const root = path.join(process.cwd(), 'public');
     const full = path.join(root, key);
     await fs.mkdir(path.dirname(full), { recursive: true });
@@ -112,7 +136,7 @@ class S3Storage implements StorageDriver {
       region: process.env.S3_REGION!,
       credentials: { accessKeyId: process.env.S3_ACCESS_KEY!, secretAccessKey: process.env.S3_SECRET_KEY! }
     });
-    const key = buildKey(file.name, opts.folder);
+    const key = buildKey(`x${sniffExt(file.data)}`, opts.folder);
     await client.send(new PutObjectCommand({
       Bucket: process.env.S3_BUCKET!,
       Key: key,

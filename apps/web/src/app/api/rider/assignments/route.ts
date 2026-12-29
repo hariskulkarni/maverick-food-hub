@@ -15,19 +15,35 @@ export async function GET() {
     where: { riderId: profile.id, status: { in: ['PENDING', 'ACCEPTED', 'PICKED_UP'] } },
     include: {
       order: {
-        include: {
-          items: true,
+        select: {
+          id: true,
+          code: true,
+          status: true,
+          total: true,
+          currency: true,
+          customerNotes: true,
+          paymentMethod: true,
+          deliveryOtp: true,
+          placedAt: true,
+          items: { select: { id: true, name: true, quantity: true } },
           // P0-3: only what the rider needs to reach the customer — never the
           // full User row (passwordHash, totpSecret, email, …). The phone is
           // read ONLY to build the masked "+91 ******12" hint below; riders
           // call through POST …/call-customer (masked via Exotel).
           customer: { select: { id: true, name: true, phone: true } },
-          address: true,
+          address: {
+            select: { line1: true, line2: true, city: true, latitude: true, longitude: true, landmark: true, floor: true, instructions: true },
+          },
           // Include the branch's restaurant so each assignment carries the
           // SOURCE restaurant the rider must collect from — critical once
           // riders are shared across a group and a rider's active deliveries
           // can span several restaurants.
-          branch: { include: { restaurant: { select: { id: true, name: true } } } }
+          branch: {
+            select: {
+              id: true, name: true, latitude: true, longitude: true, line1: true, city: true,
+              restaurant: { select: { id: true, name: true } },
+            },
+          }
         }
       }
     },
@@ -50,7 +66,6 @@ export async function GET() {
       customer: a.order.customer
         ? { id: a.order.customer.id, name: a.order.customer.name, maskedPhone: maskPhone(a.order.customer.phone) }
         : null,
-      pickupCode: undefined,
       branch: a.order.branch
         ? {
             ...a.order.branch,

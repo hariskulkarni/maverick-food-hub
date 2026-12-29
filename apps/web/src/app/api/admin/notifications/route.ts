@@ -43,10 +43,14 @@ export async function GET(req: NextRequest) {
         ]
       } : {})
     },
-    include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } },
+    select: {
+      id: true, channel: true, status: true, to: true, subject: true, body: true, template: true, error: true, sentAt: true, createdAt: true,
+      user: { select: { id: true, name: true, email: true, phone: true, role: true } },
+    },
     orderBy: { createdAt: 'desc' },
     take: limit
   });
 
-  return Response.json(logs);
+  // A delivery code is between the customer and the rider.
+  return Response.json(logs.map((l) => (l.template?.includes('otp') ? { ...l, body: l.body.replace(/\b\d{4,8}\b/g, '••••') } : l)));
 }

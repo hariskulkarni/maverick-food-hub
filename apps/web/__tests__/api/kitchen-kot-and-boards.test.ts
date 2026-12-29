@@ -31,7 +31,7 @@ vi.mock('@/server/db', () => ({
 }));
 
 import { GET as kot } from '@/app/api/admin/orders/[id]/kot/route';
-import { ADMIN_BOARD_INCLUDE, KITCHEN_BOARD_INCLUDE, loadAdminBoardOrders, ACTIVE_BOARD_STATUSES, STAFF_USER_SELECT } from '@/server/staff-orders';
+import { ADMIN_BOARD_INCLUDE, KITCHEN_BOARD_INCLUDE, loadAdminBoardOrders, ACTIVE_BOARD_STATUSES, STAFF_USER_SELECT, withComboBreakdown } from '@/server/staff-orders';
 
 describe('KOT', () => {
   it('prints options, notes, combo parts, gifts, service + IST time', async () => {
@@ -50,18 +50,23 @@ describe('staff order shapes', () => {
   it('customer and rider users are {id,name,phone} only', () => {
     expect(STAFF_USER_SELECT).toEqual({ id: true, name: true, phone: true });
     expect(ADMIN_BOARD_INCLUDE.customer).toEqual({ select: STAFF_USER_SELECT });
-    expect(ADMIN_BOARD_INCLUDE.assignment.include.rider.include.user).toEqual({ select: STAFF_USER_SELECT });
+    expect(ADMIN_BOARD_INCLUDE.assignment.select.rider).toEqual({ select: { id: true, user: { select: STAFF_USER_SELECT } } });
     expect(KITCHEN_BOARD_INCLUDE.customer).toEqual({ select: STAFF_USER_SELECT });
   });
 
   it('admin board = all active orders + latest 100, deduped, newest first', async () => {
     const calls: any[] = [];
-    const old = { id: 'old', placedAt: '2026-10-01T00:00:00Z', status: 'PREPARING' };
+    const old = { id: 'old', deliveryOtp: '0000', placedAt: '2026-10-01T00:00:00Z', status: 'PREPARING' };
     const recent = [{ id: 'r1', placedAt: '2026-10-25T00:00:00Z', status: 'DELIVERED' }, old];
     const fake = { order: { findMany: async (args: any) => { calls.push(args); return args.take ? recent : [old]; } } };
     const rows = await loadAdminBoardOrders(fake, ['b1']);
     expect(calls[0].where.status).toEqual({ in: ACTIVE_BOARD_STATUSES });
     expect(calls[0].take).toBeUndefined();
     expect(rows.map((r) => r.id)).toEqual(['r1', 'old']);
+    expect(rows[1]).not.toHaveProperty('deliveryOtp');
+  });
+
+  it('kitchen rows never carry the delivery code', () => {
+    expect(withComboBreakdown({ id: 'o', deliveryOtp: '0000', items: [] })).toEqual({ id: 'o', items: [] });
   });
 });

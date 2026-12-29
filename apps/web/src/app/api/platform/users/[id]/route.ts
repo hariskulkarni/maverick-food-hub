@@ -4,7 +4,7 @@ import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
-import { optionalString } from '@/server/zod-helpers';
+import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
 import { clientIp } from '@/server/http/rate-limit';
 import { adminSetSuspended } from '@/server/platform-user-admin';
 
@@ -31,14 +31,24 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       where: { customerId: id },
       orderBy: { placedAt: 'desc' },
       take: 25,
-      include: { branch: { include: { restaurant: { select: { name: true, slug: true } } } } }
+      select: { id: true, code: true, status: true, total: true, placedAt: true, branch: { select: { restaurant: { select: { name: true, slug: true } } } } }
     }),
-    prisma.payment.findMany({ where: { order: { customerId: id } }, orderBy: { createdAt: 'desc' }, take: 10 }),
+    // DTO: raw gateway payloads stay on the server.
+    prisma.payment.findMany({
+      where: { order: { customerId: id } }, orderBy: { createdAt: 'desc' }, take: 10,
+      select: { id: true, orderId: true, method: true, status: true, amount: true, createdAt: true }
+    }),
     prisma.wallet.findUnique({ where: { userId: id } }),
     prisma.loyaltyAccount.findUnique({ where: { userId: id } }),
     prisma.address.findMany({ where: { userId: id } }),
-    prisma.notificationLog.findMany({ where: { userId: id }, orderBy: { createdAt: 'desc' }, take: 15 }),
-    prisma.riderProfile.findUnique({ where: { userId: id }, include: { branch: { select: { name: true } } } })
+    prisma.notificationLog.findMany({
+      where: { userId: id }, orderBy: { createdAt: 'desc' }, take: 15,
+      select: { id: true, channel: true, subject: true, template: true, status: true, createdAt: true }
+    }),
+    prisma.riderProfile.findUnique({
+      where: { userId: id },
+      select: { id: true, isOnline: true, vehicleType: true, vehicleNumber: true, totalDeliveries: true, totalEarnings: true, rating: true, branch: { select: { name: true } } }
+    })
   ]);
   if (!u) return new Response('Not found', { status: 404 });
 
@@ -64,8 +74,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 
 const PatchBody = z.object({
   name: optionalString(80),
-  walletDelta: z.number().optional(),
-  walletNote: z.string().optional(),
+  walletDelta: z.number().min(-100_000).max(100_000).optional(),
+  walletNote: z.string().max(300).optional(),
   suspended: z.boolean().optional(),
   suspendReason: z.string().max(300).optional()
 });
@@ -75,33 +85,49 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const data = PatchBody.parse(await req.json());
+  const data = parseOrJsonError(PatchBody, await req.json().catch(() => null));
+  if (data instanceof Response) return data;
 
-  const before = await prisma.user.findUnique({ where: { id }, select: { id: true, suspendedAt: true } });
+  const before = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, suspendedAt: true } });
   if (!before) return new Response('Not found', { status: 404 });
   const ip = clientIp(req);
 
-  await prisma.$transaction(async (tx) => {
-    if (data.name) {
-      await tx.user.update({ where: { id }, data: { name: data.name } });
-    }
+  const enough = await prisma.$transaction(async (tx) => {
     if (data.walletDelta !== undefined && data.walletDelta !== 0) {
-      const w = await tx.wallet.findUnique({ where: { userId: id } });
-      const balance = Number(w?.balance ?? 0) + data.walletDelta;
-      if (balance < 0) throw new Response('Cannot go negative', { status: 400 });
-      if (!w) await tx.wallet.create({ data: { userId: id, balance: balance as any } });
-      else await tx.wallet.update({ where: { userId: id }, data: { balance: balance as any } });
-      const walletId = w?.id ?? (await tx.wallet.findUnique({ where: { userId: id } }))!.id;
+      // Atomic: an order paying from this wallet at the same moment must not be overwritten.
+      const w = await tx.wallet.upsert({ where: { userId: id }, create: { userId: id }, update: {}, select: { id: true } });
+      const moved = await tx.wallet.updateMany({
+        where: { id: w.id, ...(data.walletDelta < 0 && { balance: { gte: -data.walletDelta } }) },
+        data: { balance: { increment: data.walletDelta } }
+      });
+      if (moved.count === 0) return false;
       await tx.walletTransaction.create({
         data: {
-          walletId,
+          walletId: w.id,
           amount: data.walletDelta as any,
           type: 'ADJUSTMENT',
           note: data.walletNote ?? 'Adjusted by platform admin'
         }
       });
     }
+    if (data.name) {
+      await tx.user.update({ where: { id }, data: { name: data.name } });
+    }
+    return true;
   });
+  if (!enough) return new Response('Cannot go negative', { status: 400 });
+
+  if (data.name && data.name !== before.name) {
+    await audit('user.name.update', {
+      actorId: gate.user.id,
+      actorRole: gate.user.role,
+      entityType: 'User',
+      entityId: id,
+      before: { name: before.name },
+      after: { name: data.name },
+      ipAddress: ip
+    });
+  }
 
   // Suspension goes through the shared admin action (self-lockout and
   // last-super-admin guards, session revocation, audit).

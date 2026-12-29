@@ -1,5 +1,5 @@
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
+import { requireTenantAdmin } from '@/server/tenancy';
 import { parseStorefrontConfig } from '@/server/storefront-cms';
 import { StorefrontEditor } from './storefront-editor';
 
@@ -7,7 +7,7 @@ export const metadata = { title: 'Admin · Storefront CMS' };
 export const dynamic = 'force-dynamic';
 
 export default async function StorefrontCmsPage() {
-  const restaurant = await requireRestaurant();
+  const restaurant = await requireTenantAdmin();
   const config = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);
 
   const branches = await prisma.branch.findMany({ where: { restaurantId: restaurant.id }, select: { id: true } });

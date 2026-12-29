@@ -9,7 +9,6 @@
 import NextAuth, { type NextAuthConfig, type Session } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
-import argon2 from 'argon2';
 import { prisma } from './db';
 import { Role } from '@prisma/client';
 import { sendOtp, verifyOtp } from './otp';
@@ -32,6 +31,7 @@ import { customerEmailUnproven, linkGoogleToPhoneAccount } from './customer-phon
 import { toIndianMobileE164 } from './phone';
 import { findUserByEmail, findUserByPhone, normalizeEmail } from './user-lookup';
 import { alertSuperAdminSignIn } from './auth/signin-alert';
+import { passwordMatches } from './auth/password';
 import { log } from './log';
 
 declare module 'next-auth' {
@@ -211,6 +211,7 @@ export const authConfig: NextAuthConfig = {
         }
 
         const user = await findUserByEmail(email);
+        const ok = await passwordMatches(user?.passwordHash, password);
         if (!user || !user.passwordHash) {
           await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
           await audit('auth.login.failed', { ...meta, entityType: 'User', after: { reason: 'unknown_account', email } }).catch(() => {});
@@ -226,7 +227,6 @@ export const authConfig: NextAuthConfig = {
           return null;
         }
 
-        const ok = await argon2.verify(user.passwordHash, password);
         if (!ok) {
           await recordLoginFailure(email, lockoutMinutes, meta.ipAddress);
           await audit('auth.login.failed', { ...meta, actorId: user.id, entityType: 'User', entityId: user.id, after: { reason: 'bad_password' } }).catch(() => {});
@@ -302,7 +302,7 @@ export const authConfig: NextAuthConfig = {
       : [])
   ],
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       // Google flow: provision/lookup a User by email. New emails become CUSTOMER.
       // F1: Google is a CUSTOMER login factor only. An existing staff, platform
       // or rider account is refused — Google alone must never bypass the
@@ -310,18 +310,21 @@ export const authConfig: NextAuthConfig = {
       if (account?.provider === 'google') {
         const meta = await currentRequestMeta();
         const email = normalizeEmail(user.email);
-        if (!email) return false;
+        if (!email || profile?.email_verified === false) return false;
         const existing = await findUserByEmail(email);
         if (existing) {
           if (existing.deletedAt || existing.suspendedAt) {
             await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: existing.deletedAt ? 'deleted' : 'suspended', provider: 'google' } }).catch(() => {});
             return false;
           }
-          if (existing.role !== Role.CUSTOMER) {
+          const unproven = await customerEmailUnproven(existing.id);
+          // A rider who typed someone else's address must not block that person's Google
+          // sign-in: the address is released below. Every other non-customer is refused.
+          const releaseFromRider = existing.role === Role.RIDER && unproven && !!existing.phone;
+          if (existing.role !== Role.CUSTOMER && !releaseFromRider) {
             await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'google_role_blocked', role: existing.role, provider: 'google' } }).catch(() => {});
             return false;
           }
-          const unproven = await customerEmailUnproven(existing.id);
           if (!unproven || !existing.phone) {
             if (unproven) {
               // No phone, so Google is the only way in. Keep the account, but end every

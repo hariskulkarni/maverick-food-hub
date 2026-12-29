@@ -6,6 +6,7 @@
  */
 import { backupHealth } from '@/server/observability/backup';
 import { prisma } from '@/server/db';
+import { requireSuperAdmin } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { deploymentSummary } from '@/server/feature-flags';
@@ -79,6 +80,7 @@ function timeAgo(d: Date | null): string {
 }
 
 export default async function SystemHealthPage() {
+  await requireSuperAdmin();
   const [db, recentErrors, integrations, lastBackup] = await Promise.all([
     probeDb(),
     prisma.errorLog.findMany({ orderBy: { createdAt: 'desc' }, take: 20 }),

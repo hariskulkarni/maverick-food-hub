@@ -14,6 +14,7 @@ import argon2 from 'argon2';
 import { prisma } from '@/server/db';
 import { rateLimit } from '@/server/http/rate-limit';
 import { requestMeta } from '@/server/http/client-ip';
+import { passwordMatches } from '@/server/auth/password';
 import { findUserByEmail, normalizeEmail } from '@/server/user-lookup';
 import { getPlatformSecurity, isLockedOut, lockoutRemainingMs, recordLoginFailure, recordLoginSuccess } from '@/server/2fa';
 import { audit } from '@/server/audit';
@@ -53,11 +54,11 @@ export async function POST(req: NextRequest) {
   };
 
   const user = await findUserByEmail(email);
+  const okPw = await passwordMatches(user?.passwordHash, password);
   if (!user || !user.passwordHash || user.suspendedAt || user.deletedAt || !user.mustChangePassword) {
     await failed(user ? 'not_allowed' : 'unknown_account', user);
     return Response.json({ ok: false });
   }
-  const okPw = await argon2.verify(user.passwordHash, password).catch(() => false);
   if (!okPw) {
     await failed('bad_password', user);
     return Response.json({ ok: false });

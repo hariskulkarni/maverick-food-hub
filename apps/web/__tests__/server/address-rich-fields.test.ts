@@ -50,6 +50,11 @@ beforeEach(() => {
 });
 
 describe('rich address fields', () => {
+  it('refuses a map position that is not on the map', async () => {
+    for (const bad of [{ latitude: 91, longitude: 80 }, { latitude: 16, longitude: 1e300 }, { latitude: Infinity, longitude: 80 }])
+      expect((await POST(req({ ...base, ...bad }))).status).toBe(400);
+    expect(h.state.store).toHaveLength(0);
+  });
   it('create persists and reads back the new fields', async () => {
     const res = await POST(
       req({

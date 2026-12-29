@@ -10,6 +10,7 @@ import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
 import { couponNumbers, CODE_TAKEN } from '../_schema';
 
@@ -76,7 +77,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 
@@ -102,7 +103,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     entityId: id,
     before: serialise(before),
     after: serialise(updated),
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim(),
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? undefined
   });
 

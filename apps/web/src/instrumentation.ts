@@ -1,5 +1,5 @@
 /**
- * Next.js instrumentation hook — Observability Center and Redis boot.
+ * Next.js instrumentation hook — settings check, Observability Center and Redis boot.
  *
  * This app uses the `src/` layout, so Next loads only this file (never one in apps/web/).
  *
@@ -9,6 +9,10 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    // Not in a try: an unsafe setting must stop the server. The deploy then returns to the previous build.
+    const { envProblems } = await import('./server/env-check');
+    const problems = envProblems();
+    if (problems.length) throw new Error(`Refusing to start: ${problems.join('; ')}`);
     try {
       const { startObservability } = await import('./server/observability/boot');
       startObservability();

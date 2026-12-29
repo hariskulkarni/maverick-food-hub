@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { prisma } from '@/server/db';
+import { can } from '@/server/permissions';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { KpiCard } from '@/components/admin/kpi-card';
@@ -19,6 +21,9 @@ function dayStart(d: Date) { const x = new Date(d); x.setHours(0, 0, 0, 0); retu
 function daysAgo(n: number) { return new Date(Date.now() - n * 86_400_000); }
 
 export default async function PlatformDashboard() {
+  const session = await requireCapability('platform:view');
+  // Same rule as /platform/orders: customer names and phones need ops:read.
+  const canSeeOrders = can(session.user.role, 'ops:read');
   const now = new Date();
   const today = dayStart(now);
   const yesterday = dayStart(daysAgo(1));
@@ -58,10 +63,10 @@ export default async function PlatformDashboard() {
     prisma.riderProfile.count({}),
     prisma.riderApplication.count({ where: { status: 'PENDING' } }),
     prisma.user.count({ where: { role: 'CUSTOMER' } }),
-    prisma.order.findMany({
+    !canSeeOrders ? [] : prisma.order.findMany({
       orderBy: { placedAt: 'desc' },
       take: 12,
-      include: { customer: true, branch: { include: { restaurant: { select: { name: true, logoUrl: true } } } } }
+      include: { customer: { select: { name: true, phone: true } }, branch: { include: { restaurant: { select: { name: true, logoUrl: true } } } } }
     }),
     // 30-day window grouped per-day for sparkline. Pulling raw rows is cheap at our volumes.
     prisma.order.findMany({
@@ -331,7 +336,7 @@ export default async function PlatformDashboard() {
         </Card>
 
         {/* Live activity feed */}
-        <Card className="lg:col-span-3">
+        {canSeeOrders && <Card className="lg:col-span-3">
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-semibold flex items-center gap-2">
@@ -361,7 +366,7 @@ export default async function PlatformDashboard() {
               {latestOrders.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">No orders yet.</li>}
             </ul>
           </CardContent>
-        </Card>
+        </Card>}
       </div>
     </div>
   );

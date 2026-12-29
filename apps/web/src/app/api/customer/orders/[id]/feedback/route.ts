@@ -26,6 +26,7 @@ import {
   canEditFeedback,
   findFeedbackByOrder,
   FEEDBACK_WINDOW_MS,
+  type FeedbackLite,
   type OrderLite
 } from '@/server/feedback';
 
@@ -49,7 +50,7 @@ const Body = z.object({
   overallRating: z.number().int().min(1).max(5).optional(),
   comment: z.string().max(500).optional(),
   issueTags: z.array(z.enum(ISSUE_TAGS)).max(7).optional(),
-  imageUrl: z.string().optional(),
+  imageUrl: z.string().max(500).optional(),
   shareCommentWithRider: z.boolean().optional(),
   sharePublicly: z.boolean().optional()
 }).refine(
@@ -60,6 +61,21 @@ const Body = z.object({
     (d.issueTags && d.issueTags.length > 0),
   { message: 'At least one rating or one issue tag is required.' }
 );
+
+/** Only a photo this customer uploaded through /api/uploads; staff and public pages load this address. */
+function isOwnPhoto(url: string, userId: string): boolean {
+  const s3 = process.env.S3_BUCKET ? `https://${process.env.S3_BUCKET}.s3.${process.env.S3_REGION}.amazonaws.com` : null;
+  const at = `/uploads/feedback/${userId}/`;
+  return !url.includes('..') && (url.startsWith(at) || (!!s3 && url.startsWith(s3 + at)));
+}
+const badPhoto = () => Response.json({ error: 'Please upload the photo again.' }, { status: 400 });
+
+/** The customer's own review, without who moderated it and why. */
+function forCustomer(f: object | null) {
+  if (!f) return null;
+  const { moderatedByUserId: _m, moderatedAt: _a, flagReason: _r, replyByUserId: _b, ...rest } = f as Record<string, unknown>;
+  return rest as unknown as FeedbackLite;
+}
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -110,7 +126,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     ? new Date(order.deliveredAt.getTime() + FEEDBACK_WINDOW_MS)
     : null;
 
-  return Response.json({ feedback, eligibility, windowEndsAt });
+  return Response.json({ feedback: forCustomer(feedback), eligibility, windowEndsAt });
 }
 
 // ── POST (create) ────────────────────────────────────────────────────────
@@ -135,6 +151,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return Response.json({ error: 'not_eligible', reason: elig.reason }, { status: 409 });
   }
 
+  if (data.imageUrl && !isOwnPhoto(data.imageUrl, session.user.id)) return badPhoto();
+
   // order.deliveredAt is guaranteed non-null by canSubmit.
   const { feedback: created } = await createOrderFeedback({
     orderId: id,
@@ -145,7 +163,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     via: 'order_page'
   });
 
-  return Response.json({ feedback: created }, { status: 201 });
+  return Response.json({ feedback: forCustomer(created) }, { status: 201 });
 }
 
 // ── PATCH (edit) ─────────────────────────────────────────────────────────
@@ -166,6 +184,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!elig.eligible) {
     return Response.json({ error: 'not_eligible', reason: elig.reason }, { status: 409 });
   }
+
+  // An older photo address may be sent back unchanged.
+  if (data.imageUrl && data.imageUrl !== existing!.imageUrl && !isOwnPhoto(data.imageUrl, session.user.id)) return badPhoto();
 
   const before = {
     foodRating: existing!.foodRating,
@@ -225,5 +246,5 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     comment: updated.comment
   });
 
-  return Response.json({ feedback: updated });
+  return Response.json({ feedback: forCustomer(updated) });
 }

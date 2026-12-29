@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
+import { safeMediaUrl } from '@/lib/safe-media-url';
 
 interface Props {
   licenseNumber?: string | null;
@@ -19,6 +20,7 @@ interface Props {
  */
 export function FoodLicenseFooter({ licenseNumber, licenseImageUrl, holder }: Props) {
   if (!licenseNumber) return null;
+  const scan = safeMediaUrl(licenseImageUrl);
 
   const label = (
     <span className="font-mono tracking-wide text-foreground/80">{licenseNumber}</span>
@@ -33,9 +35,9 @@ export function FoodLicenseFooter({ licenseNumber, licenseImageUrl, holder }: Pr
             FSSAI Licence
           </span>
           <span className="hidden sm:inline">·</span>
-          {licenseImageUrl ? (
+          {scan ? (
             <Link
-              href={licenseImageUrl}
+              href={scan}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 hover:text-foreground"

@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Award } from 'lucide-react';
 import { RiderTiersClient, type TierRow, type RiderTier } from './rider-tiers-client';
@@ -18,6 +19,7 @@ function computeTier(totalDeliveries: number, rating: number): RiderTier {
 }
 
 export default async function RiderTiersPage() {
+  await requireCapability('riders:read');
   const riders = await prisma.riderProfile.findMany({
     where: { approvedAt: { not: null } },
     include: { user: { select: { name: true, phone: true } } }

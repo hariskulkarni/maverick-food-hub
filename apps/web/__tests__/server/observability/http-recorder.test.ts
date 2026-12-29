@@ -10,8 +10,12 @@ import type { AddressInfo } from 'node:net';
 const h = vi.hoisted(() => ({
   create: vi.fn(async () => ({ id: 'run1' })),
   update: vi.fn(async () => ({})),
+  audit: vi.fn(async (..._a: unknown[]) => {}),
 }));
 vi.mock('@/server/db', () => ({ prisma: { obsJobRun: { create: h.create, update: h.update } } }));
+
+vi.mock('@/server/audit', () => ({ audit: h.audit }));
+vi.mock('next-auth/jwt', () => ({ getToken: async () => ({ role: 'ADMIN', uid: 'u1' }) }));
 
 import { installHttpRecorder } from '@/server/observability/http-recorder';
 import { drain } from '@/server/observability/aggregator';
@@ -23,7 +27,9 @@ let base = '';
 let seenCtx: ReturnType<typeof currentRequest> = undefined;
 
 beforeAll(async () => {
-  setRouteTemplatesForTest(['/api/orders/[id]/route', '/api/platform/jobs/kyc-expiry/run/route']);
+  vi.stubEnv('INTERNAL_CRON_SECRET', 'ok');
+  vi.stubEnv('AUTH_SECRET', 'test-secret');
+  setRouteTemplatesForTest(['/api/admin/reports/orders.csv/route', '/api/orders/[id]/route', '/api/platform/jobs/kyc-expiry/run/route']);
   installHttpRecorder();
   installHttpRecorder(); // idempotent
   server = http.createServer((req, res) => {
@@ -36,17 +42,19 @@ beforeAll(async () => {
       return;
     }
     if (req.url?.startsWith('/api/platform/jobs/')) {
-      res.statusCode = req.headers['x-internal-secret'] === 'ok' ? 200 : 403;
+      res.statusCode = req.headers['x-internal-secret'] === 'ok' || req.headers['x-test-admin'] ? 200 : 403;
       res.setHeader('content-type', 'application/json');
       res.end(res.statusCode === 200 ? JSON.stringify({ ok: true, expired: 2 }) : JSON.stringify({ error: 'Forbidden' }));
       return;
     }
+    if (req.url?.startsWith('/api/admin/reports/')) res.setHeader('content-type', 'text/csv; charset=utf-8');
     res.end('ok');
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(async () => {
+  vi.unstubAllEnvs();
   setRouteTemplatesForTest(null);
   await new Promise<void>((r) => server.close(() => r()));
 });
@@ -84,9 +92,24 @@ describe('http recorder', () => {
       expect.objectContaining({ where: { id: 'run1' }, data: expect.objectContaining({ status: 'SUCCESS', httpStatus: 200, summary: '{"expired":2}' }) }),
     );
     vi.clearAllMocks();
-    await fetch(`${base}/api/platform/jobs/kyc-expiry/run`, { method: 'POST' });
+    await fetch(`${base}/api/platform/jobs/kyc-expiry/run`, { method: 'POST', headers: { 'x-test-admin': '1' } });
     await settle();
     expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ trigger: 'MANUAL' }) }));
-    expect(h.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED', httpStatus: 403, error: 'Forbidden' }) }));
+    expect(h.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'SUCCESS', httpStatus: 200 }) }));
+  });
+
+  it('does not record a refused call as a job run, with or without a made-up secret', async () => {
+    await fetch(`${base}/api/platform/jobs/kyc-expiry/run`, { method: 'POST' });
+    await fetch(`${base}/api/platform/jobs/kyc-expiry/run`, { method: 'POST', headers: { 'x-internal-secret': 'wrong' } });
+    await settle();
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it('audits a spreadsheet download with the person, report and address', async () => {
+    await fetch(`${base}/api/admin/reports/orders.csv?from=2026-12-01`, { headers: { cookie: 'authjs.session-token=x', 'x-real-ip': '192.0.2.7' } });
+    await settle();
+    expect(h.audit).toHaveBeenCalledExactlyOnceWith('data.export', expect.objectContaining({
+      actorId: 'u1', actorRole: 'ADMIN', entityId: '/api/admin/reports/orders.csv', after: { query: 'from=2026-12-01' }, ipAddress: '192.0.2.7',
+    }));
   });
 });

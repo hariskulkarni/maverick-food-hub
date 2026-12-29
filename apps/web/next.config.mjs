@@ -22,7 +22,7 @@ const nextConfig = {
   // Don't advertise the framework (info-disclosure hardening).
   poweredByHeader: false,
   eslint: { ignoreDuringBuilds: true },
-  serverExternalPackages: ['twilio', 'nodemailer', 'pdfkit', 'argon2', '@aws-sdk/client-s3'],
+  serverExternalPackages: ['twilio', 'nodemailer', 'pdfkit', 'argon2', 'exceljs', '@aws-sdk/client-s3'],
   experimental: {
     serverActions: { bodySizeLimit: '10mb' }
   },
@@ -73,10 +73,11 @@ const nextConfig = {
     // Content-Security-Policy. Pragmatic, allowlist-based: it locks down framing,
     // object/base/form targets and bounds where scripts/styles/images/connections
     // may come from, while explicitly allowing the third parties this app needs —
-    // Razorpay (checkout + API), Google (OAuth + Maps), and OpenStreetMap/Leaflet
-    // tiles. script/style keep 'unsafe-inline' (and script 'unsafe-eval') because
-    // Next.js App Router + Razorpay's inline checkout need them; tightening to a
-    // nonce-based policy is a follow-up that requires per-request nonces.
+    // Razorpay (checkout + API), the MSG91 login widget, and map tiles. script/style
+    // keep 'unsafe-inline' because Next.js writes inline scripts into every page and
+    // nonces would make every page dynamic. Our own production code needs no
+    // 'unsafe-eval'; it stays until a real login (MSG91 widget) and a real Razorpay
+    // payment have been tried without it. Google sign-in is a redirect: no script host.
     const csp = [
       "default-src 'self'",
       "base-uri 'self'",
@@ -88,12 +89,12 @@ const nextConfig = {
       // mercury*.phonepe.com serves the PayPage checkout bundle (mercury-stg for
       // UAT, mercury for production); api*.phonepe.com is the PG API host the
       // bundle talks to.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://*.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://maps.googleapis.com https://accounts.google.com https://verify.msg91.com https://control.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://*.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://verify.msg91.com https://control.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' data: blob: https://*.razorpay.com https://images.unsplash.com https://*.unsplash.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://maps.googleapis.com https://*.googleusercontent.com" +
+      "img-src 'self' data: blob: https://*.razorpay.com https://images.unsplash.com https://*.unsplash.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.googleusercontent.com" +
         (process.env.IMAGE_CDN_HOST ? ` https://${process.env.IMAGE_CDN_HOST}` : ''),
-      "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com https://api.phonepe.com https://api-preprod.phonepe.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://maps.googleapis.com https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://control.msg91.com https://verify.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com",
+      "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com https://api.phonepe.com https://api-preprod.phonepe.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://control.msg91.com https://verify.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com",
       // The PhonePe iframe PayPage renders inside a mercury-hosted frame; UPI
       // intent hand-offs also need the upi:// scheme to survive form-action.
       "frame-src 'self' https://*.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://verify.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com https://www.google.com " + youpiAdminOrigin + " " + youpiAuthOrigin,

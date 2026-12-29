@@ -237,22 +237,19 @@ The example file has every variable commented inline. The minimum block to set b
 - `DATABASE_URL` — from §4.1
 - `NEXTAUTH_URL` — `https://yourdomain.in`
 - `NEXTAUTH_SECRET` — `openssl rand -hex 32`
-- `APP_ENCRYPTION_KEY` — `openssl rand -hex 32`
+- `INTEGRATION_ENCRYPTION_KEY` — `openssl rand -base64 32` (keep a copy offline: without it stored gateway keys cannot be read)
 - `RAZORPAY_*` — from your Razorpay dashboard (start in test mode)
 - `MSG91_*` or `FAST2SMS_*` — pick one SMS provider
 - `SMTP_*` — Zoho Mail (Lite is ₹90/user/month) or Brevo (free 300/day)
 
-### 5.3 Migrate + seed
+### 5.3 Migrate
 
 ```bash
 cd /opt/restaurant-manager/apps/web
 npx prisma migrate deploy
-
-# (Optional) seed the demo data — picks the demo brand
-npm run db:seed:cuisines    # the 7-cuisine "Group of Cuisines" umbrella brand
 ```
 
-If you're going to demo from this same box, **do seed**. The 7-cuisine seed creates 229 menu items, 21 combos, 14 offers, 56 sample orders, 21 riders with KYC — enough to show every flow.
+Do not seed demo data here: the seeds refuse to run on a production site. For a demo use a separate database, see `DEMO-ACCOUNTS.md`.
 
 ### 5.4 Build
 
@@ -332,12 +329,13 @@ The shipped `deploy/backup.sh` reads `RCLONE_REMOTE` from `/etc/default/rm-backu
 
 ```bash
 # As deploy user
-sudo -u postgres createdb restaurant_manager_restore_test
+sudo -u postgres createdb -O APP_DB_USER restaurant_manager_restore_test
 gunzip -c /var/backups/restaurant-manager/daily/rm-$(date -u +%F).dump.gz \
-  | sudo -u postgres pg_restore -d restaurant_manager_restore_test --clean --no-owner
+  | sudo -u postgres pg_restore -d restaurant_manager_restore_test --clean --no-owner --role=APP_DB_USER
+# The app's database user must own the tables: row level security hides every row from anyone else.
 sudo -u postgres psql -d restaurant_manager_restore_test \
-  -c "select count(*) from \"MenuItem\";"
-# Expect ~229 if you seeded; non-zero in any case
+  -c "set role APP_DB_USER; select count(*) from \"MenuItem\";"
+# Must match the live database
 sudo -u postgres dropdb restaurant_manager_restore_test
 ```
 
@@ -565,7 +563,7 @@ deploy/build-apk.sh https://yourdomain.in
 2. Transfer `app-release.apk` via USB, Google Drive, or `adb install app-release.apk`
 3. Tap to install. First launch: grant Location (always) + Camera + Notifications
 
-Login with one of the seeded rider phones (see `prisma/seed-brand-mavericks.ts` — `+91 80009 00001` through `+91 80009 00021`) + the OTP from MSG91.
+Log in with the phone number of an approved rider + the OTP from MSG91.
 
 ### 11.6 Play Store path (later)
 
@@ -606,7 +604,7 @@ Run through this 24 hours before the demo. Time-box each item to 5 minutes.
 - [ ] `http://127.0.0.1:3000/api/system/health` returns the same on the box (direct origin)
 - [ ] Disk usage `df -h /` < 60%
 - [ ] RAM usage `free -h` shows >2 GB free
-- [ ] Postgres: `sudo -u postgres psql -c "SELECT count(*) FROM \"MenuItem\";"` shows the seeded count
+- [ ] Postgres: `sudo -u postgres psql -c "SELECT count(*) FROM \"MenuItem\";"` shows the menu items you added
 
 ### Integrations
 - [ ] Razorpay test payment of ₹1 from your own card succeeds; refund visible in dashboard

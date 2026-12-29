@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { LoginClient, type LoginRole } from './login-client';
 import { prisma } from '@/server/db';
 import { isPortalHost, hostSplitActive } from '@/server/hosts';
+import { safeNextPath } from '@/lib/onboarding';
 
 export const metadata = { title: 'Sign in' };
 
@@ -48,7 +49,7 @@ export default async function LoginPage({
 
   return (
     <LoginClient
-      next={sp.next}
+      next={safeNextPath(sp.next) ?? undefined}
       initialRole={role}
       surface={surface}
       restaurantsLive={restaurantsLive}

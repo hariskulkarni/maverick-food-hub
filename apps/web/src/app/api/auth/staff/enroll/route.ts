@@ -7,10 +7,10 @@
  * code and shows the recovery codes once.
  */
 import { NextRequest } from 'next/server';
-import argon2 from 'argon2';
 import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/http/rate-limit';
 import { requestMeta } from '@/server/http/client-ip';
+import { passwordMatches } from '@/server/auth/password';
 import { findUserByEmail, normalizeEmail } from '@/server/user-lookup';
 import { getPlatformSecurity, isLockedOut, recordLoginFailure } from '@/server/2fa';
 import { isStaffTotpRole, confirmEnrollment, generateRecoveryCodes } from '@/server/user-totp';
@@ -45,11 +45,11 @@ export async function POST(req: NextRequest) {
   };
 
   const user = await findUserByEmail(email);
+  const okPw = await passwordMatches(user?.passwordHash, password);
   if (!user || !user.passwordHash || !isStaffTotpRole(user.role) || user.suspendedAt || user.deletedAt) {
     await failed(user ? 'not_allowed' : 'unknown_account', user);
     return Response.json({ ok: false });
   }
-  const okPw = await argon2.verify(user.passwordHash, password).catch(() => false);
   if (!okPw) {
     await failed('bad_password', user);
     return Response.json({ ok: false });

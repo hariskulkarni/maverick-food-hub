@@ -3,7 +3,7 @@ import { z } from 'zod';
 import argon2 from 'argon2';
 import { prisma } from '@/server/db';
 import { Role, RestaurantStatus } from '@prisma/client';
-import { rateLimit } from '@/server/http/rate-limit';
+import { signupBody } from '@/server/http/signup-guard';
 import { findUserByEmail } from '@/server/user-lookup';
 import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
 import { fssaiBlocker } from '@/server/food-license';
@@ -18,8 +18,8 @@ const HoursDay = z.object({
 });
 
 const MenuItem = z.object({
-  name: z.string().min(1),
-  description: z.string().optional().or(z.literal('').transform(() => undefined)),
+  name: z.string().min(1).max(200),
+  description: z.string().max(2000).optional().or(z.literal('').transform(() => undefined)),
   price: z.number().nonnegative(),
   isVeg: z.boolean().optional(),
   imageUrl: imageRef.optional()
@@ -27,26 +27,26 @@ const MenuItem = z.object({
 
 const Body = z.object({
   // Owner
-  ownerName: z.string().min(2),
-  ownerEmail: z.string().trim().toLowerCase().email(),
-  ownerPassword: z.string().min(8),
+  ownerName: z.string().min(2).max(120),
+  ownerEmail: z.string().trim().toLowerCase().email().max(254),
+  ownerPassword: z.string().min(12).max(200), // same minimum as every other password path
 
   // Restaurant
-  restaurantName: z.string().min(2),
-  cuisine: z.string().optional(),
-  tagline: z.string().optional(),
-  description: z.string().optional(),
+  restaurantName: z.string().min(2).max(120),
+  cuisine: z.string().max(120).optional(),
+  tagline: z.string().max(300).optional(),
+  description: z.string().max(5000).optional(),
   contactEmail: z.string().email().optional().or(z.literal('').transform(() => undefined)),
-  contactPhone: z.string().optional(),
+  contactPhone: z.string().max(40).optional(),
   logoUrl: imageRef.optional(),
   coverImageUrl: imageRef.optional(),
 
   // Branch
-  branchName: z.string().min(2),
-  line1: z.string().min(2),
-  city: z.string().min(1),
-  state: z.string().optional(),
-  postalCode: z.string().min(3),
+  branchName: z.string().min(2).max(120),
+  line1: z.string().min(2).max(300),
+  city: z.string().min(1).max(120),
+  state: z.string().max(120).optional(),
+  postalCode: z.string().min(3).max(12),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
 
@@ -84,10 +84,10 @@ function slugify(s: string) {
 }
 
 export async function POST(req: NextRequest) {
-  const rl = await rateLimit(req, { name: 'signup-restaurant', limit: 5, windowMs: 600_000 });
-  if (!rl.ok) return rl.response;
+  const input = await signupBody(req, 'signup-restaurant');
+  if (input instanceof Response) return input;
 
-  const parsed = parseOrJsonError(Body, await req.json());
+  const parsed = parseOrJsonError(Body, input.body);
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 

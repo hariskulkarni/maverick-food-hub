@@ -28,6 +28,7 @@
  * every failure path still returns 200 with a body describing what happened —
  * a non-2xx would only buy us a retry storm for a problem retries can't fix.
  */
+import { readBodyCapped } from '@/server/pg/webhook-auth';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
@@ -105,7 +106,8 @@ async function resolveWebhookCreds(
 }
 
 export async function POST(req: NextRequest) {
-  const raw = await req.text();
+  const raw = (await readBodyCapped(req, 256 * 1024))?.toString('utf8');
+  if (raw === undefined) return new Response('Too large', { status: 413 });
 
   let body: unknown;
   try {

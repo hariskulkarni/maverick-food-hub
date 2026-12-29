@@ -10,6 +10,7 @@ import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { removeKycFile } from '@/server/rider-deletion';
+import { clientIp } from '@/server/http/client-ip';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,7 +49,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       numberLast4: doc.numberLast4,
       fileUrl: doc.fileUrl
     },
-    ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip')
+    ipAddress: clientIp(req.headers)
   });
 
   return Response.json({ ok: true });

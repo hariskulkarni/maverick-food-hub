@@ -21,6 +21,7 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { isCategoryAvailableNow } from '@/server/category-availability';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
@@ -117,7 +118,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       scheduleEnabled: after?.scheduleEnabled ?? data.scheduleEnabled,
       rows: data.rows
     },
-    ipAddress: req.headers.get('x-forwarded-for') ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 
@@ -175,7 +176,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       rows: before.availabilities.map((r) => ({ dayOfWeek: r.dayOfWeek, startMin: r.startMin, endMin: r.endMin }))
     },
     after: { scheduleEnabled: false, rows: [] },
-    ipAddress: req.headers.get('x-forwarded-for') ?? null,
+    ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent') ?? null
   });
 

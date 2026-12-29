@@ -76,10 +76,12 @@ export async function verifyWidgetAccessToken(
     // the mobile is returned as `mobile`/`identifier`, or as `message` when that
     // is itself a bare number. Never the token payload, never claimedPhone.
     const msg = String(data?.message ?? '').trim();
-    const fromResponse = data?.mobile ?? data?.identifier ?? (/^\+?\d{6,}$/.test(msg) ? msg : null);
-    const verified = normalizePhone(fromResponse);
+    // The country code must be there: guessing it would turn a foreign 10-digit number,
+    // or the digits in an email identifier, into somebody's Indian mobile.
+    const indian = /^\+?(91[6-9]\d{9})$/.exec(String(data?.mobile ?? data?.identifier ?? msg).trim());
+    const verified = indian ? `+${indian[1]}` : null;
     if (!verified) {
-      console.warn('[msg91-widget] verified token but no phone in response body — refusing');
+      console.warn('[msg91-widget] verified token but no +91 mobile in response body — refusing');
       return { ok: false, phone: null };
     }
     // If the client sent a phone, it must equal the verified one (mismatch = takeover attempt).
