@@ -8,6 +8,8 @@
  * Enabled only when the widget env is present; otherwise the app uses its
  * built-in phone OTP flow.
  */
+import { OTP_LENGTH } from './customer-auth';
+
 const WIDGET_ID = process.env.NEXT_PUBLIC_MSG91_WIDGET_ID || '';
 const WIDGET_TOKEN = process.env.NEXT_PUBLIC_MSG91_WIDGET_TOKEN || '';
 
@@ -112,11 +114,17 @@ export function loadMsg91Widget(): Promise<void> {
   return loading;
 }
 
+/** Digits in the widget's codes, as set in the MSG91 dashboard. Known once the widget has loaded. */
+export function widgetOtpLength(): number {
+  const n = Number(win().getWidgetData?.()?.otpLength);
+  return n >= 4 && n <= 8 ? n : OTP_LENGTH;
+}
+
 /**
  * Send an OTP to `identifier` (digits incl. country code). MSG91's headless
  * SDK dispatches the SMS synchronously but often does NOT fire the per-call
  * success callback, which would leave our UI stuck on the phone step. So we
- * resolve optimistically after a short grace period (advancing to the code
+ * resolve optimistically after a grace period (advancing to the code
  * step), while still rejecting fast if the SDK reports an explicit failure or
  * throws synchronously.
  */
@@ -138,7 +146,7 @@ export function sendWidgetOtp(identifier: string): Promise<void> {
       return bad(e);
     }
     // Grace period: if neither callback fired, assume the SMS went out.
-    setTimeout(ok, 2000);
+    setTimeout(ok, 10_000);
   });
 }
 

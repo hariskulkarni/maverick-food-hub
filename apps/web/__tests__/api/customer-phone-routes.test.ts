@@ -21,7 +21,7 @@ vi.mock('@/server/otp', () => {
   class OtpDeliveryError extends Error {}
   return { sendOtp: h.sendOtp, OtpRateLimitedError, OtpDeliveryError, verifyOtp: vi.fn() };
 });
-vi.mock('@/server/db', () => ({ prisma: { user: { update: h.userUpdate } } }));
+vi.mock('@/server/db', () => ({ prisma: { user: { update: h.userUpdate, findFirst: vi.fn(async () => null) } } }));
 vi.mock('@/server/audit', () => ({ audit: vi.fn(async () => {}) }));
 vi.mock('@/app/api/r/[slug]/reservations/_helpers', () => ({ resolveBranchForSlug: h.resolveBranch, serializeReservation: (r: unknown) => r }));
 vi.mock('@/server/reservations', () => ({ createReservation: h.createReservation, confirmReservation: vi.fn(), attachDepositOrder: vi.fn() }));
@@ -141,5 +141,25 @@ describe('POST /api/customer/onboarding', () => {
     h.userUpdate.mockResolvedValueOnce({});
     expect((await onboardingRoute(jsonReq({ complete: true }))).status).toBe(200);
     expect(h.userUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: { onboardedAt: expect.any(Date) } }));
+  });
+});
+
+describe('phone check through the MSG91 widget', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_MSG91_WIDGET_ID', 'w');
+    vi.stubEnv('NEXT_PUBLIC_MSG91_WIDGET_TOKEN', 't');
+    h.session = customer(false);
+    return () => { vi.unstubAllEnvs(); };
+  });
+  it('tells the browser to use the widget and sends nothing itself', async () => {
+    const res = await otpRoute(jsonReq({ phone: '+919876543210' }));
+    expect(await res.json()).toEqual({ ok: true, useWidget: true });
+    expect(h.sendOtp).not.toHaveBeenCalled();
+  });
+  it('passes the widget token on, and refuses a request with neither code nor token', async () => {
+    h.verifyCustomerPhone.mockResolvedValueOnce({ status: 'verified', phone: '+919876543210' });
+    expect((await verifyRoute(jsonReq({ phone: '+919876543210', accessToken: 'jwt' }))).status).toBe(200);
+    expect(h.verifyCustomerPhone).toHaveBeenCalledWith({ userId: 'c1', phone: '+919876543210', accessToken: 'jwt' });
+    expect((await verifyRoute(jsonReq({ phone: '+919876543210' }))).status).toBe(400);
   });
 });

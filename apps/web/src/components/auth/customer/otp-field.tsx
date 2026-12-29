@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { OTP_LENGTH, applyOtpBackspace, applyOtpInput } from '@/lib/customer-auth';
 
 /**
- * Six one-digit boxes that behave like a single field: typing advances,
+ * One-digit boxes that behave like a single field: typing advances,
  * backspace steps back, arrow keys move, and a paste or the SMS "one-time
  * code" autofill fills every box at once. The first box carries
  * autocomplete="one-time-code" so iOS/Android offer the code from the SMS.
@@ -17,16 +17,19 @@ export function OtpField({
   invalid,
   describedBy,
   autoFocus = true,
+  length = OTP_LENGTH,
   animated = false,
 }: {
   value: string;
   onChange: (code: string) => void;
-  /** Fired once all six digits are present. */
+  /** Fired once every digit is present. */
   onComplete?: (code: string) => void;
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
   autoFocus?: boolean;
+  /** Number of digits in the code. */
+  length?: number;
   /** Playful micro-interaction: each digit pops in as it lands (onboarding). */
   animated?: boolean;
 }) {
@@ -39,17 +42,17 @@ export function OtpField({
   function commit(next: { code: string; focus: number }) {
     onChange(next.code);
     refs.current[next.focus]?.focus();
-    if (next.code.length === OTP_LENGTH && /^\d+$/.test(next.code)) onComplete?.(next.code);
+    if (next.code.length === length && /^\d+$/.test(next.code)) onComplete?.(next.code);
   }
 
   return (
     <div
       role="group"
-      aria-label="6-digit verification code"
+      aria-label={`${length}-digit verification code`}
       aria-describedby={describedBy}
       className="flex justify-between gap-2 sm:gap-3"
     >
-      {Array.from({ length: OTP_LENGTH }, (_, i) => {
+      {Array.from({ length: length }, (_, i) => {
         const ch = value[i] && value[i] !== ' ' ? value[i] : '';
         return (
           <input
@@ -60,24 +63,24 @@ export function OtpField({
             inputMode="numeric"
             pattern="[0-9]*"
             autoComplete={i === 0 ? 'one-time-code' : 'off'}
-            aria-label={`Digit ${i + 1} of ${OTP_LENGTH}`}
+            aria-label={`Digit ${i + 1} of ${length}`}
             aria-invalid={invalid || undefined}
             // Let the first box accept a full pasted / autofilled code.
-            maxLength={i === 0 ? OTP_LENGTH : 1}
+            maxLength={i === 0 ? length : 1}
             onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => commit(applyOtpInput(value, i, e.currentTarget.value.replace(ch, '') || e.currentTarget.value))}
+            onChange={(e) => commit(applyOtpInput(value, i, e.currentTarget.value.replace(ch, '') || e.currentTarget.value, length))}
             onPaste={(e) => {
               e.preventDefault();
-              commit(applyOtpInput(value, i, e.clipboardData.getData('text')));
+              commit(applyOtpInput(value, i, e.clipboardData.getData('text'), length));
             }}
             onKeyDown={(e) => {
               if (e.key === 'Backspace') {
                 e.preventDefault();
-                commit(applyOtpBackspace(value, i));
+                commit(applyOtpBackspace(value, i, length));
               } else if (e.key === 'ArrowLeft' && i > 0) {
                 e.preventDefault();
                 refs.current[i - 1]?.focus();
-              } else if (e.key === 'ArrowRight' && i < OTP_LENGTH - 1) {
+              } else if (e.key === 'ArrowRight' && i < length - 1) {
                 e.preventDefault();
                 refs.current[i + 1]?.focus();
               }

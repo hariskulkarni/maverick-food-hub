@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button';
 import { PhoneField } from './phone-field';
 import { OtpField } from './otp-field';
 import { GoogleButton } from './google-button';
-import { formatIndianMobile, isCompleteOtp } from '@/lib/customer-auth';
+import { OTP_LENGTH, formatIndianMobile, isCompleteOtp } from '@/lib/customer-auth';
 
 /**
- * Presentational two-step customer sign-in: (1) mobile number, (2) 6-digit
+ * Presentational two-step customer sign-in: (1) mobile number, (2) the
  * code. All sending/verifying/routing stays in the caller — this component
  * only renders state and reports intents, so the auth logic of each login
  * page is unchanged.
@@ -30,6 +30,7 @@ export function CustomerPhoneFlow({
   googleEnabled,
   onGoogle,
   otpAnimated = false,
+  otpLength = OTP_LENGTH,
 }: {
   step: 'phone' | 'otp';
   phone: string;
@@ -52,8 +53,10 @@ export function CustomerPhoneFlow({
   onGoogle?: () => void;
   /** Digit pop micro-interaction on the code boxes (welcome onboarding). */
   otpAnimated?: boolean;
+  /** Digits in the code that was sent. */
+  otpLength?: number;
 }) {
-  const codeOk = isCompleteOtp(code);
+  const codeOk = isCompleteOtp(code, otpLength);
 
   if (step === 'phone') {
     return (
@@ -89,7 +92,7 @@ export function CustomerPhoneFlow({
               describedBy="phone-help phone-error"
             />
             <p id="phone-help" className="text-sm text-muted-foreground">
-              We&apos;ll send a 6-digit code to verify it&apos;s you.
+              We&apos;ll text you a code to verify it&apos;s you.
             </p>
           </div>
           <InlineError id="phone-error" message={error} />
@@ -123,7 +126,7 @@ export function CustomerPhoneFlow({
           <ArrowLeft className="size-4" aria-hidden="true" />
           Change number
         </button>
-        <h2 className="mt-1 text-xl font-bold tracking-tight">Enter the 6-digit code</h2>
+        <h2 className="mt-1 text-xl font-bold tracking-tight">Enter the {otpLength}-digit code</h2>
         <p id="otp-help" className="mt-1 text-sm text-muted-foreground" aria-live="polite">
           {devCode ? 'Test account: no SMS is sent for this number.' : <>Sent by SMS to <span className="font-semibold text-foreground">{formatIndianMobile(phone)}</span></>}
         </p>
@@ -147,6 +150,7 @@ export function CustomerPhoneFlow({
         invalid={!!error}
         describedBy="otp-help otp-error"
         animated={otpAnimated}
+        length={otpLength}
       />
       <InlineError id="otp-error" message={error} />
 

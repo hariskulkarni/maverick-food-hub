@@ -115,3 +115,25 @@ describe('verifyCustomerPhone', () => {
     expect(await verifyCustomerPhone({ userId: 'g1', phone: P, code: '123456' })).toMatchObject({ status: 'conflict', canSignInWithPhone: false });
   });
 });
+
+describe('verifyCustomerPhone with an MSG91 widget token', () => {
+  const me = { id: 'g1', role: 'CUSTOMER', phone: null, phoneVerifiedAt: null, email: 'g@x.in', deletedAt: null, suspendedAt: null };
+  const msg91 = (body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })));
+  beforeEach(() => {
+    vi.stubEnv('MSG91_AUTH_KEY', 'k');
+    db.user.findUnique.mockImplementation(async ({ where }: any) => (where.id ? me : null));
+    return () => { vi.unstubAllGlobals(); };
+  });
+  it('saves the number MSG91 verified', async () => {
+    msg91({ type: 'success', message: '919876543210' });
+    expect(await verifyCustomerPhone({ userId: 'g1', phone: '+919876543210', accessToken: 'jwt' })).toMatchObject({ status: 'verified' });
+    expect(otp.verifyOtp).not.toHaveBeenCalled();
+  });
+  it('refuses a token for another number, or one MSG91 rejects', async () => {
+    msg91({ type: 'success', message: '919999999999' });
+    expect(await verifyCustomerPhone({ userId: 'g1', phone: '+919876543210', accessToken: 'jwt' })).toMatchObject({ status: 'invalid_code' });
+    msg91({ type: 'error', message: 'AuthenticationFailure' });
+    expect(await verifyCustomerPhone({ userId: 'g1', phone: '+919876543210', accessToken: 'jwt' })).toMatchObject({ status: 'invalid_code' });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+});

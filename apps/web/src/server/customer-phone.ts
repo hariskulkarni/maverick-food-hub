@@ -23,6 +23,7 @@ import { Role, type Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { audit } from './audit';
 import { verifyOtp } from './otp';
+import { verifyWidgetAccessToken } from './msg91-widget';
 import { toIndianMobileE164 } from './phone';
 import { findUserByPhone } from './user-lookup';
 import { welcomeUrl } from '@/lib/onboarding';
@@ -110,7 +111,7 @@ const CONFLICT_OTHER =
   'This number already belongs to another Flavrly account. Sign in with this mobile number instead, or use a different number here.';
 const CONFLICT_CHANGE = 'This number is already linked to another Flavrly account. Please use a different number.';
 
-export async function verifyCustomerPhone(args: { userId: string; phone: string; code: string }): Promise<VerifyPhoneResult> {
+export async function verifyCustomerPhone(args: { userId: string; phone: string; code?: string; accessToken?: string }): Promise<VerifyPhoneResult> {
   const phone = String(args.phone ?? '').trim();
   if (!isIndianMobileE164(phone)) return { status: 'invalid_phone', message: 'Enter a valid 10-digit Indian mobile number.' };
   const me = await prisma.user.findUnique({
@@ -120,7 +121,10 @@ export async function verifyCustomerPhone(args: { userId: string; phone: string;
   if (!me || me.role !== Role.CUSTOMER || me.deletedAt || me.suspendedAt) {
     return { status: 'forbidden', message: 'Only customer accounts can add a phone here.' };
   }
-  const ok = await verifyOtp({ phone, code: String(args.code ?? '').trim(), purpose: PHONE_VERIFY_PURPOSE });
+  // A widget token counts only for the number MSG91 says it verified, which must be this one.
+  const ok = args.accessToken
+    ? (await verifyWidgetAccessToken(args.accessToken, phone)).ok
+    : await verifyOtp({ phone, code: String(args.code ?? '').trim(), purpose: PHONE_VERIFY_PURPOSE });
   if (!ok) return { status: 'invalid_code', message: 'That code is wrong or has expired. Check it, or tap Resend code.' };
 
   const owner = await findUserByPhone(phone);

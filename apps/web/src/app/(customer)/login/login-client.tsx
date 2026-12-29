@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { msg91Enabled, loadMsg91Widget, sendWidgetOtp, verifyWidgetOtp, toMsg91Identifier } from '@/lib/msg91-otp';
+import { CodeSendError, sendLoginCode, signInWithCode, type SentCode } from '@/lib/login-code';
+import { OTP_LENGTH } from '@/lib/customer-auth';
 import { User, ChefHat, ShieldCheck } from 'lucide-react';
 import { RoleTile } from '@/components/auth/role-tile';
 import { MarketingPanel } from '@/components/auth/marketing-panel';
@@ -79,10 +80,9 @@ export function LoginClient({
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [otpLength, setOtpLength] = useState(OTP_LENGTH);
   const [devCode, setDevCode] = useState<string | null>(null);
-  // True when this code came from the built-in OTP (pre-launch test account),
-  // even though the MSG91 widget handles everyone else.
-  const [builtinOtp, setBuiltinOtp] = useState(false);
+  const [codeVia, setCodeVia] = useState<SentCode['via']>('server');
   // Inline (and screen-reader announced) error for the customer phone flow.
   const [phoneError, setPhoneError] = useState<string | null>(null);
   // OTP resend cooldown (server enforces 45s + hourly/daily caps; mirror it so
@@ -140,7 +140,6 @@ export function LoginClient({
     // Reset transient form state when switching, but keep typed identifiers.
     setOtpSent(false);
     setDevCode(null);
-    setBuiltinOtp(false);
     setPhoneError(null);
     setCode('');
     setStaffPhase('creds');
@@ -153,51 +152,19 @@ export function LoginClient({
     setPhoneError(null);
     setBusy(true);
     try {
-      if (msg91Enabled) {
-        // Pre-launch test accounts get a built-in code shown on screen; the
-        // probe issues nothing for any other number.
-        const probe = await fetch('/api/auth/otp/test-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })
-          .then(async (res) => ({ status: res.status, ok: res.ok, data: await res.json() }))
-          .catch(() => null);
-        if (probe?.data?.testAccount) {
-          if (probe.status === 429 && Number(probe.data.retryAfter) > 0) {
-            setResendAt(Date.now() + Number(probe.data.retryAfter) * 1000);
-            setNow(Date.now());
-          }
-          if (!probe.ok) throw new Error(probe.data.error || 'Could not issue the code. Please try again.');
-          setBuiltinOtp(true);
-          setResendAt(Date.now() + 45_000);
-          setNow(Date.now());
-          setOtpSent(true);
-          setDevCode(probe.data.devCode ?? null);
-          toast.success(probe.data.devCode ? `Test code: ${probe.data.devCode}` : 'OTP sent');
-          return;
-        }
-        // MSG91 widget owns send + verify (multi-channel).
-        setBuiltinOtp(false);
-        await loadMsg91Widget();
-        await sendWidgetOtp(toMsg91Identifier(phone));
-        setOtpSent(true);
-        toast.success('OTP sent');
-        return;
-      }
-      const r = await fetch('/api/auth/otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) });
-      const data = await r.json();
-      if (r.status === 429 && Number(data?.retryAfter) > 0) {
-        setResendAt(Date.now() + Number(data.retryAfter) * 1000);
-        setNow(Date.now());
-      }
-      if (!r.ok) throw new Error(data?.error || 'Could not send the code. Please try again.');
+      const sent = await sendLoginCode(phone);
+      setCodeVia(sent.via);
+      setOtpLength(sent.length);
+      setDevCode(sent.devCode);
       setResendAt(Date.now() + 45_000);
       setNow(Date.now());
       setOtpSent(true);
-      if (data.devCode) {
-        setDevCode(data.devCode);
-        toast.success(`Test code: ${data.devCode}`);
-      } else {
-        toast.success('OTP sent');
-      }
+      toast.success(sent.devCode ? `Test code: ${sent.devCode}` : 'OTP sent');
     } catch (e) {
+      if (e instanceof CodeSendError && e.retryAfterSeconds > 0) {
+        setResendAt(Date.now() + e.retryAfterSeconds * 1000);
+        setNow(Date.now());
+      }
       setPhoneError((e as Error).message);
     } finally { setBusy(false); }
   }
@@ -242,17 +209,8 @@ export function LoginClient({
     const otp = typed ?? code;
     setBusy(true);
     try {
-      if (msg91Enabled && !builtinOtp) {
-        // Verify the code in the widget, then hand the signed token to the server.
-        const accessToken = await verifyWidgetOtp(otp);
-        const r = await signIn('msg91-widget', { accessToken, phone, redirect: false });
-        if (r?.error) { setPhoneError('Sign-in failed. Please try again.'); return; }
-        // /welcome finishes a new customer's onboarding, else continues to `next`.
-        window.location.href = welcomeUrl(next || '/restaurants');
-        return;
-      }
-      const r = await signIn('phone-otp', { phone, code: otp, purpose: 'login', redirect: false });
-      if (r?.error) { setPhoneError('That code is wrong or has expired. Check it, or tap Resend code.'); return; }
+      const problem = await signInWithCode(codeVia, phone, otp);
+      if (problem) { setPhoneError(problem); return; }
       // Customers go through /welcome: a brand-new account gets the short
       // onboarding, everyone else continues straight to `next` (default: the
       // restaurant picker). Riders are sent on to /rider-app from there.
@@ -373,6 +331,7 @@ export function LoginClient({
       phone={phone}
       onPhoneChange={(v) => { setPhone(v); setPhoneError(null); }}
       code={code}
+      otpLength={otpLength}
       onCodeChange={(v) => { setCode(v); setPhoneError(null); }}
       busy={busy}
       error={phoneError}
