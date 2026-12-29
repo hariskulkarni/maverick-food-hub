@@ -52,6 +52,15 @@ describe('P1-13 address in use by an active order', () => {
     expect((await custPatch(patchReq({ label: 'Office', line1: '1 Road' }), ctx(a.id))).status).toBe(200);
   });
 
+  it('a missing map position can be added meanwhile, but not moved afterwards or used to change the address', async () => {
+    const { a } = await customerWithOrder('RECEIVED');
+    const pin = { latitude: 18.52, longitude: 73.85 };
+    expect((await custPatch(patchReq({ ...pin, line1: 'Somewhere else' }), ctx(a.id))).status).toBe(409);
+    expect((await custPatch(patchReq(pin), ctx(a.id))).status).toBe(200);
+    expect(Number((await prisma.address.findUniqueOrThrow({ where: { id: a.id } })).latitude)).toBe(18.52);
+    expect((await custPatch(patchReq({ latitude: 19, longitude: 73.85 }), ctx(a.id))).status).toBe(409);
+  });
+
   it('after delivery the address can be deleted', async () => {
     const { a } = await customerWithOrder('DELIVERED');
     expect((await custDelete(new Request('http://x') as never, ctx(a.id))).status).toBe(200);

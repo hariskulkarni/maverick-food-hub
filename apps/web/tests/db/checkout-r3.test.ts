@@ -34,7 +34,7 @@ vi.mock('@/server/tenancy', () => ({
 import { prisma } from '@/server/db';
 import { placeOrder, transitionOrder } from '@/server/orders';
 import { refundOrder } from '@/server/refunds';
-import { markOrderPaymentFailed } from '@/server/payments/reconcile';
+import { markOrderPaymentFailed, reconcilePhonePePayment } from '@/server/payments/reconcile';
 import { sweepUnpaidOnlineOrders } from '@/server/jobs/unpaid-online-orders-sweep';
 
 const uid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
@@ -277,6 +277,18 @@ describe('P0-4 online orders wait in PAYMENT_PENDING until capture', () => {
     await sweepUnpaidOnlineOrders({ limit: 500, now: later });
     expect(await status(old.id)).toBe('CANCELLED_BY_ADMIN');
     expect(await balance(t.customerId)).toBe(40);
+  });
+
+  it('PhonePe says paid but for another amount: neither released nor closed, it waits for a person', async () => {
+    const t = await tenant();
+    const o = (await place(t, { paymentMethod: 'PHONEPE' })).order;
+    const past = new Date(Date.now() - 2 * 3_600_000);
+    await prisma.order.update({ where: { id: o.id }, data: { createdAt: past } });
+    await prisma.orderStatusEvent.updateMany({ where: { orderId: o.id }, data: { createdAt: past } });
+    const p = await prisma.payment.create({ data: { orderId: o.id, method: 'PHONEPE', amount: o.total, providerName: 'phonepe', providerRef: `pp_${uid()}`, createdAt: past } });
+    await reconcilePhonePePayment(p.id, { statusOverride: { state: 'COMPLETED', amount: 100 } as never });
+    await sweepUnpaidOnlineOrders({ limit: 500, now: new Date(Date.now() + 25 * 3_600_000) });
+    expect(await status(o.id)).toBe('PAYMENT_PENDING');
   });
 
   it('sweep never fails an order that has a captured payment', async () => {

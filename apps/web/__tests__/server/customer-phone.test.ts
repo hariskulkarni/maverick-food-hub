@@ -11,6 +11,7 @@ const { db, otp } = vi.hoisted(() => ({
 }));
 vi.mock('@/server/db', () => ({ prisma: db }));
 vi.mock('@/server/otp', () => otp);
+vi.mock('@/server/signup-bonus', () => ({ bindSignupBonusPhone: vi.fn(async () => undefined) })); // tests/db/first-order-once
 vi.mock('@/server/audit', () => ({ audit: vi.fn(async () => {}) }));
 
 import {

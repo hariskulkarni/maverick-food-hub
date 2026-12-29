@@ -119,7 +119,11 @@ export async function reconcilePhonePePayment(
       log.error({ paymentId: payment.id, orderId: payment.orderId, merchantOrderId, expected, reported: status.amount ?? null }, 'phonepe reconcile: paid amount does not match; NOT capturing');
       await prisma.payment.updateMany({
         where: { id: payment.id, status: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED, PaymentStatus.FAILED] } },
-        data: { errorMessage: 'PhonePe reports a different amount than this payment. Check it in the PhonePe dashboard before accepting or refunding.' },
+        data: {
+          errorMessage: 'PhonePe reports a different amount than this payment. Check it in the PhonePe dashboard before accepting or refunding.',
+          // Keeps the unpaid-orders sweep from closing the order: the customer may have been charged.
+          providerData: { ...(typeof payment.providerData === 'object' && payment.providerData ? (payment.providerData as object) : {}), _amountMismatch: true },
+        },
       });
       return { ...base, status: payment.status, captured: false, indeterminate: true };
     }

@@ -38,7 +38,9 @@ export async function attestDeviceIntegrity(): Promise<void> {
   const provider = getProvider();
   if (!provider) return; // not bundled in this build — server degrades cleanly
   try {
-    const token = await provider.requestIntegrityToken();
+    const { nonce } = await api.integrityNonce();
+    if (!nonce) return; // not set up on the server
+    const token = await provider.requestIntegrityToken(nonce);
     if (token) await api.verifyIntegrity(token).catch(() => {});
   } catch {
     // best-effort

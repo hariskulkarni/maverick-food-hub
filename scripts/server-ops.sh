@@ -58,7 +58,7 @@ env_val_public() { grep -E "^$1=" "$WEB_DIR/.env" 2>/dev/null | tail -1 | cut -d
 
 status() {
   echo "== commit";  git -C "$APP_DIR" log --oneline -1
-  echo "== pm2";     pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s||"[]"))console.log(p.name, p.pm2_env.status, "restarts="+p.pm2_env.restart_time)})' || pm2 ls
+  echo "== node $(node -v 2>&1 | head -1)"; echo "== pm2";     pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s||"[]"))console.log(p.name, p.pm2_env.status, "restarts="+p.pm2_env.restart_time)})' || pm2 ls
   echo "== cron"
   if [ -f "$CRON_DST" ]; then
     if cmp -s "$CRON_SRC" "$CRON_DST"; then echo "installed, matches repo"; else echo "installed, DIFFERS from repo (run install-cron)"; fi

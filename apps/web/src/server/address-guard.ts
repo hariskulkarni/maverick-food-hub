@@ -33,7 +33,9 @@ export async function customerHasActiveOrder(customerId: string): Promise<boolea
 /** Fields that define where food goes; label/default flags can always change. */
 const LOCATION_FIELDS = ['line1', 'line2', 'city', 'state', 'postalCode', 'country', 'latitude', 'longitude', 'landmark', 'floor', 'instructions'] as const;
 
+/** Adding the missing map position to an address does not move it. */
 export function changesLocation(existing: Record<string, unknown>, patch: Record<string, unknown>): boolean {
   const norm = (v: unknown) => (typeof v === 'string' ? v.trim() || null : v ?? null);
-  return LOCATION_FIELDS.some((k) => patch[k] !== undefined && norm(patch[k]) !== norm(existing[k]));
+  const noPin = norm(existing.latitude) === null && norm(existing.longitude) === null;
+  return LOCATION_FIELDS.some((k) => !(noPin && (k === 'latitude' || k === 'longitude')) && patch[k] !== undefined && norm(patch[k]) !== norm(existing[k]));
 }

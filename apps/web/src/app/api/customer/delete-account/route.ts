@@ -47,8 +47,10 @@ export async function POST() {
       // First-order offers, the signup bonus and challenge rewards are per person: keep a keyed hash of the phone, never the phone.
       await rememberOrderedPhone(tx, userId, phone);
       if (phone) {
-        await tx.signupBonusGrant.updateMany({ where: { userId, phoneSnapshot: { not: null } }, data: { phoneSnapshot: orderedPhoneHash(phone) } });
-        await tx.challengeReward.updateMany({ where: { userId, phoneSnapshot: { not: null } }, data: { phoneSnapshot: orderedPhoneHash(phone) } });
+        const bonus = await tx.signupBonusGrant.findUnique({ where: { userId }, select: { phoneSnapshot: true } });
+        if (bonus) await tx.signupBonusGrant.update({ where: { userId }, data: { phoneSnapshot: orderedPhoneHash(bonus.phoneSnapshot ?? phone) } });
+        const rewards = await tx.challengeReward.findMany({ where: { userId, phoneSnapshot: { not: null } }, select: { id: true, phoneSnapshot: true } });
+        for (const r of rewards) await tx.challengeReward.update({ where: { id: r.id }, data: { phoneSnapshot: orderedPhoneHash(r.phoneSnapshot!) } });
       }
       await tx.address.deleteMany({ where: { userId } });
       await tx.webPushSubscription.deleteMany({ where: { userId } });

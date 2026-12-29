@@ -115,6 +115,30 @@ describe('first-order offer: once per person', () => {
     await prisma.signupBonusConfig.updateMany({ data: { isActive: false } });
   });
 
+  it('signup bonus given at Google sign-in is tied to the phone once proven: not again after deleting the account', async () => {
+    const on = { isActive: true, phoneCheckEnabled: true, ipCheckEnabled: false };
+    await prisma.signupBonusConfig.upsert({ where: { id: 'singleton' }, create: on, update: on });
+    try {
+      const phone = newPhone();
+      const google = async () => {
+        const u = await customer(null);
+        await grantSignupBonus(u.id, { phone: null });
+        as(u.id);
+        expect((await verifyPhone(post({ phone, code: '1234' }))).status).toBe(200);
+        return prisma.signupBonusGrant.findUniqueOrThrow({ where: { userId: u.id } });
+      };
+      const first = await google();
+      expect([first.phoneSnapshot, first.revokedAt]).toEqual([phone, null]);
+      // As on accounts verified before this change: the grant never learned the phone.
+      await prisma.signupBonusGrant.update({ where: { id: first.id }, data: { phoneSnapshot: null } });
+      expect((await deleteAccount()).status).toBe(200);
+      expect((await prisma.signupBonusGrant.findUniqueOrThrow({ where: { id: first.id } })).phoneSnapshot).toMatch(/^[0-9a-f]{64}$/);
+      expect((await google()).revokedAt).not.toBeNull();
+    } finally {
+      await prisma.signupBonusConfig.updateMany({ data: { isActive: false } });
+    }
+  });
+
   it('a challenge reward keeps no readable phone and still counts it', async () => {
     const ch = await prisma.challenge.create({ data: { name: 'First', type: 'ORDER_COUNT', target: 1, rewardType: 'FIXED_OFF', rewardValue: 50, isActive: false } });
     const a = await customer();

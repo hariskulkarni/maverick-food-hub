@@ -132,8 +132,7 @@ export async function grantSignupBonus(userId: string, opts: GrantOpts = {}) {
   // Abuse checks
   const reasons: string[] = [];
   if (cfg.phoneCheckEnabled && opts.phone) {
-    const hit = await (prisma as any).signupBonusGrant.findFirst({ where: { phoneSnapshot: { in: [opts.phone, orderedPhoneHash(opts.phone)] }, NOT: { userId } } });
-    if (hit) reasons.push('phone already received a signup bonus');
+    if (await phoneHadBonus(userId, opts.phone)) reasons.push('phone already received a signup bonus');
   }
   if (cfg.ipCheckEnabled && opts.ipAddress) {
     const hit = await (prisma as any).signupBonusGrant.findFirst({ where: { ipSnapshot: opts.ipAddress, NOT: { userId } } });
@@ -189,6 +188,28 @@ export async function grantSignupBonus(userId: string, opts: GrantOpts = {}) {
     after: { totalAmount: Number(cfg.totalAmount), perOrderCap, splitCount: cfg.splitCount }
   });
   return created;
+}
+
+/** Has another account (also a deleted one, kept as a hash) had the bonus on this phone? */
+async function phoneHadBonus(userId: string, phone: string): Promise<boolean> {
+  return !!(await prisma.signupBonusGrant.findFirst({ where: { phoneSnapshot: { in: [phone, orderedPhoneHash(phone)] }, NOT: { userId } }, select: { id: true } }));
+}
+
+/**
+ * Google signup grants the bonus before any phone is known. Once one is proven, the bonus is tied
+ * to it, or withdrawn when that phone already had one.
+ */
+export async function bindSignupBonusPhone(userId: string, phone: string): Promise<void> {
+  const grant = await prisma.signupBonusGrant.findUnique({ where: { userId }, select: { id: true, phoneSnapshot: true, revokedAt: true } });
+  if (!grant || grant.phoneSnapshot || grant.revokedAt) return;
+  const cfg = await prisma.signupBonusConfig.findUnique({ where: { id: 'singleton' }, select: { phoneCheckEnabled: true } });
+  if (cfg?.phoneCheckEnabled && (await phoneHadBonus(userId, phone))) {
+    const revokedReason = 'phone already received a signup bonus';
+    await prisma.signupBonusGrant.update({ where: { id: grant.id }, data: { revokedAt: new Date(), revokedReason } });
+    await audit('signup_bonus.revoked' as any, { actorId: userId, entityType: 'SignupBonusGrant', entityId: grant.id, before: null, after: { reasons: [revokedReason] } });
+    return;
+  }
+  await prisma.signupBonusGrant.update({ where: { id: grant.id }, data: { phoneSnapshot: phone } });
 }
 
 // ── DB-aware: cart preview ──────────────────────────────────────────────
