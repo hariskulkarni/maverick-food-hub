@@ -15,7 +15,7 @@
  *   group:{rootId}:orders           → ADMIN/KITCHEN whose accessible group root is
  *                                     rootId, or SUPER_ADMIN. (Primary orders feed.)
  *   rider:{riderId}[:*]             → that rider, or SUPER_ADMIN.
- *   platform:riders                 → SUPER_ADMIN only.
+ *   platform:riders                 → platform roles holding ops:read.
  *
  * Lives outside realtime.ts (kept dependency-light) because this needs Prisma +
  * the tenancy helpers. Kept lazy/awaitable so callers can `return 403` cleanly.
@@ -23,6 +23,7 @@
 import { Role } from '@prisma/client';
 import { prisma } from './db';
 import { accessibleSet } from './tenancy';
+import { can } from './permissions';
 
 export interface RealtimeUser {
   id: string;
@@ -39,8 +40,8 @@ export async function authorizeRealtimeChannel(
   // Super admins see the whole platform.
   if (user.role === Role.SUPER_ADMIN) return true;
 
-  // Platform firehose — super admin only (already returned true above).
-  if (channel === 'platform:riders') return false;
+  // Platform firehose — same capability as the live map page.
+  if (channel === 'platform:riders') return can(user.role, 'ops:read');
 
   // ── order:{orderId} ───────────────────────────────────────────────────────
   if (channel.startsWith('order:')) {

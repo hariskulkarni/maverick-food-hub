@@ -247,7 +247,7 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
           <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
             <Mini label="Owner"      value={r.owner?.name || r.owner?.email || '—'} />
             <Mini label="Commission" value={`${r.commissionPct}%`} />
-            <Mini label="Joined"     value={new Date(r.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })} />
+            <Mini label="Joined"     value={new Date(r.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })} />
           </div>
         </div>
       </CardContent>

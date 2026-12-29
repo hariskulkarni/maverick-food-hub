@@ -17,7 +17,7 @@ const STATUS_CLS: Record<string, string> = {
   DISABLED: 'bg-muted text-muted-foreground border-border',
 };
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 
 // Flavrly and the self-hosted Flavrly PG gateway run on the same VPS, so the Payment
 // Core API is reached over localhost. Pre-fill it so it never has to be typed.

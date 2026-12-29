@@ -130,7 +130,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
             )}
             {rows.map((t) => (
               <tr key={t.id} className="cursor-pointer hover:bg-accent/40" onClick={() => setActiveId(t.id)}>
-                <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</td>
                 <td className="px-4 py-3 text-xs"><Badge variant="muted">{t.type}</Badge></td>
                 <td className="px-4 py-3"><PriorityBadge p={t.priority} /></td>
                 <td className="px-4 py-3"><StatusBadge s={t.status} /></td>

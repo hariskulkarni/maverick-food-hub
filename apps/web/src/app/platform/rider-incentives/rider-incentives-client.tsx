@@ -103,8 +103,8 @@ export function RiderIncentivesClient({ initial }: { initial: IncentiveRow[] }) 
                   </span>
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {new Date(i.startsAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
-                  {i.endsAt && <> — {new Date(i.endsAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</>}
+                  {new Date(i.startsAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}
+                  {i.endsAt && <> — {new Date(i.endsAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</>}
                 </div>
                 <div className="flex items-center justify-between border-t pt-3">
                   <label className="flex items-center gap-2 text-xs">

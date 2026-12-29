@@ -86,10 +86,12 @@ export const WINDOW_LABEL: Record<ChallengeWindow, string> = {
 };
 
 export function ChallengesClient({
-  challenges, rewardsThisMonth
+  challenges, rewardsThisMonth, canManage = false
 }: {
   challenges: Challenge[];
   rewardsThisMonth: number;
+  /** The write and progress APIs are super-admin only; a restaurant sees its challenges read-only. */
+  canManage?: boolean;
 }) {
   const [editing, setEditing] = useState<Partial<Challenge> | null>(null);
   const [observing, setObserving] = useState<Challenge | null>(null);
@@ -148,14 +150,15 @@ export function ChallengesClient({
             <div className="flex-1">
               <div className="font-semibold">No challenges yet</div>
               <p className="text-sm text-muted-foreground mt-1">
-                Create your first gamified challenge. Customers who hit the target
-                get a unique coupon code auto-minted from the Offer engine.
+                {canManage
+                  ? 'Create your first gamified challenge. Customers who hit the target get a unique coupon code.'
+                  : 'The platform team sets challenges up. Any that run at your restaurant appear here.'}
               </p>
-              <div className="mt-3">
+              {canManage && <div className="mt-3">
                 <Button onClick={() => setEditing({ type: 'ORDER_COUNT', window: 'LIFETIME', rewardType: 'FIXED_OFF' })}>
                   <Plus className="size-4" /> New challenge
                 </Button>
-              </div>
+              </div>}
             </div>
           </CardContent>
         </Card>
@@ -195,11 +198,11 @@ export function ChallengesClient({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <div className="ml-auto">
+            {canManage && <div className="ml-auto">
               <Button onClick={() => setEditing({ type: 'ORDER_COUNT', window: 'LIFETIME', rewardType: 'FIXED_OFF' })}>
                 <Plus className="size-4" /> New challenge
               </Button>
-            </div>
+            </div>}
           </div>
         </div>
       )}
@@ -219,6 +222,7 @@ export function ChallengesClient({
             <ChallengeCard
               key={c.id}
               challenge={c}
+              canManage={canManage}
               onEdit={() => setEditing(c)}
               onObserve={() => setObserving(c)}
             />
@@ -278,9 +282,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 }
 
 function ChallengeCard({
-  challenge, onEdit, onObserve
+  challenge, canManage, onEdit, onObserve
 }: {
   challenge: Challenge;
+  canManage: boolean;
   onEdit: () => void;
   onObserve: () => void;
 }) {
@@ -352,7 +357,7 @@ function ChallengeCard({
               </div>
             </div>
           </div>
-          <div className="flex flex-col items-stretch gap-2 shrink-0">
+          {canManage && <div className="flex flex-col items-stretch gap-2 shrink-0">
             <Button size="sm" variant="outline" onClick={onObserve}>
               <Eye className="size-3.5" /> Observe
             </Button>
@@ -370,7 +375,7 @@ function ChallengeCard({
                 <Trash2 className="size-3.5" /> Deactivate
               </Button>
             )}
-          </div>
+          </div>}
         </div>
       </CardContent>
     </Card>

@@ -24,6 +24,8 @@ export default async function PlatformDashboard() {
   const session = await requireCapability('platform:view');
   // Same rule as /platform/orders: customer names and phones need ops:read.
   const canSeeOrders = can(session.user.role, 'ops:read');
+  const canSeeRiders = can(session.user.role, 'riders:read');
+  const isPlatformAdmin = can(session.user.role, 'platform:admin');
   const now = new Date();
   const today = dayStart(now);
   const yesterday = dayStart(daysAgo(1));
@@ -163,7 +165,7 @@ export default async function PlatformDashboard() {
           <p className="text-sm text-muted-foreground mt-1">Real-time GMV, growth deltas, and the queue of work that needs you.</p>
         </div>
         <div className="text-right text-xs text-muted-foreground">
-          <div>{now.toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short' })}</div>
+          <div>{now.toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</div>
           <div className="mt-0.5 font-medium">All times IST</div>
         </div>
       </header>
@@ -179,7 +181,7 @@ export default async function PlatformDashboard() {
             <div className="flex-1 min-w-0 text-sm">
               <strong>You have work waiting.</strong>
               {pendingRestaurants > 0 && <> <Link href="/platform/restaurants?status=PENDING" className="text-primary font-medium hover:underline">{pendingRestaurants} restaurant{pendingRestaurants === 1 ? '' : 's'} pending approval</Link>.</>}
-              {ridersWithPendingApp > 0 && <> <Link href="/platform/riders" className="text-primary font-medium hover:underline">{ridersWithPendingApp} rider application{ridersWithPendingApp === 1 ? '' : 's'}</Link>.</>}
+              {canSeeRiders && ridersWithPendingApp > 0 && <> <Link href="/platform/riders" className="text-primary font-medium hover:underline">{ridersWithPendingApp} rider application{ridersWithPendingApp === 1 ? '' : 's'}</Link>.</>}
               {suspendedRestaurants > 0 && <> <Link href="/platform/restaurants?status=SUSPENDED" className="text-primary font-medium hover:underline">{suspendedRestaurants} suspended restaurant{suspendedRestaurants === 1 ? '' : 's'}</Link>.</>}
             </div>
           </CardContent>
@@ -219,15 +221,15 @@ export default async function PlatformDashboard() {
           value={`${ridersOnline}/${totalRiders}`}
           icon={Bike}
           accentColor="success"
-          href="/platform/live"
+          href={canSeeOrders ? '/platform/live' : undefined}
         />
       </div>
 
       {/* Lifetime + 30d strip */}
       <div className="grid gap-4 md:grid-cols-4 reveal-stagger">
         <SmallStat icon={Building2}  label="Total restaurants" value={restaurants.toLocaleString('en-IN')} sub={`${pendingRestaurants} pending · ${suspendedRestaurants} suspended`} href="/platform/restaurants" />
-        <SmallStat icon={Users}      label="Total customers"   value={totalCustomers.toLocaleString('en-IN')} sub="all-time signups" href="/platform/users?role=CUSTOMER" />
-        <SmallStat icon={ScrollText} label="Lifetime orders"   value={totalOrders.toLocaleString('en-IN')} sub={`avg ${totalOrders > 0 ? Math.round(totalOrders / Math.max(1, restaurants)) : 0} per restaurant`} href="/platform/orders" />
+        <SmallStat icon={Users}      label="Total customers"   value={totalCustomers.toLocaleString('en-IN')} sub="all-time signups" href={isPlatformAdmin ? '/platform/users?role=CUSTOMER' : undefined} />
+        <SmallStat icon={ScrollText} label="Lifetime orders"   value={totalOrders.toLocaleString('en-IN')} sub={`avg ${totalOrders > 0 ? Math.round(totalOrders / Math.max(1, restaurants)) : 0} per restaurant`} href={canSeeOrders ? '/platform/orders' : undefined} />
         <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime._sum.total ?? 0))} sub="captured payments" />
       </div>
 
@@ -241,7 +243,7 @@ export default async function PlatformDashboard() {
                 <h3 className="font-semibold flex items-center gap-2"><TrendingUp className="size-4 text-primary" /> Revenue · last 30 days</h3>
                 <p className="text-xs text-muted-foreground">Captured GMV, by day. Hover the trail to compare with last week.</p>
               </div>
-              <Link href="/platform/analytics" className="text-xs text-primary hover:underline inline-flex items-center gap-1">Deep analytics <ArrowRight className="size-3" /></Link>
+              {isPlatformAdmin && <Link href="/platform/analytics" className="text-xs text-primary hover:underline inline-flex items-center gap-1">Deep analytics <ArrowRight className="size-3" /></Link>}
             </div>
             <div className="w-full h-40">
               <Sparkline data={dailyGmv} width={800} height={160} className="w-full h-full" />
@@ -311,7 +313,7 @@ export default async function PlatformDashboard() {
         </Card>
 
         {/* Top riders leaderboard */}
-        <Card>
+        {canSeeRiders && <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-semibold flex items-center gap-2"><Sparkles className="size-4 text-success" /> Top riders · 30d</h3>
@@ -333,7 +335,7 @@ export default async function PlatformDashboard() {
               {topRiderRows.length === 0 && <div className="text-sm text-muted-foreground text-center py-6">No deliveries yet.</div>}
             </div>
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Live activity feed */}
         {canSeeOrders && <Card className="lg:col-span-3">

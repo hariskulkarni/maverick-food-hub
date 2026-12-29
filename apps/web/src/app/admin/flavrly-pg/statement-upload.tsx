@@ -176,7 +176,7 @@ export function StatementUpload({ accounts, imports }: { accounts: { id: string;
                 <li key={i.id} className="py-1.5 flex flex-wrap justify-between gap-2">
                   <span className="break-all">{i.fileName}</span>
                   <span className="text-muted-foreground">
-                    {new Date(i.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {i.insertedCount} new · {i.duplicateCount} dup · {i.rejectedCount} rejected · {i.status.toLowerCase()}
+                    {new Date(i.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} · {i.insertedCount} new · {i.duplicateCount} dup · {i.rejectedCount} rejected · {i.status.toLowerCase()}
                   </span>
                 </li>
               ))}

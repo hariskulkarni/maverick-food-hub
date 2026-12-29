@@ -59,6 +59,15 @@ describe('customer offers', () => {
     expect(JSON.stringify([a, b])).not.toMatch(/usedCount|usageLimit|createdById/);
   });
 
+  it('a code-only offer is listed but never promised as an automatic saving', async () => {
+    const auto = { ...offer, id: 'o2', code: null, autoApply: true, flatOff: 30 };
+    h.prisma.offer.findMany.mockImplementation(async (q: any) => (q.where.autoApply ? [auto] : [offer, auto]));
+    const { evaluations, bestPick } = await (await call(eligible, { branchId: 'b1', cart: cart() })).json();
+    expect(evaluations.map((e: any) => e.offer.id).sort()).toEqual(['o1', 'o2']);
+    expect(bestPick.winners.map((w: any) => w.offer.id)).toEqual(['o2']);
+    expect(bestPick.totalAmountOff).toBe(30);
+  });
+
   it('code guessing is limited per person', async () => {
     h.user = 'guesser';
     const codes = [];

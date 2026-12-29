@@ -49,7 +49,7 @@ interface Incident {
 }
 
 function fmt(ts: string) {
-  return new Date(ts).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
+  return new Date(ts).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 }
 function titleCase(s: string) {
   return s.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());

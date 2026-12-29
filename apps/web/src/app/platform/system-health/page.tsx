@@ -103,7 +103,7 @@ export default async function SystemHealthPage() {
           </p>
         </div>
         <div className="text-xs text-muted-foreground text-right">
-          <div>{new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+          <div>{new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</div>
           <div className="mt-0.5 font-medium">{summary.deploymentMode}</div>
         </div>
       </header>

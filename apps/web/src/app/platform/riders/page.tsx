@@ -89,7 +89,7 @@ export default async function PlatformRidersPage() {
                     {a.preferredZone && <div className="text-xs text-muted-foreground">Zone preference: {a.preferredZone}</div>}
                     {a.restaurant && <div className="text-xs text-muted-foreground">Hint: wants to ride for {a.restaurant.name}</div>}
                     {a.notes && <p className="mt-2 text-sm">{a.notes}</p>}
-                    <div className="text-[11px] text-muted-foreground mt-2">Applied {new Date(a.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</div>
+                    <div className="text-[11px] text-muted-foreground mt-2">Applied {new Date(a.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</div>
                   </div>
                   <PlatformRiderActions id={a.id} />
                 </CardContent>

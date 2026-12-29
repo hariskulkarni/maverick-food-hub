@@ -359,7 +359,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               <span className="size-2 rounded-full bg-primary shrink-0" />
               <span className="font-medium flex-1">{e.status.replace(/_/g, ' ')}</span>
               <span className="font-mono text-[11px] text-muted-foreground">
-                {new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                {new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
               </span>
             </li>
           ))}

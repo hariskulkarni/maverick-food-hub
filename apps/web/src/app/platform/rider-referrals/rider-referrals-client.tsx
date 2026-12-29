@@ -176,5 +176,5 @@ function Th({ children, align = 'left' }: { children: React.ReactNode; align?: '
 }
 
 function fmt(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
+  return new Date(iso).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 }

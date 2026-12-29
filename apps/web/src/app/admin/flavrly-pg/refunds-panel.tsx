@@ -69,7 +69,7 @@ export function RefundsPanel({ currentUserId, refunds }: { currentUserId: string
                     <div className="min-w-0">
                       <div className="font-medium">{inr(r.amountPaise)} · order <span className="font-mono">{r.orderCode ?? '—'}</span></div>
                       <div className="text-xs text-muted-foreground break-all">
-                        {r.method === 'WALLET' ? 'Wallet credit' : `Bank refund to ${r.destinationRef ?? 'customer (ask for UPI ID)'}`} · {new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                        {r.method === 'WALLET' ? 'Wallet credit' : `Bank refund to ${r.destinationRef ?? 'customer (ask for UPI ID)'}`} · {new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
                         {r.reason ? ` · ${r.reason}` : ''}
                       </div>
                     </div>

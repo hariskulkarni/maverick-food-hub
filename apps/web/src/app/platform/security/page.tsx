@@ -83,7 +83,7 @@ export default async function PlatformSecurityPage() {
                   return (
                     <tr key={row.id}>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {new Date(row.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                        {new Date(row.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant={reason === 'locked_out' ? 'destructive' : 'muted'}>{reason}</Badge>

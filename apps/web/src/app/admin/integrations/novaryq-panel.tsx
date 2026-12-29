@@ -50,7 +50,7 @@ const HEALTH: Record<Health, { label: string; variant: 'success' | 'warning' | '
 const STATE_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'muted' | 'default'> = {
   SENT: 'success', CANCELLED: 'muted', PENDING: 'default', CANCEL_PENDING: 'default', COMPLETE_PENDING: 'default', COMPLETED: 'success', FAILED: 'warning', DEAD: 'destructive',
 };
-const when = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const when = (d: string | null | undefined) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—');
 
 interface ApiResult { ok?: boolean; error?: string; detail?: string; itemCount?: number; created?: number; updated?: number; linked?: number }
 

@@ -141,7 +141,7 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
                     </td>
                     <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
                     <td className="px-4 py-3 text-right font-mono">{u._count.orders}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</td>
                     <td className="px-4 py-3 text-right">
                       <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setActiveId(u.id); }}>
                         Details <ArrowUpRight className="size-3.5" />
@@ -188,7 +188,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       open
       onOpenChange={(v) => !v && onClose()}
       title={u.name || u.email || u.phone || 'Unnamed'}
-      subtitle={`Joined ${new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'long' })} · ID ${u.id.slice(0, 12)}…`}
+      subtitle={`Joined ${new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'long', timeZone: 'Asia/Kolkata' })} · ID ${u.id.slice(0, 12)}…`}
       badge={<RoleBadge role={u.role} />}
       width="640px"
     >
@@ -266,7 +266,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                     <ShoppingBag className="size-4 text-muted-foreground shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="font-mono text-xs">{o.code}</div>
-                      <div className="text-[11px] text-muted-foreground truncate">{o.branch.restaurant.name} · {new Date(o.placedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">{o.branch.restaurant.name} · {new Date(o.placedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</div>
                     </div>
                     <Badge variant="muted" className="text-[10px]">{o.status}</Badge>
                     <div className="font-semibold tabular-nums w-16 text-right">₹{Number(o.total).toLocaleString('en-IN')}</div>
@@ -354,7 +354,7 @@ function SuspensionControl({
           <div>
             <div className="font-medium text-destructive">Suspended</div>
             <div className="text-xs text-muted-foreground">
-              Since {new Date(suspendedAt!).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+              Since {new Date(suspendedAt!).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
               {suspendedReason ? ` · ${suspendedReason}` : ''}
             </div>
             <div className="text-[11px] text-muted-foreground mt-1">Login is blocked and active sessions were terminated.</div>

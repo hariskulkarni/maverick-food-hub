@@ -259,7 +259,7 @@ export function FeedbackClient({ initial }: { initial: { overall: SummaryBucket;
                           <span className="text-xs text-muted-foreground line-clamp-2">{r.comment ?? '—'}</span>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                          {new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                          {new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
                         </td>
                       </tr>
                     ))}

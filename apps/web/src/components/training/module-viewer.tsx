@@ -64,7 +64,7 @@ export interface PreviewData {
   answerKey: Record<string, { correctIndex: number; explanation: string | null }>;
 }
 
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium' });
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
 function initialStep(m: ViewerModule): number {

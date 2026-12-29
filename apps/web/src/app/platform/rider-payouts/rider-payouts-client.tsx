@@ -102,10 +102,10 @@ export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {
                       </td>
                       <td className="px-4 py-3"><StatusPill status={r.status} /></td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {new Date(r.requestedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                        {new Date(r.requestedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {r.processedAt ? new Date(r.processedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                        {r.processedAt ? new Date(r.processedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
                         {(r.status === 'REQUESTED' || r.status === 'PROCESSING') ? (

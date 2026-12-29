@@ -353,7 +353,7 @@ export function PayoutOverridePanel({ riderId }: { riderId: string }) {
                   <div className="font-medium">
                     {h.isActive ? 'Active' : 'Deactivated'}
                     {' · '}
-                    <span className="text-muted-foreground">{new Date(h.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                    <span className="text-muted-foreground">{new Date(h.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</span>
                   </div>
                   <div className="text-muted-foreground mt-0.5">
                     {[

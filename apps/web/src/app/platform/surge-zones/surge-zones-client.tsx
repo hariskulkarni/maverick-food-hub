@@ -106,9 +106,9 @@ export function SurgeZonesClient({ initial }: { initial: ZoneRow[] }) {
                 </div>
                 {(z.activeFrom || z.activeTo) && (
                   <div className="text-[11px] text-muted-foreground">
-                    {z.activeFrom ? new Date(z.activeFrom).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                    {z.activeFrom ? new Date(z.activeFrom).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—'}
                     {' — '}
-                    {z.activeTo ? new Date(z.activeTo).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '∞'}
+                    {z.activeTo ? new Date(z.activeTo).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '∞'}
                   </div>
                 )}
                 <div className="flex items-center justify-between border-t pt-3">
