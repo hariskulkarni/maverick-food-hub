@@ -22,11 +22,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
 
   const url = new URL(req.url);
-  const parsed = Query.parse({
+  const query = Query.safeParse({
     from:  url.searchParams.get('from')  ?? undefined,
     to:    url.searchParams.get('to')    ?? undefined,
     level: url.searchParams.get('level') ?? undefined
   });
+  if (!query.success) return Response.json({ error: 'INVALID_QUERY', message: 'Check the dates and the level.' }, { status: 400 });
+  const parsed = query.data;
 
   // Default range: last 30 days
   const to   = parsed.to   ? new Date(parsed.to)   : new Date();

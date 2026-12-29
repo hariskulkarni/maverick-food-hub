@@ -13,6 +13,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { SIGNUP_BONUS_GRANT_FIELDS } from '@/server/platform-rows';
 import { requireSuperAdminApi } from '@/server/api-auth';
+import { badFilter } from '@/server/http/bad-filter';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,10 +21,12 @@ export async function GET(req: NextRequest) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const { searchParams } = new URL(req.url);
+  const bad = badFilter(searchParams, ['issued_after', 'issued_before']);
+  if (bad) return bad;
   const q             = searchParams.get('q')?.trim() ?? '';
   const issuedAfter   = searchParams.get('issued_after');
   const issuedBefore  = searchParams.get('issued_before');
-  const limit         = Math.min(200, Math.max(1, Number(searchParams.get('limit') ?? '20')));
+  const limit         = Math.min(200, Math.max(1, Number(searchParams.get('limit')) || 20));
 
   const where: any = {};
   if (issuedAfter)  where.createdAt = { ...(where.createdAt ?? {}), gte: new Date(issuedAfter) };

@@ -17,12 +17,15 @@ import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { moderationFields } from '@/server/reviews/moderation';
 import { loadRestaurantFeedback, visibleForRole, summariseRatings } from '@/server/feedback';
+import { badFilter } from '@/server/http/bad-filter';
 
 export async function GET(req: NextRequest) {
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
   const restaurant = await requireRestaurant();
   const sp = req.nextUrl.searchParams;
+  const bad = badFilter(sp, ['from', 'to']);
+  if (bad) return bad;
 
   const from = sp.get('from') ? new Date(sp.get('from') as string) : undefined;
   const to = sp.get('to') ? new Date(sp.get('to') as string) : undefined;

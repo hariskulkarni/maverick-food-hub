@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { buildSettlementReport, SETTLEMENT_DAYS } from '@/server/settlement';
+import { prisma } from '@/server/db';
 import { parseRange, reportRoute } from '@/server/reports/range';
 
 export const runtime = 'nodejs';
@@ -21,6 +22,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const sp = new URL(req.url).searchParams;
   const restaurantId = sp.get('restaurantId') ?? '';
   if (!restaurantId) return new Response('restaurantId required', { status: 400 });
+  if (!(await prisma.restaurant.count({ where: { id: restaurantId } }))) return new Response('Restaurant not found', { status: 404 });
   const { from, to } = parseRange(new URL(req.url), SETTLEMENT_DAYS);
 
   const rep = await buildSettlementReport(restaurantId, from, to);
