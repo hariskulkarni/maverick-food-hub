@@ -46,7 +46,7 @@ load_node() {
   # shellcheck disable=SC1090
   [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && nvm use --silent default >/dev/null 2>&1 || true
   if ! command -v npm >/dev/null 2>&1 && [ -d "$NVM_DIR/versions/node" ]; then
-    export PATH="$NVM_DIR/versions/node/$(ls -1 "$NVM_DIR/versions/node" | sort -V | tail -1)/bin:$PATH"
+    PATH="$NVM_DIR/versions/node/$(ls -1 "$NVM_DIR/versions/node" | sort -V | tail -1)/bin:$PATH"; export PATH
   fi
   command -v npm >/dev/null 2>&1
 }

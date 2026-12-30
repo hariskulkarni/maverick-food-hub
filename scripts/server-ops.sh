@@ -124,8 +124,8 @@ backup_status() {
 }
 
 healthy() {
-  local ok=0 i
-  for i in $(seq 1 20); do
+  local ok=0
+  for _ in $(seq 1 20); do
     sleep 3
     if curl -fsS --max-time 10 http://127.0.0.1:3000/api/health >/dev/null 2>&1; then ok=$((ok + 1)); else ok=0; fi
     [ "$ok" -lt 3 ] || return 0
