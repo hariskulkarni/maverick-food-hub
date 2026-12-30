@@ -14,6 +14,7 @@
  */
 
 import type { DeviceContext } from './device-context';
+import { filePart } from './file-part';
 
 /**
  * EAS build profiles set EXPO_PUBLIC_API_BASE (e.g. demo-preview →
@@ -553,8 +554,7 @@ export const api = {
     fileUri: string
   ): Promise<{ url: string }> => {
     const form = new FormData();
-    // React Native's FormData accepts this {uri,name,type} shape for file parts.
-    form.append('photo', { uri: fileUri, name: 'delivery.jpg', type: 'image/jpeg' } as any);
+    form.append('photo', filePart(fileUri, 'delivery.jpg', 'image/jpeg'));
     const headers: Record<string, string> = {};
     if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
     // No Content-Type header — fetch sets the multipart boundary itself.
@@ -577,8 +577,7 @@ export const api = {
    */
   uploadAvatar: async (fileUri: string): Promise<{ avatarUrl: string }> => {
     const form = new FormData();
-    // React Native's FormData accepts this {uri,name,type} shape for file parts.
-    form.append('photo', { uri: fileUri, name: 'avatar.jpg', type: 'image/jpeg' } as any);
+    form.append('photo', filePart(fileUri, 'avatar.jpg', 'image/jpeg'));
     const headers: Record<string, string> = {};
     if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
     // No Content-Type header — fetch sets the multipart boundary itself.
@@ -645,8 +644,7 @@ export const api = {
     form.append('number', input.number);
     if (input.expiresOn) form.append('expiresOn', input.expiresOn);
     if (input.issuedOn) form.append('issuedOn', input.issuedOn);
-    // React Native's FormData accepts this {uri,name,type} shape for file parts.
-    form.append('file', { uri: input.file.uri, name: input.file.name, type: input.file.mimeType } as any);
+    form.append('file', filePart(input.file.uri, input.file.name, input.file.mimeType));
     const headers: Record<string, string> = {};
     if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
     let res: Response;

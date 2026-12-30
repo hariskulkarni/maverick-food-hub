@@ -7,6 +7,7 @@
  * call surface the Safety Centre screens use.
  */
 import { apiRequest, getAuthToken, API_BASE, ApiError } from './api';
+import { filePart } from './file-part';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -157,8 +158,7 @@ export const safety = {
    */
   uploadIncidentPhoto: async (fileUri: string): Promise<{ url: string }> => {
     const form = new FormData();
-    // React Native's FormData accepts this {uri,name,type} shape for file parts.
-    form.append('photo', { uri: fileUri, name: 'incident.jpg', type: 'image/jpeg' } as any);
+    form.append('photo', filePart(fileUri, 'incident.jpg', 'image/jpeg'));
     const headers: Record<string, string> = {};
     const token = getAuthToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
