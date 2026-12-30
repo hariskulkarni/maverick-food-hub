@@ -21,7 +21,8 @@ import { PhoneField } from '../phone-field';
 import { OtpField } from '../otp-field';
 import { ConfettiBurst } from './confetti-burst';
 import { OTP_LENGTH, formatIndianMobile, isCompleteOtp, isValidIndianMobile, nationalFromE164 } from '@/lib/customer-auth';
-import { sendWidgetCode } from '@/lib/login-code';
+import { OrWhatsApp } from '../customer-phone-flow';
+import { resendCodeOnWhatsApp, sendWidgetCode, type SentCode } from '@/lib/login-code';
 import { verifyWidgetOtp } from '@/lib/msg91-otp';
 import { welcomeUrl } from '@/lib/onboarding';
 
@@ -61,9 +62,9 @@ export function VerifyPhoneFlow({
   const [touched, setTouched] = useState(false);
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
-  // Digits in a code texted by the MSG91 widget; null when our own server sent it.
-  const [widgetLength, setWidgetLength] = useState<number | null>(null);
-  const otpLength = widgetLength ?? OTP_LENGTH;
+  // The code the MSG91 widget sent; null when our own server sent it.
+  const [widgetCode, setWidgetCode] = useState<SentCode | null>(null);
+  const otpLength = widgetCode?.length ?? OTP_LENGTH;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
@@ -104,12 +105,27 @@ export function VerifyPhoneFlow({
         setNow(Date.now());
       }
       if (!r.ok) throw new Error(data?.error || 'Could not send the code. Please try again.');
-      setWidgetLength(data.useWidget ? await sendWidgetCode(phone) : null);
+      setWidgetCode(data.useWidget ? await sendWidgetCode(phone) : null);
       setResendAt(Date.now() + 45_000);
       setNow(Date.now());
       setDevCode(data.devCode ?? null);
       setCode('');
       setPhase('otp');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendOnWhatsApp() {
+    setError(null);
+    setCode('');
+    setBusy(true);
+    try {
+      setWidgetCode(await resendCodeOnWhatsApp());
+      setResendAt(Date.now() + 45_000);
+      setNow(Date.now());
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -123,7 +139,7 @@ export function VerifyPhoneFlow({
     setError(null);
     try {
       let proof: { code: string } | { accessToken: string } = { code: c };
-      if (widgetLength) {
+      if (widgetCode) {
         try {
           proof = { accessToken: await verifyWidgetOtp(c) };
         } catch (e) {
@@ -260,7 +276,7 @@ export function VerifyPhoneFlow({
             <ArrowLeft className="size-4" aria-hidden="true" /> Change number
           </button>
           <p id="vp-otp-help" className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-            {devCode ? 'Test account: no SMS is sent for this number.' : <>We texted a {otpLength}-digit code to <span className="font-semibold text-foreground">{formatIndianMobile(phone)}</span></>}
+            {devCode ? 'Test account: no SMS is sent for this number.' : <>We {widgetCode?.whatsapp === 'sent' ? 'sent a WhatsApp message with' : 'texted'} a {otpLength}-digit code to <span className="font-semibold text-foreground">{formatIndianMobile(phone)}</span></>}
           </p>
         </div>
         {devCode && (
@@ -287,7 +303,7 @@ export function VerifyPhoneFlow({
         <Button type="submit" size="lg" className="h-14 w-full rounded-xl text-base font-bold shadow-lg shadow-primary/25" disabled={busy || !codeOk}>
           {busy ? <><Loader2 className="animate-spin" aria-hidden="true" /> Checking…</> : <><ShieldCheck aria-hidden="true" /> Verify number</>}
         </Button>
-        <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground">
           <MessageSquareText className="size-4" aria-hidden="true" />
           {resendIn > 0 ? (
             <span aria-live="polite">Didn&apos;t get it? Resend in <span className="font-semibold tabular-nums text-foreground">{resendIn}s</span></span>
@@ -301,6 +317,7 @@ export function VerifyPhoneFlow({
               Resend code
             </button>
           )}
+          {resendIn <= 0 && widgetCode?.whatsapp && <OrWhatsApp onClick={() => void sendOnWhatsApp()} disabled={busy} />}
         </div>
       </form>
     );

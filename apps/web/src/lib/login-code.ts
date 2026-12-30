@@ -22,11 +22,11 @@ export class CodeSendError extends Error {
 const post = (url: string, body: unknown) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-/** Text a code through the MSG91 widget. Resolves with its number of digits. */
-export async function sendWidgetCode(phone: string): Promise<number> {
+/** Text a code through the MSG91 widget. */
+export async function sendWidgetCode(phone: string): Promise<SentCode> {
   await loadMsg91Widget();
   await sendWidgetOtp(toMsg91Identifier(phone));
-  return widgetOtpLength();
+  return { via: 'widget', length: widgetOtpLength(), devCode: null, whatsapp: widgetHasWhatsApp() ? 'available' : undefined };
 }
 
 export async function sendLoginCode(phone: string): Promise<SentCode> {
@@ -36,10 +36,7 @@ export async function sendLoginCode(phone: string): Promise<SentCode> {
     const probe = await post('/api/auth/otp/test-account', { phone })
       .then(async (res) => ({ ok: res.ok, data: await res.json() }))
       .catch(() => null);
-    if (!probe?.data?.testAccount) {
-      const length = await sendWidgetCode(phone);
-      return { via: 'widget', length, devCode: null, whatsapp: widgetHasWhatsApp() ? 'available' : undefined };
-    }
+    if (!probe?.data?.testAccount) return sendWidgetCode(phone);
     if (!probe.ok) throw new CodeSendError(probe.data.error || 'Could not issue the code. Please try again.', Number(probe.data.retryAfter) || 0);
     return { via: 'server', length: OTP_LENGTH, devCode: probe.data.devCode ?? null };
   }
@@ -49,7 +46,7 @@ export async function sendLoginCode(phone: string): Promise<SentCode> {
   return { via: 'server', length: OTP_LENGTH, devCode: data.devCode ?? null };
 }
 
-/** Send the code from `sendLoginCode` again, on WhatsApp. Only when it said WhatsApp is available. */
+/** Send the last widget code again, on WhatsApp. Only when sending it said WhatsApp is available. */
 export async function resendCodeOnWhatsApp(): Promise<SentCode> {
   await resendWidgetOtpOnWhatsApp();
   return { via: 'widget', length: widgetOtpLength(), devCode: null, whatsapp: 'sent' };
