@@ -22,7 +22,8 @@ if (process.env.BREAKS_ON_22 && process.version.startsWith('v22')) process.exit(
 require('http').createServer((q, r) => r.end(`${process.version} ${process.env.KEPT || ''} ${process.env.SHELL_SECRET || 'none'}`)).listen(3000);
 JS
 echo 'setInterval(() => {}, 1000)' > other.js
-KEPT=kept pm2 start site.js --name rm-web >/dev/null
+# Like the live site: pm2 stored the full path of the old Node, and a memory limit.
+KEPT=kept pm2 start site.js --name rm-web --interpreter "$(command -v node)" --max-memory-restart 900M >/dev/null
 pm2 start other.js --name other >/dev/null
 sleep 2
 old="$(node -p 'process.versions.node.split(".")[0]')"
@@ -34,6 +35,9 @@ is "the site runs on 22, keeps its settings, gets nothing from the shell" "$(sit
 is "the program beside it was not restarted" "$(pm2 pid other)" "$other"
 is "the server's own Node is unchanged" "$(node -p 'process.versions.node.split(".")[0]')" "$old"
 is "deploys use 22" "$(bash "$OPS" status 2>/dev/null | grep -oE '== node v[0-9]+')" "== node v22"
+is "its memory limit stays" "$(pm2 jlist | grep -oE '"max_memory_restart":[0-9]+' | sort -u | tail -1)" '"max_memory_restart":943718400'
+pm2 restart rm-web >/dev/null; sleep 2
+is "still 22 after the restart of a deploy" "$(site)" "22 kept none"
 pm2 kill >/dev/null; pm2 resurrect >/dev/null; sleep 3
 is "still 22 after a reboot" "$(site)" "22 kept none"
 

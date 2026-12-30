@@ -145,7 +145,7 @@ pm2 startup systemd -u deploy --hp /home/deploy
 
 **Moving a running server to Node 22:** Actions → "Server ops" → `node-22`. It puts Flavrly's own Node 22 from nodejs.org (checksum checked) in `~/flavrly-node`, starts `rm-web` on it, and goes back by itself if the site is not healthy. Deploys use it from then on. The server's own Node, pm2 and other programs under pm2 are not touched. Run it again now and then for the newest 22.x, and before the end of April 2027, when Node 22 stops getting fixes, change the version in `scripts/server-ops.sh`.
 
-To go back by hand: `rm ~/flavrly-node`, then `pm2 restart rm-web --update-env` from a login shell.
+To go back by hand: `rm ~/flavrly-node`, `pm2 delete rm-web`, then `pm2 start deploy/ecosystem.config.cjs --env production && pm2 save` from a new login shell.
 
 ### 4.1 Postgres 16
 
