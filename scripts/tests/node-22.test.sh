@@ -12,7 +12,7 @@ site() { curl -s --max-time 5 http://127.0.0.1:3000/ | sed -E 's/^v([0-9]+)\.[0-
 
 mkdir -p "$HOME" "$APP_DIR/apps/web/node_modules/@prisma/client"
 npm install -g --prefix "$T/pm2" --no-audit --no-fund pm2 >/dev/null || exit 1
-git init -q "$APP_DIR"
+git init -q "$APP_DIR" && git -C "$APP_DIR" -c user.name=t -c user.email=t@test.invalid commit -q --allow-empty -m test
 cd "$APP_DIR/apps/web" || exit 1
 npm init -y >/dev/null && npm install --no-audit --no-fund argon2 sharp >/dev/null || exit 1
 mkdir -p node_modules/@prisma/client && echo 'exports.PrismaClient = class {}' > node_modules/@prisma/client/index.js

@@ -195,7 +195,7 @@ set_flag() {
 
 load_node || true
 case "${1:-}" in
-  status) status ;;
+  status) load_node || true; status ;;
   install-cron) install_cron ;;
   backup-now) bash "$APP_DIR/deploy/backup.sh" 2>&1 | hide ;;
   backup-status) backup_status 2>&1 | hide ;;
