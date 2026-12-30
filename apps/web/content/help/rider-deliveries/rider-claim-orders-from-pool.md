@@ -18,7 +18,7 @@ When a restaurant marks an order ready, it goes into the **order pool** on the *
 
 - Restaurant name, branch, order code and the **Collect from** address
 - **you earn**: what you'll be paid for the run
-- The items, the distance in km, the order total, and the drop address
+- The items, the distance in km, the order total, and the drop area (city and PIN code). You see the full address after you claim
 
 ## How to claim
 

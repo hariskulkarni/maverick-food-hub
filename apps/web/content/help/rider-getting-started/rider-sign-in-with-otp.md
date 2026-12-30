@@ -1,6 +1,6 @@
 ---
 title: Sign in to the rider app with your phone
-summary: Sign in with your registered rider phone number and a 6-digit verification code. No password needed.
+summary: Sign in with your registered rider phone number and a verification code. No password needed.
 audience: RIDER
 appArea: rider.profile
 tags: login, sign in, otp, phone, verification code, sign out
@@ -15,14 +15,14 @@ The Flavrly rider app has no password. You sign in with the phone number you reg
 
 1. Open the app. On **Sign in to start delivering**, type your 10-digit mobile number. The **+91** prefix is already filled in.
 2. Tap **Send verification code**.
-3. On the next screen, enter the **6-digit code** sent to your phone.
-4. Tap verify. You land on the **Home** tab.
+3. On the next screen, enter the **verification code** sent to your phone.
+4. Tap **Verify & continue**. You land on the **Home** tab.
 
 If the code doesn't arrive, tap **Didn't get it? Resend code**.
 
 ## Common messages
 
-- **No code arrives for your number.** Only registered rider numbers are sent a code (for privacy the app doesn't say whether a number is registered). Check the number, use **Resend code** after the timer, and if it still doesn't arrive, apply on the [Become a rider](/signup/rider) page or contact your operations team.
+- **No code arrives for your number.** Only registered rider numbers are sent a code (for privacy the app doesn't say whether a number is registered). Check the number, tap **Didn't get it? Resend code**, and if it still doesn't arrive, apply on the [Become a rider](/signup/rider) page or contact your operations team.
 - **"That code is incorrect or has expired."** Check the digits, or ask for a new code with **Resend code**.
 - **"This number is not a rider account."** The number belongs to a different kind of Flavrly account, not a rider account.
 - If you ask for codes too many times, the app tells you to wait before trying again.

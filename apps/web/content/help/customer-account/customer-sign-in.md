@@ -14,9 +14,9 @@ You can browse restaurants and menus freely, but you need to sign in to place an
 ## How to sign in
 
 1. Go to [Sign in](/login).
-2. Enter your **Mobile number** with country code (for example +91…).
-3. Tap **Send OTP** and enter the **6-digit code** you receive.
-4. Tap **Verify & sign in**.
+2. Enter your 10-digit **Mobile number**. +91 is already filled in.
+3. Tap **Get OTP** and enter the code you receive by SMS. If it does not arrive, tap **Resend code** or **Get code on WhatsApp** when they appear.
+4. Tap **Verify & continue**.
 
 ## Your profile
 
@@ -34,4 +34,5 @@ Under **Profile > Security & sessions** you can see where you are signed in, **T
 ## Good to know
 
 - You must be at least 18 to create an account and place orders.
-- There is currently no screen to change your name or mobile number yourself. If they need correcting, contact support from the [contact page](/contact).
+- Only one device can be signed in at a time. A new sign-in signs out the old one.
+- To change your name or email, open **Profile** and tap **Edit**. To change your mobile number, tap **Change number**; we check the new number with a code.

@@ -20,14 +20,14 @@ Orders appear and move by themselves; you don't need to reload.
 
 ## How to work an order
 
-1. In **New**, tap **Accept order**.
+1. In **New**, tap **Accept order**. If you cannot make it, tap **Reject** and confirm. After you accept, only an admin can cancel.
 2. In **Accepted**, tap **Start preparing**.
-3. In **Preparing**, tap **Mark ready**.
+3. In **Preparing**, tap **Food ready**.
 4. For self-pickup and dine-in orders, finish the order from **Ready**:
    - Pickup: tap **Mark collected** when the customer has collected it.
    - Dine-in: tap **Mark served — complete** once the food is at the table.
 
-Delivery orders have no button in **Ready** – they are completed when the rider hands them over to the customer.
+Delivery orders are completed by the rider at hand-over. If your own staff take the food to the customer, tap **Delivered by our staff**. This works only while no rider has the order.
 
 Each card shows the items and quantities, the order code, the time since it started, and a pickup code for self-pickup orders. Combo items list what goes into the combo, so you know exactly what to plate. Tap **KOT** to print a kitchen ticket – see [KOT printing](help:kot-printing).
 

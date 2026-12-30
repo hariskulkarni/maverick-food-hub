@@ -13,6 +13,8 @@ language: en
 
 ## What the dashboard shows
 
+- **Taking orders now?** – whether each branch is open, with a link to pause or resume.
+- **Order alerts on this device** – turn on notifications for new orders.
 - **Orders today**, **Revenue today**, **Pending** (shows "Action required" when orders are waiting) and **Out for delivery**.
 - **Revenue, last 14 days** chart and **Payment mix (today)**.
 - **Best sellers** and **Peak hours**.
@@ -24,7 +26,7 @@ If your restaurant heads a group and group report sharing is on, the headline nu
 
 ## Finding your way around
 
-The sidebar holds the day-to-day pages: **Dashboard**, **Setup guide**, **Orders**, **Reservations**, **Tables**, **Live tracking**, **Branches**, **Delivery Zones**, **Dedicated Riders**, **Rider Safety**, **Messages**, **Reports**, **Activity**, **Feedback**, **Reviews**, **Service recovery** and **Training**. **Help center** is further down the sidebar.
+The sidebar holds the day-to-day pages: **Dashboard**, **Setup guide**, **Orders**, **Reservations**, **Tables**, **Live tracking**, **Branches**, **Team**, **Delivery Zones**, **Dedicated Riders**, **Rider Safety**, **Messages**, **Reports**, **Payments**, **Flavrly PG**, **POS integration**, **Activity**, **Feedback**, **Reviews**, **Service recovery** and **Training**. **Help center** is further down the sidebar.
 
 Under the **Storefront** heading you will find:
 

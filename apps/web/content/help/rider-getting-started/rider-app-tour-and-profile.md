@@ -43,4 +43,4 @@ Your tier badge also appears here once it loads.
 
 ## Good to know
 
-Pull down on Home, Orders or Profile to refresh. To learn about documents, see [Check your KYC documents](help:rider-kyc-documents).
+Pull down on Home or Orders to refresh. To learn about documents, see [Check your KYC documents](help:rider-kyc-documents).

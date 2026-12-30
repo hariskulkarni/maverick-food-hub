@@ -64,7 +64,7 @@ const KYC = [
     file: 'aadhaar.png', band: '#1f4e8c', accent: '#1f4e8c',
     org: 'GOVERNMENT OF INDIA', title: 'AADHAAR',
     fields: [
-      { label: 'Name', value: 'Oak & Sizzler Rider' },
+      { label: 'Name', value: 'Flavrly Rider' },
       { label: 'Date of Birth', value: '14 / 08 / 1996' },
       { label: 'Gender', value: 'MALE' },
       { label: 'Address', value: 'Bengaluru, Karnataka' },
@@ -75,7 +75,7 @@ const KYC = [
     file: 'driving-license.png', band: '#0d6b53', accent: '#0d6b53',
     org: 'UNION OF INDIA', title: 'DRIVING LICENCE',
     fields: [
-      { label: 'Holder Name', value: 'Oak & Sizzler Rider' },
+      { label: 'Holder Name', value: 'Flavrly Rider' },
       { label: 'Date of Birth', value: '14 / 08 / 1996' },
       { label: 'Valid Till', value: '13 / 08 / 2039' },
       { label: 'Vehicle Class', value: 'MCWG / LMV' },
@@ -86,7 +86,7 @@ const KYC = [
     file: 'vehicle-rc.png', band: '#8c5a1f', accent: '#8c5a1f',
     org: 'TRANSPORT DEPARTMENT / KARNATAKA', title: 'CERTIFICATE OF REGISTRATION',
     fields: [
-      { label: 'Registered Owner', value: 'Oak & Sizzler Rider' },
+      { label: 'Registered Owner', value: 'Flavrly Rider' },
       { label: 'Vehicle Class', value: 'Motorcycle (2WN)' },
       { label: 'Maker / Model', value: 'Honda / Activa 6G' },
       { label: 'Fuel Type', value: 'PETROL' },
@@ -97,7 +97,7 @@ const KYC = [
     file: 'vehicle-insurance.png', band: '#6b2f8c', accent: '#6b2f8c',
     org: 'CERTIFICATE OF INSURANCE', title: 'TWO-WHEELER POLICY',
     fields: [
-      { label: 'Insured Name', value: 'Oak & Sizzler Rider' },
+      { label: 'Insured Name', value: 'Flavrly Rider' },
       { label: 'Vehicle No.', value: 'KA-01-AB-1234' },
       { label: 'Valid Till', value: '31 / 03 / 2027' },
       { label: 'IDV', value: 'Rs. 62,400' },
@@ -108,7 +108,7 @@ const KYC = [
     file: 'pan-card.png', band: '#b23b2e', accent: '#b23b2e',
     org: 'INCOME TAX DEPARTMENT / GOVT OF INDIA', title: 'PERMANENT ACCOUNT NUMBER',
     fields: [
-      { label: 'Name', value: 'Oak & Sizzler Rider' },
+      { label: 'Name', value: 'Flavrly Rider' },
       { label: "Father's Name", value: 'Rider Senior' },
       { label: 'Date of Birth', value: '14 / 08 / 1996' },
       { label: 'Issued', value: '2021' },

@@ -54,5 +54,5 @@ After that it is deleted automatically. A short summary of each delivery (distan
 
 ## Good to know
 
-- Device info is sent by the latest version of the rider app. Update the app from the store to get it.
+- Device info is sent by the latest version of the rider app. Update the app from [flavrly.in/rider-app](/rider-app) to get it.
 - To stop all of this, go offline on **Home** or sign out.

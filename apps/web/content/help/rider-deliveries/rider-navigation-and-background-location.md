@@ -24,7 +24,7 @@ Once you accept a delivery (or claim one from the pool), Flavrly keeps sharing y
 
 ## Allowing background location
 
-The first time you accept a delivery, Flavrly shows a screen explaining what it collects and why. Tap **Continue**, then choose **Allow all the time** (Android) or **Always** (iPhone).
+The first time you go online or accept a delivery, Flavrly shows a screen explaining what it collects and why. Tap **Continue**, then choose **Allow all the time** (Android) or **Always** (iPhone).
 
 If you tap **Not now** or deny it, tracking still works while Flavrly is open, but pauses whenever the app is not on screen. The delivery screen then shows **Tracking pauses in the background** with a button to turn it on or to open your phone settings.
 
@@ -41,5 +41,5 @@ You can also change Flavrly's location permission to **While using the app** in 
 ## Good to know
 
 - With the app open and you online, your location is also shared so Flavrly can offer you nearby orders.
-- After this update, the background tracking needs the latest app version from the store.
+- After this update, the background tracking needs the latest app version from [flavrly.in/rider-app](/rider-app).
 - What is recorded while you're online (location, online/offline times, device, network and battery info) and how long it is kept: see [What Flavrly records while you're online](help:rider-location-and-device-info).

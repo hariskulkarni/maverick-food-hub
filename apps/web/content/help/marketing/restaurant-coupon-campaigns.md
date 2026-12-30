@@ -12,7 +12,7 @@ language: en
 A coupon campaign is a promo code meant to move customers between channels. Find it under **Storefront CMS > Promotions > Coupon Campaigns**. There are two channels:
 
 - **Dine-in → Online** – for example, print a code on dine-in receipts that guests use on your online storefront.
-- **Online → Dine-in** – a code issued to online customers, redeemable in the restaurant.
+- **Online → Dine-in** – a code issued to online customers, redeemable in the restaurant. Redeeming in the restaurant is not available yet, so do not choose this one for now.
 
 ## Create a campaign
 

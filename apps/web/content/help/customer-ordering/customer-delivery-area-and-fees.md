@@ -23,4 +23,4 @@ Delivery time depends on the kitchen, distance, traffic and weather. Your order 
 
 ## What if no one is home?
 
-Please be reachable on the contact number on your account and have your delivery OTP ready. If the rider cannot reach you or deliver after reasonable attempts, the order may be marked as not delivered. A refund may not apply when an order couldn't be delivered because the address was wrong or you were unreachable — see our [Refund & Cancellation Policy](/refunds).
+Please be reachable on the contact number on your account and have your delivery code ready. If the rider cannot reach you or deliver after reasonable attempts, the order may be marked as not delivered. A refund may not apply when an order couldn't be delivered because the address was wrong or you were unreachable — see our [Refund & Cancellation Policy](/refunds).

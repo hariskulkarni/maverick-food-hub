@@ -9,7 +9,7 @@ language: en
 ---
 ## What it is
 
-Emergency contacts are people you trust, such as family or friends, saved on your rider account. One of them can be marked **PRIMARY**.
+Emergency contacts are people you trust, such as family or friends, saved on your rider account. You can save up to 5. One of them can be marked **PRIMARY**.
 
 Open **Safety Centre > Emergency Contacts**. To get to the Safety Centre, go to **Home > Safety** or **Profile > Safety Centre**.
 

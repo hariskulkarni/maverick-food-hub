@@ -20,7 +20,7 @@ Offers are flexible promotions with their own eligibility rules. Find them under
 - **Free item** – a free menu item when the cart reaches a threshold.
 - **First order** – only on a customer's very first order.
 - **Repeat customer** – unlocks after a number of completed orders.
-- **Dine-in → Online** and **Online → Dine-in** – cross-channel offers (usually created by [coupon campaigns](help:restaurant-coupon-campaigns)).
+- **Dine-in → Online** and **Online → Dine-in** – cross-channel offers (**Online → Dine-in** cannot be created yet; usually created by [coupon campaigns](help:restaurant-coupon-campaigns)).
 
 ## Create an offer
 

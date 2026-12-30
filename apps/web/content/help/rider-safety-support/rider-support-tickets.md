@@ -40,6 +40,6 @@ Tap a ticket to open the conversation. Type in **Type your reply…** and tap th
 
 ## Good to know
 
-- The screen also has a **FREQUENTLY ASKED** section. If an FAQ answer doesn't match what you see in the app, trust the app and these help articles, and ask support to confirm.
+- The screen also has a **HELP ARTICLES** section with a **Help center** button.
 - To chat with your restaurant or platform support, there's also **Profile > Messages**.
 - Use [Report an incident](help:rider-report-incident) for safety incidents, and [SOS](help:rider-sos-emergency) in an emergency.

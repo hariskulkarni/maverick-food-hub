@@ -9,7 +9,7 @@ language: en
 ---
 ## Too many attempts
 
-After 5 wrong passwords in a short time, sign-in is paused for that email. The sign-in page tells you how many minutes to wait. You can also ask a platform super admin to **Unlock sign-in** for you.
+After 5 wrong passwords in a short time, sign-in is paused for that email on that internet connection. The sign-in page tells you how many minutes to wait. You can also ask a platform super admin to **Unlock sign-in** for you.
 
 ## You were given a temporary password
 
