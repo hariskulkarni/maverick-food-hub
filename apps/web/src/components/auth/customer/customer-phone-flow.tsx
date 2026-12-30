@@ -6,6 +6,7 @@ import { PhoneField } from './phone-field';
 import { OtpField } from './otp-field';
 import { GoogleButton } from './google-button';
 import { OTP_LENGTH, formatIndianMobile, isCompleteOtp } from '@/lib/customer-auth';
+import type { SentCode } from '@/lib/login-code';
 
 /**
  * Presentational two-step customer sign-in: (1) mobile number, (2) the
@@ -26,6 +27,8 @@ export function CustomerPhoneFlow({
   onSendOtp,
   onVerify,
   onResend,
+  whatsapp,
+  onWhatsApp,
   onChangeNumber,
   googleEnabled,
   onGoogle,
@@ -48,6 +51,9 @@ export function CustomerPhoneFlow({
   /** `code` is passed on auto-submit (the parent's state may not have caught up yet). */
   onVerify: (code?: string) => void;
   onResend: () => void;
+  /** Whether the code can go to WhatsApp instead, or just did. */
+  whatsapp?: SentCode['whatsapp'];
+  onWhatsApp?: () => void;
   onChangeNumber: () => void;
   googleEnabled?: boolean;
   onGoogle?: () => void;
@@ -128,7 +134,7 @@ export function CustomerPhoneFlow({
         </button>
         <h2 className="mt-1 text-xl font-bold tracking-tight">Enter the {otpLength}-digit code</h2>
         <p id="otp-help" className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-          {devCode ? 'Test account: no SMS is sent for this number.' : <>Sent by SMS to <span className="font-semibold text-foreground">{formatIndianMobile(phone)}</span></>}
+          {devCode ? 'Test account: no SMS is sent for this number.' : <>Sent {whatsapp === 'sent' ? 'on WhatsApp' : 'by SMS'} to <span className="font-semibold text-foreground">{formatIndianMobile(phone)}</span></>}
         </p>
       </div>
 
@@ -162,7 +168,7 @@ export function CustomerPhoneFlow({
         )}
       </Button>
 
-      <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground">
         <MessageSquareText className="size-4" aria-hidden="true" />
         {resendIn > 0 ? (
           <span aria-live="polite">Didn&apos;t get it? Resend in <span className="font-semibold tabular-nums text-foreground">{resendIn}s</span></span>
@@ -175,6 +181,19 @@ export function CustomerPhoneFlow({
           >
             Resend code
           </button>
+        )}
+        {resendIn <= 0 && whatsapp && onWhatsApp && (
+          <>
+            or
+            <button
+              type="button"
+              onClick={onWhatsApp}
+              disabled={busy}
+              className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              Get code on WhatsApp
+            </button>
+          </>
         )}
       </div>
     </form>
