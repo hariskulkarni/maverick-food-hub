@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ signIn: vi.fn(), widget: { sendOtp: vi.fn(), verifyOtp: vi.fn(), getWidgetData: vi.fn(), isCaptchaVerified: vi.fn() } }));
+const h = vi.hoisted(() => ({ signIn: vi.fn(), widget: { sendOtp: vi.fn(), retryOtp: vi.fn(), verifyOtp: vi.fn(), getWidgetData: vi.fn(), isCaptchaVerified: vi.fn() } }));
 vi.mock('next-auth/react', () => ({ signIn: h.signIn }));
 
 /** The page after MSG91's script has loaded. */
@@ -52,6 +52,25 @@ describe('sendLoginCode', () => {
     await closed;
     h.widget.isCaptchaVerified.mockReturnValue(true);
     expect(await sendLoginCode('+919876543210')).toMatchObject({ via: 'widget', length: 4 });
+  });
+  it('offers WhatsApp only when the widget has it, and sends there', async () => {
+    const { sendLoginCode, resendCodeOnWhatsApp } = await load(true);
+    reply({ testAccount: false });
+    h.widget.sendOtp.mockImplementation((_id, ok) => ok({}));
+    expect((await sendLoginCode('+919876543210')).whatsapp).toBeUndefined();
+    const channel = { value: '12', name: 'WHATSAPP' };
+    h.widget.getWidgetData.mockReturnValue({ otpLength: 4, processes: [{ channel, processVia: { name: 'RETRY' } }] });
+    expect((await sendLoginCode('+919876543210')).whatsapp).toBe('available');
+    h.widget.retryOtp.mockImplementation((_c, ok) => ok({}));
+    expect(await resendCodeOnWhatsApp()).toEqual({ via: 'widget', length: 4, devCode: null, whatsapp: 'sent' });
+    expect(h.widget.retryOtp.mock.calls[0][0]).toBe('12');
+    h.widget.retryOtp.mockImplementation((_c, _ok, bad) => bad({ message: 'limit reached' }));
+    await expect(resendCodeOnWhatsApp()).rejects.toThrow('limit reached');
+    vi.useFakeTimers();
+    h.widget.retryOtp.mockResolvedValue(undefined);
+    const silent = expect(resendCodeOnWhatsApp()).rejects.toThrow('on WhatsApp');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await silent;
   });
   it('falls back to our server without the widget, and passes on its wait time', async () => {
     const { sendLoginCode } = await load(false);

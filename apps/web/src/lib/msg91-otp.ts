@@ -168,6 +168,26 @@ export function sendWidgetOtp(identifier: string): Promise<void> {
   });
 }
 
+/** MSG91's id for the WhatsApp channel. */
+const WHATSAPP = '12';
+
+/** Does the widget offer WhatsApp for sending a code again? Set in the MSG91 dashboard. */
+export function widgetHasWhatsApp(): boolean {
+  const processes: { channel?: { value?: unknown }; processVia?: { name?: string } }[] = win().getWidgetData?.()?.processes ?? [];
+  return processes.some((p) => p.processVia?.name === 'RETRY' && String(p.channel?.value) === WHATSAPP);
+}
+
+/** Send the code for the last `sendWidgetOtp` again, on WhatsApp. */
+export function resendWidgetOtpOnWhatsApp(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const bad = (e?: any) => reject(new Error(String(e?.message || 'Could not send the code on WhatsApp. Please tap Resend code.')));
+    if (typeof win().retryOtp !== 'function') return bad();
+    setTimeout(bad, 20_000);
+    Promise.resolve(win().retryOtp(WHATSAPP, () => resolve(), bad)).catch(bad);
+  });
+}
+
 /**
  * Verify the entered code; resolves with the JWT access-token. Accepts the
  * token from either the per-call callback OR the global success handler

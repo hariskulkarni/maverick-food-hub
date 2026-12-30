@@ -4,13 +4,15 @@
  */
 import { signIn } from 'next-auth/react';
 import { OTP_LENGTH } from './customer-auth';
-import { loadMsg91Widget, msg91Enabled, sendWidgetOtp, toMsg91Identifier, verifyWidgetOtp, widgetOtpLength } from './msg91-otp';
+import { loadMsg91Widget, msg91Enabled, resendWidgetOtpOnWhatsApp, sendWidgetOtp, toMsg91Identifier, verifyWidgetOtp, widgetHasWhatsApp, widgetOtpLength } from './msg91-otp';
 
 export interface SentCode {
   via: 'widget' | 'server';
   length: number;
   /** Test accounts only: the code to show on screen. */
   devCode: string | null;
+  /** Can the code be sent again on WhatsApp, or was it just sent there? */
+  whatsapp?: 'available' | 'sent';
 }
 
 export class CodeSendError extends Error {
@@ -34,7 +36,10 @@ export async function sendLoginCode(phone: string): Promise<SentCode> {
     const probe = await post('/api/auth/otp/test-account', { phone })
       .then(async (res) => ({ ok: res.ok, data: await res.json() }))
       .catch(() => null);
-    if (!probe?.data?.testAccount) return { via: 'widget', length: await sendWidgetCode(phone), devCode: null };
+    if (!probe?.data?.testAccount) {
+      const length = await sendWidgetCode(phone);
+      return { via: 'widget', length, devCode: null, whatsapp: widgetHasWhatsApp() ? 'available' : undefined };
+    }
     if (!probe.ok) throw new CodeSendError(probe.data.error || 'Could not issue the code. Please try again.', Number(probe.data.retryAfter) || 0);
     return { via: 'server', length: OTP_LENGTH, devCode: probe.data.devCode ?? null };
   }
@@ -42,6 +47,12 @@ export async function sendLoginCode(phone: string): Promise<SentCode> {
   const data = await r.json();
   if (!r.ok) throw new CodeSendError(data?.error || 'Could not send the code. Please try again.', Number(data?.retryAfter) || 0);
   return { via: 'server', length: OTP_LENGTH, devCode: data.devCode ?? null };
+}
+
+/** Send the code from `sendLoginCode` again, on WhatsApp. Only when it said WhatsApp is available. */
+export async function resendCodeOnWhatsApp(): Promise<SentCode> {
+  await resendWidgetOtpOnWhatsApp();
+  return { via: 'widget', length: widgetOtpLength(), devCode: null, whatsapp: 'sent' };
 }
 
 /** Sign in with the typed code. Resolves with an error to show, or null once signed in. */

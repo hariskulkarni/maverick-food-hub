@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { CodeSendError, sendLoginCode, signInWithCode, type SentCode } from '@/lib/login-code';
+import { CodeSendError, resendCodeOnWhatsApp, sendLoginCode, signInWithCode, type SentCode } from '@/lib/login-code';
 import { OTP_LENGTH } from '@/lib/customer-auth';
 import { User, ChefHat, ShieldCheck } from 'lucide-react';
 import { RoleTile } from '@/components/auth/role-tile';
@@ -83,6 +83,7 @@ export function LoginClient({
   const [otpLength, setOtpLength] = useState(OTP_LENGTH);
   const [devCode, setDevCode] = useState<string | null>(null);
   const [codeVia, setCodeVia] = useState<SentCode['via']>('server');
+  const [whatsapp, setWhatsapp] = useState<SentCode['whatsapp']>();
   // Inline (and screen-reader announced) error for the customer phone flow.
   const [phoneError, setPhoneError] = useState<string | null>(null);
   // OTP resend cooldown (server enforces 45s + hourly/daily caps; mirror it so
@@ -147,13 +148,14 @@ export function LoginClient({
     setTotpCode('');
   }
 
-  async function sendOtp() {
+  async function sendOtp(onWhatsApp = false) {
     if (!/^\+?\d{10,15}$/.test(phone)) return setPhoneError('Enter your 10-digit mobile number.');
     setPhoneError(null);
     setBusy(true);
     try {
-      const sent = await sendLoginCode(phone);
+      const sent = await (onWhatsApp ? resendCodeOnWhatsApp() : sendLoginCode(phone));
       setCodeVia(sent.via);
+      setWhatsapp(sent.whatsapp);
       setOtpLength(sent.length);
       setDevCode(sent.devCode);
       setResendAt(Date.now() + 45_000);
@@ -340,6 +342,8 @@ export function LoginClient({
       onSendOtp={() => { void sendOtp(); }}
       onVerify={(c) => { void verifyOtp(c); }}
       onResend={() => { setCode(''); void sendOtp(); }}
+      whatsapp={whatsapp}
+      onWhatsApp={() => { setCode(''); void sendOtp(true); }}
       onChangeNumber={() => { setOtpSent(false); setCode(''); setDevCode(null); setPhoneError(null); }}
       googleEnabled={googleEnabled}
       // After Google, /welcome asks for the mandatory verified mobile number.
