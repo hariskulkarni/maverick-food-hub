@@ -137,14 +137,35 @@ app_node() {
   local pid; pid="$(pm2 pid "$PM2_APP" 2>/dev/null | tail -1)"
   [ -n "$pid" ] && [ "$pid" != 0 ] && "$(readlink -f "/proc/$pid/exe")" -v 2>/dev/null || echo unknown
 }
-# pm2 starts the app with the PATH it saved, so that PATH has to change with it. Only PATH and HOME are
-# passed on: --update-env would copy everything else of this shell too.
-restart_with_path() { env -i HOME="$HOME" PATH="$1" "$(command -v pm2)" restart "$PM2_APP" --update-env >/dev/null; }
+# Writes how pm2 runs the site to $1, and the same on Node $3/node to $2. Both files hold its settings:
+# keep them private.
+app_configs() {
+  pm2 jlist 2>/dev/null | OLD="$1" NEW="$2" BIN="$3" APP="$PM2_APP" node -e '
+    let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      const p = JSON.parse(s.slice(s.indexOf("[{"))).find((x) => x.name === process.env.APP).pm2_env;
+      if (p.exec_mode !== "fork_mode") throw new Error("the site runs in " + p.exec_mode + ", which this does not handle");
+      const same = { name: p.name, script: p.pm_exec_path, args: p.args, cwd: p.pm_cwd, node_args: p.node_args, exec_mode: "fork",
+        out_file: p.pm_out_log_path, error_file: p.pm_err_log_path, merge_logs: true, log_date_format: p.log_date_format,
+        max_memory_restart: p.max_memory_restart, restart_delay: p.restart_delay, kill_timeout: p.kill_timeout,
+        wait_ready: p.wait_ready, listen_timeout: p.listen_timeout };
+      const write = (f, app) => require("fs").writeFileSync(f, JSON.stringify({ apps: [app] }), { mode: 0o600 });
+      write(process.env.OLD, { ...same, interpreter: p.exec_interpreter, env: p.env });
+      write(process.env.NEW, { ...same, interpreter: process.env.BIN + "/node", env: { ...p.env, PATH: process.env.BIN + ":" + (p.env.PATH || process.env.PATH) } });
+      console.log("pm2 starts it with: " + p.exec_interpreter);
+    });'
+}
+# Registers the site again: a restart keeps the path to Node that pm2 stored at the first start.
+# env -i: pm2 would also copy the settings of this shell into the site.
+start_with() {
+  local pm2; pm2="$(command -v pm2)"
+  "$pm2" delete "$PM2_APP" >/dev/null 2>&1 || true
+  env -i HOME="$HOME" PATH="$PATH" ${PM2_HOME:+PM2_HOME="$PM2_HOME"} "$pm2" start "$1" >/dev/null
+}
 
 # Gives the site and its deploys their own Node 22 in ~/flavrly-node, from nodejs.org. The Node of the
 # server, pm2 itself and the other programs under pm2 are not touched. Run again for a newer 22.x.
 node_22() {
-  local base=https://nodejs.org/dist/latest-v22.x arch file tmp dir link="$HOME/flavrly-node" old_path="$PATH" old_link
+  local base=https://nodejs.org/dist/latest-v22.x arch file tmp dir link="$HOME/flavrly-node" old_link
   echo "the site runs on $(app_node)"
   case "$(uname -m)" in x86_64) arch=x64 ;; aarch64) arch=arm64 ;; *) echo "ERROR: unknown processor"; exit 1 ;; esac
   tmp="$(mktemp -d)"
@@ -164,16 +185,17 @@ node_22() {
     Promise.all([argon2.hash("x"), sharp({ create: { width: 1, height: 1, channels: 3, background: "red" } }).png().toBuffer()])
       .then(() => process.exit(0), (e) => { console.error(e.message); process.exit(1); });') \
     || { echo "ERROR: the app's packages do not load on Node 22. Nothing was changed."; exit 1; }
+  app_configs "$tmp/old.json" "$tmp/new.json" "$link/bin" || { echo "ERROR: could not read how pm2 runs the site. Nothing was changed."; exit 1; }
   old_link="$(readlink "$link" || true)"
   ln -sfn "$dir" "$link"
-  if restart_with_path "$link/bin:$old_path" && healthy && [[ "$(app_node)" == v22.* ]]; then
+  if start_with "$tmp/new.json" && healthy && [[ "$(app_node)" == v22.* ]]; then
     pm2 save >/dev/null
     echo "DONE: the site runs on $(app_node); the next deploys use it too."
     return 0
   fi
-  echo "Not healthy on Node 22; going back."
+  echo "Not healthy on Node 22 (it runs on $(app_node)); going back."
   if [ -n "$old_link" ]; then ln -sfn "$old_link" "$link"; else rm -f "$link"; fi
-  if restart_with_path "$old_path" && healthy; then echo "Back on $(app_node), healthy."; else echo "ERROR: the site is not healthy. See: pm2 logs $PM2_APP"; fi
+  if start_with "$tmp/old.json" && healthy; then pm2 save >/dev/null; echo "Back on $(app_node), healthy."; else echo "ERROR: the site is not healthy. See: pm2 logs $PM2_APP"; fi
   exit 4
 }
 
