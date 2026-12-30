@@ -182,21 +182,26 @@ export function CustomerPhoneFlow({
             Resend code
           </button>
         )}
-        {resendIn <= 0 && whatsapp && onWhatsApp && (
-          <>
-            or
-            <button
-              type="button"
-              onClick={onWhatsApp}
-              disabled={busy}
-              className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              Get code on WhatsApp
-            </button>
-          </>
-        )}
+        {resendIn <= 0 && whatsapp && onWhatsApp && <OrWhatsApp onClick={onWhatsApp} disabled={busy} />}
       </div>
     </form>
+  );
+}
+
+/** Shown next to "Resend code". */
+export function OrWhatsApp({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
+  return (
+    <>
+      or
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      >
+        Get code on WhatsApp
+      </button>
+    </>
   );
 }
 
