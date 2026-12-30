@@ -11,12 +11,12 @@ language: en
 
 If your phone is lost or stolen, contact your Flavrly operations team (or raise a support ticket from another phone) and ask them to **sign you out everywhere**.
 
-A platform super admin does this from **Platform → Users**: they open your profile and tap **Sign out everywhere**. Every device that was signed in to your rider account is signed out on its next request, so nobody can use your account from the lost phone.
+A platform super admin does this from **Platform → Customers & support → All users**: they open your profile and tap **Sign out everywhere**. Every device that was signed in to your rider account is signed out on its next request, so nobody can use your account from the lost phone.
 
 ## Signing in on your new phone
 
 1. Install the Flavrly rider app on the new phone.
-2. Sign in with your **registered rider phone number** and the 6-digit code — see [Sign in to the rider app with your phone](help:rider-sign-in-with-otp).
+2. Sign in with your **registered rider phone number** and the verification code — see [Sign in to the rider app with your phone](help:rider-sign-in-with-otp).
 3. If your SIM was lost too, get it replaced by your mobile operator first: codes are only sent to your registered number.
 
 ## Changing your phone number

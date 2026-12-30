@@ -23,7 +23,7 @@ The ticket opens in a new tab and the print dialog appears. Choose your kitchen 
 
 ## What's on the ticket
 
-- The heading **KOT**, your branch name, the order code and the date and time the order was placed.
+- The heading **KOT**, the restaurant and branch name, the order code, the date and time, the order type, and the table or scheduled time if there is one.
 - One line per item with the quantity and item name, plus any notes the customer added to that item.
 - The customer's order notes, if any.
 - An "end of ticket" line.
@@ -36,4 +36,4 @@ On **Admin > Orders** and on the order detail page, the **Invoice** (or **Invoic
 
 - Printing goes through your browser, so the printer must be set up on the device you are using. Flavrly does not send tickets to printers automatically.
 - You can reprint a KOT any time – it is generated fresh from the order each time.
-- Combo breakdowns are shown on the kitchen board card; the KOT prints the item line as ordered.
+- The KOT lists the dishes inside each combo, and sizes, add-ons and free gifts.

@@ -29,10 +29,10 @@ Connect Razorpay in **Payments > Razorpay setup**. See [Connect Razorpay](help:r
 The platform team prepares settlement reports for each period. For each **delivered** order:
 
 - **Net order value** = item subtotal + packaging + delivery fee − promo discount − sign-up bonus discount + GST collected.
-- **Commission** = (subtotal − discounts) × your commission rate.
-- A **payment fee** applies to online orders only, not COD.
-- **GST on fees** (18% of commission plus payment fee), **TCS** (1%) and **TDS** (1%) are deducted.
-- **Payout** = net order value − deductions + any additions.
+- **Commission** = (subtotal − discounts you pay for) × your commission rate. A discount paid by Flavrly does not lower it.
+- A **payment fee** applies only when the customer paid online into Flavrly's account. There is none for your own Razorpay account, direct UPI or cash.
+- **GST on fees** (18% of commission plus payment fee), **TCS** (0%) and **TDS** (0.1%) are deducted.
+- **Payout** = net order value − deductions + any additions. Money you already collected yourself is taken off, so the result can also be an amount you owe Flavrly.
 
 Cancelled and failed orders carry no settlement value.
 

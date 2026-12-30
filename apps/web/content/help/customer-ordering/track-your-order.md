@@ -1,6 +1,6 @@
 ---
 title: Track your order
-summary: Follow your order from the kitchen to your door, see the rider on a live map, and keep your delivery OTP ready.
+summary: Follow your order from the kitchen to your door, see the rider on a live map, and keep your delivery code ready.
 audience: CUSTOMER
 appArea: customer.ordering
 tags: track, status, eta, rider, map, otp
@@ -24,11 +24,11 @@ You need to be signed in to the account that placed the order to see its details
 - **Status steps:** Order Received, Accepted, Preparing, Ready for Pickup, Out for Delivery, Delivered.
 - **ETA:** an estimated time that updates as the order moves through these steps. When the rider's location is available, an "Arriving in ~N min" pill shows their distance from you. These are estimates, not guarantees — they depend on the kitchen, distance, traffic and weather.
 - **Live map:** the restaurant, your delivery address and your rider.
-- **Support** and **WhatsApp** buttons to contact the support team about this order.
+- **Support** and **WhatsApp** buttons to contact the support team about this order, when those numbers are available. Otherwise use **Get help**.
 
-## Delivery OTP
+## Delivery code
 
-Your order page shows a delivery OTP. The rider asks for it at handover and enters it to close the order. Read it out only once your food is in your hands, and never share it before the rider is at your door.
+Your order page shows **Your delivery code**. The rider asks for it at handover and enters it to close the order. Read it out only once your food is in your hands, and never share it before the rider is at your door.
 
 ## Good to know
 

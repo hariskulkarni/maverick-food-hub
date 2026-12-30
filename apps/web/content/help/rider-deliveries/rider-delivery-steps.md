@@ -27,7 +27,7 @@ When it works, you'll see **Delivered!**. Tap **Back to home**.
 
 - **Navigate to pickup in Google Maps** / **Navigate to customer in Google Maps** opens driving directions to your next stop in the Google Maps app. Your location keeps being shared while you use it. See [Navigate with Google Maps and keep tracking on](help:rider-navigation-and-background-location).
 - Distance and an approximate time to your next stop, based on your live location.
-- **DROP** details: address, floor/flat, landmark, delivery note and the customer's name. Tap the phone icon to call the customer.
+- **DROP** details: address, floor/flat, landmark, delivery note and the customer's name. Tap **Call customer** to call them.
 - **CUSTOMER NOTE**, if the customer left one.
 - On cash orders, a **Collect via UPI / Card** option appears at the customer step. See [Collect cash on delivery](help:rider-cash-on-delivery).
 

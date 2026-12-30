@@ -38,7 +38,7 @@ The long code it prints must match the checksum on the download card exactly. If
 
 ## Keeping the app up to date
 
-- When a newer version is published, the app shows an **Update available** banner. Tap **Download** to get the new file and install it over the old one. Your account and earnings stay as they are.
+- When a newer version is published, the app shows an **Update available** banner. Tap the banner to get the new file and install it over the old one. Your account and earnings stay as they are.
 - If your version is too old to keep working safely, the app shows an **Update required** screen. Download and install the update to continue. The emergency call button still works on that screen.
 
 ## The web rider portal

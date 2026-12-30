@@ -11,11 +11,13 @@ language: en
 
 KYC documents prove who you are and that your vehicle is road-legal. Flavrly keeps one document of each type for you:
 
-- Aadhaar
+- Aadhaar (or PAN: one of the two is enough)
 - Driving Licence
 - Vehicle Insurance
 - Vehicle RC
-- PAN Card
+- PAN Card (or Aadhaar)
+
+The driving licence, vehicle insurance and vehicle RC are all required.
 
 ## How to check your documents
 
@@ -34,8 +36,9 @@ Tap a document with an eye icon to open it full-screen. That way you can show it
 
 ## Good to know
 
-- You can't upload or replace documents in the rider app. The app only shows their status. If **MY DOCUMENTS** says *No KYC documents on file*, or a document is rejected or expired, raise a ticket with the **KYC** category from **Profile > Help & Support**. See [Raise and follow a support ticket](help:rider-support-tickets).
-- The app shows the status but not the reason a document was rejected. Ask in your KYC ticket.
+- You can upload documents in the app: open **Profile**, then **My documents**, and tap **Upload**, **Replace** or **Re-upload**. The web portal at [flavrly.in/rider](/rider) works too. If something goes wrong, raise a ticket with the **KYC** category from **Profile > Help & Support**. See [Raise and follow a support ticket](help:rider-support-tickets).
+- A rejected document shows the reason on its card. Fix that, then upload it again.
+- **My documents** also shows documents that are missing or expire soon.
 - PAN and driving licence numbers may be checked automatically against official records after they're submitted. Insurance and RC documents are reviewed by the Flavrly team.
 - When a document is replaced, it goes back to **PENDING** until it's reviewed again.
 - Driving licence, insurance and RC documents need an expiry date in the future.

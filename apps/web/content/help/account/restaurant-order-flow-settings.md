@@ -24,7 +24,7 @@ Tap **Save changes**. You will see "Order-flow settings saved".
 ## Good to know
 
 - If auto-accept fails for any reason, the order simply waits in the **New** column for a manual accept – it is never lost.
-- With auto-accept on, the kitchen still needs to tap **Start preparing** and **Mark ready**.
+- With auto-accept on, the kitchen still needs to tap **Start preparing** and **Food ready**.
 - Pickup and dine-in orders don't use riders.
 - For reservations, add your tables in **Admin > Tables** (name, capacity, sort order) and manage bookings in **Admin > Reservations**.
 - Only admins can change these settings.

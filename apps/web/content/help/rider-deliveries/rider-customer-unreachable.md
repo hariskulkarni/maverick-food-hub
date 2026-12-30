@@ -12,7 +12,7 @@ language: en
 Most "unreachable" customers are just hard to find. At the drop location:
 
 1. Re-read the **DROP** details (address, floor/flat, landmark, note) and the **CUSTOMER NOTE**.
-2. Tap the phone icon next to the customer's details and let it ring fully.
+2. Tap **Call customer** and let it ring fully.
 3. Wait a few minutes and call again. Ask a guard or neighbour politely if there is one.
 
 ## Report the customer unreachable
@@ -23,7 +23,7 @@ The **Customer unreachable** button appears under the delivery code box once you
 2. Add a short note for support if you like, such as how many times you called or that the gate is locked. The note is optional.
 3. Tap **Alert support**, then confirm.
 
-The screen then shows **Customer unreachable** with *Flavrly support has been alerted; wait for instructions*, and Home shows the order as **Customer unreachable**.
+The screen then shows **Customer unreachable** with *This is now on the support team's list. Stay at the drop location with the order and check this screen for updates.*, and Home shows the order as **Customer unreachable**.
 
 ## While you wait
 

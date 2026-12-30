@@ -13,7 +13,7 @@ Because food is prepared fresh to order, the window to cancel is tight. There is
 
 ## How to cancel
 
-1. Open your order and use the **Support** (call) or **WhatsApp** button at the top of the page, or go to the [contact page](/contact). For a live order, calling or WhatsApp is fastest.
+1. Open your order and tap **Get help**, or go to the [contact page](/contact). If your order page shows a **Support** (call) or **WhatsApp** button, that is the fastest way.
 2. Share your order code (for example **ORD-AB12CD**) and ask to cancel.
 
 Do this as early as possible:

@@ -19,7 +19,7 @@ Open **Safety Centre > Report an Incident**. To get to the Safety Centre, go to 
 2. Under **DESCRIBE IT**, write what happened, where, and who was involved. Use at least 10 characters and up to 1,000.
 3. Tap **Submit report**, then confirm.
 
-You'll see **Report submitted**. Your current location is attached automatically if you've allowed location access.
+You'll see **Report saved**. Your current location is attached automatically if you've allowed location access.
 
 ## Add a photo
 

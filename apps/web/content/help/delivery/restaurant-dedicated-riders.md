@@ -24,8 +24,8 @@ The fallback window must be between 1 and 120 minutes (default 5). Tap **Save di
 ## Add a dedicated rider
 
 1. Tap **Add rider** (or **Add dedicated rider** when your roster is empty).
-2. Enter the **Rider phone number** of a rider already registered and approved on the platform.
-3. Tap **Add rider**. The rider moves from the platform fleet to your roster.
+2. Enter the **Rider phone number** of an approved rider who already belongs to your restaurant. For any other rider, ask Flavrly support.
+3. Tap **Add rider**. The rider is added to your roster.
 
 You will see an error if no rider has that number, the rider is not yet approved, or the rider is already dedicated to another restaurant (or already to yours).
 
@@ -35,7 +35,7 @@ The list shows each rider's name, phone, **Online** or **Offline** status, ratin
 
 ## Remove a rider
 
-Use the remove action on the rider's row, then tap **Remove rider** in the confirmation. The rider returns to the platform-wide fleet. You can add them again later by phone number.
+Use the remove action on the rider's row, then tap **Remove rider** in the confirmation. The rider returns to the platform-wide fleet. To get them back later, ask Flavrly support.
 
 ## Good to know
 

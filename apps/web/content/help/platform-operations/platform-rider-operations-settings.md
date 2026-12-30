@@ -7,29 +7,33 @@ tags: super admin, platform, rider settings, kyc gate, training gate, concurrent
 related: rider-kyc-documents, rider-training
 language: en
 ---
-This page is for the Flavrly platform team. Only a **Super Admin** can open **Platform → Rider operations → Rider settings** or change these values. Restaurants and riders cannot see or change them.
+This page is for the Flavrly platform team. Only a **Super Admin** can open **Riders & dispatch → Rider settings** or change these values. Restaurants and riders cannot see or change them.
 
 Every save takes effect straight away for all riders and is recorded in **Platform → Audit log** as `platform.rider-settings.update`, with the values before and after.
 
 ## KYC gate (default: on)
 
-When on, a rider can only go online, claim an order from the pool, accept a batch invitation or be assigned by a restaurant when all four required documents are **approved** and **not expired**: Aadhaar, driving licence, vehicle RC and vehicle insurance. PAN is not needed for this check.
+When on, a rider can only go online, claim an order from the pool, accept a batch invitation or be assigned by a restaurant when all four required documents are **approved** and **not expired**: an identity document (Aadhaar or PAN), driving licence, vehicle RC and vehicle insurance.
 
-- An expired document still counts for **3 days** (grace), so a renewal waiting for review doesn't stop the rider.
+- Ask riders to renew before the expiry date. The nightly check marks a document **Expired** on the first night after its date, and an expired document does not count.
 - Riders who fail the check and are already online stop getting new orders at once. They are not pushed offline, but they can't go online again until their documents are approved.
-- The nightly KYC expiry sweep takes riders offline when a document expires, and texts them which document to renew.
+- The nightly KYC expiry sweep takes riders offline when a document expires. It also texts them which document to renew, when text messages other than login codes are switched on.
 
 Before you switch it, the page shows how many active riders fail the check right now, how many of them are online, and which documents are missing. A confirmation step appears both when turning it on and when turning it off. Keep it on unless you have a clear reason.
 
 ## Safety training gate (default: off)
 
-When on, a rider can't go online until they have passed every required rider training module marked **blocks shift**, at its current version. It is checked only when the rider taps **Go online**: riders already online are not pushed offline, and going offline is never blocked.
+When on, a rider can't go online until they have passed every required rider training module marked **Blocks going online**, at its current version. It is checked only when the rider taps **Go online**: riders already online are not pushed offline, and going offline is never blocked.
 
 The page shows how many active riders are missing such a module before you confirm. Manage the modules on **Platform → Training modules**.
 
 ## Concurrent order cap (default: 2, allowed 1–10)
 
 The most deliveries one rider can hold at once (assigned, accepted or picked up). It applies to pool claims, batch add-ons and restaurant assignments. Lowering it never takes orders away from a rider: they simply can't take new ones until they are under the limit.
+
+## Cash (COD) limit per rider (default: ₹3,000, allowed ₹500 to ₹50,000)
+
+A rider who carries this much cash gets no more cash orders until the cash is handed in and settled. Dedicated riders have no limit, and a rider with no cash can always take one cash order.
 
 ## Rider earnings goals (defaults: ₹1,500 a day, ₹9,000 a week)
 

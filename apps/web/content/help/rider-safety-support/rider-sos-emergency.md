@@ -13,12 +13,12 @@ In a life-threatening emergency, **call 112 first**. Then use SOS so Flavrly's t
 
 ## What SOS does
 
-SOS creates an emergency alert from your account. It includes your GPS location (if you've allowed location access). Two things happen:
+SOS creates an emergency alert from your account. It includes your GPS location (if you've allowed location access). Flavrly then tries to do two things, and the app shows you who was really reached:
 
-- **Flavrly's safety and support team** sees the alert straight away.
-- **Your emergency contacts get a text message.** Every contact saved under **Emergency Contacts** is texted (up to 5 numbers), with your name, the time of the alert and a map link to your location. If your location wasn't available, the message says so.
+- **Alert Flavrly's safety and support team.**
+- **Text your emergency contacts.** Every contact saved under **Emergency Contacts** is texted (up to 5 numbers), with your name, the time of the alert and a map link to your location. If your location wasn't available, the message says so.
 
-Texting your contacts needs SMS to be set up on Flavrly's side. If it isn't, or if you haven't saved any contacts, the safety team still gets your alert.
+Texting your contacts needs SMS to be set up on Flavrly's side. If it isn't, or if you haven't saved any contacts, only the safety team is alerted.
 
 ## How to trigger SOS
 
@@ -26,7 +26,7 @@ Texting your contacts needs SMS to be set up on Flavrly's side. If it isn't, or 
 2. Tap the red **SOS — Emergency** button.
 3. Tap **Trigger SOS** to confirm.
 
-Your phone vibrates, and the button changes to a pulsing **SOS ACTIVE** panel: *Help has been alerted with your location.* Stay where you are if it's safe.
+Your phone vibrates, and the button changes to a pulsing **SOS ACTIVE** panel: it says who was reached, and whether a Flavrly team member has seen the alert. If it says nobody could be reached, call your contacts yourself. The **Call 112** button is on the same panel. Stay where you are if it's safe.
 
 If sending fails, you'll see **Could not send SOS**. Try again, or call 112 directly.
 

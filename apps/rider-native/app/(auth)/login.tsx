@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import {
+  Image,
   View,
   Text,
   TextInput,
@@ -70,9 +71,7 @@ export default function LoginScreen() {
         <View style={styles.container}>
           {/* Brand */}
           <View style={styles.brand}>
-            <View style={styles.logoMark}>
-              <Text style={styles.logoGlyph}>F</Text>
-            </View>
+            <Image source={require('../../assets/images/icon.png')} style={styles.logoMark} accessible={false} />
             <Text style={styles.wordmark}>Flavrly</Text>
             <View style={styles.riderPill}>
               <Text style={styles.riderPillText}>RIDER</Text>
@@ -162,14 +161,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoGlyph: {
-    color: colors.white,
-    fontWeight: font.weight.bold,
-    fontSize: font.size.sm,
   },
   wordmark: {
     fontSize: font.size.lg,

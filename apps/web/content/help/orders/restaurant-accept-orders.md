@@ -9,7 +9,7 @@ language: en
 ---
 ## What it is
 
-**Admin > Orders** is a live board of your latest 100 orders. New orders appear automatically – you don't need to reload the page.
+**Admin > Orders** is a live board of all your active orders and your latest 100 orders. New orders appear automatically – you don't need to reload the page.
 
 ## New order alerts
 
@@ -19,8 +19,8 @@ When a new order arrives you get a short chime, a browser notification (if you a
 
 1. **Received** orders show **Accept** and **Reject**. Reject cancels the order.
 2. On an Accepted order, tap **Start preparing**.
-3. On a Preparing order, tap **Mark ready — release to rider pool** (delivery orders) or **Mark ready** (pickup and dine-in orders).
-4. For delivery orders, the card then shows "Waiting for a rider to pick this up" until a rider claims it, and then the rider's name. The rider completes the order at hand-over.
+3. On a Preparing order, tap **Food ready — call rider** (delivery orders) or **Food ready** (pickup and dine-in orders).
+4. For delivery orders, the card then shows "Waiting for a rider to pick this up" until a rider claims it, and then the rider's name. The rider completes the order at hand-over. If your own staff deliver it, tap **Delivered by our staff** instead; this works only while no rider has the order.
 5. For pickup orders, tap **Mark collected** when the customer collects the food. For dine-in orders, tap **Mark served — complete** once it is served. The order then moves to Delivered (completed).
 
 Every card also has **KOT** and **Invoice** buttons. Tap an order code to open its detail page with items, totals, customer, rider, status timeline and any customer feedback.

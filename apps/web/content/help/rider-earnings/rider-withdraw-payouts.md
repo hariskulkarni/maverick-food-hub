@@ -15,7 +15,7 @@ Payouts aren't instant. Each request is processed by the Flavrly team, who make 
 
 ## Your balance
 
-- **AVAILABLE TO WITHDRAW**: your lifetime earnings minus every withdrawal that's already been paid or is still in progress.
+- **AVAILABLE TO WITHDRAW**: your lifetime earnings minus every withdrawal that's already been paid or is still in progress, and minus the cash you still carry from cash orders.
 - **Lifetime**: everything you've earned, including incentive bonuses.
 - **Paid out**: the total of withdrawals marked paid.
 
@@ -43,4 +43,4 @@ Pull down on the screen to refresh the statuses.
 ## Good to know
 
 - The app doesn't promise a payout date. If a request stays at **Requested** or **Processing** for longer than you expect, raise a **Payment** ticket in **Help & Support**. See [Raise and follow a support ticket](help:rider-support-tickets).
-- COD cash you're holding is separate from your balance. It's money you owe for deposit, not money you can withdraw.
+- Cash you still carry from COD orders is held back from your balance until you hand it in and the Flavrly team has settled it.

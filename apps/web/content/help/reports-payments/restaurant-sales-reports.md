@@ -40,5 +40,5 @@ If your restaurant heads a group and group report sharing is enabled, the sales 
 
 - **Daily sales** leaves out cancelled orders and orders whose payment failed.
 - Reports are based on when the order was placed.
-- On-screen insights use your first active branch.
+- On-screen insights include all your branches.
 - For payment methods and settlement, see [Payments overview](help:restaurant-payments-overview).

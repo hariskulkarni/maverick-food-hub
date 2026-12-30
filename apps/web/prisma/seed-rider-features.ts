@@ -91,7 +91,7 @@ const INCENTIVES = [
 
 const TRAINING_MODULES = [
   {
-    title: 'Welcome to Oak & Sizzler',
+    title: 'Welcome to Flavrly',
     summary: 'How the rider app works and what to expect on your first day.',
     category: TrainingCategory.ONBOARDING,
     durationMin: 4,
@@ -99,7 +99,7 @@ const TRAINING_MODULES = [
     isRequired: true,
     contentBody: `# Welcome aboard
 
-You're now part of the Oak & Sizzler delivery fleet. This short guide walks you through your first shift.
+You're now part of the Flavrly delivery fleet. This short guide walks you through your first shift.
 
 ## Going online
 - Open the **Home** tab and flip the online switch.
