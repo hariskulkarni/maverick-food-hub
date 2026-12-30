@@ -39,6 +39,8 @@ ARMED=0
 
 # Over non-interactive SSH ~/.bashrc is not loaded, so an nvm/fnm Node is not on PATH.
 load_node() {
+  # Flavrly's own Node, installed by `server-ops.sh node-22`.
+  if [ -x "$HOME/flavrly-node/bin/npm" ]; then export PATH="$HOME/flavrly-node/bin:$PATH"; return 0; fi
   command -v npm >/dev/null 2>&1 && return 0
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   if [ -s "$NVM_DIR/nvm.sh" ]; then

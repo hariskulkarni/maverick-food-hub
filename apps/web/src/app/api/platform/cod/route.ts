@@ -5,6 +5,8 @@
 import { NextRequest } from 'next/server';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
+import { badFilter } from '@/server/http/bad-filter';
+import { CodStatus } from '@prisma/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +14,8 @@ export async function GET(req: NextRequest) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const url = new URL(req.url);
+  const bad = badFilter(url.searchParams, ['from', 'to'], { status: CodStatus });
+  if (bad) return bad;
   const riderId = url.searchParams.get('riderId') || undefined;
   const status = url.searchParams.get('status') || undefined;
   const from = url.searchParams.get('from');

@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { buildSettlementReport, SETTLEMENT_DAYS } from '@/server/settlement';
 import { log } from '@/server/log';
+import { prisma } from '@/server/db';
 import { parseRange } from '@/server/reports/range';
 
 export const runtime = 'nodejs';
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const restaurantId = url.searchParams.get('restaurantId') ?? '';
   if (!restaurantId) return Response.json({ ok: false, message: 'restaurantId required' }, { status: 400 });
+  if (!(await prisma.restaurant.count({ where: { id: restaurantId } }))) return Response.json({ ok: false, message: 'Restaurant not found' }, { status: 404 });
   try {
     const { from, to } = parseRange(url, SETTLEMENT_DAYS);
     const report = await buildSettlementReport(restaurantId, from, to);

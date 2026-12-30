@@ -150,6 +150,7 @@ describe('Content-Security-Policy', () => {
     expect(part('img-src')).toContain('https://*.basemaps.cartocdn.com https://server.arcgisonline.com');
     expect(part('script-src')).not.toMatch(/google/);
     for (const host of ['https://checkout.razorpay.com', 'https://verify.msg91.com']) expect(part('script-src')).toContain(host);
+    for (const d of ['script-src', 'style-src', 'connect-src', 'frame-src']) expect(part(d)).toContain('https://*.hcaptcha.com'); // MSG91's captcha
     expect(csp).toContain("frame-ancestors 'none'");
   });
 });

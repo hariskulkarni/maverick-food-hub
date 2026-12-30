@@ -140,9 +140,16 @@ jobs:
 
       - name: Server scripts (shellcheck, deploy and rollback tests)
         run: |
-          shellcheck -x -S warning deploy/backup.sh deploy/restore-drill.sh deploy/pg-env.sh scripts/deploy-remote.sh scripts/deploy-fetch.sh scripts/server-ops.sh scripts/tests/deploy.test.sh scripts/tests/server-ops.test.sh scripts/tests/gitleaks.test.sh
+          shellcheck -x -S warning deploy/backup.sh deploy/restore-drill.sh deploy/pg-env.sh scripts/deploy-remote.sh scripts/deploy-fetch.sh scripts/server-ops.sh scripts/configure-email.sh scripts/configure-msg91.sh scripts/tests/deploy.test.sh scripts/tests/server-ops.test.sh scripts/tests/gitleaks.test.sh scripts/tests/node-22.test.sh
           bash scripts/tests/deploy.test.sh
           bash scripts/tests/server-ops.test.sh
+
+      # The server's Node is still 20, so start from there.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: Move to Node 22 and back
+        run: bash scripts/tests/node-22.test.sh
 
       - name: Dependency audit (apps/web)
         working-directory: apps/web
@@ -185,3 +192,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Android bundle
+        run: npx expo export -p android
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high

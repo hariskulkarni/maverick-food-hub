@@ -76,9 +76,16 @@ export function loadMsg91Widget(): Promise<void> {
   if (loading) return loading;
   loading = new Promise<void>((resolve, reject) => {
     const fail = (msg: string) => { loading = null; reject(new Error(msg)); };
+    let captchaSeen = false;
     const waitForMethods = (tries = 0) => {
-      if (typeof win().sendOtp === 'function' && typeof win().verifyOtp === 'function') return resolve();
-      if (tries > 100) return fail('The OTP widget did not finish loading. Please retry.');
+      if (typeof win().sendOtp === 'function' && typeof win().verifyOtp === 'function') {
+        // Sending before the captcha is up goes out without its token and is refused. One more
+        // round after hCaptcha appears lets the widget finish its own set-up.
+        const ready = !!win().getWidgetData?.() && (!captchaOn() || captchaSeen);
+        captchaSeen = !!win().hcaptcha;
+        if (ready) return resolve();
+      }
+      if (tries > 200) return fail('The OTP widget did not finish loading. Please retry.');
       setTimeout(() => waitForMethods(tries + 1), 50);
     };
     const init = () => {
@@ -114,6 +121,11 @@ export function loadMsg91Widget(): Promise<void> {
   return loading;
 }
 
+/** Is the captcha switched on in the MSG91 dashboard? Without `captchaRenderId` it is the invisible hCaptcha. */
+function captchaOn(): boolean {
+  return !!win().getWidgetData?.()?.captchaValidations;
+}
+
 /** Digits in the widget's codes, as set in the MSG91 dashboard. Known once the widget has loaded. */
 export function widgetOtpLength(): number {
   const n = Number(win().getWidgetData?.()?.otpLength);
@@ -139,14 +151,20 @@ export function sendWidgetOtp(identifier: string): Promise<void> {
       settled = true;
       reject(new Error(String(e?.message || e || 'Could not send the code.')));
     };
+    // A captcha that was closed or could not load calls neither callback: the promise just ends.
+    const done = () => (captchaOn() && !win().isCaptchaVerified?.()
+      ? bad('We could not check that you are not a robot. Please try again.')
+      : ok());
     try {
       const r = win().sendOtp(identifier, ok, bad);
-      if (r && typeof r.then === 'function') r.then(ok).catch(bad);
+      if (r && typeof r.then === 'function') r.then(done).catch(bad);
     } catch (e) {
       return bad(e);
     }
     // Grace period: if neither callback fired, assume the SMS went out.
-    setTimeout(ok, 10_000);
+    // With a captcha someone may still be solving it, so give that two minutes.
+    if (captchaOn()) setTimeout(() => bad('Sending the code took too long. Please try again.'), 120_000);
+    else setTimeout(ok, 10_000);
   });
 }
 

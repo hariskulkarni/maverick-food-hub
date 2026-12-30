@@ -1,0 +1,56 @@
+name: Configure email (SMTP)
+# Owner-triggered: checks the mail account and writes it to the VPS .env, so that password reset and
+# sign-up confirmation emails go out. First add two GitHub Actions secrets (Settings → Secrets and
+# variables → Actions): SMTP_USER and SMTP_PASS, the SMTP login and key from the mail provider.
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: "Mail provider"
+        type: choice
+        required: true
+        default: smtp-relay.brevo.com
+        options:
+          - smtp-relay.brevo.com
+          - smtp.hostinger.com
+          - smtp.zoho.in
+      from:
+        description: "Sender address; its domain must be verified with the provider"
+        type: string
+        required: true
+        default: noreply@flavrly.in
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+  queue: max # wait, do not replace another waiting run
+jobs:
+  configure:
+    name: Configure email
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH
+        env:
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "${VPS_KNOWN_HOSTS}" ]; then echo "::error::VPS_KNOWN_HOSTS secret is not set."; exit 1; fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${VPS_KNOWN_HOSTS}" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+      - name: Apply email config
+        env:
+          APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          HOST: ${{ inputs.host }}
+          FROM: ${{ inputs.from }}
+        run: |
+          if [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ]; then
+            echo "::error::Add the SMTP_USER and SMTP_PASS secrets first (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          # Both go over standard input, so they are on no command line.
+          remote="bash -lc $(printf '%q' "cd $(printf '%q' "$APP_DIR") && SMTP_HOST=$(printf '%q' "$HOST") SMTP_FROM=$(printf '%q' "$FROM") bash scripts/configure-email.sh")"
+          printf '%s\n%s\n' "$SMTP_USER" "$SMTP_PASS" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "$remote"

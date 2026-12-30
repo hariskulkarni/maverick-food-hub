@@ -8,7 +8,7 @@ This is the **execution playbook**. It replaces the more generic `DEPLOY-INDIA.m
 
 ## TL;DR — order of operations
 
-1. **Host the website first.** The rider APK is a Capacitor WebView shell pointing at `${FOODHUB_URL}/rider`. Build the APK before the site is live and you ship an app that can't load anything. The right sequence is: DNS → server → app live → APK built with the production URL baked in. (Full reasoning in §11.)
+1. **Host the website first.** The rider app (`apps/rider-native`) talks to the live site. The right sequence is: DNS → server → app live → rider app build (§11).
 2. **Day-1 cost:** ~₹500–₹900/month for Hostinger KVM 2 + ~₹1,000/year for the GoDaddy domain + ₹0 for Cloudflare free tier.
 3. **Plan-fit reality check:** KVM 2 is the smaller cousin of the originally-recommended KVM 4. It will demo cleanly and serve a single restaurant in production, but the headroom is tighter. §2 has the tuning that makes it work.
 
@@ -143,22 +143,9 @@ npm install -g pm2
 pm2 startup systemd -u deploy --hp /home/deploy
 ```
 
-**Moving a running server from Node 20 to 22** (as `deploy`, in a terminal on the server, at a quiet time; the site is away for some seconds):
+**Moving a running server to Node 22:** Actions → "Server ops" → `node-22`. It puts Flavrly's own Node 22 from nodejs.org (checksum checked) in `~/flavrly-node`, starts `rm-web` on it, and goes back by itself if the site is not healthy. Deploys use it from then on. The server's own Node, pm2 and other programs under pm2 are not touched. Run it again now and then for the newest 22.x, and before the end of April 2027, when Node 22 stops getting fixes, change the version in `scripts/server-ops.sh`.
 
-```bash
-type -a node                 # must be a path under ~/.nvm; a Node from apt needs another way
-pm2 describe rm-web | grep -i 'node.js version'
-nvm install 22 && nvm alias default 22 && nvm use 22
-npm install -g pm2
-pm2 update                   # restarts the pm2 daemon, and with it every process, on the new Node
-pm2 describe rm-web | grep -i 'node.js version'     # must say 22; if not: pm2 restart rm-web --update-env
-curl -fsS http://127.0.0.1:3000/api/system/health
-pm2 save
-pm2 unstartup systemd        # run the command it prints: the old boot entry points to Node 20
-pm2 startup systemd -u deploy --hp /home/deploy     # run the command it prints
-```
-
-Then start one normal deploy, which installs and builds on Node 22. To go back: `nvm alias default 20 && nvm use 20 && pm2 update && pm2 save`. Remove Node 20 only after a good deploy.
+To go back by hand: `rm ~/flavrly-node`, then `pm2 restart rm-web --update-env` from a login shell.
 
 ### 4.1 Postgres 16
 
@@ -455,140 +442,13 @@ Fallback: set `NOTIFIER_SMS="fast2sms"` and provide `FAST2SMS_API_KEY` if you wa
    SMTP_SECURE="false"
    ```
 
-Brevo (formerly Sendinblue) is a fine alternative — free 300 emails/day, sends via SMTP, just swap `SMTP_HOST=smtp-relay.brevo.com` and use the API key as the password.
+Brevo (free 300 emails/day) or a Hostinger mailbox works too. Add the provider's DNS records (SPF, DKIM) for the domain, put the SMTP login and key in the GitHub Actions secrets `SMTP_USER` and `SMTP_PASS`, and run Actions → "Configure email". It checks the login with the mail server before it changes anything.
 
 ---
 
-## 11. APK build — **after** the website is live
+## 11. Rider app build — **after** the website is live
 
-### Why "after"
-
-The rider app is a Capacitor WebView wrapping `${FOODHUB_URL}/rider`. Look at `apps/android-rider/capacitor.config.ts`:
-
-```ts
-const FOODHUB_URL = process.env.FOODHUB_URL ?? 'http://10.0.2.2:3000';
-const config: CapacitorConfig = {
-  appId: 'app.foodhub.rider',
-  appName: 'FoodHub Rider',
-  webDir: 'public',
-  server: { url: `${FOODHUB_URL}/rider`, cleartext: true, androidScheme: 'https' },
-  // ...
-};
-```
-
-The `server.url` is baked into the APK at build time. If you build before the production URL is reachable, you'll either:
-- Build with the dev fallback (`http://10.0.2.2:3000`) and ship an app that only works in the Android emulator, or
-- Build with a domain that doesn't resolve and ship an app that shows `ERR_NAME_NOT_RESOLVED` on every device
-
-**The correct order is:**
-1. Deploy web app (§§2–7)
-2. Confirm `https://yourdomain.in/rider/login` loads in a desktop browser
-3. *Then* build the APK with `FOODHUB_URL=https://yourdomain.in`
-4. Sideload or distribute
-
-### 11.1 Local prereqs (on your dev machine, not the VPS)
-
-- **macOS / Linux / Windows** — Android Studio Arctic Fox+ installed
-- **Java 17** (`brew install temurin@17` on macOS)
-- **Node 22** (already required by the web app)
-- The repo cloned locally
-
-### 11.2 First-time wrapper setup
-
-```bash
-cd "/Users/hkulkarni/Documents/Claude/Projects/Restaurant Manager/apps/android-rider"
-npm install
-echo "FOODHUB_URL=https://yourdomain.in" > .env
-
-# One-time — generates apps/android-rider/android/ from capacitor.config.ts
-FOODHUB_URL=https://yourdomain.in npx cap add android
-FOODHUB_URL=https://yourdomain.in npx cap sync android
-```
-
-After `cap add android` runs, the `android/` project is the source of truth and `capacitor.config.ts` is re-read on each `cap sync`.
-
-### 11.3 Generate a signing key (one-time, keep this safe)
-
-```bash
-cd apps/android-rider/android/app
-keytool -genkeypair -v \
-  -keystore foodhub-rider-release.keystore \
-  -alias foodhub \
-  -keyalg RSA -keysize 2048 \
-  -validity 36500
-# Set a strong password — write it down somewhere safe (1Password, etc.)
-```
-
-Then add to `apps/android-rider/android/keystore.properties` (do not commit):
-
-```
-storePassword=<your-keystore-password>
-keyPassword=<your-keystore-password>
-keyAlias=foodhub
-storeFile=foodhub-rider-release.keystore
-```
-
-And wire it into `apps/android-rider/android/app/build.gradle` `android { ... }` block:
-
-```gradle
-def keystorePropertiesFile = rootProject.file("keystore.properties")
-def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-}
-
-android {
-    signingConfigs {
-        release {
-            keyAlias keystoreProperties['keyAlias']
-            keyPassword keystoreProperties['keyPassword']
-            storeFile file(keystoreProperties['storeFile'])
-            storePassword keystoreProperties['storePassword']
-        }
-    }
-    buildTypes {
-        release {
-            signingConfig signingConfigs.release
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
-    }
-}
-```
-
-### 11.4 Build the release APK
-
-```bash
-cd apps/android-rider
-FOODHUB_URL=https://yourdomain.in npx cap sync android
-cd android
-./gradlew assembleRelease
-# Outputs:
-# apps/android-rider/android/app/build/outputs/apk/release/app-release.apk
-```
-
-Or use the shipped one-shot script:
-
-```bash
-deploy/build-apk.sh https://yourdomain.in
-# Drops the signed APK to ./out/foodhub-rider-<date>-<git-sha>.apk
-```
-
-### 11.5 Sideload
-
-1. Phone → **Settings → Security → Install unknown apps** → enable for your file manager
-2. Transfer `app-release.apk` via USB, Google Drive, or `adb install app-release.apk`
-3. Tap to install. First launch: grant Location (always) + Camera + Notifications
-
-Log in with the phone number of an approved rider + the OTP from MSG91.
-
-### 11.6 Play Store path (later)
-
-When you're ready to publish:
-- Google Play Console (one-time ₹2,000 setup fee, lifetime)
-- In Android Studio: **Build → Generate Signed Bundle** → AAB (not APK)
-- Upload AAB → Internal Testing → Closed Testing → Production
-- First production review: 1–7 days
+The rider app is the Expo app in `apps/rider-native`. Build it with EAS, as described in its `BUILD.md`, then publish the APK at `/platform/app-releases`. The older web-view shell (`apps/android-rider`) was removed on 2026-12-29.
 
 ---
 
@@ -693,4 +553,3 @@ Everything you need is committed:
 | `deploy/backup.sh` | Daily Postgres dump + rclone upload |
 | `deploy/.env.production.example` | Every env var, commented |
 | `deploy/deploy.sh` | Server-side update script (`git pull && build && pm2 reload`) |
-| `deploy/build-apk.sh` | One-shot signed APK build with `FOODHUB_URL` baked in |

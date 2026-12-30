@@ -26,14 +26,6 @@ next-env.d.ts
 apps/Restaurant Manager/
 **/standalone/
 
-# ── Capacitor / Android build artifacts ───────────────────────────────────
-apps/android-rider/android/app/build/
-apps/android-rider/android/build/
-apps/android-rider/android/.gradle/
-apps/android-rider/android/local.properties
-apps/android-rider/android/captures/
-apps/android-rider/android/.idea/
-
 # ── Build artefacts (mobile) — large binary outputs, never commit ─────────
 *.apk
 *.aab
@@ -61,7 +53,7 @@ apps/rider-native/build-*.aab
 *.crt
 secrets/
 
-# ── Capacitor / Android signing — NEVER commit ────────────────────────────
+# ── Android signing — NEVER commit ───────────────────────────────────────
 apps/android-rider/.env
 apps/android-rider/android/keystore.properties
 apps/android-rider/android/app/*.keystore
@@ -134,7 +126,7 @@ deploy/.env.production
 deploy/keystore.properties
 deploy/*.keystore
 
-# ── APK output directory from build-apk.sh ────────────────────────────────
+# ── APK output directory ──────────────────────────────────────────────────
 /out/
 
 # ── Misc tooling ──────────────────────────────────────────────────────────

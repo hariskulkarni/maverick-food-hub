@@ -72,6 +72,7 @@ export type AuditAction =
   // Coupon campaigns
   | 'campaign.create' | 'campaign.update' | 'campaign.pause' | 'campaign.resume'
   // Signup bonus
+  | 'customers.removed'
   | 'signup_bonus.config.update'
   | 'signup_bonus.granted' | 'signup_bonus.refused'
   | 'signup_bonus.consumed' | 'signup_bonus.restored' | 'signup_bonus.revoked'

@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { tenantAdminOrError } from '@/server/tenancy';
+import { badFilter } from '@/server/http/bad-filter';
+import { NotificationChannel, NotificationStatus } from '@prisma/client';
 
 /**
  * Recent NotificationLog entries sent on behalf of this restaurant. Rows
@@ -18,6 +20,8 @@ export async function GET(req: NextRequest) {
   const restaurant = await tenantAdminOrError();
   if (restaurant instanceof Response) return restaurant;
   const url = new URL(req.url);
+  const bad = badFilter(url.searchParams, [], { channel: NotificationChannel, status: NotificationStatus });
+  if (bad) return bad;
   const channel = url.searchParams.get('channel') || undefined;
   const status  = url.searchParams.get('status')  || undefined;
   const q       = url.searchParams.get('q')       || undefined;

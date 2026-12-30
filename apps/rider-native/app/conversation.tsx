@@ -77,7 +77,7 @@ export default function ConversationScreen() {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // Keep the latest id available to the poll interval without re-arming it.
   const idRef = useRef(conversationId);
   useEffect(() => {

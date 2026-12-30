@@ -1,4 +1,4 @@
-# Oak & Sizzler Rider — building & distributing the APK
+# Flavrly Rider — building & distributing the APK
 
 The rider app is an Expo (React Native) app. During development you run it
 through **Expo Go** (`npx expo start` + scan the QR). To get a real,

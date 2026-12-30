@@ -15,11 +15,14 @@ import { NextRequest } from 'next/server';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { visibleForRole, summariseRatings } from '@/server/feedback';
 import { prisma } from '@/server/db';
+import { badFilter } from '@/server/http/bad-filter';
 
 export async function GET(req: NextRequest) {
   const gate = await requireCapabilityApi('ops:read');
   if (gate instanceof Response) return gate;
   const sp = req.nextUrl.searchParams;
+  const bad = badFilter(sp, ['from', 'to']);
+  if (bad) return bad;
   const restaurantId = sp.get('restaurantId') || undefined;
   const riderId = sp.get('riderId') || undefined;
   const orderId = sp.get('orderId') || undefined;

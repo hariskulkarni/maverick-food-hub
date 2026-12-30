@@ -2,7 +2,7 @@ import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { log } from '@/server/log';
 import { customerHasActiveOrder } from '@/server/address-guard';
-import { ACCOUNT_DELETED_REASON, orderedPhoneHash, rememberOrderedPhone } from '@/server/offers';
+import { eraseCustomer } from '@/server/erase-customer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,38 +39,7 @@ export async function POST() {
   }
 
   try {
-    const now = new Date();
-    await prisma.$transaction(async (tx) => {
-      // Lock first: an order being placed right now is then either counted below or sees the account gone.
-      const [me] = await tx.$queryRaw<{ phone: string | null }[]>`SELECT "phone" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-      const phone = me?.phone ?? null;
-      // First-order offers, the signup bonus and challenge rewards are per person: keep a keyed hash of the phone, never the phone.
-      await rememberOrderedPhone(tx, userId, phone);
-      if (phone) {
-        const bonus = await tx.signupBonusGrant.findUnique({ where: { userId }, select: { phoneSnapshot: true } });
-        if (bonus) await tx.signupBonusGrant.update({ where: { userId }, data: { phoneSnapshot: orderedPhoneHash(bonus.phoneSnapshot ?? phone) } });
-        const rewards = await tx.challengeReward.findMany({ where: { userId, phoneSnapshot: { not: null } }, select: { id: true, phoneSnapshot: true } });
-        for (const r of rewards) await tx.challengeReward.update({ where: { id: r.id }, data: { phoneSnapshot: orderedPhoneHash(r.phoneSnapshot!) } });
-      }
-      await tx.address.deleteMany({ where: { userId } });
-      await tx.webPushSubscription.deleteMany({ where: { userId } });
-      await tx.userSession.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: now, revokedReason: 'account_deleted' },
-      });
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          name: 'Deleted account',
-          email: null,
-          phone: null,
-          avatarUrl: null,
-          passwordHash: null,
-          currentSessionId: null,
-          suspendedReason: ACCOUNT_DELETED_REASON,
-        },
-      });
-    });
+    await prisma.$transaction((tx) => eraseCustomer(tx, userId));
     log.info({ userId }, 'customer account deleted (anonymised) at user request');
     return Response.json({ ok: true });
   } catch (e) {
