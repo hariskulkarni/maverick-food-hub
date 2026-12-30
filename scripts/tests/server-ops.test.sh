@@ -24,7 +24,7 @@ stub npx 'echo "  skip ORD-AB12CD (OUT_FOR_DELIVERY): x"'
 stub pm2 'echo "[]"'
 stub sleep 'exit 0'
 stub curl 'echo "$*" >> "$T/args"; for a; do case "$a" in @*) cat "${a#@}" >> "$T/headers" ;; esac; done'
-ops() { OUT="$(PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/server-ops.sh" "$1" 2>&1)"; RC=$?; }
+ops() { OUT="$(PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/server-ops.sh" "$@" 2>&1)"; RC=$?; }
 names() { grep -cE '[A-Z]+_[A-Z]+' <<<"$OUT"; }
 
 echo "== public log"
@@ -40,6 +40,13 @@ is "drill: only empty tables show a number" "$OUT" $'count "Order" = [some]\ncou
 
 stub npx 'echo "$*" >> "$T/npx"; echo "Finished. See the audit log for what changed."'
 ops old-passwords-reset; is "old passwords: applies" "$(grep -c 'reset-published-passwords.ts --apply' "$T/npx")" 1; is "old passwords: nothing but done in the log" "$OUT" "Finished. See the audit log for what changed."
+
+: > "$T/npx"; ops customers-remove 35; is "customers: a failed backup stops it" "$RC:$(grep -c '' "$T/npx")" 1:0
+echo 'exit 0' > "$APP/deploy/backup.sh"
+for n in '' 0 '3;5'; do ops customers-remove "$n"; is "customers: '$n' is refused" "$RC:$(grep -c '' "$T/npx")" 1:0; done
+stub npx 'echo "$*" >> "$T/npx"; echo "will be removed: 35"; exit 1'
+ops customers-remove 35; is "customers: passes the number, keeps the exit code" "$RC:$(cat "$T/npx")" "1:tsx scripts/remove-customers.ts --apply --expect 35"
+is "customers: no numbers in the log" "$(grep -c '[0-9]' <<<"$OUT")" 0
 is "node-22: a failed download changes nothing" "$(HOME="$T/home" PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/server-ops.sh" node-22 2>&1 | grep -c 'Nothing was changed')" 1
 
 echo "== e-mail settings"

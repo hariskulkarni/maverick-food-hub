@@ -7,7 +7,7 @@
  *   npx tsx scripts/remove-customers.ts --apply --expect 123  # 123 = "will be removed" from the preview
  *   --include-wallet   also those with money in the wallet; that money is gone
  *
- * Prints numbers only. Run it on the server, not through GitHub: those logs are public.
+ * Prints numbers only. Through GitHub (public logs) only as Server ops > customers-remove, which hides them.
  */
 import { prisma } from '../src/server/db';
 import { audit } from '../src/server/audit';
