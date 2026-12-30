@@ -38,6 +38,22 @@ printf '%s\n' 'echo "count \"Order\" = 4821"; echo "count \"Payment\" = 0"; echo
 ops restore-drill; is "drill: its own exit code" "$RC" 1
 is "drill: only empty tables show a number" "$OUT" $'count "Order" = [some]\ncount "Payment" = 0\nPayment by status: [hidden]'
 
+stub npx 'echo "$*" >> "$T/npx"; echo "Finished. See the audit log for what changed."'
+ops old-passwords-reset; is "old passwords: applies" "$(grep -c 'reset-published-passwords.ts --apply' "$T/npx")" 1; is "old passwords: nothing but done in the log" "$OUT" "Finished. See the audit log for what changed."
+is "node-22: a failed download changes nothing" "$(HOME="$T/home" PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/server-ops.sh" node-22 2>&1 | grep -c 'Nothing was changed')" 1
+
+echo "== e-mail settings"
+printf '#!/usr/bin/env bash\n[ "$SMTP_PASS" = right-key ]\n' > "$T/bin/node"; chmod +x "$T/bin/node"
+mail() { printf 'login\n%s\n' "$1" | PATH="$T/bin:$PATH" HOME="$T/home" APP_DIR="$APP" SMTP_HOST=smtp-relay.brevo.com SMTP_FROM="${2:-noreply@flavrly.in}" bash "$REPO_ROOT/scripts/configure-email.sh" 2>&1; }
+before="$(cat "$APP/apps/web/.env")"
+OUT="$(mail wrong-key)"; is "a refused login changes nothing" "$(cat "$APP/apps/web/.env")" "$before"
+mail 'a"b' >/dev/null; mail 'a$b' >/dev/null; mail right-key 'x y@z' >/dev/null; is "odd values change nothing" "$(cat "$APP/apps/web/.env")" "$before"
+printf 'SMTP_PASS=old\n' >> "$APP/apps/web/.env"
+OUT="$(mail right-key)"; is "written once" "$(grep -c '^SMTP_PASS=' "$APP/apps/web/.env"):$(grep -c '^SMTP_PASS=right-key$' "$APP/apps/web/.env")" 1:1
+is "other settings stay" "$(grep -c '^OTP_DEMO_MODE=' "$APP/apps/web/.env")" 1
+is "the key is not in the log" "$(grep -cE 'right-key|login' <<<"$OUT")" 0
+rm "$T/bin/node"
+
 echo "== cron jobs"
 : > "$T/args"; : > "$T/headers"
 jobs="$(grep -E '^[^#[:space:]].* curl ' "$REPO_ROOT/deploy/flavrly-jobs.cron")"

@@ -81,7 +81,7 @@ export default function CustomerFeedbackScreen() {
                   Average delivery rating across {data.summary.count} review{data.summary.count === 1 ? '' : 's'}
                 </Text>
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={<Text style={[styles.muted, styles.empty]}>No customer feedback yet.</Text>}
           renderItem={({ item }) => (

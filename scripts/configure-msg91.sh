@@ -39,6 +39,8 @@ for pair in ${SMS_TEMPLATES:-}; do
 done
 
 load_node() {
+  # Flavrly's own Node, installed by `server-ops.sh node-22`.
+  if [ -x "$HOME/flavrly-node/bin/npm" ]; then export PATH="$HOME/flavrly-node/bin:$PATH"; return 0; fi
   command -v npm >/dev/null 2>&1 && return 0
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   # shellcheck disable=SC1090

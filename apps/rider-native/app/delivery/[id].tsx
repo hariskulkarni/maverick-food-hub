@@ -911,7 +911,7 @@ export default function DeliveryScreen() {
           visible={unreachOpen}
           transparent
           animationType="slide"
-          onRequestClose={() => !acting && setUnreachOpen(false)}
+          onRequestClose={() => { if (!acting) setUnreachOpen(false); }}
         >
           <KeyboardAvoidingView
             style={styles.sheetBackdrop}
@@ -962,7 +962,7 @@ export default function DeliveryScreen() {
           visible={failOpen}
           transparent
           animationType="slide"
-          onRequestClose={() => !acting && setFailOpen(false)}
+          onRequestClose={() => { if (!acting) setFailOpen(false); }}
         >
           <KeyboardAvoidingView
             style={styles.sheetBackdrop}

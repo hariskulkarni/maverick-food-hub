@@ -171,7 +171,7 @@ If any of those produce hits, **stop**: add the offending pattern to `.gitignore
 
 The shipped root `.gitignore` already covers:
 - `.env`, `.env.*` (production credentials)
-- `*.keystore`, `*.jks`, `apps/android-rider/android/keystore.properties` (APK signing)
+- `*.keystore`, `*.jks` (APK signing)
 - `prisma/dev.db` (local dev data)
 - `public/uploads/`, `apps/web/public/uploads/` (user-uploaded images)
 - `*.key`, `*.pem` (TLS, signing)

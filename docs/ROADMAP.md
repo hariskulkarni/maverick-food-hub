@@ -39,7 +39,7 @@ Pulled directly from the Food Ordering Platform Framework PDF. Status against th
 | AI-based rider allocation | ✅ Distance + load + ETA scoring; pluggable scorer interface for future ML |
 | Inventory management | ✅ Item stock + auto-decrement on order completion + low-stock alerts |
 | Franchise / multi-branch | ✅ Built into schema from day one — `Branch` aggregate everywhere |
-| Native Android/iOS | ✅ Capacitor wrapper for the rider PWA — see `apps/android-rider/`. iOS same setup if needed. |
+| Native Android/iOS | ✅ Expo rider app — see `apps/rider-native/`. |
 
 ## Post-pivot additions (2026-05-10 late afternoon)
 

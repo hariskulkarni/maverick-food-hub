@@ -30,7 +30,7 @@ interface ReverseResult {
   country: string;
 }
 
-const UA = 'RestaurantManager/0.1 (contact: harish.adobearchitect@gmail.com)';
+const UA = 'RestaurantManager/0.1 (contact: https://flavrly.in)';
 const MIN_GAP_MS = 1000;
 
 let queueTail: Promise<unknown> = Promise.resolve();

@@ -140,7 +140,7 @@ jobs:
 
       - name: Server scripts (shellcheck, deploy and rollback tests)
         run: |
-          shellcheck -x -S warning deploy/backup.sh deploy/restore-drill.sh deploy/pg-env.sh scripts/deploy-remote.sh scripts/deploy-fetch.sh scripts/server-ops.sh scripts/tests/deploy.test.sh scripts/tests/server-ops.test.sh scripts/tests/gitleaks.test.sh
+          shellcheck -x -S warning deploy/backup.sh deploy/restore-drill.sh deploy/pg-env.sh scripts/deploy-remote.sh scripts/deploy-fetch.sh scripts/server-ops.sh scripts/configure-email.sh scripts/configure-msg91.sh scripts/tests/deploy.test.sh scripts/tests/server-ops.test.sh scripts/tests/gitleaks.test.sh
           bash scripts/tests/deploy.test.sh
           bash scripts/tests/server-ops.test.sh
 
@@ -185,3 +185,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Android bundle
+        run: npx expo export -p android
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high

@@ -107,7 +107,7 @@ interface OnboardingTourProps {
 }
 
 export function OnboardingTour({ visible, onClose }: OnboardingTourProps) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [index, setIndex] = useState(0);
   // Measured width of the pager itself. The ScrollView sits inside two padded
   // containers, so it's narrower than the window — `pagingEnabled` snaps to

@@ -58,7 +58,7 @@ export default function SupportTicketScreen() {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const load = useCallback(async () => {
     if (!ticketId) {

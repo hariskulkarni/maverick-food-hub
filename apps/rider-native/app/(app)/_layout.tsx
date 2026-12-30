@@ -117,7 +117,7 @@ export default function AppLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" color={color} size={size} />
+            <Ionicons name="home" color={color as string} size={size} />
           ),
         }}
       />
@@ -126,7 +126,7 @@ export default function AppLayout() {
         options={{
           title: 'Orders',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bicycle" color={color} size={size} />
+            <Ionicons name="bicycle" color={color as string} size={size} />
           ),
         }}
       />
@@ -135,7 +135,7 @@ export default function AppLayout() {
         options={{
           title: 'Activity',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="time" color={color} size={size} />
+            <Ionicons name="time" color={color as string} size={size} />
           ),
         }}
       />
@@ -144,7 +144,7 @@ export default function AppLayout() {
         options={{
           title: 'Earnings',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="wallet" color={color} size={size} />
+            <Ionicons name="wallet" color={color as string} size={size} />
           ),
         }}
       />
@@ -153,7 +153,7 @@ export default function AppLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" color={color} size={size} />
+            <Ionicons name="person" color={color as string} size={size} />
           ),
         }}
       />

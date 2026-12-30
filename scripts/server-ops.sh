@@ -14,6 +14,8 @@
 #   bash scripts/server-ops.sh novaryq-off       # NOVARYQ_INTEGRATION_ENABLED=false in .env, then restart rm-web
 #   bash scripts/server-ops.sh signups-open      # ALLOW_CUSTOMER_SELF_SIGNUP=true (anyone can sign up), restart
 #   bash scripts/server-ops.sh signups-closed    # ALLOW_CUSTOMER_SELF_SIGNUP=false (invite-only), restart
+#   bash scripts/server-ops.sh node-22           # give rm-web and its deploys their own Node 22; goes back by itself when unhealthy
+#   bash scripts/server-ops.sh old-passwords-reset  # lock accounts that still use a password from the public git history
 #   bash scripts/server-ops.sh cleanup-stale-orders-dryrun  # list stuck orders >7d (no change)
 #   bash scripts/server-ops.sh cleanup-stale-orders-apply   # cancel stuck orders >7d
 #
@@ -28,6 +30,8 @@ CRON_SRC="$APP_DIR/deploy/flavrly-jobs.cron"
 CRON_DST=/etc/cron.d/flavrly-jobs
 
 load_node() {
+  # Flavrly's own Node, installed by `server-ops.sh node-22`.
+  if [ -x "$HOME/flavrly-node/bin/npm" ]; then export PATH="$HOME/flavrly-node/bin:$PATH"; return 0; fi
   command -v npm >/dev/null 2>&1 && return 0
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   # shellcheck disable=SC1090
@@ -58,7 +62,7 @@ env_val_public() { grep -E "^$1=" "$WEB_DIR/.env" 2>/dev/null | tail -1 | cut -d
 
 status() {
   echo "== commit";  git -C "$APP_DIR" log --oneline -1
-  echo "== node $(node -v 2>&1 | head -1)"; echo "== pm2";     pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s||"[]"))console.log(p.name, p.pm2_env.status, "restarts="+p.pm2_env.restart_time)})' || pm2 ls
+  echo "== node $(node -v 2>&1 | head -1), site runs on $(app_node)"; echo "== pm2";     pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s||"[]"))console.log(p.name, p.pm2_env.status, "restarts="+p.pm2_env.restart_time)})' || pm2 ls
   echo "== cron"
   if [ -f "$CRON_DST" ]; then
     if cmp -s "$CRON_SRC" "$CRON_DST"; then echo "installed, matches repo"; else echo "installed, DIFFERS from repo (run install-cron)"; fi
@@ -119,6 +123,60 @@ backup_status() {
   [ "$age" -lt 30 ] || { echo "ERROR: that is too old"; exit 1; }
 }
 
+healthy() {
+  local ok=0 i
+  for i in $(seq 1 20); do
+    sleep 3
+    if curl -fsS --max-time 10 http://127.0.0.1:3000/api/health >/dev/null 2>&1; then ok=$((ok + 1)); else ok=0; fi
+    [ "$ok" -lt 3 ] || return 0
+  done
+  return 1
+}
+# The Node that really runs the site, not the one of this shell.
+app_node() {
+  local pid; pid="$(pm2 pid "$PM2_APP" 2>/dev/null | tail -1)"
+  [ -n "$pid" ] && [ "$pid" != 0 ] && "$(readlink -f "/proc/$pid/exe")" -v 2>/dev/null || echo unknown
+}
+# pm2 starts the app with the PATH it saved, so that PATH has to change with it. Only PATH and HOME are
+# passed on: --update-env would copy everything else of this shell too.
+restart_with_path() { env -i HOME="$HOME" PATH="$1" "$(command -v pm2)" restart "$PM2_APP" --update-env >/dev/null; }
+
+# Gives the site and its deploys their own Node 22 in ~/flavrly-node, from nodejs.org. The Node of the
+# server, pm2 itself and the other programs under pm2 are not touched. Run again for a newer 22.x.
+node_22() {
+  local base=https://nodejs.org/dist/latest-v22.x arch file tmp dir link="$HOME/flavrly-node" old_path="$PATH" old_link
+  echo "the site runs on $(app_node)"
+  case "$(uname -m)" in x86_64) arch=x64 ;; aarch64) arch=arm64 ;; *) echo "ERROR: unknown processor"; exit 1 ;; esac
+  tmp="$(mktemp -d)"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$tmp'" EXIT
+  curl -fsSL --max-time 60 "$base/SHASUMS256.txt" -o "$tmp/sums" || { echo "ERROR: could not reach nodejs.org. Nothing was changed."; exit 1; }
+  file="$(grep -oE "node-v22[0-9.]+-linux-$arch\.tar\.gz$" "$tmp/sums" 2>/dev/null | head -1 || true)"
+  [ -n "$file" ] || { echo "ERROR: no Node 22 found. Nothing was changed."; exit 1; }
+  curl -fsSL --max-time 300 "$base/$file" -o "$tmp/$file" || { echo "ERROR: download failed. Nothing was changed."; exit 1; }
+  (cd "$tmp" && grep " $file\$" sums | sha256sum -c --quiet -) || { echo "ERROR: the download does not match its checksum. Nothing was changed."; exit 1; }
+  dir="$HOME/.flavrly-nodes/${file%.tar.gz}"
+  mkdir -p "$dir" && tar -xzf "$tmp/$file" -C "$dir" --strip-components=1
+  # The app's compiled packages must load on it before the site depends on it.
+  (cd "$WEB_DIR" && PATH="$dir/bin:$PATH" node -e '
+    const sharp = require("sharp"), argon2 = require("argon2"), { PrismaClient } = require("@prisma/client");
+    new PrismaClient();
+    Promise.all([argon2.hash("x"), sharp({ create: { width: 1, height: 1, channels: 3, background: "red" } }).png().toBuffer()])
+      .then(() => process.exit(0), (e) => { console.error(e.message); process.exit(1); });') \
+    || { echo "ERROR: the app's packages do not load on Node 22. Nothing was changed."; exit 1; }
+  old_link="$(readlink "$link" || true)"
+  ln -sfn "$dir" "$link"
+  if restart_with_path "$link/bin:$old_path" && healthy && [[ "$(app_node)" == v22.* ]]; then
+    pm2 save >/dev/null
+    echo "DONE: the site runs on $(app_node); the next deploys use it too."
+    return 0
+  fi
+  echo "Not healthy on Node 22; going back."
+  if [ -n "$old_link" ]; then ln -sfn "$old_link" "$link"; else rm -f "$link"; fi
+  if restart_with_path "$old_path" && healthy; then echo "Back on $(app_node), healthy."; else echo "ERROR: the site is not healthy. See: pm2 logs $PM2_APP"; fi
+  exit 4
+}
+
 set_flag() {
   local key="$1" val="$2" f="$WEB_DIR/.env"
   cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
@@ -148,8 +206,10 @@ case "${1:-}" in
   novaryq-off) set_flag NOVARYQ_INTEGRATION_ENABLED false ;;
   signups-open) set_flag ALLOW_CUSTOMER_SELF_SIGNUP true ;;
   signups-closed) set_flag ALLOW_CUSTOMER_SELF_SIGNUP false ;;
+  node-22) node_22 ;;
+  old-passwords-reset) (cd "$WEB_DIR" && npx tsx scripts/reset-published-passwords.ts --apply) 2>&1 | mask | hide ;;
   cleanup-stale-orders-dryrun) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply)  load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply-paid) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply --include-paid) 2>&1 | mask | hide_codes ;;
-  *) sed -n '2,20p' "$0"; exit 1 ;;
+  *) sed -n '2,22p' "$0"; exit 1 ;;
 esac

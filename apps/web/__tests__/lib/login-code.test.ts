@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ signIn: vi.fn(), widget: { sendOtp: vi.fn(), verifyOtp: vi.fn(), getWidgetData: vi.fn() } }));
+const h = vi.hoisted(() => ({ signIn: vi.fn(), widget: { sendOtp: vi.fn(), verifyOtp: vi.fn(), getWidgetData: vi.fn(), isCaptchaVerified: vi.fn() } }));
 vi.mock('next-auth/react', () => ({ signIn: h.signIn }));
 
 /** The page after MSG91's script has loaded. */
@@ -16,7 +16,7 @@ async function load(widgetOn: boolean) {
 }
 const reply = (body: unknown, status = 200) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })));
 
-beforeEach(() => { vi.clearAllMocks(); stubWidget(); });
+beforeEach(() => { vi.clearAllMocks(); h.widget.getWidgetData.mockReturnValue({ otpLength: 4 }); stubWidget(); });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 describe('sendLoginCode', () => {
@@ -36,6 +36,22 @@ describe('sendLoginCode', () => {
     const r = expect(sendLoginCode('+919876543210')).rejects.toThrow('invalid request');
     await vi.advanceTimersByTimeAsync(4000);
     await r;
+  });
+  it('with the captcha on: waits for it to load, and a closed captcha is not "sent"', async () => {
+    const { sendLoginCode } = await load(true);
+    reply({ testAccount: false });
+    vi.useFakeTimers();
+    h.widget.getWidgetData.mockReturnValue({ otpLength: 4, captchaValidations: true });
+    h.widget.isCaptchaVerified.mockReturnValue(false);
+    h.widget.sendOtp.mockResolvedValue(undefined);
+    const closed = expect(sendLoginCode('+919876543210')).rejects.toThrow('not a robot');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.widget.sendOtp).not.toHaveBeenCalled();
+    (window as unknown as { hcaptcha: object }).hcaptcha = {};
+    await vi.advanceTimersByTimeAsync(200);
+    await closed;
+    h.widget.isCaptchaVerified.mockReturnValue(true);
+    expect(await sendLoginCode('+919876543210')).toMatchObject({ via: 'widget', length: 4 });
   });
   it('falls back to our server without the widget, and passes on its wait time', async () => {
     const { sendLoginCode } = await load(false);
