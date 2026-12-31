@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { OrderStatusBadge } from '@/components/order-status-badge';
+import { PhoneBadge } from '@/components/phone-orders/phone-badge';
 import { money, STATUS_LABELS } from '@/lib/utils';
 import { Phone, Star, MessageSquare } from 'lucide-react';
 import { findFeedbackByOrder, visibleForRole } from '@/server/feedback';
@@ -13,6 +14,7 @@ import { STAFF_USER_SELECT } from '@/server/staff-orders';
 import { itemOptions, FULFILLMENT_LABEL } from '@/lib/kot';
 import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { formatIst } from '@/lib/ist';
+import { staffCustomerName } from '@/lib/phone-order';
 
 const TAG_LABEL: Record<string, string> = {
   MISSING_ITEM: 'Missing item', WRONG_ITEM: 'Wrong item', COLD_FOOD: 'Cold food',
@@ -33,6 +35,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
     where: { id, branchId: { in: scope.branchIds } },
     include: {
       customer: { select: STAFF_USER_SELECT },
+      phoneOrder: { select: { callerName: true } },
       items: true,
       address: true,
       branch: true,
@@ -53,7 +56,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
     <div className="p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="display text-2xl font-semibold flex items-center gap-3">{o.code} <OrderStatusBadge status={o.status} /></h1>
+          <h1 className="display text-2xl font-semibold flex flex-wrap items-center gap-3">{o.code} <OrderStatusBadge status={o.status} /> {o.source === 'PHONE' && <PhoneBadge />}</h1>
           <p className="text-sm text-muted-foreground">
             {formatIst(o.placedAt)} · {FULFILLMENT_LABEL[o.fulfillmentType] ?? o.fulfillmentType}
             {o.reservation?.table?.name ? ` · Table ${o.reservation.table.name}` : ''}
@@ -93,7 +96,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
         <div className="space-y-4">
           <Card><CardContent className="p-5">
             <h3 className="font-semibold mb-2">Customer</h3>
-            <div>{o.customer.name}</div>
+            <div>{staffCustomerName(o)}</div>
             <div className="text-sm text-muted-foreground flex items-center gap-1"><Phone className="size-3" /> {o.customer.phone}</div>
             {o.address && <p className="mt-2 text-sm">{o.address.line1}, {o.address.city} {o.address.postalCode}</p>}
           </CardContent></Card>

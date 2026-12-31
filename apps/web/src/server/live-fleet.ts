@@ -18,6 +18,7 @@
  */
 import { prisma } from './db';
 import { resolveGroupContext } from './group-scope';
+import { staffCustomerName } from '@/lib/phone-order';
 import { deriveRiderLive, isLiveAssignment, isStale, type FleetRider, type LatLng, type WaitingRider } from '@/lib/live-fleet';
 
 const LIVE_ASSIGNMENT = ['PENDING', 'ACCEPTED', 'PICKED_UP'] as const;
@@ -67,6 +68,8 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
             select: {
               id: true,
               status: true,
+              source: true,
+              phoneOrder: { select: { callerName: true } },
               customer: { select: { name: true } },
               branch: { select: { latitude: true, longitude: true } },
               address: { select: { latitude: true, longitude: true } },
@@ -130,7 +133,7 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
           ? { lat: Number(a.order.address.latitude), lng: Number(a.order.address.longitude) }
           : null;
       if (drop) {
-        customers.push({ id: a.order.id, name: a.order.customer?.name ?? 'Customer', ...drop });
+        customers.push({ id: a.order.id, name: staffCustomerName(a.order) ?? 'Customer', ...drop });
       }
     }
   }

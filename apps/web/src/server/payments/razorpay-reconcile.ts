@@ -11,6 +11,7 @@ import { OrderStatus, PaymentStatus, Prisma, type Payment } from '@prisma/client
 import { z } from 'zod';
 import { prisma } from '../db';
 import { log } from '../log';
+import { phoneMoneyTooLate } from '../phone-order-rules';
 import { decimalToPaise } from '../pg/money';
 import { releaseOrderBenefitsOnCancel } from '../order-benefits';
 import { RazorpayApiError, razorpayRequest } from './razorpay-api';
@@ -228,11 +229,20 @@ export async function captureRazorpayPayment(
 /** Finish what a recorded capture calls for. Never throws; the job calls it again for anything left over. */
 export async function settleRazorpayPayment(paymentId: string): Promise<void> {
   try {
-    const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { order: { select: { status: true, paymentMethod: true } } } });
+    const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { order: { select: { status: true, paymentMethod: true, source: true } } } });
     if (p.providerName !== 'razorpay' || p.status === PaymentStatus.REFUNDED) return;
     let extra = p.extraCapturedAt != null;
     if (!extra && p.status !== PaymentStatus.CAPTURED) return;
 
+    if (!extra && p.order.source === 'PHONE' && PAYABLE_STATUSES.includes(p.order.status)) {
+      const at = (p.providerData as { _capturedAt?: string } | null)?._capturedAt;
+      const late = await phoneMoneyTooLate(p.orderId, at ? new Date(at) : p.updatedAt);
+      if (late) {
+        const { transitionOrder } = await import('../orders');
+        await transitionOrder(p.orderId, OrderStatus.CANCELLED_BY_ADMIN, { from: p.order.status, note: late, phoneClosed: 'EXPIRED' });
+        p.order.status = OrderStatus.CANCELLED_BY_ADMIN; // the money goes back just below
+      }
+    }
     if (!extra && CLOSED_STATUSES.includes(p.order.status) && (await neverReleased(p))) {
       // Cancelled in the moment between recording the money and releasing the order.
       if (!(await markLate(p))) return;

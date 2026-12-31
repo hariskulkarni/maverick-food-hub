@@ -8,13 +8,13 @@ import {
   ClipboardCheck, Coins, CreditCard, FileSpreadsheet, Flame, Gauge, Gift, GraduationCap, Headphones, History,
   Landmark, Layers, LayoutDashboard, LayoutTemplate, LifeBuoy, ListOrdered, MessageSquare, MessagesSquare,
   QrCode, Radar, Radio, Receipt, Search, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Smartphone,
-  Star, FlaskConical, Timer, Trophy, UserPlus, Users, Wallet, Banknote, Bike, X, Plug, type LucideIcon,
+  Star, FlaskConical, Timer, Trophy, UserPlus, Users, Wallet, Banknote, Bike, X, Plug, PhoneCall, type LucideIcon,
 } from 'lucide-react';
 import { activeHref, filterNavByQuery, type PlatformNavGroup, type PlatformNavIcon } from './nav-config';
 
 const ICONS: Record<PlatformNavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, analytics: BarChart3, reports: FileSpreadsheet, live: Radio, liveOps: AlertTriangle,
-  orders: ListOrdered, restaurants: Building2, brands: Layers, cms: LayoutTemplate, qr: QrCode,
+  orders: ListOrdered, phoneOrders: PhoneCall, restaurants: Building2, brands: Layers, cms: LayoutTemplate, qr: QrCode,
   feedback: MessageSquare, reviews: Star,
   riders: Bike, kyc: BadgeCheck, shifts: CalendarClock, dispatch: Timer, surge: Flame, settings: SlidersHorizontal,
   training: GraduationCap, appReleases: Smartphone, integrity: ShieldAlert,

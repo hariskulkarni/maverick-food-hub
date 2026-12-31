@@ -289,6 +289,9 @@ model User {
   // "Add your phone" step after Google sign-in). Ordering, checkout and table
   // reservations require it for CUSTOMER accounts (server/customer-phone.ts).
   phoneVerifiedAt   DateTime?
+  // The account was made for a caller by a restaurant (phone order) and its owner has not signed in yet.
+  // Their first own sign-in clears this and counts as a new sign-up.
+  createdByPhoneOrder Boolean  @default(false)
   // Optional taste profile picked during onboarding (labels from lib/onboarding.ts).
   favoriteCuisines  String[]  @default([])
   // Set when the customer finishes (or skips through) the welcome onboarding.
@@ -1234,6 +1237,42 @@ model ComboItem {
 //  Orders
 // ─────────────────────────────────────────────────────────────────────────────
 
+enum OrderSource {
+  ONLINE
+  PHONE
+}
+
+enum PhoneOrderClosedReason {
+  EXPIRED
+  CANCELLED
+  NOT_MINE
+}
+
+// An order taken on a call and paid by link. A change before payment makes a new Order and moves orderId to it,
+// so the link the caller already has stays valid.
+model PhoneOrder {
+  id           String                  @id @default(cuid())
+  orderId      String                  @unique
+  restaurantId String
+  branchId     String
+  // What the caller said. Never taken from an account this restaurant has not served.
+  callerName   String
+  tokenHash    String                  @unique
+  expiresAt    DateTime
+  createdById  String
+  sendCount    Int                     @default(0)
+  lastSentAt   DateTime?
+  openedAt     DateTime?
+  closedReason PhoneOrderClosedReason?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@index([closedReason, expiresAt])
+}
+
 model Order {
   id         String      @id @default(cuid())
   code       String      @unique // e.g. ORD-AB12CD
@@ -1241,6 +1280,7 @@ model Order {
   customerId String
   // Minted once per checkout by the browser, so a retried POST /api/orders returns the first order.
   clientRequestId String?
+  source     OrderSource @default(ONLINE)
   addressId  String?
   status     OrderStatus @default(RECEIVED)
 
@@ -1325,6 +1365,7 @@ model Order {
   reviewRequest     ReviewRequest?
   recoveryTicket    ServiceRecoveryTicket?
   novaryqSync       NovaryqOrderSync?
+  phoneOrder        PhoneOrder?
   // Masked rider→customer calls (Exotel) — see model CallLog.
   callLogs          CallLog[]
 

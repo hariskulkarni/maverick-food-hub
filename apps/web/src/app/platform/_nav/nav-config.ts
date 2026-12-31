@@ -11,7 +11,7 @@
 
 export type PlatformNavIcon =
   | 'dashboard' | 'analytics' | 'reports' | 'live' | 'liveOps'
-  | 'orders' | 'restaurants' | 'brands' | 'cms' | 'qr' | 'feedback' | 'reviews'
+  | 'orders' | 'phoneOrders' | 'restaurants' | 'brands' | 'cms' | 'qr' | 'feedback' | 'reviews'
   | 'riders' | 'kyc' | 'shifts' | 'dispatch' | 'surge' | 'settings' | 'training' | 'appReleases' | 'integrity'
   | 'payoutRules' | 'riderPayouts' | 'incentives' | 'tiers' | 'referrals'
   | 'sos' | 'incidents' | 'riderSupport' | 'messages'
@@ -25,6 +25,8 @@ export interface PlatformNavItem {
   icon: PlatformNavIcon;
   /** Extra search terms (aliases) for the quick filter. */
   keywords?: string[];
+  /** Only this role sees the item, whatever other roles may do. */
+  onlyFor?: string;
 }
 
 export interface PlatformNavGroup {
@@ -50,6 +52,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
     title: 'Orders & restaurants',
     items: [
       { href: '/platform/orders', label: 'All orders', icon: 'orders', keywords: ['order'] },
+      { href: '/platform/phone-orders', label: 'Phone orders', icon: 'phoneOrders', keywords: ['call', 'telephone', 'payment link'], onlyFor: 'ADMIN_ASSIST' },
       { href: '/platform/restaurants', label: 'Restaurants', icon: 'restaurants', keywords: ['tenant', 'outlet', 'onboarding'] },
       { href: '/platform/brands', label: 'Brands', icon: 'brands', keywords: ['group', 'chain'] },
       { href: '/platform/discovery-cms', label: 'Discovery CMS', icon: 'cms', keywords: ['homepage', 'banners', 'carousel', 'storefront'] },
@@ -138,9 +141,10 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
 export function filterNavByAccess(
   groups: PlatformNavGroup[],
   allowed: (href: string) => boolean,
+  role?: string,
 ): PlatformNavGroup[] {
   return groups
-    .map((g) => ({ ...g, items: g.items.filter((it) => allowed(it.href)) }))
+    .map((g) => ({ ...g, items: g.items.filter((it) => allowed(it.href) && (!it.onlyFor || it.onlyFor === role)) }))
     .filter((g) => g.items.length > 0);
 }
 

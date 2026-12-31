@@ -28,12 +28,20 @@ export type LaunchResult =
   /** Route here next; `notice` is an optional customer message (success / still pending / cancelled). */
   | { kind: 'route'; href: string; notice?: { tone: 'success' | 'info' | 'error'; text: string } };
 
-export async function launchPayment(orderId: string, payment: PaymentSessionLike, opts: { merchantName: string }): Promise<LaunchResult> {
-  const orderHref = `/orders/${orderId}`;
-  const statusHref = `/checkout/payment-status?orderId=${encodeURIComponent(orderId)}`;
+export async function launchPayment(orderId: string, payment: PaymentSessionLike, opts: { merchantName: string; payToken?: string }): Promise<LaunchResult> {
+  // The caller of a phone order has no account to go to: everything happens on the page of their link.
+  const linkHref = opts.payToken && `/pay?t=${encodeURIComponent(opts.payToken)}`;
+  const orderHref = linkHref || `/orders/${orderId}`;
+  const statusHref = linkHref || `/checkout/payment-status?orderId=${encodeURIComponent(orderId)}`;
 
   if (payment.providerName === 'mock') {
-    await fetch(`/api/orders/${orderId}/confirm-mock-payment`, { method: 'POST' });
+    if (opts.payToken) {
+      await fetch('/api/pay/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ t: opts.payToken, providerOrderId: payment.providerOrderId }),
+      });
+    } else await fetch(`/api/orders/${orderId}/confirm-mock-payment`, { method: 'POST' });
     return { kind: 'route', href: orderHref, notice: { tone: 'success', text: 'Payment captured (mock)' } };
   }
 
@@ -60,6 +68,7 @@ export async function launchPayment(orderId: string, payment: PaymentSessionLike
       name: opts.merchantName,
       prefill: payment.prefill,
       callbackUrl: payment.callbackUrl,
+      payToken: opts.payToken,
     });
     switch (outcome.kind) {
       case 'PAID':
@@ -76,10 +85,10 @@ export async function launchPayment(orderId: string, payment: PaymentSessionLike
         return {
           kind: 'route',
           href: orderHref,
-          notice: { tone: 'error', text: 'The payment window didn’t load. Check your connection, then use “Pay now” on your order page.' },
+          notice: { tone: 'error', text: `The payment window didn’t load. Check your connection, then ${linkHref ? 'try again' : 'use “Pay now” on your order page'}.` },
         };
     }
   }
 
-  return { kind: 'route', href: orderHref, notice: { tone: 'error', text: 'We couldn’t open the payment page. Use “Pay now” on your order page.' } };
+  return { kind: 'route', href: orderHref, notice: { tone: 'error', text: `We couldn’t open the payment page. ${linkHref ? 'Please try again.' : 'Use “Pay now” on your order page.'}` } };
 }

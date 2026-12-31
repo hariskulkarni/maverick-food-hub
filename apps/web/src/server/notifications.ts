@@ -59,6 +59,8 @@ interface SendArgs {
   template?: string;
   userId?: string | null;
   meta?: Record<string, unknown>;
+  /** WhatsApp: an approved template to send instead of plain text, with its body values in order. Never stored. */
+  whatsappTemplate?: { name: string; params: string[] };
   /** When provided, prefer this restaurant's integration credentials. */
   restaurantId?: string;
 }
@@ -81,7 +83,7 @@ function isOtpSend(args: SendArgs): boolean {
 function redactForStorage(args: SendArgs): string {
   if (isOtpSend(args)) return args.body.replace(/\d{4,8}/g, '••••');
   if (args.template === 'delivery.otp') return args.body.replace(/(code is )\d+/, '$1••••');
-  return redactSecretLinks(args.template, args.body).replace(/\/rv\/[A-Za-z0-9_-]+/g, '/rv/[redacted]');
+  return redactSecretLinks(args.template, args.body).replace(/\/rv\/[A-Za-z0-9_-]+/g, '/rv/[redacted]').replace(/\/pay\?t=[A-Za-z0-9_-]+/g, '/pay?t=[redacted]');
 }
 
 /** Provider env value, normalised (the dispatcher and otp.ts read the same way). */
@@ -376,6 +378,17 @@ async function dispatch(channel: Channel, args: SendArgs) {
     }
   }).catch((e) => log.error({ err: e }, 'failed to journal notification'));
   return result;
+}
+
+/** Can Flavrly's own sender deliver the phone order payment link now? Only with an approved template and a working provider. */
+export function phoneOrderSenders(): { sms: boolean; whatsapp: boolean } {
+  const env = (name: string) => !!process.env[name]?.trim();
+  const sms = envProvider('NOTIFIER_SMS', 'SMS_PROVIDER');
+  const wa = envProvider('NOTIFIER_WHATSAPP');
+  return {
+    sms: env('SMS_TEMPLATE_PHONE_ORDER_PAY') && ((sms === 'msg91' && env('MSG91_AUTH_KEY')) || (sms === '2factor' && env('TWOFACTOR_API_KEY')) || (sms === 'fast2sms' && env('FAST2SMS_API_KEY'))),
+    whatsapp: env('WHATSAPP_TEMPLATE_PHONE_ORDER_PAY') && ['meta', 'meta_whatsapp', 'whatsapp_cloud'].includes(wa) && env('META_WHATSAPP_ACCESS_TOKEN') && env('META_WHATSAPP_PHONE_NUMBER_ID'),
+  };
 }
 
 export const notify = {

@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { staffCustomerName } from '@/lib/phone-order';
 import { prisma } from '@/server/db';
 import { CANCELLED_STATUSES } from '@/server/reports/revenue';
 import { requireAdminReportScope } from '@/server/reports/admin-branch';
@@ -27,6 +28,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
       status: true,
       cancelReason: true,
       cancellationReason: true,
+      source: true,
+      phoneOrder: { select: { callerName: true } },
       customer: { select: { name: true, phone: true } },
       refunds: { where: { status: { not: 'FAILED' } }, select: { amount: true } }
     },
@@ -36,7 +39,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const rows = orders.map((o) => {
     const refunded = o.refunds.reduce((s, r) => s + Number(r.amount), 0);
     const reason = o.cancellationReason ?? o.cancelReason ?? '';
-    return [o.code, o.status, o.customer.name ?? o.customer.phone ?? '', reason, refunded.toFixed(2)];
+    return [o.code, o.status, staffCustomerName(o) ?? o.customer.phone ?? '', reason, refunded.toFixed(2)];
   });
 
   return deliverReport({

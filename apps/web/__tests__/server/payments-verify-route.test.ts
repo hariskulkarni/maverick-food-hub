@@ -42,6 +42,7 @@ vi.mock('@/server/payments/razorpay-creds', () => ({
   razorpayKeySecrets: async () => ['new-secret', 'old-secret'],
   resolveRazorpayForPayment: async () => null
 }));
+vi.mock('@/server/payments/razorpay-reconcile', () => ({ reconcileRazorpayPayment: rec.reconcile, CLOSED_STATUSES: [] }));
 vi.mock('@/server/payments/reconcile', () => ({ reconcileRazorpayPayment: rec.reconcile, releaseOrderAfterCapture: rec.release }));
 
 import { POST } from '@/app/api/payments/verify/route';

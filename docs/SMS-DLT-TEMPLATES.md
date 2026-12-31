@@ -25,6 +25,11 @@ If you use 2Factor or the Fast2SMS DLT route instead of MSG91, put that provider
 message id in the same env variable. A restaurant's own MSG91, 2Factor or Fast2SMS DLT account is used
 only for what a single template can carry, so its other messages use the platform account.
 
+The payment link of a phone order can also go out on WhatsApp by itself. In Meta's WhatsApp Manager register
+a **Utility** template in the language of `META_WHATSAPP_TEMPLATE_LANG`, body only, with the text of
+`phone-order.pay` and `{{1}}` to `{{5}}` in place of `##VAR1##` to `##VAR5##`. Put its name in
+`WHATSAPP_TEMPLATE_PHONE_ORDER_PAY` and set `NOTIFIER_WHATSAPP=meta`. Until then staff send the link from their own phone.
+
 Text changed in code must be registered again. The code source is
 `apps/web/src/server/notifications/sms-templates.ts`; a test fails when this table differs from it.
 
@@ -36,6 +41,7 @@ Text changed in code must be registered again. The code source is
 | `order.placed` | Order placed, bank payment still being checked | Flavrly: Order ##VAR1## is awaiting payment verification. Please do not pay again while confirmation is pending. | `SMS_TEMPLATE_ORDER_AWAITING_PAYMENT` |
 | `order.feedback_request` | After delivery | Flavrly: How was order ##VAR1##? Leave quick feedback: ##VAR2## | `SMS_TEMPLATE_ORDER_FEEDBACK` |
 | `order.*` | Every other order status change | Flavrly: Order ##VAR1## - ##VAR2##. | `SMS_TEMPLATE_ORDER_STATUS` |
+| `phone-order.pay` | To a caller, link to pay for a phone order | ##VAR1##: your order ##VAR2## is ready to pay, Rs ##VAR3##. Pay by ##VAR4##: ##VAR5## We never ask for your PIN or OTP. | `SMS_TEMPLATE_PHONE_ORDER_PAY` |
 | `staff.order_unaccepted` | To the restaurant, order still not accepted | Flavrly: Order ##VAR1## at ##VAR2## is still waiting. Please accept or reject it in your orders screen now. | `SMS_TEMPLATE_STAFF_ORDER_UNACCEPTED` |
 | `restaurant.approved` | To the owner, application approved | Flavrly: ##VAR1## is approved. Sign in to finish setup: ##VAR2## | `SMS_TEMPLATE_RESTAURANT_APPROVED` |
 | `restaurant.rejected` | To the owner, application not approved | Flavrly: Your application for ##VAR1## was not approved. Sign in to see the reason: ##VAR2## | `SMS_TEMPLATE_RESTAURANT_REJECTED` |

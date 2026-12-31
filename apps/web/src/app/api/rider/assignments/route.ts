@@ -1,6 +1,7 @@
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { isDemoMode } from '@/lib/demo';
+import { staffCustomerName } from '@/lib/phone-order';
 import { maskPhone } from '@/server/telephony/phone';
 
 export const runtime = 'nodejs';
@@ -30,6 +31,8 @@ export async function GET() {
           // full User row (passwordHash, totpSecret, email, …). The phone is
           // read ONLY to build the masked "+91 ******12" hint below; riders
           // call through POST …/call-customer (masked via Exotel).
+          source: true,
+          phoneOrder: { select: { callerName: true } },
           customer: { select: { id: true, name: true, phone: true } },
           address: {
             select: { line1: true, line2: true, city: true, latitude: true, longitude: true, landmark: true, floor: true, instructions: true },
@@ -64,7 +67,7 @@ export async function GET() {
       deliveryOtp: demo ? a.order.deliveryOtp : null,
       // Never the real number — name + masked hint only (masked calling).
       customer: a.order.customer
-        ? { id: a.order.customer.id, name: a.order.customer.name, maskedPhone: maskPhone(a.order.customer.phone) }
+        ? { id: a.order.customer.id, name: staffCustomerName(a.order), maskedPhone: maskPhone(a.order.customer.phone) }
         : null,
       branch: a.order.branch
         ? {

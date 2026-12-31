@@ -13,12 +13,16 @@
  * An order whose payment reported a different amount waits for a person (reconcilePhonePePayment).
  * An order with Razorpay payments is only touched when Razorpay itself says none of them took money.
  *
+ *  3. Phone orders have their own clock: closed 15 minutes after their payment link ended, without any message.
+ *
  * Flavrly PG orders (youpi payment or attempt) are excluded — sweepUnpaidPgOrders owns them.
  * Run from /api/platform/jobs/phonepe-reconcile/run (every 5 minutes).
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
+import { LATE_MONEY_MS } from '@/lib/phone-order';
 import { log } from '../log';
+import { PHONE_ORDER_CHANGED } from '../phone-order-rules';
 import { markOrderPaymentFailed, reconcileRazorpayPayment } from '../payments/reconcile';
 
 function envNumber(name: string, fallback: number): number {
@@ -34,7 +38,7 @@ async function quietOnlineOrders(status: 'PAYMENT_PENDING' | 'PAYMENT_FAILED', c
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT o.id FROM "Order" o
     WHERE o.status = ${status}::"OrderStatus"
-      AND o."paymentMethod" IN ('RAZORPAY', 'PHONEPE')
+      AND o."paymentMethod" IN ('RAZORPAY', 'PHONEPE') AND o."source" = 'ONLINE'
       AND o."createdAt" < ${at}
       AND NOT EXISTS (SELECT 1 FROM "OrderStatusEvent" e WHERE e."orderId" = o.id AND e."createdAt" >= ${at})
       AND NOT EXISTS (SELECT 1 FROM "Payment" p WHERE p."orderId" = o.id
@@ -58,10 +62,10 @@ async function mayHaveBeenPaid(orderId: string): Promise<boolean> {
   }
 }
 
-export async function sweepUnpaidOnlineOrders(opts: { now?: Date; limit?: number } = {}): Promise<{ failed: number; cancelled: number }> {
+export async function sweepUnpaidOnlineOrders(opts: { now?: Date; limit?: number } = {}): Promise<{ failed: number; cancelled: number; phoneExpired: number }> {
   const now = opts.now ?? new Date();
   const limit = opts.limit ?? 100;
-  const out = { failed: 0, cancelled: 0 };
+  const out = { failed: 0, cancelled: 0, phoneExpired: 0 };
   const deadline = Date.now() + 40_000; // each order may cost a slow gateway call; the next run continues
   for (const id of await quietOnlineOrders('PAYMENT_PENDING', new Date(now.getTime() - ONLINE_ORPHAN_MS), limit)) {
     if (Date.now() > deadline) break;
@@ -83,6 +87,27 @@ export async function sweepUnpaidOnlineOrders(opts: { now?: Date; limit?: number
       log.warn({ orderId: id, err: (e as Error).message }, 'online.unpaid_cancel_failed');
     }
   }
-  if (out.failed || out.cancelled) log.info(out, 'unpaid online orders sweep');
+  const ended = await prisma.phoneOrder.findMany({
+    where: { closedReason: null, expiresAt: { lt: new Date(now.getTime() - LATE_MONEY_MS) }, order: { OR: [{ status: { in: ['PAYMENT_PENDING', 'PAYMENT_FAILED'] } }, { cancelReason: PHONE_ORDER_CHANGED }] } },
+    select: { id: true, orderId: true, order: { select: { status: true } } },
+    orderBy: { updatedAt: 'desc' },
+    take: limit,
+  });
+  for (const p of ended) {
+    if (Date.now() > deadline) break;
+    try {
+      if (p.order.status === 'PAYMENT_PENDING' || p.order.status === 'PAYMENT_FAILED') {
+        if (await mayHaveBeenPaid(p.orderId)) continue;
+        await transitionOrder(p.orderId, 'CANCELLED_BY_ADMIN', { from: p.order.status, note: 'Phone order not paid in time', phoneClosed: 'EXPIRED' });
+      } else {
+        // Closed to be changed, and the change was never saved.
+        await prisma.phoneOrder.updateMany({ where: { id: p.id, orderId: p.orderId, closedReason: null }, data: { closedReason: 'EXPIRED' } });
+      }
+      out.phoneExpired++;
+    } catch (e) {
+      log.warn({ orderId: p.orderId, err: (e as Error).message }, 'phone order not closed');
+    }
+  }
+  if (out.failed || out.cancelled || out.phoneExpired) log.info(out, 'unpaid online orders sweep');
   return out;
 }

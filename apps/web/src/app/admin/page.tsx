@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
+import { staffCustomerName } from '@/lib/phone-order';
 import { dashboardKpis, salesSeries, bestSellers, peakHours, paymentMixToday, customerInsights } from '@/server/analytics';
 import { money, STATUS_LABELS } from '@/lib/utils';
 import { ChartsClient } from './charts-client';
@@ -66,7 +67,7 @@ export default async function AdminDashboardPage() {
     peakHours(scopedBranchIds),
     report.rollup ? groupPaymentMixToday(scopedBranchIds) : paymentMixToday(scopedBranchIds),
     customerInsights(scopedBranchIds),
-    prisma.order.findMany({ where: { branchId: { in: scopedBranchIds } }, orderBy: { placedAt: 'desc' }, take: 6, include: { customer: { select: { name: true, phone: true } } } }),
+    prisma.order.findMany({ where: { branchId: { in: scopedBranchIds } }, orderBy: { placedAt: 'desc' }, take: 6, include: { customer: { select: { name: true, phone: true } }, phoneOrder: { select: { callerName: true } } } }),
     prisma.auditLog.findMany({
       where: {
         restaurantId: { in: report.rollup ? report.ctx.restaurantIds : [restaurant.id] },
@@ -212,7 +213,7 @@ export default async function AdminDashboardPage() {
           {latest.map((o) => (
             <li key={o.id} className="flex items-center justify-between py-2">
               <Link href={`/admin/orders/${o.id}`} className="hover:text-primary"><span className="font-medium">{o.code}</span> · {STATUS_LABELS[o.status]}</Link>
-              <span className="text-muted-foreground">{o.customer.name ?? o.customer.phone}</span>
+              <span className="text-muted-foreground">{staffCustomerName(o) ?? o.customer.phone}</span>
               <span className="font-semibold">{money(o.total as any)}</span>
             </li>
           ))}

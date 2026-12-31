@@ -41,6 +41,7 @@ interface SendArgs {
   body: string;
   template?: string;
   meta?: Record<string, unknown>;
+  whatsappTemplate?: { name: string; params: string[] };
 }
 
 export interface SendResult {
@@ -74,7 +75,19 @@ export async function sendMetaWhatsApp(cfg: MetaWhatsAppConfig, args: SendArgs):
 
     let payload: Record<string, unknown>;
     const code = resolveCode(args);
-    if (cfg.templateName?.trim() && code) {
+    if (args.whatsappTemplate) {
+      const { name, params } = args.whatsappTemplate;
+      payload = {
+        messaging_product: 'whatsapp',
+        to,
+        type: 'template',
+        template: {
+          name,
+          language: { code: cfg.templateLang?.trim() || 'en_US' },
+          components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }],
+        },
+      };
+    } else if (cfg.templateName?.trim() && code) {
       const components: Record<string, unknown>[] = [
         { type: 'body', parameters: [{ type: 'text', text: code }] },
       ];

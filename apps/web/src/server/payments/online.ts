@@ -20,6 +20,7 @@ import { OrderStatus, PaymentMethod, PaymentStatus } from '@prisma/client';
 import { PAYABLE_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './razorpay';
 import { razorpaySiteUrl } from './razorpay-creds';
+import { phonePaymentsAvailable, phonePayRefusal } from '../phone-order-rules';
 import { createPgAttempt, precheckPgAttempt, PgAttemptError } from '../pg/attempts';
 import { decimalToPaise, paiseToInrString } from '../pg/money';
 
@@ -116,6 +117,14 @@ export async function startOnlinePayment(
   // double-charged.
   if (order.payments.some((p) => p.status === PaymentStatus.CAPTURED)) {
     throw new OnlinePaymentError('This order is already paid.', 409);
+  }
+
+  if (order.source === 'PHONE') {
+    const refusal = await phonePayRefusal(order.id);
+    if (refusal) throw new OnlinePaymentError(refusal, 409);
+    if (opts.rail === 'youpi' || !(await phonePaymentsAvailable(order.branch.restaurantId))) {
+      throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);
+    }
   }
 
   // A retry of an order whose earlier attempt was Flavrly PG stays on Flavrly PG.

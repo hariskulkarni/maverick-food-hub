@@ -37,6 +37,8 @@ export const SMS_TEMPLATES: SmsTemplate[] = [
     text: `${B}: How was order ##VAR1##? Leave quick feedback: ##VAR2##` },
   { template: 'order.*', env: 'SMS_TEMPLATE_ORDER_STATUS', when: 'Every other order status change',
     text: `${B}: Order ##VAR1## - ##VAR2##.` },
+  { template: 'phone-order.pay', env: 'SMS_TEMPLATE_PHONE_ORDER_PAY', when: 'To a caller, link to pay for a phone order',
+    text: '##VAR1##: your order ##VAR2## is ready to pay, Rs ##VAR3##. Pay by ##VAR4##: ##VAR5## We never ask for your PIN or OTP.' },
   { template: 'staff.order_unaccepted', env: 'SMS_TEMPLATE_STAFF_ORDER_UNACCEPTED', when: 'To the restaurant, order still not accepted',
     text: `${B}: Order ##VAR1## at ##VAR2## is still waiting. Please accept or reject it in your orders screen now.` },
   { template: 'restaurant.approved', env: 'SMS_TEMPLATE_RESTAURANT_APPROVED', when: 'To the owner, application approved',

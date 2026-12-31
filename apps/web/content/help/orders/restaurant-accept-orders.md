@@ -4,7 +4,7 @@ summary: Use Admin > Orders to accept or reject new orders, move them through pr
 audience: RESTAURANT_ADMIN
 appArea: admin.orders
 tags: orders, accept, reject, new order alert, filters, invoice, live board
-related: restaurant-order-statuses, restaurant-cancel-orders-refunds, restaurant-pause-orders, kot-printing, kitchen-board, restaurant-order-flow-settings
+related: restaurant-phone-orders, restaurant-order-statuses, restaurant-cancel-orders-refunds, restaurant-pause-orders, kot-printing, kitchen-board, restaurant-order-flow-settings
 language: en
 ---
 ## What it is
@@ -41,6 +41,7 @@ An order that nobody accepts is cancelled by itself, normally after 15 minutes. 
 
 ## Good to know
 
+- A **Phone** label means your staff took the order over the phone. See [Take an order over the phone](help:restaurant-phone-orders).
 - The **Live** badge shows real-time sync is working. If it changes to "Synced Ns ago", tap **Refresh**.
 - The kitchen can accept and progress the same orders from the [kitchen board](help:kitchen-board); both stay in sync.
 - To accept orders automatically, turn on **Auto-accept orders** in [Order flow settings](help:restaurant-order-flow-settings).

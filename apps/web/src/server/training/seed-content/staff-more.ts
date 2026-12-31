@@ -253,6 +253,35 @@ A pause stops new orders only. Keep cooking the ones you have.`,
       },
       {
         kind: 'TEXT',
+        title: 'Taking an order over the phone',
+        body: `## Who may do this
+
+Only restaurant admins and Flavrly admin assistants can take phone orders. If you use a kitchen login and a customer calls with an order, hand the call to an admin. The list shows who took each order.
+
+## While the customer is on the call
+
+Open **Phone orders** and work from top to bottom:
+
+1. Type the customer's mobile number. For a regular customer, **Same again** repeats an earlier order.
+2. Choose pickup or delivery. For delivery, check that the address is inside your area before you add dishes.
+3. Add the dishes.
+4. Read the order aloud from the card. Tick **Customer confirmed** only when they agree.
+5. Send the payment link. When WhatsApp opens, you still have to press send there.
+
+Ask the customer to stay on the line until the link reaches them.
+
+## Payment comes first
+
+The kitchen gets the order only after the customer pays. Do not start cooking while the order shows **Not sent**, **Sent**, **Opened** or **Paying**.
+
+If time is running out, the page tells you to call the customer. You can give them more time or send the link again.
+
+## Keep the customer safe
+
+Never ask for a card number, a UPI PIN or a one-time password. The customer pays on their own phone, on the page behind the link.`,
+      },
+      {
+        kind: 'TEXT',
         title: 'Kitchen & KOT settings',
         body: `## Where to find them
 

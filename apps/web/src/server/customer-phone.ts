@@ -25,8 +25,8 @@ import { audit } from './audit';
 import { verifyOtp } from './otp';
 import { verifyWidgetAccessToken } from './msg91-widget';
 import { toIndianMobileE164 } from './phone';
-import { findUserByPhone } from './user-lookup';
-import { bindSignupBonusPhone } from './signup-bonus';
+import { claimPhoneOrderAccount, findUserByPhone } from './user-lookup';
+import { bindSignupBonusPhone, grantSignupBonus } from './signup-bonus';
 import { welcomeUrl } from '@/lib/onboarding';
 
 export const PHONE_VERIFY_PURPOSE = 'phone_verify';
@@ -191,13 +191,15 @@ export async function linkGoogleToPhoneAccount(ticket: string): Promise<{ id: st
       data: {
         email,
         phoneVerifiedAt: to.phoneVerifiedAt ?? new Date(),
-        name: to.name ?? from.name,
+        // Staff typed the name of an account made for a phone order; the person's own name wins.
+        name: to.createdByPhoneOrder ? from.name ?? to.name : to.name ?? from.name,
         avatarUrl: to.avatarUrl ?? from.avatarUrl,
       },
       select: { id: true, name: true, email: true },
     });
   });
   if (linked) {
+    if (await claimPhoneOrderAccount(linked.id)) await grantSignupBonus(linked.id, { phone: c.phone }).catch(() => {});
     await audit('customer.google.linked', {
       actorId: linked.id, actorRole: Role.CUSTOMER, entityType: 'User', entityId: linked.id,
       after: { mergedFrom: c.from },

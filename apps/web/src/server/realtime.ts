@@ -44,6 +44,7 @@ export type RealtimeEvent =
   | { kind: 'assigned'; orderId: string; riderId: string }
   | { kind: 'order:new'; orderId: string; branchId: string }
   | { kind: 'order:claimed'; orderId: string }
+  | { kind: 'phone-order.updated'; id: string; branchId: string }
   // Lightweight rider position ping — fired every GPS update.
   | { kind: 'rider:position'; riderId: string; lat: number; lng: number; speedKph?: number; orderId?: string; at: string }
   // Proximity ping — rider has crossed inside ~200m of the customer drop point.

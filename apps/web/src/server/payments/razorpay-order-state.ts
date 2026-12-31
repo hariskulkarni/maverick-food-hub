@@ -1,6 +1,9 @@
-import { PaymentStatus } from '@prisma/client';
+import crypto from 'node:crypto';
+import { PaymentStatus, type Payment } from '@prisma/client';
 import { moneyBack } from '@/lib/checkout-helpers';
 import { prisma } from '../db';
+import { secretMatches } from '../http/secret-compare';
+import { razorpayKeySecrets, resolveRazorpayForPayment } from './razorpay-creds';
 import { CLOSED_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
 
 export interface RazorpayOrderState {
@@ -26,4 +29,21 @@ export async function razorpayOrderState(orderId: string, source: string): Promi
   const states = [];
   for (const p of order.payments) if (p.providerName === 'razorpay') states.push((await reconcileRazorpayPayment(p.id, source)).state);
   return settled(await load()) ?? { state: states.some((s) => s !== 'UNPAID') ? 'CONFIRMING' : 'UNPAID' };
+}
+
+/**
+ * What the checkout window reported. The signature shows the browser is not inventing this, but only Razorpay's own
+ * answer, asked with the account that opened the session, says whether the money arrived.
+ */
+export async function confirmRazorpayCheckout(
+  payment: Payment,
+  data: { providerOrderId: string; providerPaymentId: string; signature: string },
+): Promise<'CAPTURED' | 'PENDING' | 'BAD_SIGNATURE'> {
+  const ownerId = payment.credentialOwnerId ?? (await resolveRazorpayForPayment(payment))?.ownerId;
+  const secrets = ownerId ? await razorpayKeySecrets(ownerId) : [];
+  const signed = secrets.some((s) =>
+    secretMatches(data.signature, crypto.createHmac('sha256', s).update(`${data.providerOrderId}|${data.providerPaymentId}`).digest('hex')),
+  );
+  if (secrets.length && !signed) return 'BAD_SIGNATURE';
+  return (await reconcileRazorpayPayment(payment.id, 'checkout')).state === 'CAPTURED' ? 'CAPTURED' : 'PENDING';
 }

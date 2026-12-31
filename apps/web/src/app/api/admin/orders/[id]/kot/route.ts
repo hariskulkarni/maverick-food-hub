@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { renderKotHtml } from '@/lib/kot-ticket';
+import { staffCustomerName } from '@/lib/phone-order';
 import { kitchenSettingsOf } from '@/lib/kitchen-settings';
 import { moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
@@ -31,6 +32,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         },
       },
       customer: { select: STAFF_USER_SELECT },
+      phoneOrder: { select: { callerName: true } },
       payments: { select: { status: true, method: true } },
       branch: { select: { name: true, restaurant: { select: { name: true, storefrontConfig: true } } } },
       reservation: { select: { table: { select: { name: true } } } },
@@ -50,7 +52,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     fulfillmentType: o.fulfillmentType,
     tableName: o.reservation?.table?.name,
     scheduledFor: o.scheduledFor,
-    customerName: o.customer?.name,
+    source: o.source,
+    customerName: staffCustomerName(o),
     customerPhone: o.customer?.phone,
     payment: PAYMENT_WORDS[orderPaymentState(o)],
     customerNotes: o.customerNotes,

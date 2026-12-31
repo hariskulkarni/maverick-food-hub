@@ -19,7 +19,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   }
   // Capability-filtered nav (server-side): a delegated role only sees the
   // surfaces it can open. The client nav only groups/filters what it receives.
-  const navGroups = filterNavByAccess(PLATFORM_NAV, (href) => can(role, pageGateFor(href)));
+  const navGroups = filterNavByAccess(PLATFORM_NAV, (href) => can(role, pageGateFor(href)), role);
   return (
     <AdminShell
       title="Platform"

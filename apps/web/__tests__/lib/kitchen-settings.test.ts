@@ -48,6 +48,11 @@ const BEFORE = `<!doctype html>
   <div class="footer">— end of ticket —</div>
 </body></html>`;
 
+it('the ticket of a phone order says so', () => {
+  expect(html({}, { source: 'PHONE' })).toMatch(/svc[^<]*>Phone/);
+  expect(html({}, { source: 'ONLINE' })).not.toContain('Phone');
+});
+
 describe('kitchen settings', () => {
   it('missing or broken values become the standard ones and never silence a new order', () => {
     for (const bad of [undefined, null, 'x', 7, [], { sounds: null, screen: 'x', ticket: 3 }, {

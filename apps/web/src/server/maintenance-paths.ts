@@ -72,7 +72,7 @@ export function isMaintenanceExemptPath(path: string): boolean {
   if (path === '/api/system/health' || path === '/api/ready') return true;
 
   // Payment and provider callbacks — never dropped.
-  if (path.includes('/webhook') || path === '/api/payments/rzp/callback') return true;
+  if (path.includes('/webhook') || path === '/api/payments/rzp/callback' || path === '/api/pay/return') return true;
 
   // Finishing Razorpay payments already begun; both check the customer's session.
   if (path === '/api/payments/verify' || path === '/api/payments/rzp/status') return true;

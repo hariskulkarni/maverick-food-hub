@@ -22,6 +22,7 @@ export async function eraseCustomer(tx: Prisma.TransactionClient, userId: string
     const rewards = await tx.challengeReward.findMany({ where: { userId, phoneSnapshot: { not: null } }, select: { id: true, phoneSnapshot: true } });
     for (const r of rewards) await tx.challengeReward.update({ where: { id: r.id }, data: { phoneSnapshot: orderedPhoneHash(r.phoneSnapshot!) } });
   }
+  await tx.phoneOrder.updateMany({ where: { order: { customerId: userId } }, data: { callerName: 'Deleted account' } });
   await tx.address.deleteMany({ where: { userId } });
   await tx.webPushSubscription.deleteMany({ where: { userId } });
   await tx.userSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'account_deleted' } });

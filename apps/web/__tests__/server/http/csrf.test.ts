@@ -53,6 +53,8 @@ describe('csrfGuard (T-16)', () => {
     expect(run('POST', '/api/auth/callback/credentials', xs)).toBeNull();
     expect(run('POST', '/api/payments/youpi/webhook', xs)).toBeNull();
     expect(run('POST', '/api/payments/razorpay/webhook/', xs)).toBeNull();
+    expect(run('POST', '/api/pay/return', xs)).toBeNull();
+    expect(run('POST', '/api/pay/start', xs)?.status).toBe(403);
     expect(run('POST', '/api/admin/webhook-settings', xs)?.status).toBe(403);
     expect(run('POST', '/api/payments/youpi/webhook/replay', xs)?.status).toBe(403);
   });

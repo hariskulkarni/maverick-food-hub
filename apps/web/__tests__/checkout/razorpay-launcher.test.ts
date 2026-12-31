@@ -68,6 +68,16 @@ describe('Razorpay checkout options', () => {
 });
 
 describe('Razorpay outcomes', () => {
+  it('phone order: the link checks the payment and stays on its own page, paid or not', async () => {
+    const byLink = () => launchPayment('', session, { merchantName: 'Spice Route', payToken: 'tok' });
+    install(succeed);
+    answer(200, { ok: true });
+    expect(await byLink()).toMatchObject({ href: '/pay?t=tok' });
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/pay/verify');
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ t: 'tok', providerOrderId: 'order_1', providerPaymentId: 'pay_1', signature: 'sig' });
+    answer(409, { ok: false, reason: 'refunding' });
+    expect(await byLink()).toMatchObject({ href: '/pay?t=tok' });
+  });
   it('verified: order page with a success message', async () => {
     install(succeed);
     answer(200, { ok: true });

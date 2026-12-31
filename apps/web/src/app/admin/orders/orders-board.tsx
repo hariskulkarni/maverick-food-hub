@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
+import { PhoneBadge } from '@/components/phone-orders/phone-badge';
 import { useSSE } from '@/hooks/use-sse';
 import { useStaffSession } from '@/hooks/use-staff-session';
 import { PAYMENT_STATE_LABEL, exactMoney, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
@@ -401,6 +402,7 @@ export function OrdersBoard({
                   {isGroup && o._label && <RestaurantLabel label={o._label} />}
                   <OrderStatusBadge status={o.status} />
                   <FulfillmentPill type={o.fulfillmentType} />
+                  {o.source === 'PHONE' && <PhoneBadge />}
                   {freebieItem(o) && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
                       <Gift className="size-3" /> Free: {freebieItem(o)!.name}
