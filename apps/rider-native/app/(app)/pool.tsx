@@ -3,7 +3,8 @@
  *
  * Each card shows the route, item summary, and (highlighted) what the rider
  * earns. Claiming is a race: the backend returns 409 if another rider grabbed
- * it first, so on 409 we just drop the card. The rider must be online to
+ * it first, so we drop the card. A 409 with a code is about this rider (break,
+ * cash or delivery limit): the card stays and the reason is shown. The rider must be online to
  * claim, so we surface an offline banner if they aren't.
  */
 import { useState, useCallback } from 'react';
@@ -202,7 +203,7 @@ export default function PoolScreen() {
         { text: 'Stay here', style: 'cancel' },
       ]);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
+      if (e instanceof ApiError && e.status === 409 && !(e.body as { code?: string } | null)?.code) {
         // Lost the race — another rider got it. Quietly remove the stale card.
         setOrders((prev) => prev.filter((o) => o.orderId !== order.orderId));
         Alert.alert('Just missed it', 'Another rider claimed that order first.');

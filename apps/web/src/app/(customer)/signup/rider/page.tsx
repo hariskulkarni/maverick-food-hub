@@ -16,7 +16,7 @@ export default async function RiderSignupPage() {
       <h1 className="display text-3xl font-semibold mb-2">Earn on {brand.name}</h1>
       <p className="text-sm text-muted-foreground mb-6">
         Once approved by the {brand.name} team, you'll see every restaurant's READY orders in a single pool —
-        pick whichever fits your route. Tips, peak-hour bonuses, and rain-day bonuses are paid on top.
+        pick whichever fits your route. Peak-hour and rain-day bonuses may be added on top.
       </p>
       <RiderSignupForm restaurants={JSON.parse(JSON.stringify(restaurants))} />
     </div>

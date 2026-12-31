@@ -1406,7 +1406,8 @@ The **Orders** tab lists **Available orders**. Each card shows the restaurant, w
 
 - Tap **Claim this order** to take it. You must be online.
 - **Order claimed** means it is now your active delivery. Tap **View on Home** to start.
-- **Just missed it** usually means another rider was faster. You also see it when you already have as many deliveries as allowed, or when you hold too much COD cash. If it keeps happening, check your current deliveries and **Cash in Hand**.
+- **Just missed it** means another rider was faster. Pick the next order.
+- **Could not claim** gives the reason, such as a break, the delivery limit or too much COD cash. An older version of the app shows **Just missed it** for these too, so check your current deliveries and **Cash in Hand**.
 
 ### 3. Assigned orders and batch offers
 
@@ -1434,7 +1435,8 @@ The **Orders** tab lists **Available orders**. Each card shows the restaurant, w
 
 - ऑर्डर लेने के लिए **Claim this order** दबाएं। आपका ऑनलाइन होना ज़रूरी है।
 - **Order claimed** का मतलब है कि यह अब आपकी चालू डिलीवरी है। शुरू करने के लिए **View on Home** दबाएं।
-- **Just missed it** का मतलब आम तौर पर यह है कि कोई दूसरा राइडर पहले ले गया। यह तब भी दिखता है जब आपके पास पहले से उतनी डिलीवरी हों जितनी की अनुमति है, या आपके पास ज़्यादा COD कैश हो। बार-बार दिखे तो अपनी चालू डिलीवरी और **Cash in Hand** देखें।
+- **Just missed it** का मतलब है कि कोई दूसरा राइडर पहले ले गया। अगला ऑर्डर चुनें।
+- **Could not claim** में कारण लिखा होता है, जैसे ब्रेक, डिलीवरी की सीमा या ज़्यादा COD कैश। ऐप के पुराने वर्ज़न में इन पर भी **Just missed it** दिखता है, इसलिए अपनी चालू डिलीवरी और **Cash in Hand** देखें।
 
 ### 3. सीधे दिए गए ऑर्डर और बैच ऑफ़र
 

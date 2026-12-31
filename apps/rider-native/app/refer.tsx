@@ -51,12 +51,12 @@ const STEPS = [
   {
     icon: 'person-add-outline' as const,
     title: 'They sign up',
-    body: 'Your friend joins as a rider and enters your code during onboarding.',
+    body: 'Your friend applies to ride with Flavrly. Add their mobile number here so the referral counts.',
   },
   {
     icon: 'cash-outline' as const,
-    title: 'You both earn',
-    body: 'Once they complete their qualifying deliveries, your bonus is credited.',
+    title: 'You earn a bonus',
+    body: 'The Flavrly team checks each referral. When your friend qualifies, the bonus is credited to you.',
   },
 ];
 

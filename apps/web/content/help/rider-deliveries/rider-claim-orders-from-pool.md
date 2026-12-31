@@ -31,9 +31,9 @@ Orders that match your **Preferred zones** come first in the list.
 2. On **Orders**, tap **Claim this order**.
 3. If you get it, you'll see **Order claimed**. Tap **View on Home** to open it as your current delivery.
 
-### If you see "Just missed it"
+### If you cannot claim an order
 
-Most often, another rider claimed the order first. The app shows the same message in some other cases too. If you see it again and again, check these:
+**Just missed it** means another rider claimed the order first. **Could not claim** gives the reason. An older version of the app shows **Just missed it** for every reason. The usual ones are:
 
 - You are on a break. End the break on **Home**.
 - You already have the highest number of active deliveries Flavrly allows. Finish one first.

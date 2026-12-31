@@ -410,7 +410,7 @@ function LiveCalculator({ data }: { data: RuleData }) {
 
       <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground flex items-start gap-2">
         <AlertCircle className="size-3.5 mt-0.5 shrink-0" />
-        <span>Tips go 100% to the rider on top of these numbers — they're not in the rule.</span>
+        <span>Tips are not part of this rule. Customers cannot pay a tip through Flavrly today.</span>
       </div>
     </div>
   );
