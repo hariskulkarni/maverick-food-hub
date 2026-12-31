@@ -128,7 +128,11 @@ Fix what is missing, press **Re-check**, then press **Go live**. If Flavrly has 
 
 Open **Help center** in the menu and type a few words in the search box. At the end of an article you can say if it helped. If you are still stuck, choose **Contact support**.
 
-Add the order ID if your question is about an order. Never send a password, a sign-in code or a payment key.`,
+Add the order ID if your question is about an order. Never send a password, a sign-in code or a payment key.
+
+## Report a bug
+
+If a page or button does not work, tap the small bug tab on the right edge of the screen. It takes a picture of the page. Write what went wrong and tap **Send report**. Passwords and codes are covered in the picture. Use **Remove** if the picture shows something you do not want to send.`,
       },
       {
         kind: 'CHECKLIST',
@@ -312,9 +316,20 @@ Choose the text size, light or dark colours and how many orders sit in a row. Yo
 
 The order number, dishes, quantities, options and dish notes always print.
 
-## Auto-print
+## Your printers
 
-Turn on **Auto-print here** on the kitchen screen itself, not in this tab. It starts off. Use it on one device only, or every ticket prints twice.`,
+Save each printer once in **Admin > Printers**. **KOT** and **Invoice** then print on it.
+
+1. Open the page on the device next to the printer and tap **Add printer**.
+2. Choose the kind: USB, Bluetooth or serial cable, network (Star or Epson), or AirPrint and installed printers.
+3. Choose the paper and what it prints: kitchen tickets, bills or both.
+4. Tap **Save and test**, then **Print a test**.
+
+USB and Bluetooth need Chrome or Edge. AirPrint and installed printers ask before each print. A network printer's address works like a password: do not share it.
+
+## Print by itself
+
+Edit the printer and set **Print kitchen tickets by itself**. Keep the kitchen screen open. Without a saved printer, use **Auto-print here** on the kitchen screen, on one device only, or every ticket prints twice.`,
       },
       {
         kind: 'TEXT',

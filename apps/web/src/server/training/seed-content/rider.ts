@@ -921,7 +921,7 @@ On a cash-on-delivery (COD) order, the customer has not paid yet. They pay when 
 
 ### Know the amount
 
-The top of the delivery screen shows the order code, the number of items and the **order total in ₹**, rounded to a whole rupee. That total is what the customer pays. The green amount on the right is *your earning* for the trip, not the amount to collect.
+The top of the delivery screen shows the order code, the number of items and the **order total in ₹**, rounded to a whole rupee. That total is what the customer pays. From app version 1.1.1 it also says **Cash: collect at the door** or **Paid online**. The green amount on the right is *your earning* for the trip, not the amount to collect.
 
 When you reach the customer, the card **Customer wants to pay digitally?** shows the exact amount. The card does not appear on an order that is already paid. On that order, do not ask for money.
 
@@ -948,7 +948,7 @@ Keep COD cash separate from your personal money. Do not spend it, lend it or use
 
 ### रकम जानें
 
-डिलीवरी स्क्रीन के ऊपर ऑर्डर कोड, आइटम की संख्या और **ऑर्डर का कुल ₹** दिखता है, पूरे रुपये में। ग्राहक यही कुल रकम देता है। दाईं तरफ़ की हरी रकम इस ट्रिप की *आपकी कमाई* है, लेने वाली रकम नहीं।
+डिलीवरी स्क्रीन के ऊपर ऑर्डर कोड, आइटम की संख्या और **ऑर्डर का कुल ₹** दिखता है, पूरे रुपये में। ग्राहक यही कुल रकम देता है। ऐप के वर्शन 1.1.1 से साथ में **Cash: collect at the door** (दरवाज़े पर कैश लें) या **Paid online** (पेमेंट हो चुका है) भी लिखा होता है। दाईं तरफ़ की हरी रकम इस ट्रिप की *आपकी कमाई* है, लेने वाली रकम नहीं।
 
 ग्राहक के पास पहुंचने पर **Customer wants to pay digitally?** कार्ड सही-सही रकम दिखाता है। जिस ऑर्डर का पेमेंट पहले हो चुका है, उस पर यह कार्ड नहीं आता। ऐसे ऑर्डर पर पैसे न मांगें।
 
@@ -1576,7 +1576,7 @@ If the app cannot reach Flavrly, tap **Confirm delivery** again. You are not pai
         title: 'SOS and the Safety Centre',
         body: `## Your safety tools
 
-Tap **Safety** on the Home screen, or open **Safety Centre** from **Profile**.
+Tap **Safety** on the Home screen, or open **Safety Centre** from **Profile**. From app version 1.1.1 there is also an **SOS** button on the delivery screen.
 
 ### In danger
 
@@ -1599,7 +1599,7 @@ Tap **Share my live trip** to send family a link that shows where you are on a m
             title: 'SOS और Safety Centre',
             body: `## आपके सुरक्षा टूल
 
-Home स्क्रीन पर **Safety** दबाएं, या **Profile** से **Safety Centre** खोलें।
+Home स्क्रीन पर **Safety** दबाएं, या **Profile** से **Safety Centre** खोलें। ऐप के वर्शन 1.1.1 से डिलीवरी स्क्रीन पर भी **SOS** बटन है।
 
 ### ख़तरे में
 
@@ -1647,6 +1647,16 @@ Open **Help & Support** from **Profile**:
 - **YOUR TICKETS**: follow your tickets. If one says **Needs your reply**, open it and answer.
 - **Help center**: search the help articles. You can also read saved articles without internet.
 
+## Report a bug
+
+If a screen or button in the app does not work (app version 1.1.1 or newer):
+
+1. Stop in a safe place.
+2. Tap the small bug tab on the right edge of the screen. The app takes a picture. It takes none on screens with a code, documents or bank details.
+3. Write what went wrong and tap **Send report**.
+
+In danger, use 112 and **SOS**, not this.
+
 This course and others are under **Training & Certification** in Profile.`,
         translations: {
           hi: {
@@ -1674,6 +1684,16 @@ This course and others are under **Training & Certification** in Profile.`,
 - **Raise a ticket**: विषय लिखें, कैटेगरी चुनें (**Payment**, **App bug**, **Order issue**, **KYC**, **Account**, **Safety** या **Other**), दिक्कत बताएं और **Submit ticket** दबाएं।
 - **YOUR TICKETS**: अपने टिकट देखें। किसी पर **Needs your reply** लिखा हो तो उसे खोलकर जवाब दें।
 - **Help center**: मदद के लेख खोजें। सेव हुए लेख इंटरनेट के बिना भी पढ़े जा सकते हैं।
+
+## Report a bug
+
+ऐप की कोई स्क्रीन या बटन काम न करे तो (ऐप वर्शन 1.1.1 या नया):
+
+1. सुरक्षित जगह रुकें।
+2. स्क्रीन के दाएं किनारे पर बग वाला छोटा टैब दबाएं। ऐप स्क्रीन की तस्वीर लेता है। कोड, दस्तावेज़ या बैंक की जानकारी वाली स्क्रीन पर तस्वीर नहीं ली जाती।
+3. लिखें कि क्या गड़बड़ हुई और **Send report** दबाएं।
+
+ख़तरे में 112 और **SOS** का इस्तेमाल करें, इसका नहीं।
 
 यह कोर्स और बाकी कोर्स Profile में **Training & Certification** के अंदर हैं।`,
           },
