@@ -38,6 +38,7 @@ function parseOut(te: string): Out[] {
 }
 
 const WORD = /[A-Za-z]+/g;
+const LETTERS = /[A-Za-z]/;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** "OUT_FOR_DELIVERY", "pickup": a status or a lower-cased label inside a sentence, as the label reads on its own. */
@@ -134,7 +135,8 @@ export class Translator {
   /** The children of one element. A list keeps its values and elements; only their order and the text change. */
   children(children: unknown): unknown {
     if (typeof children === 'string') return this.text(children);
-    if (!Array.isArray(children)) return children;
+    // No words, nothing to look up: most lists hold only elements, numbers and spaces.
+    if (!Array.isArray(children) || !children.some((c) => typeof c === 'string' && LETTERS.test(c))) return children;
     let changed = false;
     const out: unknown[] = [];
     for (let i = 0; i < children.length; ) {

@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { OffersSection } from './offers-section';
 import { CrossSellStrip } from '../menu/cross-sell-strip';
 import { CartSavingsCelebration } from '@/components/cart/savings-celebration';
+import { t } from '@/i18n/t';
 
 // Live preview of the signup-bonus the customer would get applied to this
 // cart. The hook handles the 401 (logged-out) case by silently returning
@@ -230,8 +231,8 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                   <dd className="font-medium font-tabular-nums">−{money(offerSavings)}</dd>
                 </div>
               )}
-              <Row label="Tax & fees" value="Calculated at checkout" />
-              <Row label="Delivery" value="Calculated at checkout" />
+              <Row label="Tax & fees" value={t('Calculated at checkout')} />
+              <Row label="Delivery" value={t('Calculated at checkout')} />
             </dl>
             <div className="flex items-center justify-between border-t pt-3">
               <div className="text-sm text-muted-foreground">Estimated total</div>
@@ -274,8 +275,8 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                   <dd className="font-medium tabular-nums">−{money(offerSavings)}</dd>
                 </div>
               )}
-              <Row label="Tax & fees" value="Calculated at checkout" />
-              <Row label="Delivery" value="Calculated at checkout" />
+              <Row label="Tax & fees" value={t('Calculated at checkout')} />
+              <Row label="Delivery" value={t('Calculated at checkout')} />
             </dl>
             <div className="mt-4 flex items-center justify-between border-t pt-3">
               <div className="text-sm text-muted-foreground">Estimated total</div>

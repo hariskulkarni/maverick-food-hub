@@ -137,6 +137,7 @@
  "By continuing you agree to our {0} and {1}.": "కొనసాగితే మీరు మా {0}, {1} అంగీకరిస్తున్నారు.",
  "By default, the rider only sees your delivery rating. Tick this if your comment is meant for them.": "మామూలుగా రైడర్‌కు మీ డెలివరీ రేటింగ్ మాత్రమే కనిపిస్తుంది. మీ కామెంట్ వారి కోసమైతే ఇక్కడ టిక్ చేయండి.",
  "By placing this order you agree to our {0} and {1}.": "ఈ ఆర్డర్ చేయడం ద్వారా మీరు మా {0}, {1} అంగీకరిస్తున్నారు.",
+ "Calculated at checkout": "చెక్అవుట్‌లో తెలుస్తుంది",
  "Calculating delivery time…": "డెలివరీ సమయం లెక్కిస్తున్నాం…",
  "Call 112 first if anyone is hurt or in danger. Then press SOS in the app: it tries to alert our team and to text your emergency contacts with your location, and it shows who was reached. File an incident report from the Safety Centre afterwards.": "ఎవరికైనా దెబ్బ తగిలినా, ప్రమాదంలో ఉన్నా ముందు 112 కు కాల్ చేయండి. తర్వాత యాప్‌లో SOS నొక్కండి: అది మా టీమ్‌కు అలర్ట్, మీ అత్యవసర కాంటాక్ట్‌లకు మీ లొకేషన్‌తో మెసేజ్ పంపడానికి ప్రయత్నిస్తుంది, ఎవరికి చేరిందో చూపిస్తుంది. ఆ తర్వాత సేఫ్టీ సెంటర్ (Safety Centre) నుంచి ప్రమాద రిపోర్ట్ ఇవ్వండి.",
  "Call rider": "రైడర్‌కు కాల్ చేయండి",
@@ -704,6 +705,7 @@
  "Pay the rider": "రైడర్‌కు చెల్లించండి",
  "Pay within {0}": "{0} లోపు చెల్లించండి",
  "Pay your way": "మీకు నచ్చినట్టు చెల్లించండి",
+ "Pay {0}": "{0} చెల్లించండి",
  "Payment captured (mock)": "పేమెంట్ అందింది (టెస్ట్)",
  "Payment didn’t go through": "పేమెంట్ జరగలేదు",
  "Payment is being confirmed": "పేమెంట్ కన్ఫర్మ్ అవుతోంది",
@@ -737,6 +739,7 @@
  "Place at least one order on {0} consecutive weekends. Miss a weekend and the streak restarts.{1}": "వరుసగా {0} వీకెండ్‌లు, ఒక్కో వీకెండ్‌లో కనీసం ఒక ఆర్డర్ చేయండి. ఒక వీకెండ్ మిస్ అయితే మళ్లీ మొదటి నుంచి లెక్క.{1}",
  "Place order": "ఆర్డర్ చేయండి",
  "Place order ·": "ఆర్డర్ చేయండి ·",
+ "Place order · {0}": "ఆర్డర్ చేయండి · {0}",
  "Placing order…": "ఆర్డర్ చేస్తున్నాం…",
  "Platform default rates. Added to your earnings balance when you confirm delivery.": "ప్లాట్‌ఫామ్ మామూలు రేట్లు. మీరు డెలివరీ కన్ఫర్మ్ చేయగానే మీ సంపాదన బ్యాలెన్స్‌లో చేరుతుంది.",
  "Platform team & operations": "ప్లాట్‌ఫామ్ టీమ్, ఆపరేషన్స్",
@@ -1484,5 +1487,6 @@
  "← back": "← వెనక్కి",
  "✓ Code {0} added for you. You save {1}": "✓ మీ కోసం {0} కోడ్ జోడించాం. మీకు {1} ఆదా",
  "✓ Discount applied — you saved {0}": "✓ డిస్కౌంట్ వర్తించింది. మీకు {0} ఆదా",
- "✓ Installed successfully": "✓ ఇన్‌స్టాల్ పూర్తయింది"
+ "✓ Installed successfully": "✓ ఇన్‌స్టాల్ పూర్తయింది",
+ "Try again: pay {0}": "మళ్లీ ప్రయత్నించండి: {0} చెల్లించండి"
 }

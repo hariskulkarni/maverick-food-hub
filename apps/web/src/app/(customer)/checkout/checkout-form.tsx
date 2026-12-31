@@ -619,7 +619,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
               </div>
             )}
             <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || !!blocked || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
-              {busy ? 'Placing order…' : `${payingOnline && pricing?.total > 0 ? 'Pay' : 'Place order ·'} ${exactMoney(pricing?.total ?? 0)}`}
+              {busy ? 'Placing order…' : payingOnline && pricing?.total > 0 ? `Pay ${exactMoney(pricing.total)}` : `Place order · ${exactMoney(pricing?.total ?? 0)}`}
             </Button>
             <p className="mt-2 text-xs text-muted-foreground text-center">By placing this order you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/refunds" className="underline">Refund Policy</Link>.</p>
           </CardContent>

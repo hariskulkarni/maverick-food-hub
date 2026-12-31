@@ -218,7 +218,7 @@ export function PayClient() {
           <TimeLeft expiresAt={view.expiresAt} skew={skew} />
           <div className="space-y-3">
             <Button className="h-16 w-full text-lg font-bold" disabled={busy} onClick={() => void pay()}>
-              {busy ? <><Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> Opening payment…</> : `${local === 'idle' ? 'Pay' : 'Try again: pay'} ${exactMoney(view.total)}`}
+              {busy ? <><Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> Opening payment…</> : local === 'idle' ? `Pay ${exactMoney(view.total)}` : `Try again: pay ${exactMoney(view.total)}`}
             </Button>
             {view.methods.length > 0 && <p className="text-center text-sm text-muted-foreground">{view.methods.join(', ')}</p>}
             <p className="text-center text-sm">The restaurant starts cooking after you pay.</p>
