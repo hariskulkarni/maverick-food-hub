@@ -1,6 +1,7 @@
 import { brand } from '@/lib/brand';
 import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalIdentity } from '@/components/legal-identity';
+import { BUG_RETENTION_DAYS as BUG_DAYS } from '@/lib/bug-report';
 import { RIDER_INSIGHTS_RETENTION_DAYS as RIDER_DAYS } from '@/server/rider-insights/retention';
 
 export const metadata = {
@@ -18,7 +19,7 @@ const PROCESSORS = [
   { name: 'Exotel', use: 'Connects calls between rider and customer without showing either number, when switched on: both phone numbers.' },
   { name: 'Browser and app push services (such as Google, Apple, Mozilla and Expo)', use: 'Deliver notifications that you allow: a device token and the message.' },
   { name: 'Surepass or Karza', use: 'Check rider documents, when switched on: document numbers and names.' },
-  { name: 'AI text providers (Anthropic, OpenAI or NVIDIA)', use: 'Help a restaurant draft replies to its Google reviews, when the restaurant switches it on: the review text.' },
+  { name: 'AI text providers (Anthropic, OpenAI or NVIDIA)', use: 'Help a restaurant draft replies to its Google reviews, when the restaurant switches it on: the review text. Anthropic also helps our team fix the bugs you report: the report and its picture, without the contact details you typed.' },
   { name: 'Novaryq', use: 'The till system of some restaurants: the order and the details needed to prepare it.' },
   { name: 'Hostinger and Cloudflare', use: 'Run our server and protect the website: all data passes through or is stored on their systems.' }
 ];
@@ -74,6 +75,12 @@ export default function PrivacyPage() {
             <li>
               <span className="font-medium text-foreground">Communications</span> — messages you
               send to support, ratings and reviews you leave.
+            </li>
+            <li>
+              <span className="font-medium text-foreground">Bug reports</span> — when you send one with
+              &ldquo;Report a bug&rdquo;: your words, the contact details you choose to add, a picture of your
+              screen (you see it first and can remove it), the page, your device and browser, and recent errors.
+              Passwords, codes and card fields are covered in the picture. We delete reports after {BUG_DAYS} days.
             </li>
             <li>
               <span className="font-medium text-foreground">Rider data</span> — if you apply to ride with

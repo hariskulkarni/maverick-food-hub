@@ -4,6 +4,7 @@ import { Toaster } from 'sonner';
 import '@/styles/globals.css';
 import { brand } from '@/lib/brand';
 import { BuiltCredit } from '@/components/built-credit';
+import { BugReportButton } from '@/components/bug-report/button';
 import { ClientErrorReporter } from '@/components/observability/client-error-reporter';
 
 // One friendly geometric-sans family across the whole product (body + headings),
@@ -90,6 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <BuiltCredit />
         <Toaster position="top-right" richColors closeButton />
         <ClientErrorReporter />
+        <BugReportButton />
       </body>
     </html>
   );

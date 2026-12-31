@@ -13,6 +13,7 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { API_BASE } from './api';
+import { logError } from './bug-log';
 
 const ENDPOINT = `${API_BASE}/api/telemetry/client-error`;
 const MAX_PER_SESSION = 15;
@@ -23,9 +24,10 @@ type ReportType = 'native-fatal' | 'native';
 
 export function reportNativeError(err: unknown, type: ReportType = 'native', screen?: string): void {
   try {
-    if (sent >= MAX_PER_SESSION) return;
     const e = err as { message?: string; stack?: string } | null;
     const message = String(e?.message ?? (typeof err === 'string' ? err : 'Unknown error')).slice(0, 2000);
+    logError(message, e?.stack);
+    if (sent >= MAX_PER_SESSION) return;
     const key = `${type}|${message}`;
     if (!message || seen.has(key)) return;
     seen.add(key);

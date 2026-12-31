@@ -421,7 +421,7 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
     <div>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 flex items-center gap-2 rounded-lg border bg-muted/30 p-1 pl-3">
-        <code className="min-w-0 flex-1 select-all break-all py-2 text-xs">{value}</code>
+        <code data-bug-mask className="min-w-0 flex-1 select-all break-all py-2 text-xs">{value}</code>
         <Button variant="outline" className="h-11 shrink-0" aria-label={`Copy ${label}`} onClick={copy}>{copied ? <Check /> : <Copy />} <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span></Button>
       </div>
     </div>

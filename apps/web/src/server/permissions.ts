@@ -194,6 +194,7 @@ const RAW_PAGE_GATES: ReadonlyArray<{ prefix: string; capability: Capability }> 
   { prefix: '/platform/reports', capability: 'platform:admin' },
   { prefix: '/platform/audit-log', capability: 'platform:admin' },
   { prefix: '/platform/observability', capability: 'platform:admin' },
+  { prefix: '/platform/bugs', capability: 'platform:admin' },
   { prefix: '/platform/system-health', capability: 'platform:admin' },
   { prefix: '/platform/security', capability: 'platform:admin' },
   { prefix: '/platform/brands', capability: 'platform:admin' },

@@ -50,6 +50,7 @@ export function OtpField({
 
   return (
     <div
+      data-bug-mask
       role="group"
       aria-label={`${length}-digit verification code`}
       aria-describedby={describedBy}

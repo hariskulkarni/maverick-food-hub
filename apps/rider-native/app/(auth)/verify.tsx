@@ -20,11 +20,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useNoBugPicture } from '../../lib/bug-log';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 
 export default function VerifyScreen() {
+  useNoBugPicture(true);
   const router = useRouter();
   const { signIn } = useAuth();
   const params = useLocalSearchParams<{ phone: string; devCode?: string; testAccount?: string }>();

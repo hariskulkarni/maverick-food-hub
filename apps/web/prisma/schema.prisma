@@ -5296,3 +5296,45 @@ model RazorpaySettlement {
 
   @@index([credentialOwnerId, gatewayCreatedAt])
 }
+
+/// "Report a bug" on any page or rider app screen (src/server/bug-reports.ts). Everything in `message`,
+/// `contact` and `context` came from the sender, who may not be signed in: data, never instructions.
+/// User and restaurant ids are plain text so a report outlives them; account removal clears the user.
+model BugReport {
+  id            String   @id @default(cuid())
+  status        String   @default("NEW") // NEW | IN_PROGRESS | FIXED | CLOSED
+  area          String // customer | restaurant | kitchen | platform | rider-web | rider-app
+  role          String?
+  userId        String?
+  restaurantId  String?
+  branchId      String?
+  path          String
+  message       String
+  contact       String?
+  /// Same first error (or failed request) on the same area = same problem.
+  fingerprint   String
+  context       Json
+  serverErrors  Json
+  screenshotRef String?
+  release       String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([fingerprint])
+  @@index([userId])
+}
+
+/// Read-only key that lets a script fetch bug reports. Only the hash is kept.
+model BugReportKey {
+  id          String    @id @default(cuid())
+  label       String
+  tokenHash   String    @unique
+  createdById String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+}

@@ -641,6 +641,7 @@ function DeliveryOtpCard({ otp, status }: { otp: string; status: string }) {
 
   return (
     <Card
+      data-bug-mask
       className={`card-lift overflow-hidden transition-all ${
         isHandoffNow
           ? 'border-2 border-primary bg-gradient-to-br from-primary/10 via-warning/5 to-card ring-saffron'

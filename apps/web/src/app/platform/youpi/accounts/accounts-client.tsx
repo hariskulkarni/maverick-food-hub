@@ -147,11 +147,11 @@ export function AccountsClient({ currentUserId, restaurants, pendingVpa, account
             </div>
             <div className="space-y-1">
               <Label htmlFor="ra-ifsc">IFSC</Label>
-              <Input id="ra-ifsc" required autoComplete="off" placeholder="ABCD0123456" value={f.ifsc} onChange={set('ifsc')} />
+              <Input data-bug-mask id="ra-ifsc" required autoComplete="off" placeholder="ABCD0123456" value={f.ifsc} onChange={set('ifsc')} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="ra-acct">Bank account number</Label>
-              <Input id="ra-acct" required autoComplete="off" inputMode="numeric" value={f.accountNumber} onChange={set('accountNumber')} />
+              <Input data-bug-mask id="ra-acct" required autoComplete="off" inputMode="numeric" value={f.accountNumber} onChange={set('accountNumber')} />
               <p className="text-xs text-muted-foreground">Used only to compute a fingerprint; never stored or shown again.</p>
             </div>
             {createErr && <p role="alert" className="sm:col-span-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">{createErr}</p>}

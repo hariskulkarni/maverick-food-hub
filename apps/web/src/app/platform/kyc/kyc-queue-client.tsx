@@ -386,7 +386,7 @@ function ReviewDrawer({ doc, onClose, onChanged }: { doc: KycDoc; onClose: () =>
         <div className="p-3">
           {isImage && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={doc.fileUrl} alt={doc.fileName ?? 'document'} className="w-full max-h-[400px] object-contain rounded-md border bg-muted/30" />
+            <img data-bug-mask src={doc.fileUrl} alt={doc.fileName ?? 'document'} className="w-full max-h-[400px] object-contain rounded-md border bg-muted/30" />
           )}
           {isPdf && (
             <iframe src={doc.fileUrl} className="w-full rounded-md border bg-muted/30" style={{ height: 400 }} title={doc.fileName ?? 'document'} />

@@ -54,6 +54,9 @@ export type AuditAction =
   | 'menu.cross_sell.update'
   // Written by the HTTP recorder for every spreadsheet download
   | 'data.export'
+  // Bug reports and the read-only keys that fetch them
+  | 'bug_report.view' | 'bug_report.picture' | 'bug_report.update' | 'bug_report.export' | 'bug_report.api_read'
+  | 'bug_report_key.create' | 'bug_report_key.revoke'
   // Users
   | 'user.create' | 'user.suspend' | 'user.role.change'
   | 'user.test_account.create' | 'user.test_account.delete'

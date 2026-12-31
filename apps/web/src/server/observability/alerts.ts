@@ -429,7 +429,7 @@ export function isMuted(ruleKey: string, rule: string, mutes: Array<{ key: strin
 }
 
 /** True only when at least one channel reports a real delivery. */
-export async function notifySuperAdmins(alert: AlertCandidate, reminder: boolean): Promise<boolean> {
+export async function notifySuperAdmins(alert: AlertCandidate, reminder: boolean, page = { path: '/platform/observability?tab=alerts', name: 'the Observability Center' }): Promise<boolean> {
   try {
     // Debounce across processes / overlapping runs with the shared AlertDebounce table.
     const key = { entityType: 'ObsAlert', entityId: alert.ruleKey, kind: 'obs.alert' };
@@ -447,10 +447,10 @@ export async function notifySuperAdmins(alert: AlertCandidate, reminder: boolean
       where: { role: 'SUPER_ADMIN', suspendedAt: null, deletedAt: null },
       select: { id: true, email: true, phone: true },
     });
-    const base = process.env.NEXTAUTH_URL ? `${process.env.NEXTAUTH_URL.replace(/\/$/, '')}/platform/observability?tab=alerts` : '/platform/observability?tab=alerts';
+    const base = process.env.NEXTAUTH_URL ? `${process.env.NEXTAUTH_URL.replace(/\/$/, '')}${page.path}` : page.path;
     const subject = `[Flavrly ${alert.severity}]${reminder ? ' (still firing)' : ''} ${alert.title}`;
     const text = `${alert.title}\n\n${alert.detail}\n\nOpen: ${base}`;
-    const html = `<p><strong>${escapeHtml(alert.title)}</strong></p><p>${escapeHtml(alert.detail)}</p><p><a href="${base}">Open the Observability Center</a></p>`;
+    const html = `<p><strong>${escapeHtml(alert.title)}</strong></p><p>${escapeHtml(alert.detail)}</p><p><a href="${base}">Open ${page.name}</a></p>`;
     let delivered = false;
     for (const a of admins) {
       const pushed = await sendWebPush(a.id, { title: subject, body: alert.detail, url: base, tag: `obs-${alert.ruleKey}` }).catch(() => null);

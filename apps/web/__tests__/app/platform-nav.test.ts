@@ -27,7 +27,7 @@ const PREVIOUS_LINKS = [
 // Added after the grouping: sub-pages that get their own menu entry.
 const ADDED_LINKS = ['/platform/users/test-accounts', '/platform/payment-gateways/razorpay'];
 // Top-level pages added after the grouping (platform:admin, so no delegated role sees them).
-const NEW_PAGES = ['/platform/novaryq', '/platform/safety-alerts', '/platform/challenges'];
+const NEW_PAGES = ['/platform/novaryq', '/platform/safety-alerts', '/platform/challenges', '/platform/bugs'];
 // Owner's rule (31 Dec): only admin assistants take phone orders here, not even the super admin.
 const ASSISTANT_PAGE = '/platform/phone-orders';
 
@@ -118,6 +118,10 @@ describe('filterNavByAccess (capability filtering stays server-side)', () => {
     expect(guest).toContain('/platform/restaurants');
     const groupIds = filterNavByAccess(PLATFORM_NAV, (href) => can('GUEST', pageGateFor(href))).map((g) => g.id);
     expect(groupIds).not.toContain('finance');
+  });
+
+  it('shows bug reports to super admins only', () => {
+    for (const role of ['ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST']) expect(visible(role)).not.toContain('/platform/bugs');
   });
 
   it('shows challenges to super admins only', () => {

@@ -24,6 +24,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useNoBugPicture } from '../lib/bug-log';
 import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import {
@@ -62,6 +63,7 @@ function statusStyle(status: Payout['status']): { bg: string; fg: string } {
 }
 
 export default function PayoutsScreen() {
+  useNoBugPicture(true);
   const [data, setData] = useState<PayoutsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
