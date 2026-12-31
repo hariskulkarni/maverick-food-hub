@@ -575,7 +575,7 @@ const Novaryq: ProviderDef = {
   description: 'Send Flavrly orders to your Novaryq POS kitchen, sync order status and 86\'d items. Configured at /admin/integrations.',
   docsUrl: '/admin/help/novaryq-pos-integration',
   fields: [
-    { key: 'baseUrl', label: 'Novaryq URL', type: 'text', required: true, placeholder: 'https://app.novaryq.com' },
+    { key: 'baseUrl', label: 'Novaryq URL', type: 'text', required: true, placeholder: 'https://novaryq.in' },
     { key: 'clientId', label: 'API key (client id)', type: 'text', required: true, placeholder: 'nq_live_…' },
     { key: 'secret', label: 'API secret', type: 'password', required: true, secret: true },
     { key: 'webhookSecret', label: 'Webhook signing secret', type: 'password', secret: true },

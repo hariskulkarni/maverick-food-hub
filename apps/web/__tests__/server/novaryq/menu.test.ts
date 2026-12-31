@@ -151,6 +151,33 @@ describe('testNovaryqConnection — Novaryq India tenants only (ADR-FNI-001 §1.
     h.topCurrency = 'USD';
     expect((await testNovaryqConnection(creds)).ok).toBe(false);
   });
+
+  /** Answers the way Novaryq does: scope first (403), then the order that does not exist (404). */
+  const novaryqWith = (scopes: string[]) => vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    const scope = url.includes('/menu') ? 'read:menu' : init.method === 'POST' ? 'write:orders' : 'read:orders';
+    if (!scopes.includes(scope)) return new Response(JSON.stringify({ code: 'dev_api_key_missing_scope', message: `API key missing scope(s): ${scope}` }), { status: 403 });
+    if (scope === 'write:orders') return new Response(JSON.stringify({ code: 'order_not_found', message: 'Order not found' }), { status: 404 });
+    return new Response(JSON.stringify({ data: scope === 'read:menu' ? h.menu : [] }), { status: 200 });
+  }));
+
+  it('a key that cannot read or send orders is refused, naming the scope', async () => {
+    novaryqWith(['read:menu', 'read:orders', 'write:orders']);
+    expect(await testNovaryqConnection(creds)).toMatchObject({ ok: true });
+    novaryqWith(['read:menu', 'read:orders']);
+    expect((await testNovaryqConnection(creds)).error).toMatch(/may not use write:orders/);
+    novaryqWith(['read:menu', 'write:orders']);
+    expect((await testNovaryqConnection(creds)).error).toMatch(/may not use read:orders/);
+  });
+
+  it('says why Novaryq refused the key', async () => {
+    const refuse = (code: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code, message: 'x' }), { status: 401 })));
+    refuse('devplatform_api_key_revoked');
+    expect((await testNovaryqConnection(creds)).error).toMatch(/switched off/);
+    refuse('devplatform_unknown_api_key');
+    expect((await testNovaryqConnection(creds)).error).toMatch(/does not know this API key/);
+    refuse('something_else');
+    expect((await testNovaryqConnection(creds)).error).toMatch(/rejected the API key or secret/);
+  });
 });
 
 describe('checkLocationCurrency (refuse non-INR)', () => {
