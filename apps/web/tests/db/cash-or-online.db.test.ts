@@ -31,6 +31,7 @@ import { codCashInHand, ensureCodCollection } from '@/server/rider-cod';
 import { GET as doorStatus, POST as doorPay } from '@/app/api/rider/assignments/[id]/collect-online/route';
 import { POST as cashRoute } from '@/app/api/rider/assignments/[id]/take-cash/route';
 import { POST as deliverRoute } from '@/app/api/rider/assignments/[id]/deliver/route';
+import { POST as waiveRoute } from '@/app/api/platform/cod/[id]/waive/route';
 import { POST as webhookRoute } from '@/app/api/payments/rzp/webhook/[credentialId]/route';
 import { uid } from './fixtures';
 import { makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
@@ -376,6 +377,22 @@ describe('giving one of the two payments back', () => {
     const rs = await Promise.allSettled([d.give(300), d.give(300)]);
     expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await d.status()).toBe('DELIVERED');
+  });
+
+  it('waive: refused while the kept cash pays for the order, allowed before and after', async () => {
+    const waive = async (orderId: string) => {
+      h.session = { user: { id: 'staff', role: 'SUPER_ADMIN' } };
+      const { id } = await prisma.codCollection.findUniqueOrThrow({ where: { orderId } });
+      return (await waiveRoute(new Request('http://x/', { method: 'POST', body: '{}' }) as never, { params: Promise.resolve({ id }) })).status;
+    };
+    const d = await paidBoth();
+    await d.give(300);
+    const { payoutHeld } = await d.line();
+    expect(await waive(d.orderId)).toBe(409);
+    expect(await d.line()).toMatchObject({ payoutHeld });
+    await d.give(300, 'WALLET');
+    expect(await waive(d.orderId)).toBe(200);
+    expect(await waive((await paidBoth()).orderId)).toBe(200);
   });
 
   it('cash handed back and waived: a refund of the online payment is a refund of the order', async () => {
