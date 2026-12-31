@@ -529,6 +529,9 @@
    !important: line heights are set by utility classes on each element. */
 html:lang(te) :is(h1, h2, h3, .display, .leading-none, .leading-tight, .leading-snug) { line-height: 1.6 !important; }
 html:lang(te) .truncate { line-height: 1.5; }
+/* Signs below the line: room before what follows a heading line, and inside the box that cuts gradient text. */
+html:lang(te) :is(h1, h2) > .block { padding-bottom: 0.25em; }
+html:lang(te) :is(.text-gradient-brand, .text-gradient-saffron) { padding-block: 0.25em; margin-block: -0.25em; }
 
 /* Print: KOT + invoice friendly */
 @media print {
