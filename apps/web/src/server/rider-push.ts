@@ -73,12 +73,12 @@ export async function notifyRidersOfNewOrder(orderId: string): Promise<void> {
 }
 
 /** Tell one rider that an order was assigned to them and needs an answer. Never throws. */
-export async function sendAssignmentPush(riderId: string, orderId: string): Promise<void> {
+export async function sendAssignmentPush(riderId: string, orderId: string, accepted = false): Promise<void> {
   try {
     const r = await prisma.riderProfile.findUnique({ where: { id: riderId }, select: { expoPushToken: true } });
     if (!r?.expoPushToken) return;
     await sendExpoPush([
-      { to: r.expoPushToken, title: 'Order assigned to you', body: 'Open the app and accept it, or it goes to another rider.', data: { kind: 'assigned', orderId } },
+      { to: r.expoPushToken, title: 'Order assigned to you', body: accepted ? 'Accepted for you. Open the app for the pickup address.' : 'Open the app and accept it, or it goes to another rider.', data: { kind: 'assigned', orderId } },
     ]);
   } catch (err) {
     log.error({ err, orderId }, 'sendAssignmentPush failed');

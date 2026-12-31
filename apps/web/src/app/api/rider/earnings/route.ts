@@ -35,12 +35,13 @@ export async function GET() {
   if (!profile) return new Response('No rider profile', { status: 404 });
 
   const recent = await prisma.riderAssignment.findMany({
-    where: { riderId: profile.id, status: 'DELIVERED' },
-    orderBy: { deliveredAt: 'desc' },
+    where: { riderId: profile.id, OR: [{ status: 'DELIVERED' }, { cancelPaidAt: { not: null } }] },
+    orderBy: { assignedAt: 'desc' },
     take: 20,
     select: {
       id: true,
       deliveredAt: true,
+      cancelPaidAt: true,
       earningsAmt: true,
       baseEarningsAmt: true,
       tipAmt: true,
@@ -55,12 +56,16 @@ export async function GET() {
   const weekStart = istStartOfWeek(now);
   const sevenDaysStart = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
   const delivered = { riderId: profile.id, status: 'DELIVERED' as const };
-  const [todayAgg, weekAgg, lastSeven, goals] = await Promise.all([
+  const [todayAgg, weekAgg, lastSeven, goals, cancelled] = await Promise.all([
     prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: todayStart } }, _sum: { earningsAmt: true, tipAmt: true }, _count: { _all: true } }),
     prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: weekStart } }, _sum: { earningsAmt: true, tipAmt: true }, _count: { _all: true } }),
     prisma.riderAssignment.findMany({ where: { ...delivered, deliveredAt: { gte: sevenDaysStart } }, select: { deliveredAt: true, earningsAmt: true, tipAmt: true } }),
     getRiderEarningsGoals(),
+    // Trips cancelled after pickup: paid, but not a delivery.
+    prisma.riderAssignment.findMany({ where: { riderId: profile.id, cancelPaidAt: { gte: new Date(Math.min(+weekStart, +sevenDaysStart)) } }, select: { cancelPaidAt: true, earningsAmt: true, tipAmt: true } }),
   ]);
+  const cancelPay = (since: Date) => cancelled.reduce((s, c) => (c.cancelPaidAt! >= since ? s + earned(c) : s), 0);
+  const withCancelPay = (sum: { earningsAmt: unknown; tipAmt: unknown }, since: Date) => Math.round((earned(sum) + cancelPay(since)) * 100) / 100;
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(sevenDaysStart.getTime() + i * 24 * 60 * 60 * 1000);
     return { date: istDayKey(d), earnings: 0, deliveries: 0 };
@@ -73,6 +78,10 @@ export async function GET() {
       day.deliveries += 1;
     }
   }
+  for (const c of cancelled) {
+    const day = days.find((x) => x.date === istDayKey(c.cancelPaidAt!));
+    if (day) day.earnings = Math.round((day.earnings + earned(c)) * 100) / 100;
+  }
 
   return Response.json({
     lifetime: {
@@ -81,14 +90,14 @@ export async function GET() {
       totalDeliveries: profile.totalDeliveries,
       rating: profile.rating,
     },
-    today: { earnings: earned(todayAgg._sum), deliveries: todayAgg._count._all },
-    week: { earnings: earned(weekAgg._sum), deliveries: weekAgg._count._all },
+    today: { earnings: withCancelPay(todayAgg._sum, todayStart), deliveries: todayAgg._count._all },
+    week: { earnings: withCancelPay(weekAgg._sum, weekStart), deliveries: weekAgg._count._all },
     goals,
     last7Days: days,
     recent: recent.map((r) => ({
       id: r.id,
-      orderCode: r.order.code,
-      deliveredAt: r.deliveredAt?.toISOString() ?? null,
+      orderCode: r.cancelPaidAt ? `${r.order.code} (cancelled)` : r.order.code,
+      deliveredAt: (r.deliveredAt ?? r.cancelPaidAt)?.toISOString() ?? null,
       earnings: earned(r),
       base: Number(r.baseEarningsAmt),
       tip: 0,

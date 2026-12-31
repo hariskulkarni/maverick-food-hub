@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { AssignmentStatus, OrderStatus } from '@prisma/client';
+
+const m = vi.hoisted(() => ({ pay: vi.fn() }));
+vi.mock('@/server/rider-trip-pay', () => ({ payCancelledTrip: m.pay }));
+
 import { releaseAssignmentOnOrderClose, releaseAssignmentBeforePickup } from '@/server/rider-assignment-release';
 
 function fakeTx(status: AssignmentStatus | null) {
@@ -17,8 +21,10 @@ describe('releaseAssignmentOnOrderClose', () => {
   it.each([OrderStatus.DELIVERY_FAILED, OrderStatus.CANCELLED_BY_ADMIN, OrderStatus.CANCELLED])(
     'closes a picked-up assignment and frees the load slot on %s',
     async (next) => {
+      m.pay.mockClear();
       const tx = fakeTx(AssignmentStatus.PICKED_UP);
       await expect(releaseAssignmentOnOrderClose(tx, 'o1', next)).resolves.toBe('r1');
+      expect(m.pay).toHaveBeenCalledTimes(next === OrderStatus.DELIVERY_FAILED ? 0 : 1); // a cancelled trip is paid, a failed one is not
       expect(tx.riderAssignment.updateMany).toHaveBeenCalledWith({
         where: { id: 'a1', status: AssignmentStatus.PICKED_UP },
         data: { status: AssignmentStatus.CANCELLED },

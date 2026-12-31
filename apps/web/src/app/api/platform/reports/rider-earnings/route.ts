@@ -10,8 +10,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   const assignments = await prisma.riderAssignment.findMany({
     where: {
-      status: 'DELIVERED',
-      deliveredAt: { gte: from, lte: to }
+      // Trips cancelled after pickup are paid too.
+      OR: [{ status: 'DELIVERED', deliveredAt: { gte: from, lte: to } }, { cancelPaidAt: { gte: from, lte: to } }]
     },
     select: {
       riderId: true,

@@ -31,6 +31,7 @@ vi.mock('@/server/db', () => {
     prisma: {
       order: { findUnique: async () => order(), findUniqueOrThrow: async () => order() },
       batchInvitation: { findUnique: async () => inv },
+      riderPreferences: { findUnique: async () => null },
       $transaction: async (fn: any) => fn(tx),
     },
   };

@@ -4,7 +4,7 @@
  * POST /api/platform/messages/[id] — { body } → append a SUPER_ADMIN reply.
  */
 import { NextRequest } from 'next/server';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 import { postMessage, serializeConversation } from '@/server/rider-messaging';
 
@@ -27,7 +27,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('ops:read');
   if (gate instanceof Response) return gate;
 
   const conversation = await loadThread(id);
@@ -50,7 +50,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await requireSuperAdminApi();
+  const session = await requireCapabilityApi('ops:write');
   if (session instanceof Response) return session;
 
   const existing = await prisma.riderConversation.findUnique({

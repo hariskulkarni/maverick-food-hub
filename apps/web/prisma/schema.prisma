@@ -2251,6 +2251,7 @@ model RiderAssignment {
   acceptedAt       DateTime?
   pickedUpAt       DateTime?
   deliveredAt      DateTime?
+  cancelPaidAt     DateTime? // order cancelled after pickup: earningsAmt holds the cancellation pay
   // Earnings breakdown set by super-admin DeliveryPayoutRule + customer tip
   baseEarningsAmt  Decimal          @default(0.00) @db.Decimal(10, 2)
   bonusAmt         Decimal          @default(0.00) @db.Decimal(10, 2) // peak/rain/incentive
@@ -3414,7 +3415,7 @@ model RiderPreferences {
   id             String    @id @default(cuid())
   riderId        String    @unique
   autoAccept     Boolean   @default(false)
-  maxBatchSize   Int       @default(1)
+  maxBatchSize   Int       @default(2)
   notifyRadiusKm Float     @default(5.0)
   preferredZones String[]  @default([])
   breakMode      Boolean   @default(false)

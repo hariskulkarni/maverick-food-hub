@@ -16,7 +16,8 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { can } from '@/server/permissions';
+import { forbidden, requireCapabilityApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { RiderReferralStatus } from '@prisma/client';
@@ -34,13 +35,17 @@ const Body = z.object({
 const ORDER: RiderReferralStatus[] = ['PENDING', 'SIGNED_UP', 'QUALIFIED', 'REWARDED'];
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('riders:write');
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
   const input = await parseJsonBody(req, Body);
   if (!input.ok) return input.response;
   const body = input.data;
+  // Paying the bonus, or changing how much it is, moves money.
+  if ((body.status === 'REWARDED' || body.bonusAmount !== undefined) && !can(gate.user.role, 'finance:write')) {
+    return forbidden('Only a super admin can pay or change a referral bonus.');
+  }
 
   const ref = await prisma.riderReferral.findUnique({ where: { id } });
   if (!ref) return new Response('Not found', { status: 404 });

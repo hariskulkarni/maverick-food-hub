@@ -1,0 +1,55 @@
+/**
+ * Rider pay that is only known when a trip ends. The claim fixes the main amount (server/payouts.ts); these
+ * run inside the order transition that closes the trip, using the pay rule in force when it was assigned.
+ */
+import type { Prisma, RiderAssignment } from '@prisma/client';
+import { cancelledTripPay, deliveryExtras } from '@/lib/payout-math';
+import { istStartOfDay, istStartOfWeek } from '@/lib/ist';
+import { distanceFor, getEffectivePayoutRule } from './payouts';
+
+const minutesBetween = (from: Date, to: Date) => (to.getTime() - from.getTime()) / 60_000;
+
+/**
+ * Waiting, minutes on the road and milestones for a trip just marked DELIVERED at `deliveredAt`. Saves them on
+ * the assignment and returns the amount. Call after updating the rider's profile row in the same transaction:
+ * that lock makes two deliveries of one rider count one after the other, so a milestone is paid once.
+ */
+export async function addDeliveryExtras(tx: Prisma.TransactionClient, a: RiderAssignment, deliveredAt: Date): Promise<number> {
+  const trips = (since: Date) =>
+    tx.riderAssignment.count({ where: { riderId: a.riderId, status: 'DELIVERED', deliveredAt: { gte: since }, id: { not: a.id } } });
+  const { rule } = await getEffectivePayoutRule(a.riderId, a.assignedAt, tx);
+  const order = await tx.order.findUniqueOrThrow({ where: { id: a.orderId }, include: { branch: true, address: true } });
+  // The arrival is measured from the rider's location, not from the "I'm here" button.
+  const arrival = await tx.riderArrival.findUnique({ where: { orderId_phase: { orderId: a.orderId, phase: 'pickup' } } });
+  // An order can change hands: this rider waits from their own assignment on.
+  const waitFrom = arrival && (arrival.at > a.assignedAt ? arrival.at : a.assignedAt);
+  const extra = deliveryExtras(
+    rule,
+    {
+      distanceKm: distanceFor(order),
+      placedAt: a.assignedAt,
+      subtotal: Number(order.subtotal),
+      paymentMethod: order.paymentMethod,
+      waitMinutes: a.pickedUpAt && waitFrom ? minutesBetween(waitFrom, a.pickedUpAt) : 0,
+      activeMinutes: a.pickedUpAt ? minutesBetween(a.pickedUpAt, deliveredAt) : 0,
+      riderTripsTodayBeforeThis: await trips(istStartOfDay(deliveredAt)),
+      riderTripsThisWeekBeforeThis: await trips(istStartOfWeek(deliveredAt)),
+    },
+    Number(a.earningsAmt) - Number(a.tipAmt),
+  );
+  if (extra > 0) {
+    await tx.riderAssignment.update({ where: { id: a.id }, data: { bonusAmt: { increment: extra }, earningsAmt: { increment: extra } } });
+  }
+  return extra;
+}
+
+/** The order was cancelled with the food already on the road: replace the trip's pay with the cancellation share. */
+export async function payCancelledTrip(tx: Prisma.TransactionClient, a: RiderAssignment): Promise<void> {
+  const { rule } = await getEffectivePayoutRule(a.riderId, a.assignedAt, tx);
+  const pay = cancelledTripPay(rule);
+  await tx.riderAssignment.update({
+    where: { id: a.id },
+    data: { baseEarningsAmt: pay, bonusAmt: 0, tipAmt: 0, earningsAmt: pay, cancelPaidAt: pay > 0 ? new Date() : null },
+  });
+  if (pay > 0) await tx.riderProfile.update({ where: { id: a.riderId }, data: { totalEarnings: { increment: pay } } });
+}

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { getEffectivePayoutRule } from '@/server/payouts';
 import { auth } from '@/server/auth';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { clientIp } from '@/server/http/client-ip';
@@ -65,13 +66,29 @@ export async function POST(req: NextRequest) {
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
+  // A rule starts now unless it is scheduled for later; it never reaches back to trips already taken.
+  const now = new Date();
+  const start = data.effectiveFrom && new Date(data.effectiveFrom) > now ? new Date(data.effectiveFrom) : now;
+  const end = data.effectiveTo ? new Date(data.effectiveTo) : null;
+  if (end && end <= start) return Response.json({ error: 'The rule must expire after it starts.' }, { status: 400 });
+
   // Snapshot the rule being superseded (for the audit trail).
-  const prevActive = await prisma.deliveryPayoutRule.findFirst({ where: { isActive: true }, select: { id: true, name: true } });
+  const { platformRule: prevActive } = await getEffectivePayoutRule(null, start);
 
-  // De-activate current rule(s)
-  await prisma.deliveryPayoutRule.updateMany({ where: { isActive: true }, data: { isActive: false, effectiveTo: new Date() } });
-
-  const rule = await prisma.deliveryPayoutRule.create({
+  const rule = await prisma.$transaction(async (tx) => {
+    // Rules that would start while this one runs are replaced by it.
+    await tx.deliveryPayoutRule.updateMany({
+      where: { isActive: true, effectiveFrom: { gte: start, ...(end ? { lt: end } : {}) } },
+      data: { isActive: false, effectiveTo: now }
+    });
+    // Without an end date this rule replaces the running one for good; with one, that rule takes over again afterwards.
+    if (!end) {
+      await tx.deliveryPayoutRule.updateMany({
+        where: { isActive: true, effectiveFrom: { lt: start }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: start } }] },
+        data: { effectiveTo: start, isActive: start > now }
+      });
+    }
+    return tx.deliveryPayoutRule.create({
     data: {
       ...data,
       // decimals
@@ -94,9 +111,10 @@ export async function POST(req: NextRequest) {
       minimumPerDelivery: data.minimumPerDelivery as any,
       maxPerDelivery: data.maxPerDelivery as any,
       isActive: true,
-      effectiveFrom: data.effectiveFrom ? new Date(data.effectiveFrom) : new Date(),
-      effectiveTo: data.effectiveTo ? new Date(data.effectiveTo) : null
+      effectiveFrom: start,
+      effectiveTo: end
     }
+    });
   });
 
   await audit('payout.rule.publish', {
@@ -105,7 +123,7 @@ export async function POST(req: NextRequest) {
     entityType: 'DeliveryPayoutRule',
     entityId: rule.id,
     before: prevActive ? { id: prevActive.id, name: prevActive.name } : null,
-    after: { id: rule.id, name: rule.name, baseAmount: data.baseAmount, perKmAmount: data.perKmAmount },
+    after: { id: rule.id, name: rule.name, baseAmount: data.baseAmount, perKmAmount: data.perKmAmount, effectiveFrom: start, effectiveTo: end },
     ipAddress: clientIp(req.headers)
   });
 

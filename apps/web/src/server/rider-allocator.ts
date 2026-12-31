@@ -14,6 +14,7 @@ import { ensureCodCollection } from './rider-cod';
 import { recordOrderEvent } from './dispatch/events';
 import { sendAssignmentPush } from './rider-push';
 import { lockOrderStatus } from './rider-assignment-release';
+import { inPreferredZone, notOnBreak } from './rider-preferences';
 
 export interface RiderScore {
   riderId: string;
@@ -22,7 +23,12 @@ export interface RiderScore {
   currentLoad: number;
   rating: number;
   score: number;
+  /** Orders the rider is willing to carry at once. */
+  maxOrders: number;
 }
+
+/** A preferred zone counts as being this much closer. */
+const ZONE_BONUS_KM = 2;
 
 export type RiderScorer = (input: {
   rider: { id: string; lat: number | null; lng: number | null; load: number; rating: number };
@@ -63,13 +69,14 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
       isOnline: true,
       approvedAt: { not: null },
       user: { deletedAt: null, suspendedAt: null },
+      ...notOnBreak(),
       OR: [
         { branchId: order.branchId },
         { riderType: RiderType.FLEET },
         { riderType: RiderType.DEDICATED, dedicatedRestaurantId: { not: null } }
       ]
     },
-    include: { user: { select: { name: true, phone: true, isTestAccount: true } } },
+    include: { user: { select: { name: true, phone: true, isTestAccount: true } }, preferences: { select: { preferredZones: true, maxBatchSize: true } } },
     take: 200
   });
   const allowed: typeof riders = [];
@@ -85,6 +92,8 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
   }
   const branchLoc = { lat: order.branch.latitude, lng: order.branch.longitude };
   const delivery = order.address ? { lat: order.address.latitude, lng: order.address.longitude } : branchLoc;
+
+  const places = [order.branch.name, order.branch.line1, order.branch.city, order.branch.postalCode, order.address?.line1, order.address?.line2, order.address?.landmark, order.address?.city, order.address?.postalCode];
 
   return allowed
     .map((r) => {
@@ -102,7 +111,8 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
         distanceKm: Math.round(distance * 10) / 10,
         currentLoad: r.currentLoad,
         rating: r.rating,
-        score
+        score: inPreferredZone(r.preferences?.preferredZones, places) ? score - ZONE_BONUS_KM : score,
+        maxOrders: r.preferences?.maxBatchSize ?? Infinity
       } satisfies RiderScore;
     })
     .sort((a, b) => a.score - b.score);
@@ -118,7 +128,7 @@ export async function autoAssign(
 ): Promise<{ riderId: string } | null> {
   const { excludeRiderIds = [], ...assignOpts } = opts;
   for (const c of await suggestRiders(orderId)) {
-    if (excludeRiderIds.includes(c.riderId)) continue;
+    if (excludeRiderIds.includes(c.riderId) || c.currentLoad >= c.maxOrders) continue;
     try {
       await assignRider(orderId, c.riderId, assignOpts);
       return { riderId: c.riderId };
@@ -188,6 +198,9 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
   if (!eligible.ok) throw new RiderAssignError(eligible.message, eligible.status, eligible.code);
 
   const payout = await computeBasePayout(orderId, { riderId });
+  // Riders who chose auto-accept skip the "accept it" step.
+  const autoAccept = !!(await prisma.riderPreferences.findUnique({ where: { riderId }, select: { autoAccept: true } }))?.autoAccept;
+  const answer = { status: autoAccept ? AssignmentStatus.ACCEPTED : AssignmentStatus.PENDING, acceptedAt: autoAccept ? new Date() : null };
   const earnings = {
     baseEarningsAmt: new Prisma.Decimal(payout.baseAmount),
     bonusAmt: new Prisma.Decimal(+(payout.payout - payout.baseAmount).toFixed(2)),
@@ -207,9 +220,8 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
         where: { id: prev.id, status: prev.status },
         data: {
           riderId,
-          status: AssignmentStatus.PENDING,
+          ...answer,
           assignedAt: new Date(),
-          acceptedAt: null,
           claimedAt: null,
           pickedUpAt: null,
           deliveredAt: null,
@@ -228,7 +240,7 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
       assn = await tx.riderAssignment.findUniqueOrThrow({ where: { id: prev.id } });
     } else {
       assn = await tx.riderAssignment.create({
-        data: { orderId, riderId, status: AssignmentStatus.PENDING, ...earnings }
+        data: { orderId, riderId, ...answer, ...earnings }
       });
     }
     await tx.riderProfile.update({ where: { id: riderId }, data: { currentLoad: { increment: 1 } } });
@@ -244,8 +256,8 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
     source: opts.source ?? 'ADMIN',
     actorId: opts.actorId ?? null,
     riderId,
-    meta: { via: opts.via ?? 'assign', ...(prev ? { previousRiderId: prev.riderId } : {}) },
+    meta: { via: opts.via ?? 'assign', ...(autoAccept ? { autoAccepted: true } : {}), ...(prev ? { previousRiderId: prev.riderId } : {}) },
   });
-  sendAssignmentPush(riderId, orderId).catch(() => {});
+  sendAssignmentPush(riderId, orderId, autoAccept).catch(() => {});
   return a;
 }

@@ -125,8 +125,9 @@ export function BreakModeCard({
   }
 
   // ── On break ───────────────────────────────────────────────────────────────
-  if (prefs.breakMode) {
-    const left = prefs.breakUntil ? minutesLeft(prefs.breakUntil) : 0;
+  const left = prefs.breakUntil ? minutesLeft(prefs.breakUntil) : 0;
+  // The server gives orders again as soon as the time is up.
+  if (prefs.breakMode && !(prefs.breakUntil && left <= 0)) {
     return (
       <View style={[styles.card, styles.cardOnBreak]}>
         <View style={styles.headRow}>

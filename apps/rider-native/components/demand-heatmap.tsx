@@ -13,6 +13,7 @@ import { useRef } from 'react';
 import MapView, { Marker, Circle } from 'react-native-maps';
 import { View, Text, StyleSheet } from 'react-native';
 import { colors, radius, spacing, font, shadow } from '../lib/theme';
+import { mapsAvailable } from '../lib/maps';
 import type { HeatmapPoint, DemandIntensity } from '../lib/api-dispatch';
 
 export interface HeatmapRider {
@@ -63,6 +64,16 @@ export function DemandHeatmap({
       <View style={styles.placeholder}>
         <Text style={styles.placeholderText}>
           No open orders on the map right now. Check back in a few minutes.
+        </Text>
+      </View>
+    );
+  }
+
+  if (!mapsAvailable) {
+    return (
+      <View style={styles.placeholder}>
+        <Text style={styles.placeholderText}>
+          The map is not available in this version. The busy areas are listed on this screen.
         </Text>
       </View>
     );

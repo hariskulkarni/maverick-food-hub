@@ -58,19 +58,24 @@ export function ReservationsClient({
     [filter, initial]
   );
 
-  async function act(id: string, action: 'confirm' | 'seat' | 'complete' | 'noshow' | 'cancel') {
+  async function act(r: Reservation, action: 'confirm' | 'seat' | 'complete' | 'noshow' | 'cancel') {
     let reason: string | undefined;
     if (action === 'cancel') {
-      reason = window.prompt('Reason for cancellation (optional)') ?? undefined;
+      const deposit = r.depositPaid && r.depositAmount > 0
+        ? `\n\nThis guest paid a ₹${r.depositAmount} deposit. Flavrly does not send it back: return it to the guest yourself.`
+        : '';
+      const typed = window.prompt(`Cancel reservation ${r.code}? Press OK to cancel it.${deposit}\n\nReason (optional):`);
+      if (typed === null) return; // closed the box: keep the reservation
+      reason = typed.trim() || undefined;
     }
-    setBusyId(id);
+    setBusyId(r.id);
     try {
-      const r = await fetch(`/api/admin/reservations/${id}`, {
+      const res = await fetch(`/api/admin/reservations/${r.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, reason })
       });
-      if (!r.ok) { await reportApiError(r, 'Action failed'); return; }
+      if (!res.ok) { await reportApiError(res, 'Action failed'); return; }
       toast.success('Reservation updated');
       router.refresh();
     } finally {
@@ -136,19 +141,19 @@ export function ReservationsClient({
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {(r.status === 'PENDING') && (
-                    <Action onClick={() => act(r.id, 'confirm')} busy={busyId === r.id} icon={Check}>Confirm</Action>
+                    <Action onClick={() => act(r, 'confirm')} busy={busyId === r.id} icon={Check}>Confirm</Action>
                   )}
                   {(r.status === 'PENDING' || r.status === 'CONFIRMED') && (
-                    <Action onClick={() => act(r.id, 'seat')} busy={busyId === r.id} icon={Armchair}>Seat</Action>
+                    <Action onClick={() => act(r, 'seat')} busy={busyId === r.id} icon={Armchair}>Seat</Action>
                   )}
                   {r.status === 'SEATED' && (
-                    <Action onClick={() => act(r.id, 'complete')} busy={busyId === r.id} icon={CircleCheck}>Complete</Action>
+                    <Action onClick={() => act(r, 'complete')} busy={busyId === r.id} icon={CircleCheck}>Complete</Action>
                   )}
                   {(r.status === 'PENDING' || r.status === 'CONFIRMED') && (
-                    <Action onClick={() => act(r.id, 'noshow')} busy={busyId === r.id} icon={UserX}>No-show</Action>
+                    <Action onClick={() => act(r, 'noshow')} busy={busyId === r.id} icon={UserX}>No-show</Action>
                   )}
                   {r.status !== 'COMPLETED' && r.status !== 'CANCELLED' && r.status !== 'NO_SHOW' && (
-                    <Action onClick={() => act(r.id, 'cancel')} busy={busyId === r.id} icon={X} danger>Cancel</Action>
+                    <Action onClick={() => act(r, 'cancel')} busy={busyId === r.id} icon={X} danger>Cancel</Action>
                   )}
                 </div>
               </CardContent>

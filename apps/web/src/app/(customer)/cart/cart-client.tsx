@@ -192,6 +192,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
             <Textarea
               className="mt-2"
               rows={3}
+              maxLength={500}
               placeholder="Less spicy, no onions, deliver to security gate, etc."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
