@@ -130,7 +130,7 @@ function ShiftCard({
                   busy && styles.btnDisabled,
                 ]}
               >
-                <Text style={styles.actionGhostText}>Cancel</Text>
+                <Text style={styles.actionGhostText}>Cancel shift</Text>
               </Pressable>
             </>
           ) : (

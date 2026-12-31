@@ -441,7 +441,7 @@ function DocCard({
                 size={16}
                 color={colors.success}
               />
-              <Text style={styles.fileName} numberOfLines={1}>
+              <Text translate="no" style={styles.fileName} numberOfLines={1}>
                 {file.name}
               </Text>
             </View>

@@ -13,14 +13,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { HelpBlocks } from '../components/help-blocks';
-import { help, articleKey, readCache, type HelpArticle, type HelpLang } from '../lib/api-help';
+import { getLang } from '../lib/i18n';
+import { help, HELP_LANGS, articleKey, readCache, type HelpArticle, type HelpLang } from '../lib/api-help';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
 export default function HelpArticleScreen() {
   const params = useLocalSearchParams<{ slug: string; lang?: string }>();
   const slug = String(params.slug ?? '');
-  const [lang, setLang] = useState<HelpLang>(params.lang === 'hi' ? 'hi' : 'en');
+  const [lang, setLang] = useState<HelpLang>(HELP_LANGS.find((l) => l.code === params.lang)?.code ?? getLang());
   const [article, setArticle] = useState<HelpArticle | null>(null);
   const [offlineSince, setOfflineSince] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export default function HelpArticleScreen() {
     }
   }
 
-  const otherLang = article?.availableLanguages.find((l) => l !== article.language);
+  const otherLangs = HELP_LANGS.filter((l) => article && l.code !== article.language && article.availableLanguages.includes(l.code));
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -106,11 +107,11 @@ export default function HelpArticleScreen() {
           ) : null}
           <Text style={styles.title}>{article.title}</Text>
           <Text style={styles.summary}>{article.summary}</Text>
-          {otherLang ? (
-            <Pressable onPress={() => setLang(otherLang)} hitSlop={6}>
-              <Text style={styles.langLink}>{otherLang === 'hi' ? 'हिंदी में पढ़ें' : 'Read in English'}</Text>
+          {otherLangs.map((l) => (
+            <Pressable key={l.code} onPress={() => setLang(l.code)} hitSlop={6}>
+              <Text translate="no" style={styles.langLink}>{l.read}</Text>
             </Pressable>
-          ) : null}
+          ))}
 
           <View style={styles.body}>
             <HelpBlocks blocks={article.blocks} lang={article.language} />

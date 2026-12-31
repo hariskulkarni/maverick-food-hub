@@ -111,7 +111,7 @@ export type TrainingCategory =
   | 'EARNINGS'
   | 'APP_GUIDE';
 
-export type TrainingLang = 'en' | 'hi';
+export type TrainingLang = 'en' | 'hi' | 'te';
 
 export type TrainingState = 'NOT_STARTED' | 'IN_PROGRESS' | 'QUIZ_READY' | 'CERTIFIED' | 'RECERT_REQUIRED';
 

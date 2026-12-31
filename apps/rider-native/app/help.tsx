@@ -22,8 +22,10 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
+import { getLang } from '../lib/i18n';
 import {
   help,
+  HELP_LANGS,
   indexKey,
   readCache,
   splitHighlight,
@@ -55,7 +57,7 @@ function Highlighted({ text, style }: { text: string; style: object }) {
 }
 
 export default function HelpScreen() {
-  const [lang, setLang] = useState<HelpLang>('en');
+  const [lang, setLang] = useState<HelpLang>(getLang());
   const [categories, setCategories] = useState<HelpCategory[] | null>(null);
   const [offlineSince, setOfflineSince] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +136,7 @@ export default function HelpScreen() {
     };
   }, [q, lang, localHits]);
 
+  const next = HELP_LANGS[(HELP_LANGS.findIndex((l) => l.code === lang) + 1) % HELP_LANGS.length]!;
   const openArticle = (slug: string) => router.push({ pathname: '/help-article', params: { slug, lang } });
 
   return (
@@ -142,12 +145,12 @@ export default function HelpScreen() {
         title={lang === 'hi' ? 'सहायता केंद्र' : 'Help center'}
         right={
           <Pressable
-            onPress={() => setLang((l) => (l === 'en' ? 'hi' : 'en'))}
+            onPress={() => setLang(next.code)}
             style={styles.langBtn}
             accessibilityRole="button"
             accessibilityLabel="Switch language"
           >
-            <Text style={styles.langText}>{lang === 'en' ? 'हिं' : 'EN'}</Text>
+            <Text translate="no" style={styles.langText}>{next.short}</Text>
           </Pressable>
         }
       />

@@ -89,7 +89,7 @@ export default function CustomerFeedbackScreen() {
               <Text style={styles.rating}>
                 {item.deliveryRating != null ? `${item.deliveryRating} ★` : 'No delivery rating'}
               </Text>
-              {item.comment ? <Text style={styles.comment}>&ldquo;{item.comment}&rdquo;</Text> : null}
+              {item.comment ? <Text translate="no" style={styles.comment}>&ldquo;{item.comment}&rdquo;</Text> : null}
               <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST })}</Text>
             </View>
           )}

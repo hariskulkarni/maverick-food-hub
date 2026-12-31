@@ -199,7 +199,7 @@ export default function EmergencyContactsScreen() {
                   </View>
                   <View style={styles.contactInfo}>
                     <View style={styles.contactNameRow}>
-                      <Text style={styles.contactName}>{c.name}</Text>
+                      <Text translate="no" style={styles.contactName}>{c.name}</Text>
                       {c.isPrimary ? (
                         <View style={styles.primaryBadge}>
                           <Text style={styles.primaryBadgeText}>PRIMARY</Text>

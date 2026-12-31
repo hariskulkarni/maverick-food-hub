@@ -217,7 +217,7 @@ function RouteBlock({
             {o.branch?.restaurantName ?? o.branch?.name ?? 'Restaurant'}
           </Text>
           {o.branch?.restaurantName && o.branch?.name ? (
-            <Text style={styles.routeSub}>{o.branch.name}</Text>
+            <Text translate="no" style={styles.routeSub}>{o.branch.name}</Text>
           ) : null}
         </View>
       </View>

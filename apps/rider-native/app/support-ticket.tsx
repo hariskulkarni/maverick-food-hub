@@ -173,7 +173,7 @@ export default function SupportTicketScreen() {
                         {m.authorName || 'Support'}
                       </Text>
                     ) : null}
-                    <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>
+                    <Text translate="no" style={[styles.bubbleText, mine && styles.bubbleTextMine]}>
                       {m.body}
                     </Text>
                     <Text style={[styles.bubbleTime, mine && styles.bubbleTimeMine]}>

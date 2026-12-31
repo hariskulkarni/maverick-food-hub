@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { LanguageSwitch } from '../../components/language-switch';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 
 export default function LoginScreen() {
@@ -77,6 +78,8 @@ export default function LoginScreen() {
               <Text style={styles.riderPillText}>RIDER</Text>
             </View>
           </View>
+
+          <LanguageSwitch />
 
           {/* Heading */}
           <View style={styles.heading}>
