@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Toaster } from 'sonner';
 import '@/styles/globals.css';
 import { brand } from '@/lib/brand';
@@ -9,11 +9,17 @@ import { ClientErrorReporter } from '@/components/observability/client-error-rep
 // One friendly geometric-sans family across the whole product (body + headings),
 // mirroring Swiggy's single-typeface look. `--font-display` is bound to the same
 // family in globals.css (headings just use heavier weights).
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-sans',
+// Plus Jakarta Sans (SIL Open Font License 1.1). Kept here because a build that asks Google Fonts fails
+// whenever Google answers with a link that has no file ending. The second file holds letters such as the rupee sign.
+const latin = localFont({ src: './fonts/plus-jakarta-sans-latin.woff2', weight: '400 800', variable: '--font-latin', display: 'swap' });
+const latinExt = localFont({
+  src: './fonts/plus-jakarta-sans-latin-ext.woff2',
+  weight: '400 800',
+  variable: '--font-latin-ext',
   display: 'swap',
-  weight: ['400', '500', '600', '700', '800'],
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF' }],
 });
 
 export const metadata: Metadata = {
@@ -68,7 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     //     alone doesn't always take effect.
     // This applies to every route in the app (customer, admin, platform,
     // kitchen) so no future page can regress.
-    <html lang="en" className={`${jakarta.variable} overflow-x-hidden`}>
+    <html lang="en" className={`${latin.variable} ${latinExt.variable} overflow-x-hidden`}>
       <body className="min-h-dvh max-w-[100vw] overflow-x-hidden antialiased flex flex-col">
         {/*
           {children} fills the flex column; BuiltCredit sits at the absolute
