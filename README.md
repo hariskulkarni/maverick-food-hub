@@ -521,7 +521,8 @@ Full list: [`apps/web/.env.example`](apps/web/.env.example) and [`deploy/.env.pr
 | `PUBLIC_HOST`, `PORTAL_HOST` | Customer and staff hostnames (default `flavrly.in`, `portal.flavrly.in`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Customer Google sign-in |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` | Google Business Profile (reviews) |
-| `GOOGLE_MAPS_API_KEY`, `GOOGLE_PLACES_API_KEY` | Maps and Places features |
+| `GOOGLE_PLACES_API_KEY` | Restaurant lookup for Google reviews |
+| `VALHALLA_URL`, `PHOTON_URL`, `NOMINATIM_URL` | Our own road engine and place search (`scripts/maps/README.md`) |
 | `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_WEBHOOK_USERNAME`, `PHONEPE_WEBHOOK_PASSWORD` | PhonePe checkout and webhook authentication |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay checkout and webhooks |
 | `NOTIFIER_SMS`, `TWOFACTOR_API_KEY` | SMS / OTP delivery |

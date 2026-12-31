@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import tls from 'node:tls';
 import dns from 'node:dns/promises';
 import { prisma } from '../db';
+import { mapServicesNote } from '../geo/status-note';
 import { recordProbe, pruneProbeHistory, type ObsStatus } from './store';
 
 function siteHost(): { host: string; isHttps: boolean } {
@@ -195,9 +196,9 @@ async function probeIntegrations(): Promise<void> {
     },
     {
       target: 'integration:maps',
-      label: 'Google Maps',
-      configured: !!process.env.GOOGLE_MAPS_API_KEY,
-      note: process.env.GOOGLE_MAPS_API_KEY ? 'API key set' : 'No API key (OSM/Leaflet fallback in use)',
+      label: 'Maps (our own road and place search)',
+      configured: !!process.env.VALHALLA_URL,
+      note: mapServicesNote(),
     },
     {
       target: 'integration:storage',

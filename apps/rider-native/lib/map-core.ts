@@ -1,0 +1,67 @@
+/**
+ * Map sums with no phone parts, tested in apps/web/__tests__/lib/rider-guidance.test.ts:
+ * import nothing native here.
+ */
+import type { LatLng } from './geo';
+
+/** [west, south, east, north] */
+export type Bounds = [number, number, number, number];
+
+/** The box round these points, never smaller than about 1.5 km across. Null without points. */
+export function boundsOf(points: LatLng[], minDeg = 0.015): Bounds | null {
+  if (points.length === 0) return null;
+  const lats = points.map((p) => p.lat);
+  const lngs = points.map((p) => p.lng);
+  const padLat = Math.max(0, minDeg - (Math.max(...lats) - Math.min(...lats))) / 2;
+  const padLng = Math.max(0, minDeg - (Math.max(...lngs) - Math.min(...lngs))) / 2;
+  return [Math.min(...lngs) - padLng, Math.min(...lats) - padLat, Math.max(...lngs) + padLng, Math.max(...lats) + padLat];
+}
+
+const IST_OFFSET_H = 5.5;
+
+/** The dark map is used from 6:30 in the evening to 6 in the morning, India time. */
+export function isNight(now: number): boolean {
+  const hour = (now / 3_600_000 + IST_OFFSET_H) % 24;
+  return hour >= 18.5 || hour < 6;
+}
+
+interface StyleLike {
+  layers: { type: string; 'source-layer'?: string }[];
+  sources: Record<string, unknown>;
+}
+
+/**
+ * The map style without country and state borders and without 3D buildings (slow on
+ * cheap phones). `tiles` replaces the tile address with the one a saved area was downloaded from.
+ */
+export function slimStyle<T extends StyleLike>(style: T, tiles?: string[]): T {
+  return {
+    ...style,
+    layers: style.layers.filter((l) => l['source-layer'] !== 'boundary' && l.type !== 'fill-extrusion'),
+    sources: tiles
+      ? { ...style.sources, openmaptiles: { type: 'vector', tiles, minzoom: 0, maxzoom: 14 } }
+      : style.sources,
+  };
+}
+
+/** Half the width of the area a rider can save, in km. */
+export const SAVE_RADIUS_KM = 10;
+export const SAVE_ZOOMS = { min: 8, max: 14 };
+
+export function saveBounds(c: LatLng): Bounds {
+  const dLat = SAVE_RADIUS_KM / 111.2;
+  const dLng = dLat / Math.cos((c.lat * Math.PI) / 180);
+  return [c.lng - dLng, c.lat - dLat, c.lng + dLng, c.lat + dLat];
+}
+
+/** How many map tiles a saved area needs. */
+export function tileCount([w, s, e, n]: Bounds, min: number, max: number): number {
+  const x = (lng: number, z: number) => Math.floor(((lng + 180) / 360) * 2 ** z);
+  const y = (lat: number, z: number) => {
+    const r = (lat * Math.PI) / 180;
+    return Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * 2 ** z);
+  };
+  let total = 0;
+  for (let z = min; z <= max; z++) total += (x(e, z) - x(w, z) + 1) * (y(s, z) - y(n, z) + 1);
+  return total;
+}

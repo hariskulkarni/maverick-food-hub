@@ -1,10 +1,13 @@
 /**
- * Rider allocator: scores online riders by distance + current load + ETA.
- * v1: distance + load only (heuristic). v2 hook: pluggable scorer for ML.
+ * Rider allocator: scores online riders by distance + current load + rating.
+ * With the road engine on, the nearest few are compared by road time instead of
+ * straight-line distance; without it the order is the straight-line one.
  */
 
 import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
+import { engineConfigured, engineMatrix } from './geo/engine';
+import { EST_MIN_PER_KM } from './geo/plan';
 import { AssignmentStatus, OrderEventSource, OrderStatus, Prisma, RiderType } from '@prisma/client';
 import { publish } from './realtime';
 import { riderCanClaimOrder, resolveDedicatedGroup } from './rider-sourcing';
@@ -95,7 +98,7 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
 
   const places = [order.branch.name, order.branch.line1, order.branch.city, order.branch.postalCode, order.address?.line1, order.address?.line2, order.address?.landmark, order.address?.city, order.address?.postalCode];
 
-  return allowed
+  const ranked = allowed
     .map((r) => {
       const score = scorer({
         rider: { id: r.id, lat: r.currentLat, lng: r.currentLng, load: r.currentLoad, rating: r.rating },
@@ -116,6 +119,40 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
       } satisfies RiderScore;
     })
     .sort((a, b) => a.score - b.score);
+  return branchLoc.lat != null && branchLoc.lng != null
+    ? byRoadTime(ranked, new Map(allowed.map((r) => [r.id, { lat: r.currentLat, lng: r.currentLng }])), { lat: branchLoc.lat, lng: branchLoc.lng })
+    : ranked;
+}
+
+const SHORTLIST = 5;
+
+/**
+ * Re-orders the best few by road time to the restaurant, in one engine call.
+ * Everybody else keeps their place, and so does the whole list when the engine does not answer.
+ */
+export async function byRoadTime(
+  ranked: RiderScore[],
+  at: Map<string, { lat: number | null; lng: number | null }>,
+  branch: { lat: number; lng: number }
+): Promise<RiderScore[]> {
+  if (!engineConfigured()) return ranked;
+  const short = ranked.flatMap((r, slot) => {
+    const p = at.get(r.riderId);
+    return p?.lat != null && p.lng != null ? [{ r, slot, from: { lat: p.lat, lng: p.lng } }] : [];
+  }).slice(0, SHORTLIST);
+  if (short.length < 2) return ranked;
+  try {
+    const { min } = await engineMatrix(short.map((s) => s.from), [branch]);
+    const out = [...ranked];
+    short
+      // The straight-line part of the score, swapped for the road time in the same unit.
+      .map(({ r, from }, i) => ({ ...r, score: r.score - haversineKm(from, branch) + min[i]![0]! / EST_MIN_PER_KM }))
+      .sort((a, b) => a.score - b.score)
+      .forEach((r, i) => { out[short[i]!.slot] = r; });
+    return out;
+  } catch {
+    return ranked;
+  }
 }
 
 /** Reasons that concern the order, not the candidate: trying the next rider cannot help. */

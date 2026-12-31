@@ -8,22 +8,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type L from 'leaflet';
-import { Plus, Minus, LocateFixed, Maximize2, Layers } from 'lucide-react';
-
-export interface MapLayerToggle {
-  id: string;
-  label: string;
-  visible: boolean;
-  onToggle: (next: boolean) => void;
-}
+import L from 'leaflet';
+import { Plus, Minus, LocateFixed, Maximize2, Shrink } from 'lucide-react';
+import { toast } from 'sonner';
 
 export interface MapControlsProps {
   mapRef: React.RefObject<L.Map | null>;
-  /** Optional bounds for the "fit bounds" button. */
-  bounds?: L.LatLngBoundsExpression;
-  /** Optional layer toggles, rendered inside the Layers popover. */
-  layers?: MapLayerToggle[];
+  /** Shows everything on the map. */
+  onFit?: () => void;
   /** Override the recenter zoom level (default 15). */
   recenterZoom?: number;
 }
@@ -43,45 +35,45 @@ function PillButton({
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="grid h-9 w-9 place-items-center rounded-full bg-white text-gray-700 shadow-md ring-1 ring-black/5 transition hover:bg-gray-50 active:scale-95"
+      className="grid size-11 place-items-center rounded-full bg-white text-gray-700 shadow-md ring-1 ring-black/5 transition hover:bg-gray-50 active:scale-95"
     >
       {children}
     </button>
   );
 }
 
-export function MapControls({ mapRef, bounds, layers, recenterZoom = 15 }: MapControlsProps) {
-  const [layersOpen, setLayersOpen] = useState(false);
+export function MapControls({ mapRef, onFit, recenterZoom = 15 }: MapControlsProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const meRef = useRef<L.CircleMarker | null>(null);
+
+  // iPhones have no full screen for page parts.
+  const canFullscreen = document.fullscreenEnabled;
 
   const zoomIn = useCallback(() => mapRef.current?.zoomIn(), [mapRef]);
   const zoomOut = useCallback(() => mapRef.current?.zoomOut(), [mapRef]);
 
   const recenter = useCallback(() => {
     const map = mapRef.current;
-    if (!map || typeof navigator === 'undefined' || !navigator.geolocation) return;
+    if (!map) return;
+    if (!navigator.geolocation) return void toast.error('This device cannot share its location.');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        map.flyTo([pos.coords.latitude, pos.coords.longitude], recenterZoom, { duration: 0.8 });
+        if (mapRef.current !== map) return; // the screen closed while we waited
+        const at: L.LatLngTuple = [pos.coords.latitude, pos.coords.longitude];
+        meRef.current?.remove();
+        meRef.current = L.circleMarker(at, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1, interactive: false }).addTo(map);
+        map.flyTo(at, recenterZoom, { duration: 0.8 });
       },
-      () => {
-        /* user denied / unavailable — no-op */
-      },
+      () => toast.error('We could not get your location. Check that this site may use it.'),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 }
     );
   }, [mapRef, recenterZoom]);
 
-  const fitBounds = useCallback(() => {
-    const map = mapRef.current;
-    if (!map || !bounds) return;
-    map.fitBounds(bounds, { padding: [40, 40] });
-  }, [mapRef, bounds]);
-
   const toggleFullscreen = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
-    const container = map.getContainer();
+    // The wrapper, so that these buttons and the panels stay visible too.
+    const container = map.getContainer().parentElement ?? map.getContainer();
     if (!document.fullscreenElement) {
       void container.requestFullscreen?.();
     } else {
@@ -100,18 +92,6 @@ export function MapControls({ mapRef, bounds, layers, recenterZoom = 15 }: MapCo
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, [mapRef]);
 
-  // Close the layers popover on outside click.
-  useEffect(() => {
-    if (!layersOpen) return;
-    function onDocClick(e: MouseEvent) {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setLayersOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [layersOpen]);
-
   return (
     <div className="pointer-events-none absolute right-3 top-3 z-[400] flex flex-col items-end gap-2">
       <div className="pointer-events-auto flex flex-col gap-1.5">
@@ -121,44 +101,18 @@ export function MapControls({ mapRef, bounds, layers, recenterZoom = 15 }: MapCo
         <PillButton onClick={zoomOut} title="Zoom out">
           <Minus className="size-4" />
         </PillButton>
-        <PillButton onClick={recenter} title="Recenter on me">
+        <PillButton onClick={recenter} title="My location">
           <LocateFixed className="size-4" />
         </PillButton>
-        {bounds && (
-          <PillButton onClick={fitBounds} title="Fit bounds">
+        {onFit && (
+          <PillButton onClick={onFit} title="Show everything">
             <span className="text-[10px] font-bold leading-none">FIT</span>
           </PillButton>
         )}
-        <PillButton onClick={toggleFullscreen} title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
-          <Maximize2 className="size-4" />
-        </PillButton>
-        {layers && layers.length > 0 && (
-          <div className="relative" ref={popoverRef}>
-            <PillButton onClick={() => setLayersOpen((v) => !v)} title="Layers">
-              <Layers className="size-4" />
-            </PillButton>
-            {layersOpen && (
-              <div className="absolute right-11 top-0 min-w-[160px] rounded-lg bg-white p-2 shadow-lg ring-1 ring-black/5">
-                <div className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                  Layers
-                </div>
-                {layers.map((layer) => (
-                  <label
-                    key={layer.id}
-                    className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-gray-50"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={layer.visible}
-                      onChange={(e) => layer.onToggle(e.target.checked)}
-                      className="size-3.5 accent-emerald-600"
-                    />
-                    <span className="text-gray-700">{layer.label}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
+        {canFullscreen && (
+          <PillButton onClick={toggleFullscreen} title={isFullscreen ? 'Exit full screen' : 'Full screen'}>
+            {isFullscreen ? <Shrink className="size-4" /> : <Maximize2 className="size-4" />}
+          </PillButton>
         )}
       </div>
     </div>

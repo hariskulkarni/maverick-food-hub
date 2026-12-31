@@ -1,17 +1,7 @@
-/**
- * Reusable map widgets for vanilla Leaflet maps.
- * Owners may compose these around any L.Map instance — see existing maps
- * under src/app/(customer)/orders/[id]/delivery-map-inner.tsx etc.
- */
-
-export { MapControls } from './controls';
-export type { MapControlsProps, MapLayerToggle } from './controls';
-
-export { StyleToggle, MAP_STYLES, getStoredMapStyle } from './style-toggle';
-export type { StyleToggleProps, MapStyleId, MapStyleSpec } from './style-toggle';
-
-export { useTileLayer } from './use-tile-layer';
-export type { UseTileLayerOptions, UseTileLayerResult } from './use-tile-layer';
-
+/** Shared pieces for every Leaflet map. Browser only: Leaflet needs `window`, so load maps with next/dynamic (ssr: false). */
+export { addBasemap, type Basemap, type MapStyleId } from './basemap';
+export { MapControls, type MapControlsProps } from './controls';
+export { StyleToggle } from './style-toggle';
+export { glideMarker } from './glide-marker';
 export { SearchBox } from './search-box';
 export type { SearchBoxProps } from './search-box';

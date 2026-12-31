@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Bike, Truck, Activity, Timer, WifiOff } from 'lucide-react';
 // Use the SSR-safe loader — Leaflet touches `window` at import time, which
@@ -26,7 +27,7 @@ import {
   type VisibleLayers
 } from '@/components/live-rider-fleet-map-loader';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { computeFleetStats, formatAgo, withWaitingRiders, type WaitingRider } from '@/lib/live-fleet';
+import { computeFleetStats, formatAgo, withWaitingRiders, type WaitingOrder, type WaitingRider } from '@/lib/live-fleet';
 
 interface Props {
   /** Server snapshot (server/live-fleet.ts): real fix times, leg + destination per rider. */
@@ -35,6 +36,10 @@ interface Props {
   customers: CustomerPin[];
   /** Online riders with no GPS fix to plot yet (server/live-fleet.ts). */
   waiting?: WaitingRider[];
+  /** Orders no rider has yet (server/waiting-orders.ts). */
+  waitingOrders?: WaitingOrder[];
+  /** Restaurant admins assign with the same dialog and routes as before. */
+  canAssign?: boolean;
   isSuperAdmin?: boolean;
   channel?: string;
   /** Whether to render the branch dropdown. Hidden on the admin page since
@@ -54,7 +59,7 @@ const STATUS_TABS: { id: StatusFilter; label: string }[] = [
   { id: 'SIGNAL_LOST', label: 'Signal lost' }
 ];
 
-export function LivePlatformClient({ initial, branches, customers: initialCustomers, waiting: initialWaiting = [], isSuperAdmin = true, channel = 'platform:riders', showBranchFilter = true, pollUrl }: Props) {
+export function LivePlatformClient({ initial, branches, customers: initialCustomers, waiting: initialWaiting = [], waitingOrders, canAssign, isSuperAdmin = true, channel = 'platform:riders', showBranchFilter = true, pollUrl }: Props) {
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [branchId, setBranchId] = useState<string>('');
   const [layers, setLayers] = useState<VisibleLayers>({ branches: true, customers: false, trails: false });
@@ -67,6 +72,13 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
     const t = setInterval(() => setNow(Date.now()), 5_000);
     return () => clearInterval(t);
   }, []);
+
+  // The waiting orders come with the page, so load it again now and then.
+  const router = useRouter();
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) router.refresh(); }, 30_000);
+    return () => clearInterval(t);
+  }, [router]);
 
   // Branch filter narrows pins (rider home base or destination) — for the demo
   // we simply scope `branches` shown on the map; rider scoping happens server-side
@@ -123,7 +135,7 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
               onClick={() => setStatus(t.id)}
               aria-pressed={status === t.id}
               className={
-                'rounded-full px-3 py-1 text-xs font-medium transition-colors ' +
+                'min-h-11 rounded-full px-3 py-1 text-xs font-medium transition-colors ' +
                 (status === t.id ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/70 text-muted-foreground')
               }
             >
@@ -163,6 +175,11 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
           active={layers.trails}
           onChange={(v) => setLayers((l) => ({ ...l, trails: v }))}
         />
+        <LayerToggle
+          label="Busy areas"
+          active={Boolean(layers.heat)}
+          onChange={(v) => setLayers((l) => ({ ...l, heat: v }))}
+        />
       </div>
 
       <Card className="overflow-hidden">
@@ -176,6 +193,9 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
             statusFilter={status}
             visibleLayers={layers}
             isSuperAdmin={isSuperAdmin}
+            waitingOrders={waitingOrders}
+            canAssign={canAssign}
+            onOrdersChanged={router.refresh}
             pollUrl={pollUrl}
             onPositionsChange={setPositions}
             onCustomersChange={setCustomers}
@@ -209,9 +229,10 @@ function LayerToggle({ label, active, onChange }: { label: string; active: boole
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={() => onChange(!active)}
       className={
-        'rounded-full px-3 py-1 text-xs font-medium border transition-colors ' +
+        'min-h-11 rounded-full px-3 py-1 text-xs font-medium border transition-colors ' +
         (active
           ? 'bg-primary/10 text-primary border-primary/40'
           : 'bg-muted text-muted-foreground border-transparent hover:bg-muted/70')

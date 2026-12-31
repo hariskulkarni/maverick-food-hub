@@ -7,7 +7,7 @@
  *  - Place search box above the map (components/map/search-box.tsx), which also
  *    holds the "Use my location" button → geolocation API → flies the pin.
  *  - Click the map OR drag the pin → reverse-geocode + fire onChange.
- *  - Lat/lng chip overlay at bottom-right.
+ *  - Lat/lng chip overlay at bottom-right; Plus Code, copy and share below the map.
  *
  * `onChange` fires on EVERY change: drag-end, search-pick, geolocate, map click.
  * Parents who need address fields should read `line1/city/state/postalCode`
@@ -18,7 +18,10 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Loader2 } from 'lucide-react';
+import { drawAccuracy, PinTools } from '@/components/address-picker';
+import { addBasemap } from '@/components/map/basemap';
 import { SearchBox } from '@/components/map/search-box';
+import { accuracyNote } from '@/lib/geo/pin';
 
 export interface BranchLocationChange {
   lat: number;
@@ -65,6 +68,9 @@ export function BranchLocationPicker({ initial, onChange, height = '360px' }: Pr
       : null
   );
   const [busy, setBusy] = useState(false);
+  const circleRef = useRef<L.Circle | null>(null);
+  /** What to know about "Use my location": it failed, or it is not exact. */
+  const [geoNote, setGeoNote] = useState<string | null>(null);
 
   // ------------------- Map init -------------------
   useEffect(() => {
@@ -76,10 +82,7 @@ export function BranchLocationPicker({ initial, onChange, height = '360px' }: Pr
       scrollWheelZoom: true
     });
     mapRef.current = map;
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19
-    }).addTo(map);
+    addBasemap(map);
 
     const m = L.marker([start.lat, start.lng], { icon: makeBranchIcon(), draggable: true }).addTo(map);
     markerRef.current = m;
@@ -125,6 +128,9 @@ export function BranchLocationPicker({ initial, onChange, height = '360px' }: Pr
   // ------------------- onChange path -------------------
   async function handleMove(lat: number, lng: number, doReverse: boolean) {
     setCoords({ lat, lng });
+    circleRef.current?.remove();
+    circleRef.current = null;
+    setGeoNote(null);
     if (!doReverse) {
       onChangeRef.current({ lat, lng });
       return;
@@ -147,15 +153,18 @@ export function BranchLocationPicker({ initial, onChange, height = '360px' }: Pr
 
   // ------------------- Geolocation -------------------
   function useMyLocation() {
-    if (!('geolocation' in navigator)) return;
+    const failed = 'We could not find your location. Allow location for this site, or search or tap the map.';
+    if (!('geolocation' in navigator)) return setGeoNote(failed);
     setBusy(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const { latitude, longitude } = pos.coords;
-        flyTo(latitude, longitude, 17);
-        handleMove(latitude, longitude, true);
+        const { latitude, longitude, accuracy } = pos.coords;
+        void handleMove(latitude, longitude, true);
+        setGeoNote(accuracyNote(accuracy));
+        markerRef.current?.setLatLng([latitude, longitude]).setOpacity(1);
+        if (mapRef.current) circleRef.current = drawAccuracy(mapRef.current, { lat: latitude, lng: longitude }, accuracy);
       },
-      () => setBusy(false),
+      () => { setGeoNote(failed); setBusy(false); },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   }
@@ -170,16 +179,18 @@ export function BranchLocationPicker({ initial, onChange, height = '360px' }: Pr
         locating={busy}
       />
       <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
-        <div ref={containerRef} className="h-full w-full" />
+        <div ref={containerRef} className="z-0 h-full w-full" />
 
-        {/* Coords chip — bottom-right */}
-        <div className="absolute bottom-3 right-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-[11px] font-medium shadow">
+        {/* Coords chip — bottom-right, above the map credits */}
+        <div className="absolute bottom-10 right-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-[11px] font-medium shadow">
           {busy && <Loader2 className="size-3 animate-spin text-muted-foreground" />}
           {coords
             ? <span>{coords.lat.toFixed(6)}, {coords.lng.toFixed(6)}</span>
             : <span className="text-muted-foreground">Click on the map to drop a pin</span>}
         </div>
       </div>
+      <div role="status">{geoNote && <p className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm">{geoNote}</p>}</div>
+      {coords && <PinTools key={`${coords.lat},${coords.lng}`} pin={coords} />}
     </div>
   );
 }

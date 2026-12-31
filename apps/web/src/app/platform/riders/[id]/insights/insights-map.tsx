@@ -2,13 +2,13 @@
 /**
  * Leaflet map for the rider insights page: an optional travelled path
  * (polyline), a moving playback cursor, pickup/drop pins and the rider's last
- * known position. Vanilla Leaflet + the shared map widgets (tile style
- * toggle), same as the other maps; loaded with next/dynamic (ssr: false).
+ * known position. Vanilla Leaflet + the shared base map (day / night), same as the other maps; loaded with next/dynamic (ssr: false).
  */
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { StyleToggle, getStoredMapStyle, useTileLayer } from '@/components/map';
+import { addBasemap, type Basemap } from '@/components/map/basemap';
+import { StyleToggle } from '@/components/map/style-toggle';
 
 export interface LatLng { lat: number; lng: number }
 
@@ -38,7 +38,7 @@ export default function InsightsMap({ path, cursor, pickup, drop, rider, height 
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const cursorRef = useRef<L.Marker | null>(null);
-  const { setStyle } = useTileLayer(mapRef);
+  const basemapRef = useRef<Basemap | null>(null);
 
   // Create the map once.
   useEffect(() => {
@@ -48,9 +48,7 @@ export default function InsightsMap({ path, cursor, pickup, drop, rider, height 
     const map = L.map(containerRef.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([start.lat, start.lng], 14);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
-    // StyleToggle's mount callback ran before the map existed: add tiles now.
-    const s = getStoredMapStyle();
-    setStyle(s.url, s.attribution);
+    basemapRef.current = addBasemap(map);
     return () => {
       map.remove();
       mapRef.current = null;
@@ -101,7 +99,7 @@ export default function InsightsMap({ path, cursor, pickup, drop, rider, height 
     <div className="relative w-full overflow-hidden rounded-lg border" style={{ height }}>
       {/* z-0 gives Leaflet's panes their own stacking context so the toggle sits above them. */}
       <div ref={containerRef} className="absolute inset-0 z-0" />
-      <StyleToggle onChange={setStyle} />
+      <StyleToggle onChange={(id) => basemapRef.current?.setStyle(id)} />
     </div>
   );
 }

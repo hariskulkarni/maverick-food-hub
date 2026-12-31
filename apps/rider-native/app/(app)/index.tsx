@@ -7,7 +7,8 @@
  *     rider live while the phone is locked. If the server set us offline while
  *     the app was away, the next heartbeat / resume says so and the toggle
  *     follows, with an explanation.
- *   - Current delivery card — the active assignment, if any.
+ *   - Current deliveries — every active assignment, with the best order of stops
+ *     when there are several.
  *   - Pull-to-refresh.
  *
  * The accept / pickup / deliver action buttons live on the dedicated delivery
@@ -39,6 +40,7 @@ import { OnboardingTour, useTourSeen } from '../../components/onboarding-tour';
 import { SurgeBanner } from '../../components/surge-banner';
 import { TrainingBanner } from '../../components/training-banner';
 import { BreakModeCard } from '../../components/break-mode-card';
+import { StopList } from '../../components/stop-list';
 import { useRiderLocation } from '../../lib/use-rider-location';
 import { pickTrackedOrderId, syncDeliveryTracking } from '../../lib/delivery-tracking';
 import { hasBackgroundPermission, stopDeliveryTracking } from '../../lib/background-location';
@@ -227,7 +229,7 @@ export default function DashboardScreen() {
   // delivery — so the super-admin fleet map always has a live position.
   // Pings are tagged with the active delivery (if any) so the customer tracker
   // updates even before the rider opens the delivery screen.
-  useRiderLocation({ orderId: pickTrackedOrderId(assignments), enabled: online });
+  const { position } = useRiderLocation({ orderId: pickTrackedOrderId(assignments), enabled: online });
 
   const load = useCallback(async () => {
     setError(null);
@@ -375,7 +377,6 @@ export default function DashboardScreen() {
     }
   }
 
-  const active = assignments[0];
   const firstName = (rider?.name ?? 'Rider').split(' ')[0];
 
   if (loading) {
@@ -495,15 +496,17 @@ export default function DashboardScreen() {
         </View>
 
         {/* Current delivery */}
-        <Text style={styles.sectionLabel}>CURRENT DELIVERY</Text>
-        {active ? (
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: '/delivery/[id]', params: { id: active.id } })
-            }
-          >
-            <AssignmentCard a={active} />
-          </Pressable>
+        <Text style={styles.sectionLabel}>{assignments.length > 1 ? 'CURRENT DELIVERIES' : 'CURRENT DELIVERY'}</Text>
+        {assignments.length > 1 ? <StopList assignments={assignments} rider={position} /> : null}
+        {assignments.length > 0 ? (
+          assignments.map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => router.push({ pathname: '/delivery/[id]', params: { id: a.id } })}
+            >
+              <AssignmentCard a={a} />
+            </Pressable>
+          ))
         ) : (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No active delivery</Text>

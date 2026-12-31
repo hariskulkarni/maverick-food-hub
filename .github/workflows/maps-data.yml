@@ -1,0 +1,28 @@
+name: Maps data
+# Builds the road data for our own road engine away from the live server. Owner-triggered; it does not touch the server.
+# The result is a download on the run's page for two weeks: see scripts/maps/README.md.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: maps-data
+  cancel-in-progress: false
+jobs:
+  roads:
+    name: Road data (Andhra Pradesh, Telangana)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build and check
+        run: bash scripts/maps/build-roads.sh out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roads
+          path: out/
+          retention-days: 14
+          compression-level: 6
+          if-no-files-found: error

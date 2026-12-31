@@ -182,6 +182,7 @@ export function ZoneForm({
             mode={type}
             polygon={polygon}
             circle={circle}
+            branchId={branchId}
             branchPoint={branchPoint}
             zones={[
               {

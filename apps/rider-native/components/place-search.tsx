@@ -1,7 +1,7 @@
 /**
  * Find a place on the rider's maps: type or paste an address, a map link, a plus
  * code or coordinates. The server reads and searches it (POST
- * /api/rider/places/resolve); this shows the answer with Navigate and Share.
+ * /api/rider/places/resolve); this shows the answer with the way there and Share.
  */
 import { useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator, Share, Alert, StyleSheet } from 'react-native';
@@ -19,10 +19,13 @@ export function PlaceSearch({
   place,
   onPlace,
   rider,
+  onRoute,
 }: {
   place: FoundPlace | null;
   onPlace: (place: FoundPlace | null) => void;
   rider: LatLng | null;
+  /** Show the way to the found place on the map. */
+  onRoute?: () => void;
 }) {
   const [text, setText] = useState('');
   const [choices, setChoices] = useState<FoundPlace[]>([]);
@@ -141,10 +144,16 @@ export function PlaceSearch({
           {rider ? (
             <Text style={styles.message}>{haversineKm(rider, place).toFixed(1)} km from you in a straight line</Text>
           ) : null}
+          {onRoute ? (
+            <Pressable style={styles.shareBtn} onPress={onRoute} accessibilityRole="button">
+              <Ionicons name="map-outline" size={18} color={colors.primary} />
+              <Text style={styles.shareText}>Show the way on this map</Text>
+            </Pressable>
+          ) : null}
           <View style={styles.actions}>
             <Pressable style={styles.navBtn} onPress={() => void navigate(place)} accessibilityRole="button">
               <Ionicons name="navigate" size={18} color={colors.card} />
-              <Text style={styles.navText}>Navigate</Text>
+              <Text style={styles.navText}>Google Maps</Text>
             </Pressable>
             <Pressable
               style={styles.shareBtn}

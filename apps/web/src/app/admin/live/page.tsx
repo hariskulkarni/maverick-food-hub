@@ -1,6 +1,7 @@
 import { requireTenantAdmin } from '@/server/tenancy';
 import { LivePlatformClient } from '@/components/live-tracking/live-platform-client';
 import { adminFleetBranches, loadFleetSnapshot } from '@/server/live-fleet';
+import { loadWaitingOrders } from '@/server/waiting-orders';
 import { Radio } from 'lucide-react';
 
 export const metadata = { title: 'Admin · Live tracking' };
@@ -21,7 +22,7 @@ export default async function AdminLivePage() {
   // times, "signal lost" and their current leg — the same derivation as the
   // platform map (server/live-fleet.ts). Assignments are scoped to these
   // branches, so other restaurants' orders never show here.
-  const snapshot = await loadFleetSnapshot({ branchIds });
+  const [snapshot, waitingOrders] = await Promise.all([loadFleetSnapshot({ branchIds }), loadWaitingOrders(branchIds)]);
 
   const branchPins = branches
     .filter((b) => b.latitude != null && b.longitude != null)
@@ -57,6 +58,8 @@ export default async function AdminLivePage() {
         branches={branchPins}
         customers={snapshot.customers}
         waiting={snapshot.waiting}
+        waitingOrders={waitingOrders}
+        canAssign
         isSuperAdmin={false}
         channel={channel}
         showBranchFilter={false}

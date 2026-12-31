@@ -1,18 +1,19 @@
 import { NextRequest } from 'next/server';
-import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
+import { riderViewer } from '@/server/rider-view';
 
 /**
- * Needs ops:read: fetch the rider's currently-in-flight assignment, expanded
+ * Needs ops:read, or ADMIN of the restaurant the rider is working for now (then only that order): fetch the rider's currently-in-flight assignment, expanded
  * with the order, customer, branch+restaurant, and delivery address so the
  * Live Tracking side panel can render a full picture in one fetch.
  *
  * Returns `null` if the rider is idle (no PENDING/ACCEPTED/PICKED_UP work).
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireCapabilityApi('ops:read');
-  if (gate instanceof Response) return gate;
   const { id: riderId } = await params;
+  const viewer = await riderViewer(riderId);
+  if (viewer instanceof Response) return viewer;
+  if (viewer.own) return Response.json(viewer.own);
 
   const assignment = await prisma.riderAssignment.findFirst({
     where: { riderId, status: { in: ['PENDING', 'ACCEPTED', 'PICKED_UP'] } },
