@@ -20,6 +20,7 @@ vi.mock('@/server/rider-push', () => ({ notifyRidersOfNewOrder: vi.fn(async () =
 vi.mock('@/server/batch-dispatch', () => ({ maybeOfferAsBatch: vi.fn(async () => undefined) }));
 vi.mock('@/server/operating-hours', () => ({ isBranchOpenAt: () => ({ isOpen: true, label: 'Open' }), isScheduledTimeInsideOpenWindow: () => true }));
 
+import { PICKUP_PREPAID } from '@/lib/checkout-helpers';
 import { prisma } from '@/server/db';
 import { placeOrder, transitionOrder } from '@/server/orders';
 import { markOrderPaymentFailed } from '@/server/payments/reconcile';
@@ -32,7 +33,7 @@ import { POST as eligible } from '@/app/api/customer/offers/eligible/route';
 import { POST as applyCode } from '@/app/api/customer/offers/apply-code/route';
 import { POST as quote } from '@/app/api/checkout/quote/route';
 import { POST as orderRoute } from '@/app/api/orders/route';
-import { uid } from './fixtures';
+import { mappedAddress, uid } from './fixtures';
 
 type Shop = { restaurantId: string; branchId: string; itemId: string };
 let n = 0;
@@ -47,15 +48,15 @@ async function shop(): Promise<Shop> {
   const id = uid();
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `fo-${id}@test.invalid` } });
   const r = await prisma.restaurant.create({ data: { slug: `fo-${id}`, name: `FO ${id}`, status: 'ACTIVE', ownerUserId: owner.id } });
-  const b = await prisma.branch.create({ data: { restaurantId: r.id, name: 'Main', slug: `fob-${id}`, line1: 'x', city: 'y', postalCode: '560001', taxRatePct: 0, packagingFee: 0, latitude: 12.9, longitude: 77.6 } });
+  const b = await prisma.branch.create({ data: { restaurantId: r.id, name: 'Main', slug: `fob-${id}`, line1: 'x', city: 'y', postalCode: '560001', taxRatePct: 0, packagingFee: 0, baseDeliveryFee: 0, perKmDeliveryFee: 0, latitude: 12.9, longitude: 77.6 } });
   const c = await prisma.category.create({ data: { branchId: b.id, name: 'Mains', slug: `m-${id}` } });
   const i = await prisma.menuItem.create({ data: { branchId: b.id, categoryId: c.id, name: 'Dal', slug: `dal-${id}`, price: 300 } });
   return { restaurantId: r.id, branchId: b.id, itemId: i.id };
 }
 const firstOrderOffer = (s: Shop, o: Record<string, unknown> = {}) =>
   prisma.offer.create({ data: { name: 'Welcome', type: 'FIRST_ORDER', flatOff: 50, restaurantId: s.restaurantId, autoApply: true, perUserLimit: 1, isActive: true, ...o } as never });
-const place = (s: Shop, customerId: string, extra: Record<string, unknown> = {}) =>
-  placeOrder({ branchId: s.branchId, customerId, items: [{ menuItemId: s.itemId, quantity: 1 }], paymentMethod: 'COD', fulfillmentType: 'PICKUP', ...extra } as never);
+const place = async (s: Shop, customerId: string, extra: Record<string, unknown> = {}) =>
+  placeOrder({ branchId: s.branchId, customerId, items: [{ menuItemId: s.itemId, quantity: 1 }], paymentMethod: 'COD', fulfillmentType: 'DELIVERY', addressId: await mappedAddress(customerId), ...extra } as never);
 const off = (r: Awaited<ReturnType<typeof placeOrder>>) => Number(r.order.discountAmount);
 const redeemed = (userId: string) => prisma.offerRedemption.count({ where: { userId } });
 const json = async (r: Response) => ({ status: r.status, body: await r.json() });
@@ -169,7 +170,7 @@ describe('first-order offer: once per person', () => {
       const a = await customer();
       const res = await Promise.allSettled(codes.map((offerCode) => place(s, a.id, { offerCode })));
       expect(res.some((r) => r.status === 'fulfilled')).toBe(true);
-      for (const r of res) if (r.status === 'rejected') expect(String(r.reason)).toMatch(/only for your first order/);
+      for (const r of res) if (r.status === 'rejected') expect(String(r.reason)).toMatch(/only for your first order|Order_addressId_fkey/);
       expect(await redeemed(a.id)).toBe(1);
     }
   });
@@ -208,7 +209,7 @@ describe('first-order offer: once per person', () => {
       as(a.id);
       const [order, gone] = await Promise.allSettled([place(s, a.id), deleteAccount()]);
       expect(gone.status === 'fulfilled' && [200, 409].includes(gone.value.status), JSON.stringify(gone)).toBe(true);
-      if (order.status === 'rejected') expect(String(order.reason)).toMatch(/only for your first order/);
+      if (order.status === 'rejected') expect(String(order.reason)).toMatch(/only for your first order|Order_addressId_fkey/);
       if (gone.status !== 'fulfilled' || gone.value.status !== 200) continue;
       await place(s, (await customer(a.phone)).id);
       const ids = (await prisma.order.findMany({ where: { branchId: s.branchId, createdAt: { gte: new Date(Date.now() - 60_000) }, offerRedemptions: { some: {} } }, select: { customerId: true } })).map((o) => o.customerId);
@@ -245,7 +246,7 @@ describe("another customer's reward code", () => {
 });
 
 describe('delivery address without a map position', () => {
-  it('cannot be delivered to until it has one; pickup is not affected', async () => {
+  it('cannot be delivered to until it has one, and pickup cannot be paid in cash', async () => {
     const s = await shop();
     const a = await customer();
     as(a.id);
@@ -254,7 +255,8 @@ describe('delivery address without a map position', () => {
     const refused = await json(await orderRoute(post(body)));
     expect(refused).toMatchObject({ status: 400, body: { error: expect.stringMatching(/on the map/) } });
     expect(await prisma.order.count({ where: { customerId: a.id } })).toBe(0);
-    expect((await orderRoute(post({ ...body, addressId: undefined, fulfillmentType: 'PICKUP' }))).status).toBe(200);
+    const cashPickup = await json(await orderRoute(post({ ...body, addressId: undefined, fulfillmentType: 'PICKUP' })));
+    expect(cashPickup).toEqual({ status: 400, body: { error: PICKUP_PREPAID } });
     await prisma.address.update({ where: { id: address.id }, data: { latitude: 12.901, longitude: 77.601 } });
     expect((await orderRoute(post(body))).status).toBe(200);
   });
@@ -276,7 +278,7 @@ describe('signup bonus used up by another order', () => {
       const a = await customer();
       as(a.id);
       await prisma.signupBonusGrant.create({ data: { userId: a.id, totalAmount: 50, perOrderCap: 50, remainingOrders: 5 } });
-      const body = { branchId: s.branchId, items: [{ menuItemId: s.itemId, quantity: 1 }], paymentMethod: 'COD', fulfillmentType: 'PICKUP' };
+      const body = { branchId: s.branchId, items: [{ menuItemId: s.itemId, quantity: 1 }], paymentMethod: 'COD', fulfillmentType: 'DELIVERY', addressId: await mappedAddress(a.id) };
       seen.push(...(await Promise.all(Array.from({ length: 6 }, () => orderRoute(post(body))))).map((r) => r.status));
       expect(Number((await prisma.signupBonusGrant.findUniqueOrThrow({ where: { userId: a.id } })).pendingAmount)).toBe(50);
     }

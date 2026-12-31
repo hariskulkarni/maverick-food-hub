@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { useSSE } from '@/hooks/use-sse';
 import { useStaffSession } from '@/hooks/use-staff-session';
-import { exactMoney } from '@/lib/checkout-helpers';
+import { PAYMENT_STATE_LABEL, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
 import { fmtDate } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,7 +21,7 @@ import { SoundToggle } from '@/components/sound-toggle';
 
 type Order = any;
 
-const FILTERS = [
+export const FILTERS = [
   { key: 'ACTIVE', label: 'Active', match: (o: any) => (ACTIVE_BOARD_STATUSES as string[]).includes(o.status) },
   { key: 'all', label: 'All' },
   { key: 'PENDING', label: 'Pending', match: (o: any) => o.status === 'RECEIVED' },
@@ -30,7 +30,8 @@ const FILTERS = [
   { key: 'COMPLETED', label: 'Completed', match: (o: any) => o.status === 'DELIVERED' },
   { key: 'CANCELLED', label: 'Cancelled', match: (o: any) => isCancelledStatus(o.status) },
   { key: 'COD', label: 'COD', match: (o: any) => o.paymentMethod === 'COD' },
-  { key: 'ONLINE', label: 'Online paid', match: (o: any) => o.paymentMethod === 'RAZORPAY' || o.paymentMethod === 'PHONEPE' }
+  { key: 'ONLINE', label: 'Online paid', match: (o: any) => orderPaymentState(o) === 'PAID' },
+  { key: 'UNPAID', label: 'Payment not received', match: (o: any) => isUnpaid(o.status) }
 ] as const;
 
 const PAGE_SIZE = 20;
@@ -416,7 +417,7 @@ export function OrdersBoard({
                 <div className="text-sm">{o.customer.name ?? o.customer.phone} · {o.address ? `${o.address.line1}, ${o.address.city}` : (o.fulfillmentType === 'PICKUP' ? 'Self-pickup' : o.fulfillmentType === 'DINE_IN' ? 'Dine-in' : 'No address')}</div>
                 <div className="text-sm text-muted-foreground">{o.items.map((i: any) => `${i.quantity}× ${itemLabel(i)}${i.notes ? ` — “${i.notes}”` : ''}`).join(', ')}</div>
                 <div className="text-sm">
-                  Total <span className="font-semibold">{exactMoney(Number(o.total))}</span> · {o.paymentMethod}
+                  Total <span className="font-semibold">{exactMoney(Number(o.total))}</span> · {PAYMENT_STATE_LABEL[orderPaymentState(o)]}
                   {o.assignment?.rider && <> · Rider: {o.assignment.rider.user.name}</>}
                 </div>
               </div>
@@ -470,9 +471,11 @@ export function OrdersBoard({
                     <a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a>
                   </Button>
                 )}
-                <Button size="sm" variant="outline" asChild>
-                  <a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" /> Invoice</a>
-                </Button>
+                {!isUnpaid(o.status) && (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" /> Invoice</a>
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>

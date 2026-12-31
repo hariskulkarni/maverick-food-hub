@@ -64,7 +64,7 @@ export default function PricingPage() {
               <span className="font-medium text-foreground">Direct UPI</span> — offered at some restaurants.
             </li>
             <li>
-              <span className="font-medium text-foreground">Cash</span> — to the rider on delivery, or at the counter for pickup.
+              <span className="font-medium text-foreground">Cash</span> — to the rider on delivery. Pickup orders are paid online.
             </li>
             <li>
               We never ask for your UPI PIN or OTP. Never share them with anyone.

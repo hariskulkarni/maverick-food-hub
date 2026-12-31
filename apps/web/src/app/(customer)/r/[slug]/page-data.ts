@@ -35,6 +35,7 @@ import { cleanRow } from '@/lib/clean-text';
 import { publicFssai } from '@/lib/public-fssai';
 import { fssaiBlocker } from '@/server/food-license';
 import { branchOrdering, STAFF_BRANCH_ORDER } from '@/server/branch-pause';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 // Inline result type — readable enough; callers destructure what they need.
 export interface RestaurantPageData {
@@ -191,7 +192,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
         menuItemId: { not: null },
         order: {
           branchId: branch.id,
-          status: { notIn: ['CANCELLED', 'PAYMENT_FAILED'] },
+          status: REVENUE_STATUS_FILTER,
           placedAt: { gte: new Date(Date.now() - 30 * 86_400_000) }
         }
       },

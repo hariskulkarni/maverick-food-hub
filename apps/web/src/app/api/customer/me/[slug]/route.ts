@@ -22,6 +22,7 @@
  */
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,7 +85,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
           _sum: { quantity: true },
           where: {
             menuItemId: { not: null },
-            order: { customerId: userId, branchId: { in: branchIds }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED'] } }
+            order: { customerId: userId, branchId: { in: branchIds }, status: REVENUE_STATUS_FILTER }
           },
           orderBy: { _sum: { quantity: 'desc' } },
           take: 4

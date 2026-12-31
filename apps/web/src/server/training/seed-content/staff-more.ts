@@ -709,7 +709,9 @@ Two minutes here can save you a costly mistake.`,
         body: `## Two ways to pay
 
 - **Online**, through Razorpay: UPI, cards, netbanking and wallets.
-- **Cash**: to the rider on delivery, or at your counter for pickup.
+- **Cash**: to the rider on delivery only.
+
+Pickup orders are always paid online before they reach your kitchen. Do not take cash for them.
 
 Customers can pay online only when online payments are connected for your restaurant.
 

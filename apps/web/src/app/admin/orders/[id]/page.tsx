@@ -61,7 +61,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
         <div className="flex gap-2">
           <Button variant="outline" asChild><Link href="/admin/orders">← All orders</Link></Button>
           {!isUnpaid(o.status) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer">KOT</a></Button>}
-          <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer">Invoice PDF</a></Button>
+          {!isUnpaid(o.status) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer">Invoice PDF</a></Button>}
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-3">

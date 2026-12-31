@@ -3,6 +3,8 @@
  */
 import { money } from './utils';
 
+export const PICKUP_PREPAID = 'Pickup orders are paid online before the restaurant starts cooking. Please pay online, or choose delivery.';
+
 export type CheckoutMethod = 'RAZORPAY' | 'PHONEPE' | 'COD' | 'WALLET';
 
 /**
@@ -92,6 +94,17 @@ export function orderPaymentState(order: {
   // An open attempt proves neither that money was taken nor that it was not.
   return canPayNow(order) && online.some((p) => p.status === 'PENDING') ? 'UNCONFIRMED' : 'UNPAID';
 }
+
+/** The payment of an order in words, for staff screens and downloads. */
+export const PAYMENT_STATE_LABEL: Record<OrderPaymentState, string> = {
+  PAID: 'Paid online',
+  CONFIRMING: 'Not confirmed yet',
+  UNCONFIRMED: 'Not paid',
+  UNPAID: 'Not paid',
+  REFUNDED: 'Refunded',
+  CASH: 'Cash',
+  WALLET: 'Wallet and rewards',
+};
 
 export type MoneyBack = 'REFUNDING' | 'REFUND_SENT' | 'NOT_REFUNDED';
 

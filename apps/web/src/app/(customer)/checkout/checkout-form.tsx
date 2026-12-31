@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
 import { launchPayment } from '@/lib/launch-payment';
 import { loadRazorpay } from '@/lib/razorpay-checkout';
-import { apiErrorMessage, checkoutAttempt, exactMoney, lostReplyMessage, submitMethod, type CheckoutAttempt } from '@/lib/checkout-helpers';
+import { apiErrorMessage, checkoutAttempt, exactMoney, lostReplyMessage, PICKUP_PREPAID, submitMethod, type CheckoutAttempt } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 
 interface Addr { id: string; label: string; line1: string; line2?: string | null; city: string; postalCode: string; isDefault?: boolean; }
@@ -83,8 +83,6 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'PHONEPE' | 'COD'>(onlineAvailable ? onlineMethod : 'COD');
   // Flavrly PG rides the online PaymentMethod; `paymentRail` tells the server to use it.
   const [youpiSelected, setYoupiSelected] = useState(false);
-  const useYoupi = youpiEnabled && youpiSelected;
-  const payingOnline = paymentMethod !== 'COD';
   const [notes, setNotes] = useState(initialNotes);
   const [pricing, setPricing] = useState<any>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -137,6 +135,10 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>('DELIVERY');
   const isDelivery = fulfillmentType === 'DELIVERY';
   const isPickup = fulfillmentType === 'PICKUP';
+  // Pickup is never paid in cash. A cash choice made for delivery comes back if they switch back.
+  const payingOnline = isPickup || paymentMethod !== 'COD';
+  const useYoupi = youpiEnabled && (youpiSelected || (isPickup && !onlineAvailable));
+  const canPayOnline = onlineAvailable || youpiEnabled;
 
   // Scheduled ordering. When "later", scheduledAt holds a datetime-local string.
   const [schedule, setSchedule] = useState<'now' | 'later'>(closedLabel && fulfillment.scheduledOrdersEnabled ? 'later' : 'now');
@@ -145,7 +147,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   // Why this order cannot be placed as it stands. The server checks the same again.
   const blocked = notTakingOrders ?? (closedLabel && schedule === 'now'
     ? `${closedLabel}. ${fulfillment.scheduledOrdersEnabled ? 'Choose “Schedule for later” to pre-order.' : 'You can order when the restaurant opens.'}`
-    : null);
+    : null)
+    ?? (isPickup && !canPayOnline && pricing?.total > 0 ? 'Pickup orders are paid online, and this restaurant cannot take online payments right now. Please choose delivery.' : null);
   // Keeps the kitchen note through the address detour.
   const backHere = encodeURIComponent(`/checkout?${new URLSearchParams({ branchId, ...(notes ? { notes } : {}) })}`);
   const setPinHref = `/profile/addresses?edit=${encodeURIComponent(addressId)}&next=${backHere}`;
@@ -252,7 +255,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     }
 
     // P0-1: a fully covered (₹0) order is settled by WALLET; never send it to a gateway.
-    const method = submitMethod(paymentMethod, pricing?.total);
+    const method = submitMethod(payingOnline ? onlineMethod : 'COD', pricing?.total);
     const goesOnline = method === 'RAZORPAY' || method === 'PHONEPE';
     const viaYoupi = useYoupi && goesOnline;
     if (submitting.current) return;
@@ -502,13 +505,15 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                     subtitle="Pay by UPI. Confirmed after your bank verifies it."
                   />
                 )}
-                <PaymentChoice
-                  checked={paymentMethod === 'COD'}
-                  onSelect={() => { setYoupiSelected(false); setPaymentMethod('COD'); }}
-                  icon={Banknote}
-                  title={isPickup ? 'Pay at pickup' : 'Cash on Delivery'}
-                  subtitle={isPickup ? 'Pay at the counter' : 'Pay the rider'}
-                />
+                {!isPickup && (
+                  <PaymentChoice
+                    checked={paymentMethod === 'COD'}
+                    onSelect={() => { setYoupiSelected(false); setPaymentMethod('COD'); }}
+                    icon={Banknote}
+                    title="Cash on Delivery"
+                    subtitle="Pay the rider"
+                  />
+                )}
               </div>
             </fieldset>
             {gateway && payingOnline && !useYoupi && (
@@ -519,7 +524,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 </span>
               </p>
             )}
-            {!onlineAvailable && !youpiEnabled && (
+            {isPickup && canPayOnline && <p className="mt-3 text-xs text-muted-foreground">{PICKUP_PREPAID}</p>}
+            {!canPayOnline && (
               <p className="mt-2 text-xs text-muted-foreground">Online payment is not available for this restaurant right now.</p>
             )}
             {pricing && pricing.total <= 0 && (

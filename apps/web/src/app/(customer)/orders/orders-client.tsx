@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { exactMoney } from '@/lib/checkout-helpers';
 import { fmtDate } from '@/lib/utils';
+import { isUnpaid } from '@/lib/kot';
 import { ReorderButton } from './reorder-button';
 import { FeedbackBanner } from './feedback-banner';
 import { FeedbackDialog, type FeedbackLite } from './feedback-dialog';
@@ -72,7 +73,7 @@ export function OrdersClient({ orders }: { orders: OrderRow[] }) {
                 </div>
                 <div className="text-right">
                   <div className="font-semibold">{exactMoney(Number(o.total))}</div>
-                  <div className="text-xs text-muted-foreground">{o.paymentMethod}</div>
+                  <div className="text-xs text-muted-foreground">{isUnpaid(o.status) ? 'Not paid' : o.paymentMethod}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">
                   <Button variant="outline" asChild>

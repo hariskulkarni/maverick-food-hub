@@ -31,6 +31,7 @@
  */
 import { prisma } from './db';
 import { clampTwo } from '@/lib/utils';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -223,7 +224,7 @@ export async function getBrandSalesRollup(brandId: string, range: BrandReportRan
     where: {
       branch: { restaurantId: { in: restaurantIds } },
       placedAt: { gte: range.from, lt: range.to },
-      status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUNDED'] }
+      status: REVENUE_STATUS_FILTER
     },
     include: { items: true, branch: { select: { restaurantId: true } } }
   });

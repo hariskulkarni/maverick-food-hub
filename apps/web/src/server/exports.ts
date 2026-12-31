@@ -6,6 +6,7 @@ import { formatIst } from '@/lib/ist';
 import { itemLabel } from '@/lib/kot';
 import { csvLine } from './reports/csv';
 import { PG_PAYMENT_MODE, PG_PAYMENT_MODE_LABEL, paymentModeOf } from './payment-mode-label';
+import { PAYMENT_STATE_LABEL, orderPaymentState } from '@/lib/checkout-helpers';
 
 /** Rows fetched per round-trip when exporting orders (keeps memory flat). */
 export const EXPORT_BATCH = 1000;
@@ -23,7 +24,7 @@ const EXPORT_SELECT = {
   paymentMethod: true,
   customer: { select: { name: true, phone: true } },
   // Flavrly PG orders are labelled FLAVRLY_PG_DIRECT_UPI, not RAZORPAY/PHONEPE.
-  payments: { select: { providerName: true } },
+  payments: { select: { providerName: true, status: true, method: true } },
 } as const;
 
 /** Keyset-paginated walk over the scoped orders, newest first, EXPORT_BATCH at a time. */
@@ -56,13 +57,13 @@ export function ordersCsvStream(branchIds: string[], range: ExportRange): Readab
     async pull(controller) {
       if (!started) {
         started = true;
-        controller.enqueue(enc.encode('\uFEFF' + csvLine(['code', 'placed_at_ist', 'status', 'customer', 'total', 'payment_method']) + '\n'));
+        controller.enqueue(enc.encode('\uFEFF' + csvLine(['code', 'placed_at_ist', 'status', 'customer', 'total', 'payment_method', 'payment_state']) + '\n'));
         return;
       }
       const next = await it.next();
       if (next.done) { controller.close(); return; }
       const lines = next.value.map((o) =>
-        csvLine([o.code, formatIst(o.placedAt, IST_STAMP), o.status, o.customer.name ?? o.customer.phone ?? '', Number(o.total).toFixed(2), paymentModeOf(o)]),
+        csvLine([o.code, formatIst(o.placedAt, IST_STAMP), o.status, o.customer.name ?? o.customer.phone ?? '', Number(o.total).toFixed(2), paymentModeOf(o), PAYMENT_STATE_LABEL[orderPaymentState(o)]]),
       );
       controller.enqueue(enc.encode(lines.join('\n') + '\n'));
     },
@@ -86,7 +87,8 @@ export async function ordersToXlsx(branchIds: string[], range: ExportRange): Pro
     { header: 'Customer', key: 'customer', width: 22 },
     { header: 'Items', key: 'items', width: 50 },
     { header: 'Total', key: 'total', width: 12 },
-    { header: 'Payment', key: 'payment', width: 12 }
+    { header: 'Payment', key: 'payment', width: 12 },
+    { header: 'Payment state', key: 'paymentState', width: 18 }
   ];
   ws.getRow(1).font = { bold: true };
   for await (const batch of orderBatches(branchIds, range, { ...EXPORT_SELECT, items: { select: { quantity: true, name: true, selectedVariantName: true, modifiersSummary: true } } })) {
@@ -98,7 +100,8 @@ export async function ordersToXlsx(branchIds: string[], range: ExportRange): Pro
         customer: o.customer.name ?? o.customer.phone ?? '',
         items: o.items.map((i: { quantity: number; name: string }) => `${i.quantity}× ${itemLabel(i)}`).join(', '),
         total: Number(o.total),
-        payment: paymentModeOf(o)
+        payment: paymentModeOf(o),
+        paymentState: PAYMENT_STATE_LABEL[orderPaymentState(o)]
       });
     }
   }

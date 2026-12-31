@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { useSmsCode } from '@/hooks/use-sms-code';
 import { OTP_LENGTH, applyOtpBackspace, applyOtpInput } from '@/lib/customer-auth';
 
 /**
@@ -44,6 +45,8 @@ export function OtpField({
     refs.current[next.focus]?.focus();
     if (next.code.length === length && /^\d+$/.test(next.code)) onComplete?.(next.code);
   }
+
+  useSmsCode((sms) => commit({ code: sms, focus: length - 1 }), { waiting: !disabled, min: length });
 
   return (
     <div

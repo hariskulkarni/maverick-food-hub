@@ -4,6 +4,7 @@
  */
 import { istStartOfDay, istDayKey, istHour, lastIstDayKeys } from '@/lib/ist';
 import { prisma } from './db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
@@ -15,10 +16,10 @@ export async function platformKpis() {
     prisma.user.count({ where: { role: 'CUSTOMER' } }),
     prisma.riderProfile.count(),
     prisma.riderProfile.count({ where: { isOnline: true } }),
-    prisma.order.count({ where: { placedAt: { gte: since30 }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } }),
-    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: since30 }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } }),
-    prisma.order.count({ where: { placedAt: { gte: istStartOfDay() }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } }),
-    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: istStartOfDay() }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } })
+    prisma.order.count({ where: { placedAt: { gte: since30 }, status: REVENUE_STATUS_FILTER } }),
+    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: since30 }, status: REVENUE_STATUS_FILTER } }),
+    prisma.order.count({ where: { placedAt: { gte: istStartOfDay() }, status: REVENUE_STATUS_FILTER } }),
+    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: istStartOfDay() }, status: REVENUE_STATUS_FILTER } })
   ]);
   return {
     restaurants, pending, customers, riders, online,
@@ -32,7 +33,7 @@ export async function platformKpis() {
 export async function gmvSeries(days = 30) {
   const keys = lastIstDayKeys(days);
   const rows = await prisma.order.findMany({
-    where: { placedAt: { gte: istStartOfDay(keys[0]) }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } },
+    where: { placedAt: { gte: istStartOfDay(keys[0]) }, status: REVENUE_STATUS_FILTER },
     select: { placedAt: true, total: true }
   });
   const buckets = new Map(keys.map((k) => [k, 0]));
@@ -49,7 +50,7 @@ export async function topRestaurants(limit = 10) {
     by: ['branchId'],
     _sum: { total: true },
     _count: { _all: true },
-    where: { placedAt: { gte: since }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } },
+    where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER },
     orderBy: { _sum: { total: 'desc' } },
     take: limit
   });
@@ -71,7 +72,7 @@ export async function topProducts(limit = 10) {
   const rows = await prisma.orderItem.groupBy({
     by: ['name'],
     _sum: { quantity: true },
-    where: { order: { placedAt: { gte: since }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } } },
+    where: { order: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER } },
     orderBy: { _sum: { quantity: 'desc' } },
     take: limit
   });
@@ -92,7 +93,7 @@ export async function paymentSplit() {
     by: ['paymentMethod'],
     _sum: { total: true },
     _count: { _all: true },
-    where: { placedAt: { gte: since }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } }
+    where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER }
   });
   return rows.map((r) => ({ method: r.paymentMethod, count: r._count._all, gmv: Number(r._sum.total ?? 0) }));
 }
@@ -114,7 +115,7 @@ export async function spendDistribution() {
   // Bucketize order totals to a histogram
   const since = daysAgo(30);
   const rows = await prisma.order.findMany({
-    where: { placedAt: { gte: since }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'PAYMENT_PENDING'] } },
+    where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER },
     select: { total: true }
   });
   const buckets = [
