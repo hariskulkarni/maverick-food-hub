@@ -106,7 +106,7 @@ export async function applyChanges(tx: Tx, changes: Change[]): Promise<void> {
 
 // ── Saving what a bulk action changed ────────────────────────────────────────
 
-export type MenuActionName = 'import' | 'edit' | 'add' | 'delete' | 'copy' | 'duplicate' | 'merge' | 'reorder' | 'category' | 'photos' | 'undo';
+export type MenuActionName = 'import' | 'edit' | 'add' | 'delete' | 'copy' | 'duplicate' | 'merge' | 'reorder' | 'category' | 'photos' | 'addons' | 'undo';
 export const KEEP_SNAPSHOTS = 20;
 const KEEP_MS = 30 * 86_400_000;
 export const snapshotCutoff = () => new Date(Date.now() - KEEP_MS);

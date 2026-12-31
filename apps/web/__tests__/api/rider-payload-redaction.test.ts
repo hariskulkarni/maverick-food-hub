@@ -31,6 +31,7 @@ vi.mock('@/server/db', () => ({
             code: 'ORD-1',
             status: 'OUT_FOR_DELIVERY',
             customerId: 'c1',
+            paymentMethod: 'COD', payments: [{ id: 'p1' }],
             deliveryOtp: '1234',
             pickupCode: '9999',
             items: [],
@@ -54,6 +55,8 @@ describe('rider assignments payload', () => {
     expect(text).not.toContain('"phone"');
     const [a] = JSON.parse(text);
     expect(a.order.customer).toEqual({ id: 'c1', name: 'Asha', maskedPhone: '+91 ******10' });
+    expect(a.order.paidOnline).toBe(true); // a cash order paid online at the door: nothing to collect
+    expect(a.order.payments).toBeUndefined();
   });
 });
 

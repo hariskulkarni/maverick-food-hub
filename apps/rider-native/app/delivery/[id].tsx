@@ -45,6 +45,7 @@ import { GuidanceView } from '../../components/guidance-view';
 import { RouteCard } from '../../components/route-card';
 import { dispatch, type FoundPlace } from '../../lib/api-dispatch';
 import { SuccessCelebration } from '../../components/success-celebration';
+import { SosButton } from '../../components/sos-button';
 import { CollectOnlineCard } from '../../components/collect-online-card';
 import { orderHold } from '../../lib/order-hold';
 import { clearSavedRoute, useRiderRoute } from '../../lib/use-rider-route';
@@ -667,7 +668,7 @@ export default function DeliveryScreen() {
           <View style={styles.headerCenter}>
             <Text style={styles.headerCode}>{o.code}</Text>
             <Text style={styles.headerSub}>
-              {itemCount} item{itemCount === 1 ? '' : 's'} · {rupees(o.total)}
+              {itemCount} item{itemCount === 1 ? '' : 's'} · {rupees(o.total)} · {o.paidOnline ? 'Paid online' : 'Cash: collect at the door'}
             </Text>
           </View>
           <View style={styles.earnPill}>
@@ -765,7 +766,7 @@ export default function DeliveryScreen() {
               </View>
               <Text style={styles.holdBody}>
                 Support has closed this order without a hand-over. Follow the instructions
-                support gave you for the food, or contact support from the Help tab.
+                support gave you for the food, or contact support from Help &amp; Support in your Profile.
               </Text>
             </View>
           ) : null}
@@ -773,7 +774,7 @@ export default function DeliveryScreen() {
           {/* At the door on a cash order: offer digital collection before the
               hand-over, so the rider isn't left holding cash the customer would
               rather pay by UPI. */}
-          {step === 'at_customer' && o.paymentMethod === 'COD' ? (
+          {step === 'at_customer' && !o.paidOnline ? (
             <CollectOnlineCard
               assignmentId={assignment.id}
               amount={Number(o.total)}
@@ -867,6 +868,7 @@ export default function DeliveryScreen() {
               </Text>
             </Pressable>
           ) : null}
+          <SosButton assignmentId={assignment.id} />
         </ScrollView>
 
         {/* Sticky action button */}

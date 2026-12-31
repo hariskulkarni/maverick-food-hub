@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
-import { cn, customerStatusLabel, fmtDate, orderSteps } from '@/lib/utils';
+import { cn, customerStatusLabel, fmtDate, orderSteps, stepStatus } from '@/lib/utils';
 import { useSSE } from '@/hooks/use-sse';
 import { toast } from 'sonner';
 import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText, Download } from 'lucide-react';
@@ -110,7 +110,7 @@ export function OrderTrackerClient({
     lastStatusRef.current = order.status;
   }, [order.status]);
 
-  const onTheWay = order.status === 'OUT_FOR_DELIVERY';
+  const onTheWay = stepStatus(order.status) === 'OUT_FOR_DELIVERY';
 
   // The feed only tells about moves, so ask once where the rider is now.
   useEffect(() => {
@@ -151,7 +151,7 @@ export function OrderTrackerClient({
 
   const steps = orderSteps(order.fulfillmentType);
   const label = (status: string) => customerStatusLabel(status, order.fulfillmentType);
-  const idx = steps.indexOf(order.status);
+  const idx = steps.indexOf(stepStatus(order.status));
   const isTerminal = /^(CANCELLED|REFUND)/.test(order.status);
   const isDelivered = order.status === 'DELIVERED';
   // REFUND_PENDING without a refund is our own queue for review. A refund label would suggest one.
@@ -343,6 +343,7 @@ export function OrderTrackerClient({
               {Number(order.discountAmount) > 0 && <Row label="Discount" value={'−' + exactMoney(Number(order.discountAmount))} accent="text-success" />}
               {Number(order.walletApplied) > 0 && <Row label="Wallet" value={'−' + exactMoney(Number(order.walletApplied))} accent="text-success" />}
               {Number(order.loyaltyApplied) > 0 && <Row label="Loyalty" value={'−' + exactMoney(Number(order.loyaltyApplied))} accent="text-success" />}
+              {Number(order.signupBonusApplied) > 0 && <Row label="Signup bonus" value={'−' + exactMoney(Number(order.signupBonusApplied))} accent="text-success" />}
               <Row label="Tax" value={exactMoney(Number(order.taxAmount))} />
               {Number(order.packagingFee ?? 0) > 0 && (
                 <Row label="Restaurant Packaging" value={exactMoney(Number(order.packagingFee))} />
@@ -624,7 +625,7 @@ function StepIcon({ done, active, icon: Icon }: { done: boolean; active: boolean
  */
 function DeliveryOtpCard({ otp, status }: { otp: string; status: string }) {
   const [copied, setCopied] = useState(false);
-  const isHandoffNow = status === 'OUT_FOR_DELIVERY';
+  const isHandoffNow = stepStatus(status) === 'OUT_FOR_DELIVERY';
 
   async function copyOtp() {
     try {
