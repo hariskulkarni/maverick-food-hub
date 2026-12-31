@@ -73,9 +73,12 @@ const config: Config = {
         'accordion-up': { from: { height: 'var(--radix-accordion-content-height)' }, to: { height: '0' } },
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
         'slide-up': { from: { transform: 'translateY(8px)', opacity: '0' }, to: { transform: 'translateY(0)', opacity: '1' } },
+        // A new order on the kitchen board: one slow flash every 1.5 s, far below 3 a second.
+        'new-order': { '50%': { backgroundColor: 'hsl(var(--primary) / 0.18)', boxShadow: '0 0 0 8px hsl(var(--primary) / 0.6)' } },
         pulse: { '50%': { opacity: '.5' } }
       },
       animation: {
+        'new-order': 'new-order 1.5s ease-in-out infinite',
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'fade-in': 'fade-in 200ms ease-out',

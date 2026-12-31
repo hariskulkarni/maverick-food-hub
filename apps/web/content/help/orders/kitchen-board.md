@@ -33,11 +33,17 @@ Each card shows the items and quantities, the order code, the time since it star
 
 ## New order alarm
 
-When an order arrives, a banner says "New order — needs attention" and a chime loops every few seconds. Tap **ACKNOWLEDGE** to stop it. Use the **Sound on / Sound off** button to mute the chime on this device.
+When an order arrives, a banner says "New order — needs attention" and a chime loops every few seconds. Tap **ACKNOWLEDGE** to stop it. Use the **Sound on / Sound off** button to mute it on this device.
+
+If you see **Sound is off. Tap here to turn it on**, tap it. Browsers block sound until someone touches the page, so do this each time you open the board.
 
 ## Late orders
 
 A card gets a red outline when a **New** order has waited more than 5 minutes since it was placed, or an **Accepted** or **Preparing** order is more than 25 minutes past acceptance. The timer on each card shows the minutes elapsed.
+
+## Change the sounds and the look
+
+A restaurant admin can open **Admin > Storefront CMS > Kitchen & KOT** to choose the sounds, volume and how often they repeat, add sounds for cancelled orders and arriving riders, and set the text size, dark colours, orders in a row, flashing new orders, the minutes for yellow and red, and keeping the screen awake. Open boards change within 15 seconds.
 
 ## Good to know
 

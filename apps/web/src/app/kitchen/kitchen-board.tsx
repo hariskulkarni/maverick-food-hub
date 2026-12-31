@@ -1,19 +1,20 @@
 'use client';
-import { istDayKey, istTodayKey } from '@/lib/ist';
-import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useSSE } from '@/hooks/use-sse';
 import { useStaffSession } from '@/hooks/use-staff-session';
-import { ChefHat, Package, Clock, Printer, AlertTriangle, BellRing, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
+import { ChefHat, Package, Clock, Printer, BellRing, BellOff, RefreshCw, Wifi, WifiOff, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
-import { KotLine } from './kot-line';
-import { useNotificationSound } from '@/hooks/use-notification-sound';
+import { cn } from '@/lib/utils';
+import { OrderCard } from './order-card';
+import { useKitchenSound } from '@/hooks/use-kitchen-sound';
+import { useAutoPrint, type AutoPrint } from '@/hooks/use-auto-print';
 import { SoundToggle } from '@/components/sound-toggle';
 import { KitchenAttentionBanner } from '@/components/kitchen-attention-banner';
-import { completionAction, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
+import { completionAction, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
+import { playTone } from '@/lib/audio-cues';
+import { parseKitchenSettings, type KitchenSettings } from '@/lib/kitchen-settings';
 
 // Four-column board:
 //   RECEIVED  → customer just placed it, needs Accept (kitchen or admin can)
@@ -27,6 +28,18 @@ const COLUMNS = [
   { key: 'READY', title: 'Ready', icon: Package }
 ] as const;
 
+// 'auto' keeps the four steps side by side. A number puts them one below the other,
+// with up to that many orders in a row (fewer on a small screen).
+const CARD_GRID = {
+  2: 'sm:grid-cols-2',
+  3: 'sm:grid-cols-2 md:grid-cols-3',
+  4: 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4',
+  5: 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5',
+  6: 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6',
+} as const;
+
+const STANDARD = parseKitchenSettings(null);
+
 // Stable, high-contrast accent palette. Each restaurant in the group is
 // assigned one by its position in the `restaurants` list, so the same kitchen
 // always reads the same colour across the board (cards + filter tab).
@@ -38,6 +51,7 @@ export function KitchenBoard({
   channels,
   multi = false,
   restaurants = [],
+  initialSettings,
   initial
 }: {
   branchId: string;
@@ -45,9 +59,15 @@ export function KitchenBoard({
   channels?: string[];
   multi?: boolean;
   restaurants?: { id: string; name: string }[];
+  /** Kitchen & KOT settings of each branch's restaurant, by branch id. */
+  initialSettings: Record<string, KitchenSettings>;
   initial: any[];
 }) {
   const [orders, setOrders] = useState<any[]>(initial);
+  const [settings, setSettings] = useState(initialSettings);
+  // How the screen looks follows the selected restaurant; each order follows its own.
+  const own = settings[branchId] ?? STANDARD;
+  const settingsFor = (o?: { branchId?: string }) => settings[o?.branchId ?? ''] ?? own;
   const [now, setNow] = useState(Date.now());
   // Orders nobody has accepted yet ring from the start, so a reload cannot silence them.
   const [unacked, setUnacked] = useState<Set<string>>(() => new Set(initial.filter((o: any) => o.status === 'RECEIVED').map((o: any) => o.id)));
@@ -92,10 +112,11 @@ export function KitchenBoard({
   // sleep). Only true SSE-delivered events should ring the bell.
   const knownOrderIdsRef = useRef<Set<string>>(new Set(initial.map((o: any) => o.id)));
 
-  // Looping kitchen chime — fires every 3s while there are unacknowledged
-  // orders. The hook owns the audio element + autoplay-policy graceful fail.
-  const chime = useNotificationSound('/sounds/kitchen.mp3', { loop: true, intervalMs: 3000 });
-  const chimePlayingRef = useRef(false);
+  // Status this screen itself last gave an order: its own live event must not ring here again.
+  const handledHereRef = useRef<Map<string, string>>(new Map());
+
+  const sound = useKitchenSound();
+  const [autoPrint, setAutoPrint] = useAutoPrint(orders);
 
   // 5s tick so the sync indicator updates in near-real time. (Card "Xm
   // ago" text is minute-resolution so this faster tick is functionally
@@ -112,25 +133,54 @@ export function KitchenBoard({
     }
   }, []);
 
-  // Drive looping chime from the unacked set — start when non-empty, stop
-  // when drained. `chimePlayingRef` debounces so we don't re-arm the
-  // interval on every render.
+  // Ring for every order that waits: at once when it arrives, then again and again
+  // until it is accepted here, acknowledged, or gone (unless the setting is "once").
+  const rungRef = useRef<Set<string>>(new Set());
+  const waiting = [...unacked]
+    .map((id) => ({ id, ring: settingsFor(orders.find((o) => o.id === id)).sounds }))
+    .filter((w) => w.ring.newOrder.on);
+  const waitingIds = waiting.map((w) => w.id).join();
+  const ring = (waiting.find((w) => w.ring.newOrder.repeat !== 'once') ?? waiting[0])?.ring;
+  const { tone, repeat } = ring?.newOrder ?? STANDARD.sounds.newOrder;
+  const volume = ring?.volume ?? STANDARD.sounds.volume;
+  const audible = sound.enabled && !sound.blocked;
   useEffect(() => {
-    if (unacked.size > 0 && !chimePlayingRef.current) {
-      chime.play();
-      chimePlayingRef.current = true;
-    } else if (unacked.size === 0 && chimePlayingRef.current) {
-      chime.stop();
-      chimePlayingRef.current = false;
-    }
-  }, [unacked, chime]);
+    if (!audible || !waitingIds) return;
+    const ids = waitingIds.split(',');
+    if (ids.some((id) => !rungRef.current.has(id)) && playTone(tone, volume)) ids.forEach((id) => rungRef.current.add(id));
+    if (repeat === 'once') return;
+    const t = setInterval(() => playTone(tone, volume), repeat * 1000);
+    return () => clearInterval(t);
+  }, [audible, waitingIds, tone, volume, repeat]);
 
-  // Also clear the chime if the operator disables the sound toggle while the
-  // banner is up — the loop interval is already disarmed inside the hook,
-  // we just resync the local ref so re-enabling restarts.
+  // Dark or light, for the whole page while this board is open.
+  const theme = own.screen.theme;
   useEffect(() => {
-    if (!chime.enabled) chimePlayingRef.current = false;
-  }, [chime.enabled]);
+    const device = window.matchMedia('(prefers-color-scheme: dark)');
+    const root = document.documentElement;
+    const apply = () => root.classList.toggle('dark', theme === 'dark' || (theme === 'device' && device.matches));
+    apply();
+    device.addEventListener('change', apply);
+    return () => { device.removeEventListener('change', apply); root.classList.remove('dark'); };
+  }, [theme]);
+
+  // The browser drops the lock whenever the page is hidden, so ask again each time it comes back.
+  const keepAwake = own.screen.keepAwake;
+  useEffect(() => {
+    if (!keepAwake || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let off = false;
+    const request = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const next = await navigator.wakeLock.request('screen');
+        if (off) void next.release(); else lock = next;
+      } catch { /* refused, for example on low battery */ }
+    };
+    void request();
+    document.addEventListener('visibilitychange', request);
+    return () => { off = true; document.removeEventListener('visibilitychange', request); void lock?.release(); };
+  }, [keepAwake]);
 
   const reportPollStatus = useStaffSession();
 
@@ -153,7 +203,8 @@ export function KitchenBoard({
       const r = await fetch('/api/kitchen/orders', { cache: 'no-store' });
       reportPollStatus(r.status);
       if (!r.ok) return;
-      const body = await r.json() as { at: string; orders: any[] };
+      const body = await r.json() as { at: string; orders: any[]; settings: Record<string, KitchenSettings> };
+      if (body.settings) setSettings(body.settings);
       const serverIds = new Set<string>(body.orders.map((o) => o.id));
       // Detect arrivals — anything in the snapshot we haven't seen yet.
       const fresh = body.orders.filter((o) => !knownOrderIdsRef.current.has(o.id));
@@ -206,9 +257,31 @@ export function KitchenBoard({
     };
   }, [refreshSnapshot]);
 
+  /** The two optional sounds. Each comes with a message, so nobody has to guess what it meant. */
+  async function announce(e: { kind?: string; status?: string; orderId: string }) {
+    if (e.kind !== 'status' || !e.status) return;
+    const play = (key: 'cancelled' | 'riderArrived', s: KitchenSettings['sounds']) => { if (sound.enabled) playTone(s[key].tone, s.volume); };
+    if (isCancelledStatus(e.status)) {
+      const o = orders.find((x) => x.id === e.orderId); // only an order the kitchen has seen
+      const s = settingsFor(o).sounds;
+      if (!o || !s.cancelled.on || isCancelledStatus(handledHereRef.current.get(o.id) ?? '')) return;
+      play('cancelled', s);
+      toast.warning(`Order ${o.code} was cancelled. Stop cooking it.`, { duration: 60_000 });
+    } else if (e.status === 'RIDER_REACHED_RESTAURANT' && Object.values(settings).some((s) => s.sounds.riderArrived.on)) {
+      const r = await fetch(`/api/admin/orders/${e.orderId}`);
+      if (!r.ok) return;
+      const o = await r.json();
+      const s = settingsFor(o).sounds;
+      if (!s.riderArrived.on) return;
+      play('riderArrived', s);
+      toast.info(`The rider for order ${o.code} is here.`, { duration: 60_000 });
+    }
+  }
+
   useSSE(channel ?? `branch:${branchId}:orders`, {
     onMessage: async (e: any) => {
       if (!e.orderId) return;
+      void announce(e);
       // Multi-restaurant: the per-order endpoint is single-branch scoped, so an
       // order from another restaurant in this account would 404. Reconcile via
       // the group-aware kitchen snapshot instead (it spans every branch).
@@ -235,6 +308,7 @@ export function KitchenBoard({
       // 'order:new', which is what placeOrder publishes) and on the manual
       // RECEIVED→ACCEPTED transition that arrives later. Track the id so we
       // can clear it on Acknowledge.
+      if (handledHereRef.current.has(o.id)) return;
       if (e.kind === 'order:new' || (e.kind === 'status' && (e.status === 'ACCEPTED' || e.status === 'RECEIVED'))) {
         toast.info(`New order ${o.code}`);
         setUnacked((prev) => {
@@ -282,8 +356,10 @@ export function KitchenBoard({
   }
 
   async function transition(id: string, next: string, note?: string) {
+    handledHereRef.current.set(id, next);
     const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note }) });
     if (!r.ok) {
+      handledHereRef.current.delete(id);
       const err = await r.json().catch(() => null) as { error?: string } | null;
       toast.error(err?.error ?? 'Could not change order status');
       return;
@@ -317,9 +393,30 @@ export function KitchenBoard({
   return (
     <>
       <KitchenAttentionBanner count={unacked.size} onAcknowledge={acknowledge} />
-      <div className="mb-3 flex items-center justify-between gap-3">
+      {sound.enabled && sound.blocked && (
+        <button
+          type="button"
+          onClick={() => { /* any tap unlocks it: see useKitchenSound */ }}
+          className="mb-4 flex min-h-[56px] w-full items-center justify-center gap-3 rounded-xl bg-destructive px-4 py-3 text-lg font-bold text-destructive-foreground"
+        >
+          <BellOff className="size-6 shrink-0" aria-hidden /> Sound is off. Tap here to turn it on.
+        </button>
+      )}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <SyncIndicator lastSyncAt={lastSyncAt} now={now} onRefresh={() => refreshSnapshot(false)} refreshing={refreshing} />
-        <SoundToggle enabled={chime.enabled} onToggle={chime.setEnabled} />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm">
+            <Printer className="size-4" aria-hidden />
+            <span>Auto-print here</span>
+            <select value={autoPrint} onChange={(e) => setAutoPrint(e.target.value as AutoPrint)} className="bg-card font-medium">
+              <option value="off">Off</option>
+              <option value="new">New orders</option>
+              <option value="accept">Accepted orders</option>
+            </select>
+          </label>
+          {!own.sounds.newOrder.on && <span className="text-sm text-muted-foreground">New-order sound is off in Kitchen &amp; KOT settings.</span>}
+          <SoundToggle enabled={sound.enabled} onToggle={sound.setEnabled} />
+        </div>
       </div>
 
       {/* Per-restaurant filter tabs — classify the consolidated group board by
@@ -343,7 +440,7 @@ export function KitchenBoard({
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={own.screen.columns === 'auto' ? 'grid gap-4 md:grid-cols-3' : 'space-y-6'}>
       {COLUMNS.map((col) => {
         const items = visibleOrders.filter((o) => o.status === col.key);
         return (
@@ -353,112 +450,48 @@ export function KitchenBoard({
               <h2 className="display text-lg font-semibold">{col.title}</h2>
               <Badge variant="muted">{items.length}</Badge>
             </header>
-            <div className="space-y-3">
+            <div className={own.screen.columns === 'auto' ? 'space-y-3' : cn('grid items-start gap-3', items.length > 0 && CARD_GRID[own.screen.columns])}>
               {items.length === 0 && <div className="rounded-xl border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">No orders here.</div>}
               {items.map((o) => {
-                // RECEIVED cards count from placedAt and turn overdue much
-                // faster (5 min) because no one has even acknowledged the
-                // order yet — a stale RECEIVED is a customer waiting blind.
-                // ACCEPTED/PREPARING use the existing 25-min overdue rule.
-                const startedAt = o.acceptedAt ? new Date(o.acceptedAt).getTime() : new Date(o.placedAt).getTime();
-                const min = Math.floor((now - startedAt) / 60_000);
-                const overdue =
-                  (o.status === 'RECEIVED' && min > 5) ||
-                  ((o.status === 'PREPARING' || o.status === 'ACCEPTED') && min > 25);
                 const accent = o?._label?.restaurantId ? accentByRest.get(o._label.restaurantId) : undefined;
                 return (
-                  <Card
+                  <OrderCard
                     key={o.id}
-                    className={overdue ? 'border-destructive ring-2 ring-destructive/30' : ''}
-                    // Left colour accent ties the card to its kitchen on the
-                    // consolidated group board (only when >1 restaurant).
-                    style={showRestaurantFilter && accent ? { borderLeftColor: accent, borderLeftWidth: 4 } : undefined}
+                    order={o}
+                    now={now}
+                    screen={settingsFor(o).screen}
+                    isNew={o.status === 'RECEIVED' || unacked.has(o.id)}
+                    accent={accent}
+                    accentBorder={showRestaurantFilter}
                   >
-                    <CardContent className="p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="font-mono font-semibold text-base">{o.code}</div>
-                          <div className="text-xs text-muted-foreground">{o.customer.name}</div>
-                        </div>
-                        <div className={`text-sm font-medium ${overdue ? 'text-destructive' : ''}`}>
-                          {overdue && <AlertTriangle className="inline size-4 mr-1" />}
-                          {min}m
-                        </div>
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        {o._label && (
-                          <Badge
-                            variant="secondary"
-                            className="font-medium"
-                            style={accent ? { backgroundColor: `${accent}1A`, color: accent, borderColor: `${accent}40` } : undefined}
-                          >
-                            {o._label.restaurantName}
-                          </Badge>
-                        )}
-                        <FulfillmentBadge type={o.fulfillmentType} />
-                        {o.scheduledFor && (
-                          <Badge variant="muted">🕒 {fmtSlot(o.scheduledFor)}</Badge>
-                        )}
-                        {o.fulfillmentType === 'DINE_IN' && o.reservation?.table?.name && (
-                          <Badge variant="muted">Table {o.reservation.table.name}</Badge>
-                        )}
-                        {o.fulfillmentType === 'PICKUP' && o.pickupCode && (
-                          <Badge variant="muted" className="font-mono">Code {o.pickupCode}</Badge>
-                        )}
-                        {(() => {
-                          const gift = (o.items ?? []).find((i: any) => i.isFreebie);
-                          return gift ? (
-                            <Badge variant="muted" className="text-success">
-                              <Gift className="size-3 mr-1" /> Free: {gift.name}
-                            </Badge>
-                          ) : null;
-                        })()}
-                      </div>
-                      <ul className="mt-3 text-sm space-y-1">
-                        {o.items.map((i: any) => (
-                          <KotLine
-                            key={i.id}
-                            name={i.name}
-                            quantity={i.quantity}
-                            comboBreakdown={i.comboBreakdown}
-                            selectedVariantName={i.selectedVariantName}
-                            modifiersSummary={i.modifiersSummary}
-                            notes={i.notes}
-                          />
-                        ))}
-                      </ul>
-                      {o.customerNotes && <p className="mt-2 text-xs text-warning bg-warning/10 rounded p-2">⚠ {o.customerNotes}</p>}
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {o.status === 'RECEIVED' && (
-                          <>
-                            <Button size="sm" onClick={() => transition(o.id, 'ACCEPTED')}>Accept order</Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => { if (confirm(`Reject order ${o.code}? If the customer has paid, they are refunded.`)) transition(o.id, 'CANCELLED_BY_RESTAURANT', 'Rejected by restaurant'); }}
-                            >
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                        {o.status === 'ACCEPTED' && <Button size="sm" onClick={() => transition(o.id, 'PREPARING')}>Start preparing</Button>}
-                        {o.status === 'PREPARING' && (
-                          <Button
-                            size="lg"
-                            className="w-full sm:w-auto bg-success text-success-foreground hover:bg-success/90"
-                            disabled={readyBusy.has(o.id)}
-                            onClick={() => foodReady(o.id)}
-                          >
-                            <UtensilsCrossed className="size-4" /> Food ready
-                          </Button>
-                        )}
-                        {completionAction(o) && (
-                          <Button size="sm" onClick={() => { if (!needsRider(o) || confirm(OWN_DELIVERY_CONFIRM)) transition(o.id, completionAction(o)!.next); }}>{completionAction(o)!.label}</Button>
-                        )}
-                        <Button size="sm" variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a></Button>
-                      </div>
-                    </CardContent>
-                  </Card>
+                    {o.status === 'RECEIVED' && (
+                      <>
+                        <Button size="sm" onClick={() => transition(o.id, 'ACCEPTED')}>Accept order</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => { if (confirm(`Reject order ${o.code}? If the customer has paid, they are refunded.`)) transition(o.id, 'CANCELLED_BY_RESTAURANT', 'Rejected by restaurant'); }}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
+                    {o.status === 'ACCEPTED' && <Button size="sm" onClick={() => transition(o.id, 'PREPARING')}>Start preparing</Button>}
+                    {o.status === 'PREPARING' && (
+                      <Button
+                        size="lg"
+                        className="w-full sm:w-auto bg-success text-success-foreground hover:bg-success/90"
+                        disabled={readyBusy.has(o.id)}
+                        onClick={() => foodReady(o.id)}
+                      >
+                        <UtensilsCrossed className="size-4" /> Food ready
+                      </Button>
+                    )}
+                    {completionAction(o) && (
+                      <Button size="sm" onClick={() => { if (!needsRider(o) || confirm(OWN_DELIVERY_CONFIRM)) transition(o.id, completionAction(o)!.next); }}>{completionAction(o)!.label}</Button>
+                    )}
+                    <Button size="sm" variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a></Button>
+                  </OrderCard>
                 );
               })}
             </div>
@@ -507,23 +540,6 @@ function FilterTab({
       </span>
     </button>
   );
-}
-
-/** Fulfillment type pill — DELIVERY is the default and shown for parity. */
-function FulfillmentBadge({ type }: { type?: string | null }) {
-  const map: Record<string, string> = {
-    DELIVERY: '🛵 Delivery',
-    PICKUP: '🥡 Pickup',
-    DINE_IN: '🍽️ Dine-in'
-  };
-  return <Badge variant="muted">{map[type ?? 'DELIVERY'] ?? '🛵 Delivery'}</Badge>;
-}
-
-/** Format a scheduled slot as a short local time, e.g. "Scheduled 7:30 PM". */
-function fmtSlot(iso: string): string {
-  const sameDay = istDayKey(new Date(iso)) === istTodayKey();
-  const time = fmtDate(iso, { hour: 'numeric', minute: '2-digit' });
-  return sameDay ? `Scheduled ${time}` : `Scheduled ${fmtDate(iso, { day: 'numeric', month: 'short' })} ${time}`;
 }
 
 /**

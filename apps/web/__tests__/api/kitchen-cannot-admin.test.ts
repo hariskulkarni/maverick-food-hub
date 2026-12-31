@@ -49,6 +49,7 @@ describe('KITCHEN membership is refused on admin-only routes', () => {
     ['PATCH settings/branch/[id]', async () => (await import('@/app/api/admin/settings/branch/[id]/route')).PATCH(req({}), ctx({ id: 'b1' }))],
     ['POST branches', async () => (await import('@/app/api/admin/branches/route')).POST(req({ name: 'B' }))],
     ['PATCH storefront', async () => (await import('@/app/api/admin/storefront/route')).PATCH(req({}))],
+    ['PATCH storefront/kitchen', async () => (await import('@/app/api/admin/storefront/kitchen/route')).PATCH(req({}))],
     ['PATCH settings/order-flow', async () => (await import('@/app/api/admin/settings/order-flow/route')).PATCH(req({}))],
     ['POST rider-applications approve', async () => (await import('@/app/api/admin/rider-applications/[id]/approve/route')).POST(req({}), ctx({ id: 'a1' }))],
     ['POST reviews/places/connect', async () => (await import('@/app/api/admin/reviews/places/connect/route')).POST(req({ placeId: 'p', name: 'n' }))],

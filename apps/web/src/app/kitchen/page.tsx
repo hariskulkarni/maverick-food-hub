@@ -1,5 +1,5 @@
 import { prisma } from '@/server/db';
-import { KITCHEN_BOARD_INCLUDE, KITCHEN_STATUSES, withComboBreakdown } from '@/server/staff-orders';
+import { KITCHEN_BOARD_INCLUDE, KITCHEN_STATUSES, loadKitchenSettings, withComboBreakdown } from '@/server/staff-orders';
 import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
 import { StaffOrderAlerts } from '@/components/push/staff-order-alerts';
 import { KitchenBoard } from './kitchen-board';
@@ -48,6 +48,7 @@ export default async function KitchenPage() {
         channel={scope.groupChannel}
         multi={scope.multi}
         restaurants={scope.restaurants}
+        initialSettings={await loadKitchenSettings(prisma, scope.branchIds)}
         initial={JSON.parse(JSON.stringify(decorated))}
       />
       <StaffOrderAlerts />

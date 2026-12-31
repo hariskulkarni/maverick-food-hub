@@ -9,7 +9,7 @@ language: en
 ---
 ## What it is
 
-A KOT (kitchen order ticket) is a short printout that tells the kitchen what to cook. Flavrly builds it as a simple page sized for narrow receipt paper (about 300 pixels wide) and opens your browser's print dialog automatically.
+A KOT (kitchen order ticket) is a short printout that tells the kitchen what to cook. Flavrly builds it as a simple page sized for narrow receipt paper and opens your browser's print dialog automatically.
 
 ## How to print a KOT
 
@@ -28,12 +28,22 @@ The ticket opens in a new tab and the print dialog appears. Choose your kitchen 
 - The customer's order notes, if any.
 - An "end of ticket" line.
 
+A cancelled order's ticket says **CANCELLED** at the top.
+
+## Change how the ticket looks
+
+A restaurant admin can open **Admin > Storefront CMS > Kitchen & KOT** and choose the paper (58 mm, 80 mm or A4), text size, which details to show, how options look, whether identical dishes are added up, the order of dishes, one to three copies, and a line at the top and bottom. The preview shows the result, and **Test print** prints a sample. Dishes, quantities, options and notes on a dish always print.
+
+## Print tickets automatically
+
+On the [kitchen board](help:kitchen-board), set **Auto-print here** to **New orders** or **Accepted orders**. It is saved on that device only, so turn it on just on the one next to your printer.
+
 ## Printing an invoice
 
 On **Admin > Orders** and on the order detail page, the **Invoice** (or **Invoice PDF**) button opens a PDF invoice for the order, which you can print or save.
 
 ## Good to know
 
-- Printing goes through your browser, so the printer must be set up on the device you are using. Flavrly does not send tickets to printers automatically.
+- Printing goes through your browser, so the printer must be set up on the device you are using. The browser asks before each print, also with auto-print, unless Chrome runs in kiosk printing mode.
 - You can reprint a KOT any time – it is generated fresh from the order each time.
 - The KOT lists the dishes inside each combo, and sizes, add-ons and free gifts.

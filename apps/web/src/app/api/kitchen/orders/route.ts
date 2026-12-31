@@ -1,5 +1,5 @@
 import { prisma } from '@/server/db';
-import { KITCHEN_BOARD_INCLUDE, KITCHEN_STATUSES, withComboBreakdown } from '@/server/staff-orders';
+import { KITCHEN_BOARD_INCLUDE, KITCHEN_STATUSES, loadKitchenSettings, withComboBreakdown } from '@/server/staff-orders';
 import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +47,8 @@ export async function GET() {
     {
       at: new Date().toISOString(),
       branchId: scope.primaryBranchId,
+      // Sent every time, so a screen that is never reloaded still picks up a change.
+      settings: await loadKitchenSettings(prisma, scope.branchIds),
       orders: JSON.parse(JSON.stringify(decorated))
     },
     { headers: { 'Cache-Control': 'no-store' } }
