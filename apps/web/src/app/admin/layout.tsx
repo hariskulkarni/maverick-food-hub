@@ -6,7 +6,7 @@ import {
   LayoutDashboard, ScrollText, CalendarClock, Armchair, Radio, Building2,
   Bike, ShieldAlert, MessagesSquare, BarChart3, History, MessageSquare,
   Settings, Paintbrush, Star, MapPinned, LifeBuoy, Rocket, GraduationCap,
-  Landmark, Plug, CreditCard, Users, PhoneCall,
+  Landmark, Plug, CreditCard, Users, PhoneCall, Printer,
 } from 'lucide-react';
 import { LogoutButton } from '../(customer)/profile/logout-button';
 import { RestaurantSwitcher } from './restaurant-switcher';
@@ -30,6 +30,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/admin/onboarding',     icon: <Rocket className={ICON} />,          label: 'Setup guide' },
       { href: '/admin/orders',         icon: <ScrollText className={ICON} />,      label: 'Orders' },
       { href: '/admin/phone-orders',   icon: <PhoneCall className={ICON} />,       label: 'Phone orders' },
+      { href: '/admin/printers',       icon: <Printer className={ICON} />,         label: 'Printers' },
       { href: '/admin/reservations',   icon: <CalendarClock className={ICON} />,   label: 'Reservations' },
       { href: '/admin/tables',         icon: <Armchair className={ICON} />,        label: 'Tables' },
       { href: '/admin/live',           icon: <Radio className={ICON} />,           label: 'Live tracking' },
@@ -125,7 +126,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <AdminShell
       title={title}
       subtitle="Restaurant admin"
-      navGroups={NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (i.href !== '/admin/integrations' || novaryqFlagOn()) && (i.href !== '/admin/phone-orders' || !kitchenOnly)) }))}
+      navGroups={NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (i.href !== '/admin/integrations' || novaryqFlagOn()) && (!['/admin/phone-orders', '/admin/printers'].includes(i.href) || !kitchenOnly)) }))}
       topBanner={<DemoBanner />}
       footer={
         <>

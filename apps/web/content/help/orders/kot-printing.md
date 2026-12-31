@@ -4,7 +4,7 @@ summary: Print a narrow kitchen ticket for any order from the Orders board, the 
 audience: KITCHEN, RESTAURANT_ADMIN
 appArea: kitchen.board
 tags: kot, print, kitchen ticket, printer, invoice, thermal
-related: kitchen-board, kitchen-kot-settings, restaurant-accept-orders, restaurant-order-statuses
+related: restaurant-printers, kitchen-board, kitchen-kot-settings, restaurant-accept-orders, restaurant-order-statuses
 language: en
 ---
 ## What it is
@@ -38,7 +38,7 @@ A restaurant admin can open **Admin > Storefront CMS > Kitchen & KOT** and choos
 
 ![The kitchen board with Auto-print here set to Accepted orders](/tutorials/help-auto-print.webp)
 
-On the [kitchen board](help:kitchen-board), set **Auto-print here** to **New orders** or **Accepted orders**. It is saved on that device only, so turn it on only on the one next to your printer.
+On the [kitchen board](help:kitchen-board), set **Auto-print here** to **New orders** or **Accepted orders**. It is saved on that device only, so turn it on only on the one next to your printer. If a saved printer prints by itself, the board shows its name there instead.
 
 ## Printing an invoice
 
@@ -46,6 +46,6 @@ On **Admin > Orders** and on the order detail page, the **Invoice** (or **Invoic
 
 ## Good to know
 
-- Printing goes through your browser, so the printer must be set up on the device you are using. The browser asks before each print, also with auto-print, unless Chrome runs in kiosk printing mode.
+- If an admin saved a printer in [Admin > Printers](help:restaurant-printers), the KOT button prints on it straight away. Otherwise printing goes through your browser, which asks before each print, also with auto-print, unless Chrome runs in kiosk printing mode.
 - You can reprint a KOT any time – it is generated fresh from the order each time.
 - The KOT lists the dishes inside each combo, and sizes, add-ons and free gifts.

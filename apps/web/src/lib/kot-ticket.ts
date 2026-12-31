@@ -34,7 +34,7 @@ export interface KotTicket {
   items: KotTicketItem[];
 }
 
-const escape = (s: string) =>
+export const escape = (s: string) =>
   String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
 /** Adds up lines that are the same dish made the same way: name, options, note, gift and combo contents. */
@@ -56,7 +56,7 @@ function byCategory(a: KotTicketItem, b: KotTicketItem): number {
 
 const TEXT_SCALE = { S: 0.85, M: 1, L: 1.3 };
 /** Text width in px at 96 dpi. The paper size itself is chosen in the printer's own settings. */
-const PAPER = {
+export const PAPER = {
   '58': { width: 176, scale: 1, css: '\n  @page{margin:0}\n  @media print{ body{margin:0 auto} }\n  body{overflow-wrap:anywhere}' },
   '80': { width: 300, scale: 1, css: '' },
   A4: { width: 640, scale: 1.4, css: '\n  @page{size:A4;margin:12mm}\n  @media print{ body{margin:0 auto} }' },

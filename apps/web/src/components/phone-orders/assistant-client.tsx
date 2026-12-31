@@ -18,7 +18,6 @@ export function AssistantPhoneOrders() {
   const [all, setAll] = useState<Restaurant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
-  const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Restaurant | null>(null);
   /** The chosen branch, or '' when a kept order knows its own. */
   const [branchId, setBranchId] = useState<string | null>(null);
@@ -45,7 +44,7 @@ export function AssistantPhoneOrders() {
   }
 
   if (picked && branchId !== null) {
-    return <PhoneOrdersClient key={picked.id} restaurantId={picked.id} branches={branches} channel={null} assistant={{ restaurantName: picked.name, onChange: () => { setPicked(null); setBranchId(null); setQuery(''); } }} />;
+    return <PhoneOrdersClient key={picked.id} restaurantId={picked.id} branches={branches} channel={null} assistant={{ restaurantName: picked.name, onChange: () => { setPicked(null); setBranchId(null); } }} />;
   }
   if (error) {
     return (
@@ -71,11 +70,17 @@ export function AssistantPhoneOrders() {
     );
   }
 
+  return <RestaurantSearch all={all} title="Which restaurant is the order for?" onPick={pick} />;
+}
+
+/** The approved restaurants, for an admin assistant to choose from. */
+export function RestaurantSearch({ all, title, onPick }: { all: Restaurant[]; title: string; onPick: (r: Restaurant) => void }) {
+  const [query, setQuery] = useState('');
   const found = findRestaurants(all, query);
   return (
     <section aria-labelledby="po-restaurant" className="mx-auto max-w-xl space-y-3">
-      <h2 id="po-restaurant" className="text-lg font-semibold">Which restaurant is the order for?</h2>
-      <form role="search" onSubmit={(e) => { e.preventDefault(); if (found.length === 1) pick(found[0]); }} className="relative">
+      <h2 id="po-restaurant" className="text-lg font-semibold">{title}</h2>
+      <form role="search" onSubmit={(e) => { e.preventDefault(); if (found.length === 1) onPick(found[0]); }} className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input autoFocus type="search" aria-label="Search restaurants by name, branch or city" placeholder="Name, branch or city" value={query} onChange={(e) => setQuery(e.target.value)} className="h-14 pl-11 text-lg" />
       </form>
@@ -86,7 +91,7 @@ export function AssistantPhoneOrders() {
         <ul className="space-y-2">
           {found.slice(0, SHOWN).map((r) => (
             <li key={r.id}>
-              <button type="button" className={row} onClick={() => pick(r)}>
+              <button type="button" className={row} onClick={() => onPick(r)}>
                 <span className="min-w-0 break-words"><b>{r.name}</b><span className="block text-sm text-muted-foreground">{r.branches.length === 1 ? r.branches[0].city : `${r.branches.length} branches`}</span></span>
                 <ChevronRight className="size-5 shrink-0" aria-hidden />
               </button>

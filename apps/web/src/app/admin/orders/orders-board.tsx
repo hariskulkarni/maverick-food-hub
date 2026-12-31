@@ -16,6 +16,8 @@ import { reportApiError } from '@/lib/api-error';
 import { completionAction, hasRider, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
 import { ACTIVE_BOARD_STATUSES } from '@/server/staff-orders';
 import { itemLabel } from '@/lib/kot';
+import { usePrinters } from '@/hooks/use-printers';
+import { PrintLink } from '@/components/printers/print-link';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
 import { PrepExtend, PrepMinutes } from '@/components/orders/prep-time';
@@ -73,6 +75,7 @@ export function OrdersBoard({
   // Per-restaurant filter for group mode: 'all' or a restaurantId.
   const [restaurantFilter, setRestaurantFilter] = useState<string>('all');
   // Fall back to the legacy branch channel when no channel prop is passed.
+  const printers = usePrinters();
   const activeChannel = channel ?? `branch:${branchId}:orders`;
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [alerts, setAlerts] = useState<PendingAlert[]>(() => initial.filter((o) => o.status === 'RECEIVED').map((o) => ({ orderId: o.id, code: o.code })));
@@ -478,14 +481,10 @@ export function OrdersBoard({
                   </Button>
                 )}
                 {!moneyNeverArrived(o) && (
-                  <Button size="sm" variant="outline" asChild>
-                    <a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a>
-                  </Button>
+                  <PrintLink printers={printers} order={o} purpose="kitchen" size="sm"><Printer className="size-4" /> KOT</PrintLink>
                 )}
                 {!moneyNeverArrived(o) && (
-                  <Button size="sm" variant="outline" asChild>
-                    <a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" /> Invoice</a>
-                  </Button>
+                  <PrintLink printers={printers} order={o} purpose="bill" size="sm"><Printer className="size-4" /> Invoice</PrintLink>
                 )}
               </div>
             </CardContent>

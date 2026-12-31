@@ -9,6 +9,7 @@ vi.mock('@/server/db', () => ({ prisma: { order: { findFirst: async () => order 
 const handleOrderRelease = vi.fn();
 vi.mock('@/server/pg/fulfillment', () => ({ handleOrderRelease: (p: unknown) => handleOrderRelease(p) }));
 
+import { NextRequest } from 'next/server';
 import { GET as kot } from '@/app/api/admin/orders/[id]/kot/route';
 import { outboxHandlers } from '@/server/pg/outbox-handlers';
 
@@ -17,12 +18,12 @@ const base = { id: 'o1', code: 'ORD-1', items: [], branch: { name: 'B', restaura
 describe('KOT never prints an unpaid prepaid order', () => {
   it.each(['PAYMENT_PENDING', 'PAYMENT_FAILED'])('409 for %s', async (status) => {
     order = { ...base, status };
-    const res = await kot(new Request('http://x') as any, { params: Promise.resolve({ id: 'o1' }) });
+    const res = await kot(new NextRequest('http://x'), { params: Promise.resolve({ id: 'o1' }) });
     expect(res.status).toBe(409);
   });
   it('prints a received order', async () => {
     order = { ...base, status: 'RECEIVED' };
-    const res = await kot(new Request('http://x') as any, { params: Promise.resolve({ id: 'o1' }) });
+    const res = await kot(new NextRequest('http://x'), { params: Promise.resolve({ id: 'o1' }) });
     expect(res.status).toBe(200);
   });
 });

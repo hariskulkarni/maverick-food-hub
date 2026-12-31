@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { renderKotHtml } from '@/lib/kot-ticket';
 import { staffCustomerName } from '@/lib/phone-order';
+import { ticketQuery } from '@/lib/printers';
 import { kitchenSettingsOf } from '@/lib/kitchen-settings';
 import { moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
@@ -17,7 +18,7 @@ const PAYMENT_WORDS: Record<ReturnType<typeof orderPaymentState>, string> = {
   UNPAID: 'Payment not confirmed',
 };
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // C12: role gate + tenant ownership (scoped find, fail closed).
   const scope = await requireOwnedOrder(id);
@@ -43,6 +44,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (moneyNeverArrived(o)) {
     return Response.json({ error: 'Order is awaiting payment.', reason: 'awaiting_payment' }, { status: 409 });
   }
+  const { print, ...forPrinter } = ticketQuery(req.nextUrl.searchParams);
   const html = renderKotHtml({
     code: o.code,
     status: o.status,
@@ -62,6 +64,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       parts: i.combo?.items.map((ci) => ({ name: ci.menuItem?.name ?? 'Item', quantity: ci.quantity })),
       category: i.menuItem?.category,
     })),
-  }, kitchenSettingsOf(o.branch.restaurant.storefrontConfig).ticket);
+  }, { ...kitchenSettingsOf(o.branch.restaurant.storefrontConfig).ticket, ...forPrinter }, { print });
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

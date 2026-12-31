@@ -5,15 +5,13 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ExternalLink, Loader2, Printer, Save, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { OrderCard } from '@/app/kitchen/order-card';
 import { reportApiError } from '@/lib/api-error';
 import { audioContext, playTone } from '@/lib/audio-cues';
 import { renderKotHtml, type KotTicket } from '@/lib/kot-ticket';
 import { printTicketHtml } from '@/lib/print-ticket';
-import { cn } from '@/lib/utils';
+import { Choices, Hint, Section, SwitchRow } from '@/components/settings-controls';
 import {
   COLUMN_CHOICES, COPIES, ITEM_ORDERS, LINE_MAX, MINUTES_MAX, MODIFIER_STYLES, PAPERS, REPEATS, SCREEN_TEXT_SIZES,
   THEMES, TICKET_TEXT_SIZES, TONES, VOLUME_MIN, kitchenSettingsProblem,
@@ -188,9 +186,10 @@ export function KitchenSettingsForm({ restaurantId, restaurantName, initial }: {
           <div className="rounded-lg border bg-muted/40 p-3 text-sm">
             <p className="font-medium">Print tickets automatically</p>
             <p className="mt-1 text-muted-foreground">
-              Turn this on at the kitchen screen itself, with <strong>Auto-print here</strong>, on the one device next to your printer. It starts off.
-              Recommended: accepted orders. The browser still asks before each print, unless your computer runs Chrome in kiosk printing mode.
+              Save your printer first. USB, Bluetooth and network receipt printers then print without asking, while the kitchen screen is open.
+              Without a saved printer, use <strong>Auto-print here</strong> on the kitchen screen: the browser asks before each print.
             </p>
+            <Link href="/admin/printers" className="mr-4 mt-2 inline-flex min-h-[44px] items-center gap-1.5 font-medium text-primary hover:underline"><Printer className="size-4" /> Set up printers</Link>
             <Link href="/kitchen" target="_blank" className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 font-medium text-primary hover:underline">Open the kitchen screen <ExternalLink className="size-4" /></Link>
           </div>
         </Section>
@@ -215,56 +214,6 @@ export function KitchenSettingsForm({ restaurantId, restaurantName, initial }: {
         </Button>
       </div>
     </div>
-  );
-}
-
-function Hint({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
-}
-
-function Section({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
-  return (
-    <Card className="rounded-xl"><CardContent className="space-y-5 p-4 sm:p-5">
-      <div><h2 className="font-semibold">{title}</h2><Hint>{hint}</Hint></div>
-      {children}
-    </CardContent></Card>
-  );
-}
-
-function SwitchRow({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <label htmlFor={id} className="block cursor-pointer text-sm font-medium">{label}</label>
-        {hint && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
-      </div>
-      <Switch id={id} checked={on} onCheckedChange={onChange} aria-describedby={hint ? `${id}-hint` : undefined} />
-    </div>
-  );
-}
-
-function Choices<T extends string | number>({ label, hint, options, text, value, onChange }: {
-  label: string; hint?: string; options: readonly T[]; text: (o: T) => string; value: T; onChange: (o: T) => void;
-}) {
-  const name = useId();
-  return (
-    <fieldset className="space-y-1.5">
-      <legend className="text-sm font-medium">{label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((o) => (
-          <label key={o} className={cn(
-            'inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border px-3.5 text-sm font-medium focus-within:ring-2 focus-within:ring-ring',
-            o === value ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent',
-          )}>
-            {/* onClick as well: tapping the chosen sound plays it again. */}
-            <input type="radio" name={name} checked={o === value} onChange={() => onChange(o)} onClick={() => { if (o === value) onChange(o); }} className="sr-only" />
-            {text(o)}
-          </label>
-        ))}
-      </div>
-      {hint && <Hint>{hint}</Hint>}
-    </fieldset>
   );
 }
 

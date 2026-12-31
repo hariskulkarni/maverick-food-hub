@@ -11,7 +11,7 @@
 
 export type PlatformNavIcon =
   | 'dashboard' | 'analytics' | 'reports' | 'live' | 'liveOps'
-  | 'orders' | 'phoneOrders' | 'restaurants' | 'brands' | 'cms' | 'qr' | 'feedback' | 'reviews'
+  | 'orders' | 'phoneOrders' | 'printers' | 'restaurants' | 'brands' | 'cms' | 'qr' | 'feedback' | 'reviews'
   | 'riders' | 'kyc' | 'shifts' | 'dispatch' | 'surge' | 'settings' | 'training' | 'appReleases' | 'integrity'
   | 'payoutRules' | 'riderPayouts' | 'incentives' | 'tiers' | 'referrals'
   | 'sos' | 'incidents' | 'riderSupport' | 'messages'
@@ -53,6 +53,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
     items: [
       { href: '/platform/orders', label: 'All orders', icon: 'orders', keywords: ['order'] },
       { href: '/platform/phone-orders', label: 'Phone orders', icon: 'phoneOrders', keywords: ['call', 'telephone', 'payment link'], onlyFor: 'ADMIN_ASSIST' },
+      { href: '/platform/printers', label: 'Printers', icon: 'printers', keywords: ['kot', 'receipt', 'airprint'], onlyFor: 'ADMIN_ASSIST' },
       { href: '/platform/restaurants', label: 'Restaurants', icon: 'restaurants', keywords: ['tenant', 'outlet', 'onboarding'] },
       { href: '/platform/brands', label: 'Brands', icon: 'brands', keywords: ['group', 'chain'] },
       { href: '/platform/discovery-cms', label: 'Discovery CMS', icon: 'cms', keywords: ['homepage', 'banners', 'carousel', 'storefront'] },
