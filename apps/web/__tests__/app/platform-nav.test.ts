@@ -28,14 +28,14 @@ const PREVIOUS_LINKS = [
 const ADDED_LINKS = ['/platform/users/test-accounts', '/platform/payment-gateways/razorpay'];
 // Top-level pages added after the grouping (platform:admin, so no delegated role sees them).
 const NEW_PAGES = ['/platform/novaryq', '/platform/safety-alerts', '/platform/challenges', '/platform/bugs'];
-// Owner's rule (31 Dec): only admin assistants take phone orders here, not even the super admin.
-const ASSISTANT_PAGE = '/platform/phone-orders';
+// Owner's rule (31 Dec): only admin assistants take phone orders and set up printers here, not even the super admin.
+const ASSISTANT_PAGES = ['/platform/phone-orders', '/platform/printers'];
 
 describe('platform nav config', () => {
   it('keeps every previous link, each exactly once', () => {
     const hrefs = allHrefs();
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect([...hrefs].sort()).toEqual([...PREVIOUS_LINKS, ...ADDED_LINKS, ...NEW_PAGES, ASSISTANT_PAGE].sort());
+    expect([...hrefs].sort()).toEqual([...PREVIOUS_LINKS, ...ADDED_LINKS, ...NEW_PAGES, ...ASSISTANT_PAGES].sort());
   });
 
   it('links every top-level /platform page and only real pages', () => {
@@ -104,10 +104,9 @@ describe('filterNavByAccess (capability filtering stays server-side)', () => {
     expect(visible('SUPER_ADMIN').length).toBe(PREVIOUS_LINKS.length + ADDED_LINKS.length + NEW_PAGES.length);
   });
 
-  it('shows phone orders to admin assistants only', () => {
-    const seenBy = ['SUPER_ADMIN', 'ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST'].filter((role) =>
-      filterNavByAccess(PLATFORM_NAV, (href) => can(role, pageGateFor(href)), role).some((g) => g.items.some((it) => it.href === ASSISTANT_PAGE)));
-    expect(seenBy).toEqual(['ADMIN_ASSIST']);
+  it('shows phone orders and printers to admin assistants only', () => {
+    for (const page of ASSISTANT_PAGES) expect(['SUPER_ADMIN', 'ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST'].filter((role) =>
+      filterNavByAccess(PLATFORM_NAV, (href) => can(role, pageGateFor(href)), role).some((g) => g.items.some((it) => it.href === page)))).toEqual(['ADMIN_ASSIST']);
   });
 
   it('hides finance, IAM, customer-data and platform-admin pages from a GUEST and drops empty groups', () => {

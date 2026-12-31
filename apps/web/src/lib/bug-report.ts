@@ -31,7 +31,7 @@ export function scrubPath(url: string): string {
     path = url.split(/[?#]/)[0]!;
   }
   return path
-    .replace(/\/(trip|feedback|rv|review-requests)\/[^/]+/g, '/$1/[code]')
+    .replace(/\/(trip|feedback|rv|review-requests|print)\/[^/]+/g, '/$1/[code]')
     .replace(/\/[A-Za-z0-9_-]{40,}(?=\/|$)/g, '/[code]')
     .slice(0, 300);
 }

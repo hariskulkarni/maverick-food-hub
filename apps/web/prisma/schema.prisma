@@ -841,6 +841,7 @@ model Branch {
   deliveryZones  DeliveryZone[]
   novaryqLink    NovaryqLocationLink?
   menuSnapshots  MenuSnapshot[]
+  printers       Printer[]
 
   @@index([isActive])
 }
@@ -860,6 +861,77 @@ model MenuSnapshot {
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   @@index([branchId, createdAt])
+}
+
+enum PrinterKind {
+  USB /// receipt printer on a USB cable, printed to straight from the browser
+  SERIAL /// Bluetooth or serial cable, printed to straight from the browser
+  SYSTEM /// AirPrint and any printer the device knows: through its print window
+  NETWORK /// calls in by itself (Star CloudPRNT, Epson Server Direct Print)
+}
+
+model Printer {
+  id             String      @id @default(cuid())
+  branchId       String
+  name           String
+  kind           PrinterKind
+  paper          String      @default("80") // 58 | 80 | A4
+  kitchen        Boolean     @default(true)
+  bill           Boolean     @default(false)
+  /// First choice among the printers a screen can reach. At most one per branch and purpose.
+  kitchenDefault Boolean     @default(false)
+  billDefault    Boolean     @default(false)
+  copies         Int         @default(1)
+  autoPrint      String      @default("off") // off | new | accept
+  /// Only orders placed or accepted after this are printed by themselves.
+  autoSince      DateTime?
+  /// The one browser this printer is connected to; null for NETWORK.
+  deviceId       String?
+  deviceName     String?
+  /// How to find it again: USB ids, Bluetooth, baud rate, or the maker and hardware address of a network printer.
+  hardware       Json?
+  /// sha256 of the secret in a network printer's address.
+  tokenHash      String?     @unique
+  lastSeenAt     DateTime?
+  lastProblem    String?
+  lastTestAt     DateTime?
+  lastTestOk     Boolean?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  branch Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  jobs   PrintJob[]
+
+  @@index([branchId])
+}
+
+enum PrintJobStatus {
+  WAITING
+  SENT
+  DONE
+  FAILED
+}
+
+/// A ticket waiting for a network printer to fetch it.
+model PrintJob {
+  id        String         @id @default(cuid())
+  printerId String
+  title     String
+  /// Set when printed by itself, so two open screens print an order once.
+  autoOrder String?
+  width     Int
+  height    Int
+  /// One bit per dot, 1 is black. Emptied once printed.
+  bits      Bytes?
+  status    PrintJobStatus @default(WAITING)
+  tries     Int            @default(0)
+  sentAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  printer Printer @relation(fields: [printerId], references: [id], onDelete: Cascade)
+
+  @@unique([printerId, autoOrder])
+  @@index([printerId, createdAt])
 }
 
 enum DeliveryZoneType {

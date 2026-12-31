@@ -32,12 +32,13 @@ vi.mock('@/server/db', () => ({
   },
 }));
 
+import { NextRequest } from 'next/server';
 import { GET as kot } from '@/app/api/admin/orders/[id]/kot/route';
 import { ADMIN_BOARD_INCLUDE, KITCHEN_BOARD_INCLUDE, loadAdminBoardOrders, ACTIVE_BOARD_STATUSES, STAFF_USER_SELECT, withComboBreakdown } from '@/server/staff-orders';
 
 describe('KOT', () => {
   it('prints options, notes, combo parts, gifts, service + IST time', async () => {
-    const html = await (await kot({} as any, { params: Promise.resolve({ id: 'o1' }) })).text();
+    const html = await (await kot(new NextRequest('http://x'), { params: Promise.resolve({ id: 'o1' }) })).text();
     expect(html).toContain('Test Kitchen');
     expect(html).toContain('Full · Extra raita');
     expect(html).toContain('Note: less spicy');
@@ -55,7 +56,7 @@ describe('KOT', () => {
 it('no ticket for an online order closed without its money; a paid one that was cancelled keeps it', async () => {
   const status = async (paid: string) => {
     h.payment = { status: 'CANCELLED_BY_ADMIN', paymentMethod: 'RAZORPAY', payments: [{ method: 'RAZORPAY', status: paid }] };
-    return (await kot({} as any, { params: Promise.resolve({ id: 'o1' }) })).status;
+    return (await kot(new NextRequest('http://x'), { params: Promise.resolve({ id: 'o1' }) })).status;
   };
   expect(await status('FAILED')).toBe(409);
   expect(await status('CAPTURED')).toBe(200);

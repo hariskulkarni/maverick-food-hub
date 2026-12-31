@@ -10,7 +10,10 @@ import { cn } from '@/lib/utils';
 import { OrderCard } from './order-card';
 import { PrepExtend, PrepMinutes } from '@/components/orders/prep-time';
 import { useKitchenSound } from '@/hooks/use-kitchen-sound';
-import { useAutoPrint, type AutoPrint } from '@/hooks/use-auto-print';
+import { useAutoPrint } from '@/hooks/use-auto-print';
+import { usePrinters } from '@/hooks/use-printers';
+import { PrintLink } from '@/components/printers/print-link';
+import type { AutoPrint } from '@/lib/printers';
 import { SoundToggle } from '@/components/sound-toggle';
 import { KitchenAttentionBanner } from '@/components/kitchen-attention-banner';
 import { completionAction, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
@@ -120,7 +123,8 @@ export function KitchenBoard({
   const handledHereRef = useRef<Map<string, string>>(new Map());
 
   const sound = useKitchenSound();
-  const [autoPrint, setAutoPrint] = useAutoPrint(orders);
+  const printers = usePrinters();
+  const autoPrint = useAutoPrint(orders, printers);
 
   // 5s tick so the sync indicator updates in near-real time. (Card "Xm
   // ago" text is minute-resolution so this faster tick is functionally
@@ -412,15 +416,20 @@ export function KitchenBoard({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <SyncIndicator lastSyncAt={lastSyncAt} now={now} onRefresh={() => refreshSnapshot(false)} refreshing={refreshing} />
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm">
-            <Printer className="size-4" aria-hidden />
-            <span>Auto-print here</span>
-            <select value={autoPrint} onChange={(e) => setAutoPrint(e.target.value as AutoPrint)} className="bg-card font-medium">
-              <option value="off">Off</option>
-              <option value="new">New orders</option>
-              <option value="accept">Accepted orders</option>
-            </select>
-          </label>
+          {autoPrint.saved.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm"><Printer className="size-4" aria-hidden /> Prints by itself: {autoPrint.saved.map((p) => p.name).join(', ')}</span>
+          )}
+          {(autoPrint.saved.length === 0 || autoPrint.mode !== 'off') && (
+            <label className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm">
+              <Printer className="size-4" aria-hidden />
+              <span>Auto-print here</span>
+              <select value={autoPrint.mode} onChange={(e) => autoPrint.setMode(e.target.value as AutoPrint)} className="bg-card font-medium">
+                <option value="off">Off</option>
+                <option value="new">New orders</option>
+                <option value="accept">Accepted orders</option>
+              </select>
+            </label>
+          )}
           {!own.sounds.newOrder.on && <span className="text-sm text-muted-foreground">New-order sound is off in Kitchen &amp; KOT settings.</span>}
           <SoundToggle enabled={sound.enabled} onToggle={sound.setEnabled} />
         </div>
@@ -499,7 +508,7 @@ export function KitchenBoard({
                     {completionAction(o) && (
                       <Button size="sm" onClick={() => { if (!needsRider(o) || confirm(OWN_DELIVERY_CONFIRM)) transition(o.id, completionAction(o)!.next); }}>{completionAction(o)!.label}</Button>
                     )}
-                    <Button size="sm" variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a></Button>
+                    <PrintLink printers={printers} order={o} purpose="kitchen" size="sm"><Printer className="size-4" /> KOT</PrintLink>
                   </OrderCard>
                 );
               })}

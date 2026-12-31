@@ -1,15 +1,13 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { printOrderOn, printerFor, type PrintableOrder, type Printers } from '@/hooks/use-printers';
 import { printTicketHtml } from '@/lib/print-ticket';
-
-export type AutoPrint = 'off' | 'new' | 'accept';
+import { READY_TO_PRINT, autoPrinters, dueFor, type AutoPrint, type PrinterRow } from '@/lib/printers';
 
 // On this device only: every open kitchen screen would print otherwise.
 const MODE_KEY = 'kot-auto-print';
 const DONE_KEY = 'kot-auto-printed';
-/** PREPARING too: an order can be accepted and started between two updates. */
-const READY_TO_PRINT = { new: ['RECEIVED', 'ACCEPTED', 'PREPARING'], accept: ['ACCEPTED', 'PREPARING'] };
 
 function readDone(): string[] {
   try {
@@ -18,7 +16,7 @@ function readDone(): string[] {
   } catch { return []; }
 }
 function markDone(ids: string[]) {
-  window.localStorage.setItem(DONE_KEY, JSON.stringify([...readDone(), ...ids].slice(-300)));
+  window.localStorage.setItem(DONE_KEY, JSON.stringify([...readDone(), ...ids].slice(-600)));
 }
 
 async function print(o: { id: string; code: string }) {
@@ -31,9 +29,16 @@ async function print(o: { id: string; code: string }) {
   }
 }
 
-/** Opens the print window for each order once, as it arrives or is accepted, on the screen where it is turned on. */
-export function useAutoPrint(orders: { id: string; code: string; status: string }[]): [AutoPrint, (next: AutoPrint) => void] {
+type BoardOrder = PrintableOrder & { status: string; placedAt: string | Date; acceptedAt?: string | Date | null };
+
+/**
+ * Prints each order once, as it arrives or is accepted. Saved printers with automatic printing come first;
+ * for a branch without one, the choice made on this screen (`mode`) applies.
+ */
+export function useAutoPrint(orders: BoardOrder[], printers: Printers): { mode: AutoPrint; setMode: (next: AutoPrint) => void; saved: PrinterRow[] } {
   const [mode, setModeState] = useState<AutoPrint>('off');
+  const { list, deviceId } = printers;
+  const saved = useMemo(() => (list ?? []).filter((p) => autoPrinters([p], p.branchId, deviceId).length), [list, deviceId]);
 
   useEffect(() => {
     try {
@@ -43,13 +48,24 @@ export function useAutoPrint(orders: { id: string; code: string; status: string 
   }, []);
 
   useEffect(() => {
-    if (mode === 'off') return;
+    if (!list || (mode === 'off' && saved.length === 0)) return;
     const done = new Set(readDone());
-    const due = orders.filter((o) => READY_TO_PRINT[mode].includes(o.status) && !done.has(o.id));
-    if (due.length === 0) return;
-    markDone(due.map((o) => o.id));
-    due.forEach((o) => void print(o));
-  }, [mode, orders]);
+    const now = Date.now();
+    const due: { key: string; run: () => void }[] = [];
+    for (const o of orders) {
+      const auto = saved.filter((p) => p.branchId === o.branchId);
+      for (const p of auto) if (dueFor(p, o, now)) due.push({ key: `${p.id}:${o.id}`, run: () => void printOrderOn(p, o, 'kitchen', true) });
+      if (!auto.length && mode !== 'off' && READY_TO_PRINT[mode].includes(o.status)) {
+        const p = printerFor({ list, deviceId }, o, 'kitchen');
+        due.push({ key: o.id, run: () => void (p ? printOrderOn(p, o, 'kitchen', true) : print(o)) });
+      }
+    }
+    const next = due.filter((d) => !done.has(d.key));
+    if (next.length === 0) return;
+    // Without storage nothing remembers what was printed, and every update would print again.
+    try { markDone(next.map((d) => d.key)); } catch { return; }
+    next.forEach((d) => d.run());
+  }, [mode, orders, list, deviceId, saved]);
 
   const setMode = (next: AutoPrint) => {
     try {
@@ -61,5 +77,5 @@ export function useAutoPrint(orders: { id: string; code: string; status: string 
       toast.error('This browser does not let the page remember settings, so auto-print cannot be used here.');
     }
   };
-  return [mode, setMode];
+  return { mode, setMode, saved };
 }

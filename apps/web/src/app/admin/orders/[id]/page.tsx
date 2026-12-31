@@ -12,6 +12,7 @@ import { findFeedbackByOrder, visibleForRole } from '@/server/feedback';
 import { accessibleOrderScope, requireTenantAdmin } from '@/server/tenancy';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
 import { itemOptions, FULFILLMENT_LABEL } from '@/lib/kot';
+import { OrderPrintLinks } from '@/components/printers/print-link';
 import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { formatIst } from '@/lib/ist';
 import { staffCustomerName } from '@/lib/phone-order';
@@ -62,9 +63,9 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
             {o.reservation?.table?.name ? ` · Table ${o.reservation.table.name}` : ''}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild><Link href="/admin/orders">← All orders</Link></Button>
-          {!moneyNeverArrived(o) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer">KOT</a></Button>}
+          {!moneyNeverArrived(o) && <OrderPrintLinks order={{ id: o.id, code: o.code, branchId: o.branchId }} />}
           {!moneyNeverArrived(o) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer">Invoice PDF</a></Button>}
         </div>
       </div>
