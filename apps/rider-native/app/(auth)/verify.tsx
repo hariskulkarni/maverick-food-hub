@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useNoBugPicture } from '../../lib/bug-log';
 import { api, ApiError } from '../../lib/api';
+import { canReadLoginCode, expectLoginCode, useLoginCode } from '../../lib/login-code';
 import { useAuth } from '../../lib/auth';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 
@@ -46,12 +47,17 @@ export default function VerifyScreen() {
 
   const valid = code.length === 6;
 
-  async function onVerify() {
-    if (!valid || submitting) return;
+  useLoginCode((c) => {
+    setCode(c);
+    onVerify(c);
+  });
+
+  async function onVerify(entered = code) {
+    if (entered.length !== 6 || submitting) return;
     setError(null);
     setSubmitting(true);
     try {
-      const res = await api.verifyOtp(phone, code);
+      const res = await api.verifyOtp(phone, entered);
       await signIn(res.token, res.rider);
       router.replace('/');
     } catch (e) {
@@ -71,6 +77,7 @@ export default function VerifyScreen() {
     if (resending) return;
     setError(null);
     setResending(true);
+    expectLoginCode();
     try {
       const res = await api.requestOtp(phone);
       if (res.devCode) {
@@ -102,6 +109,9 @@ export default function VerifyScreen() {
               We sent a 6-digit code to{'\n'}
               <Text style={styles.phone}>{phone}</Text>
             </Text>
+            {canReadLoginCode && !devCode ? (
+              <Text style={styles.subtitle}>When the message arrives, tap Allow and the code fills in by itself.</Text>
+            ) : null}
           </View>
 
           {devCode ? (
@@ -133,14 +143,14 @@ export default function VerifyScreen() {
                 maxLength={6}
                 autoFocus={!devCode}
                 returnKeyType="go"
-                onSubmitEditing={onVerify}
+                onSubmitEditing={() => onVerify()}
               />
             </View>
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </View>
 
           <Pressable
-            onPress={onVerify}
+            onPress={() => onVerify()}
             disabled={!valid || submitting}
             style={({ pressed }) => [
               styles.button,

@@ -20,6 +20,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { api, ApiError } from '../../lib/api';
+import { expectLoginCode, stopLoginCode } from '../../lib/login-code';
 import { useAuth } from '../../lib/auth';
 import { LanguageSwitch } from '../../components/language-switch';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
@@ -44,6 +45,7 @@ export default function LoginScreen() {
     setError(null);
     setSubmitting(true);
     const phone = `+91${digits}`;
+    expectLoginCode();
     try {
       const res = await api.requestOtp(phone);
       router.push({
@@ -51,6 +53,7 @@ export default function LoginScreen() {
         params: { phone, devCode: res.devCode ?? '', testAccount: res.testAccount ? '1' : '' },
       });
     } catch (e) {
+      stopLoginCode();
       if (e instanceof ApiError && e.status === 404) {
         setError("That number isn't registered as a rider.");
       } else if (e instanceof ApiError && e.status === 429) {

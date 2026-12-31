@@ -24,6 +24,7 @@ import { OTP_LENGTH, formatIndianMobile, isCompleteOtp, isValidIndianMobile, nat
 import { OrWhatsApp } from '../customer-phone-flow';
 import { resendCodeOnWhatsApp, sendWidgetCode, type SentCode } from '@/lib/login-code';
 import { verifyWidgetOtp } from '@/lib/msg91-otp';
+import { listenForSmsCode } from '@/lib/sms-code';
 import { welcomeUrl } from '@/lib/onboarding';
 
 export type VerifyPhase = 'phone' | 'otp' | 'success' | 'link' | 'conflict';
@@ -94,6 +95,7 @@ export function VerifyPhoneFlow({
     setError(null);
     setBusy(true);
     try {
+      listenForSmsCode();
       const r = await fetch('/api/customer/phone/otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

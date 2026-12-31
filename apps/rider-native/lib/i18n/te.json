@@ -1042,5 +1042,6 @@
  "· {0} lessons": "· {0} పాఠాలు",
  "· {0} of {1} attempts left": "· {1} ప్రయత్నాల్లో {0} మిగిలాయి",
  "‹ Back": "‹ వెనక్కి",
- "🛵 {0} new order{1} available": "🛵 {0} కొత్త {0|ఆర్డర్ ఉంది|ఆర్డర్లు ఉన్నాయి}"
+ "🛵 {0} new order{1} available": "🛵 {0} కొత్త {0|ఆర్డర్ ఉంది|ఆర్డర్లు ఉన్నాయి}",
+ "When the message arrives, tap Allow and the code fills in by itself.": "మెసేజ్ రాగానే Allow నొక్కండి. కోడ్ దానంతట అదే వస్తుంది."
 }
