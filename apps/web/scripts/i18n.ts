@@ -335,11 +335,12 @@ function main([command, folder]: string[]) {
   // Into a folder with files: only what they do not have yet, as <area>-extra.json.
   if (command === 'extract' && folder && existsSync(folder) && readdirSync(folder).some((f) => f.endsWith('.json'))) {
     const have = filled(folder);
+    const files = readdirSync(folder);
     for (const a of AREAS) {
       const file = path.join(folder, `${a}-extra.json`);
       const extra = all[a].filter((e) => !have.has(textId(e.where === TOPICS ? 'shared' : a, e.key)));
       if (!extra.length) continue;
-      const before = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Entry[]) : [];
+      const before = files.includes(path.basename(file)) ? (JSON.parse(readFileSync(file, 'utf8')) as Entry[]) : [];
       writeFileSync(file, JSON.stringify([...before, ...extra], null, 1) + '\n');
       console.log(`${a}-extra.json: ${extra.length} new texts`);
     }
