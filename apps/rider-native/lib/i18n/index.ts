@@ -22,7 +22,7 @@ function firstLang(): AppLang {
   } catch {
     // Unreadable store: follow the phone.
   }
-  return /^te\b/i.test(I18nManager.getConstants().localeIdentifier ?? '') ? 'te' : 'en';
+  return /^te([^a-z]|$)/i.test(I18nManager.getConstants().localeIdentifier ?? '') ? 'te' : 'en';
 }
 
 let lang = firstLang();
