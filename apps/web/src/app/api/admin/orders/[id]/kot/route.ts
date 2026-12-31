@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
-import { isUnpaid } from '@/lib/kot';
 import { renderKotHtml } from '@/lib/kot-ticket';
 import { kitchenSettingsOf } from '@/lib/kitchen-settings';
-import { orderPaymentState } from '@/lib/checkout-helpers';
+import { moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
 import { requireOwnedOrder, orderScopeWhere } from '../../_helpers';
 
@@ -39,7 +38,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   });
   if (!o) return Response.json({ error: 'Order not found.', reason: 'not_found' }, { status: 404 });
   // An unpaid prepaid order must not reach the kitchen, including via a printed ticket.
-  if (isUnpaid(o.status)) {
+  if (moneyNeverArrived(o)) {
     return Response.json({ error: 'Order is awaiting payment.', reason: 'awaiting_payment' }, { status: 409 });
   }
   const html = renderKotHtml({

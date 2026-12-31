@@ -24,7 +24,7 @@ import { placeOrder, transitionOrder } from '@/server/orders';
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const place = (paymentMethod: string) =>
-  placeOrder({ branchId: 'b1', customerId: 'u1', fulfillmentType: 'PICKUP', items: [{ comboId: 'c1', quantity: 1 }], paymentMethod } as any);
+  placeOrder({ branchId: 'b1', customerId: 'u1', addressId: 'a1', fulfillmentType: 'DELIVERY', items: [{ comboId: 'c1', quantity: 1 }], paymentMethod } as any);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -36,6 +36,7 @@ beforeEach(() => {
   const models: any = {
     branch: { ...quiet(), findUniqueOrThrow: async () => branch, findUnique: async () => branch },
     combo: { ...quiet(), findFirst: async () => ({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [] }) },
+    address: { ...quiet(), findFirst: async () => ({ id: 'a1', latitude: 12.9, longitude: 77.6 }) },
     order: { ...quiet(), findFirstOrThrow: async () => ({ ...h.order }), findUniqueOrThrow: async () => h.order, create: async ({ data }: any) => ({ ...data, id: 'o1', code: 'C1' }) },
     orderStatusEvent: { ...quiet(), count: vi.fn(async () => h.arrivals) },
     $transaction: async (fn: any) => fn(h.db),

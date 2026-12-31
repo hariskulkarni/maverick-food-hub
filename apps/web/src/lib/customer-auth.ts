@@ -65,9 +65,9 @@ export function sanitizeOtp(input: string): string {
 export function applyOtpInput(code: string, index: number, raw: string, length = OTP_LENGTH): { code: string; focus: number } {
   const digits = raw.replace(/\D/g, '');
   if (!digits) return { code, focus: index };
-  // A multi-digit value (paste, SMS autofill) fills from the box it landed in.
+  // A whole code (paste, SMS autofill) replaces everything; part of one fills from the box it landed in.
   const chars = code.padEnd(length, ' ').split('');
-  let i = Math.max(0, Math.min(index, length - 1));
+  let i = digits.length === length ? 0 : Math.max(0, Math.min(index, length - 1));
   for (const ch of digits) {
     if (i >= length) break;
     chars[i] = ch;

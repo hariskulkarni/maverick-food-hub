@@ -3,6 +3,8 @@
  */
 import { money } from './utils';
 
+export const PICKUP_PREPAID = 'Pickup orders are paid online before the restaurant starts cooking. Please pay online, or choose delivery.';
+
 export type CheckoutMethod = 'RAZORPAY' | 'PHONEPE' | 'COD' | 'WALLET';
 
 /**
@@ -92,6 +94,26 @@ export function orderPaymentState(order: {
   // An open attempt proves neither that money was taken nor that it was not.
   return canPayNow(order) && online.some((p) => p.status === 'PENDING') ? 'UNCONFIRMED' : 'UNPAID';
 }
+
+/**
+ * An online order whose money never arrived: still waiting for it, or cancelled without it (unpaid orders are
+ * closed as CANCELLED_BY_ADMIN after a day). Paid, cash, wallet and refunded orders are never this.
+ */
+export function moneyNeverArrived(order: Parameters<typeof orderPaymentState>[0]): boolean {
+  if ((PAYABLE_ORDER_STATUSES as readonly string[]).includes(order.status)) return true;
+  return order.status.startsWith('CANCELLED') && ['UNPAID', 'UNCONFIRMED', 'CONFIRMING'].includes(orderPaymentState(order));
+}
+
+/** The payment of an order in words, for order lists, staff screens and downloads. */
+export const PAYMENT_STATE_LABEL: Record<OrderPaymentState, string> = {
+  PAID: 'Paid online',
+  CONFIRMING: 'Not confirmed yet',
+  UNCONFIRMED: 'Not paid',
+  UNPAID: 'Not paid',
+  REFUNDED: 'Refunded',
+  CASH: 'Cash',
+  WALLET: 'Wallet and rewards',
+};
 
 export type MoneyBack = 'REFUNDING' | 'REFUND_SENT' | 'NOT_REFUNDED';
 

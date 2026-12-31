@@ -38,10 +38,13 @@ import { placeOrder } from '@/server/orders';
 import { handleOrderRelease } from '@/server/pg/fulfillment';
 import { GET as kitchenOrders } from '@/app/api/kitchen/orders/route';
 
+import { mappedAddress } from './fixtures';
+
 let restaurantId = '';
 let branchId = '';
 let comboId = '';
 let customerId = '';
+let addressId = '';
 let receivingAccountId = '';
 
 async function kitchenIds(): Promise<string[]> {
@@ -51,7 +54,7 @@ async function kitchenIds(): Promise<string[]> {
 }
 
 const place = (paymentMethod: any, paymentRail?: 'youpi') =>
-  placeOrder({ branchId, customerId, items: [{ comboId, quantity: 1 }], paymentMethod, paymentRail, fulfillmentType: 'PICKUP' as any });
+  placeOrder({ branchId, customerId, items: [{ comboId, quantity: 1 }], paymentMethod, paymentRail, addressId, fulfillmentType: 'DELIVERY' as any });
 
 /** Simulates what allocateBankCredit() leaves behind: Payment + attempt CAPTURED. */
 async function capturedAttempt(orderId: string, n: number) {
@@ -72,6 +75,7 @@ beforeAll(async () => {
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: 'owner-d@test.invalid' } });
   const customer = await prisma.user.create({ data: { role: 'CUSTOMER', phone: '+910000000001' } });
   customerId = customer.id;
+  addressId = await mappedAddress(customerId);
   const r = await prisma.restaurant.create({ data: { slug: 'd-rest', name: 'D Rest', ownerUserId: owner.id } });
   restaurantId = r.id;
   const b = await prisma.branch.create({ data: { restaurantId, name: 'Main', slug: 'd-main', line1: 'x', city: 'y', postalCode: '560001' } });

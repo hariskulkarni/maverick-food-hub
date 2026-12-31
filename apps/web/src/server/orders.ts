@@ -16,6 +16,7 @@ import { notify } from './notifications';
 import { genDeliveryOtp, genOrderCode, STATUS_LABELS } from '@/lib/utils';
 import { pricing, type OfferReward } from './pricing';
 import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './payments/online';
+import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
 import { isCategoryAvailableNow } from './category-availability';
@@ -27,6 +28,7 @@ import { notifyRidersOfNewOrder } from './rider-push';
 import { maybeOfferAsBatch } from './batch-dispatch';
 import { resolveQualifyingFreebie, grantFreebieTx, restoreFreebieStock } from './freebies';
 import { clampTwo } from '@/lib/utils';
+import { PICKUP_PREPAID } from '@/lib/checkout-helpers';
 import { loyaltyPointsForSubtotal } from '@/lib/loyalty';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from './happy-hours';
 import { refreshChallengeProgressForOrder } from './challenges';
@@ -44,6 +46,8 @@ import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
 import { debitWalletForOrder, redeemPointsForOrder, releaseOrderBenefitsOnCancel, takeBackEarnedPoints } from './order-benefits';
+import { predictPrepMinutes } from './dispatch/prep';
+import { cookingStartsAt, prepChoice } from '@/lib/prep-time';
 import { enqueueNovaryqCancel, enqueueNovaryqComplete, enqueueNovaryqPush } from './novaryq/push';
 
 // State machine. Cancellation is allowed from any pre-delivery state into the
@@ -433,6 +437,9 @@ export async function placeOrder(input: PlaceOrderInput) {
   if (fulfillmentType === FulfillmentType.PICKUP && flow && !flow.selfPickupEnabled) {
     throw new CheckoutRejectedError('Self-pickup is not available at this restaurant');
   }
+  if (fulfillmentType === FulfillmentType.PICKUP && input.paymentMethod === PaymentMethod.COD) {
+    throw new CheckoutRejectedError(PICKUP_PREPAID);
+  }
   if (fulfillmentType === FulfillmentType.DINE_IN && flow && !flow.dineInEnabled) {
     throw new CheckoutRejectedError('Dine-in is not available at this restaurant');
   }
@@ -551,6 +558,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   if (awaitingPayment && !(finalTotal > 0)) {
     throw new CheckoutRejectedError('Nothing is left to pay online for this order. Choose wallet to place it.');
   }
+  if (awaitingPayment && Math.round(finalTotal * 100) < RAZORPAY_MIN_PAISE) throw new CheckoutRejectedError(ONLINE_MIN_MESSAGE);
 
   const order = await prisma.$transaction(async (tx) => {
     // Claim the freebie atomically (conditional stock decrement). If we win a
@@ -858,6 +866,8 @@ export async function transitionOrder(
     eventSource?: OrderEventSource;
     /** Rider deliver route runs incentives itself (to show unlocked bonuses). */
     skipRiderIncentives?: boolean;
+    /** Minutes the kitchen chose for the food. Used only by the step that starts cooking; default: the prediction. */
+    prepMinutes?: number;
     /** Restaurant finishing or cancelling a delivery itself: refuse if a rider has the order. */
     noActiveRider?: boolean;
   } = {}
@@ -904,6 +914,15 @@ export async function transitionOrder(
     case 'CANCELLED_BY_RESTAURANT':
     case 'CANCELLED_BY_ADMIN':
       stamp.cancelledAt = new Date(); break;
+  }
+  if (next === cookingStartsAt(order)) {
+    // Never blocks the step: without a prediction the customer just sees no time.
+    const minutes = opts.prepMinutes ?? (await predictPrepMinutes(orderId).then((p) => prepChoice(p.minutes)).catch((e) => {
+      log.error({ err: (e as Error).message, orderId }, 'prep time prediction failed');
+      return null;
+    }));
+    const startedAt = stamp.acceptedAt ?? stamp.preparingAt;
+    if (minutes && startedAt) stamp.estimatedReadyAt = new Date(startedAt.getTime() + minutes * 60_000);
   }
 
   // If THIS transition is what flips a rider's assignment to DELIVERED, capture
@@ -1009,7 +1028,7 @@ export async function transitionOrder(
   }
 
   if (releasedRiderId) publish(`rider:${releasedRiderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
-  publish(`order:${orderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+  publish(`order:${orderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString(), estimatedReadyAt: updated.estimatedReadyAt });
   publish(`branch:${order.branchId}:orders`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
   // Mirror the status change to the group channel for the parent's unified board.
   const transRootId = order.branch.restaurant?.parentId ?? order.branch.restaurantId;
@@ -1106,7 +1125,7 @@ export async function transitionOrder(
     }).catch((e) => log.error({ err: (e as Error).message, orderId, next }, 'order status sms failed'));
   }
   if (order.customer?.id) {
-    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next });
+    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, readyAt: updated.estimatedReadyAt });
     if (next === OrderStatus.DELIVERED) {
       await requestFeedbackOnDelivered({
         orderId,

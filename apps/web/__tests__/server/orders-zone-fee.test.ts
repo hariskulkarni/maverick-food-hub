@@ -72,6 +72,7 @@ vi.mock('@/server/operating-hours', () => ({
 
 import { CheckoutRejectedError, placeOrder } from '@/server/orders';
 import { PIN_REQUIRED } from '@/server/checkout-rules';
+import { PICKUP_PREPAID } from '@/lib/checkout-helpers';
 
 const STOP = '__STOP_AFTER_PRICING__';
 
@@ -127,7 +128,7 @@ describe('placeOrder zone fee authority', () => {
     h.matchZone.mockResolvedValue(zone());
     await expect(placeOrder(baseInput())).rejects.toThrow(new CheckoutRejectedError(PIN_REQUIRED));
     expect(h.captured.inputs).toBeNull();
-    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP' }))).rejects.toThrow(STOP);
+    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP', paymentMethod: 'RAZORPAY' }))).rejects.toThrow(STOP);
   });
 
   it('zone free bracket (charge 0) => deliveryFee 0, not legacy', async () => {
@@ -209,9 +210,14 @@ describe('placeOrder zone fee authority', () => {
     }
   });
 
+  it('PICKUP cannot be paid in cash', async () => {
+    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP' }))).rejects.toThrow(new CheckoutRejectedError(PICKUP_PREPAID));
+    expect(h.captured.inputs).toBeNull();
+  });
+
   it('PICKUP is unaffected: no zone lookup, no delivery fee', async () => {
     h.matchZone.mockResolvedValue(zone({ feeBrackets: [{ minSubtotal: 0, charge: -1 }], minOrder: 9999 }));
-    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP', addressId: undefined }))).rejects.toThrow(STOP);
+    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP', paymentMethod: 'RAZORPAY', addressId: undefined }))).rejects.toThrow(STOP);
     expect(h.matchZone).not.toHaveBeenCalled();
     expect(h.captured.result.deliveryFee).toBe(0);
     expect(h.captured.inputs.deliveryFeeOverride).toBeUndefined();

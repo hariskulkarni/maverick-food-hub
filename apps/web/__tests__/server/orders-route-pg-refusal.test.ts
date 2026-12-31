@@ -48,6 +48,13 @@ describe('POST /api/orders PG refusal', () => {
     expect(h.placeOrder).toHaveBeenCalledTimes(20);
     vi.mocked(auth).mockResolvedValue({ user: { id: 'u1', role: 'CUSTOMER', phoneVerified: true } } as never);
   });
+  it('gives the pickup code only for an order that is paid', async () => {
+    const order = { id: 'o1', code: 'C1', fulfillmentType: 'PICKUP', pickupCode: '4826', status: 'PAYMENT_PENDING' };
+    h.placeOrder.mockResolvedValueOnce({ order, payment: null });
+    expect((await (await POST(req())).json()).pickupCode).toBeNull();
+    h.placeOrder.mockResolvedValueOnce({ order: { ...order, status: 'RECEIVED' }, payment: null });
+    expect((await (await POST(req())).json()).pickupCode).toBe('4826');
+  });
   it('keeps other failures at 500', async () => {
     h.placeOrder.mockRejectedValueOnce(new Error('boom'));
     expect((await POST(req())).status).toBe(500);

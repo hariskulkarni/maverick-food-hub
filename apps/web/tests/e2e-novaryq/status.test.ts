@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { NovaryqSimulator, type NqOrderStatus } from '../novaryq-sim/simulator';
 import { sent } from './sent';
 import { fl } from './fl';
-import { capturePrepaid, db, fastForward, makeShop, placeCod, placePrepaid, prisma, routeTransport, settle, statusOf, statusTrail, syncOf, transitionOrder, type Shop, eventByDelivery, eventCount } from './harness';
+import { capturePrepaid, db, fastForward, makeShop, placeCod, placePickup, placePrepaid, prisma, routeTransport, settle, statusOf, statusTrail, syncOf, transitionOrder, type Shop, eventByDelivery, eventCount } from './harness';
 
 let sim: NovaryqSimulator;
 let shop: Shop; // Restaurant.autoAcceptOrders off (the default)
@@ -146,7 +146,7 @@ describe('status: Novaryq kitchen progress moves the Flavrly order via transitio
     await kitchen(nq.id, 'COMPLETED');
     expect(await statusOf(order.id)).toBe('READY');
 
-    const pick = await placeCod(shop, undefined, { fulfillmentType: 'PICKUP', addressId: null });
+    const pick = await placePickup(shop);
     await fl.runWorker();
     const nqPick = sim.orderByExternalRef(pick.id)!;
     expect(nqPick.request.serviceMode).toBe('TAKEOUT');
@@ -156,14 +156,14 @@ describe('status: Novaryq kitchen progress moves the Flavrly order via transitio
     expect(await statusOf(pick.id)).toBe('DELIVERED');
 
     // FNI-F2: closed at the counter without a READY bump: not left stuck in the kitchen funnel.
-    const counter = await placeCod(shop, undefined, { fulfillmentType: 'PICKUP', addressId: null });
+    const counter = await placePickup(shop);
     await fl.runWorker();
     await kitchen(sim.orderByExternalRef(counter.id)!.id, 'COMPLETED');
     expect(await statusOf(counter.id)).toBe('DELIVERED');
   });
 
   it('F-07: a pickup handed over on Flavrly closes the Novaryq order (POST /complete), once', async () => {
-    const pick = await placeCod(shop, undefined, { fulfillmentType: 'PICKUP', addressId: null });
+    const pick = await placePickup(shop);
     await fl.runWorker();
     const nq = sim.orderByExternalRef(pick.id)!;
     for (const s of ['ACCEPTED', 'PREPARING', 'READY', 'DELIVERED']) await transitionOrder(pick.id, s as any);
@@ -389,7 +389,7 @@ describe('cancel: Flavrly cancellation cancels in Novaryq', () => {
   }));
 
   it('a Novaryq order already COMPLETED cannot be voided: surfaced, not retried forever', async () => {
-    const pick = await placeCod(shop, undefined, { fulfillmentType: 'PICKUP', addressId: null });
+    const pick = await placePickup(shop);
     await fl.runWorker();
     const nq = sim.orderByExternalRef(pick.id)!;
     sim.advance(nq.id, 'COMPLETED'); // kitchen closed it; webhook not delivered yet

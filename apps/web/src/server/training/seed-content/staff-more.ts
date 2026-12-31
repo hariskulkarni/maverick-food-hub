@@ -209,8 +209,8 @@ An order nobody accepts is cancelled automatically, normally after 15 minutes. A
 
 ## The steps
 
-1. Press **Accept**.
-2. Press **Start preparing** when cooking begins.
+1. Check **Food ready in** and change the minutes if you need to. Press **Accept**. The customer now sees when the food should be ready.
+2. Press **Start preparing** when cooking begins. If you need longer, press **+5 min** or **+10 min**. The customer sees the new time at once.
 3. Press **Food ready** when it is packed. For delivery, this also calls a rider.
 4. For pickup, check the customer's pickup code, then press **Mark collected**.
 
@@ -717,7 +717,9 @@ Two minutes here can save you a costly mistake.`,
         body: `## Two ways to pay
 
 - **Online**, through Razorpay: UPI, cards, netbanking and wallets.
-- **Cash**: to the rider on delivery, or at your counter for pickup.
+- **Cash**: to the rider on delivery only.
+
+Pickup orders are always paid online before they reach your kitchen. Do not take cash for them.
 
 Customers can pay online only when online payments are connected for your restaurant.
 

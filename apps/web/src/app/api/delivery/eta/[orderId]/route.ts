@@ -3,6 +3,7 @@
  *
  *   - A rider with a GPS fix: their stops in the best order, up to this door. Before pickup that
  *     goes by the restaurant, and waits there for the food.
+ *   - While the food is cooking: never earlier than the kitchen's own ready time.
  *   - Otherwise: cooking time plus the ride from the restaurant, counted from the assignment or the order.
  *   - Nothing to go on: a null ETA, so the client can show "—".
  *
@@ -48,7 +49,7 @@ interface Eta {
   etaMin: number | null;
   remainingKm?: number;
   polyline?: string;
-  source: 'RIDER_GPS' | 'ASSIGNMENT_FALLBACK' | 'PLACED_FALLBACK' | 'UNKNOWN';
+  source: 'RIDER_GPS' | 'KITCHEN_READY' | 'ASSIGNMENT_FALLBACK' | 'PLACED_FALLBACK' | 'UNKNOWN';
   routeSource?: RouteSource;
   updatedAt: string;
 }
@@ -60,6 +61,7 @@ async function workOut(order: LiveOrder): Promise<Eta> {
   const dest = point(order.address);
   const branch = point(order.branch);
   const a = order.assignment;
+  const cookingUntil = order.status === 'ACCEPTED' || order.status === 'PREPARING' ? order.estimatedReadyAt?.getTime() ?? null : null;
 
   if (dest && a && ['PENDING', 'ACCEPTED', 'PICKED_UP'].includes(a.status) && a.rider.currentLat != null && a.rider.currentLng != null) {
     const from = { lat: a.rider.currentLat, lng: a.rider.currentLng };
@@ -70,8 +72,8 @@ async function workOut(order: LiveOrder): Promise<Eta> {
       const pickup = stops.find((s) => s.assignmentId === a.id && s.type === 'pickup');
       let wait = 0;
       if (pickup && COOKING.includes(order.status)) {
-        const plan = await prisma.orderDispatchPlan.findUnique({ where: { orderId: order.id }, select: { acceptedAt: true, predictedPrepMin: true } });
-        const readyAt = plan ? plan.acceptedAt.getTime() + plan.predictedPrepMin * MIN : order.placedAt.getTime() + COOK_MIN * MIN;
+        const plan = cookingUntil ? null : await prisma.orderDispatchPlan.findUnique({ where: { orderId: order.id }, select: { acceptedAt: true, predictedPrepMin: true } });
+        const readyAt = cookingUntil ?? (plan ? plan.acceptedAt.getTime() + plan.predictedPrepMin * MIN : order.placedAt.getTime() + COOK_MIN * MIN);
         wait = Math.max(0, (readyAt - now) / MIN - pickup.etaMin);
       }
       // Before pickup the rider's place is not the customer's business, so the line starts at the restaurant.
@@ -93,10 +95,11 @@ async function workOut(order: LiveOrder): Promise<Eta> {
   if (!since) return { etaAt: null, etaMin: null, source: 'UNKNOWN', updatedAt };
   const ride = branch && dest ? await planRoute([branch, dest]) : null;
   const best = ride?.routes[0];
+  const rideMin = best?.durationMin ?? 0;
   return {
-    ...at(since.getTime() + (COOK_MIN + (best?.durationMin ?? 0)) * MIN),
+    ...at(cookingUntil ? Math.max(cookingUntil, now) + (rideMin + HANDOVER_MIN) * MIN : since.getTime() + (COOK_MIN + rideMin) * MIN),
     ...(best?.polyline ? { polyline: best.polyline } : {}),
-    source: a?.assignedAt ? 'ASSIGNMENT_FALLBACK' : 'PLACED_FALLBACK',
+    source: cookingUntil ? 'KITCHEN_READY' : a?.assignedAt ? 'ASSIGNMENT_FALLBACK' : 'PLACED_FALLBACK',
     ...(ride ? { routeSource: ride.source } : {}),
     updatedAt
   };
@@ -130,7 +133,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orde
     return Response.json({ ...head, etaAt: order.deliveredAt ?? null, etaMin: null, source: 'TERMINAL' }, { headers });
   }
   const a = order.assignment;
-  const state = [order.status, a?.riderId, a?.status].join('-');
+  // A new ready time from the kitchen shows at once, not a minute later.
+  const state = [order.status, a?.riderId, a?.status, order.estimatedReadyAt?.getTime()].join('-');
   const eta = await wrap(keys.deliveryEta(order.id, state), { ttlMs: CACHE_MS, label: 'delivery-eta' }, () => workOut(order));
   return Response.json({ ...head, ...eta }, { headers });
 }

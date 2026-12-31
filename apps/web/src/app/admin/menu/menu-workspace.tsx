@@ -31,7 +31,11 @@ export async function MenuWorkspace() {
     orderBy: { sortOrder: 'asc' },
     include: { availabilities: true },
   });
-  const items = await prisma.menuItem.findMany({ where: { branchId: branch.id }, orderBy: { sortOrder: 'asc' } });
+  const items = await prisma.menuItem.findMany({
+    where: { branchId: branch.id },
+    orderBy: { sortOrder: 'asc' },
+    include: { variants: { select: { id: true, name: true, price: true }, orderBy: { sortOrder: 'asc' } } },
+  });
 
   // Decorate each category with its server-resolved availability snapshot so
   // the badge is correct on first paint. Client never recomputes — it just

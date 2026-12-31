@@ -7,21 +7,22 @@ import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { useSSE } from '@/hooks/use-sse';
 import { useStaffSession } from '@/hooks/use-staff-session';
-import { exactMoney } from '@/lib/checkout-helpers';
+import { PAYMENT_STATE_LABEL, exactMoney, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { fmtDate } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import { completionAction, hasRider, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
 import { ACTIVE_BOARD_STATUSES } from '@/server/staff-orders';
-import { itemLabel, isUnpaid } from '@/lib/kot';
+import { itemLabel } from '@/lib/kot';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
+import { PrepExtend, PrepMinutes } from '@/components/orders/prep-time';
 // AssignRiderDialog removed — riders self-claim from the platform pool now.
 
 type Order = any;
 
-const FILTERS = [
+export const FILTERS = [
   { key: 'ACTIVE', label: 'Active', match: (o: any) => (ACTIVE_BOARD_STATUSES as string[]).includes(o.status) },
   { key: 'all', label: 'All' },
   { key: 'PENDING', label: 'Pending', match: (o: any) => o.status === 'RECEIVED' },
@@ -30,7 +31,8 @@ const FILTERS = [
   { key: 'COMPLETED', label: 'Completed', match: (o: any) => o.status === 'DELIVERED' },
   { key: 'CANCELLED', label: 'Cancelled', match: (o: any) => isCancelledStatus(o.status) },
   { key: 'COD', label: 'COD', match: (o: any) => o.paymentMethod === 'COD' },
-  { key: 'ONLINE', label: 'Online paid', match: (o: any) => o.paymentMethod === 'RAZORPAY' || o.paymentMethod === 'PHONEPE' }
+  { key: 'ONLINE', label: 'Online paid', match: (o: any) => orderPaymentState(o) === 'PAID' },
+  { key: 'UNPAID', label: 'Payment not received', match: (o: any) => moneyNeverArrived(o) }
 ] as const;
 
 const PAGE_SIZE = 20;
@@ -275,15 +277,18 @@ export function OrdersBoard({
     return list.filter((o) => (f as any).match(o));
   }, [orders, filter, restaurantFilter, isGroup]);
 
+  // Minutes chosen on a card before cooking starts; an untouched card uses the suggested ones.
+  const [prepMin, setPrepMin] = useState<Record<string, number>>({});
+
   async function transition(id: string, next: string, opts: { note?: string } = {}) {
     if (busy[id]) return; // guard against rapid double-clicks
     setBusy((b) => ({ ...b, [id]: true }));
     try {
-      const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note: opts.note }) });
+      const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note: opts.note, prepMinutes: prepMin[id] }) });
       if (!r.ok) { await reportApiError(r, 'Could not change order status'); return; }
       // Apply the server's result immediately (don't wait for SSE/polling).
-      const res = await r.json().catch(() => null) as { status?: string; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
-      if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status } : o)));
+      const res = await r.json().catch(() => null) as { status?: string; estimatedReadyAt?: string | null; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
+      if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status, estimatedReadyAt: res.estimatedReadyAt } : o)));
       if (res?.refund === 'STARTED') toast.success('Order cancelled. The customer’s refund has started.');
       if (res?.refund === 'REVIEW') toast.warning('Order cancelled. Flavrly will review the customer’s refund. No money has been sent back yet.');
     } finally {
@@ -416,11 +421,13 @@ export function OrdersBoard({
                 <div className="text-sm">{o.customer.name ?? o.customer.phone} · {o.address ? `${o.address.line1}, ${o.address.city}` : (o.fulfillmentType === 'PICKUP' ? 'Self-pickup' : o.fulfillmentType === 'DINE_IN' ? 'Dine-in' : 'No address')}</div>
                 <div className="text-sm text-muted-foreground">{o.items.map((i: any) => `${i.quantity}× ${itemLabel(i)}${i.notes ? ` — “${i.notes}”` : ''}`).join(', ')}</div>
                 <div className="text-sm">
-                  Total <span className="font-semibold">{exactMoney(Number(o.total))}</span> · {o.paymentMethod}
+                  Total <span className="font-semibold">{exactMoney(Number(o.total))}</span> · {PAYMENT_STATE_LABEL[orderPaymentState(o)]}
                   {o.assignment?.rider && <> · Rider: {o.assignment.rider.user.name}</>}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
+                <PrepMinutes order={o} value={prepMin[o.id]} onChange={(m) => setPrepMin((p) => ({ ...p, [o.id]: m }))} />
+                <PrepExtend order={o} now={nowTick} onSaved={(estimatedReadyAt) => setOrders((prev) => prev.map((x) => (x.id === o.id ? { ...x, estimatedReadyAt } : x)))} />
                 {o.status === 'RECEIVED' && (
                   <>
                     <Button size="sm" disabled={busy[o.id]} onClick={() => transition(o.id, 'ACCEPTED')}><Check className="size-4" /> Accept</Button>
@@ -465,14 +472,16 @@ export function OrdersBoard({
                     <X className="size-4" /> Cancel order
                   </Button>
                 )}
-                {!isUnpaid(o.status) && (
+                {!moneyNeverArrived(o) && (
                   <Button size="sm" variant="outline" asChild>
                     <a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a>
                   </Button>
                 )}
-                <Button size="sm" variant="outline" asChild>
-                  <a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" /> Invoice</a>
-                </Button>
+                {!moneyNeverArrived(o) && (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" /> Invoice</a>
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>

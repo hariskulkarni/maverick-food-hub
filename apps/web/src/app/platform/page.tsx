@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { money } from '@/lib/utils';
 import { PushToggle } from '@/components/push/push-toggle';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 export const metadata = { title: 'Platform · Dashboard' };
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ export default async function PlatformDashboard() {
   const fourteenDaysAgo = istStartOfDay(daysAgo(14));
   const thirtyDaysAgo = istStartOfDay(daysAgo(30));
 
-  const PAID = { status: { notIn: ['CANCELLED' as const, 'PAYMENT_FAILED' as const] } };
+  const PAID = { status: REVENUE_STATUS_FILTER };
 
   const [
     restaurants, pendingRestaurants, suspendedRestaurants,
@@ -55,12 +56,12 @@ export default async function PlatformDashboard() {
     prisma.restaurant.count(),
     prisma.restaurant.count({ where: { status: 'PENDING' } }),
     prisma.restaurant.count({ where: { status: 'SUSPENDED' } }),
-    prisma.order.count(),
+    prisma.order.count({ where: PAID }),
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, where: PAID }),
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.order.count({ where: { placedAt: { gte: sevenDaysAgo } } }),
-    prisma.order.count({ where: { placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
+    prisma.order.count({ where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
+    prisma.order.count({ where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
     prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.riderProfile.count({ where: { isOnline: true } }),
@@ -232,7 +233,7 @@ export default async function PlatformDashboard() {
         <SmallStat icon={Building2}  label="Total restaurants" value={restaurants.toLocaleString('en-IN')} sub={`${pendingRestaurants} pending · ${suspendedRestaurants} suspended`} href="/platform/restaurants" />
         <SmallStat icon={Users}      label="Total customers"   value={totalCustomers.toLocaleString('en-IN')} sub="all-time signups" href={isPlatformAdmin ? '/platform/users?role=CUSTOMER' : undefined} />
         <SmallStat icon={ScrollText} label="Lifetime orders"   value={totalOrders.toLocaleString('en-IN')} sub={`avg ${totalOrders > 0 ? Math.round(totalOrders / Math.max(1, restaurants)) : 0} per restaurant`} href={canSeeOrders ? '/platform/orders' : undefined} />
-        {canSeeMoney && <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime?._sum.total ?? 0))} sub="captured payments" />}
+        {canSeeMoney && <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime?._sum.total ?? 0))} sub="online, wallet and cash orders" />}
       </div>
 
       {/* Body grid */}

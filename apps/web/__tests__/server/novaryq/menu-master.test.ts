@@ -54,6 +54,11 @@ describe('novaryqItemLock', () => {
     expect(await novaryqItemLock('r1', ['m9'], { price: 1 })).toBeNull();
   });
 
+  it('a price worked out from the current one (bulk change) is refused only when it changes the price', async () => {
+    expect((await novaryqItemLock('r1', ['m1'], { price: (p) => p + 10 }))?.status).toBe(409);
+    expect(await novaryqItemLock('r1', ['m1'], { price: (p) => p })).toBeNull();
+  });
+
   it('channel-only price override is opt-in', async () => {
     h.cfg = { ...h.cfg, allowPriceOverride: true };
     expect(await novaryqItemLock('r1', ['m1'], { price: 279 })).toBeNull();

@@ -125,6 +125,9 @@ export default function VerifyScreen() {
                 placeholder="••••••"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
+                // The phone offers the code from the text message above the keyboard.
+                textContentType="oneTimeCode"
+                autoComplete="sms-otp"
                 maxLength={6}
                 autoFocus={!devCode}
                 returnKeyType="go"

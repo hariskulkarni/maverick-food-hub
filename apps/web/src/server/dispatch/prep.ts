@@ -16,6 +16,7 @@
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
+import { isBeforeCooking, prepChoice } from '@/lib/prep-time';
 import { utcTs } from './events';
 
 export const PREP_MIN_SAMPLES = 30;
@@ -84,6 +85,21 @@ export async function predictPrepMinutes(orderId: string): Promise<PrepPredictio
     select: { hourBucket: true, samples: true, p60Min: true },
   });
   return { ...choosePrediction(stats, hour, quoted), restaurantId, acceptedAt: order.acceptedAt };
+}
+
+/**
+ * Adds the minutes a staff board fills in for orders about to be cooked: the same number the server uses by itself.
+ * shortcut: two small queries per waiting order, batch them if a board ever has dozens waiting.
+ */
+export async function withPrepSuggestion<T extends object>(
+  orders: T[],
+): Promise<(T & { suggestedPrepMin?: number })[]> {
+  return Promise.all(orders.map(async (o) => {
+    const order = o as T & { id: string; status: string; scheduledFor?: Date | string | null };
+    if (!isBeforeCooking(order)) return o;
+    const minutes = await predictPrepMinutes(order.id).then((p) => p.minutes).catch(() => DEFAULT_QUOTED_PREP_MIN);
+    return { ...o, suggestedPrepMin: prepChoice(minutes) };
+  }));
 }
 
 interface StatSqlRow {

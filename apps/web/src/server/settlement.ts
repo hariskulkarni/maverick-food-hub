@@ -23,6 +23,7 @@
  * When the gateway's real fee and tax are stored they replace the estimated payment fee and its GST.
  */
 import { prisma } from './db';
+import { moneyNeverArrived } from '@/lib/checkout-helpers';
 import { OrderStatus, type Prisma } from '@prisma/client';
 import { commissionBase, commissionOn, DEFAULT_TCS_PCT, DEFAULT_TDS_PCT, GST_ON_FEE_PCT, type SettlementTaxes } from '@/lib/platform-fees';
 import { istDayKey } from '@/lib/ist';
@@ -228,7 +229,7 @@ export const SETTLEMENT_ORDER_SELECT = {
   couponRedemption: { select: { amountOff: true, coupon: { select: { branchId: true } } } },
   payments: {
     select: {
-      providerName: true, status: true, credentialOwnerId: true, extraCapturedAt: true, gatewayFeePaise: true, gatewayTaxPaise: true,
+      method: true, providerName: true, status: true, credentialOwnerId: true, extraCapturedAt: true, gatewayFeePaise: true, gatewayTaxPaise: true,
     },
   },
   refunds: {
@@ -314,7 +315,8 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
     orderBy: { placedAt: 'asc' },
     select: SETTLEMENT_ORDER_SELECT,
   });
-  const lines = orders.map((o) => settlementLineOf(o, cfg));
+  // An online order that nobody paid was never an order for the restaurant, so the statement leaves it out.
+  const lines = orders.filter((o) => o.deliveredAt || !moneyNeverArrived(o)).map((o) => settlementLineOf(o, cfg));
 
   const delivered = lines.filter((l) => l.delivered);
   const cancelled = lines.filter((l) => !l.delivered);

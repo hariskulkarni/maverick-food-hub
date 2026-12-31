@@ -4,7 +4,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { dashboardKpis, salesSeries, bestSellers, peakHours, paymentMixToday, customerInsights } from '@/server/analytics';
-import { money } from '@/lib/utils';
+import { money, STATUS_LABELS } from '@/lib/utils';
 import { ChartsClient } from './charts-client';
 import { ArrowRight, ScrollText, Truck, Wallet, Users, History, Network, Info } from 'lucide-react';
 import { requireTenantAdmin } from '@/server/tenancy';
@@ -211,7 +211,7 @@ export default async function AdminDashboardPage() {
         <ul className="divide-y text-sm">
           {latest.map((o) => (
             <li key={o.id} className="flex items-center justify-between py-2">
-              <Link href={`/admin/orders/${o.id}`} className="hover:text-primary"><span className="font-medium">{o.code}</span> · {o.status}</Link>
+              <Link href={`/admin/orders/${o.id}`} className="hover:text-primary"><span className="font-medium">{o.code}</span> · {STATUS_LABELS[o.status]}</Link>
               <span className="text-muted-foreground">{o.customer.name ?? o.customer.phone}</span>
               <span className="font-semibold">{money(o.total as any)}</span>
             </li>

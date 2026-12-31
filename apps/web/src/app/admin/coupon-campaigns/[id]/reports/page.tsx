@@ -12,6 +12,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { money, fmtDate } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
@@ -59,7 +60,7 @@ export default async function ReportsPage({
   // Pull redemptions in range with the joined order + customer info we need
   const redemptions = offerIds.length
     ? await (prisma as any).offerRedemption.findMany({
-        where: { offerId: { in: offerIds }, createdAt: { gte: from, lte: to } },
+        where: { offerId: { in: offerIds }, createdAt: { gte: from, lte: to }, order: { status: REVENUE_STATUS_FILTER } },
         orderBy: { createdAt: 'desc' },
         include: {
           order: {

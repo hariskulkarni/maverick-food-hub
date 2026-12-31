@@ -23,7 +23,7 @@ export interface OrderRow {
   status: string;
   placedAt: string;
   total: number | string;
-  paymentMethod: string;
+  payment: string;
   items: { id: string; name: string; quantity: number }[];
   deliveredAt: string | null;
   feedback: FeedbackLite | null;
@@ -72,7 +72,7 @@ export function OrdersClient({ orders }: { orders: OrderRow[] }) {
                 </div>
                 <div className="text-right">
                   <div className="font-semibold">{exactMoney(Number(o.total))}</div>
-                  <div className="text-xs text-muted-foreground">{o.paymentMethod}</div>
+                  <div className="text-xs text-muted-foreground">{o.payment}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">
                   <Button variant="outline" asChild>

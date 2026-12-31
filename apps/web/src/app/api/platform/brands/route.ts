@@ -8,6 +8,7 @@ import { audit } from '@/server/audit';
 import { slugifyName } from '@/server/brands';
 import { imageRef, optionalString } from '@/server/zod-helpers';
 import { clientIp } from '@/server/http/client-ip';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 // ─── GET ────────────────────────────────────────────────────────────────────
 // Returns every brand on the platform, with cuisine counts and a cheap
@@ -43,7 +44,7 @@ export async function GET(_req: NextRequest) {
       by: ['branchId'],
       where: {
         branchId: { in: allBranchIds },
-        status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUNDED'] }
+        status: REVENUE_STATUS_FILTER
       },
       _sum: { total: true },
       _count: { _all: true }
