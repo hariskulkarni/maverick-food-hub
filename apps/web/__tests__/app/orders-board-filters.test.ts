@@ -14,6 +14,7 @@ describe('restaurant orders board: Online paid', () => {
   });
   it('lists unpaid orders on their own', () => {
     expect(shown('UNPAID', order('PAYMENT_FAILED', 'PENDING'))).toBe(true);
-    expect(shown('UNPAID', order('DELIVERED', 'CAPTURED'))).toBe(false);
+    expect(shown('UNPAID', order('CANCELLED_BY_ADMIN', 'FAILED'))).toBe(true); // closed after a day without the money
+    for (const o of [order('DELIVERED', 'CAPTURED'), order('CANCELLED_BY_ADMIN', 'CAPTURED'), order('CANCELLED_BY_ADMIN', null, 'COD')]) expect(shown('UNPAID', o)).toBe(false);
   });
 });

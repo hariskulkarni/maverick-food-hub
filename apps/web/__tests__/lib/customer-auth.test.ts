@@ -67,6 +67,7 @@ describe('OTP helpers', () => {
   it('fills every box from a paste or SMS autofill, starting where it landed', () => {
     expect(applyOtpInput('', 0, '123456')).toEqual({ code: '123456', focus: 5 });
     expect(applyOtpInput('', 0, 'Code: 654-321')).toEqual({ code: '654321', focus: 5 });
+    expect(applyOtpInput('142857', 2, '654321')).toEqual({ code: '654321', focus: 5 });
     expect(applyOtpInput('9', 1, '87654321')).toEqual({ code: '987654', focus: 5 });
   });
 

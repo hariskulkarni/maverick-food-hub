@@ -16,6 +16,7 @@ import { notify } from './notifications';
 import { genDeliveryOtp, genOrderCode, STATUS_LABELS } from '@/lib/utils';
 import { pricing, type OfferReward } from './pricing';
 import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './payments/online';
+import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
 import { isCategoryAvailableNow } from './category-availability';
@@ -555,6 +556,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   if (awaitingPayment && !(finalTotal > 0)) {
     throw new CheckoutRejectedError('Nothing is left to pay online for this order. Choose wallet to place it.');
   }
+  if (awaitingPayment && Math.round(finalTotal * 100) < RAZORPAY_MIN_PAISE) throw new CheckoutRejectedError(ONLINE_MIN_MESSAGE);
 
   const order = await prisma.$transaction(async (tx) => {
     // Claim the freebie atomically (conditional stock decrement). If we win a

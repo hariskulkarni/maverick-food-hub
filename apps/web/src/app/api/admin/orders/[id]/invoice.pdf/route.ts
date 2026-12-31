@@ -10,5 +10,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if ('error' in scope) return scope.error;
   if (scope.role === 'KITCHEN') return forbidden('Only a restaurant admin can open invoices.');
   const buf = await invoicePdf(id);
+  if (!buf) return new Response('This order was not paid, so there is no bill.', { status: 409 });
   return new Response(new Uint8Array(buf), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="invoice-${id}.pdf"` } });
 }

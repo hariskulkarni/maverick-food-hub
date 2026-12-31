@@ -9,7 +9,7 @@ import { prisma } from '../db';
 import { log } from '../log';
 import { decimalToPaise } from '../pg/money';
 import { OnlinePaymentError, type OnlinePaymentSession } from './online';
-import { RAZORPAY_MIN_PAISE } from './razorpay';
+import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './razorpay';
 import { razorpayRequest } from './razorpay-api';
 import { resolveRazorpayForNew, resolveRazorpayForPayment } from './razorpay-creds';
 import { CLOSED_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
@@ -29,7 +29,7 @@ export async function startRazorpayDoorPayment(orderId: string): Promise<OnlineP
   const owner = await resolveRazorpayForNew(order.branch.restaurantId);
   if (!owner) throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);
   const amount = decimalToPaise(order.total);
-  if (amount < RAZORPAY_MIN_PAISE) throw new OnlinePaymentError('Online payment needs an order of at least ₹1.');
+  if (amount < RAZORPAY_MIN_PAISE) throw new OnlinePaymentError(ONLINE_MIN_MESSAGE);
   for (const p of order.payments) await reconcileRazorpayPayment(p.id, 'retry');
 
   const row = await prisma.$transaction(

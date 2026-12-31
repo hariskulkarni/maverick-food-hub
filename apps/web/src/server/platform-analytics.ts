@@ -81,7 +81,7 @@ export async function topProducts(limit = 10) {
 
 export async function peakHours() {
   const since = daysAgo(14);
-  const rows = await prisma.order.findMany({ where: { placedAt: { gte: since } }, select: { placedAt: true } });
+  const rows = await prisma.order.findMany({ where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER }, select: { placedAt: true } });
   const buckets = new Array(24).fill(0);
   for (const r of rows) buckets[istHour(r.placedAt)]++;
   return buckets.map((count, hour) => ({ hour, count }));

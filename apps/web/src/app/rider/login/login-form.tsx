@@ -57,7 +57,7 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const phone = `+91${digits}`;
-  useSmsCode(setCode, { waiting: step === 'code', min: 4, max: 8 });
+  useSmsCode(setCode, { waiting: step === 'code' && !busy, min: 4, max: 8 });
 
   useEffect(() => {
     if (cooldown <= 0) return;

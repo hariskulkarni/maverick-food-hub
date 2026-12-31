@@ -38,7 +38,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AppStatus | null>(null);
-  useSmsCode(setCode, { waiting: stage === 'code', min: 4, max: 8 });
+  useSmsCode(setCode, { waiting: stage === 'code' && !busy, min: 4, max: 8 });
 
   async function start() {
     setBusy(true);

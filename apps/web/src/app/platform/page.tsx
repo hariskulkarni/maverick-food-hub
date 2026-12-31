@@ -233,7 +233,7 @@ export default async function PlatformDashboard() {
         <SmallStat icon={Building2}  label="Total restaurants" value={restaurants.toLocaleString('en-IN')} sub={`${pendingRestaurants} pending · ${suspendedRestaurants} suspended`} href="/platform/restaurants" />
         <SmallStat icon={Users}      label="Total customers"   value={totalCustomers.toLocaleString('en-IN')} sub="all-time signups" href={isPlatformAdmin ? '/platform/users?role=CUSTOMER' : undefined} />
         <SmallStat icon={ScrollText} label="Lifetime orders"   value={totalOrders.toLocaleString('en-IN')} sub={`avg ${totalOrders > 0 ? Math.round(totalOrders / Math.max(1, restaurants)) : 0} per restaurant`} href={canSeeOrders ? '/platform/orders' : undefined} />
-        {canSeeMoney && <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime?._sum.total ?? 0))} sub="captured payments" />}
+        {canSeeMoney && <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime?._sum.total ?? 0))} sub="online, wallet and cash orders" />}
       </div>
 
       {/* Body grid */}

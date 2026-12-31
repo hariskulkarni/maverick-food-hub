@@ -16,6 +16,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
@@ -81,7 +82,7 @@ export async function GET(_req: NextRequest) {
     orderBy: [{ createdAt: 'desc' }],
     include: {
       offers: {
-        include: { _count: { select: { redemptions: true } } }
+        include: { _count: { select: { redemptions: { where: { order: { status: REVENUE_STATUS_FILTER } } } } } }
       }
     }
   });

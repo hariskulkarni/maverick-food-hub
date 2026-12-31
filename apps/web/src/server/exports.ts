@@ -6,7 +6,7 @@ import { formatIst } from '@/lib/ist';
 import { itemLabel } from '@/lib/kot';
 import { csvLine } from './reports/csv';
 import { PG_PAYMENT_MODE, PG_PAYMENT_MODE_LABEL, paymentModeOf } from './payment-mode-label';
-import { PAYMENT_STATE_LABEL, orderPaymentState } from '@/lib/checkout-helpers';
+import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 
 /** Rows fetched per round-trip when exporting orders (keeps memory flat). */
 export const EXPORT_BATCH = 1000;
@@ -163,11 +163,13 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
   };
 }
 
-export async function invoicePdf(orderId: string): Promise<Buffer> {
+/** Null when the money for the order never arrived: there is nothing to bill. */
+export async function invoicePdf(orderId: string): Promise<Buffer | null> {
   const o = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
     include: { items: true, customer: true, address: true, branch: { include: { restaurant: { select: { name: true, legalName: true, gstin: true } } } }, payments: true }
   });
+  if (moneyNeverArrived(o)) return null;
   const content = invoiceContent(o);
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
   const chunks: Buffer[] = [];

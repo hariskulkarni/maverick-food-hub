@@ -26,6 +26,11 @@ describe('customer bill', () => {
     expect(h.pdf).toHaveBeenCalledWith('o1');
   });
 
+  it('an order that was never paid has no bill', async () => {
+    h.pdf.mockResolvedValue(null);
+    expect((await get()).status).toBe(409);
+  });
+
   it("another customer's order, or a missing one, is 404; signed out is 401; no bill is made", async () => {
     h.order.customerId = 'u2';
     expect((await get()).status).toBe(404);

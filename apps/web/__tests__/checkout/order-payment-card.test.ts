@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { orderPaymentState, refundBankRef } from '@/lib/checkout-helpers';
+import { moneyNeverArrived, orderPaymentState, refundBankRef } from '@/lib/checkout-helpers';
 import { PaymentCard, type RefundView } from '@/app/(customer)/orders/[id]/payment-card';
 import { OrderTrackerClient } from '@/app/(customer)/orders/[id]/tracker-client';
 
@@ -24,6 +24,22 @@ describe('orderPaymentState', () => {
     expect(orderPaymentState({ status: 'DELIVERED', paymentMethod: 'COD', payments: [pay('PENDING', 'COD'), pay('CAPTURED')] })).toBe('PAID');
     expect(orderPaymentState({ status: 'ACCEPTED', paymentMethod: 'WALLET', payments: [] })).toBe('WALLET');
     expect(orderPaymentState({ status: 'REFUNDED', paymentMethod: 'PHONEPE', payments: [pay('REFUNDED', 'PHONEPE')] })).toBe('REFUNDED');
+  });
+});
+
+describe('moneyNeverArrived', () => {
+  it('unpaid online orders, also after they were closed as cancelled', () => {
+    for (const [status, payments] of [['PAYMENT_PENDING', []], ['PAYMENT_FAILED', [pay('PENDING')]], ['CANCELLED_BY_ADMIN', [pay('FAILED')]], ['CANCELLED_BY_CUSTOMER', []]] as const) {
+      expect(moneyNeverArrived({ status, paymentMethod: 'RAZORPAY', payments: [...payments] })).toBe(true);
+    }
+  });
+  it('never a paid, refunded, cash or wallet order', () => {
+    for (const [status, paymentMethod, payments] of [
+      ['CANCELLED_BY_RESTAURANT', 'RAZORPAY', [pay('FAILED'), pay('CAPTURED')]], ['CANCELLED_BY_ADMIN', 'PHONEPE', [pay('REFUNDED', 'PHONEPE')]],
+      ['CANCELLED_BY_CUSTOMER', 'COD', [pay('PENDING', 'COD')]], ['CANCELLED', 'WALLET', []], ['REFUNDED', 'RAZORPAY', [pay('REFUNDED')]], ['DELIVERED', 'RAZORPAY', [pay('CAPTURED')]],
+    ] as const) {
+      expect(moneyNeverArrived({ status, paymentMethod, payments: [...payments] })).toBe(false);
+    }
   });
 });
 
@@ -91,6 +107,11 @@ describe('order page', () => {
     expect(html).toContain('Check your payment');
     expect(html).toMatch(/Pay now · ₹\s?154\.50/);
     expect(html).toMatch(/Tax.*₹\s?4\.50.*Total.*₹\s?154\.50/);
+  });
+  it('shows the pickup code only once the order is paid', () => {
+    const code = { pickupCode: '4826' };
+    for (const status of ['PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED_BY_ADMIN']) expect(page({ ...code, status })).not.toContain('Your pickup code');
+    expect(page({ ...code, status: 'RECEIVED', payments: [pay('CAPTURED')] })).toContain('Your pickup code');
   });
   it('money already held by the bank: waiting, and no second payment offered', () => {
     const html = page({ payments: [pay('AUTHORIZED')] });

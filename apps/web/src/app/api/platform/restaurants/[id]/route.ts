@@ -26,7 +26,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
         select: {
           id: true, name: true, line1: true, city: true, postalCode: true, serviceRadiusKm: true, taxRatePct: true, isActive: true,
           fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiLicenseImageUrl: true,
-          _count: { select: { menuItems: true, orders: true } }
+          _count: { select: { menuItems: true, orders: { where: { status: REVENUE_STATUS_FILTER } } } }
         }
       },
       members: { select: { user: { select: { id: true, name: true, email: true, role: true } } } },

@@ -7,14 +7,14 @@ import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { useSSE } from '@/hooks/use-sse';
 import { useStaffSession } from '@/hooks/use-staff-session';
-import { PAYMENT_STATE_LABEL, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
+import { PAYMENT_STATE_LABEL, exactMoney, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { fmtDate } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import { completionAction, hasRider, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
 import { ACTIVE_BOARD_STATUSES } from '@/server/staff-orders';
-import { itemLabel, isUnpaid } from '@/lib/kot';
+import { itemLabel } from '@/lib/kot';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
 // AssignRiderDialog removed — riders self-claim from the platform pool now.
@@ -31,7 +31,7 @@ export const FILTERS = [
   { key: 'CANCELLED', label: 'Cancelled', match: (o: any) => isCancelledStatus(o.status) },
   { key: 'COD', label: 'COD', match: (o: any) => o.paymentMethod === 'COD' },
   { key: 'ONLINE', label: 'Online paid', match: (o: any) => orderPaymentState(o) === 'PAID' },
-  { key: 'UNPAID', label: 'Payment not received', match: (o: any) => isUnpaid(o.status) }
+  { key: 'UNPAID', label: 'Payment not received', match: (o: any) => moneyNeverArrived(o) }
 ] as const;
 
 const PAGE_SIZE = 20;
@@ -466,12 +466,12 @@ export function OrdersBoard({
                     <X className="size-4" /> Cancel order
                   </Button>
                 )}
-                {!isUnpaid(o.status) && (
+                {!moneyNeverArrived(o) && (
                   <Button size="sm" variant="outline" asChild>
                     <a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer"><Printer className="size-4" /> KOT</a>
                   </Button>
                 )}
-                {!isUnpaid(o.status) && (
+                {!moneyNeverArrived(o) && (
                   <Button size="sm" variant="outline" asChild>
                     <a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" /> Invoice</a>
                   </Button>

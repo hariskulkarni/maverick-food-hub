@@ -13,7 +13,7 @@ language: en
 
 - **Pay online** — through the restaurant's payment partner. Depending on the restaurant this is Razorpay (UPI, cards, netbanking and wallets) or PhonePe (UPI, cards and netbanking). The line under the options names the partner, and you pay on its own secure page.
 - **UPI (Flavrly PG — experimental)** — offered only at some restaurants. You pay by UPI directly, and the order is confirmed after your bank verifies the payment.
-- **Cash on Delivery** — pay the rider when the order arrives. For pickup orders this is **Pay at pickup**, at the counter.
+- **Cash on Delivery** — pay the rider when the order arrives. Pickup orders are paid online before the restaurant starts cooking, so this choice is for delivery only.
 
 ## After you pay online
 
