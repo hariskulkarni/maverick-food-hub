@@ -8,6 +8,7 @@ import { OrdersExplorer } from './explorer';
 import { CANCELLED_STATUSES } from '@/lib/order-actions';
 import { money } from '@/lib/utils';
 import { ScrollText, Wallet, Clock, AlertTriangle } from 'lucide-react';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 export const metadata = { title: 'Platform · Orders' };
 export const dynamic = 'force-dynamic';
@@ -53,14 +54,15 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
         id: true, code: true, status: true, paymentMethod: true, total: true, placedAt: true,
         customer: { select: { name: true, phone: true } },
         branch: { select: { name: true, restaurant: { select: { name: true } } } },
-        assignment: { select: { rider: { select: { user: { select: { name: true } } } } } }
+        assignment: { select: { rider: { select: { user: { select: { name: true } } } } } },
+        payments: { select: { status: true, method: true } }
       }
     }),
     prisma.order.count({ where }),
     prisma.restaurant.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
-    prisma.order.aggregate({ where: { ...where, status: { notIn: [...CANCELLED_STATUSES, 'PAYMENT_FAILED'] } }, _sum: { total: true } }),
-    prisma.order.aggregate({ where: { status: { notIn: [...CANCELLED_STATUSES, 'PAYMENT_FAILED'] }, placedAt: { gte: today } }, _sum: { total: true }, _count: true }),
-    prisma.order.aggregate({ where: { status: { notIn: [...CANCELLED_STATUSES, 'PAYMENT_FAILED'] }, placedAt: { gte: yesterday, lt: today } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { AND: [where, { status: REVENUE_STATUS_FILTER }] }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { status: REVENUE_STATUS_FILTER, placedAt: { gte: today } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { status: REVENUE_STATUS_FILTER, placedAt: { gte: yesterday, lt: today } }, _sum: { total: true }, _count: true }),
     // Avg fulfillment time over the matching window for delivered orders
     prisma.order.findMany({
       where: { ...where, status: 'DELIVERED', placedAt: { not: undefined }, deliveredAt: { not: null } },
@@ -73,9 +75,7 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
   const yGmv     = Number(yesterdayAgg._sum.total ?? 0);
   const gmvDelta = yGmv === 0 ? (todayGmv > 0 ? 100 : 0) : ((todayGmv - yGmv) / yGmv) * 100;
   const matchingGmv = Number(paidAgg._sum.total ?? 0);
-  const avgOrderValue = orders.length > 0
-    ? +(orders.reduce((s, o) => s + Number(o.total), 0) / orders.length).toFixed(0)
-    : 0;
+  const avgOrderValue = paidAgg._count > 0 ? Math.round(matchingGmv / paidAgg._count) : 0;
   const avgFulfillMin = slaAgg.length === 0 ? 0
     : Math.round(slaAgg.reduce((s, o) => s + ((+o.deliveredAt!) - (+o.placedAt)) / 60_000, 0) / slaAgg.length);
 
@@ -88,7 +88,7 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
 
       <div className="grid gap-4 md:grid-cols-4">
         <SmallStat icon={ScrollText} label="Matching"  value={totalMatching.toLocaleString('en-IN')} sub={`shown: ${orders.length}`} />
-        <SmallStat icon={Wallet}     label="GMV (paid)" value={money(matchingGmv)} sub={`AOV ${money(avgOrderValue)}`} />
+        <SmallStat icon={Wallet}     label="Sales" value={money(matchingGmv)} sub={`AOV ${money(avgOrderValue)}`} />
         <SmallStat icon={Clock}      label="Avg fulfilment" value={avgFulfillMin ? `${avgFulfillMin} min` : '—'} sub="placed → delivered" />
         <SmallStat icon={AlertTriangle} label="Today vs yesterday" value={`${gmvDelta >= 0 ? '+' : ''}${gmvDelta.toFixed(1)}%`} sub={`${money(todayGmv)} today`} tone={gmvDelta >= 0 ? 'success' : 'destructive'} />
       </div>

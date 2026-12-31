@@ -1,5 +1,6 @@
 import { prisma } from '@/server/db';
 import { loadAdminBoardOrders } from '@/server/staff-orders';
+import { withPrepSuggestion } from '@/server/dispatch/prep';
 import { requireTenantAdmin, accessibleOrderScope } from '@/server/tenancy';
 import { OrdersBoard } from './orders-board';
 import { PauseControl } from './pause-control';
@@ -35,7 +36,7 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
 
   // P2-15: every ACTIVE order + the latest 100 of any status (a busy day can't
   // push a live order off the board). P2-13: customer/rider as {id,name,phone}.
-  const orders = await loadAdminBoardOrders(prisma, scope.branchIds);
+  const orders = await withPrepSuggestion(await loadAdminBoardOrders(prisma, scope.branchIds));
   // Annotate each order with its source restaurant for the board's label/filter.
   const annotated = orders.map((o) => ({
     ...o,

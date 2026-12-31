@@ -14,6 +14,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const order = await prisma.order.findUnique({ where: { id }, select: { code: true, customerId: true } });
   if (!order || order.customerId !== session.user.id) return new Response('Not found', { status: 404 });
   const pdf = await invoicePdf(id);
+  if (!pdf) return new Response('This order was not paid, so there is no bill.', { status: 409 });
   return new Response(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',

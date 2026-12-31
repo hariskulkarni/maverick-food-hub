@@ -161,6 +161,19 @@ describe('P0-2 refusals never strand a committed order', () => {
     expect(Number((await prisma.wallet.findUniqueOrThrow({ where: { userId: T.customerId } })).balance)).toBe(10000);
   });
 
+  it('placeOrder refuses an online total under ₹1 BEFORE committing: no order, wallet untouched', async () => {
+    await prisma.branch.update({ where: { id: T.branchId }, data: { taxRatePct: 0 } });
+    const combo = await prisma.combo.create({ data: { branchId: T.branchId, name: 'Meal', slug: `meal-${uid()}`, price: '280.50' } });
+    await prisma.wallet.upsert({ where: { userId: T.customerId }, update: { balance: '300' }, create: { userId: T.customerId, balance: '300' } });
+    const before = await prisma.order.count({ where: { customerId: T.customerId } });
+    await expect(placeOrder({
+      branchId: T.branchId, customerId: T.customerId, items: [{ comboId: combo.id, quantity: 1 }],
+      paymentMethod: 'RAZORPAY', fulfillmentType: 'PICKUP', walletApply: 300,
+    })).rejects.toThrow('Online payment needs an order of at least ₹1.');
+    expect(await prisma.order.count({ where: { customerId: T.customerId } })).toBe(before);
+    expect(Number((await prisma.wallet.findUniqueOrThrow({ where: { userId: T.customerId } })).balance)).toBe(300);
+  });
+
   it('a PAYMENT_PENDING PG order with no attempt is failed by the sweep; a fresh one and one with a live attempt are not', async () => {
     const old = await makePendingOrder(T, 12000, new Date(Date.now() - 2 * 3_600_000));
     await prisma.orderStatusEvent.updateMany({ where: { orderId: old.id }, data: { createdAt: new Date(Date.now() - 2 * 3_600_000) } });

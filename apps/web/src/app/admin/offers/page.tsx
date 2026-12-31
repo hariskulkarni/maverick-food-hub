@@ -1,5 +1,6 @@
 import { istStartOfDay, istTodayKey } from '@/lib/ist';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { OffersClient } from './offers-client';
 
@@ -63,7 +64,8 @@ export default async function OffersPage() {
           { branchId: { in: branchIds } }
         ]
       },
-      createdAt: { gte: monthStart }
+      createdAt: { gte: monthStart },
+      order: { status: REVENUE_STATUS_FILTER }
     }
   });
 

@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NovaryqSimulator, toPaise } from '../novaryq-sim/simulator';
 import { nqFetch, type NqCreds } from '../novaryq-sim/client';
 import { fl } from './fl';
-import { db, fastForward, makeShop, placeCod, placePrepaid, capturePrepaid, prisma, saveCfg, statusOf, syncOf, transitionOrder, type Shop } from './harness';
+import { db, fastForward, makeShop, placeCod, placePickup, placePrepaid, capturePrepaid, prisma, saveCfg, statusOf, syncOf, transitionOrder, type Shop } from './harness';
 import { checkLocationCurrency, testNovaryqConnection } from '@/server/novaryq/menu';
 import { pollStaleOrderStatuses } from '@/server/novaryq/status';
 import { saveNovaryqCredentials, setBranchLocation } from '@/server/novaryq/admin';
@@ -157,8 +157,8 @@ describe.runIf(REAL)('Flavrly -> real Novaryq API', () => {
     expect((linked as { itemCount: number }).itemCount).toBeGreaterThan(0);
   });
 
-  it('F-07: a pickup handed over on Flavrly is closed in Novaryq (POST /complete, API 1.5.2), COD balance and all', async () => {
-    const pick = await placeCod(shop, undefined, { fulfillmentType: 'PICKUP', addressId: null });
+  it('F-07: a pickup handed over on Flavrly is closed in Novaryq (POST /complete, API 1.5.2)', async () => {
+    const pick = await placePickup(shop);
     await fl.runWorker();
     expect((await syncOf(pick.id)).state).toBe('SENT');
     for (const st of ['ACCEPTED', 'PREPARING', 'READY', 'DELIVERED']) await transitionOrder(pick.id, st as any);

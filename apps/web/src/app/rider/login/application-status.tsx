@@ -10,6 +10,7 @@ import { ClipboardList, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { useSmsCode } from '@/hooks/use-sms-code';
 import { errorMessage, fmtDate } from '../_lib/api';
 import { inputCls } from '../_components/bits';
 
@@ -37,6 +38,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AppStatus | null>(null);
+  useSmsCode(setCode, { waiting: stage === 'code' && !busy, min: 4, max: 8 });
 
   async function start() {
     setBusy(true);

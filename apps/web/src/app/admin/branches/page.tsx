@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/utils';
@@ -12,7 +13,7 @@ export default async function BranchesPage() {
   const restaurant = await requireTenantAdmin();
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },
-    include: { _count: { select: { menuItems: true, orders: true, riders: true } } }
+    include: { _count: { select: { menuItems: true, orders: { where: { status: REVENUE_STATUS_FILTER } }, riders: true } } }
   });
   return (
     <div className="p-4 sm:p-6 space-y-4">

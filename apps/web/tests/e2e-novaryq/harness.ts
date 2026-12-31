@@ -75,7 +75,7 @@ export async function makeShop(sim: NovaryqSimulator, o: ShopOpts = {}): Promise
   const id = uid();
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `nq-o-${id}@test.invalid` } });
   const customer = await prisma.user.create({ data: { role: 'CUSTOMER', email: `nq-c-${id}@test.invalid`, name: 'Asha', phone: `+9198${id.replace(/\D/g, '').padEnd(8, '0').slice(0, 8)}` } });
-  const address = await prisma.address.create({ data: { userId: customer.id, line1: '12 MG Road', city: 'Pune', postalCode: '411001' } });
+  const address = await prisma.address.create({ data: { userId: customer.id, line1: '12 MG Road', city: 'Pune', postalCode: '411001', latitude: 18.52, longitude: 73.86 } });
   const r = await prisma.restaurant.create({ data: { ...(o.restaurantId ? { id: o.restaurantId } : {}), slug: `nq-${id}`, name: `NQ ${id}`, ownerUserId: owner.id, autoAcceptOrders: o.autoAccept ?? false } });
   const b = await prisma.branch.create({
     data: { restaurantId: r.id, name: 'Main', slug: `nqb-${id}`, line1: 'x', city: 'Pune', postalCode: '411001', taxRatePct: o.taxRatePct ?? 5, packagingFee: (o.packagingFee ?? 10) as any },
@@ -154,7 +154,7 @@ export async function placeCod(s: Shop, lines: Line[] = standardLines(s), extra:
 }
 
 /** Prepaid order: placed as RAZORPAY (PAYMENT_PENDING), then a server-verified capture releases it. */
-export async function placePrepaid(s: Shop, lines: Line[] = standardLines(s)) {
+export async function placePrepaid(s: Shop, lines: Line[] = standardLines(s), extra: Record<string, unknown> = {}) {
   const { order } = await placeOrder({
     branchId: s.branchId,
     customerId: s.customerId,
@@ -162,6 +162,7 @@ export async function placePrepaid(s: Shop, lines: Line[] = standardLines(s)) {
     items: lines,
     paymentMethod: 'RAZORPAY' as any,
     fulfillmentType: 'DELIVERY' as any,
+    ...extra,
   } as any);
   return order;
 }
@@ -171,6 +172,13 @@ export async function capturePrepaid(orderId: string) {
   await prisma.payment.create({ data: { orderId, method: 'RAZORPAY', amount: o.total, providerName: 'razorpay', providerRef: `order_${uid()}`, status: 'CAPTURED' } as any });
   const { releaseOrderAfterCapture } = await import('@/server/payments/reconcile');
   await releaseOrderAfterCapture(orderId, 'test capture');
+}
+
+/** A pickup order is always paid online first. */
+export async function placePickup(s: Shop) {
+  const order = await placePrepaid(s, undefined, { fulfillmentType: 'PICKUP', addressId: null });
+  await capturePrepaid(order.id);
+  return order;
 }
 
 export const db = prisma as any;

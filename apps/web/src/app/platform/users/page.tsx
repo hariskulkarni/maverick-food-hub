@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { UsersExplorer } from './explorer';
 import { Card, CardContent } from '@/components/ui/card';
@@ -38,7 +39,7 @@ export default async function PlatformUsersPage({ searchParams }: { searchParams
       orderBy: { createdAt: 'desc' },
       take: 300,
       // Only what the table shows — never serialize password hashes / TOTP secrets to the client.
-      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, _count: { select: { orders: true } } }
+      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, _count: { select: { orders: { where: { status: REVENUE_STATUS_FILTER } } } } }
     }),
     prisma.user.groupBy({ by: ['role'], _count: true })
   ]);

@@ -76,6 +76,9 @@ function timelineCte(f: InsightFilters, slaMin: number): Prisma.Sql {
         AND o."placedAt" >= ${utcTs(start)} AND o."placedAt" < ${utcTs(end)}
         AND o."fulfillmentType" = 'DELIVERY'
         ${restaurant} ${city}
+        -- Unpaid online orders are closed as cancelled after a day; same rule as moneyNeverArrived.
+        AND NOT (o.status::text LIKE 'CANCELLED%' AND o."paymentMethod" IN ('RAZORPAY', 'PHONEPE')
+                 AND NOT EXISTS (SELECT 1 FROM "Payment" p WHERE p."orderId" = o.id AND p.status IN ('CAPTURED', 'REFUNDED')))
     ),
     ev AS (
       SELECT e."orderId",

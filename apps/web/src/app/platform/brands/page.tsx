@@ -1,6 +1,7 @@
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { BrandsClient } from './brands-client';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 export const metadata = { title: 'Platform · Brands' };
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export default async function PlatformBrandsPage() {
       by: ['branchId'],
       where: {
         branchId: { in: allBranchIds },
-        status: { notIn: ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUNDED'] }
+        status: REVENUE_STATUS_FILTER
       },
       _sum: { total: true }
     });

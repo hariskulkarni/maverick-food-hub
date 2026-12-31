@@ -10,7 +10,8 @@ import { Phone, Star, MessageSquare } from 'lucide-react';
 import { findFeedbackByOrder, visibleForRole } from '@/server/feedback';
 import { accessibleOrderScope, requireTenantAdmin } from '@/server/tenancy';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
-import { itemOptions, isUnpaid, FULFILLMENT_LABEL } from '@/lib/kot';
+import { itemOptions, FULFILLMENT_LABEL } from '@/lib/kot';
+import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { formatIst } from '@/lib/ist';
 
 const TAG_LABEL: Record<string, string> = {
@@ -60,8 +61,8 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
         </div>
         <div className="flex gap-2">
           <Button variant="outline" asChild><Link href="/admin/orders">← All orders</Link></Button>
-          {!isUnpaid(o.status) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer">KOT</a></Button>}
-          <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer">Invoice PDF</a></Button>
+          {!moneyNeverArrived(o) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/kot`} target="_blank" rel="noreferrer">KOT</a></Button>}
+          {!moneyNeverArrived(o) && <Button variant="outline" asChild><a href={`/api/admin/orders/${o.id}/invoice.pdf`} target="_blank" rel="noreferrer">Invoice PDF</a></Button>}
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
@@ -86,6 +87,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
             <Row label="Delivery" value={money(o.deliveryFee as any)} />
             {Number(o.discountAmount) > 0 && <Row label="Discount" value={'−' + money(o.discountAmount as any)} />}
             <Row label="Total" value={money(o.total as any)} bold />
+            <Row label="Payment" value={PAYMENT_STATE_LABEL[orderPaymentState(o)]} />
           </div>
         </CardContent></Card>
         <div className="space-y-4">

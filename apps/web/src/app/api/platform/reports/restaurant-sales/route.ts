@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { buildSettlementReport } from '@/server/settlement';
@@ -31,7 +32,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
         where: {
           branchId: { in: branchIds },
           placedAt: { gte: from, lte: to },
-          status: { notIn: ['CANCELLED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'] }
+          status: REVENUE_STATUS_FILTER
         }
       }),
       prisma.refund.count({

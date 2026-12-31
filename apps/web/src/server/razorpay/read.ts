@@ -2,12 +2,12 @@
  * Read side of the Razorpay screens. Every query takes the restaurant to bind to: the admin routes always pass
  * theirs, only the platform routes may pass null (everything). Raw gateway payloads are never selected.
  */
-import { PaymentStatus, Prisma, RefundDestination, RefundStatus } from '@prisma/client';
+import { OrderStatus, PaymentStatus, Prisma, RefundDestination, RefundStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db';
 import { decimalToPaise } from '../pg/money';
 import type { RzpAttention, RzpDisputeRow, RzpPage, RzpPaymentFilter, RzpPaymentRow, RzpRefundFilter, RzpRefundRow, RzpSettlementRow } from '@/lib/razorpay-types';
-import { NOT_ACCEPTED } from '../payments/razorpay-reconcile';
+import { CLOSED_STATUSES, NOT_ACCEPTED } from '../payments/razorpay-reconcile';
 import { gatewayPaymentIdOf } from './shared';
 
 const PAGE = 25;
@@ -46,12 +46,18 @@ const owedRefunds = async (restaurantId: string | null): Promise<Prisma.RefundWh
         SELECT 1 FROM "Refund" n WHERE n."paymentId" = f."paymentId" AND n."createdAt" > f."createdAt" AND n."amount" >= f."amount")`;
   return { id: { in: rows.map((r) => r.id) } };
 };
+/** Razorpay never says that a customer gave up, so the order tells: once it failed or closed, nobody is paying. */
+const GIVEN_UP: OrderStatus[] = [OrderStatus.PAYMENT_FAILED, ...CLOSED_STATUSES];
 const PaymentFilter = z.enum(['EXTRA', 'WRONG_AMOUNT']);
 const RefundFilter = z.enum(['OWED']);
 
 const paymentWhere = (restaurantId: string | null, status?: PaymentStatus | RzpPaymentFilter): Prisma.PaymentWhereInput => {
   const filter = PaymentFilter.safeParse(status);
-  return { providerName: 'razorpay', ...(filter.success ? PAYMENT_FILTERS[filter.data] : { status: status as PaymentStatus | undefined }), order: ofOrder(restaurantId) };
+  const scope = { providerName: 'razorpay', order: ofOrder(restaurantId) };
+  if (filter.success) return { ...scope, ...PAYMENT_FILTERS[filter.data] };
+  if (status === PaymentStatus.PENDING) return { ...scope, status, NOT: { order: { status: { in: GIVEN_UP } } } };
+  if (status === PaymentStatus.FAILED) return { ...scope, OR: [{ status }, { status: PaymentStatus.PENDING, order: { status: { in: GIVEN_UP } } }] };
+  return { ...scope, status: status as PaymentStatus | undefined };
 };
 const refundWhere = async (restaurantId: string | null, status?: RefundStatus | RzpRefundFilter): Promise<Prisma.RefundWhereInput> => {
   const filter = RefundFilter.safeParse(status);
@@ -66,7 +72,7 @@ async function payments(restaurantId: string | null, status?: PaymentStatus | Rz
     select: {
       id: true, orderId: true, status: true, amount: true, gatewayFeePaise: true, gatewayPaymentId: true, providerRef: true,
       settlementUtr: true, extraCapturedAt: true, errorMessage: true, createdAt: true,
-      order: { select: orderSelect },
+      order: { select: { ...orderSelect, status: true } },
       refunds: { where: { status: RefundStatus.COMPLETED, destination: RefundDestination.ORIGINAL_PAYMENT }, select: { amount: true } },
     },
   });
@@ -75,7 +81,7 @@ async function payments(restaurantId: string | null, status?: PaymentStatus | Rz
     orderId: p.orderId,
     orderCode: p.order.code,
     restaurantName: p.order.branch.restaurant.name,
-    status: p.status,
+    status: p.status === PaymentStatus.PENDING && GIVEN_UP.includes(p.order.status) ? PaymentStatus.FAILED : p.status,
     extra: p.extraCapturedAt !== null,
     amountPaise: decimalToPaise(p.amount),
     feePaise: p.gatewayFeePaise,

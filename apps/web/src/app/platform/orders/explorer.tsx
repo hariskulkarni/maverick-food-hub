@@ -12,9 +12,10 @@ import { CallLogBlock } from '@/components/admin/call-log-block';
 import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
 import { STATUS_LABELS, fmtDate } from '@/lib/utils';
+import { PAYMENT_STATE_LABEL, orderPaymentState } from '@/lib/checkout-helpers';
 import { Search, Download, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
 
-const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'] as const;
+const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED', 'REFUNDED'] as const;
 const PAYMENTS = ['ALL', 'RAZORPAY', 'COD', 'WALLET', 'UPI'] as const;
 const PERIODS  = [{ k: '7d', l: '7d' }, { k: '30d', l: '30d' }, { k: '90d', l: '90d' }, { k: 'all', l: 'All' }];
 
@@ -28,6 +29,7 @@ interface OrderRow {
   customer: { name: string | null; phone: string | null };
   branch: { name: string; restaurant: { name: string } };
   assignment?: { rider?: { user: { name: string | null } | null } | null } | null;
+  payments: { status: string; method: string }[];
 }
 
 export function OrdersExplorer({ initial, restaurants, filters, canManage }: { canManage: boolean; initial: OrderRow[]; restaurants: { id: string; name: string }[]; filters: { status: string; payment: string; restaurantId: string; q: string; period: string } }) {
@@ -56,10 +58,10 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
   }, [q, status, payment, restaurantId, period]);
 
   function exportCsv() {
-    const head = ['Code', 'Status', 'Restaurant', 'Branch', 'Customer', 'Phone', 'Payment', 'Total', 'Rider', 'Placed at'];
+    const head = ['Code', 'Status', 'Restaurant', 'Branch', 'Customer', 'Phone', 'Payment', 'Payment state', 'Total', 'Rider', 'Placed at'];
     const rows = initial.map((o) => [
       o.code, o.status, o.branch.restaurant.name, o.branch.name,
-      o.customer.name ?? '', o.customer.phone ?? '', o.paymentMethod,
+      o.customer.name ?? '', o.customer.phone ?? '', o.paymentMethod, PAYMENT_STATE_LABEL[orderPaymentState(o)],
       Number(o.total), o.assignment?.rider?.user?.name ?? '',
       new Date(o.placedAt).toISOString()
     ]);
@@ -142,7 +144,8 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
                       <div className="text-[11px] text-muted-foreground font-mono">{o.customer.phone}</div>
                     </td>
                     <td className="px-4 py-3"><StatusPill status={o.status} /></td>
-                    <td className="px-4 py-3"><Badge variant="muted" className="text-[10px]">{o.paymentMethod}</Badge></td>
+                    <td className="px-4 py-3"><Badge variant="muted" className="text-[10px]">{o.paymentMethod}</Badge>
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">{PAYMENT_STATE_LABEL[orderPaymentState(o)]}</div></td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">₹{Number(o.total).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{o.assignment?.rider?.user?.name ?? '—'}</td>
                     {/* The clock moves between server and browser, so this text may differ on load. */}

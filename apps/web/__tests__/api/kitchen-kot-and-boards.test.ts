@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 
+const h = vi.hoisted(() => ({ payment: {} }));
 vi.mock('@/app/api/admin/orders/_helpers', () => ({
   requireOwnedOrder: async () => ({ session: { user: { id: 'k1', role: 'KITCHEN' } }, scopeRestaurantId: 'A' }),
   orderScopeWhere: (id: string) => ({ id }),
@@ -14,7 +15,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     order: {
       findFirst: async () => ({
-        code: 'FL-1',
+        code: 'FL-1', status: 'ACCEPTED', paymentMethod: 'COD', payments: [], ...h.payment,
         placedAt: new Date('2026-10-24T19:00:00Z'), // 00:30 IST
         fulfillmentType: 'DINE_IN',
         scheduledFor: null,
@@ -49,6 +50,15 @@ describe('KOT', () => {
     expect(html).toContain('<script src="/kot-print.js">');
     expect(readFileSync('public/kot-print.js', 'utf8')).toContain('print()');
   });
+});
+
+it('no ticket for an online order closed without its money; a paid one that was cancelled keeps it', async () => {
+  const status = async (paid: string) => {
+    h.payment = { status: 'CANCELLED_BY_ADMIN', paymentMethod: 'RAZORPAY', payments: [{ method: 'RAZORPAY', status: paid }] };
+    return (await kot({} as any, { params: Promise.resolve({ id: 'o1' }) })).status;
+  };
+  expect(await status('FAILED')).toBe(409);
+  expect(await status('CAPTURED')).toBe(200);
 });
 
 describe('staff order shapes', () => {
