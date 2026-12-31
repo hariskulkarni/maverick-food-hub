@@ -16,6 +16,8 @@
 import { prisma } from './db';
 import { RiderType, RiderDispatchMode } from '@prisma/client';
 import { resolveGroupContext } from './group-scope';
+import { notOnBreak } from './rider-preferences';
+import { haversineKm } from '@/lib/utils';
 
 /**
  * The minimal rider identity the dispatch rules need. Callers typically
@@ -231,6 +233,8 @@ export async function targetRidersForNewOrder(
       customer: { select: { isTestAccount: true } },
       branch: {
         select: {
+          latitude: true,
+          longitude: true,
           restaurant: {
             select: { id: true, riderDispatchMode: true },
           },
@@ -252,6 +256,7 @@ export async function targetRidersForNewOrder(
     offersPaused: false,
     expoPushToken: { not: null },
     ...testSide,
+    ...notOnBreak(),
   } as const;
 
   let where;
@@ -284,12 +289,17 @@ export async function targetRidersForNewOrder(
 
   const riders = await prisma.riderProfile.findMany({
     where,
-    select: { expoPushToken: true },
+    select: { expoPushToken: true, currentLat: true, currentLng: true, preferences: { select: { notifyRadiusKm: true } } },
   });
 
-  // `expoPushToken: { not: null }` already guarantees this, but narrow the
-  // type explicitly so the return type is honest.
-  return riders.filter(
-    (r): r is { expoPushToken: string } => r.expoPushToken !== null
-  );
+  // Each rider's own "notify radius", when both places are known.
+  const { latitude: lat, longitude: lng } = order.branch;
+  return riders.flatMap((r) => {
+    if (r.expoPushToken === null) return [];
+    const km = r.preferences?.notifyRadiusKm;
+    const tooFar =
+      km != null && lat != null && lng != null && r.currentLat != null && r.currentLng != null &&
+      haversineKm({ lat: r.currentLat, lng: r.currentLng }, { lat, lng }) > km;
+    return tooFar ? [] : [{ expoPushToken: r.expoPushToken }];
+  });
 }

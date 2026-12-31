@@ -63,3 +63,19 @@ export function DrawerSection({ title, children, action }: { title: string; chil
     </section>
   );
 }
+
+/** Plain message for a panel whose data was refused or failed to load. */
+export async function panelLoadError(r: Response): Promise<string> {
+  if (r.status === 403) return 'Your role cannot open this. Ask a super admin for the details.';
+  if (r.status === 401) return 'You are signed out. Sign in again to continue.';
+  if (r.status === 404) return 'This no longer exists.';
+  return 'This could not be loaded. Close the panel and try again.';
+}
+
+export function PanelLoadError({ message, onClose }: { message: string; onClose: () => void }) {
+  return (
+    <DetailDrawer open onOpenChange={(v) => !v && onClose()} title="Not available">
+      <p role="alert" className="text-sm text-muted-foreground">{message}</p>
+    </DetailDrawer>
+  );
+}

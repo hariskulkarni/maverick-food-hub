@@ -35,7 +35,7 @@ The **Take a break** card on Home lets you mark a short break:
 2. Choose **15 min**, **30 min** or **60 min**.
 3. The card shows **On a break**, *Until HH:MM · N min left*. Tap **End break now** to finish early.
 
-A break does not switch you offline. New-order popups keep coming while the switch is on, so go offline if you don't want any orders.
+During a break you get no new orders, and the list of orders to claim is empty. Orders you already have stay with you. When the time is up, new orders start again by themselves.
 
 ## Good to know
 

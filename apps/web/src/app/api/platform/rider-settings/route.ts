@@ -5,6 +5,7 @@
  *   maxActiveOrders  — concurrent active deliveries per rider, 1–10 (default 2)
  *   codLimit         — ₹ of COD cash a rider may carry before new COD orders are withheld (default 3000)
  *   dailyGoal / weeklyGoal — ₹ goals on the rider app's Earnings tab (1500 / 9000)
+ *   rainMode         — pay the rule's rain bonus on orders taken while on (default false)
  *   trainingShiftGate — riders must pass shift-blocking safety modules before
  *                       going online (default false; same flag as
  *                       PUT /api/platform/training-modules/settings)
@@ -33,6 +34,7 @@ const Body = z
     codLimit: z.number().int().min(RIDER_COD_LIMIT_BOUNDS.min).max(RIDER_COD_LIMIT_BOUNDS.max).optional(),
     dailyGoal: z.number().positive().max(100000).optional(),
     weeklyGoal: z.number().positive().max(1000000).optional(),
+    rainMode: z.boolean().optional(),
     trainingShiftGate: z.boolean().optional()
   })
   .strict();

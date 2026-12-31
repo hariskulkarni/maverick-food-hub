@@ -87,6 +87,7 @@ export default async function CheckoutPage({
       <h1 className="display text-2xl font-semibold mb-4">Checkout</h1>
       <CheckoutForm
         branchId={branch.id}
+        initialNotes={(sp.notes ?? '').slice(0, 500)}
         addresses={JSON.parse(JSON.stringify(addresses))}
         walletBalance={Number(wallet?.balance ?? 0)}
         loyaltyPoints={loyalty?.pointsBalance ?? 0}

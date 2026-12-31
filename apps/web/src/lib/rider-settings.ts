@@ -8,6 +8,7 @@ export interface RiderSettingsDto {
   codLimit: number;
   dailyGoal: number;
   weeklyGoal: number;
+  rainMode: boolean;
   trainingShiftGate: boolean;
 }
 

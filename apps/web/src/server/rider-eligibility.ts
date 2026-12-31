@@ -10,6 +10,7 @@ import { riderCanClaimOrder, resolveDedicatedGroup, type OrderWithRestaurant } f
 import { riderKycGate } from './rider-kyc-gate';
 import { getRiderMaxActiveOrders } from './platform-settings';
 import { codLimitAllows } from './rider-cod';
+import { onBreak } from './rider-preferences';
 
 export type IneligibleCode =
   | 'not_found'
@@ -17,6 +18,7 @@ export type IneligibleCode =
   | 'account_inactive'
   | 'offline'
   | 'offers_paused'
+  | 'on_break'
   | 'policy'
   | 'kyc_incomplete'
   | 'at_capacity'
@@ -56,6 +58,7 @@ export async function checkRiderEligibility(
       riderType: true,
       dedicatedRestaurantId: true,
       user: { select: { deletedAt: true, suspendedAt: true, isTestAccount: true } },
+      preferences: { select: { breakMode: true, breakUntil: true } },
     },
   });
   if (!rider) return { ok: false, code: 'not_found', status: 404, message: 'Rider not found.' };
@@ -77,6 +80,9 @@ export async function checkRiderEligibility(
   if (!rider.approvedAt) return { ok: false, code: 'not_approved', status: 403, message: 'Rider not approved.' };
   if (opts.requireOnline && !rider.isOnline) {
     return { ok: false, code: 'offline', status: 400, message: 'Rider must be online.' };
+  }
+  if (onBreak(rider.preferences, opts.now)) {
+    return { ok: false, code: 'on_break', status: 409, message: 'On a break. New orders start again when the break ends.' };
   }
 
   const group = await resolveDedicatedGroup({

@@ -16,7 +16,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     riderProfile: { findUnique: async () => ({ id: 'r1', totalEarnings: 50, totalDeliveries: 1, rating: 5 }) },
     riderAssignment: {
-      findMany: async () => [row],
+      findMany: async ({ where }: any) => (where.cancelPaidAt ? [] : [row]),
       aggregate: async () => ({ _sum: { earningsAmt: 75, tipAmt: 25 }, _count: { _all: 1 } }),
     },
   },

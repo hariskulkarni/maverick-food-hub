@@ -227,12 +227,14 @@ export async function getDepositOrderId(id: string): Promise<string | null> {
 }
 
 export async function cancelReservation(id: string, by: string, reason?: string) {
-  const r = await prisma.reservation.findUniqueOrThrow({ where: { id } });
-  if (r.status === ReservationStatus.COMPLETED) throw new Error('Completed reservations cannot be cancelled');
-  return prisma.reservation.update({
-    where: { id },
+  // Checked in the write itself, so a second cancel cannot overwrite the first one's reason.
+  const { count } = await prisma.reservation.updateMany({
+    where: { id, status: { in: LIVE_STATUSES } },
     data: { status: ReservationStatus.CANCELLED, cancelledBy: by, cancelReason: reason ?? null },
   });
+  const r = await prisma.reservation.findUniqueOrThrow({ where: { id } });
+  if (!count) throw new Error(`Reservation cannot be cancelled from status ${r.status}`);
+  return r;
 }
 
 export async function markReservationSeated(id: string) {

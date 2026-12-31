@@ -15,6 +15,7 @@
  * never push it later. With the setting off nothing is held and the old flow
  * is untouched.
  */
+import { notOnBreak } from '../rider-preferences';
 import { riderTestSideFilter } from '../rider-sourcing';
 import { FulfillmentType, OrderEventSource, OrderEventType, OrderStatus, RiderDispatchMode, RiderType, AssignmentStatus, Prisma } from '@prisma/client';
 import { prisma } from '../db';
@@ -115,6 +116,7 @@ export async function nearestIdleRiderKm(
       currentLng: { gte: pickup.lng - dLng, lte: pickup.lng + dLng },
       assignments: { none: { status: { in: [AssignmentStatus.PENDING, AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP] } } },
       ...typeFilter,
+      ...notOnBreak(now),
       ...riderTestSideFilter({ customer: { isTestAccount: isTestOrder } }),
     },
     select: { currentLat: true, currentLng: true },

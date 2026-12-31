@@ -14,12 +14,13 @@ export async function GET(req: NextRequest) {
   const assignments = await prisma.riderAssignment.findMany({
     where: {
       riderId: profile.id,
-      status: 'DELIVERED',
-      deliveredAt: { gte: from, lte: to }
+      // Trips cancelled after pickup are paid too.
+      OR: [{ status: 'DELIVERED', deliveredAt: { gte: from, lte: to } }, { cancelPaidAt: { gte: from, lte: to } }]
     },
-    orderBy: { deliveredAt: 'desc' },
+    orderBy: { assignedAt: 'desc' },
     select: {
       deliveredAt: true,
+      cancelPaidAt: true,
       baseEarningsAmt: true,
       bonusAmt: true,
       tipAmt: true,
@@ -39,8 +40,8 @@ export async function GET(req: NextRequest) {
       ? Number(cod.amountCollected ?? cod.amountToCollect)
       : 0;
     return [
-      a.order.code,
-      a.deliveredAt?.toISOString() ?? '',
+      a.cancelPaidAt ? `${a.order.code} (cancelled)` : a.order.code,
+      (a.deliveredAt ?? a.cancelPaidAt)?.toISOString() ?? '',
       Number(a.baseEarningsAmt).toFixed(2),
       Number(a.bonusAmt).toFixed(2),
       (Number(a.earningsAmt) - Number(a.tipAmt)).toFixed(2), // old tips were never charged to anyone

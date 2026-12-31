@@ -22,7 +22,7 @@ When you confirm the delivery that reaches a target, the bonus is added to your 
 When surge is live, a banner on **Home** and **Earnings** reads, for example, **1.5× pay live near [zone]**.
 
 - Surge applies when the order's **delivery address** is inside a live surge zone at the moment you claim it.
-- It raises the core delivery pay (base, distance and time) by the multiplier, as a surge bonus.
+- It raises the core delivery pay (base and distance) by the multiplier, as a surge bonus.
 - It's included in the amount fixed when you claim, so you'll see it in what you earn for that order. The total still has to fall within the minimum and maximum pay per delivery.
 
 ## Your tier

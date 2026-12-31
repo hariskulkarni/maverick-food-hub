@@ -1,4 +1,5 @@
 import { AssignmentStatus, OrderStatus, type Prisma } from '@prisma/client';
+import { payCancelledTrip } from './rider-trip-pay';
 
 /** Order statuses that end the delivery without a hand-over. */
 export const DELIVERY_CLOSED_STATUSES: readonly OrderStatus[] = [
@@ -14,7 +15,9 @@ const ACTIVE: readonly AssignmentStatus[] = [AssignmentStatus.PENDING, Assignmen
 /**
  * When support fails or cancels an order, close the rider's still-active
  * assignment and give back the load slot taken at assignment time, so the
- * rider is free for new orders. Returns the released rider id, if any.
+ * rider is free for new orders. A cancellation after pickup still pays the
+ * rider the rule's cancellation share; a failed delivery does not.
+ * Returns the released rider id, if any.
  */
 export async function releaseAssignmentOnOrderClose(
   tx: Prisma.TransactionClient,
@@ -34,6 +37,7 @@ export async function releaseAssignmentOnOrderClose(
     data: { status: AssignmentStatus.CANCELLED },
   });
   if (closed.count === 0) return null;
+  if (a.status === AssignmentStatus.PICKED_UP && next !== OrderStatus.DELIVERY_FAILED) await payCancelledTrip(tx, a);
   await tx.riderProfile.updateMany({
     where: { id: a.riderId, currentLoad: { gt: 0 } },
     data: { currentLoad: { decrement: 1 } },

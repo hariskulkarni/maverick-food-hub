@@ -1,13 +1,13 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi, requireSuperAdminApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
 import { refundOrder, RefundError } from '@/server/refunds';
 import { clientIp } from '@/server/http/client-ip';
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('ops:read');
   if (gate instanceof Response) return gate;
   const { id } = await params;
   const order = await prisma.order.findUnique({

@@ -35,6 +35,10 @@ The most deliveries one rider can hold at once (assigned, accepted or picked up)
 
 A rider who carries this much cash gets no more cash orders until the cash is handed in and settled. Dedicated riders have no limit, and a rider with no cash can always take one cash order.
 
+## Rain mode (default: off)
+
+While it is on, every order a rider takes pays the rain bonus set in **Payout rules**, in every city. It stays on until you turn it off. Orders taken before you switch it on are not changed.
+
 ## Rider earnings goals (defaults: ₹1,500 a day, ₹9,000 a week)
 
 The daily and weekly targets shown as progress bars on the rider app's **Earnings** tab. They are motivation only and don't change pay, incentives or payouts. The daily goal can be up to ₹1,00,000 and the weekly goal up to ₹10,00,000.

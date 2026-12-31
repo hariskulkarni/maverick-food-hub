@@ -11,6 +11,7 @@ import MapView, { Marker } from 'react-native-maps';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, font, shadow } from '../lib/theme';
+import { mapsAvailable } from '../lib/maps';
 
 export interface MapPoint {
   lat: number;
@@ -35,6 +36,16 @@ export function DeliveryMap({
       <View style={styles.placeholder}>
         <Text style={styles.placeholderText}>
           No map for this order — pickup/drop coordinates aren&apos;t set.
+        </Text>
+      </View>
+    );
+  }
+
+  if (!mapsAvailable) {
+    return (
+      <View style={styles.placeholder}>
+        <Text style={styles.placeholderText}>
+          The map is not available in this version. Use the Navigate button for directions.
         </Text>
       </View>
     );

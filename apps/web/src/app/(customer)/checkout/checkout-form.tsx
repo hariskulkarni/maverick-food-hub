@@ -49,7 +49,7 @@ interface FulfillmentCtx {
   reservationDiscountPct: number;
 }
 
-export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly', notTakingOrders = null, closedLabel = null }: {
+export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly', initialNotes = '', notTakingOrders = null, closedLabel = null }: {
   branchId: string;
   addresses: Addr[];
   walletBalance: number;
@@ -62,6 +62,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   onlineAvailable?: boolean;
   /** Shown in the Razorpay checkout window. */
   merchantName?: string;
+  /** Kitchen note typed in the cart. */
+  initialNotes?: string;
   /** Why the restaurant takes no order at all now (paused), or null. */
   notTakingOrders?: string | null;
   /** Set while the restaurant is outside its opening hours, e.g. "Closed — opens Monday 11:00 AM". */
@@ -83,7 +85,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const [youpiSelected, setYoupiSelected] = useState(false);
   const useYoupi = youpiEnabled && youpiSelected;
   const payingOnline = paymentMethod !== 'COD';
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(initialNotes);
   const [pricing, setPricing] = useState<any>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,8 +146,10 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const blocked = notTakingOrders ?? (closedLabel && schedule === 'now'
     ? `${closedLabel}. ${fulfillment.scheduledOrdersEnabled ? 'Choose “Schedule for later” to pre-order.' : 'You can order when the restaurant opens.'}`
     : null);
-  const setPinHref = `/profile/addresses?edit=${encodeURIComponent(addressId)}&next=${encodeURIComponent(`/checkout?branchId=${branchId}`)}`;
-  const newAddressHref = `/profile/addresses/new?next=${encodeURIComponent(`/checkout?branchId=${branchId}`)}`;
+  // Keeps the kitchen note through the address detour.
+  const backHere = encodeURIComponent(`/checkout?${new URLSearchParams({ branchId, ...(notes ? { notes } : {}) })}`);
+  const setPinHref = `/profile/addresses?edit=${encodeURIComponent(addressId)}&next=${backHere}`;
+  const newAddressHref = `/profile/addresses/new?next=${backHere}`;
 
   // Recalculate pricing whenever inputs change
   useEffect(() => {
@@ -527,7 +531,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         <Card>
           <CardContent className="p-5">
             <Label htmlFor="notes">Order notes</Label>
-            <Input id="notes" className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. less spicy, ring the bell" />
+            <Input id="notes" maxLength={500} className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. less spicy, ring the bell" />
           </CardContent>
         </Card>
       </div>

@@ -48,6 +48,7 @@ type RiderOpsConfig = {
   riderMaxActiveOrders?: number;
   riderDailyGoal?: number;
   riderWeeklyGoal?: number;
+  riderRainMode?: boolean;
 };
 
 async function riderOps(): Promise<RiderOpsConfig> {
@@ -69,6 +70,11 @@ export async function getRiderMaxActiveOrders(): Promise<number> {
   return Number.isInteger(n) && n >= 1 && n <= 10 ? n : DEFAULT_RIDER_MAX_ACTIVE_ORDERS;
 }
 
+/** Rain mode: while on, riders get the pay rule's rain bonus on every order they take. Default OFF. */
+export async function getRiderRainMode(): Promise<boolean> {
+  return (await riderOps()).riderRainMode === true;
+}
+
 /** Earnings goals shown on the rider app's Earnings tab (₹). */
 export async function getRiderEarningsGoals(): Promise<{ daily: number; weekly: number }> {
   const c = await riderOps();
@@ -85,11 +91,12 @@ export interface RiderOpsSettings {
   maxActiveOrders: number;
   dailyGoal: number;
   weeklyGoal: number;
+  rainMode: boolean;
 }
 
 export async function getRiderOpsSettings(): Promise<RiderOpsSettings> {
-  const [kycGate, maxActiveOrders, goals] = await Promise.all([getRiderKycGate(), getRiderMaxActiveOrders(), getRiderEarningsGoals()]);
-  return { kycGate, maxActiveOrders, dailyGoal: goals.daily, weeklyGoal: goals.weekly };
+  const [kycGate, maxActiveOrders, goals, rainMode] = await Promise.all([getRiderKycGate(), getRiderMaxActiveOrders(), getRiderEarningsGoals(), getRiderRainMode()]);
+  return { kycGate, maxActiveOrders, dailyGoal: goals.daily, weeklyGoal: goals.weekly, rainMode };
 }
 
 export async function setRiderOpsSettings(patch: Partial<RiderOpsSettings>): Promise<RiderOpsSettings> {
@@ -98,6 +105,7 @@ export async function setRiderOpsSettings(patch: Partial<RiderOpsSettings>): Pro
   if (patch.maxActiveOrders !== undefined) next.riderMaxActiveOrders = patch.maxActiveOrders;
   if (patch.dailyGoal !== undefined) next.riderDailyGoal = patch.dailyGoal;
   if (patch.weeklyGoal !== undefined) next.riderWeeklyGoal = patch.weeklyGoal;
+  if (patch.rainMode !== undefined) next.riderRainMode = patch.rainMode;
   await setPlatformSecurity(next as Parameters<typeof setPlatformSecurity>[0]);
   return getRiderOpsSettings();
 }

@@ -46,7 +46,7 @@ const STATUS_META: Record<ReferralStatus, { label: string; variant: 'success' | 
   PENDING:   { label: 'Pending',   variant: 'muted' }
 };
 
-export function RiderReferralsClient({ rows }: { rows: ReferralRow[] }) {
+export function RiderReferralsClient({ rows, canPay }: { rows: ReferralRow[]; canPay: boolean }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -68,7 +68,7 @@ export function RiderReferralsClient({ rows }: { rows: ReferralRow[] }) {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        toast.error(j.message || `Failed: ${await res.text().catch(() => 'error')}`);
+        toast.error(j.message || j.error || `Failed: ${await res.text().catch(() => 'error')}`);
         return;
       }
       const j = await res.json();
@@ -143,7 +143,9 @@ export function RiderReferralsClient({ rows }: { rows: ReferralRow[] }) {
                           <td className="px-4 py-3 text-xs text-muted-foreground">{r.qualifiedAt ? fmt(r.qualifiedAt) : '—'}</td>
                           <td className="px-4 py-3 text-xs text-muted-foreground">{r.rewardedAt ? fmt(r.rewardedAt) : '—'}</td>
                           <td className="px-4 py-3 text-right">
-                            {NEXT_STEP[r.status] ? (
+                            {NEXT_STEP[r.status]?.next === 'REWARDED' && !canPay ? (
+                              <span className="text-[11px] text-muted-foreground">A super admin pays the bonus</span>
+                            ) : NEXT_STEP[r.status] ? (
                               <Button
                                 size="sm"
                                 variant={NEXT_STEP[r.status]!.next === 'REWARDED' ? 'default' : 'outline'}

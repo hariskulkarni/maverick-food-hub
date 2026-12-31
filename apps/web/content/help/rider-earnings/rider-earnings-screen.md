@@ -9,7 +9,9 @@ language: en
 ---
 ## What it is
 
-The **Earnings** tab shows what you've made on completed deliveries. Each delivery's earnings are fixed when you claim the order and are added when you confirm the delivery.
+The **Earnings** tab shows what you've made on completed deliveries. The amount you see when you claim an order never goes down for a completed delivery. When you confirm the delivery it is added to your earnings, together with any pay for waiting at the restaurant, time on the road or a trip target, where Flavrly pays these.
+
+If an order is cancelled after you picked it up, you get the cancellation pay set by Flavrly instead. It shows in **RECENT DELIVERIES** with **(cancelled)** after the code, and does not count as a delivery.
 
 ## Sections
 

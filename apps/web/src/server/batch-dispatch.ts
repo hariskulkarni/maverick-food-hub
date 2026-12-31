@@ -18,6 +18,7 @@
  * call `maybeOfferAsBatch(orderId)` (typically right after an order goes
  * READY); this module is the side-effect-free brain behind that call.
  */
+import { notOnBreak } from './rider-preferences';
 import { AssignmentStatus, OrderStatus, Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
@@ -51,6 +52,7 @@ async function shouldBatchOrder(): Promise<boolean> {
   const freeRiders = await prisma.riderProfile.count({
     where: {
       isOnline: true,
+      ...notOnBreak(),
       assignments: {
         none: { status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP] } },
       },
@@ -132,6 +134,7 @@ export async function maybeOfferAsBatch(
         },
       },
       include: {
+        preferences: { select: { maxBatchSize: true, notifyRadiusKm: true } },
         assignments: {
           where: {
             status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP] },
@@ -154,6 +157,7 @@ export async function maybeOfferAsBatch(
     for (const r of busyRiders) {
       // Must have EXACTLY one active assignment — multi-batch rider is excluded.
       if (r.assignments.length !== 1) continue;
+      if (r.preferences && r.preferences.maxBatchSize < 2) continue; // carries one order at a time
       if (r.currentLat == null || r.currentLng == null) continue;
       const riderLoc: Coord = { lat: r.currentLat, lng: r.currentLng };
 
@@ -166,7 +170,7 @@ export async function maybeOfferAsBatch(
 
       // Distance gate: rider's current loc must be within 5 km of the new pickup.
       const riderToPickup = haversineKm(riderLoc, pickup);
-      if (riderToPickup > MAX_RIDER_TO_PICKUP_KM) continue;
+      if (riderToPickup > Math.min(MAX_RIDER_TO_PICKUP_KM, r.preferences?.notifyRadiusKm ?? Infinity)) continue;
 
       // Routing gate: their existing drop is near the new pickup OR their
       // remaining trip is short (<30 min). Either qualifies them as "on the way".

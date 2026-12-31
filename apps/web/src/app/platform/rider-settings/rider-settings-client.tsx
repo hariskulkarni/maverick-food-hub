@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { BadgeCheck, GraduationCap, Layers, Wallet, Banknote, Timer, RefreshCw, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { BadgeCheck, GraduationCap, Layers, Wallet, Banknote, Timer, RefreshCw, Loader2, AlertTriangle, ArrowRight, CloudRain } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -195,6 +195,27 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
         <Link href="/platform/training-modules" className="text-xs text-primary underline-offset-4 hover:underline inline-flex items-center">
           Manage training modules <ArrowRight className="size-3 ml-1" />
         </Link>
+      </SettingCard>
+
+      {/* Rain mode */}
+      <SettingCard
+        icon={<CloudRain className="size-5" />}
+        title="Rain mode"
+        badge={<Badge variant={settings.rainMode ? 'warning' : 'muted'}>{settings.rainMode ? 'On' : 'Off'}</Badge>}
+        control={
+          <Switch
+            checked={settings.rainMode}
+            disabled={saving !== null}
+            onCheckedChange={(v) => void save({ rainMode: v }, 'rainMode', `Rain mode turned ${v ? 'on' : 'off'}`)}
+            aria-label="Rain mode"
+          />
+        }
+      >
+        <p>
+          While on, every order a rider takes, in every city, pays the rain bonus set in{' '}
+          <Link href="/platform/payouts" className="text-primary underline-offset-4 hover:underline">Payout rules</Link>. It
+          stays on until you turn it off.
+        </p>
       </SettingCard>
 
       {/* Concurrent order cap */}

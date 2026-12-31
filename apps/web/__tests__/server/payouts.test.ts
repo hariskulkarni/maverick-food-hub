@@ -63,9 +63,9 @@ describe('payouts.computeFromRule — base + perKm + long distance', () => {
 
   it('adds the long-distance bonus beyond the threshold', () => {
     const r = computeFromRule(defaultRule, baseCtx({ distanceKm: 8 }));
-    // base km = (8 - 1) - (8 - 5) = 4 → 4 * 5 = 20
+    // every km after the first: (8 - 1) * 5 = 35; the bonus comes on top
     // long  km = 3 → 3 * 3 = 9
-    expect(r.perKmAmount).toBe(20);
+    expect(r.perKmAmount).toBe(35);
     expect(r.longDistanceAmount).toBe(9);
   });
 });

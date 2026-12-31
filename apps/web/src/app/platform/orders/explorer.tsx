@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
+import { DetailDrawer, DrawerSection, PanelLoadError, panelLoadError } from '@/components/admin/detail-drawer';
 import { CallLogBlock } from '@/components/admin/call-log-block';
 import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
@@ -30,7 +30,7 @@ interface OrderRow {
   assignment?: { rider?: { user: { name: string | null } | null } | null } | null;
 }
 
-export function OrdersExplorer({ initial, restaurants, filters }: { initial: OrderRow[]; restaurants: { id: string; name: string }[]; filters: { status: string; payment: string; restaurantId: string; q: string; period: string } }) {
+export function OrdersExplorer({ initial, restaurants, filters, canManage }: { canManage: boolean; initial: OrderRow[]; restaurants: { id: string; name: string }[]; filters: { status: string; payment: string; restaurantId: string; q: string; period: string } }) {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(filters.q);
@@ -160,21 +160,23 @@ export function OrdersExplorer({ initial, restaurants, filters }: { initial: Ord
         </CardContent>
       </Card>
 
-      {activeId && <OrderDrawer key={activeId} id={activeId} onClose={() => setActiveId(null)} />}
+      {activeId && <OrderDrawer key={activeId} canManage={canManage} id={activeId} onClose={() => setActiveId(null)} />}
     </>
   );
 }
 
-function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
+function OrderDrawer({ id, canManage, onClose }: { id: string; /** May close, refund and read call logs. */ canManage: boolean; onClose: () => void }) {
   const [data, setData] = useState<any>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(() => {
     return fetch(`/api/platform/orders/${id}`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => (r.ok ? r.json() : void setLoadError(await panelLoadError(r))))
       // Keep the order on screen while it reloads or if that fails: the refund panel below shows the result of a refund.
       .then((d) => { if (d) setData(d); });
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
+  if (!data && loadError) return <PanelLoadError message={loadError} onClose={onClose} />;
   if (!data) {
     return (
       <DetailDrawer open onOpenChange={(v) => !v && onClose()} title="Loading…">
@@ -244,9 +246,9 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         <OrderFeedbackBlock orderId={o.id} />
       </DrawerSection>
 
-      <DrawerSection title="Masked calls">
+      {canManage && <DrawerSection title="Masked calls">
         <CallLogBlock orderId={o.id} />
-      </DrawerSection>
+      </DrawerSection>}
 
       <DrawerSection title={`Timeline (${o.statusEvents.length})`}>
         <ul className="p-4 space-y-2 text-sm">
@@ -297,11 +299,11 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         </DrawerSection>
       )}
 
-      <ClosePanel order={o} onDone={load} />
+      {canManage && <ClosePanel order={o} onDone={load} />}
 
-      <DrawerSection title="Issue a refund">
+      {canManage && <DrawerSection title="Issue a refund">
         <RefundPanel order={o} onDone={load} />
-      </DrawerSection>
+      </DrawerSection>}
     </DetailDrawer>
   );
 }
