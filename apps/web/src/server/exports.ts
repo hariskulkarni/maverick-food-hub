@@ -4,6 +4,7 @@ import { prisma } from './db';
 import { clampTwo } from '@/lib/utils';
 import { formatIst } from '@/lib/ist';
 import { itemLabel } from '@/lib/kot';
+import { staffCustomerName } from '@/lib/phone-order';
 import { csvLine } from './reports/csv';
 import { PG_PAYMENT_MODE, PG_PAYMENT_MODE_LABEL, paymentModeOf } from './payment-mode-label';
 import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
@@ -12,6 +13,8 @@ import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib
 export const EXPORT_BATCH = 1000;
 /** XLSX is built in memory, so it is capped; CSV streams without a cap. */
 export const XLSX_MAX_ROWS = 50_000;
+
+const sourceLabel = (o: { source: string }) => (o.source === 'PHONE' ? 'Phone' : 'Online');
 
 export interface ExportRange { from: Date; to: Date }
 
@@ -22,6 +25,8 @@ const EXPORT_SELECT = {
   status: true,
   total: true,
   paymentMethod: true,
+  source: true,
+  phoneOrder: { select: { callerName: true } },
   customer: { select: { name: true, phone: true } },
   // Flavrly PG orders are labelled FLAVRLY_PG_DIRECT_UPI, not RAZORPAY/PHONEPE.
   payments: { select: { providerName: true, status: true, method: true } },
@@ -57,13 +62,13 @@ export function ordersCsvStream(branchIds: string[], range: ExportRange): Readab
     async pull(controller) {
       if (!started) {
         started = true;
-        controller.enqueue(enc.encode('\uFEFF' + csvLine(['code', 'placed_at_ist', 'status', 'customer', 'total', 'payment_method', 'payment_state']) + '\n'));
+        controller.enqueue(enc.encode('\uFEFF' + csvLine(['code', 'placed_at_ist', 'status', 'customer', 'total', 'payment_method', 'payment_state', 'source']) + '\n'));
         return;
       }
       const next = await it.next();
       if (next.done) { controller.close(); return; }
       const lines = next.value.map((o) =>
-        csvLine([o.code, formatIst(o.placedAt, IST_STAMP), o.status, o.customer.name ?? o.customer.phone ?? '', Number(o.total).toFixed(2), paymentModeOf(o), PAYMENT_STATE_LABEL[orderPaymentState(o)]]),
+        csvLine([o.code, formatIst(o.placedAt, IST_STAMP), o.status, staffCustomerName(o) ?? o.customer.phone ?? '', Number(o.total).toFixed(2), paymentModeOf(o), PAYMENT_STATE_LABEL[orderPaymentState(o)], sourceLabel(o)]),
       );
       controller.enqueue(enc.encode(lines.join('\n') + '\n'));
     },
@@ -88,7 +93,8 @@ export async function ordersToXlsx(branchIds: string[], range: ExportRange): Pro
     { header: 'Items', key: 'items', width: 50 },
     { header: 'Total', key: 'total', width: 12 },
     { header: 'Payment', key: 'payment', width: 12 },
-    { header: 'Payment state', key: 'paymentState', width: 18 }
+    { header: 'Payment state', key: 'paymentState', width: 18 },
+    { header: 'Source', key: 'source', width: 10 }
   ];
   ws.getRow(1).font = { bold: true };
   for await (const batch of orderBatches(branchIds, range, { ...EXPORT_SELECT, items: { select: { quantity: true, name: true, selectedVariantName: true, modifiersSummary: true } } })) {
@@ -97,11 +103,12 @@ export async function ordersToXlsx(branchIds: string[], range: ExportRange): Pro
         code: o.code,
         placed: formatIst(o.placedAt, IST_STAMP),
         status: o.status,
-        customer: o.customer.name ?? o.customer.phone ?? '',
+        customer: staffCustomerName(o) ?? o.customer.phone ?? '',
         items: o.items.map((i: { quantity: number; name: string }) => `${i.quantity}× ${itemLabel(i)}`).join(', '),
         total: Number(o.total),
         payment: paymentModeOf(o),
-        paymentState: PAYMENT_STATE_LABEL[orderPaymentState(o)]
+        paymentState: PAYMENT_STATE_LABEL[orderPaymentState(o)],
+        source: sourceLabel(o)
       });
     }
   }
@@ -167,7 +174,7 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
 export async function invoicePdf(orderId: string): Promise<Buffer | null> {
   const o = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
-    include: { items: true, customer: true, address: true, branch: { include: { restaurant: { select: { name: true, legalName: true, gstin: true } } } }, payments: true }
+    include: { items: true, customer: true, phoneOrder: { select: { callerName: true } }, address: true, branch: { include: { restaurant: { select: { name: true, legalName: true, gstin: true } } } }, payments: true }
   });
   if (moneyNeverArrived(o)) return null;
   const content = invoiceContent(o);
@@ -183,7 +190,7 @@ export async function invoicePdf(orderId: string): Promise<Buffer | null> {
   doc.fillColor('#000').fontSize(14).text(`${content.title}: ${o.code}`);
   doc.fontSize(10).fillColor('#666').text(`Placed: ${formatIst(o.placedAt)}`);
   doc.moveDown();
-  doc.fillColor('#000').fontSize(11).text(`Customer: ${o.customer.name ?? ''}  ${o.customer.phone ?? ''}`);
+  doc.fillColor('#000').fontSize(11).text(`Customer: ${staffCustomerName(o) ?? ''}  ${o.customer.phone ?? ''}`);
   if (o.address) doc.text(`Deliver to: ${o.address.line1}, ${o.address.city} ${o.address.postalCode}`);
   doc.moveDown();
 

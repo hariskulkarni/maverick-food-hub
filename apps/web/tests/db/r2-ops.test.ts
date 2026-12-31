@@ -461,6 +461,6 @@ describe('P2 reconciliation hygiene', () => {
     await makeSession(T, order.id, 9000);
     const csv = await new Response(ordersCsvStream([T.branchId], { from: new Date(0), to: new Date() })).text();
     const line = csv.split('\n').find((l: string) => l.startsWith(order.code))!;
-    expect(line.endsWith(',FLAVRLY_PG_DIRECT_UPI,Not paid')).toBe(true);
+    expect(line.endsWith(',FLAVRLY_PG_DIRECT_UPI,Not paid,Online')).toBe(true);
   });
 });

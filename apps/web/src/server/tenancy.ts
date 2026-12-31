@@ -227,6 +227,34 @@ export async function tenantAdminOrError(restaurantId?: string | null): Promise<
   }
 }
 
+export interface PhoneOrderStaff { restaurantId: string; userId: string; role: 'ADMIN' | 'ADMIN_ASSIST' }
+
+/**
+ * Who may take phone orders, and for which restaurant (owner's rule, 31 Dec): an ADMIN of the restaurant, or a
+ * platform ADMIN_ASSIST for the approved restaurant they name. Nobody else, SUPER_ADMIN included.
+ * Returns the 401/403/404 Response to send as-is otherwise.
+ */
+export async function phoneOrderStaff(restaurantId?: string | null): Promise<PhoneOrderStaff | Response> {
+  const user = (await auth())?.user;
+  if (!user) return tenantAuthError(401, 'You are signed out. Please sign in again to continue.');
+  const refused = () => tenantAuthError(403, 'Only a restaurant admin or an admin assistant can take phone orders.');
+
+  if (user.role === Role.ADMIN_ASSIST) {
+    if (!restaurantId) return Response.json({ error: 'Choose a restaurant first.', reason: 'restaurant_required' }, { status: 400 });
+    const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { id: true, status: true } });
+    if (r?.status !== 'ACTIVE') return Response.json({ error: 'Restaurant not found.', reason: 'restaurant_not_found' }, { status: 404 });
+    return { restaurantId: r.id, userId: user.id, role: 'ADMIN_ASSIST' };
+  }
+  if (user.role !== Role.ADMIN) return refused();
+  if (!restaurantId) {
+    const r = await tenantAdminOrError();
+    return r instanceof Response ? r : { restaurantId: r.id, userId: user.id, role: 'ADMIN' };
+  }
+  const entry = (await accessibleSet(user.id)).get(restaurantId);
+  if (entry?.role !== Role.ADMIN || entry.restaurant.status === 'PENDING' || entry.restaurant.status === 'REJECTED') return refused();
+  return { restaurantId, userId: user.id, role: 'ADMIN' };
+}
+
 export interface AccessibleRestaurant {
   id: string;
   name: string;

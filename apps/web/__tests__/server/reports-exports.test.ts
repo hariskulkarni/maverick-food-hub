@@ -97,6 +97,6 @@ describe('orders.csv export', () => {
   it('stream helper ends cleanly when there are no orders', async () => {
     h.findMany.mockResolvedValueOnce([]);
     const text = await new Response(ordersCsvStream(['b1'], { from: new Date(0), to: new Date() })).text();
-    expect(text.trim()).toBe('﻿code,placed_at_ist,status,customer,total,payment_method,payment_state'.trim());
+    expect(text.trim()).toBe('﻿code,placed_at_ist,status,customer,total,payment_method,payment_state,source'.trim());
   });
 });

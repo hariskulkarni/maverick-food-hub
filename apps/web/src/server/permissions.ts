@@ -234,6 +234,8 @@ const RAW_PAGE_GATES: ReadonlyArray<{ prefix: string; capability: Capability }> 
   { prefix: '/platform/rider-integrity', capability: 'riders:read' }, // anti-fraud review queue (actions require riders:write)
   { prefix: '/platform/riders', capability: 'riders:read' },
   // Ops
+  // The page and its API go further: only ADMIN_ASSIST (tenancy.phoneOrderStaff).
+  { prefix: '/platform/phone-orders', capability: 'ops:write' },
   { prefix: '/platform/orders', capability: 'ops:read' },
   { prefix: '/platform/live', capability: 'ops:read' }, // /live and /live-ops
   { prefix: '/platform/support', capability: 'ops:read' },

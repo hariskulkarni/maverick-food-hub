@@ -17,6 +17,7 @@ import { log } from '../log';
 import { audit } from '../audit';
 import { newLeaseOwner } from '../pg/job-lease';
 import { NovaryqApiError, novaryqRequest } from './client';
+import { staffCustomerName } from '@/lib/phone-order';
 import { loadNovaryqConfig, novaryqFlagOn, type NovaryqConfig } from './config';
 import { sendNovaryqAlert } from './alerts';
 
@@ -205,7 +206,7 @@ export function buildOrderPayload(
       source: 'flavrly',
       externalRef: order.id,
       externalCode: order.code.slice(0, 32),
-      customer: { name: order.customer?.name || 'Flavrly customer', ...(order.customer?.phone ? { phone: order.customer.phone } : {}) },
+      customer: { name: staffCustomerName(order) || 'Flavrly customer', ...(order.customer?.phone ? { phone: order.customer.phone } : {}) },
       ...(deliveryAddress ? { deliveryAddress } : {}),
       // LEAD-1: Flavrly riders deliver — Novaryq must not dispatch its own driver.
       ...(order.fulfillmentType === 'DELIVERY' ? { deliveryHandledBy: 'PARTNER' } : {}),
@@ -316,6 +317,7 @@ async function pushOrder(row: ClaimedSync, owner: string, cfg: NovaryqConfig): P
         },
       },
       customer: { select: { name: true, phone: true } },
+      phoneOrder: { select: { callerName: true } },
       address: { select: { line1: true, line2: true, landmark: true, city: true, postalCode: true } },
       branch: { select: { restaurantId: true, novaryqLink: { select: { novaryqLocationId: true, currency: true } } } },
     },

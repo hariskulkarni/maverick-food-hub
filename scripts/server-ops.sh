@@ -93,6 +93,7 @@ notify_check() {
   echo "== e-mail";    for k in NOTIFIER_EMAIL SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_FROM; do printf '  %-42s %s\n' "$k" "$(env_set "$k")"; done
   echo "== SMS (MSG91)"
   for k in NOTIFIER_SMS MSG91_AUTH_KEY MSG91_TEMPLATE_ID NEXT_PUBLIC_MSG91_WIDGET_ID NEXT_PUBLIC_MSG91_WIDGET_TOKEN \
+           NOTIFIER_WHATSAPP MSG91_WHATSAPP_NUMBER WHATSAPP_TEMPLATE_PHONE_ORDER_PAY \
            $(grep -oE 'SMS_TEMPLATE_[A-Z_]+' "$APP_DIR/deploy/.env.production.example" | sort -u); do
     printf '  %-42s %s\n' "$k" "$(env_set "$k")"
   done

@@ -6,7 +6,7 @@
  * dispatches the appropriate customer notification, and updates ETA timestamps.
  */
 
-import { OrderStatus, PaymentMethod, PaymentStatus, AssignmentStatus, FulfillmentType, Prisma, OrderEventSource } from '@prisma/client';
+import { OrderStatus, PaymentMethod, PaymentStatus, AssignmentStatus, FulfillmentType, Prisma, OrderEventSource, OrderSource, type PhoneOrderClosedReason } from '@prisma/client';
 import { releaseAssignmentOnOrderClose } from './rider-assignment-release';
 import { addDeliveryExtras } from './rider-trip-pay';
 import { markCodCollectedOnDelivery } from './rider-cod';
@@ -138,6 +138,11 @@ export interface PlaceOrderInput {
   reservationId?: string | null;
   /** Unique per customer: a second order with the same value is refused by the database. */
   clientRequestId?: string;
+  /**
+   * Taken by staff on a call. The caller is not signed in, so nothing personal is used: no signup bonus, wallet,
+   * points or personal offers. `save` writes the PhoneOrder in the same transaction. No payment session is opened.
+   */
+  phone?: { staffId: string; save: (tx: Prisma.TransactionClient, orderId: string) => Promise<void> };
 }
 
 export async function placeOrder(input: PlaceOrderInput) {
@@ -359,7 +364,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     // Restaurant scope + start/end date + usage limit (see server/coupons.ts).
     if (
       found && isLegacyCouponUsable(found, { restaurantId: branch.restaurantId }) &&
-      !(isFirstOrderCoupon(found) && (await firstOrderUsed(prisma, input.customerId)))
+      !(isFirstOrderCoupon(found) && (input.phone || (await firstOrderUsed(prisma, input.customerId))))
     ) {
       coupon = {
         id: found.id,
@@ -392,6 +397,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     branchId: branch.id,
     restaurantId: branch.restaurantId,
     customerId: input.customerId,
+    generalOnly: !!input.phone,
     now: new Date()
   };
 
@@ -413,7 +419,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   // calculation has the right denominator. We hold the amount inside the
   // order-create transaction below so concurrent checkouts can't double-claim.
   const subtotalForBonus = clampTwo(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
-  const bonusPreview = await previewSignupBonusForUser(input.customerId, subtotalForBonus);
+  const bonusPreview = input.phone ? { appliedAmount: 0 } : await previewSignupBonusForUser(input.customerId, subtotalForBonus);
 
   // Freebie/gift resolution — does this order's subtotal earn a free gift?
   // Read-only selection here (best qualifying in-stock rule); the actual
@@ -594,6 +600,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       data: {
         code: genOrderCode(),
         clientRequestId: input.clientRequestId,
+        source: input.phone ? OrderSource.PHONE : OrderSource.ONLINE,
         branchId: branch.id,
         customerId: input.customerId,
         addressId: address?.id ?? null,
@@ -621,7 +628,8 @@ export async function placeOrder(input: PlaceOrderInput) {
         statusEvents: {
           create: [{
             status: awaitingPayment ? OrderStatus.PAYMENT_PENDING : OrderStatus.RECEIVED,
-            note: directUpiAwaitingBank ? 'Awaiting bank-verified Flavrly PG payment' : awaitingPayment ? 'Awaiting online payment' : 'Placed by customer'
+            actorId: input.phone?.staffId,
+            note: input.phone ? 'Taken by phone, waiting for payment' : directUpiAwaitingBank ? 'Awaiting bank-verified Flavrly PG payment' : awaitingPayment ? 'Awaiting online payment' : 'Placed by customer'
           }]
         }
       }
@@ -693,6 +701,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     await redeemPointsForOrder(tx, input.customerId, o.id, Math.round(priced.loyaltyApplied)); // 1pt = ₹1
     // Novaryq POS outbox: a COD/wallet order is RECEIVED at placement (no-op unless enabled + branch linked).
     if (!awaitingPayment) await enqueueNovaryqPush(tx, o.id, branch.id);
+    await input.phone?.save(tx, o.id);
     return o;
   });
 
@@ -715,7 +724,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   // can't roll back a paid order.
   for (const w of offerWinners) {
     await audit('offer.applied', {
-      actorId: input.customerId,
+      actorId: input.phone?.staffId ?? input.customerId,
       restaurantId: branch.restaurantId,
       entityType: 'Offer',
       entityId: w.id,
@@ -728,7 +737,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   // exactly what the customer paid and which rule rewrote the price.
   for (const hh of hhAppliedByLine) {
     await audit('happyhour.applied', {
-      actorId: input.customerId,
+      actorId: input.phone?.staffId ?? input.customerId,
       restaurantId: branch.restaurantId,
       entityType: 'HappyHourRule',
       entityId: hh.ruleId,
@@ -745,6 +754,9 @@ export async function placeOrder(input: PlaceOrderInput) {
       }
     });
   }
+
+  // The caller pays from the link, whenever they open it.
+  if (input.phone) return { order, payment: null };
 
   // Customer ack. Notification failures must not roll back the order — the
   // order has already been committed above and the customer's payment intent
@@ -841,6 +853,13 @@ export async function maybeAutoAccept(orderId: string, restaurantId: string, act
   });
 }
 
+const isUnpaidStatus = (s: OrderStatus) => s === OrderStatus.PAYMENT_PENDING || s === OrderStatus.PAYMENT_FAILED;
+
+/** Refreshes the phone orders screen of the branch and of its group. */
+export function publishPhoneOrder(id: string, branchId: string, groupRootId: string): void {
+  for (const channel of [`branch:${branchId}:orders`, groupOrderChannel(groupRootId)]) publish(channel, { kind: 'phone-order.updated', id, branchId });
+}
+
 /** Tell the restaurant about a new order, only the first time it reaches the kitchen. Never throws. */
 async function alertStaffOfNewOrder(orderId: string): Promise<void> {
   try {
@@ -870,6 +889,8 @@ export async function transitionOrder(
     prepMinutes?: number;
     /** Restaurant finishing or cancelling a delivery itself: refuse if a rider has the order. */
     noActiveRider?: boolean;
+    /** Why a phone order closes; saved together with the cancellation. */
+    phoneClosed?: PhoneOrderClosedReason;
   } = {}
 ) {
   // C12: when an untrusted (tenant-admin) caller passes scopeRestaurantId, the
@@ -878,7 +899,7 @@ export async function transitionOrder(
   // sweeps, reconciler) omit it and keep the unscoped lookup.
   const order = await prisma.order.findFirstOrThrow({
     where: opts.scopeRestaurantId ? { id: orderId, branch: { restaurantId: opts.scopeRestaurantId } } : { id: orderId },
-    include: { customer: true, branch: { select: { restaurantId: true, restaurant: { select: { parentId: true } } } } }
+    include: { customer: true, phoneOrder: { select: { id: true } }, branch: { select: { restaurantId: true, restaurant: { select: { parentId: true } } } } }
   });
   if (opts.from && order.status !== opts.from) {
     throw new OrderTransitionError(`Order is ${order.status}, no longer ${opts.from}`);
@@ -962,6 +983,7 @@ export async function transitionOrder(
       }
       // Novaryq POS outbox: cancel a pushed order there too (no-op when never pushed).
       await enqueueNovaryqCancel(tx, orderId);
+      if (opts.phoneClosed) await tx.phoneOrder.updateMany({ where: { orderId }, data: { closedReason: opts.phoneClosed } });
     }
     // Novaryq POS outbox: a paid online order enters the kitchen (RECEIVED) only now.
     if (next === OrderStatus.RECEIVED) await enqueueNovaryqPush(tx, orderId, order.branchId);
@@ -1038,6 +1060,7 @@ export async function transitionOrder(
     publish(groupOrderChannel(transRootId), { kind: 'order:new', orderId, branchId: order.branchId });
   }
   publish(groupOrderChannel(transRootId), { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+  if (order.phoneOrder) publishPhoneOrder(order.phoneOrder.id, order.branchId, transRootId);
   if (next === OrderStatus.RECEIVED) void alertStaffOfNewOrder(orderId);
   // OUT_FOR_DELIVERY → send the customer their delivery OTP via SMS so they
   // can hand it to the rider at the door. Fire-and-forget: a notification
@@ -1115,7 +1138,9 @@ export async function transitionOrder(
       );
     }
   }
-  if (order.customer?.phone) {
+  // A caller who never paid hears nothing when the link ends or the order changes.
+  const quiet = order.source === OrderSource.PHONE && isUnpaidStatus(order.status) && (next === OrderStatus.PAYMENT_FAILED || isCancelStatus(next));
+  if (order.customer?.phone && !quiet) {
     await notify.sms({
       to: order.customer.phone,
       userId: order.customer.id,
@@ -1124,7 +1149,7 @@ export async function transitionOrder(
       body: `${brand.name}: Order ${order.code} — ${STATUS_LABELS[next]}.`
     }).catch((e) => log.error({ err: (e as Error).message, orderId, next }, 'order status sms failed'));
   }
-  if (order.customer?.id) {
+  if (order.customer?.id && !quiet) {
     await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, readyAt: updated.estimatedReadyAt });
     if (next === OrderStatus.DELIVERED) {
       await requestFeedbackOnDelivered({

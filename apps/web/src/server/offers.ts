@@ -125,6 +125,7 @@ export async function firstOrderUsed(db: Prisma.TransactionClient, userId: strin
   const earlier = await db.order.count({
     where: {
       customerId: userId,
+      source: 'ONLINE', // an order a restaurant took by phone must not use up what the person gets when they sign up
       ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}),
       OR: [
         { status: { notIn: NOT_ORDERED } },
@@ -193,6 +194,10 @@ export interface OfferContext {
   firstOrderUsed?: boolean;
   /** Number of times this specific customer has previously redeemed THIS offer. */
   customerRedemptionsForOffer?: number;
+  /** Phone order: only offers anyone can have, none that depend on who the caller is. */
+  generalOnly?: boolean;
+  /** A phone order being replaced: its own use of an offer does not count against the caller. */
+  exceptOrderId?: string;
   /** UTC now — injected for test determinism. */
   now?: Date;
 }
@@ -622,6 +627,7 @@ export async function loadAndApplyOffers(
     customerOrderCount = await prisma.order.count({
       where: {
         customerId: ctx.customerId,
+        source: 'ONLINE',
         status: { notIn: NOT_ORDERED }
       }
     });
@@ -635,9 +641,10 @@ export async function loadAndApplyOffers(
     AND: [
       { OR: [{ restaurantId: null }, { restaurantId: ctx.restaurantId ?? undefined }] },
       { OR: [{ branchId: null }, { branchId: ctx.branchId ?? undefined }] },
-      openTo(ctx.customerId)
+      openTo(ctx.generalOnly ? null : ctx.customerId)
     ]
   };
+  if (ctx.generalOnly) whereScope.type = { notIn: ['FIRST_ORDER', 'REPEAT_CUSTOMER'] };
   if (opts.code) whereScope.code = opts.code;
   else if (opts.autoOnly) whereScope.autoApply = true;
   else if (!opts.includeAll) whereScope.OR = [{ autoApply: true }, { code: { not: null } }];
@@ -653,7 +660,7 @@ export async function loadAndApplyOffers(
   if (ctx.customerId && offers.length > 0) {
     const rows = await prisma.offerRedemption.groupBy({
       by: ['offerId'],
-      where: { userId: ctx.customerId, offerId: { in: offers.map((o) => o.id) } },
+      where: { userId: ctx.customerId, offerId: { in: offers.map((o) => o.id) }, ...(ctx.exceptOrderId ? { orderId: { not: ctx.exceptOrderId } } : {}) },
       _count: { offerId: true }
     });
     redemptionsByOffer = new Map(rows.map((r) => [r.offerId, r._count.offerId]));

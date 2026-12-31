@@ -102,3 +102,10 @@ export function computeZoneDelivery(
 
   return { available: true, feePaise, minOrderPaise, etaMinutes };
 }
+
+/** The smallest subtotal this zone delivers, for a cart without dishes yet. Fees and refusals can start at a subtotal. */
+export function smallestDeliverablePaise(zone: DeliveryZone): number {
+  const min = computeZoneDelivery(zone, 0, 0).minOrderPaise;
+  const starts = parseRows(zone.feeBrackets, ["minSubtotal", "charge"]).map((b) => b.minSubtotal).filter((s) => s > min).sort((a, b) => a - b);
+  return [min, ...starts].find((s) => computeZoneDelivery(zone, s, 0).available) ?? min;
+}
