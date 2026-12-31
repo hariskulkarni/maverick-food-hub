@@ -637,7 +637,7 @@ A delivery order leaves the board when the rider takes the food. **Delivered by 
 
 ### The customer sees your time
 
-After you accept, the customer sees when the food should be ready. The card shows the same time, for example **Ready by 7:45 pm**.
+After you accept, the customer sees a live timer and when the food should be ready. The card shows the same time, for example **Ready by 7:45 pm**.
 
 - Need longer? Press **+5 min** or **+10 min** on the card. The customer sees the new time at once.
 - If the time passes, the customer reads that the food is taking a little longer than expected.

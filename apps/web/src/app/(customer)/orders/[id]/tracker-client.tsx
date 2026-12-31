@@ -17,7 +17,8 @@ import { canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers
 import { usePayNow } from '../use-pay-now';
 import { PaymentCard, type RefundView } from './payment-card';
 import { stageEtaMinutes } from './stage-eta';
-import { prepMessage } from '@/lib/prep-time';
+import { PrepTimer } from '@/components/orders/prep-time';
+import { isCooking, prepMessage } from '@/lib/prep-time';
 import { PushToggle } from '@/components/push/push-toggle';
 import { CallRiderButton } from '@/components/rider/call-rider-button';
 import { IST_TIME_ZONE } from '@/lib/ist';
@@ -159,7 +160,7 @@ export function OrderTrackerClient({
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
-    // Restarted when the kitchen sets a time, so 25 minutes does not read as 26.
+    // Restarted when the kitchen sets a time, so an old clock never misjudges it.
   }, [order.status, order.estimatedReadyAt]);
   const etaMins = now == null ? null : stageEtaMinutes(order, now);
   const prep = now == null ? null : prepMessage(order, now);
@@ -221,6 +222,7 @@ export function OrderTrackerClient({
                 {prep.late ? <Clock className="mt-0.5 size-5 shrink-0" aria-hidden /> : <ChefHat className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />}
                 <div className="min-w-0">
                   <p className="font-semibold">{prep.title}</p>
+                  {!prep.late && isCooking(order) && order.estimatedReadyAt && <PrepTimer readyAt={order.estimatedReadyAt} onDone={() => setNow(Date.now())} />}
                   <p className="text-sm text-muted-foreground">{prep.detail}</p>
                 </div>
               </div>

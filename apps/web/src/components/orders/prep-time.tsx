@@ -1,9 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { reportApiError } from '@/lib/api-error';
-import { clockTime, isBeforeCooking, isCooking, PREP_CHOICES } from '@/lib/prep-time';
+import { clockTime, isBeforeCooking, isCooking, PREP_CHOICES, timerText } from '@/lib/prep-time';
 import { cn } from '@/lib/utils';
 
 /** Shown beside the button that starts cooking. Filled in already, so accepting stays one tap. */
@@ -59,6 +59,27 @@ export function PrepExtend({ order, now, onSaved }: { order: any; now: number; o
           +{m} min
         </Button>
       ))}
+    </div>
+  );
+}
+
+/** The customer's live timer. Hidden from screen readers, which get the ready time once instead of every second. */
+export function PrepTimer({ readyAt, onDone }: { readyAt: string | Date; onDone: () => void }) {
+  const due = new Date(readyAt).getTime();
+  const [left, setLeft] = useState(() => due - Date.now());
+  const done = left <= 0;
+  useEffect(() => {
+    const tick = () => setLeft(due - Date.now());
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [due]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the timer runs out
+  useEffect(() => { if (done) onDone(); }, [done]);
+  return (
+    <div aria-hidden className="mt-1 flex items-baseline gap-2">
+      <span className="text-4xl font-bold tabular-nums text-primary">{timerText(left)}</span>
+      <span className="text-sm text-muted-foreground">left</span>
     </div>
   );
 }

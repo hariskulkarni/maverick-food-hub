@@ -22,7 +22,7 @@ You need to be signed in to the account that placed the order to see its details
 ## What you will see
 
 - **Status steps:** Order Received, Accepted, Preparing, Ready for Pickup, Out for Delivery, Delivered.
-- **Food ready time:** once the restaurant accepts, you see about how many minutes until your food is ready. The restaurant can change it. If it takes longer, the page says so. For a scheduled order, the time appears when cooking starts.
+- **Food ready time:** once the restaurant accepts, a live timer shows the time left until your food is ready. The restaurant can change it. If it takes longer, the page says so. For a scheduled order, the time appears when cooking starts.
 - **Delivery time:** for delivery orders, an estimated time that updates as the order moves through these steps. When the rider's location is available, an "Arriving in ~N min" pill shows their distance from you. These are estimates, not guarantees — they depend on the kitchen, distance, traffic and weather.
 - **Live map:** the restaurant, your delivery address and your rider.
 - **Support** and **WhatsApp** buttons to contact the support team about this order, when those numbers are available. Otherwise use **Get help**.

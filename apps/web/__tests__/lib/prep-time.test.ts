@@ -1,15 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { isBeforeCooking, isCooking, prepChoice, prepMessage } from '@/lib/prep-time';
+import { isBeforeCooking, isCooking, prepChoice, prepMessage, timerText } from '@/lib/prep-time';
 
 const now = Date.parse('2026-12-28T13:55:00Z'); // 7:25 pm in India
 const inMin = (m: number) => new Date(now + m * 60_000).toISOString();
 const msg = (extra: object = {}, at = now) => prepMessage({ status: 'ACCEPTED', fulfillmentType: 'DELIVERY', estimatedReadyAt: inMin(20), ...extra }, at);
 
 describe('prepMessage', () => {
-  it('shows minutes and India clock time, and counts down', () => {
-    expect(msg()!.title).toMatch(/^Preparing your food\. Ready in about 20 min \(around 7:45\spm\)$/);
-    expect(msg({ status: 'PREPARING' }, now + 12.5 * 60_000)!.title).toContain('about 8 min');
-    expect(msg({}, now + 19.9 * 60_000)!.title).toContain('about 1 min');
+  it('shows the India clock time', () => {
+    expect(msg()!.title).toMatch(/^Preparing your food\. Ready around 7:45\spm\.$/);
+    expect(msg({}, now + 19.9 * 60_000)!.late).toBe(false);
+  });
+  it('the timer counts minutes and seconds, hours when needed, and stops at zero', () => {
+    expect([25 * 60_000, 24 * 60_000 + 8_400, 59_000, 64 * 60_000 + 9_000, 0, -5_000].map(timerText)).toEqual(['25:00', '24:09', '0:59', '1:04:09', '0:00', '0:00']);
   });
   it('never shows zero, a minus or a time once late', () => {
     for (const late of [20, 21, 300]) {
@@ -27,7 +29,7 @@ describe('prepMessage', () => {
   });
   it('a scheduled order shows no minutes until cooking starts', () => {
     expect(msg({ scheduledFor: inMin(300), estimatedReadyAt: null })!.announce).toBe('Your order is accepted. Cooking starts closer to your scheduled time.');
-    expect(msg({ scheduledFor: inMin(300), status: 'PREPARING' })!.title).toContain('20 min');
+    expect(msg({ scheduledFor: inMin(300), status: 'PREPARING' })!.title).toContain('Ready around');
   });
   it('fits delivery, pickup and dine-in', () => {
     expect(msg()!.detail).toMatch(/Delivery/);

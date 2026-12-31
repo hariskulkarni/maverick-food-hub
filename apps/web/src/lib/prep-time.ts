@@ -50,17 +50,25 @@ export function prepMessage(
     return { title, detail, announce: `${title} ${detail}`, late: false };
   }
   if (!isCooking(o) || !o.estimatedReadyAt) return null;
-  const left = Math.ceil((new Date(o.estimatedReadyAt).getTime() - now) / 60_000);
-  if (left <= 0) {
+  if (new Date(o.estimatedReadyAt).getTime() <= now) {
     const title = 'Your food is taking a little longer than expected.';
     const detail = 'The kitchen is still working on it.';
     return { title, detail, announce: `${title} ${detail}`, late: true };
   }
-  const at = clockTime(o.estimatedReadyAt);
+  const title = `Preparing your food. Ready around ${clockTime(o.estimatedReadyAt)}.`;
   return {
-    title: `Preparing your food. Ready in about ${left} min (around ${at})`,
+    title,
     detail: NEXT_STEP[o.fulfillmentType ?? ''] ?? 'Delivery takes some more time after that.',
-    announce: `Preparing your food. Ready around ${at}.`,
+    announce: title,
     late: false,
   };
+}
+
+/** Time left as a timer: 24:09, or 1:04:09 above an hour. Never below zero. */
+export function timerText(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h ? `${h}:${two(m)}` : m}:${two(s % 60)}`;
 }
