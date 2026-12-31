@@ -41,7 +41,7 @@ const CATEGORY: Col = { field: 'category', header: 'Category', kind: 'text', als
 const ITEM_NAME: Col = { field: 'name', header: 'Item Name', kind: 'text', also: ['name', 'item', 'dish', 'dishname'], max: 120, width: 28 };
 const AVAILABLE: Col = { field: 'isAvailable', header: 'Available', kind: 'yesno', also: ['isavailable'] };
 const ORDER: Col = { field: 'sortOrder', header: 'Order', kind: 'int', also: ['sortorder'], min: -9999, max: 99_999 };
-const PRICE: Col = { field: 'price', header: 'Price', kind: 'money', also: ['baseprice'], min: 0, max: MAX_PRICE };
+const PRICE: Col = { field: 'price', header: 'Price', kind: 'money', also: ['baseprice', 'rate', 'sellingprice', 'itemprice', 'pricers', 'priceinr'], min: 0, max: MAX_PRICE };
 const PHOTO: Col = { field: 'imageUrl', header: 'Photo Link', kind: 'photo', also: ['photo', 'image', 'imageurl', 'imagelink'], optional: true, width: 30 };
 
 const ITEM_COLS: Col[] = [
@@ -373,7 +373,9 @@ export async function parseMenuFile(
   });
   if (!found && headers.length === 0) throw new Error('That file is empty.');
   const columns = { headerRow, headers, map: found?.map ?? matchColumns(ITEM_COLS, ws.getRow(headerRow)) };
-  if (!found) throw new UnknownColumnsError(columns);
+  // No price, but a column we do not know: it may be the price under another name, so ask.
+  const unsurePrice = !match && !('price' in columns.map) && headers.some((h) => !Object.values(columns.map).includes(h.index));
+  if (!found || unsurePrice) throw new UnknownColumnsError(columns);
   return { file: { items: readRows(ws, 'items', found.rowNumber, found.map) }, columns: { ...columns, headerRow: found.rowNumber } };
 }
 

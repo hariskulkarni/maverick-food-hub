@@ -62,6 +62,16 @@ describe('reading a file', () => {
   });
 });
 
+describe('a price column under another name', () => {
+  it('is asked about, unless every column is known or the person said there is none', async () => {
+    await expect(read('Category,Dish,Cost', 'Drinks,Lassi,80')).rejects.toBeInstanceOf(UnknownColumnsError);
+    expect((await read('Category,Dish,Rate', 'Drinks,Lassi,80')).items![0]!.price).toBe(80);
+    expect((await read('Category,Dish,Available', 'Drinks,Lassi,No')).items).toHaveLength(1);
+    const file = csv('Category,Dish,Notes', 'Drinks,Lassi,cold');
+    expect((await parseMenuFile(file, 'm.csv', { match: { headerRow: 1, map: { category: 1, name: 2 } } })).file.items).toHaveLength(1);
+  });
+});
+
 describe('what an import changes', () => {
   it('a missing or empty column changes nothing', async () => {
     const p = planImport(menu(), 'b1', await read('Category,Item Name,Price,Description,Veg', 'starters,PANEER TIKKA,,,', 'Mains,Dal Fry,190,,'), { strict: true });
