@@ -159,7 +159,8 @@ export function OrderTrackerClient({
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
-  }, []);
+    // Restarted when the kitchen sets a time, so 25 minutes does not read as 26.
+  }, [order.status, order.estimatedReadyAt]);
   const etaMins = now == null ? null : stageEtaMinutes(order, now);
   const prep = now == null ? null : prepMessage(order, now);
 
