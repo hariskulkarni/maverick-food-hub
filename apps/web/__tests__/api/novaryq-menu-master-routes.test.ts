@@ -15,8 +15,12 @@ vi.mock('@/server/api-auth', () => ({ requireRestaurantAdminApi: async () => ({ 
 vi.mock('@/server/tenancy', () => ({ requireRestaurant: async () => ({ id: 'A', name: 'A' }) }));
 vi.mock('@/server/alerts', () => ({ sendMenuToggleAlert: async () => {} }));
 vi.mock('@/server/audit', () => ({ audit: async () => {} }));
-vi.mock('@/app/api/admin/menu/import/_helpers', () => ({ resolveBranchScope: async () => ({ branchId: 'bA', restaurantId: 'A', restaurantName: 'A' }) }));
-vi.mock('@/server/menu-io', () => ({ applyMenuImport: vi.fn(async () => { h.writes.push('import'); return { created: 1, updated: 0, skipped: 0, categoriesCreated: 0 }; }) }));
+vi.mock('@/app/api/admin/menu/import/_helpers', () => {
+  const scope = { branchId: 'bA', restaurantId: 'A', restaurantName: 'A', actorId: 'u1' };
+  return { resolveBranchScope: async () => scope, withBranch: (_: unknown, run: any) => run(scope) };
+});
+vi.mock('@/server/menu-history', () => ({ menuAction: async (_: unknown, run: any) => run((await import('@/server/db')).prisma) }));
+vi.mock('@/server/menu-io', async (original) => ({ ...(await original<object>()), applyMenuImport: vi.fn(async () => { h.writes.push('import'); return { created: 1, updated: 0, skipped: 0, categoriesCreated: 0 }; }) }));
 vi.mock('@/server/auth', () => ({ auth: async () => ({ user: { id: 'u1', role: 'ADMIN' } }) }));
 vi.mock('@/server/db', () => {
   const item = { id: 'iA', name: 'Paneer Tikka', isAvailable: true, branch: { id: 'bA', name: 'B', restaurantId: 'A', restaurant: { id: 'A', name: 'A' } } };

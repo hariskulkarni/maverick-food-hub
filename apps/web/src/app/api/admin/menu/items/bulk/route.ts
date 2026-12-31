@@ -7,6 +7,7 @@ import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
+import { menuAction } from '@/server/menu-history';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { novaryqItemLock } from '@/server/novaryq/menu-master';
 import { changedPrice } from '@/lib/bulk-price';
@@ -58,10 +59,11 @@ export async function POST(req: NextRequest) {
   const { ids, patch, reason } = parsed;
 
   // Tenancy: every item must belong to a branch of the requesting admin's restaurant.
-  const owned = await prisma.menuItem.count({
-    where: { id: { in: ids }, branch: { restaurantId: restaurant.id } }
+  const owned = await prisma.menuItem.findMany({
+    where: { id: { in: ids }, branch: { restaurantId: restaurant.id } },
+    select: { branchId: true }
   });
-  if (owned !== ids.length) {
+  if (owned.length !== ids.length) {
     return Response.json(
       { error: 'Some items do not belong to this restaurant.', code: 'auth/forbidden', reason: 'cross_tenant' },
       { status: 403 }
@@ -79,7 +81,10 @@ export async function POST(req: NextRequest) {
     if (lock) return lock;
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await menuAction({
+    branchIds: owned.map((i) => i.branchId), action: 'edit', actorId: session.user.id,
+    summary: `Edited ${ids.length} ${ids.length === 1 ? 'dish' : 'dishes'}`
+  }, async (tx) => {
     // Lock first, read after: a second change waits here and then starts from the first one's prices.
     await tx.$queryRaw`SELECT "id" FROM "MenuItem" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`;
     if (price) await tx.$queryRaw`SELECT "id" FROM "MenuItemVariant" WHERE "menuItemId" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`;
@@ -129,7 +134,7 @@ export async function POST(req: NextRequest) {
       await tx.menuItem.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: fields });
     }
     return { items, itemPrices, sizePrices };
-  }, { timeout: 15_000 });
+  });
   if (result instanceof Response) return result;
   const { items, itemPrices, sizePrices } = result;
 
@@ -250,7 +255,10 @@ export async function DELETE(req: NextRequest) {
   // past invoices either ALL stay intact or NONE do — never a half-state.
   let deletedCount = 0;
   try {
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await menuAction({
+      branchIds: ownedRows.map((r) => r.branchId), action: 'delete', actorId: session.user.id,
+      summary: `Deleted ${ids.length} ${ids.length === 1 ? 'dish' : 'dishes'}`,
+    }, async (tx) => {
       // 1. Sever OrderItem references (preserve snapshotted invoice data).
       if (orderRefCount > 0) {
         await tx.orderItem.updateMany({

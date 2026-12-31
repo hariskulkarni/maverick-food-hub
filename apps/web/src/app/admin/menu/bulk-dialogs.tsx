@@ -17,21 +17,21 @@ type Category = { id: string; name: string; slug: string };
 type Item = { id: string; name: string; price: string | number; variants?: { id: string; name: string; price: string | number }[] };
 
 const KEEP = 'keep';
-const many = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
+export const many = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
 
-const send = (url: string, body: unknown) =>
-  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {
+export const send = (url: string, body: unknown, method = 'POST') =>
+  fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {
     toast.error('Not saved', { description: 'Network problem. Check your connection and try again.' });
     return null;
   });
 
-function Pick({ id, label, value, onChange, options }: { id: string; label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
+export function Pick({ id, label, value, onChange, options }: { id: string; label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
       {/* Radix reports '' when the list of options changes inside a form; no option here is empty. */}
       <Select value={value} onValueChange={(v) => v && onChange(v)}>
-        <SelectTrigger id={id} className="mt-1"><SelectValue /></SelectTrigger>
+        <SelectTrigger id={id} className="mt-1"><SelectValue placeholder="Choose" /></SelectTrigger>
         <SelectContent>{options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
       </Select>
     </div>

@@ -9,7 +9,7 @@ language: en
 ---
 ## What it is
 
-The menu editor lives under **Storefront CMS > Menu** (also at [/admin/menu](/admin/menu)). It has an **Items** tab and a **Categories** tab, plus a **Bulk import & export** panel at the top.
+The menu editor lives under **Storefront CMS > Menu** (also at [/admin/menu](/admin/menu)). It has an **Items** tab and a **Categories** tab, plus a **Menu tools** box at the top. See [Menu tools for many dishes at once](help:menu-bulk-import-export).
 
 ## How to add an item
 
@@ -28,20 +28,24 @@ The item dialog has:
 
 To change an item later, tap the pencil (**Edit**) on its row, make changes and tap **Save changes**. Sizes and add-ons are added from the same dialog once the item exists – see [Sizes, variants and add-ons](help:menu-variants-add-ons).
 
+## Copy an item
+
+Tap the copy icon (**Duplicate**) on a row. The copy has the same sizes and add-ons, "(copy)" after its name, and is hidden until you make it available.
+
 ## Bulk actions
 
 Tick the rows you want (or **Select all**), then choose **Make available**, **Make hidden**, **Mark popular**, **Unmark popular**, **Mark recommended**, **Unmark recommended** or **Delete selected**.
 
 ## Deleting items
 
-Tap the bin icon on a row, or use **Delete selected**. Deleting cannot be undone. What happens:
+Tap the bin icon on a row, or use **Delete selected**. You can bring back items removed with **Delete selected** under **History and undo**. An item deleted with its own bin icon cannot be brought back. What happens:
 
 - Past orders keep the item's name and price, so invoices stay correct.
-- Any combo memberships and freebie rules that use the item are removed.
+- Any combo memberships and freebie rules that use the item are removed, and do not come back with an undo.
 
 If you only want to stop selling an item for a while, hide it instead of deleting it. See [Item availability](help:menu-item-availability).
 
 ## Good to know
 
-- The menu editor works on your restaurant's first active branch.
+- If your restaurant has more than one branch, choose the branch at the top of the page.
 - Bulk changes, bulk deletes, category switches and schedule changes are recorded in **Activity** and appear under **Recent menu changes** on the dashboard.

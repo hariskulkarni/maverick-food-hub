@@ -71,6 +71,7 @@ function summarise(row: ActivityRow): string {
     if (flip !== undefined) return `${who} ${flip ? 'enabled' : 'disabled'} ${n} item(s) in bulk`;
     return `${who} bulk-updated ${n} item(s)`;
   }
+  if (row.action === 'menu.bulk_change') return `${who}: ${after?.summary ?? 'changed the menu'}`;
   if (row.action === 'integration.connect') return `${who} connected ${row.entityId ?? 'integration'}`;
   if (row.action === 'integration.disconnect') return `${who} disconnected ${row.entityId ?? 'integration'}`;
   if (row.action === 'integration.test') return `${who} tested ${row.entityId ?? 'integration'}`;

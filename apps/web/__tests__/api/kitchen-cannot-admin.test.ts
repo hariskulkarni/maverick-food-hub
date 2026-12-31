@@ -59,7 +59,7 @@ describe('KITCHEN membership is refused on admin-only routes', () => {
     ['GET notifications', async () => (await import('@/app/api/admin/notifications/route')).GET(req({}, 'http://x/api/admin/notifications'))],
     ['GET dispatch-insights', async () => (await import('@/app/api/admin/dispatch-insights/route')).GET(req({}, 'http://x/api/admin/dispatch-insights'))],
     ['GET training/team', async () => (await import('@/app/api/staff/training/team/route')).GET(req({}, 'http://x/api/staff/training/team'))],
-    ['GET menu/export', async () => (await import('@/app/api/admin/menu/export/route')).GET()],
+    ['GET menu/export', async () => (await import('@/app/api/admin/menu/export/route')).GET(req({}, 'http://x/api/admin/menu/export'))],
     ['GET reports/orders.csv', async () => (await import('@/app/api/admin/reports/orders.csv/route')).GET(req({}, 'http://x/api/admin/reports/orders.csv'))],
   ];
 

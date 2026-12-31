@@ -1,41 +1,70 @@
 ---
-title: Import or export your menu with a spreadsheet
-summary: Download a template, upload a CSV or Excel file, preview the changes row by row, and apply them. Export your current menu any time.
+title: Menu tools for many dishes at once
+summary: Download your menu to Excel and upload it again, import dishes into one category, add many photos, copy your menu to other outlets, and undo bulk changes.
 audience: RESTAURANT_ADMIN
 appArea: admin.menu
-tags: import, export, csv, excel, xlsx, template, bulk upload
+tags: import, export, csv, excel, xlsx, template, bulk upload, paste, photos, copy menu, outlets, history, undo
 related: menu-items-manage, menu-categories, menu-variants-add-ons
 language: en
 ---
 ## What it is
 
-The **Bulk import & export** panel at the top of **Storefront CMS > Menu** lets you load many items at once from a spreadsheet, or download your menu.
+The **Menu tools** box at the top of **Storefront CMS > Menu** changes many dishes at once. If your restaurant has more than one branch, first choose the branch at the top of the page.
 
-## Download a file
+## Download your menu
 
-- **Blank template** – an empty sheet with the right columns.
-- **Indian catalog template** – a template pre-filled with sample dishes.
-- **Export current menu** – your current menu in the same format.
+1. Tap **Download the menu** and tick the categories you want.
+2. Choose **Download with dishes**, or **Download empty, to fill in**.
 
-The template columns are **Category**, **Item Name**, **Description**, **Price**, **Veg**, **Spicy Level**, **Prep Time (min)** and **Available**. A "How to use" sheet inside the template explains them.
+The Excel file has a sheet for categories, items, sizes, add-on groups and add-on options, and a sheet called **How to fill this in**.
 
 ## Fill in the sheet
 
-- One row per item. **Category**, **Item Name** and **Price** are required.
-- **Veg**: "Veg" or "Non-Veg". **Available**: "Yes" or "No".
-- **Spicy Level**: 0 (none) to 3 (very spicy).
-- Categories that don't exist yet are created automatically.
-- The header row must be within the first 5 rows of the sheet.
+- One row per dish. A new dish needs a **Category**, an **Item Name**, a **Price**, and **Veg** or **Non-Veg**. For dishes with egg, type Non-Veg.
+- An empty cell changes nothing. To empty a description or a photo, type **CLEAR**.
+- Leave the **ID** column as it is. With it you can rename a dish or move it to another category. Leave it empty for a new dish.
+- Categories that do not exist yet are made for you.
+- Deleting a row does not delete the dish. To stop selling it, type No under **Available**.
 
-## Import
+A simple list with one sheet, in Excel or .csv, works too.
 
-1. Choose your **.csv** or **.xlsx** file and tap **Preview import**.
-2. Check the preview table. Each row is marked **New**, **Update** or **Error**, with notes.
-3. If there are errors, fix them in your file and preview again – you cannot apply while error rows remain.
-4. Tap **Confirm & apply**. The button shows how many rows will be created or updated.
+## Upload a menu
+
+1. Tap **Upload a menu**. To add to one category, you can also tap **Import** on the **Items** tab, or **Import items here** under **More actions** on a category.
+2. Under **Where should these dishes go?** choose **Use the categories in the file**, one of your categories, or **New category**. With one category, the file needs no Category column.
+3. Choose a file, or tap **Paste rows** and paste rows copied from a spreadsheet. Then tap **Check the dishes**.
+4. If we do not know your column names, match your columns to ours.
+5. Choose what the import should do:
+   - **Add new dishes and update the others**
+   - **Only add new dishes**
+   - **Only update dishes I have**
+   - **Replace**: also switches off dishes that are not in the file, only in the categories you choose. Nothing is deleted.
+6. Check the list. It shows what is new, changed, switched off or has a problem, with old and new values. Tap a group to see only that group.
+7. Tap **Save**. Rows with a problem are left out. Tap **Download the rows to fix**, correct what the **Reason** column says, and upload that file. Dishes already saved are not added twice.
+
+If a dish with the same name is in another category, choose **Add here as well** or **Move it here**.
+
+## Add many photos
+
+1. Tap **Add many photos** and choose photos or a folder. Name each photo after its dish, for example Paneer Tikka.jpg.
+2. Check the dish suggested for each photo and correct it if needed. Photos without a dish are listed first.
+3. Tap **Save** and keep the page open. If a photo fails, tap **Try again**.
+
+Photos can be up to 8 MB each. A photo link in a spreadsheet must start with https://, and only photos kept on Flavrly or Unsplash can be shown.
+
+## Copy to other outlets
+
+1. Tap **Copy to other outlets**. Tick the categories and the outlets or branches.
+2. Choose whether to use the prices from here, and whether to copy what is available.
+3. Tap **See what will change**, check each outlet, then tap **Copy**.
+
+You can copy only to outlets where you are an admin. Nothing is removed there.
+
+## History and undo
+
+**History and undo** lists your last 20 bulk changes, for up to 30 days. Tap **Undo** to see what will change before you confirm. It warns you if a dish was changed again later. Dishes that already have orders are switched off and not deleted. Deleted dishes come back, but not in the combos, free gifts, offers and favourites they were in.
 
 ## Good to know
 
-- Re-importing updates existing items. An item is matched by its category and item name (not case-sensitive).
-- Import does not add photos, sizes/variants or add-ons. Add those in the item editor afterwards. See [Sizes, variants and add-ons](help:menu-variants-add-ons).
-- Import works on your restaurant's first active branch. If you have no active branch, the panel tells you to add one.
+- If your menu is managed in Novaryq, you cannot upload a menu here. The other tools still work, and names, prices and availability from Novaryq stay as they are.
+- One upload can have up to 5,000 rows in a sheet and 10 MB.

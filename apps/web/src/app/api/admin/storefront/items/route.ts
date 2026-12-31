@@ -11,6 +11,8 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { auth } from '@/server/auth';
+import { menuAction } from '@/server/menu-history';
 import { tenantAdminOrError } from '@/server/tenancy';
 
 export const runtime = 'nodejs';
@@ -48,11 +50,10 @@ export async function PATCH(req: NextRequest) {
   const { items } = input.data;
   const branchIds = await ownedBranchIds(restaurant.id);
   const rows = await prisma.menuItem.findMany({ where: { id: { in: items.map((i) => i.id) } }, select: { id: true, branchId: true } });
-  const owned = new Set(rows.filter((r) => branchIds.has(r.branchId)).map((r) => r.id));
-  await prisma.$transaction(
-    items.filter((i) => owned.has(i.id)).map((i) =>
-      prisma.menuItem.update({ where: { id: i.id }, data: { sortOrder: i.sortOrder, isRecommended: i.isFeatured } }),
-    ),
-  );
+  const mine = rows.filter((r) => branchIds.has(r.branchId));
+  const owned = new Set(mine.map((r) => r.id));
+  await menuAction({ branchIds: mine.map((r) => r.branchId), action: 'reorder', actorId: (await auth())?.user?.id, summary: 'Changed the order of dishes' }, async (tx) => {
+    for (const i of items) if (owned.has(i.id)) await tx.menuItem.update({ where: { id: i.id }, data: { sortOrder: i.sortOrder, isRecommended: i.isFeatured } });
+  });
   return Response.json({ ok: true, updated: owned.size });
 }

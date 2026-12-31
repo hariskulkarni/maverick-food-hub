@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,15 +8,15 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Plus, Trash2, Pencil, ChevronDown, ChevronRight, MoreHorizontal, Clock, CalendarClock } from 'lucide-react';
+import { Plus, Trash2, Pencil, ChevronDown, ChevronRight, Copy, Upload } from 'lucide-react';
 import { money } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ImageUploader } from '@/components/image-uploader';
-import { Badge } from '@/components/ui/badge';
-import { CategorySchedulePanel } from './category-schedule-panel';
 import { VariantModifierEditor } from './variant-modifier-editor';
-import { BulkAddDialog, BulkEditDialog } from './bulk-dialogs';
+import { BulkAddDialog, BulkEditDialog, send } from './bulk-dialogs';
+import { CategoriesEditor } from './categories-editor';
+import { MenuTools, type Tool } from './menu-tools';
 import { reportApiError } from '@/lib/api-error';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -35,6 +34,9 @@ function timeToMinutes(s: string) {
 /** "POS: Novaryq": items whose name/price/availability are owned by Novaryq (ADR-FNI-001 §4.2). */
 export interface NovaryqLock { lockedIds: string[]; manageUrl: string | null; allowPriceOverride: boolean }
 
+/** What "New item" starts with: the category being viewed, if there is one. */
+export const newItem = (branchId: string, categoryId: string | null) => ({ branchId, categoryId: categoryId ?? undefined, isAvailable: true, isVeg: true, prepTimeMin: 20, price: 0 });
+
 export function MenuManager({ branchId, categories, items, novaryq }: { branchId: string; categories: any[]; items: any[]; novaryq?: NovaryqLock }) {
   const [editing, setEditing] = useState<any | null>(null);
   const lockedIds = useMemo(() => new Set(novaryq?.lockedIds ?? []), [novaryq]);
@@ -44,6 +46,10 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
   const [search, setSearch] = useState('');
   const [addingTo, setAddingTo] = useState<{ categoryId?: string } | null>(null);
   const [bulkEditing, setBulkEditing] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
+  // While Novaryq is the menu master, dishes come from there and not from a file.
+  const canImport = !novaryq;
+  const counts = useMemo(() => items.reduce<Record<string, number>>((m, i) => ({ ...m, [i.categoryId]: (m[i.categoryId] ?? 0) + 1 }), {}), [items]);
 
   // Drop stale selections if the list changes (e.g. after refresh removes some).
   useEffect(() => {
@@ -77,6 +83,8 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
   }
 
   return (
+    <>
+    <MenuTools branchId={branchId} categories={categories} items={items} canImport={canImport} open={tool} onOpen={setTool} />
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList>
         <TabsTrigger value="items">Items ({items.length})</TabsTrigger>
@@ -88,7 +96,12 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
           <Button variant="outline" onClick={() => setAddingTo({ categoryId: inCategory ?? undefined })}>
             <Plus className="size-4" /> Add many
           </Button>
-          <Button onClick={() => setEditing({ branchId, categoryId: inCategory ?? undefined, isAvailable: true, isVeg: true, prepTimeMin: 20, price: 0 })}>
+          {canImport && (
+            <Button variant="outline" onClick={() => setTool({ name: 'import', categoryId: inCategory ?? undefined })}>
+              <Upload className="size-4" /> Import
+            </Button>
+          )}
+          <Button onClick={() => setEditing(newItem(branchId, inCategory))}>
             <Plus className="size-4" /> New item
           </Button>
         </div>
@@ -102,7 +115,7 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
               onClick={() => setInCategory(c.id)}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${inCategory === c.id ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent'}`}
             >
-              {c.name} ({c.id ? items.filter((i) => i.categoryId === c.id).length : items.length})
+              {c.name} ({c.id ? counts[c.id] ?? 0 : items.length})
             </button>
           ))}
         </div>
@@ -197,7 +210,8 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
                       / edit pencil / delete trash can't toggle the row. */}
                   <div className="flex items-center gap-1 shrink-0">
                     <ToggleAvailability key={String(it.isAvailable)} id={it.id} initial={it.isAvailable} locked={lockedIds.has(it.id)} />
-                    <Button size="icon" variant="ghost" onClick={() => setEditing(it)} title="Edit"><Pencil className="size-4" /></Button>
+                    <Button size="icon" variant="ghost" onClick={() => setEditing(it)} title="Edit" aria-label={`Edit ${it.name}`}><Pencil className="size-4" /></Button>
+                    <DuplicateItem branchId={branchId} id={it.id} name={it.name} />
                     <DeleteItem id={it.id} name={it.name} />
                   </div>
                 </CardContent>
@@ -232,9 +246,10 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
         )}
       </TabsContent>
       <TabsContent value="categories">
-        <CategoriesEditor branchId={branchId} categories={categories} onEditItems={(id) => openCategory(id, true)} onAddItems={(id) => { openCategory(id, false); setAddingTo({ categoryId: id }); }} />
+        <CategoriesEditor branchId={branchId} categories={categories} counts={counts} onImport={canImport ? (id) => setTool({ name: 'import', categoryId: id }) : undefined} onEditItems={(id) => openCategory(id, true)} onAddItems={(id) => { openCategory(id, false); setAddingTo({ categoryId: id }); }} />
       </TabsContent>
     </Tabs>
+    </>
   );
 }
 
@@ -277,9 +292,9 @@ function BulkActionBar({
   async function bulkDelete() {
     if (count === 0) return;
     const yes = confirm(
-      `Delete ${count} selected item${count === 1 ? '' : 's'}? This can't be undone.\n\n` +
+      `Delete ${count} selected item${count === 1 ? '' : 's'}?\n\n` +
       `Past orders that contain these items will be preserved (invoices snapshot the name and price). ` +
-      `Combo memberships and freebie rules that reference them will be removed.`
+      `You can bring the items back in History, but not the combos, free gifts and offers they were in.`
     );
     if (!yes) return;
     setBusy(true);
@@ -384,6 +399,23 @@ function ToggleAvailability({ id, initial, locked }: { id: string; initial: bool
   );
 }
 
+function DuplicateItem({ branchId, id, name }: { branchId: string; id: string; name: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button size="icon" variant="ghost" disabled={busy} title="Duplicate" aria-label={`Duplicate ${name}`} onClick={async () => {
+      setBusy(true);
+      try {
+        const r = await send('/api/admin/menu/duplicate', { branchId, itemId: id });
+        if (!r) return;
+        if (!r.ok) { await reportApiError(r, 'Could not duplicate it'); return; }
+        toast.success(`Added ${(await r.json()).name}`, { description: 'It is hidden from customers until you make it available.' });
+        router.refresh();
+      } finally { setBusy(false); }
+    }}><Copy className="size-4" /></Button>
+  );
+}
+
 function DeleteItem({ id, name }: { id: string; name?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -463,7 +495,7 @@ function DeleteItem({ id, name }: { id: string; name?: string }) {
   );
 }
 
-function ItemDialog({ item, categories, onClose, novaryq }: { item: any; categories: any[]; onClose: () => void; novaryq?: { manageUrl: string | null; allowPriceOverride: boolean } | null }) {
+export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; categories: any[]; onClose: () => void; novaryq?: { manageUrl: string | null; allowPriceOverride: boolean } | null }) {
   const router = useRouter();
   const [data, setData] = useState({
     name: item.name ?? '',
@@ -689,164 +721,6 @@ function ScheduleSection({ itemId }: { itemId: string }) {
       )}
     </div>
   );
-}
-
-function CategoriesEditor({ branchId, categories, onEditItems, onAddItems }: { branchId: string; categories: any[]; onEditItems: (categoryId: string) => void; onAddItems: (categoryId: string) => void }) {
-  const router = useRouter();
-  const [name, setName] = useState('');
-  return (
-    <div className="space-y-3">
-      <form
-        className="flex gap-2"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!name) return;
-          const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          const r = await fetch('/api/admin/menu/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ branchId, name, slug }) });
-          if (r.ok) { setName(''); router.refresh(); toast.success('Category added'); } else toast.error('Failed');
-        }}
-      >
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New category name" />
-        <Button>Add</Button>
-      </form>
-      <ul className="grid gap-2">
-        {categories.map((c) => (
-          <CategoryRow key={c.id} category={c} onEditItems={() => onEditItems(c.id)} onAddItems={() => onAddItems(c.id)} />
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function CategoryRow({ category, onEditItems, onAddItems }: { category: any; onEditItems: () => void; onAddItems: () => void }) {
-  const router = useRouter();
-  const [active, setActive] = useState(!!category.isActive);
-  const [busy, setBusy] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-
-  // Server-derived status snapshot (provided by /admin/menu page). Resolves
-  // the category to one of: Available now / Off-hours / Disabled / No schedule.
-  const status = category.statusNow ?? { available: active, reason: active ? 'available' : 'disabled' };
-  const scheduleEnabled = !!category.scheduleEnabled;
-
-  async function toggle(next: boolean, cascadeItems = false) {
-    setBusy(true);
-    try {
-      const r = await fetch(`/api/admin/menu/categories/${category.id}/toggle`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: next, cascadeItems })
-      });
-      if (!r.ok) { await reportApiError(r, 'Could not toggle category'); return; }
-      const { itemCount } = await r.json();
-      setActive(next);
-      toast.success(cascadeItems ? `${next ? 'Enabled' : 'Disabled'} category + ${itemCount} items` : `${next ? 'Enabled' : 'Disabled'} ${category.name}`);
-      router.refresh();
-    } finally {
-      setBusy(false);
-      setMenuOpen(false);
-    }
-  }
-
-  return (
-    <li className={cn('tap-press card-lift rounded-lg border bg-card', menuOpen && 'relative z-20')}>
-      <div className="p-3 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex-1 min-w-[160px] flex items-center gap-2.5">
-          <span className="font-medium truncate">{category.name}</span>
-          <StatusBadge status={status} scheduleEnabled={scheduleEnabled} />
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant={scheduleEnabled ? 'default' : 'outline'}
-            onClick={() => setScheduleOpen((o) => !o)}
-            className="gap-1.5"
-          >
-            <CalendarClock className="size-3.5" />
-            {scheduleEnabled ? 'Schedule' : 'Set schedule'}
-          </Button>
-          <span className="text-xs text-muted-foreground">{active ? 'Enabled' : 'Disabled'}</span>
-          <Switch checked={active} disabled={busy} onCheckedChange={(v) => toggle(!!v, false)} />
-        </div>
-        <div className="relative">
-          <Button size="icon" variant="ghost" disabled={busy} onClick={() => setMenuOpen((o) => !o)} aria-label="More actions">
-            <MoreHorizontal className="size-4" />
-          </Button>
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border bg-popover p-1 shadow-md">
-                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" onClick={onAddItems}>Add many items here</button>
-                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" onClick={onEditItems}>Select and edit all items</button>
-                <button
-                  type="button"
-                  className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
-                  onClick={() => toggle(false, true)}
-                >
-                  Disable category + all items
-                </button>
-                <button
-                  type="button"
-                  className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
-                  onClick={() => toggle(true, true)}
-                >
-                  Enable category + all items
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-        <Button
-          size="icon"
-          variant="ghost"
-          onClick={async () => {
-            if (!confirm('Delete category?')) return;
-            const r = await fetch(`/api/admin/menu/categories/${category.id}`, { method: 'DELETE' });
-            if (r.ok) { router.refresh(); toast.success('Deleted'); } else toast.error('Cannot delete (in use?)');
-          }}
-        >
-          <Trash2 className="size-4" />
-        </Button>
-      </div>
-      {scheduleOpen && (
-        <div className="border-t bg-muted/30 p-3">
-          <CategorySchedulePanel
-            categoryId={category.id}
-            initial={{
-              scheduleEnabled,
-              rows: (category.availabilities ?? []).map((r: any) => ({
-                dayOfWeek: r.dayOfWeek, startMin: r.startMin, endMin: r.endMin
-              }))
-            }}
-            onClose={() => setScheduleOpen(false)}
-          />
-        </div>
-      )}
-    </li>
-  );
-}
-
-/**
- * Compact status pill: Available now / Off-hours / Disabled / No-rows.
- *
- * Kitchen + admin still see the row regardless — this is the "see at a glance
- * which menu sections are live right now" indicator.
- */
-function StatusBadge({ status, scheduleEnabled }: { status: { available: boolean; reason: string }; scheduleEnabled: boolean }) {
-  if (!scheduleEnabled && status.available) {
-    return <Badge variant="muted" className="text-[10px]">Always on</Badge>;
-  }
-  if (status.reason === 'disabled') {
-    return <Badge variant="destructive" className="text-[10px]">Disabled</Badge>;
-  }
-  if (status.available) {
-    return <Badge variant="success" className="text-[10px] gap-1"><Clock className="size-2.5" /> Available now</Badge>;
-  }
-  if (status.reason === 'no_schedule_rows') {
-    return <Badge variant="warning" className="text-[10px]">No schedule</Badge>;
-  }
-  return <Badge variant="warning" className="text-[10px] gap-1"><Clock className="size-2.5" /> Off-hours</Badge>;
 }
 
 function Field({ label, value, onChange, type = 'text', ...rest }: { label: string; value: string; onChange: (v: string) => void; type?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
