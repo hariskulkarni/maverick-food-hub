@@ -161,7 +161,7 @@ export function ReservationsClient({
                     <Action onClick={() => act(r, 'noshow')} busy={busyId === r.id} icon={UserX}>No-show</Action>
                   )}
                   {r.status !== 'COMPLETED' && r.status !== 'CANCELLED' && r.status !== 'NO_SHOW' && (
-                    <Action onClick={() => act(r, 'cancel')} busy={busyId === r.id} icon={X} danger>Cancel</Action>
+                    <Action onClick={() => act(r, 'cancel')} busy={busyId === r.id} icon={X} danger>Cancel booking</Action>
                   )}
                 </div>
               </CardContent>

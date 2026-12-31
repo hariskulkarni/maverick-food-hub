@@ -284,7 +284,7 @@ export function ComboEditor({
                   if (!m) return null;
                   return (
                     <div key={row.menuItemId} className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5">
-                      <span className="text-sm font-medium flex-1 truncate">{m.name}</span>
+                      <span className="text-sm font-medium flex-1 truncate" translate="no">{m.name}</span>
                       {!m.isAvailable && (
                         <Badge variant="destructive" className="text-[10px]">
                           <AlertTriangle className="size-3 mr-1" /> Unavailable

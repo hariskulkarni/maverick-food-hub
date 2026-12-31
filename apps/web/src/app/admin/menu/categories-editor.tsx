@@ -137,7 +137,7 @@ function CategoryRow({ branchId, category, others, dishes, saving, onUp, onDown,
       <div className="flex flex-wrap items-center gap-2 p-3">
         <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Move ${category.name}`} className="touch-none rounded-md p-2 text-muted-foreground hover:bg-accent"><GripVertical className="size-4" /></button>
         <div className="flex min-w-[140px] flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="min-w-0 break-words font-medium">{category.name}</span>
+          <span className="min-w-0 break-words font-medium" translate="no">{category.name}</span>
           <span className="text-xs text-muted-foreground">{many(dishes)}</span>
           <StatusBadge status={status} scheduleEnabled={scheduleEnabled} />
         </div>

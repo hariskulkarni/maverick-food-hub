@@ -106,7 +106,7 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
             <tbody>
               {zones.map((z) => (
                 <tr key={z.id} className="border-b last:border-0">
-                  <td className="px-4 py-2 font-medium">{z.name}</td>
+                  <td className="px-4 py-2 font-medium" translate="no">{z.name}</td>
                   <td className="px-4 py-2">{TYPE_LABEL[z.type]}</td>
                   <td className="px-4 py-2">{z.priority}</td>
                   <td className="px-4 py-2">

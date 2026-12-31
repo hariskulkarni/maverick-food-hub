@@ -113,7 +113,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const title = flat.length > 1
     ? <RestaurantSwitcher groups={groups} activeId={activeId} />
-    : <Link href="/admin" className="display text-lg font-bold text-primary">{restaurant.name}</Link>;
+    : <Link href="/admin" className="display text-lg font-bold text-primary" translate="no">{restaurant.name}</Link>;
 
   // P1-5: authorisation follows the per-restaurant MEMBERSHIP role, not the
   // global User.role. A global ADMIN who only holds a KITCHEN grant on the

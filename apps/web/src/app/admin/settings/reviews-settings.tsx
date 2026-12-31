@@ -379,7 +379,7 @@ function PlacesCard({ part, qs, onChanged }: { part: PlacesPart; qs: string; onC
                   <li key={c.placeId}>
                     <button type="button" disabled={busy !== null} onClick={() => connect(c)}
                       className="flex min-h-[44px] w-full min-w-0 flex-col items-start rounded-xl border bg-muted/30 px-3 py-2 text-left transition-colors hover:border-primary hover:bg-primary/10 disabled:opacity-50">
-                      <span className="w-full truncate text-sm font-medium">{c.name}</span>
+                      <span className="w-full truncate text-sm font-medium" translate="no">{c.name}</span>
                       <span className="w-full truncate text-xs text-muted-foreground">{c.address}</span>
                     </button>
                   </li>

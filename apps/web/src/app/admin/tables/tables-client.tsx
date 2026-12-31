@@ -91,7 +91,7 @@ export function TablesClient({
               <CardContent className="flex items-center justify-between gap-3 p-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{t.name}</span>
+                    <span className="font-medium" translate="no">{t.name}</span>
                     {!t.isActive && <Badge variant="muted">Inactive</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground">Seats {t.capacity} · order {t.sortOrder}</div>

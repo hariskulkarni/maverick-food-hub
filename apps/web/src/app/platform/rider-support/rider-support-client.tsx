@@ -313,7 +313,7 @@ function TicketDrawer({
                 </span>
                 <span className="text-[10px] text-muted-foreground">{fmtDate(m.createdAt)}</span>
               </div>
-              <p className="whitespace-pre-wrap text-xs">{m.body}</p>
+              <p className="whitespace-pre-wrap text-xs" translate="no">{m.body}</p>
             </div>
           ))}
         </div>

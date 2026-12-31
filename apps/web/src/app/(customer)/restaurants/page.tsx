@@ -549,7 +549,7 @@ export default async function RestaurantsListPage({
                 <div className="display text-base md:text-lg font-semibold group-hover:text-primary transition-colors">
                   {r.name}
                 </div>
-                {r.tagline && <p className="mt-1 text-xs md:text-sm text-muted-foreground line-clamp-2">{r.tagline}</p>}
+                {r.tagline && <p className="mt-1 text-xs md:text-sm text-muted-foreground line-clamp-2" translate="no">{r.tagline}</p>}
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                   {r.distanceLabel && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">

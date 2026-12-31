@@ -104,7 +104,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
                   : 'hover:bg-accent border-l-2 border-transparent'
               }`}
             >
-              <span>{c.name}</span>
+              <span translate="no">{c.name}</span>
               <span className="text-xs text-muted-foreground">{c.items.length}</span>
             </a>
           ))}

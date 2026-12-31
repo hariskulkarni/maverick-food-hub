@@ -6,6 +6,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { LanguageSwitch } from '@/i18n/provider';
 import { BrandMark } from '@/components/brand-mark';
 import { AppDownloadCard } from '@/components/rider/app-download-card';
 import { getRiderPortalState, PORTAL_STATE_MESSAGE } from '@/server/rider-portal';
@@ -31,9 +32,12 @@ export default async function RiderLoginPage({ searchParams }: { searchParams: P
     <main className="min-h-dvh bg-gradient-to-b from-primary/5 via-background to-background">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:py-14 lg:grid-cols-[minmax(0,440px)_1fr] lg:gap-12">
         <section aria-labelledby="signin-title" className="min-w-0">
-          <Link href="/rider-app" className="inline-flex min-h-11 items-center" aria-label="Flavrly rider app">
-            <BrandMark className="text-xl" />
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <Link href="/rider-app" className="inline-flex min-h-11 items-center" aria-label="Flavrly rider app">
+              <BrandMark className="text-xl" />
+            </Link>
+            <LanguageSwitch />
+          </div>
           <h1 id="signin-title" className="display mt-6 text-3xl font-bold md:text-4xl">
             Rider portal
           </h1>

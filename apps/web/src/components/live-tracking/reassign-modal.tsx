@@ -96,7 +96,7 @@ export function ReassignModal({
                   <Bike className="size-4 text-muted-foreground" />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-medium text-sm truncate">{c.riderName}</div>
+                  <div className="font-medium text-sm truncate" translate="no">{c.riderName}</div>
                   <div className="text-[11px] text-muted-foreground">
                     ~{c.distanceKm} km · load {c.currentLoad} · {c.rating.toFixed(1)}
                   </div>

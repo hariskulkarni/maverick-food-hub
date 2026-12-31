@@ -143,7 +143,7 @@ export default async function PlatformNovaryqPage({ searchParams }: { searchPara
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr><th className="p-2">Restaurant</th><th className="p-2">Order</th><th className="p-2">State</th><th className="p-2">Error</th><th className="p-2">Updated</th></tr>
+                <tr><th className="p-2">Restaurant</th><th className="p-2">Order</th><th className="p-2">Status</th><th className="p-2">Error</th><th className="p-2">Updated</th></tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {problems.map((p) => (
@@ -186,7 +186,7 @@ function Row({ r }: { r: ConsoleRow }) {
   return (
     <tr className="align-top">
       <td className="p-2 min-w-48">
-        <div className="font-medium">{r.name}</div>
+        <div className="font-medium" translate="no">{r.name}</div>
         <div className="text-xs text-muted-foreground">{r.city ?? 'No branch'} · /r/{r.slug}{r.status !== 'ACTIVE' ? ` · ${r.status.toLowerCase()}` : ''}</div>
       </td>
       <td className="p-2 whitespace-nowrap">

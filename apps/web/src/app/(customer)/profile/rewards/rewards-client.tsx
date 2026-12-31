@@ -157,9 +157,9 @@ function ChallengeCard({ challenge }: { challenge: ChallengeRow }) {
       <CardContent className="p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <div className="font-semibold truncate">{challenge.name}</div>
+            <div className="font-semibold truncate" translate="no">{challenge.name}</div>
             {challenge.description && (
-              <div className="text-xs text-muted-foreground line-clamp-2">{challenge.description}</div>
+              <div className="text-xs text-muted-foreground line-clamp-2" translate="no">{challenge.description}</div>
             )}
           </div>
           <Badge variant="warning" className="text-[10px] shrink-0">
@@ -239,7 +239,7 @@ function RewardCard({ reward }: { reward: RewardRow }) {
               <Award className="size-3" /> Unlocked
               {freshlyEarned && <span className="text-success">· just now</span>}
             </div>
-            <div className="font-semibold mt-0.5 truncate">{reward.challenge.name}</div>
+            <div className="font-semibold mt-0.5 truncate" translate="no">{reward.challenge.name}</div>
           </div>
           {expired && <Badge variant="muted" className="text-[10px] shrink-0">Expired</Badge>}
           {!expired && reward.redeemed && <Badge variant="muted" className="text-[10px] shrink-0">Used</Badge>}

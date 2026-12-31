@@ -292,14 +292,14 @@ function RuleCard({
         <div className="flex flex-wrap items-start gap-3">
           <div className="flex-1 min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold truncate">{rule.name}</h3>
+              <h3 className="font-semibold truncate" translate="no">{rule.name}</h3>
               <LifecycleBadge lifecycle={rule.lifecycle} />
               {rule.priority !== 0 && (
                 <Badge variant="muted" className="text-[10px]">Priority {rule.priority}</Badge>
               )}
             </div>
             {rule.description && (
-              <p className="text-xs text-muted-foreground truncate">{rule.description}</p>
+              <p className="text-xs text-muted-foreground truncate" translate="no">{rule.description}</p>
             )}
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
               <Detail label="Scope" value={scopeSummary(rule, categories, menuItems, combos)} icon={Tag} />

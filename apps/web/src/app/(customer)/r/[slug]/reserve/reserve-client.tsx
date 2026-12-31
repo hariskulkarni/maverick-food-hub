@@ -431,7 +431,7 @@ export function ReserveClient(props: ReserveClientProps) {
                         className={`text-left rounded-lg border p-3 transition-colors ${active ? 'border-primary bg-primary/5' : 'hover:bg-accent/30'}`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-sm">{t.name}</span>
+                          <span className="font-medium text-sm" translate="no">{t.name}</span>
                           {active && <CheckCircle2 className="size-4 text-primary" />}
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">

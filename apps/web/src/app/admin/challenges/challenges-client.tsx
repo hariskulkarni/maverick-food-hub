@@ -326,7 +326,7 @@ function ChallengeCard({
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 basis-full space-y-2 sm:basis-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="min-w-0 break-words font-semibold">{challenge.name}</h2>
+              <h2 className="min-w-0 break-words font-semibold" translate="no">{challenge.name}</h2>
               <LifecycleBadge challenge={challenge} />
               <Badge variant="muted" className="text-[10px]">{TYPE_LABEL[challenge.type]}</Badge>
               <Badge variant="muted" className="text-[10px]">{WINDOW_LABEL[challenge.window]}</Badge>
@@ -335,7 +335,7 @@ function ChallengeCard({
               )}
             </div>
             {challenge.description && (
-              <p className="text-xs text-muted-foreground line-clamp-2">{challenge.description}</p>
+              <p className="text-xs text-muted-foreground line-clamp-2" translate="no">{challenge.description}</p>
             )}
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
               <Detail label="Target" value={targetSummary(challenge)} icon={Target} />

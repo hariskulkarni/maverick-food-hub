@@ -142,7 +142,7 @@ export function ProfileStep({ data, draft, saveDraft, complete }: StepProps) {
                 </div>
                 <div className="min-w-0">
                   <div className="font-semibold leading-tight truncate">{f.name || 'Your restaurant'}</div>
-                  {f.tagline && <div className="text-[11px] opacity-90 truncate">{f.tagline}</div>}
+                  {f.tagline && <div className="text-[11px] opacity-90 truncate" translate="no">{f.tagline}</div>}
                 </div>
               </div>
             </div>

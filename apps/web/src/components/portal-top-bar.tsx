@@ -1,3 +1,4 @@
+import { LanguageSwitch } from '@/i18n/provider';
 import { BrandMark } from '@/components/brand-mark';
 
 /**
@@ -15,12 +16,15 @@ export function PortalTopBar() {
           Portal
         </span>
       </span>
-      <a
-        href="https://flavrly.in"
-        className="text-xs text-muted-foreground transition-colors hover:text-foreground"
-      >
-        flavrly.in ↗
-      </a>
+      <span className="inline-flex items-center gap-3">
+        <LanguageSwitch />
+        <a
+          href="https://flavrly.in"
+          className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+        >
+          flavrly.in ↗
+        </a>
+      </span>
     </div>
   );
 }

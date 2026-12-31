@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { brand } from '@/lib/brand';
+import { LanguageSwitch } from '@/i18n/provider';
 import { LogoutButton } from '../(customer)/profile/logout-button';
 
 export default async function KitchenLayout({ children }: { children: React.ReactNode }) {
@@ -19,7 +20,8 @@ export default async function KitchenLayout({ children }: { children: React.Reac
         <Link href="/kitchen/menu" className="ml-auto text-sm font-medium text-muted-foreground hover:text-foreground">Sold out</Link>
         <Link href="/kitchen/training" className="text-sm font-medium text-muted-foreground hover:text-foreground">Training</Link>
         <Link href="/kitchen/help" className="text-sm text-muted-foreground hover:text-foreground">Help</Link>
-        <span className="hidden min-w-0 text-sm truncate sm:inline">{session.user.name}</span>
+        <LanguageSwitch />
+        <span className="hidden min-w-0 text-sm truncate sm:inline" translate="no">{session.user.name}</span>
         {/* w-auto + shrink-0: the shared button is w-full (sidebar use), which
             pushed it past the right edge of a 390px phone header. */}
         <LogoutButton className="w-auto shrink-0" />

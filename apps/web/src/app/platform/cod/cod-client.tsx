@@ -236,8 +236,8 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
       width="620px"
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button size="sm" variant="success" disabled={busy !== null} onClick={() => run('mark-collected', 'Mark collected')}>
-            {busy === 'mark-collected' ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Mark collected
+          <Button size="sm" variant="success" disabled={busy !== null} onClick={() => run('mark-collected', 'Mark cash collected')}>
+            {busy === 'mark-collected' ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Mark cash collected
           </Button>
           <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run('mark-mismatch', 'Flag mismatch')} className="text-warning border-warning/40 hover:bg-warning/10">
             {busy === 'mark-mismatch' ? <Loader2 className="size-3.5 animate-spin" /> : <AlertTriangle className="size-3.5" />} Mark mismatch

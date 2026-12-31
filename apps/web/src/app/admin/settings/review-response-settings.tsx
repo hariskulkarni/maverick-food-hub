@@ -198,8 +198,8 @@ function TemplatesCard({ qs }: { qs: string }) {
             {list.map((t) => (
               <li key={t.id} className="flex items-start justify-between gap-2 rounded-xl border p-3">
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing({ id: t.id, name: t.name, body: t.body })}>
-                  <p className="text-sm font-medium">{t.name}</p>
-                  <p className="line-clamp-2 break-words text-xs text-muted-foreground">{t.body}</p>
+                  <p className="text-sm font-medium" translate="no">{t.name}</p>
+                  <p className="line-clamp-2 break-words text-xs text-muted-foreground" translate="no">{t.body}</p>
                 </button>
                 <Button size="sm" variant="ghost" aria-label={`Delete ${t.name}`} className="min-h-[44px]" disabled={busy}
                   onClick={() => req(`/api/admin/reviews/templates/${t.id}${qs}`, { method: 'DELETE' }, 'Template deleted')}>

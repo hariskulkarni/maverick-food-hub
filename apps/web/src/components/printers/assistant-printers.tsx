@@ -28,7 +28,7 @@ export function AssistantPrinters() {
     return (
       <div className="space-y-4">
         <button type="button" onClick={() => setPicked(null)} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline"><ChevronLeft className="size-4" aria-hidden /> All restaurants</button>
-        <h2 className="text-lg font-semibold">{picked.name}</h2>
+        <h2 className="text-lg font-semibold" translate="no">{picked.name}</h2>
         <PrintersClient key={picked.id} restaurantId={picked.id} />
       </div>
     );

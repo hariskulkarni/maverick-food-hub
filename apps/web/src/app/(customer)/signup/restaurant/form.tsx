@@ -303,7 +303,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
             )}
             <div>
               <div className="display font-semibold text-xl leading-tight">{data.restaurantName || 'Your restaurant name'}</div>
-              {data.tagline && <div className="text-sm opacity-90 line-clamp-1">{data.tagline}</div>}
+              {data.tagline && <div className="text-sm opacity-90 line-clamp-1" translate="no">{data.tagline}</div>}
               {data.cuisine && <Badge className="mt-1 bg-white/15 text-white border-white/25 backdrop-blur">{data.cuisine}</Badge>}
             </div>
           </div>
@@ -547,7 +547,7 @@ function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted:
                   : <div className="grid place-items-center h-full text-[10px] text-muted-foreground">No img</div>}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium truncate">{m.name}</div>
+                <div className="text-sm font-medium truncate" translate="no">{m.name}</div>
                 <div className="text-xs text-muted-foreground">₹{m.price} · {m.isVeg ? 'Veg' : 'Non-veg'}</div>
               </div>
             </div>

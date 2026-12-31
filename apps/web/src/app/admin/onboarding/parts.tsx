@@ -127,7 +127,7 @@ export function SampleItemCard({ item, accent = '#f23e5c', sample }: {
         </div>
         <div className="font-semibold leading-tight">{item.name || 'Dish name'}</div>
         <div className="text-sm font-medium">₹{Number.isFinite(item.price) ? item.price : 0}</div>
-        {item.description && <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>}
+        {item.description && <p className="text-xs text-muted-foreground line-clamp-2" translate="no">{item.description}</p>}
       </div>
       <div className="relative w-20 shrink-0">
         <div className="size-20 overflow-hidden rounded-lg bg-muted">

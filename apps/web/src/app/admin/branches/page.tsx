@@ -28,7 +28,7 @@ export default async function BranchesPage() {
       <div className="grid gap-3 md:grid-cols-2">
         {branches.map((b) => (
           <Card key={b.id}><CardContent className="p-5">
-            <div className="font-semibold">{b.name}</div>
+            <div className="font-semibold" translate="no">{b.name}</div>
             <div className="text-sm text-muted-foreground">{b.line1}, {b.city}</div>
             <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
               <Stat label="Menu items" value={String(b._count.menuItems)} />

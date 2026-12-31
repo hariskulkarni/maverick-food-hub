@@ -325,7 +325,7 @@ function PublishForm({ onPublished, existing }: { onPublished: () => Promise<voi
                 {file ? (
                   <>
                     <FileArchive className="size-5 text-primary" />
-                    <span className="font-medium break-all">{file.name}</span>
+                    <span className="font-medium break-all" translate="no">{file.name}</span>
                     <span className="text-xs text-muted-foreground">{mb(file.size)}</span>
                   </>
                 ) : (

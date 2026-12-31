@@ -104,7 +104,7 @@ export default async function ReportsPage({
           >
             ← All campaigns
           </Link>
-          <h1 className="display text-3xl font-semibold mt-1">{campaign.name}</h1>
+          <h1 className="display text-3xl font-semibold mt-1" translate="no">{campaign.name}</h1>
           <div className="mt-1 flex items-center gap-2 flex-wrap">
             <Badge variant="secondary">
               {campaign.channel === 'DINE_IN_TO_ONLINE' ? '🍽️ → 📱 Dine-in → Online' : '📱 → 🍽️ Online → Dine-in'}

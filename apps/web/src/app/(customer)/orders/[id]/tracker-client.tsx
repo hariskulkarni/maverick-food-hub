@@ -372,7 +372,7 @@ export function OrderTrackerClient({
             <Card className="card-lift">
               <CardContent className="p-5">
                 <h3 className="font-semibold mb-2 flex items-center gap-2"><Bike className="size-4 text-primary" /> Your rider</h3>
-                <div className="text-sm">{order.assignment.rider.user.name}</div>
+                <div className="text-sm" translate="no">{order.assignment.rider.user.name}</div>
                 <div className="text-xs text-muted-foreground">{order.assignment.rider.vehicleNumber}</div>
                 <div className="mt-3">
                   <CallRiderButton orderId={order.id} />

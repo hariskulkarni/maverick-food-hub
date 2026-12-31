@@ -147,7 +147,7 @@ export function NotificationsTable() {
                       {r.user?.name && <> · {r.user.name}</>}
                       <> · {formatRelative(r.createdAt)}</>
                     </div>
-                    {!isOpen && <div className="mt-1.5 text-xs text-muted-foreground line-clamp-1">{r.body}</div>}
+                    {!isOpen && <div className="mt-1.5 text-xs text-muted-foreground line-clamp-1" translate="no">{r.body}</div>}
                   </div>
                 </div>
               </button>

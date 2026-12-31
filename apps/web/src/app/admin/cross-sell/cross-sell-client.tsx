@@ -158,7 +158,7 @@ export function CrossSellClient({
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="font-semibold">{g.parent?.name}</div>
+                    <div className="font-semibold" translate="no">{g.parent?.name}</div>
                     <div className="text-[11px] text-muted-foreground">
                       {branches.find((b) => b.id === g.parent?.branchId)?.name ?? '—'} · {money(Number(g.parent?.price ?? 0))} · {g.rows.length} suggestion{g.rows.length === 1 ? '' : 's'}
                     </div>

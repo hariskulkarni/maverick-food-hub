@@ -72,7 +72,7 @@ export function CmsRestaurantPicker({
               return (
                 <div key={group.parent?.id ?? `ungrouped-${gi}`} className="py-1">
                   {group.parent && (
-                    <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{group.parent.name}</div>
+                    <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground" translate="no">{group.parent.name}</div>
                   )}
                   {items.map((r) => {
                     const isChild = group.parent != null && r.id !== group.parent.id;

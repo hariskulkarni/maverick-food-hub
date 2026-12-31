@@ -103,11 +103,11 @@ export function ReviewsClient() {
                 {r.foodRating != null && <div>Food: {r.foodRating}/5</div>}
                 {r.deliveryRating != null && <div>Delivery: {r.deliveryRating}/5</div>}
               </dl>
-              {r.comment && <p className="mt-2 text-sm break-words">{r.comment}</p>}
+              {r.comment && <p className="mt-2 text-sm break-words" translate="no">{r.comment}</p>}
               {r.reply && (
                 <div className="mt-3 rounded-lg bg-muted/60 border-l-4 border-primary px-3 py-2 text-sm">
                   <p className="text-xs font-semibold text-muted-foreground">Response from the restaurant</p>
-                  <p className="mt-1 break-words">{r.reply.text}</p>
+                  <p className="mt-1 break-words" translate="no">{r.reply.text}</p>
                 </div>
               )}
               <div className="mt-3">

@@ -221,7 +221,7 @@ export function ReviewCard({ r, templates, highlight, onChanged }: {
           {reply && <StatusPill state={reply.state} />}
         </div>
 
-        {r.comment && <p className="whitespace-pre-wrap break-words text-sm">{r.comment}</p>}
+        {r.comment && <p className="whitespace-pre-wrap break-words text-sm" translate="no">{r.comment}</p>}
 
         {!!r.media?.length && (
           <div className="flex flex-wrap gap-2" aria-label="Review photos">
@@ -263,7 +263,7 @@ export function ReviewCard({ r, templates, highlight, onChanged }: {
             <p className="flex items-center gap-1.5 text-xs font-medium text-success">
               <MessageSquareReply className="h-3.5 w-3.5" aria-hidden="true" /> Your reply
             </p>
-            <p className="whitespace-pre-wrap break-words">{reply.text}</p>
+            <p className="whitespace-pre-wrap break-words" translate="no">{reply.text}</p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>Posted {fmt(reply.postedAt)}</span>
               {isPendingModeration(reply) && <span className="text-warning">Awaiting Google moderation</span>}

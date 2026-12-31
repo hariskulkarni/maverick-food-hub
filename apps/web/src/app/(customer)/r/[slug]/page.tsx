@@ -227,10 +227,10 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
           />
           <div className="container py-4 reveal">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="display text-2xl md:text-4xl font-semibold tracking-tight">{restaurant.name}</h1>
+              <h1 className="display text-2xl md:text-4xl font-semibold tracking-tight" translate="no">{restaurant.name}</h1>
               {restaurant.cuisine && <Badge variant="secondary" className="font-medium">{restaurant.cuisine}</Badge>}
             </div>
-            {restaurant.tagline && <p className="mt-1 text-sm md:text-base text-muted-foreground max-w-2xl">{restaurant.tagline}</p>}
+            {restaurant.tagline && <p className="mt-1 text-sm md:text-base text-muted-foreground max-w-2xl" translate="no">{restaurant.tagline}</p>}
           </div>
         </>
       ) : (
@@ -286,12 +286,12 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
           <div className="absolute inset-x-0 bottom-0 container py-6 text-white reveal">
             <div className={restaurant.logoUrl ? 'md:pl-32' : ''}>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="display text-3xl md:text-5xl font-semibold tracking-tight">{restaurant.name}</h1>
+                <h1 className="display text-3xl md:text-5xl font-semibold tracking-tight" translate="no">{restaurant.name}</h1>
                 {restaurant.cuisine && (
                   <Badge className="bg-white/15 text-white border-white/25 backdrop-blur ml-1">{restaurant.cuisine}</Badge>
                 )}
               </div>
-              {restaurant.tagline && <p className="mt-1 text-white/90 text-sm md:text-base max-w-2xl">{restaurant.tagline}</p>}
+              {restaurant.tagline && <p className="mt-1 text-white/90 text-sm md:text-base max-w-2xl" translate="no">{restaurant.tagline}</p>}
             </div>
           </div>
         </section>
@@ -461,8 +461,8 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                       )}
                     </div>
                     <CardContent className="p-4 md:p-5 min-w-0">
-                      <div className="display text-lg font-semibold truncate group-hover:text-primary transition-colors">{c.name}</div>
-                      {c.description && <div className="mt-1 text-sm text-muted-foreground line-clamp-2 break-words">{c.description}</div>}
+                      <div className="display text-lg font-semibold truncate group-hover:text-primary transition-colors" translate="no">{c.name}</div>
+                      {c.description && <div className="mt-1 text-sm text-muted-foreground line-clamp-2 break-words" translate="no">{c.description}</div>}
                       <ul className="mt-3 text-sm text-muted-foreground space-y-0.5">
                         {c.items.map((i: any) => <li key={i.id} className="truncate">• {i.quantity}× {i.menuItem.name}</li>)}
                       </ul>

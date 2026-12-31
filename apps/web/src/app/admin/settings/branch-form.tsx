@@ -161,7 +161,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
             <MapPin className="size-5" />
           </div>
           <div>
-            <div className="font-semibold">{branch.name}</div>
+            <div className="font-semibold" translate="no">{branch.name}</div>
             <div className="text-xs text-muted-foreground">{branch.slug}</div>
           </div>
         </div>

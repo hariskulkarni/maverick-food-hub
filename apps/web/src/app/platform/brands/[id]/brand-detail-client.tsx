@@ -243,7 +243,7 @@ function CuisinesTab({
                           className="size-4 accent-[hsl(var(--primary))]"
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="font-medium text-sm truncate">{r.name}</div>
+                          <div className="font-medium text-sm truncate" translate="no">{r.name}</div>
                           <div className="text-[11px] text-muted-foreground truncate">/{r.slug} · {r.cuisine ?? 'No cuisine'} · {r.branchCount} branches</div>
                         </div>
                       </li>

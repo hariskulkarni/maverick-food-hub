@@ -98,7 +98,7 @@ export function MenuPanel({ menu, error, lines, searchRef, onItem, onCombo, onQu
         >
           {o.veg !== undefined && <VegMark veg={o.veg} />}
           <span className="min-w-0 flex-1">
-            <span className={cn('block break-words text-sm font-medium', !o.available && 'text-muted-foreground line-through')}>{o.name}</span>
+            <span className={cn('block break-words text-sm font-medium', !o.available && 'text-muted-foreground line-through')} translate="no">{o.name}</span>
             {o.detail && <span className="line-clamp-1 text-xs text-muted-foreground">{o.detail}</span>}
           </span>
           <span className="shrink-0 text-sm tabular-nums">{o.available ? exactMoney(o.price) : <b className="text-muted-foreground">Sold out</b>}</span>

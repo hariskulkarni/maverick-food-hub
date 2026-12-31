@@ -136,7 +136,7 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
                   <tr key={o.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => setActiveId(o.id)}>
                     <td className="px-4 py-3 font-mono text-xs">{o.code}</td>
                     <td className="px-4 py-3">
-                      <div className="font-medium truncate max-w-[180px]">{o.branch.restaurant.name}</div>
+                      <div className="font-medium truncate max-w-[180px]" translate="no">{o.branch.restaurant.name}</div>
                       <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">{o.branch.name.replace(/^.*—\s*/, '')}</div>
                     </td>
                     <td className="px-4 py-3">
@@ -214,7 +214,7 @@ function OrderDrawer({ id, canManage, onClose }: { id: string; /** May close, re
           {o.items.map((i: any) => (
             <li key={i.id} className="p-3 flex items-center gap-3">
               <span className="text-muted-foreground w-8 text-right tabular-nums">{i.quantity}×</span>
-              <span className="flex-1 truncate">{i.name}</span>
+              <span className="flex-1 truncate" translate="no">{i.name}</span>
               <span className="font-mono tabular-nums">₹{(Number(i.unitPrice) * i.quantity).toLocaleString('en-IN')}</span>
             </li>
           ))}

@@ -246,7 +246,7 @@ function CampaignCard({ c, onEdit }: { c: CampaignRow; onEdit: () => void }) {
               <LifecycleBadge l={c.lifecycle} />
             </div>
             {c.description && (
-              <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{c.description}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2" translate="no">{c.description}</p>
             )}
           </div>
         </div>

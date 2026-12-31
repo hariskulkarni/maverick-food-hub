@@ -89,7 +89,7 @@ export function FoundPlacePanel({ place, riders, onSelectRider, freeOnly = false
             {nearest.map(({ rider, km, min, estimate }) => (
               <li key={rider.riderId}>
                 <button type="button" onClick={() => onSelectRider(rider.riderId)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left hover:text-primary">
-                  <span className="min-w-0 truncate">{rider.name ?? 'Rider'}{!freeOnly && <span className="text-xs text-muted-foreground"> · {rider.activeOrders ? 'on an order' : 'free'}</span>}</span>
+                  <span className="min-w-0 truncate">{rider.name ?? 'Rider'}{!freeOnly && <span className="text-xs text-muted-foreground"> · {rider.activeOrders ? 'on an order' : 'available'}</span>}</span>
                   <span className="shrink-0 text-right tabular-nums text-muted-foreground">
                     {min != null && <>{Math.max(1, Math.round(min))} min{estimate && ' (estimate)'} · </>}{kmText(km)}
                   </span>

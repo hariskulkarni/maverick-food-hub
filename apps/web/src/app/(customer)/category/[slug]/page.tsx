@@ -94,7 +94,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
                 <ChevronLeft className="size-5" />
               </Link>
               <h1 className="display text-3xl font-extrabold text-white drop-shadow md:text-5xl">{category.label}</h1>
-              <p className="mt-1 max-w-md text-sm text-white/90 md:text-base">{category.tagline}</p>
+              <p className="mt-1 max-w-md text-sm text-white/90 md:text-base" translate="no">{category.tagline}</p>
             </div>
           </div>
         </div>
@@ -170,7 +170,7 @@ async function CategoryLanding({
                   <div key={o.id} className="w-44 shrink-0 rounded-2xl border bg-card p-4 card-lift">
                     <div className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary"><Icon className="size-4" /></div>
                     <div className="display mt-2 text-lg font-bold leading-none">{offerValue(o)}</div>
-                    <div className="mt-1 truncate text-xs font-medium">{o.name}</div>
+                    <div className="mt-1 truncate text-xs font-medium" translate="no">{o.name}</div>
                   </div>
                 );
               })}
@@ -206,7 +206,7 @@ async function CategoryLanding({
                 </span>
               </div>
               <div className="p-3">
-                <div className="line-clamp-2 text-sm font-semibold leading-tight group-hover:text-primary">{d.name}</div>
+                <div className="line-clamp-2 text-sm font-semibold leading-tight group-hover:text-primary" translate="no">{d.name}</div>
                 <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground">from {rupee(d.minPrice)}</span>
                   <span>{d.restaurantCount} {d.restaurantCount === 1 ? 'place' : 'places'}</span>
@@ -292,8 +292,8 @@ function RestaurantRow({ r, category }: { r: DishRestaurant; category: string })
           </span>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="display text-base font-semibold leading-tight group-hover:text-primary line-clamp-1">{r.name}</div>
-          <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{r.itemName}</div>
+          <div className="display text-base font-semibold leading-tight group-hover:text-primary line-clamp-1" translate="no">{r.name}</div>
+          <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground" translate="no">{r.itemName}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="font-semibold text-foreground">{rupee(r.price)}</span>
             {distance && <span className="inline-flex items-center gap-1"><Navigation className="size-3" /> {distance}</span>}

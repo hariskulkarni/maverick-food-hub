@@ -393,7 +393,7 @@ export default async function HomePage() {
                         )}
                       </div>
                       <CardContent className="p-4">
-                        <div className="display text-base font-semibold">{r.name}</div>
+                        <div className="display text-base font-semibold" translate="no">{r.name}</div>
                         <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                           {r.cuisine && (
                             <span className="inline-flex items-center gap-1">
@@ -452,7 +452,7 @@ export default async function HomePage() {
                     </div>
 
                     <CardContent className="p-4">
-                      <div className="display text-base font-semibold">{r.name}</div>
+                      <div className="display text-base font-semibold" translate="no">{r.name}</div>
                       <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                         {r.cuisine && (
                           <span className="inline-flex items-center gap-1">

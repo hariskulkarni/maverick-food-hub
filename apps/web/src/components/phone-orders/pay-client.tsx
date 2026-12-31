@@ -186,7 +186,7 @@ export function PayClient() {
           <img src={view.restaurant.logoUrl} alt="" width={56} height={56} referrerPolicy="no-referrer" className="size-14 shrink-0 rounded-xl border bg-white object-cover" />
         )}
         <div className="min-w-0">
-          <h1 className="break-words text-xl font-bold leading-tight">{view.restaurant.name}</h1>
+          <h1 className="break-words text-xl font-bold leading-tight" translate="no">{view.restaurant.name}</h1>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><PhoneCall className="size-4 shrink-0" aria-hidden /> You ordered this by phone</p>
         </div>
       </header>

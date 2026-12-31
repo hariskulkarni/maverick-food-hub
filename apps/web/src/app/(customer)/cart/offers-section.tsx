@@ -278,7 +278,7 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
                 <div className="text-xs font-semibold text-success truncate">
                   {appliedCode.code} applied — {money(appliedCode.amountOff)} off
                 </div>
-                <div className="text-[11px] text-muted-foreground truncate">{appliedCode.name}</div>
+                <div className="text-[11px] text-muted-foreground truncate" translate="no">{appliedCode.name}</div>
               </div>
             </div>
             <button
@@ -359,7 +359,7 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
                     <Icon className="size-3.5" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium leading-snug truncate">{e.offer.name}</div>
+                    <div className="text-sm font-medium leading-snug truncate" translate="no">{e.offer.name}</div>
                     {e.offer.code && (
                       <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
                         Code: <span className="font-bold text-foreground">{e.offer.code}</span>
@@ -394,7 +394,7 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
                     <Icon className="size-3.5" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium leading-snug truncate">{entry.offer.name}</div>
+                    <div className="text-sm font-medium leading-snug truncate" translate="no">{entry.offer.name}</div>
                     <div className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2">
                       {parsed?.msg}
                     </div>

@@ -104,7 +104,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
           {o.assignment?.rider && (
             <Card><CardContent className="p-5">
               <h3 className="font-semibold mb-2">Rider</h3>
-              <div>{o.assignment.rider.user.name}</div>
+              <div translate="no">{o.assignment.rider.user.name}</div>
               <div className="text-sm text-muted-foreground">{o.assignment.rider.vehicleNumber}</div>
             </CardContent></Card>
           )}

@@ -121,7 +121,7 @@ export function BulkEditDialog({ items, categories, onClose, onSaved }: { items:
               <ul aria-label="New prices" className="mt-1 max-h-52 divide-y overflow-y-auto rounded-lg border text-sm">
                 {preview.map((p) => (
                   <li key={p.key} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <span className="min-w-0 break-words">{p.name}</span>
+                    <span className="min-w-0 break-words" translate="no">{p.name}</span>
                     <span className="shrink-0 tabular-nums">
                       <span className="text-muted-foreground">{exactMoney(p.from)} → </span>
                       <span className={`font-semibold ${p.to < 0 ? 'text-destructive' : ''}`}>{exactMoney(p.to)}</span>

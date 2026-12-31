@@ -248,16 +248,16 @@ function iconForKind(kind: string) {
 }
 
 function describeLedger(entry: LedgerRow, delta: number): { title: string; detail?: string } {
-  const orderCode = entry.order?.code ? ` order ${entry.order.code}` : '';
+  const orderText = entry.order?.code ? ` order ${entry.order.code}` : '';
   switch (entry.kind) {
     case 'GRANT':
       return { title: 'Signup bonus issued', detail: entry.note ?? undefined };
     case 'APPLY':
-      return { title: `Applied ${money(delta)} to${orderCode}`, detail: 'Held while the order is in progress.' };
+      return { title: `Applied ${money(delta)} to${orderText}`, detail: 'Held while the order is in progress.' };
     case 'COMMIT':
-      return { title: `Used ${money(delta)} on${orderCode}`, detail: 'Order delivered — credit unlocked.' };
+      return { title: `Used ${money(delta)} on${orderText}`, detail: 'Order delivered — credit unlocked.' };
     case 'RESTORE':
-      return { title: `Restored ${money(Math.abs(delta))}${orderCode ? ' from' + orderCode : ''}`, detail: entry.note ?? 'Order was cancelled or refunded.' };
+      return { title: `Restored ${money(Math.abs(delta))}${orderText ? ' from' + orderText : ''}`, detail: entry.note ?? 'Order was cancelled or refunded.' };
     case 'REVOKE':
       return { title: 'Bonus revoked by support', detail: entry.note ?? undefined };
     case 'EXPIRE':

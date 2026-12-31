@@ -63,7 +63,7 @@ export function AssistantPhoneOrders() {
         <h2 id="po-branch" className="text-lg font-semibold">Which branch of {picked.name}?</h2>
         <ul className="space-y-2">
           {picked.branches.map((b) => (
-            <li key={b.id}><button type="button" className={row} onClick={() => setBranchId(b.id)}><span className="min-w-0 break-words"><b>{b.name}</b><span className="block text-sm text-muted-foreground">{b.city}</span></span><ChevronRight className="size-5 shrink-0" aria-hidden /></button></li>
+            <li key={b.id}><button type="button" className={row} onClick={() => setBranchId(b.id)}><span className="min-w-0 break-words"><b translate="no">{b.name}</b><span className="block text-sm text-muted-foreground">{b.city}</span></span><ChevronRight className="size-5 shrink-0" aria-hidden /></button></li>
           ))}
         </ul>
       </section>
@@ -92,7 +92,7 @@ export function RestaurantSearch({ all, title, onPick }: { all: Restaurant[]; ti
           {found.slice(0, SHOWN).map((r) => (
             <li key={r.id}>
               <button type="button" className={row} onClick={() => onPick(r)}>
-                <span className="min-w-0 break-words"><b>{r.name}</b><span className="block text-sm text-muted-foreground">{r.branches.length === 1 ? r.branches[0].city : `${r.branches.length} branches`}</span></span>
+                <span className="min-w-0 break-words"><b translate="no">{r.name}</b><span className="block text-sm text-muted-foreground">{r.branches.length === 1 ? r.branches[0].city : `${r.branches.length} branches`}</span></span>
                 <ChevronRight className="size-5 shrink-0" aria-hidden />
               </button>
             </li>

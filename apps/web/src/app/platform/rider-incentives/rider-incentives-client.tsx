@@ -91,7 +91,7 @@ export function RiderIncentivesClient({ initial }: { initial: IncentiveRow[] }) 
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="font-semibold truncate">{i.title}</div>
-                    {i.description && <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{i.description}</p>}
+                    {i.description && <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5" translate="no">{i.description}</p>}
                   </div>
                   <Badge variant={i.period === 'DAILY' ? 'default' : 'warning'} className="text-[10px] shrink-0">{i.period}</Badge>
                 </div>

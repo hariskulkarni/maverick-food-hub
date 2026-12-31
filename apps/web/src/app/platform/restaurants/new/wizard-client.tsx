@@ -746,9 +746,9 @@ function BrandStep({ state, brands, dispatch, issues }: { state: BrandState; bra
                     className="mt-1"
                   />
                   <span className="flex-1">
-                    <span className="font-medium">{b.name}</span>
+                    <span className="font-medium" translate="no">{b.name}</span>
                     <span className="text-muted-foreground"> · /{b.slug}</span>
-                    {b.tagline && <span className="block text-xs text-muted-foreground">{b.tagline}</span>}
+                    {b.tagline && <span className="block text-xs text-muted-foreground" translate="no">{b.tagline}</span>}
                   </span>
                 </label>
               ))}

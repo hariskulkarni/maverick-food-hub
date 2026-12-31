@@ -93,7 +93,7 @@ export function BrandingForm({ restaurant, initialConfig }: { restaurant: Restau
             )}
             <div>
               <div className="display font-semibold text-lg leading-tight">{f.name || 'Your restaurant name'}</div>
-              {f.tagline && <div className="text-xs opacity-90 line-clamp-1">{f.tagline}</div>}
+              {f.tagline && <div className="text-xs opacity-90 line-clamp-1" translate="no">{f.tagline}</div>}
             </div>
           </div>
         </div>

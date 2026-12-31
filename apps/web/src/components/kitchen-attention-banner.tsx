@@ -34,7 +34,7 @@ export function KitchenAttentionBanner({ count, onAcknowledge }: KitchenAttentio
         <AlertTriangle className="size-6 shrink-0" />
         <div>
           <div className="text-lg font-bold tracking-wide uppercase">
-            New order{count > 1 ? `s` : ''} — needs attention
+            New order{count > 1 ? 's' : ''} — needs attention
           </div>
           <div className="text-sm opacity-90">
             {count} unacknowledged order{count > 1 ? 's' : ''} waiting on the line

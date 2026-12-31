@@ -766,7 +766,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                   {openCat === c.id ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                 </button>
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-sm truncate">{c.name}</div>
+                  <div className="font-medium text-sm truncate" translate="no">{c.name}</div>
                   <div className="text-[11px] text-muted-foreground">{c.itemCount} item{c.itemCount === 1 ? '' : 's'} · tap arrow to order items</div>
                 </div>
                 <IconBtn onClick={() => toggleCat(i)}>{c.isActive ? <Eye className="size-4 text-success" /> : <EyeOff className="size-4 text-muted-foreground" />}</IconBtn>

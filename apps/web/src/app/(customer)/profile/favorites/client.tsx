@@ -92,7 +92,7 @@ export function FavoritesClient({
                   </Link>
                   <div className="p-4">
                     <Link href={`/r/${r.slug}`} className="block">
-                      <div className="font-semibold truncate hover:text-primary transition-colors">{r.name}</div>
+                      <div className="font-semibold truncate hover:text-primary transition-colors" translate="no">{r.name}</div>
                       {r.cuisine && (
                         <Badge variant="muted" className="mt-2">
                           {r.cuisine}

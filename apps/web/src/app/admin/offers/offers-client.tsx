@@ -280,7 +280,7 @@ export function OffersClient({
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-medium truncate">{o.name}</span>
+                            <span className="font-medium truncate" translate="no">{o.name}</span>
                             {o.autoApply && <Badge variant="success" className="text-[10px] shrink-0">Auto</Badge>}
                             {o.stackable && <Badge variant="secondary" className="text-[10px] shrink-0">Stackable</Badge>}
                             {expired && <Badge variant="muted" className="text-[10px] shrink-0">Expired</Badge>}

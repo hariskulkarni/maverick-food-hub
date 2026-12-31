@@ -143,7 +143,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                           <span className={`h-1.5 w-1.5 rounded-full ${l.isVeg ? 'bg-success' : 'bg-destructive'}`} />
                         </span>
                       )}
-                      <div className="font-medium truncate">{l.name}</div>
+                      <div className="font-medium truncate" translate="no">{l.name}</div>
                     </div>
                     {(l.variantName || l.modifiersSummary) && (
                       <div className="mt-0.5 text-xs text-muted-foreground truncate">

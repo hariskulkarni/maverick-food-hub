@@ -597,13 +597,13 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 {freebie?.qualifying && (
                   <div className="mt-2 flex items-start gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
                     <Gift className="size-4 shrink-0 mt-0.5" />
-                    <span>You've earned a free <span className="font-semibold">{freebie.qualifying.itemName}</span>! It'll be added to your order.</span>
+                    <span>You've earned a free <span className="font-semibold" translate="no">{freebie.qualifying.itemName}</span>! It'll be added to your order.</span>
                   </div>
                 )}
                 {!freebie?.qualifying && freebie?.nextThreshold && (
                   <div className="mt-2 flex items-start gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
                     <Gift className="size-4 shrink-0 mt-0.5 text-primary" />
-                    <span>Spend {exactMoney(freebie.nextThreshold.amountAway)} more for a free <span className="font-medium text-foreground">{freebie.nextThreshold.itemName}</span>.</span>
+                    <span>Spend {exactMoney(freebie.nextThreshold.amountAway)} more for a free <span className="font-medium text-foreground" translate="no">{freebie.nextThreshold.itemName}</span>.</span>
                   </div>
                 )}
               </dl>
