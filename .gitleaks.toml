@@ -19,6 +19,7 @@ regexes = [
   '''^[a-z0-9]+(-[a-z0-9]+)+$''', # lowercase-words-with-dashes: test values
   '''^[A-Z][A-Z_]+$''',           # names of settings
   '''\$\{''',                     # filled in at run time
+  '''^పాస్‌వర్డ్$''',               # the word "Password" in Telugu, in the dictionaries
   '''^(\$argon2id\$secret|elevenchars|p4ssword!|ABCD-EFGH-JKMN-PQRS|TEMP-PASS-WORD-1234)$''',
 ]
 

@@ -43,11 +43,13 @@ import { DeliveryMap } from '../../components/delivery-map';
 import { PlaceSearch } from '../../components/place-search';
 import { GuidanceView } from '../../components/guidance-view';
 import { RouteCard } from '../../components/route-card';
-import { dispatch, type FoundPlace } from '../../lib/api-dispatch';
+import { DropTools } from '../../components/drop-tools';
+import { dispatch } from '../../lib/api-dispatch';
 import { SuccessCelebration } from '../../components/success-celebration';
 import { SosButton } from '../../components/sos-button';
 import { CollectOnlineCard } from '../../components/collect-online-card';
 import { orderHold } from '../../lib/order-hold';
+import { useFoundPlace } from '../../lib/use-found-place';
 import { clearSavedRoute, useRiderRoute } from '../../lib/use-rider-route';
 import { useDeliveryTracking } from '../../lib/delivery-tracking';
 import { BackgroundLocationBanner } from '../../components/background-location-banner';
@@ -226,7 +228,7 @@ function RouteBlock({
         <View style={[styles.routeDot, { backgroundColor: colors.success }]} />
         <View style={styles.routeBody}>
           <Text style={styles.routeLabel}>DROP</Text>
-          <Text style={styles.routeValue}>{drop}</Text>
+          <Text style={styles.routeValue} selectable>{drop}</Text>
           {o.address?.floor ? (
             <Text style={styles.routeSub}>Floor / flat: {o.address.floor}</Text>
           ) : null}
@@ -245,6 +247,7 @@ function RouteBlock({
           ) : null}
         </View>
       </View>
+      {o.address ? <DropTools address={drop} pin={{ lat: o.address.latitude, lng: o.address.longitude }} /> : null}
       {canCall ? (
         <Pressable
           style={[styles.callCustomerBtn, calling && styles.callCustomerBtnBusy]}
@@ -292,13 +295,8 @@ export default function DeliveryScreen() {
   // "Customer unreachable" note sheet.
   const [unreachOpen, setUnreachOpen] = useState(false);
   const [unreachNote, setUnreachNote] = useState('');
-  const [foundPlace, setFoundPlace] = useState<FoundPlace | null>(null);
-  // The rider asked for the way to the searched place instead of the next stop.
-  const [toPlace, setToPlace] = useState(false);
-  const pickPlace = useCallback((p: FoundPlace | null) => {
-    setFoundPlace(p);
-    setToPlace(false);
-  }, []);
+  // `toPlace`: the rider asked for the way to the searched place instead of the next stop.
+  const { found: foundPlace, routing: toPlace, setRouting: setToPlace, pick: pickPlace, mark: markPlace } = useFoundPlace();
   const [unreachError, setUnreachError] = useState<string | null>(null);
   // "Can't complete this delivery" sheet.
   const [failOpen, setFailOpen] = useState(false);
@@ -434,7 +432,7 @@ export default function DeliveryScreen() {
         }
       }
       if (lastErr) throw lastErr;
-      clearSavedRoute();
+      void clearSavedRoute(assignment.id);
       setDelivered(true);
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) {
@@ -530,7 +528,7 @@ export default function DeliveryScreen() {
     try {
       await api.failAssignment(assignment.id, failReason, note || undefined);
       setFailOpen(false);
-      clearSavedRoute();
+      void clearSavedRoute(assignment.id);
       router.replace('/');
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) {
@@ -697,6 +695,7 @@ export default function DeliveryScreen() {
             rider={riderPos}
             found={foundPlace}
             line={route.track?.line}
+            onLongPress={markPlace}
           />
           {goal ? <RouteCard route={route} label={goal.label} target={target} /> : null}
           {place && stop ? (

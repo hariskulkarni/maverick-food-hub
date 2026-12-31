@@ -128,7 +128,7 @@ Fix what is missing, press **Re-check**, then press **Go live**. If Flavrly has 
 
 Open **Help center** in the menu and type a few words in the search box. At the end of an article you can say if it helped. If you are still stuck, choose **Contact support**.
 
-Add the order ID if your question is about an order. Never send a password, a sign-in code or a payment key.
+Add the order code if your question is about an order. Never send a password, a sign-in code or a payment key.
 
 ## Report a bug
 
@@ -177,9 +177,9 @@ Do them in order. Each one takes a few minutes.`,
       },
       {
         prompt: 'You contact support about an order. What should you send?',
-        options: ['Your password', 'Your 6-digit code', 'The order ID', 'Your payment key'],
+        options: ['Your password', 'Your 6-digit code', 'The order code', 'Your payment key'],
         correctIndex: 2,
-        explanation: 'The order ID helps support find the order. Never share passwords, codes or keys.',
+        explanation: 'The order code helps support find the order. Never share passwords, codes or keys.',
       },
     ],
   },
@@ -232,7 +232,7 @@ If your own staff take an order out and no rider is assigned, use **Delivered by
         title: 'Rejecting, cancelling and pausing',
         body: `## Reject
 
-**Reject** works at once. There is no second question and you cannot undo it. If one dish is the problem, mark that dish sold out so the next customer cannot order it.
+Press **Reject** and confirm. The order is cancelled and you cannot undo it. If one dish is the problem, mark that dish sold out so the next customer cannot order it.
 
 ## Cancel
 
@@ -314,7 +314,7 @@ Choose the text size, light or dark colours and how many orders sit in a row. Yo
 - Choose what to show, how many copies to print and a line for the top or bottom.
 - Press **Test print** before service.
 
-The order number, dishes, quantities, options and dish notes always print.
+The order code, dishes, quantities, options and dish notes always print.
 
 ## Your printers
 
@@ -478,7 +478,7 @@ Choose the last one if you have your own riders but not enough for a busy evenin
 
 **Remove** sends the rider back to the fleet. It does not delete their account.
 
-You cannot pick one named rider for one order. Flavrly sends the order according to your mode.`,
+Flavrly sends each order according to your mode. If an order still has no rider, an admin can choose one: open **Live tracking** and press **Assign** next to the order.`,
       },
       {
         kind: 'TEXT',
@@ -825,7 +825,7 @@ Open **Payments**, then **Refunds**.
 
 - **Sent, waiting for confirmation**: it is on its way.
 - **Refunded**: Razorpay has confirmed it.
-- **Failed**: the money did not go back. Contact support with the order ID.
+- **Failed**: the money did not go back. Contact support with the order code.
 
 ## Keep a balance
 
@@ -871,7 +871,7 @@ If the ₹795 went into your own Razorpay account, you already have the money. F
 3. Look for money you already collected. It is taken off what Flavrly pays.
 4. If the result is below zero, you owe Flavrly that amount.
 
-Cancelled orders have no commission. If a line looks wrong, send support the order ID.
+Cancelled orders have no commission. If a line looks wrong, send support the order code.
 
 For any question about tax, ask your accountant. This lesson is not tax advice.`,
       },
@@ -886,7 +886,7 @@ For any question about tax, ask your accountant. This lesson is not tax advice.`
 ## Good habits
 
 - Count the cash with the rider or staff member before they leave.
-- Write down the order ID for any difference, on the same day.
+- Write down the order code for any difference, on the same day.
 - Never mark an order as delivered before the customer has it.
 
 Cash orders have no online payment fee. The other charges still apply.`,
@@ -916,9 +916,9 @@ Ten minutes is enough for most restaurants.`,
       },
       {
         prompt: 'A refund shows Failed. What is the right step?',
-        options: ['Contact support with the order ID', 'Ignore it', 'Ask the customer to order again', 'Disconnect Razorpay'],
+        options: ['Contact support with the order code', 'Ignore it', 'Ask the customer to order again', 'Disconnect Razorpay'],
         correctIndex: 0,
-        explanation: 'The money did not go back. Support needs the order ID to look into it.',
+        explanation: 'The money did not go back. Support needs the order code to look into it.',
       },
       {
         prompt: 'What is commission worked out on?',

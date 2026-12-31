@@ -37,9 +37,12 @@ The page you are on reloads for that restaurant. An admin of the parent restaura
 - **Orders**: all your restaurants on one board. Use the **Restaurant** filter to see one. **HQ** marks the parent.
 - **Kitchen screen**: a kitchen login on the parent covers all restaurants in the group.
 - **Live tracking**: riders for every restaurant in the group, when you are in the parent.
-- **Dashboard**: your first active branch. The parent also sees group totals when group report sharing is on.
+- **Dashboard**: the numbers cover all branches. Cards about one branch use your oldest active branch. The parent also sees group totals when group report sharing is on.
 - **Reports**: all branches of the restaurant. The parent sees the group when group report sharing is on.
-- **Menu**, **Combos**, **Reservations**, **Tables** and **Pause orders**: the first branch only.
+- **Menu**: choose the branch at the top. It starts with your oldest active branch.
+- **Combos**: your oldest active branch only.
+- **Reservations** and **Tables**: your oldest branch only, the one you added first.
+- **Pause orders**: one branch only. With several branches, use the **Accepting orders** switch of each branch in **Settings > Branches**.
 - **Delivery Zones**: choose the branch at the top.
 - **Settings > Branches**: every branch of the restaurant.
 

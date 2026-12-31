@@ -43,7 +43,7 @@ export function StorefrontStep({ data, complete, refresh }: StepProps) {
       title="Storefront & QR"
       intro="Check your public page the way customers see it, add an opening announcement, and get a QR code for your counter, menus and delivery bags."
       why="Orders through your own link and QR come straight to you — and every scan is counted, so you can see which posters and packaging work."
-      example={<>Announcement: “<b>Now delivering in Koramangala — free delivery on your first order above ₹299</b>”. Print the QR on table tents and stick it on every delivery bag with “Scan to order direct”.</>}
+      example={<>Announcement: “<b>Now delivering in Brodipet — free delivery on your first order above ₹299</b>”. Print the QR on table tents and stick it on every delivery bag with “Scan to order direct”.</>}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border p-4 space-y-3">
@@ -61,7 +61,7 @@ export function StorefrontStep({ data, complete, refresh }: StepProps) {
           <label className="flex items-center gap-2 text-sm"><Switch checked={a.enabled} onCheckedChange={(v) => setA({ ...a, enabled: v })} /> Show a banner at the top of my page</label>
           {a.enabled && (
             <Field label="Banner text" hint="Keep it under 80 characters.">
-              <Input value={a.text} maxLength={200} onChange={(e) => setA({ ...a, text: e.target.value })} placeholder="Now delivering in Koramangala — free delivery on your first order above ₹299" />
+              <Input value={a.text} maxLength={200} onChange={(e) => setA({ ...a, text: e.target.value })} placeholder="Now delivering in Brodipet — free delivery on your first order above ₹299" />
             </Field>
           )}
           <Button onClick={publish} disabled={busyPub} variant="outline">{busyPub && <Loader2 className="size-4 animate-spin" />} Publish to my page</Button>

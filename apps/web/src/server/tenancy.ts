@@ -394,6 +394,8 @@ export async function accessibleOrderScope({ adminOnly = false } = {}): Promise<
   const branches = await prisma.branch.findMany({
     where: { restaurantId: { in: restaurantIds } },
     select: { id: true, name: true, restaurantId: true },
+    // The first one becomes the primary branch (Pause orders acts on it): open branches first, then the oldest.
+    orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
   });
   const nameById = new Map(entries.map((e) => [e.restaurant.id, e.restaurant.name]));
   const labelByBranchId: Record<string, { restaurantId: string; restaurantName: string; branchName: string }> = {};

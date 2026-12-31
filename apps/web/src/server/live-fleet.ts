@@ -140,6 +140,14 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
   return { riders, customers, waiting };
 }
 
+/** Active delivery zones that have an area. `branchIds` limits it to those branches; leave it out only for platform staff. */
+export async function loadZoneOutlines(branchIds?: string[]) {
+  return prisma.deliveryZone.findMany({
+    where: { isActive: true, type: { not: 'PINCODE' }, ...(branchIds ? { branchId: { in: branchIds } } : { branch: { isActive: true } }) },
+    select: { id: true, name: true, branchId: true, type: true, polygon: true, centerLat: true, centerLng: true, radiusKm: true },
+  });
+}
+
 /**
  * Branches a restaurant admin's live map covers: every active branch of the
  * active restaurant, or of the whole group when it is a group parent (riders

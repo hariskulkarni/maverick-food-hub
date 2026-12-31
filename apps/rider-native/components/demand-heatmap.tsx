@@ -52,6 +52,7 @@ export function DemandHeatmap({
   rider,
   found = null,
   line = null,
+  onLongPress,
 }: {
   points: HeatmapPoint[];
   rider?: LatLng | null;
@@ -59,6 +60,8 @@ export function DemandHeatmap({
   found?: FoundPlace | null;
   /** Road line to that place. */
   line?: LatLng[] | null;
+  /** The rider pressed and held a point. */
+  onLongPress?: (p: LatLng) => void;
 }) {
   const camera = useRef<CameraRef>(null);
   const [initialView] = useState(() => ({
@@ -71,14 +74,14 @@ export function DemandHeatmap({
     if (line) {
       const bounds = boundsOf(line);
       if (bounds) camera.current?.fitBounds(bounds, { padding: PADDING, duration: 600 });
-    } else if (found) {
+    } else if (found && !found.marked) {
       camera.current?.easeTo({ center: [found.lng, found.lat], zoom: 15 });
     }
   }, [found, line]);
 
   return (
     <View style={styles.wrap}>
-      <BaseMap>
+      <BaseMap onLongPress={onLongPress}>
         <Camera ref={camera} initialViewState={initialView} />
         <GeoJSONSource
           id="demand"

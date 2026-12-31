@@ -70,8 +70,8 @@ export function validateIndianPhone(raw: string | null | undefined, { required =
 /** Indian PIN code: 6 digits, first digit 1–9 (e.g. 560034). */
 export function validatePinCode(raw: string | null | undefined): string | null {
   const v = (raw ?? '').trim();
-  if (!v) return 'PIN code is required (6 digits, e.g. 560034).';
-  if (!/^[1-9]\d{5}$/.test(v)) return 'PIN codes are 6 digits and do not start with 0 (e.g. 560034).';
+  if (!v) return 'PIN code is required (6 digits, e.g. 522002).';
+  if (!/^[1-9]\d{5}$/.test(v)) return 'PIN codes are 6 digits and do not start with 0 (e.g. 522002).';
   return null;
 }
 
@@ -90,10 +90,10 @@ export function validateHexColor(raw: string | null | undefined): string | null 
 /** Latitude/longitude pair inside India's rough bounding box (sanity, not geofencing). */
 export function validateIndiaLatLng(lat: number | null | undefined, lng: number | null | undefined): string | null {
   if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return 'Map location is required so we can measure delivery distance (e.g. 12.9352, 77.6245).';
+    return 'Map location is required so we can measure delivery distance (e.g. 16.3067, 80.4365).';
   }
   if (!inIndia({ lat, lng })) {
-    return 'Those coordinates are outside India — did you swap latitude and longitude? (Bengaluru is 12.97, 77.59.)';
+    return 'Those coordinates are outside India — did you swap latitude and longitude? (Guntur is 16.30, 80.44.)';
   }
   return null;
 }

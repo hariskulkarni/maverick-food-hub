@@ -33,7 +33,7 @@ These don't block go-live, but customers trust a complete page more:
 
 ## Fix and re-check
 
-Each failing check has a **Fix in …** button (for example **Fix in Legal**) that opens the right step. After fixing, tap **Re-check**.
+Each failing check has a **Fix in …** button (for example **Fix in Legal & compliance**) that opens the right step. After fixing, tap **Re-check**.
 
 ## Go live
 

@@ -105,7 +105,7 @@ function copyFor(p: PaymentStatusCardProps): { title: string; body: ReactNode; n
       return {
         title: 'We have your payment, but this order is closed',
         body: 'The order was cancelled or couldn’t be completed. No refund has been sent yet.',
-        note: 'Please contact us with your order number and we’ll look into your payment.',
+        note: 'Please contact us with your order code and we’ll look into your payment.',
       };
     case 'FAILED':
       return {

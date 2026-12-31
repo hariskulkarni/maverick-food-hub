@@ -9,14 +9,14 @@ language: en
 ---
 ## What it is
 
-If something went wrong with your order, tell us straight away with your order number. For orders that were materially incorrect, missing items or never delivered, we will arrange a refund or credit as set out in our [Refund & Cancellation Policy](/refunds).
+If something went wrong with your order, tell us straight away with your order code. For orders that were materially incorrect, missing items or never delivered, we will arrange a refund or credit as set out in our [Refund & Cancellation Policy](/refunds).
 
 ## How to report it
 
 1. Go to [Help with an order](/help). You need to be signed in.
 2. Under **What went wrong?** choose the closest option: Order is late, Wrong item, Missing item, Food quality, Order not received, Payment problem, Refund request, Delivery partner issue, or Something else.
 3. Under **Describe the problem**, explain what happened.
-4. Add your **Order ID** if it isn't already filled in.
+4. Add your **Order code** if it isn't already filled in. It looks like ORD-AB12CD and is on your order page.
 5. Tap **Submit report**. Our support team will follow up.
 
 For urgent help with a live order, use **Get help** on your order, or the [contact page](/contact). **Support** and **WhatsApp** buttons show on your order page when those numbers are available.

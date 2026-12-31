@@ -11,6 +11,7 @@ import { readCache, writeCache } from './training-cache';
 
 /** On a weak signal, use the saved style after this long. */
 const STYLE_WAIT_MS = 4000;
+const RETRY_MS = 15_000;
 
 type StyleName = 'liberty' | 'dark';
 
@@ -27,14 +28,19 @@ async function download(name: StyleName): Promise<StyleSpecification> {
 
 async function loadStyle(name: StyleName): Promise<StyleSpecification | null> {
   if (loaded[name]) return loaded[name];
+  const fresh = download(name);
   try {
     return await Promise.race([
-      download(name),
+      fresh,
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('slow')), STYLE_WAIT_MS)),
     ]);
   } catch {
-    const cached = await readCache<StyleSpecification>(`map_style_${name}`);
-    if (!cached) return null;
+    // A day map at night is better than no map.
+    const cached =
+      (await readCache<StyleSpecification>(`map_style_${name}`)) ??
+      (await readCache<StyleSpecification>(`map_style_${name === 'dark' ? 'liberty' : 'dark'}`));
+    // Nothing saved: a slow answer is still an answer.
+    if (!cached) return fresh.catch(() => null);
     // No signal: read the tiles the rider saved, whatever map update came after.
     return slimStyle(cached.data, (await savedArea())?.tiles);
   }
@@ -48,9 +54,14 @@ export function useMapStyle(): StyleSpecification | null {
 
   useEffect(() => {
     let live = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const load = () =>
       void loadStyle(name).then((s) => {
-        if (live && s) setStyle(s);
+        if (!live) return;
+        clearTimeout(again);
+        if (s) setStyle(s);
+        // A phone can be "connected" and still get no answer, so do not wait for a change of network.
+        else again = setTimeout(load, RETRY_MS);
       });
     load();
     const stop = NetInfo.addEventListener((net) => {
@@ -58,6 +69,7 @@ export function useMapStyle(): StyleSpecification | null {
     });
     return () => {
       live = false;
+      clearTimeout(again);
       stop();
     };
   }, [name]);

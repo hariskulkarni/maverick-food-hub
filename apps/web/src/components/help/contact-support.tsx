@@ -60,8 +60,8 @@ export function ContactSupport({ context }: { context?: string }) {
               <Input
                 value={orderId}
                 onChange={(e) => setOrderId(e.target.value)}
-                placeholder="Order ID (optional)"
-                aria-label="Order ID (optional)"
+                placeholder="Order code (optional)"
+                aria-label="Order code (optional)"
                 maxLength={64}
               />
               {state === 'error' && <p className="text-sm text-destructive">Could not send — please try again.</p>}

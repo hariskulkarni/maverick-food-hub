@@ -49,6 +49,7 @@ export default function InsightsMap({ path, cursor, pickup, drop, rider, height 
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
     basemapRef.current = addBasemap(map);
+    L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
     return () => {
       map.remove();
       mapRef.current = null;

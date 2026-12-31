@@ -53,6 +53,16 @@ export function byTravelTime<T extends { km: number; min?: number }>(rows: T[]):
   return [...rows].sort((a, b) => (a.min ?? Infinity) - (b.min ?? Infinity) || a.km - b.km);
 }
 
+/** The view of a map as a link ending, the way OpenStreetMap writes it. After the #, so it never reaches a server log. */
+export const viewHash = (zoom: number, at: LatLng) => `#map=${Math.round(zoom)}/${at.lat.toFixed(5)}/${at.lng.toFixed(5)}`;
+
+export function readViewHash(hash: string): (LatLng & { zoom: number }) | null {
+  const m = /^#map=(\d{1,2})\/(-?\d{1,2}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)$/.exec(hash);
+  if (!m) return null;
+  const [zoom, lat, lng] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return zoom >= 3 && zoom <= 19 && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { zoom, lat, lng } : null;
+}
+
 type Ring = [number, number][];
 
 /** Area inside a ring of [lng, lat] points, on the globe. */

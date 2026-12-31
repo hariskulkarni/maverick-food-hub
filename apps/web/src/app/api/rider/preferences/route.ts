@@ -91,7 +91,7 @@ export async function PATCH(req: Request) {
   if (b.maxBatchSize !== undefined) {
     const n = Number(b.maxBatchSize);
     if (!Number.isInteger(n) || n < 1 || n > 3) {
-      return Response.json({ error: 'maxBatchSize must be an integer 1–3.' }, { status: 400 });
+      return Response.json({ error: 'Choose 1, 2 or 3 orders per trip.' }, { status: 400 });
     }
     data.maxBatchSize = n;
   }
@@ -100,7 +100,7 @@ export async function PATCH(req: Request) {
     const n = Number(b.notifyRadiusKm);
     if (!Number.isFinite(n) || n <= 0 || n > 25) {
       return Response.json(
-        { error: 'notifyRadiusKm must be a number between 0 and 25.' },
+        { error: 'Choose a distance above 0 km and up to 25 km.' },
         { status: 400 }
       );
     }
@@ -109,7 +109,7 @@ export async function PATCH(req: Request) {
 
   if (b.preferredZones !== undefined) {
     if (!Array.isArray(b.preferredZones)) {
-      return Response.json({ error: 'preferredZones must be an array.' }, { status: 400 });
+      return Response.json({ error: 'Your preferred zones could not be read. Choose them again.' }, { status: 400 });
     }
     data.preferredZones = b.preferredZones
       .filter((z): z is string => typeof z === 'string')
@@ -126,7 +126,7 @@ export async function PATCH(req: Request) {
       if (b.breakUntil !== undefined && b.breakUntil !== null) {
         const until = new Date(b.breakUntil as string);
         if (Number.isNaN(until.getTime())) {
-          return Response.json({ error: 'breakUntil is not a valid date.' }, { status: 400 });
+          return Response.json({ error: 'The break end time is not valid. Choose your break again.' }, { status: 400 });
         }
         data.breakUntil = until;
       }
@@ -140,7 +140,7 @@ export async function PATCH(req: Request) {
     } else {
       const until = new Date(b.breakUntil as string);
       if (Number.isNaN(until.getTime())) {
-        return Response.json({ error: 'breakUntil is not a valid date.' }, { status: 400 });
+        return Response.json({ error: 'The break end time is not valid. Choose your break again.' }, { status: 400 });
       }
       data.breakUntil = until;
     }

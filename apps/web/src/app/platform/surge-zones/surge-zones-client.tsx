@@ -238,7 +238,7 @@ function ZoneDialog({ row, onClose, onSaved }: {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Name *</Label>
-              <Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Koramangala core" />
+              <Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Brodipet centre" />
             </div>
             <div>
               <Label>Label</Label>
@@ -253,11 +253,11 @@ function ZoneDialog({ row, onClose, onSaved }: {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Center latitude</Label>
-              <Input type="number" step="any" value={form.centerLat} onChange={(e) => set('centerLat', e.target.value)} placeholder="12.9352" />
+              <Input type="number" step="any" value={form.centerLat} onChange={(e) => set('centerLat', e.target.value)} placeholder="16.3067" />
             </div>
             <div>
               <Label>Center longitude</Label>
-              <Input type="number" step="any" value={form.centerLng} onChange={(e) => set('centerLng', e.target.value)} placeholder="77.6245" />
+              <Input type="number" step="any" value={form.centerLng} onChange={(e) => set('centerLng', e.target.value)} placeholder="80.4365" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

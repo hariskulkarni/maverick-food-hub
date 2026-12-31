@@ -50,7 +50,7 @@ The popup doesn't claim the order for you. You still need to tap **Claim this or
 
 ## Good to know
 
-- The amount on the pool card is the standard rate. Your own amount is fixed the moment you claim, and it's shown on your delivery screen and Home card.
+- The amount on the pool card is the standard rate. Your own amount is set when you claim, and it's shown on your delivery screen and Home card. Extras can be added when you deliver. For a delivery you complete, the amount never goes down. See [How your pay for one order is worked out](help:rider-order-pay).
 - A claimed order starts as accepted. Next, head to the restaurant. See [Complete a delivery step by step](help:rider-delivery-steps).
 - You can only claim orders after your rider profile is approved.
 - An order may be offered to a restaurant's own riders first. Fleet riders then see it a little later.

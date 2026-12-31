@@ -33,7 +33,7 @@ export function NewBranchForm() {
             router.refresh();
           }}
         >
-          <Field label="Branch name" value={data.name} onChange={(v) => setData({ ...data, name: v })} placeholder="HSR Layout / Bandra West / etc" required />
+          <Field label="Branch name" value={data.name} onChange={(v) => setData({ ...data, name: v })} placeholder="e.g. Brodipet" required />
           <Field label="Address line" value={data.line1} onChange={(v) => setData({ ...data, line1: v })} required />
           {/* City / State / PIN: stack on phones, 3-up on tablet+. Three
               inputs at 360px wide gives each ~95px — PIN works, City + State

@@ -26,8 +26,6 @@ Cross-sell shows a second dish next to the one a customer picked. For example, g
 - The **Order** number decides which suggestion comes first.
 - The bin removes a suggestion.
 
-In the list, **PDP** is the product page.
-
 ## Good to know
 
 - To sell dishes together for one price, make a [combo](help:restaurant-combos).

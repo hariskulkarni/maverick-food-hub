@@ -29,7 +29,7 @@ Open **Profile** to see your wallet and loyalty balance, recent orders and saved
 
 ## Security & sessions
 
-Under **Profile > Security & sessions** you can see where you are signed in, **Terminate** a single session, or tap **Sign out everywhere else**. If you suspect someone else has used your account, sign out other sessions and contact support.
+Your account works on one device at a time: a new sign-in signs out the old device. **Profile > Security & sessions** lists your recent sign-ins. Normally only the device you are using is still signed in. If you see another one that you don't know, tap **Terminate** next to it or **Sign out everywhere else**, and contact support.
 
 ## Good to know
 

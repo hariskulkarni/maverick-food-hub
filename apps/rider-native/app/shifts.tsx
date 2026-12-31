@@ -276,7 +276,7 @@ function BookingForm({
       <TextInput
         value={zone}
         onChangeText={setZone}
-        placeholder="e.g. Koramangala"
+        placeholder="e.g. Brodipet"
         placeholderTextColor={colors.textMuted}
         style={styles.input}
         maxLength={60}
