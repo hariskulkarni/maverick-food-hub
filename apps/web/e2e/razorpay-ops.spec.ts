@@ -51,7 +51,7 @@ async function open(page: Page, query: string, api: Api, order?: object) {
   await page.goto(`${BASE}/?${query}`);
 }
 
-const CLEAR = { openDisputes: 0, nextDisputeDeadline: null, failedRefunds: 0, extraCaptures: 0, amountMismatches: 0, deadLetteredEvents: 0 };
+const CLEAR = { openDisputes: 0, nextDisputeDeadline: null, failedRefunds: 0, extraCaptures: 0, amountMismatches: 0, paidCashToo: 0, deadLetteredEvents: 0 };
 const payment = (i: number, over: object = {}) => ({
   id: `p${i}`, orderId: `o${i}`, orderCode: `ORD-QA${String(i).padStart(4, '0')}`, restaurantName: 'Combo Nation of Pune', status: 'PENDING', extra: false, amountPaise: 1056400,
   feePaise: 1331, refundedPaise: 0, gatewayPaymentId: 'pay_9246f4b7cde7c6', settlementUtr: 'HDFCR52026122711', error: null, createdAt: '2026-12-27T18:06:00.000Z', ...over,

@@ -40,7 +40,7 @@ export interface RzpSetupStatus {
 }
 
 /** Filters behind the attention cards, accepted by the lists in place of a status. */
-export type RzpPaymentFilter = 'EXTRA' | 'WRONG_AMOUNT';
+export type RzpPaymentFilter = 'EXTRA' | 'WRONG_AMOUNT' | 'CASH_TOO';
 export type RzpRefundFilter = 'OWED';
 
 export interface RzpPaymentRow {
@@ -111,6 +111,8 @@ export interface RzpAttention {
   extraCaptures: number;
   /** Razorpay took money that does not match the order, so it was not accepted. */
   amountMismatches: number;
+  /** Cash orders whose rider took cash while the customer also paid online: one of the two is due back. */
+  paidCashToo: number;
   deadLetteredEvents: number;
 }
 

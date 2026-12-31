@@ -121,6 +121,15 @@ export interface DigitalCollectionStatus {
   error?: string;
 }
 
+/**
+ * Answer to "take cash instead". CASH: the page is closed, take cash. PAID: already paid online. BOTH: the rider has
+ * the cash and the customer paid online too. UNSURE: the page may still be open. `message` is the text for the rider.
+ */
+export interface TakeCashResult {
+  state: 'CASH' | 'PAID' | 'BOTH' | 'UNSURE';
+  message: string;
+}
+
 // ─── Endpoints ───────────────────────────────────────────────────────────────
 
 export const payments = {
@@ -168,4 +177,8 @@ export const payments = {
    */
   digitalCollectionStatus: (assignmentId: string) =>
     apiRequest<DigitalCollectionStatus>(`/api/rider/assignments/${assignmentId}/collect-online`),
+
+  /** The customer will pay cash after all: the server closes the payment page, or says that it was paid. */
+  takeCashInstead: (assignmentId: string) =>
+    apiRequest<TakeCashResult>(`/api/rider/assignments/${assignmentId}/take-cash`, { method: 'POST' }),
 };

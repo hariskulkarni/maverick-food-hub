@@ -15,7 +15,8 @@
  *
  * Trust boundary: this component never sends an amount. The backend charges the
  * order total and confirms server-to-server with PhonePe. "Browser closed" is
- * treated as "unknown", never as "paid" — only our server can say that.
+ * treated as "unknown", never as "paid" — only our server can say that. The same goes for cash: "Take cash instead"
+ * asks the server to close the page first, and the rider is told to take cash only when that worked.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -25,7 +26,7 @@ import { payments } from '../lib/api-payments';
 import { ApiError } from '../lib/api';
 import { colors, radius, spacing } from '../lib/theme';
 
-type Phase = 'idle' | 'opening' | 'waiting' | 'paid' | 'failed';
+type Phase = 'idle' | 'opening' | 'waiting' | 'paid' | 'failed' | 'closing' | 'cash';
 
 /** Fast at first, then backing off — most UPI intent payments settle in seconds. */
 const POLL_SCHEDULE_MS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000];
@@ -44,6 +45,8 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
   const [error, setError] = useState<string | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
+  /** Goes up when the rider chooses cash, so an answer still on its way to the old wait is ignored. */
+  const run = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -56,10 +59,11 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
   const poll = useCallback(
     (startedAt: number, attempt: number) => {
       if (!mounted.current) return;
+      const mine = run.current;
       payments
         .digitalCollectionStatus(assignmentId)
         .then((res) => {
-          if (!mounted.current) return;
+          if (!mounted.current || run.current !== mine) return;
           if (res.state === 'COMPLETED') {
             setPhase('paid');
             onCollected?.();
@@ -80,7 +84,7 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
         });
 
       function schedule(started: number, next: number) {
-        if (!mounted.current) return;
+        if (!mounted.current || run.current !== mine) return;
         if (Date.now() - started > MAX_POLL_MS) {
           setPhase('failed');
           setError("Still not confirmed. Ask the customer to check their UPI or bank app. If the money has left their account, do not take cash: try again, or message support.");
@@ -116,6 +120,32 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
     }
   }, [assignmentId, poll]);
 
+  const takeCash = useCallback(async () => {
+    run.current += 1;
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+    setPhase('closing');
+    setError(null);
+    try {
+      const res = await payments.takeCashInstead(assignmentId);
+      if (!mounted.current) return;
+      if (res.state === 'PAID') {
+        setPhase('paid');
+        onCollected?.();
+        return;
+      }
+      setPhase(res.state === 'UNSURE' ? 'failed' : 'cash');
+      setError(res.message);
+    } catch (e) {
+      if (!mounted.current) return;
+      setPhase('failed');
+      setError(
+        e instanceof ApiError && e.status >= 400 && e.status < 500
+          ? e.message
+          : 'We could not check the payment page, so it may still be open. Do not take cash yet. Check your connection and tap Take cash instead again.',
+      );
+    }
+  }, [assignmentId, onCollected]);
+
   const confirmStart = useCallback(() => {
     Alert.alert(
       'Collect digitally?',
@@ -139,6 +169,18 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
     );
   }
 
+  if (phase === 'cash') {
+    return (
+      <View style={styles.card}>
+        <View style={styles.header}>
+          <Ionicons name="cash-outline" size={20} color={colors.primary} />
+          <Text style={styles.title}>Cash payment</Text>
+        </View>
+        <Text style={styles.hint}>{error}</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -150,10 +192,10 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
         cash-in-hand.
       </Text>
 
-      {phase === 'waiting' ? (
+      {phase === 'waiting' || phase === 'closing' ? (
         <View style={styles.waiting}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.waitingText}>Confirming payment…</Text>
+          <Text style={styles.waitingText}>{phase === 'closing' ? 'Closing the payment page…' : 'Confirming payment…'}</Text>
         </View>
       ) : (
         <Pressable
@@ -170,6 +212,12 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
           )}
         </Pressable>
       )}
+
+      {phase === 'waiting' || phase === 'failed' ? (
+        <Pressable style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]} onPress={takeCash}>
+          <Text style={styles.buttonText}>Take cash instead</Text>
+        </Pressable>
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>

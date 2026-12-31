@@ -16,7 +16,7 @@ import { decimalToPaise } from '../pg/money';
 import { releaseOrderBenefitsOnCancel } from '../order-benefits';
 import { RazorpayApiError, razorpayRequest } from './razorpay-api';
 import { resolveRazorpayForPayment, type RazorpayOwner } from './razorpay-creds';
-import { releaseOrderAfterCapture, settleCodCollection } from './reconcile';
+import { releaseOrderAfterCapture, settleCashOrder } from './reconcile';
 
 export type RazorpayState = 'CAPTURED' | 'PENDING' | 'UNPAID' | 'UNKNOWN';
 
@@ -35,7 +35,7 @@ export const CLOSED_STATUSES: OrderStatus[] = [
 class KeysUnusable extends Error {}
 /** Start of Payment.errorMessage while Razorpay holds money we refused to accept. The attention count looks for it. */
 export const NOT_ACCEPTED = 'Payment not accepted: ';
-const MONEY_IN: PaymentStatus[] = [PaymentStatus.CAPTURED, PaymentStatus.REFUNDED];
+export const MONEY_IN: PaymentStatus[] = [PaymentStatus.CAPTURED, PaymentStatus.REFUNDED];
 
 const GatewayPayment = z.object({
   id: z.string().min(1),
@@ -293,10 +293,7 @@ export async function settleRazorpayPayment(paymentId: string): Promise<void> {
       return await autoRefundRazorpay(p.id, p.status === PaymentStatus.CAPTURED ? 'LATE_CAPTURE' : 'EXTRA_CAPTURE');
     }
     if (p.order.paymentMethod === 'COD') {
-      const { cashAlreadyTaken } = await settleCodCollection(p.orderId, Number(p.amount), null, 'Razorpay');
-      if (cashAlreadyTaken) {
-        await alertOperators(p, 'cod.paid_twice', 'A cash order was also paid online', 'The rider recorded cash for this order and the customer also paid by Razorpay link. Ask the rider, then refund whichever payment was not meant.');
-      }
+      await settleCashOrder(p, 'Razorpay');
     } else if (PAYABLE_STATUSES.includes(p.order.status) || p.order.status === OrderStatus.RECEIVED) {
       await releaseOrderAfterCapture(p.orderId, 'Payment captured (Razorpay)');
     }

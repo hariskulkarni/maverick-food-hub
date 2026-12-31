@@ -992,7 +992,7 @@ After you tap **I've reached the customer** on a COD order, the card **Customer 
 - The amount is always the order total. You cannot change it.
 - **Do not take cash as well** once you see **Paid digitally**.
 - Closing the payment page does not mean the money arrived. Only **Paid digitally** means it did.
-- If the payment does not go through, the app tells you why and the button changes to **Try digital payment again**. Try again or take cash.
+- If the payment does not go through, the app tells you why and the button changes to **Try digital payment again**. Try again, or tap **Take cash instead**.
 - If the app says online payment is not available for this restaurant, take cash.
 
 ### If you see Still not confirmed
@@ -1000,7 +1000,9 @@ After you tap **I've reached the customer** on a COD order, the card **Customer 
 The payment can still arrive later. Ask the customer to check their UPI or bank app first.
 
 - **The money has left their account**: do not take cash. Tap **Try digital payment again**. If it is still not confirmed, message support and wait.
-- **The money has not left**: you can take cash. Ask the customer not to pay on that page any more. Then confirm the delivery straight away.
+- **The money has not left**: tap **Take cash instead**. Take the cash when the app says that the customer can no longer pay online. Then confirm the delivery.
+- **The app could not make sure that the page is closed**: take cash only if the money has not left. Ask the customer not to pay on that page any more.
+- **No Take cash instead button**: the app checks when you tap **Confirm delivery**. Read the message before you tap it again. If the customer has already paid online, give the cash back.
 - **They paid both ways**: raise a **Payment** ticket with the order code. The Flavrly team returns one payment. It does not happen by itself.
 
 ### Remember
@@ -1029,7 +1031,7 @@ COD ऑर्डर पर **I've reached the customer** दबाने के 
 - रकम हमेशा ऑर्डर की कुल रकम होती है। आप उसे बदल नहीं सकते।
 - **Paid digitally** दिखने के बाद **कैश न लें**।
 - पेमेंट पेज बंद होने का मतलब यह नहीं कि पैसे आ गए। सिर्फ़ **Paid digitally** का मतलब है कि पैसे आ गए।
-- पेमेंट न हो तो ऐप कारण बताता है और बटन **Try digital payment again** बन जाता है। दोबारा कोशिश करें या कैश लें।
+- पेमेंट न हो तो ऐप कारण बताता है और बटन **Try digital payment again** बन जाता है। दोबारा कोशिश करें या **Take cash instead** दबाएं।
 - अगर ऐप बताए कि इस रेस्टोरेंट के लिए ऑनलाइन पेमेंट उपलब्ध नहीं है, तो कैश लें।
 
 ### अगर Still not confirmed दिखे
@@ -1037,7 +1039,9 @@ COD ऑर्डर पर **I've reached the customer** दबाने के 
 पेमेंट बाद में भी आ सकता है। पहले ग्राहक से उनका UPI या बैंक ऐप देखने को कहें।
 
 - **खाते से पैसे कट गए हैं**: कैश न लें। **Try digital payment again** दबाएं। फिर भी कन्फ़र्म न हो तो सपोर्ट को मैसेज करें और इंतज़ार करें।
-- **पैसे नहीं कटे हैं**: आप कैश ले सकते हैं। ग्राहक से कहें कि अब उस पेज पर पेमेंट न करें। फिर तुरंत डिलीवरी कन्फ़र्म करें।
+- **पैसे नहीं कटे हैं**: **Take cash instead** दबाएं। जब ऐप बताए कि ग्राहक अब ऑनलाइन पेमेंट नहीं कर सकता, तब कैश लें। फिर डिलीवरी कन्फ़र्म करें।
+- **ऐप पक्का न कर सके कि पेज बंद हो गया है**: कैश तभी लें जब पैसे न कटे हों। ग्राहक से कहें कि अब उस पेज पर पेमेंट न करें।
+- **Take cash instead बटन न हो**: **Confirm delivery** दबाने पर ऐप जांच करता है। दोबारा दबाने से पहले मैसेज पढ़ें। अगर ग्राहक ऑनलाइन पेमेंट कर चुका है, तो कैश लौटा दें।
 - **दोनों तरह से पैसे दे दिए**: ऑर्डर कोड के साथ **Payment** टिकट बनाएं। Flavrly टीम एक पेमेंट लौटाती है। यह अपने आप नहीं होता।
 
 ### याद रखें
@@ -1249,7 +1253,7 @@ COD कैश आपकी कमाई का हिस्सा नहीं �
         ],
         correctIndex: 3,
         explanation:
-          'Closing the page is not proof of payment. Wait for Paid digitally. If the payment does not go through, try again or take cash.',
+          'Closing the page is not proof of payment. Wait for Paid digitally. If the payment does not go through, try again or tap Take cash instead.',
         translations: {
           hi: {
             prompt: 'ग्राहक ने पेमेंट पेज बंद कर दिया, लेकिन ऐप में अभी भी Confirming payment… दिख रहा है। इसका क्या मतलब है?',
@@ -1260,7 +1264,7 @@ COD कैश आपकी कमाई का हिस्सा नहीं �
               'ऐप अभी जांच रहा है; सिर्फ़ Paid digitally का मतलब है कि पैसे आ गए',
             ],
             explanation:
-              'पेज बंद होना पेमेंट का सबूत नहीं है। Paid digitally का इंतज़ार करें। पेमेंट न हो तो दोबारा कोशिश करें या कैश लें।',
+              'पेज बंद होना पेमेंट का सबूत नहीं है। Paid digitally का इंतज़ार करें। पेमेंट न हो तो दोबारा कोशिश करें या Take cash instead दबाएं।',
           },
         },
       },

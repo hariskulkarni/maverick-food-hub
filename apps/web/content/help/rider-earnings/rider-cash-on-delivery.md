@@ -25,11 +25,17 @@ The amount is always the order total. You can't change it. If you see **Online p
 
 ## If the payment isn't confirmed
 
-After about 4 minutes without an answer, the app shows **Still not confirmed**. The payment can still arrive later, so check before you take cash:
+After about 4 minutes without an answer, the app shows **Still not confirmed**. The payment can still arrive later. If the money has left the customer's account, do not take cash. Tap **Try digital payment again**. If it still isn't confirmed, message support from **Profile > Messages** and wait for the answer.
 
-1. Ask the customer to open their UPI or bank app and see if the money has left their account.
-2. **The money has left**: do not take cash. Tap **Try digital payment again**. If the payment has arrived, the app tells you the order is already paid. If it still isn't confirmed, message support from **Profile > Messages** and wait for the answer.
-3. **The money has not left**: you can take cash. Ask the customer not to pay on that payment page any more. Then enter the delivery code and tap **Confirm delivery** straight away.
+## If the customer wants to pay cash after all
+
+Do not take the cash yet. Tap **Take cash instead** first. The app checks the payment and closes the payment page. Then do what it says:
+
+1. **The customer can no longer pay online**: take the cash, enter the delivery code and tap **Confirm delivery**.
+2. **Paid digitally**: the customer has already paid. Do not take cash.
+3. **We could not make sure that the payment page is closed**: ask the customer to check their UPI or bank app. If the money has left, do not take cash: wait, or message support. If it has not left, take the cash and ask them not to pay on that page.
+
+If your app has no **Take cash instead** button, the check runs when you tap **Confirm delivery**. If a message appears, read it and do what it says before you tap **Confirm delivery** again. If the customer has already paid online, give the cash back.
 
 If a customer paid both in cash and online, raise a **Payment** ticket in **Help & Support** with the order code. The Flavrly team checks it and returns one of the two payments. This does not happen by itself.
 

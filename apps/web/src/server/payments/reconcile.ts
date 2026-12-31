@@ -29,6 +29,7 @@
 import { prisma } from '../db';
 import { log } from '../log';
 import { maybeAutoAccept, transitionOrder } from '../orders';
+import { riderTold } from '../rider-cod';
 import { resolvePhonePeConfig } from './phonepe';
 import { getOrderStatus, getRefundStatus, toPaisa, type OrderStatusResult } from './phonepe-api';
 import {
@@ -192,7 +193,7 @@ export async function reconcilePhonePePayment(
       await maybeAutoAccept(payment.orderId, payment.order.branch.restaurantId).catch((e) =>
         log.error({ err: (e as Error).message, orderId: payment.orderId }, 'phonepe: auto-accept failed'),
       );
-      await settleCodCollection(payment.orderId, Number(payment.amount), attempt?.paymentMode).catch((e) =>
+      await settleCashOrder(payment, 'PhonePe', attempt?.paymentMode).catch((e) =>
         log.error({ err: (e as Error).message, orderId: payment.orderId }, 'phonepe: COD settle failed'),
       );
       log.info({ paymentId, orderId: payment.orderId, mode: attempt?.paymentMode }, 'phonepe payment captured');
@@ -237,7 +238,8 @@ export async function reconcilePhonePePayment(
  * short of RECONCILED: reconciliation is a finance action, and pretending it
  * already happened would hide the payment from the deposit workflow.
  *
- * No-op for ordinary online orders, which have no CodCollection row.
+ * No-op for ordinary online orders, which have no CodCollection row. When the rider has the cash (recorded, or
+ * told to take it), the cash record keeps it and gets a note about the online payment.
  */
 export async function settleCodCollection(
   orderId: string,
@@ -245,20 +247,27 @@ export async function settleCodCollection(
   paymentMode?: string | null,
   gateway = 'PhonePe',
 ): Promise<{ cashAlreadyTaken: boolean }> {
-  const read = () =>
-    prisma.codCollection.findUnique({
-      where: { orderId },
-      select: { id: true, status: true, notes: true, amountCollected: true },
-    });
-  const cod = await read();
+  const cod = await prisma.codCollection.findUnique({
+    where: { orderId },
+    select: { id: true, status: true, notes: true, amountCollected: true },
+  });
   if (!cod) return { cashAlreadyTaken: false };
-  // Already handled: by an earlier run of this function (zero cash), or by a rider who took cash.
-  if (cod.status !== 'PENDING_COLLECTION') return { cashAlreadyTaken: Number(cod.amountCollected ?? 0) > 0 };
+  const open = cod.status === 'PENDING_COLLECTION';
+  if (open ? riderTold(cod.notes) === 'CASH' : Number(cod.amountCollected ?? 0) > 0) {
+    if (!cod.notes?.includes(ALSO_ONLINE)) {
+      await prisma.codCollection.updateMany({
+        where: { id: cod.id, notes: cod.notes },
+        data: { notes: [cod.notes, `${ALSO_ONLINE} ₹${amount.toFixed(2)} (${gateway}). One payment must be returned.`].filter(Boolean).join(' ') },
+      });
+    }
+    return { cashAlreadyTaken: true };
+  }
+  if (!open) return { cashAlreadyTaken: false }; // an earlier run of this function: zero cash
 
   try {
     await prisma.codCollection.update({
-      // Only while still open: the rider may record cash between the read above and this write.
-      where: { id: cod.id, status: 'PENDING_COLLECTION' },
+      // Only as read above: meanwhile the rider may have recorded cash or been told to take it.
+      where: { id: cod.id, status: 'PENDING_COLLECTION', notes: cod.notes },
       data: {
         status: 'COLLECTED',
         // Zero cash: the rider is carrying nothing for this order.
@@ -271,10 +280,38 @@ export async function settleCodCollection(
     });
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2025') throw e;
-    return { cashAlreadyTaken: Number((await read())?.amountCollected ?? 0) > 0 };
+    return settleCodCollection(orderId, amount, paymentMode, gateway);
   }
   log.info({ orderId, amount }, 'COD collection settled digitally');
   return { cashAlreadyTaken: false };
+}
+
+const ALSO_ONLINE = 'The customer also paid online:';
+
+/**
+ * What a captured payment means for a cash order: no cash is due any more, or the customer has paid twice and
+ * people must decide which payment goes back. Safe to repeat; one email a day per payment.
+ */
+export async function settleCashOrder(
+  p: Pick<Payment, 'id' | 'orderId' | 'amount' | 'credentialOwnerId'>,
+  gateway: 'Razorpay' | 'PhonePe',
+  paymentMode?: string | null,
+): Promise<void> {
+  const amount = Number(p.amount);
+  if (!(await settleCodCollection(p.orderId, amount, paymentMode, gateway)).cashAlreadyTaken) return;
+  const [{ alertOperators }, order] = await Promise.all([
+    import('../razorpay/shared'),
+    prisma.order.findUniqueOrThrow({ where: { id: p.orderId }, select: { code: true, branch: { select: { restaurantId: true } } } }),
+  ]);
+  await alertOperators({
+    ownerId: p.credentialOwnerId,
+    restaurantId: order.branch.restaurantId,
+    kind: 'cod.paid_twice',
+    entityId: p.id,
+    windowMin: 24 * 60,
+    subject: `Refund due: a cash order was also paid online (${order.code})`,
+    body: `The rider took cash for this order and the customer also paid ₹${amount.toFixed(2)} online (${gateway}). A refund of one of the two payments is due. Nothing was refunded automatically. Ask the rider and the customer, then return one payment.`,
+  });
 }
 
 /**

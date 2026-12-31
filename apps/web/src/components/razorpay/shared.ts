@@ -98,4 +98,4 @@ export function deadline(respondBy: string | null, now = Date.now()): { date: st
 }
 
 export const needsAttention = (a: RzpAttention) =>
-  a.openDisputes + a.failedRefunds + a.extraCaptures + a.amountMismatches + a.deadLetteredEvents > 0;
+  a.openDisputes + a.failedRefunds + a.extraCaptures + a.amountMismatches + a.paidCashToo + a.deadLetteredEvents > 0;

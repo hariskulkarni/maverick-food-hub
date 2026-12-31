@@ -3,6 +3,7 @@
  *
  *   POST /api/rider/assignments/[id]/collect-online  → open a PhonePe PayPage or a Razorpay payment link
  *   GET  /api/rider/assignments/[id]/collect-online  → poll until it settles
+ *   POST /api/rider/assignments/[id]/take-cash       → close it again and take cash (its own route)
  *
  * Why this exists: a large share of Indian doorstep "cash" orders end with the
  * customer wanting to pay by UPI instead. Today the rider has no way to accept
@@ -24,6 +25,7 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
+import { setRiderTold } from '@/server/rider-cod';
 import { rateLimit } from '@/server/http/rate-limit';
 import { startOnlinePayment, OnlinePaymentError } from '@/server/payments/online';
 import { checkoutGateway } from '@/server/payments';
@@ -93,6 +95,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             // Shorter than web checkout: the rider is standing at the door.
             expireAfterSec: 300,
           });
+    await setRiderTold(prisma, order.id, null);
     log.info({ orderId: order.id, riderId: assignment.riderId }, 'rider opened digital COD collection');
     return Response.json({
       ok: true,
@@ -121,12 +124,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!assignment) return new Response('Not found', { status: 404 });
 
   const { payments } = assignment.order;
+  /** From here on the rider knows that no cash is due, so confirming the delivery needs no reminder. */
+  const answer = async (body: { state: string; [k: string]: unknown }) => {
+    if (body.state === 'COMPLETED') await setRiderTold(prisma, assignment.order.id, 'PAID');
+    return Response.json(body);
+  };
   const payment = payments[0];
   if (!payment) return Response.json({ state: 'NONE' });
 
   // An earlier page can be paid after a newer one was opened.
   if (payments.some((p) => p.status === PaymentStatus.CAPTURED)) {
-    return Response.json({ state: 'COMPLETED', paymentStatus: PaymentStatus.CAPTURED });
+    return answer({ state: 'COMPLETED', paymentStatus: PaymentStatus.CAPTURED });
   }
   /** Before the rider is told to take cash, every earlier Razorpay page must be known to be unpaid. */
   const earlier = async (): Promise<'COMPLETED' | 'PENDING' | 'FAILED'> => {
@@ -139,7 +147,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   };
 
   if (payment.status === PaymentStatus.REFUNDED) {
-    return Response.json({ state: 'COMPLETED', paymentStatus: payment.status });
+    return answer({ state: 'COMPLETED', paymentStatus: payment.status });
   }
 
   if (payment.providerName === 'razorpay') {
@@ -147,7 +155,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const expireAt = (payment.providerData as { expireAt?: number } | null)?.expireAt ?? 0;
     const over = state === 'UNPAID' && (payment.status === PaymentStatus.FAILED || expireAt < Date.now());
     const shown = state === 'CAPTURED' ? 'COMPLETED' : over ? await earlier() : 'PENDING';
-    return Response.json({
+    return answer({
       state: shown,
       indeterminate: state === 'UNKNOWN',
       error: shown === 'FAILED' ? 'The payment page has closed and no money was taken. Open it again, or take cash.' : undefined,
@@ -157,7 +165,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const outcome = await reconcilePhonePePayment(payment.id);
   const shown =
     outcome.status === PaymentStatus.CAPTURED ? 'COMPLETED' : outcome.status === PaymentStatus.FAILED ? await earlier() : 'PENDING';
-  return Response.json({
+  return answer({
     state: shown,
     paymentStatus: outcome.status,
     indeterminate: Boolean(outcome.indeterminate),
