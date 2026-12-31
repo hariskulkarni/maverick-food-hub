@@ -1,11 +1,11 @@
 import { prisma } from '@/server/db';
-import { requireTenantAdmin } from '@/server/tenancy';
+import { requireAdminReportScope } from '@/server/reports/admin-branch';
 import { Card, CardContent } from '@/components/ui/card';
 import { salesSeries, bestSellers, leastSellers, riderPerformance, customerInsights } from '@/server/analytics';
 import { ChartsClient } from '../charts-client';
 import { money } from '@/lib/utils';
 import { ReportRangePicker } from '@/app/_components/report-range-picker';
-import { resolveGroupReport, groupSalesSeries, childBreakdownRange } from './_group-metrics';
+import { groupSalesSeries, childBreakdownRange } from './_group-metrics';
 import { Network, Info } from 'lucide-react';
 import { NoBranchNotice } from '../no-branch-notice';
 import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
@@ -30,14 +30,11 @@ export const REPORTS = [
 ];
 
 export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boolean }) {
-  const restaurant = await requireTenantAdmin();
-  const branch = await prisma.branch.findFirst({ where: { restaurantId: restaurant.id }, orderBy: STAFF_BRANCH_ORDER });
-  if (!branch) return <NoBranchNotice />;
-
   // Group scope: roll the sales chart + per-restaurant breakdown up across the
   // group when this is a parent with rollup enabled; otherwise this restaurant's branches.
-  const report = await resolveGroupReport(restaurant.id);
-  const ids = report.branchIds; // every branch of this restaurant (or the group) — P1-9
+  const { restaurant, report, branchIds: ids } = await requireAdminReportScope();
+  const branch = await prisma.branch.findFirst({ where: { restaurantId: restaurant.id }, orderBy: STAFF_BRANCH_ORDER });
+  if (!branch) return <NoBranchNotice />;
 
   const [sales, bs, ls, rp, ci, breakdown] = await Promise.all([
     report.rollup ? groupSalesSeries(ids, 30) : salesSeries(ids, 30),
@@ -71,6 +68,11 @@ export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boo
         </div>
       )}
 
+      <p className="text-sm text-muted-foreground">
+        {report.rollup
+          ? <>Downloads cover <span className="font-medium">your whole group</span>: {report.ctx.restaurants.map((r) => r.name).join(', ')}.</>
+          : <>Downloads cover <span className="font-medium">{restaurant.name}</span> only{ids.length > 1 ? `, all ${ids.length} outlets together` : ''}.</>}
+      </p>
       <ReportRangePicker apiBase="/api/admin/reports" reports={REPORTS} />
 
       <Card><CardContent className="p-5"><h3 className="font-semibold mb-3">Sales (30 days){report.rollup ? ' · group' : ''}</h3><ChartsClient kind="sales" data={sales as any} /></CardContent></Card>

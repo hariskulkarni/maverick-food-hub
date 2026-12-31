@@ -59,6 +59,7 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
         <HelpButton appArea="admin.orders" />
       </div>
       <PauseControl
+        renderedAt={Date.now()}
         branchId={primaryBranchId}
         notOpen={now.state === 'closed' || now.state === 'off' ? now.label : null}
         initial={{
@@ -74,6 +75,7 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
         isGroup={scope.multi}
         restaurantOptions={restaurantOptions}
         initial={JSON.parse(JSON.stringify(annotated))}
+        renderedAt={Date.now()}
       />
     </div>
   );

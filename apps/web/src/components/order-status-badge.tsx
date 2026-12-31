@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge';
-import { STATUS_LABELS } from '@/lib/utils';
+import { customerStatusLabel, type STATUS_LABELS } from '@/lib/utils';
 
 const VARIANT: Record<string, 'default' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' | 'muted'> = {
   RECEIVED: 'warning',
@@ -14,6 +14,6 @@ const VARIANT: Record<string, 'default' | 'secondary' | 'success' | 'warning' | 
   PAYMENT_FAILED: 'destructive'
 };
 
-export function OrderStatusBadge({ status }: { status: keyof typeof STATUS_LABELS }) {
-  return <Badge variant={VARIANT[status] ?? 'default'}>{STATUS_LABELS[status]}</Badge>;
+export function OrderStatusBadge({ status, fulfillmentType }: { status: keyof typeof STATUS_LABELS; fulfillmentType?: string | null }) {
+  return <Badge variant={VARIANT[status] ?? 'default'}>{customerStatusLabel(status, fulfillmentType)}</Badge>;
 }

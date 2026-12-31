@@ -644,7 +644,7 @@ function ScheduleSection({ itemId }: { itemId: string }) {
       });
       if (!r.ok) { await reportApiError(r, 'Schedule save failed'); return; }
       toast.success('Schedule saved');
-      setHasSchedule(true);
+      setHasSchedule(days.some((d) => !d.closed));
     } finally {
       setBusy(false);
     }
@@ -655,10 +655,7 @@ function ScheduleSection({ itemId }: { itemId: string }) {
     setBusy(true);
     try {
       const allClosed = Array.from({ length: 7 }, (_, d) => ({ dayOfWeek: d, openMin: 0, closeMin: 0, closed: true }));
-      // PUT with all-closed = no effective rows; but we'd prefer to truly clear. Send all-closed (server stores 0/0 rows).
-      // To restore "always available", we instead send a PUT that deletes — easiest: hit PUT with all-closed and treat that
-      // in the UI as "no schedule" by deleting on the server side. The server stores zeros; getter returns hasSchedule=true.
-      // Simpler: just call PUT with all-closed (matches "no orders any day"). For true reset users can re-toggle days open.
+      // All days off counts as no schedule (isDishAvailableNow).
       const r = await fetch(`/api/admin/menu/items/${itemId}/schedule`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -666,8 +663,8 @@ function ScheduleSection({ itemId }: { itemId: string }) {
       });
       if (!r.ok) { await reportApiError(r, 'Schedule reset failed'); return; }
       setDays(allClosed);
-      setHasSchedule(true);
-      toast.success('All days set to closed');
+      setHasSchedule(false);
+      toast.success('Schedule removed');
     } finally {
       setBusy(false);
     }

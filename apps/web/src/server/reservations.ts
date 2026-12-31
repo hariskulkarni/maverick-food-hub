@@ -180,29 +180,35 @@ export async function createReservation(input: CreateReservationInput) {
 }
 
 /**
- * Confirm a reservation (PENDING → CONFIRMED) and record the deposit ref.
+ * Confirm a reservation (PENDING → CONFIRMED): the table is held.
  *
- * `paid` controls the depositPaid flag:
- *   - true  (default) — money has actually changed hands (online capture, or an
- *     admin manually confirming). depositPaid = true.
- *   - false — the table is held but the deposit is NOT yet collected (cash on
- *     arrival, or a zero-deposit booking). depositPaid stays false so reporting
- *     and the dine-in deposit credit never over-credit an uncollected deposit.
+ * Confirming alone says nothing about money. Only `paid: true` (a verified online
+ * payment) marks the deposit collected; without it the deposit stays as it is, so
+ * the dine-in deposit credit never covers money that did not come.
  */
 export async function confirmReservation(
   id: string,
-  depositPaymentRef: string,
+  depositPaymentRef?: string,
   opts: { paid?: boolean } = {}
 ) {
-  const paid = opts.paid ?? true;
   // Checked in the write itself, so a cancellation at the same moment is not undone.
   const { count } = await prisma.reservation.updateMany({
     where: { id, status: { in: [ReservationStatus.PENDING, ReservationStatus.CONFIRMED] } },
-    data: { status: ReservationStatus.CONFIRMED, depositPaid: paid, depositPaymentRef },
+    data: { status: ReservationStatus.CONFIRMED, depositPaymentRef, ...(opts.paid && { depositPaid: true }) },
   });
   const r = await prisma.reservation.findUniqueOrThrow({ where: { id } });
   if (!count) throw new Error(`Reservation cannot be confirmed from status ${r.status}`);
   return r;
+}
+
+/** Staff took the deposit themselves, for example in cash. */
+export async function markDepositReceived(id: string, ref = 'staff') {
+  const { count } = await prisma.reservation.updateMany({
+    where: { id, status: { in: LIVE_STATUSES }, depositPaid: false, depositAmount: { gt: 0 } },
+    data: { depositPaid: true, depositPaymentRef: ref },
+  });
+  if (!count) throw new Error('This booking has no deposit left to receive');
+  return prisma.reservation.findUniqueOrThrow({ where: { id } });
 }
 
 /**

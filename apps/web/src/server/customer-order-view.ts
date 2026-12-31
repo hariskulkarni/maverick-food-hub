@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { isUnpaid } from '@/lib/kot';
 
 /**
  * What the customer order tracker (orders/[id]) loads. P1-5: explicit selects — the result is
@@ -22,3 +23,7 @@ export const CUSTOMER_ORDER_INCLUDE = {
     }
   }
 } satisfies Prisma.OrderInclude;
+
+/** The hand-over codes stay on the server until the order is paid: before that there is nothing to hand over. */
+export const withoutUnpaidCodes = <T extends { status: string; deliveryOtp: string | null; pickupCode: string | null }>(o: T): T =>
+  isUnpaid(o.status) ? { ...o, deliveryOtp: null, pickupCode: null } : o;

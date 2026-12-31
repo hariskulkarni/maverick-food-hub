@@ -246,7 +246,7 @@ function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; va
       <Icon className="size-5" />
       <div>
         <div className="text-[10px] uppercase tracking-wider opacity-70">{label}</div>
-        <div className="font-bold text-xl leading-none">{value.toLocaleString()}</div>
+        <div className="font-bold text-xl leading-none">{value.toLocaleString('en-IN')}</div>
       </div>
     </div>
   );

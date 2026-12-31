@@ -48,7 +48,8 @@ export function OrdersBoard({
   channels,
   isGroup = false,
   restaurantOptions = [],
-  initial
+  initial,
+  renderedAt
 }: {
   branchId: string;
   /** Primary channel to subscribe to (the active restaurant's branch). */
@@ -62,6 +63,8 @@ export function OrdersBoard({
   /** Restaurants for the per-restaurant filter (empty when single-restaurant). */
   restaurantOptions?: RestaurantOption[];
   initial: Order[];
+  /** Server time of this render: the browser's first draw must use the same clock, or React error #418 follows. */
+  renderedAt: number;
 }) {
   const [orders, setOrders] = useState<Order[]>(initial);
   const [filter, setFilter] = useState<string>('ACTIVE');
@@ -75,8 +78,8 @@ export function OrdersBoard({
   const [alerts, setAlerts] = useState<PendingAlert[]>(() => initial.filter((o) => o.status === 'RECEIVED').map((o) => ({ orderId: o.id, code: o.code })));
   // Sync safety net — tracks last successful pull from /api/admin/orders/snapshot.
   // Triggers the amber "Synced Xs ago" pill in the header when stale.
-  const [lastSyncAt, setLastSyncAt] = useState<number>(Date.now());
-  const [nowTick, setNowTick] = useState<number>(Date.now());
+  const [lastSyncAt, setLastSyncAt] = useState<number>(renderedAt);
+  const [nowTick, setNowTick] = useState<number>(renderedAt);
   const [refreshing, setRefreshing] = useState(false);
   // Known-ids: orders we've already surfaced through SSE or a prior snapshot,
   // so the periodic snapshot doesn't re-fire the chime for already-known

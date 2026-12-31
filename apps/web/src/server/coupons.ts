@@ -15,6 +15,12 @@
 export const FIRST_ORDER_COUPON = '[FIRST_ORDER]';
 export const isFirstOrderCoupon = (c: { description?: string | null }) => !!c.description?.startsWith(FIRST_ORDER_COUPON);
 
+/** "After N orders" is stored the same way: "[AFTER:3] Loyalty bonus". Null when the coupon has no such rule. */
+export const ordersNeeded = (c: { description?: string | null }): number | null => {
+  const n = c.description?.match(/^\[AFTER:(\d+)\]/)?.[1];
+  return n ? Number(n) : null;
+};
+
 export type LegacyCouponRow = {
   isActive: boolean;
   validFrom: Date | null;

@@ -14,6 +14,7 @@ const Body = z.object({
     selectedModifierOptionIds: z.array(z.string()).max(50).optional()
   })).max(100),
   couponCode: z.string().optional(),
+  autoCoupon: z.boolean().optional(),
   walletApply: z.number().nonnegative().optional(),
   loyaltyApply: z.number().nonnegative().optional()
 });

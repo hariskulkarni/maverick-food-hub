@@ -58,7 +58,7 @@ This never creates an order. It works at any time, also while customers pay with
 
 1. In `apps/web/.env.demo` check `DEMO_MODE=true`, `NEXTAUTH_URL=https://demo.flavrly.in` and a `DATABASE_URL` that is not the live one. Then run `scripts/fix-demo.sh` on the VPS, after the live deploy.
 2. On the demo, connect Razorpay with test keys in the **Demo orders** tab. Its webhook URL starts with `https://demo.flavrly.in`.
-3. Check that no PhonePe is connected there, because PhonePe is used first.
+3. If PhonePe is connected there too, Razorpay is used for new payments. Exception: an outlet with its own PhonePe keeps it over its parent's Razorpay.
 
 - [ ] Order and pay by card and netbanking: success, failure, closed window.
 - [ ] The webhook arrives ("Last message from Razorpay" in setup).

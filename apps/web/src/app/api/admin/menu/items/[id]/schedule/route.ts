@@ -42,8 +42,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const closed = r.startMin === 0 && r.endMin === 0;
     return { dayOfWeek: d, openMin: r.startMin, closeMin: r.endMin, closed };
   });
-  // If no rows at all, treat as "always available" (caller sees all closed/default — UI distinguishes via hasSchedule).
-  return Response.json({ hasSchedule: rows.length > 0, days });
+  // No rows, or every day off, means "always available" (isDishAvailableNow).
+  return Response.json({ hasSchedule: days.some((d) => !d.closed), days });
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -3,7 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { LATE_MONEY_MS } from '@/lib/phone-order';
 import { branchOrdering } from './branch-pause';
-import { isCategoryAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
 import { prisma } from './db';
 import { isBranchOpenAt } from './operating-hours';
 import { checkoutGateway } from './payments';
@@ -50,7 +50,7 @@ export async function orderUnavailable(orderId: string, now = new Date()): Promi
         where: { isFreebie: false },
         select: {
           name: true, selectedVariantName: true, modifiersSummary: true,
-          menuItem: { include: { category: { include: { availabilities: true } }, variants: true, modifierGroups: { include: { options: true } } } },
+          menuItem: { include: { category: { include: { availabilities: true } }, availabilities: true, variants: true, modifierGroups: { include: { options: true } } } },
           combo: { include: { items: { include: { menuItem: { select: { isAvailable: true } } } } } },
         },
       },
@@ -61,7 +61,7 @@ export async function orderUnavailable(orderId: string, now = new Date()): Promi
   for (const { name, selectedVariantName, modifiersSummary, menuItem: m, combo: c } of o.items) {
     if (c ? !c.isAvailable || c.items.some((i) => !i.menuItem.isAvailable) : !m?.isAvailable) return `${name} is sold out.`;
     if (!m) continue;
-    if (!isCategoryAvailableNow(m.category, now).available) return `${name} is not served right now.`;
+    if (!isCategoryAvailableNow(m.category, now).available || !isDishAvailableNow(m.availabilities, now).available) return `${name} is not served right now.`;
     const size = m.variants.find((v) => v.name === selectedVariantName);
     if (size && !size.isAvailable) return `${name} (${size.name}) is sold out.`;
     const options = m.modifierGroups.flatMap((g) => g.options);

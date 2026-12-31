@@ -233,6 +233,15 @@ async function crashOn(table: string, op: 'INSERT' | 'UPDATE', when: string) {
   return () => prisma.$executeRawUnsafe(`DROP TRIGGER ${name} ON "${table}"`);
 }
 
+/** Razorpay is used while both are connected, so a switch to PhonePe means Razorpay is disconnected. */
+const switchToPhonePe = async (s: Shop) => {
+  await connectPhonePe(s);
+  await disconnectRazorpay(s);
+};
+const disconnectRazorpay = async (s: Shop) => {
+  await prisma.integrationCredential.updateMany({ where: { restaurantId: s.id, provider: 'RAZORPAY' }, data: { status: 'DISCONNECTED' } });
+  await invalidateTag(`integration:${s.id}:RAZORPAY`);
+};
 const connectPhonePe = async (s: Shop) => {
   await prisma.integrationCredential.create({ data: { restaurantId: s.id, provider: 'PHONEPE', status: 'CONNECTED', configEncrypted: encryptJSON({ clientId: 'c', clientSecret: uid(), env: 'SANDBOX' }), summary: {} } });
   await invalidateTag(`integration:${s.id}:PHONEPE`);
@@ -1183,7 +1192,7 @@ describe('fixes after the review', () => {
   it('gateway switch: Razorpay cannot be asked, or the key was replaced since: PhonePe never opens over a possible payment', async () => {
     const s = await shop();
     const { orderId, rzpOrder } = await opened(s);
-    await connectPhonePe(s);
+    await switchToPhonePe(s);
     front.down.set(s.keyId, 'drop');
     expect((await payNow(orderId)).status).toBe(409);
     front.down.clear();
@@ -1191,6 +1200,7 @@ describe('fixes after the review', () => {
     rzp.addKey(`${s.keyId}n`, 'new', s.keyId);
     rzp.revokeKey(s.keyId);
     await saveRazorpayKeys(s.id, { keyId: `${s.keyId}n`, keySecret: 'new', webhookSecret: 'w-new' }, {});
+    await disconnectRazorpay(s);
     expect((await payNow(orderId)).status).toBe(409);
     expect(await status(orderId)).toBe('RECEIVED');
     const unpaid = await opened(await shop());

@@ -169,6 +169,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
           where: { isAvailable: true },
           orderBy: { sortOrder: 'asc' },
           include: {
+            availabilities: true,
             variants: { orderBy: { sortOrder: 'asc' } },
             modifierGroups: {
               orderBy: { sortOrder: 'asc' },
@@ -200,7 +201,8 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
       take: 4
     }).then(async (rows) => {
       const items = await prisma.menuItem.findMany({
-        where: { id: { in: rows.map((r) => r.menuItemId!).filter(Boolean) } }
+        where: { id: { in: rows.map((r) => r.menuItemId!).filter(Boolean) } },
+        include: { availabilities: true }
       });
       return rows
         .map((r) => ({ ...items.find((i) => i.id === r.menuItemId)!, soldCount: r._sum.quantity ?? 0 }))

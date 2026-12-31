@@ -280,7 +280,7 @@ export async function razorpaySetupStatus(restaurantId: string): Promise<RzpSetu
   ]);
   const blockers = keyBlockers(found, keys);
   if (razorpayNewPaymentsDisabled()) blockers.push({ code: 'PAYMENTS_PAUSED', message: 'New Razorpay payments are switched off for the whole platform.' });
-  if (has && activeGateway === 'PHONEPE') blockers.push({ code: 'PHONEPE_ACTIVE', message: 'PhonePe is also connected and is used first.' });
+  if (has && activeGateway === 'PHONEPE' && !blockers.length) blockers.push({ code: 'PHONEPE_ACTIVE', message: 'This restaurant has its own PhonePe, which is used before the shared Razorpay account.' });
   return {
     connection: !has ? 'DISCONNECTED' : !keys || (found.row && found.row.status !== 'CONNECTED') ? 'FAILED' : 'CONNECTED',
     owner: !has ? null : isPlatform ? { id: RAZORPAY_PLATFORM_OWNER, name: brand.name } : owner,

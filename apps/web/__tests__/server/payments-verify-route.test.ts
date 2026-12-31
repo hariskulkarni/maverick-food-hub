@@ -14,8 +14,13 @@ let providerName = 'phonepe';
 vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => ({ ok: true }) }));
 vi.mock('@/server/auth', () => ({ auth: async () => session }));
 vi.mock('@/server/payments', () => ({
-  paymentProvider: async () => ({ verifyPayment: async () => verifyResult }),
+  paymentProvider: async () => { throw new Error('asked the current gateway'); },
   isPhonePePayment: (n?: string | null) => n === 'phonepe'
+}));
+// A PhonePe payment is verified at PhonePe even when the restaurant's gateway is another one.
+vi.mock('@/server/payments/phonepe', () => ({
+  resolvePhonePeConfig: async () => ({}),
+  phonepeProvider: () => ({ verifyPayment: async () => verifyResult })
 }));
 vi.mock('@/server/db', () => ({
   prisma: {

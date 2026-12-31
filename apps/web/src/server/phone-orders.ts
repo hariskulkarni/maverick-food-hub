@@ -18,7 +18,7 @@ import {
   type PhoneOrderSavedAddress,
 } from '@/lib/phone-order';
 import { audit } from './audit';
-import { isCategoryAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
 import { quoteCart } from './checkout-quote';
 import { prisma } from './db';
 import { groupRootIdFor } from './group-scope';
@@ -217,7 +217,7 @@ export async function phoneMenu(staff: Staff, branchId: string) {
         availabilities: true,
         menuItems: {
           orderBy: { sortOrder: 'asc' },
-          include: { variants: { orderBy: { sortOrder: 'asc' } }, modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } } },
+          include: { availabilities: true, variants: { orderBy: { sortOrder: 'asc' } }, modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } } },
         },
       },
     }),
@@ -232,7 +232,7 @@ export async function phoneMenu(staff: Staff, branchId: string) {
         id: c.id,
         name: c.name,
         items: c.menuItems.map((m) => ({
-          id: m.id, name: m.name, price: itemPrice(m, m.price), isVeg: m.isVeg, isAvailable: m.isAvailable && served, description: m.description, imageUrl: m.imageUrl, spicyLevel: m.spicyLevel,
+          id: m.id, name: m.name, price: itemPrice(m, m.price), isVeg: m.isVeg, isAvailable: m.isAvailable && served && isDishAvailableNow(m.availabilities, now).available, description: m.description, imageUrl: m.imageUrl, spicyLevel: m.spicyLevel,
           variants: m.variants.map((v) => ({ id: v.id, name: v.name, price: itemPrice(m, v.price), isDefault: v.isDefault, isAvailable: v.isAvailable })),
           modifierGroups: m.modifierGroups.map((g) => ({
             id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, required: g.required,
@@ -268,10 +268,10 @@ async function price(staff: Staff, input: CartInput, customerId: string | null, 
   const dishIds = input.lines.flatMap((l) => ('menuItemId' in l ? [l.menuItemId] : []));
   const comboIds = input.lines.flatMap((l) => ('comboId' in l ? [l.comboId] : []));
   const [dishes, combos] = await Promise.all([
-    prisma.menuItem.findMany({ where: { id: { in: dishIds }, branchId: branch.id }, select: { name: true, category: { include: { availabilities: true } } } }),
+    prisma.menuItem.findMany({ where: { id: { in: dishIds }, branchId: branch.id }, select: { name: true, availabilities: true, category: { include: { availabilities: true } } } }),
     prisma.combo.findMany({ where: { id: { in: comboIds }, branchId: branch.id }, select: { name: true, items: { select: { menuItem: { select: { name: true, isAvailable: true } } } } } }),
   ]);
-  for (const d of dishes) if (!isCategoryAvailableNow(d.category).available) problems.push(`${d.name} is not served right now.`);
+  for (const d of dishes) if (!isCategoryAvailableNow(d.category).available || !isDishAvailableNow(d.availabilities).available) problems.push(`${d.name} is not served right now.`);
   for (const c of combos) {
     const gone = c.items.find((i) => !i.menuItem.isAvailable);
     if (gone) problems.push(`${c.name} cannot be ordered: ${gone.menuItem.name} is sold out.`);

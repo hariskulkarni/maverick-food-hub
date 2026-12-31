@@ -64,7 +64,8 @@ export function TablesClient({
           <DialogTrigger asChild>
             <Button onClick={openNew}><Plus className="size-4" /> Add table</Button>
           </DialogTrigger>
-          <TableDialog editing={editing} onDone={() => { setOpen(false); router.refresh(); }} />
+          {/* Mounted per opening: the form copies its row into state once. */}
+          {open && <TableDialog editing={editing} onDone={() => { setOpen(false); router.refresh(); }} />}
         </Dialog>
       </header>
 

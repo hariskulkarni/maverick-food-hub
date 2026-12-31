@@ -164,11 +164,11 @@ export function SignupBonusClient({
           </div>
 
           <div className="mt-5 grid grid-cols-2 md:grid-cols-5 gap-3">
-            <Stat icon={Gift}  label="Grants · 30d"      value={stats.grantsIssued.toLocaleString()} tone="primary" />
+            <Stat icon={Gift}  label="Grants · 30d"      value={stats.grantsIssued.toLocaleString('en-IN')} tone="primary" />
             <Stat icon={Coins} label="Credit issued · 30d" value={money(stats.totalCredited)}        tone="primary" />
             <Stat icon={Coins} label="Credit used · 30d"   value={money(stats.totalUsed)}            tone="success" />
-            <Stat icon={ShieldAlert} label="Revoked · 30d" value={stats.revokedCount.toLocaleString()} tone={stats.revokedCount > 0 ? 'warning' : 'muted'} />
-            <Stat icon={ShieldAlert} label="Refused · 30d" value={stats.refusedCount.toLocaleString()} tone={stats.refusedCount > 0 ? 'warning' : 'muted'} />
+            <Stat icon={ShieldAlert} label="Revoked · 30d" value={stats.revokedCount.toLocaleString('en-IN')} tone={stats.revokedCount > 0 ? 'warning' : 'muted'} />
+            <Stat icon={ShieldAlert} label="Refused · 30d" value={stats.refusedCount.toLocaleString('en-IN')} tone={stats.refusedCount > 0 ? 'warning' : 'muted'} />
           </div>
         </CardContent>
       </Card>

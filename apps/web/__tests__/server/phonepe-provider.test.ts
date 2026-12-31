@@ -311,15 +311,6 @@ describe('adapter — refund', () => {
 });
 
 describe('gateway selection', () => {
-  it('prefers a tenant PhonePe credential over a tenant Razorpay credential', async () => {
-    integrations.getConfig.mockImplementation(async (_r: string, provider: string) =>
-      provider === 'PHONEPE'
-        ? { clientId: 'A', clientSecret: 'B' }
-        : { keyId: 'rzp_x', keySecret: 'y' },
-    );
-    expect(await resolveGatewayKey('rest_1')).toBe('PHONEPE');
-  });
-
   it('uses Razorpay when that is the only tenant credential', async () => {
     integrations.getConfig.mockImplementation(async (_r: string, provider: string) =>
       provider === 'RAZORPAY' ? { keyId: 'rzp_x', keySecret: 'y' } : null,

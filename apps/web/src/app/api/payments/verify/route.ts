@@ -8,6 +8,7 @@ import { rateLimit } from '@/server/http/rate-limit';
 import { auth } from '@/server/auth';
 import { releaseOrderAfterCapture } from '@/server/payments/reconcile';
 import { confirmRazorpayCheckout } from '@/server/payments/razorpay-order-state';
+import { phonepeProvider, resolvePhonePeConfig } from '@/server/payments/phonepe';
 import { toPaisa } from '@/server/payments/phonepe-api';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
@@ -51,7 +52,9 @@ export async function POST(req: NextRequest) {
     if (outcome === 'CAPTURED') return Response.json({ ok: true });
     return Response.json({ ok: false, pending: true, error: 'Your payment is still being confirmed.' }, { status: 202 });
   }
-  const provider = await paymentProvider(orderRow.branch?.restaurantId);
+  // A PhonePe payment is asked about at PhonePe, whatever gateway new payments use now.
+  const phonePe = isPhonePePayment(payment.providerName) ? await resolvePhonePeConfig(orderRow.branch?.restaurantId) : null;
+  const provider = phonePe ? phonepeProvider(phonePe) : await paymentProvider(orderRow.branch?.restaurantId);
   const verified = await provider.verifyPayment({ providerOrderId: data.providerOrderId, providerPaymentId: data.providerPaymentId, signature: data.signature });
 
   // Same rule as reconcilePhonePePayment: another amount than ours is not a payment of this order.
