@@ -28,6 +28,44 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe('our own Photon', () => {
+  const own = () => f.mockImplementation(async () => new Response(JSON.stringify(photon)));
+  it('answers while somebody types, without the queue', async () => {
+    vi.stubEnv('PHOTON_URL', 'http://127.0.0.1:2322/');
+    own();
+    const { suggest } = await import('@/server/geo/autocomplete');
+    expect((await Promise.all([suggest('br'), suggest('bro'), autocomplete('brod')])).map((p) => p.length)).toEqual([2, 2, 2]);
+    expect(f.mock.calls.every(([url]) => url.startsWith('http://127.0.0.1:2322/api?'))).toBe(true);
+  });
+  it('names landmarks near a pin', async () => {
+    vi.stubEnv('PHOTON_URL', 'http://127.0.0.1:2322');
+    own();
+    const { nearbyLandmarks } = await import('@/server/geo/autocomplete');
+    expect((await nearbyLandmarks({ lat: 16.3, lng: 80.4 }))[0]!.label).toMatch(/^Brodipet/);
+    expect(f.mock.calls[0]![0]).toContain('/reverse?lat=16.3&lon=80.4&radius=0.3');
+  });
+  it('is never the public server', async () => {
+    const { ownPhotonUrl, suggest } = await import('@/server/geo/autocomplete');
+    for (const url of ['', 'https://photon.komoot.io', 'https://PHOTON.komoot.io/', 'http://photon.komoot.io:80']) {
+      vi.stubEnv('PHOTON_URL', url);
+      expect(ownPhotonUrl(), url).toBeNull();
+      await expect(suggest('brod')).rejects.toThrow();
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+it('NOMINATIM_URL moves both Nominatim calls', async () => {
+  vi.stubEnv('NOMINATIM_URL', 'http://127.0.0.1:8080/');
+  f.mockResolvedValue(ok([]));
+  await geo.searchAddresses('a');
+  const reverse = geo.reverseGeocode(16, 80);
+  await vi.advanceTimersByTimeAsync(1500);
+  await reverse;
+  expect(f.mock.calls.map(([url]) => url.split('?')[0])).toEqual(['http://127.0.0.1:8080/search', 'http://127.0.0.1:8080/reverse']);
 });
 
 describe('autocomplete (Photon)', () => {

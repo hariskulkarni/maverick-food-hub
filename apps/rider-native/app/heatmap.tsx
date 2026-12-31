@@ -23,6 +23,10 @@ import { dispatch, type HeatmapPoint, type DemandIntensity, type FoundPlace } fr
 import { ApiError } from '../lib/api';
 import { PlaceSearch } from '../components/place-search';
 import { DemandHeatmap } from '../components/demand-heatmap';
+import { GuidanceView } from '../components/guidance-view';
+import { OfflineMapCard } from '../components/offline-map-card';
+import { RouteCard } from '../components/route-card';
+import { useRiderRoute } from '../lib/use-rider-route';
 import { ScreenHeader } from '../components/screen-header';
 
 /** Chip colour treatment for each intensity band. */
@@ -69,6 +73,20 @@ export default function HeatmapScreen() {
   const [found, setFound] = useState<FoundPlace | null>(null);
   const [rider, setRider] = useState<{ lat: number; lng: number } | null>(null);
 
+  // The way to a searched place, when the rider asks for it.
+  const [routing, setRouting] = useState(false);
+  const goal = routing ? found : null;
+  const route = useRiderRoute({
+    routeKey: goal ? `place:${goal.lat},${goal.lng}` : null,
+    position: rider,
+    to: goal,
+    fetchRoute: (from) => dispatch.routeTo(from, goal!),
+  });
+  const pickPlace = useCallback((p: FoundPlace | null) => {
+    setFound(p);
+    setRouting(false);
+  }, []);
+
   // The last known position is enough to centre the map; never asks for permission here.
   useEffect(() => {
     let cancelled = false;
@@ -112,6 +130,8 @@ export default function HeatmapScreen() {
     setRefreshing(false);
   }, [load]);
 
+  if (goal && route.guiding) return <GuidanceView route={route} label={goal.label} target={goal} />;
+
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title="Demand Map" />
@@ -145,11 +165,18 @@ export default function HeatmapScreen() {
           {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
 
           <View style={styles.searchWrap}>
-            <PlaceSearch place={found} onPlace={setFound} rider={rider} />
+            <PlaceSearch
+              place={found}
+              onPlace={pickPlace}
+              rider={rider}
+              onRoute={rider && !routing ? () => setRouting(true) : undefined}
+            />
+            {goal ? <RouteCard route={route} label={goal.label} target={goal} /> : null}
           </View>
           <View style={styles.mapWrap}>
-            <DemandHeatmap key={rider ? 'located' : 'default'} points={points} rider={rider} found={found} />
+            <DemandHeatmap key={rider ? 'located' : 'default'} points={points} rider={rider} found={found} line={route.track?.line} />
           </View>
+          <OfflineMapCard rider={rider} />
 
           {points.length === 0 ? (
             <View style={styles.emptyCard}>

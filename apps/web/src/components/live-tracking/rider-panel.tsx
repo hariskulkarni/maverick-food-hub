@@ -2,7 +2,7 @@
 /**
  * RiderPanel — 360px overlay that drops in over the live fleet map when an
  * operator clicks a rider pin. Fetches the rider's active order + last 50
- * GPS pings, computes a live ETA from current position → destination, and
+ * GPS pings, shows the road time to the next stop and on to the customer, and
  * (for super-admins) exposes "call" and "reassign" buttons.
  *
  * The panel is intentionally *not* a separate route — it shares the map
@@ -10,11 +10,13 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Bike, Phone, X, MapPin, Package, ShieldAlert, ListChecks } from 'lucide-react';
+import { Bike, LocateFixed, Phone, X, MapPin, Package, ShieldAlert, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { computeEta, formatEta } from '@/server/eta';
+import { kmText } from '@/lib/geo/map-math';
+import type { Leg } from '@/lib/geo/fetch-leg';
+import type { RiderRoute } from './use-rider-route';
 import { formatAgo } from '@/lib/live-fleet';
 import { ReassignModal } from './reassign-modal';
 
@@ -38,6 +40,11 @@ interface Props {
   rider: RiderPanelRider;
   /** When true, "Reassign" + ability to fetch via the platform endpoints is allowed. */
   isSuperAdmin: boolean;
+  /** Road route of the current leg and the one after it; null while loading or with no stop to go to. */
+  route: RiderRoute | null;
+  /** The map keeps this rider in the middle. */
+  following: boolean;
+  onFollow: (next: boolean) => void;
   /** Whether trails are currently being shown on the map. */
   trailVisible: boolean;
   onToggleTrail: (next: boolean) => void;
@@ -66,7 +73,7 @@ interface ActiveOrder {
   };
 }
 
-export function RiderPanel({ rider, isSuperAdmin, trailVisible, onToggleTrail, onClose, onPings }: Props) {
+export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, trailVisible, onToggleTrail, onClose, onPings }: Props) {
   const [active, setActive] = useState<ActiveOrder | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [showReassign, setShowReassign] = useState(false);
@@ -78,6 +85,8 @@ export function RiderPanel({ rider, isSuperAdmin, trailVisible, onToggleTrail, o
     setError(null);
     fetch(`/api/platform/riders/${rider.riderId}/active-order`, { cache: 'no-store' })
       .then(async (r) => {
+        // A restaurant admin loses sight of the rider the moment the job ends.
+        if (r.status === 404) return null;
         if (!r.ok) throw new Error(`status ${r.status}`);
         return r.json();
       })
@@ -102,27 +111,13 @@ export function RiderPanel({ rider, isSuperAdmin, trailVisible, onToggleTrail, o
     return () => { cancelled = true; };
     // onPings intentionally not a dep — parent passes a fresh fn each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rider.riderId]);
-
-  // Pick the right destination: if rider is en route to pickup, target is the
-  // branch; if they've picked up, target is the customer.
-  const dest = active?.status === 'PICKED_UP'
-    ? active.order.address
-      ? { lat: active.order.address.latitude ?? 0, lng: active.order.address.longitude ?? 0 }
-      : null
-    : active
-      ? { lat: active.order.branch.latitude ?? 0, lng: active.order.branch.longitude ?? 0 }
-      : null;
-
-  const etaMin = active && dest && dest.lat && dest.lng
-    ? computeEta({ lat: rider.lat, lng: rider.lng }, dest)
-    : null;
+  }, [rider.riderId, rider.status, rider.orderId]);
 
   const phone = active?.rider.user.phone;
   const initials = (rider.name ?? '').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase() || 'R';
 
   return (
-    <div className="absolute right-0 top-0 bottom-0 z-[500] w-[360px] max-w-full bg-card border-l shadow-2xl flex flex-col animate-slide-up">
+    <div className="absolute inset-x-0 bottom-0 z-[500] flex max-h-[55%] flex-col border-t bg-card shadow-2xl animate-slide-up sm:left-auto sm:top-0 sm:max-h-none sm:w-[360px] sm:border-l sm:border-t-0">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 p-4 border-b">
         <div className="flex items-center gap-3 min-w-0">
@@ -147,6 +142,19 @@ export function RiderPanel({ rider, isSuperAdmin, trailVisible, onToggleTrail, o
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close panel">
           <X className="size-4" />
+        </Button>
+      </div>
+
+      {/* Follow + times */}
+      <div className="space-y-2 border-b px-4 py-2.5">
+        {route && (
+          <div className="text-sm" aria-live="polite">
+            <LegLine leg={route.next} to={rider.status === 'PICKED_UP' ? 'to the customer' : 'to the restaurant'} />
+            {route.onward && <LegLine leg={route.onward} to="then to the customer" />}
+          </div>
+        )}
+        <Button type="button" variant={following ? 'default' : 'outline'} className="h-11 w-full" aria-pressed={following} onClick={() => onFollow(!following)}>
+          <LocateFixed aria-hidden className="size-4" /> {following ? 'Following on the map' : 'Follow on the map'}
         </Button>
       </div>
 
@@ -193,17 +201,6 @@ export function RiderPanel({ rider, isSuperAdmin, trailVisible, onToggleTrail, o
               )}
             </div>
 
-            {/* ETA */}
-            <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2.5 flex items-center justify-between">
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-primary font-semibold">Live ETA</div>
-                <div className="text-2xl font-bold leading-none mt-0.5">{formatEta(etaMin)}</div>
-              </div>
-              <div className="text-right text-xs text-muted-foreground max-w-[140px]">
-                {active.status === 'PICKED_UP' ? 'to customer' : 'to restaurant'} · 25 km/h
-              </div>
-            </div>
-
             {/* Customer */}
             <div className="rounded-lg border p-3 space-y-1">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Customer</div>
@@ -231,7 +228,11 @@ export function RiderPanel({ rider, isSuperAdmin, trailVisible, onToggleTrail, o
           <Button
             variant="default"
             className="w-full justify-center gap-2"
-            onClick={() => setShowReassign(true)}
+            onClick={() => {
+              // The dialog opens outside the map, so full screen would hide it.
+              if (document.fullscreenElement) void document.exitFullscreen();
+              setShowReassign(true);
+            }}
           >
             <ShieldAlert className="size-3.5" /> Reassign order
           </Button>
@@ -248,6 +249,15 @@ export function RiderPanel({ rider, isSuperAdmin, trailVisible, onToggleTrail, o
           }}
         />
       )}
+    </div>
+  );
+}
+
+function LegLine({ leg, to }: { leg: Leg; to: string }) {
+  return (
+    <div>
+      <span className="text-lg font-bold">{Math.max(1, Math.round(leg.min))} min</span>
+      <span className="text-muted-foreground"> {to} · {kmText(leg.km)}{leg.estimate && ' · estimate, straight line'}</span>
     </div>
   );
 }

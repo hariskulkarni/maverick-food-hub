@@ -17,6 +17,7 @@ interface ReverseResult {
   country: string;
 }
 
+const nominatimUrl = () => (process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, '');
 const UA = `${brand.name}/1.0 (+${brand.url})`;
 const MIN_GAP_MS = 1000;
 const TIMEOUT_MS = 4000;
@@ -82,7 +83,7 @@ export async function searchAddresses(query: string, near?: LatLng): Promise<Pla
   if (near) params.set('viewbox', [near.lng - 0.5, near.lat + 0.5, near.lng + 0.5, near.lat - 0.5].join(','));
   const rows = await geocoderJson<{ lat: string; lon: string; display_name: string; address?: NominatimAddress }[]>(
     'nominatim',
-    `https://nominatim.openstreetmap.org/search?${params}`
+    `${nominatimUrl()}/search?${params}`
   );
   return rows.map((r) => ({
     lat: parseFloat(r.lat),
@@ -94,7 +95,7 @@ export async function searchAddresses(query: string, near?: LatLng): Promise<Pla
 
 export async function reverseGeocode(lat: number, lng: number): Promise<ReverseResult> {
   const url =
-    `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1` +
+    `${nominatimUrl()}/reverse?format=json&addressdetails=1` +
     `&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lng))}`;
   try {
     const data = await geocoderJson<{ display_name?: string; address?: NominatimAddress }>('nominatim', url);

@@ -8,6 +8,7 @@ import { useSSE } from '@/hooks/use-sse';
 import { toast } from 'sonner';
 import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText, Download } from 'lucide-react';
 import { brand } from '@/lib/brand';
+import { etaRangeText, kmText } from '@/lib/geo/map-math';
 import DeliveryMap from './delivery-map';
 import { ReorderButton } from '../reorder-button';
 import { FeedbackDialog, type FeedbackLite } from '../feedback-dialog';
@@ -25,18 +26,8 @@ import { CallRiderButton } from '@/components/rider/call-rider-button';
 import { IST_TIME_ZONE } from '@/lib/ist';
 import { GoogleReviewBlock } from '@/components/reviews/google-review-button';
 
-// Equirectangular distance approximation in km between two lat/lng points.
-// Used for the saffron ETA pill ("arriving in ~N min · 0.8 km away").
-function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const R = 6371;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+/** What the page uses from GET /api/delivery/eta/[orderId]. */
+interface LiveEta { etaMin: number | null; remainingKm?: number; polyline?: string; source: string; routeSource?: string }
 
 export function OrderTrackerClient({
   order: initial,
@@ -66,10 +57,8 @@ export function OrderTrackerClient({
   const feedbackWindowClosed = feedbackWindowEndsAt
     ? new Date(feedbackWindowEndsAt).getTime() < Date.now()
     : false;
-  const [mapSeed, setMapSeed] = useState<{ rider: { lat: number; lng: number } | null; trail: { lat: number; lng: number }[] } | null>(null);
   const [celebrating, setCelebrating] = useState(false);
-  // Live rider position kept in component state so the saffron pill above the
-  // map can recompute its ETA on every SSE `location` event.
+  // From the order's own location feed, for the map.
   const [riderPos, setRiderPos] = useState<{ lat: number; lng: number } | null>(null);
   const lastStatusRef = useRef<string>(initial.status);
   // One-shot guards — keyed by order so a flaky SSE reconnect can't double-fire.
@@ -121,32 +110,44 @@ export function OrderTrackerClient({
     lastStatusRef.current = order.status;
   }, [order.status]);
 
-  // Load initial rider position + trail when status hits OUT_FOR_DELIVERY
-  useEffect(() => {
-    if (order.status !== 'OUT_FOR_DELIVERY' || mapSeed) return;
-    fetch(`/api/orders/${order.id}/location`).then((r) => r.ok ? r.json() : null).then((d) => {
-      if (!d) return;
-      setMapSeed(d);
-      if (d.rider) setRiderPos(d.rider);
-    });
-  }, [order.status, order.id, mapSeed]);
+  const onTheWay = order.status === 'OUT_FOR_DELIVERY';
 
-  // Customer drop coordinates — used both by the map (already) and by the
-  // ETA pill above it. May be null on legacy orders without geocoded addresses.
+  // The feed only tells about moves, so ask once where the rider is now.
+  useEffect(() => {
+    if (!onTheWay) return;
+    fetch(`/api/orders/${order.id}/location`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (d?.rider) setRiderPos((now) => now ?? d.rider);
+    }).catch(() => {});
+  }, [onTheWay, order.id]);
+
+  // Arrival time and road line, worked out by the server about once a minute.
+  const [eta, setEta] = useState<LiveEta | null>(null);
+  useEffect(() => {
+    if (!onTheWay) return;
+    let stopped = false;
+    const load = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await fetch(`/api/delivery/eta/${order.id}`, { cache: 'no-store' });
+        const d = r.ok ? ((await r.json()) as LiveEta) : null;
+        // Without the rider's place the answer is only a guess from the clock: show nothing then.
+        if (!stopped) setEta(d?.etaMin != null && d.source === 'RIDER_GPS' ? d : null);
+      } catch { /* keep the last answer; the next try is a minute away */ }
+    };
+    void load();
+    const t = setInterval(load, 60_000);
+    document.addEventListener('visibilitychange', load);
+    return () => { stopped = true; clearInterval(t); document.removeEventListener('visibilitychange', load); };
+  }, [onTheWay, order.id]);
+
+  // Customer drop coordinates — used by the map. May be null on legacy orders without geocoded addresses.
   const dropPoint = useMemo(() => (
     order.address?.latitude != null && order.address?.longitude != null
       ? { lat: Number(order.address.latitude), lng: Number(order.address.longitude) }
       : null
   ), [order.address?.latitude, order.address?.longitude]);
 
-  // Live ETA pill — recomputes every time `riderPos` ticks. 25 km/h is the
-  // same assumption the rider-side map uses, so both screens agree.
-  const liveEta = useMemo(() => {
-    if (!riderPos || !dropPoint || order.status !== 'OUT_FOR_DELIVERY') return null;
-    const km = haversineKm(riderPos, dropPoint);
-    const minutes = Math.max(1, Math.round((km / 25) * 60));
-    return { km, minutes };
-  }, [riderPos, dropPoint, order.status]);
+  const liveEta = onTheWay && eta?.etaMin != null ? { ...eta, minutes: eta.etaMin, estimate: eta.routeSource !== 'road' } : null;
 
   const idx = STATUS_PROGRESSION.indexOf(order.status as any);
   const isTerminal = /^(CANCELLED|REFUND)/.test(order.status);
@@ -163,7 +164,8 @@ export function OrderTrackerClient({
     return () => clearInterval(t);
     // Restarted when the kitchen sets a time, so an old clock never misjudges it.
   }, [order.status, order.estimatedReadyAt]);
-  const etaMins = now == null ? null : stageEtaMinutes(order, now);
+  // One arrival time on the page: the live one when there is one.
+  const etaMins = now == null || liveEta ? null : stageEtaMinutes(order, now);
   const prep = now == null ? null : prepMessage(order, now);
 
   return (
@@ -285,51 +287,38 @@ export function OrderTrackerClient({
       )}
 
       {/* ───────────────────────── Live ETA pill + Map ───────────────────────── */}
-      {order.status === 'OUT_FOR_DELIVERY' && (
+      {onTheWay && (
         <>
           {liveEta && (
-            <div className="mb-3 flex justify-center">
-              {liveEta.minutes <= 2 ? (
-                // ≤2 min: swap to "rider is here" copy + a slow pulse so the
+            <div className="mb-3 flex justify-center" role="status">
+              {liveEta.minutes <= 3 ? (
+                // ≤3 min, handover included: swap to "almost here" copy + a slow pulse so the
                 // customer notices without us having to flash anything.
                 <div className="inline-flex items-center gap-2 rounded-full bg-success text-success-foreground px-4 py-2 text-sm font-semibold shadow-lg shadow-success/30 pulse-soft">
                   <Bike className="size-4" />
-                  Rider is here — please be ready
+                  Your rider is almost here — please be ready
                 </div>
               ) : (
                 <div className="inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold shadow-md shadow-primary/30">
                   <Clock className="size-4" />
-                  Arriving in ~{liveEta.minutes} min · {liveEta.km < 1 ? `${Math.round(liveEta.km * 1000)} m` : `${liveEta.km.toFixed(1)} km`} away
+                  Arriving in {etaRangeText(liveEta.minutes, liveEta.estimate)}
+                  {liveEta.remainingKm != null && ` · ${kmText(liveEta.remainingKm)} away`}
+                  {liveEta.estimate && ' (estimate)'}
                 </div>
               )}
             </div>
           )}
-          {/* Mobile: full-bleed map (no card frame). Desktop: framed in a card.
-              Negative inset matches the container's px-4. */}
-          <div className="md:hidden -mx-4 mb-6 border-y bg-card">
+          {/* One map for every width: full-bleed on phones (the negative inset matches the container's px-4), framed from md up. */}
+          <div className="-mx-4 mb-6 border-y bg-card md:mx-0 md:rounded-xl md:border md:p-3">
             <DeliveryMap
-              orderId={order.id}
               branch={order.branch?.latitude != null && order.branch?.longitude != null
                 ? { lat: order.branch.latitude, lng: order.branch.longitude }
                 : null}
               delivery={dropPoint}
-              initialRider={mapSeed?.rider ?? null}
-              initialTrail={mapSeed?.trail ?? []}
+              rider={riderPos}
+              polyline={liveEta?.estimate ? undefined : liveEta?.polyline}
             />
           </div>
-          <Card className="hidden md:block mb-6 overflow-hidden">
-            <CardContent className="p-3">
-              <DeliveryMap
-                orderId={order.id}
-                branch={order.branch?.latitude != null && order.branch?.longitude != null
-                  ? { lat: order.branch.latitude, lng: order.branch.longitude }
-                  : null}
-                delivery={dropPoint}
-                initialRider={mapSeed?.rider ?? null}
-                initialTrail={mapSeed?.trail ?? []}
-              />
-            </CardContent>
-          </Card>
         </>
       )}
 

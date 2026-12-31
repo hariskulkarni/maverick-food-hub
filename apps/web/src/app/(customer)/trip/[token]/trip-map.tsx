@@ -1,8 +1,13 @@
 'use client';
-/** Minimal Leaflet map for the public trip page: rider pin + optional restaurant pin. */
+/**
+ * Minimal Leaflet map for the public trip page: rider pin + optional restaurant pin.
+ * No route line and no arrival time on purpose: after pickup either one would lead a stranger to the customer's door.
+ */
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { addBasemap } from '@/components/map/basemap';
+import { glideMarker } from '@/components/map/glide-marker';
 
 type LatLng = { lat: number; lng: number };
 
@@ -24,10 +29,7 @@ export default function TripMap({ rider, restaurant }: { rider: LatLng; restaura
     if (!el.current || map.current) return;
     const m = L.map(el.current, { center: [rider.lat, rider.lng], zoom: 15, scrollWheelZoom: false });
     map.current = m;
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19
-    }).addTo(m);
+    addBasemap(m);
     riderMarker.current = L.marker([rider.lat, rider.lng], { icon: pin('🛵', '#16a34a') }).addTo(m);
     if (restaurant) {
       L.marker([restaurant.lat, restaurant.lng], { icon: pin('🍽️', '#f23e5c') }).addTo(m);
@@ -43,8 +45,8 @@ export default function TripMap({ rider, restaurant }: { rider: LatLng; restaura
   }, []);
 
   useEffect(() => {
-    riderMarker.current?.setLatLng([rider.lat, rider.lng]);
+    if (riderMarker.current) glideMarker(riderMarker.current, { lat: rider.lat, lng: rider.lng });
   }, [rider.lat, rider.lng]);
 
-  return <div ref={el} className="h-64 w-full rounded-xl border" />;
+  return <div ref={el} className="isolate h-64 w-full rounded-xl border" />;
 }

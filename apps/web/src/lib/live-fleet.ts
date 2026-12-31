@@ -59,6 +59,15 @@ export interface WaitingRider {
   isTest?: boolean;
 }
 
+/** An accepted delivery order that no rider has yet (server/waiting-orders.ts). */
+export interface WaitingOrder {
+  id: string;
+  code: string;
+  branchName: string;
+  pickup: LatLng | null;
+  drop: LatLng | null;
+}
+
 /** Order statuses that end a delivery — mirrors rider-location-points.ts. */
 const CLOSED_ORDER_STATUSES = new Set([
   'DELIVERED',

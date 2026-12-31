@@ -44,6 +44,15 @@ describe('policy builder', () => {
     for (const host of ['https://checkout.razorpay.com', 'https://verify.msg91.com', 'https://pass.hostnsoft.com']) expect(scripts(strict)).toContain(host);
   });
 
+  it('lets both policies draw the map and its fallback', async () => {
+    for (const csp of [nextConfig.env.STRICT_CSP as string, await publicCsp()]) {
+      const part = (name: string) => csp.split('; ').find((d) => d.startsWith(`${name} `))!;
+      expect(part('connect-src')).toContain('https://tiles.openfreemap.org');
+      expect(part('worker-src')).toBe("worker-src 'self' blob:");
+      expect(part('img-src')).toContain('https://tile.openstreetmap.org');
+    }
+  });
+
   it('keeps eval for the development server', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     expect(scripts(await publicCsp())).toContain("'unsafe-eval'");
