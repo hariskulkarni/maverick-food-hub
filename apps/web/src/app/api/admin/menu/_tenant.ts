@@ -9,6 +9,14 @@
 import { prisma } from '@/server/db';
 import { requireRestaurant } from '@/server/tenancy';
 
+export const xlsxResponse = (buffer: Buffer, filename: string) =>
+  new Response(new Uint8Array(buffer), {
+    headers: {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    },
+  });
+
 export function notFound(what: string): Response {
   return Response.json({ error: `${what} not found.`, reason: 'not_found' }, { status: 404 });
 }

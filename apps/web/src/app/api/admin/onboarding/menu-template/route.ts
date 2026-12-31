@@ -60,10 +60,10 @@ export async function POST(req: NextRequest) {
 
   let summary;
   try {
-    summary = await applyMenuImport(scope.branchId, rows);
+    summary = await applyMenuImport(scope.branchId, rows, { actorId: scope.actorId, label: 'Added a starter menu' });
   } catch (e) {
     log.error({ err: e, branchId: scope.branchId }, 'onboarding template apply failed');
-    return Response.json({ error: 'Adding the template failed — your menu is unchanged. Please retry.', reason: 'apply_failed' }, { status: 500 });
+    return Response.json({ error: 'Adding the template failed. Your menu is unchanged. Please retry.', reason: 'apply_failed' }, { status: 500 });
   }
 
   const session = await auth();

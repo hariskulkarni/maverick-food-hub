@@ -1,7 +1,7 @@
 /**
  * Retention for every observability table (run daily by the obs-retention job).
  *   per-minute aggregates 30d · error groups 14d (by last seen) · job runs 90d ·
- *   resolved alerts 90d · probe history 7d · expired mutes.
+ *   resolved alerts 90d · probe history 7d · expired mutes · menu undo history 30d.
  * Also closes job runs stuck in RUNNING (process restarted mid-run) and takes the
  * daily table-size snapshot used for growth tracking.
  * Also prunes rider insights data (GPS breadcrumbs, status events, device
@@ -13,6 +13,7 @@ import { prisma } from '../db';
 import { snapshotTableSizes } from './q-infra';
 import { runRiderInsightsRetention } from '../rider-insights/retention';
 import { runDataRetention } from '../data-retention';
+import { snapshotCutoff } from '../menu-history';
 
 export const RETENTION_DAYS = { requestMinutes: 30, eventMinutes: 30, errors: 14, jobRuns: 90, alerts: 90, probeEvents: 7 } as const;
 
@@ -36,6 +37,8 @@ export async function runRetention() {
   // Isolated: a rider-insights failure must not stop observability pruning.
   const riderInsights = await runRiderInsightsRetention().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
   const personalData = await runDataRetention().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+  // Each bulk action already prunes its own branch; this covers branches with none since.
+  const menuHistory = await prisma.menuSnapshot.deleteMany({ where: { createdAt: { lt: snapshotCutoff() } } });
   await snapshotTableSizes();
   return {
     riderInsights,
@@ -49,6 +52,7 @@ export async function runRetention() {
       probeEvents: probes.count,
       mutes: mutes.count,
       debounce: debounce.count,
+      menuHistory: menuHistory.count,
     },
     staleRunsClosed: stale.count,
   };

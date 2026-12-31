@@ -48,6 +48,16 @@ export async function novaryqItemLock(
   return managed(list, st.manageUrl, `Managed in Novaryq: change ${list.join(', ').replace('isAvailable', 'availability')} in your Novaryq POS — it syncs to Flavrly automatically.`);
 }
 
+/**
+ * 409 when these categories hold linked items: "Import Novaryq menu" finds a dish by category and
+ * name, so renaming or merging its category here would make the next import add every dish again.
+ */
+export async function novaryqCategoryLock(restaurantId: string, categoryIds: string[]): Promise<Response | null> {
+  const st = await menuMasterState(restaurantId);
+  if (!st.on || (await prisma.novaryqItemLink.count({ where: { restaurantId, menuItem: { categoryId: { in: categoryIds } } } })) === 0) return null;
+  return managed(['category'], st.manageUrl, 'Managed in Novaryq: this category holds dishes that come from your Novaryq POS. Rename or move it there.');
+}
+
 /** 409 for spreadsheet / template imports while Novaryq is the menu master. */
 export async function novaryqBulkImportLock(restaurantId: string): Promise<Response | null> {
   const st = await menuMasterState(restaurantId);
