@@ -10,6 +10,7 @@ import { requireTenantAdmin } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { serializeConversation } from '@/server/rider-messaging';
 import { AdminMessagesClient } from './messages-client';
+import { HelpButton } from '@/components/help/help-button';
 
 export const metadata = { title: 'Admin · Messages' };
 export const dynamic = 'force-dynamic';
@@ -55,7 +56,10 @@ export default async function AdminMessagesPage() {
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
       <header>
-        <h1 className="display text-3xl font-semibold">Messages</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="display text-3xl font-semibold">Messages</h1>
+          <HelpButton appArea="admin.messages" />
+        </div>
         <p className="text-sm text-muted-foreground mt-1">
           Chat directly with riders dedicated to {restaurant.name} or who have delivered for you.
         </p>

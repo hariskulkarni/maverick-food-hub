@@ -1,10 +1,10 @@
 ---
 title: Install or update the Flavrly Rider app
-summary: Download the Android app from flavrly.in, allow the install once, check the file is genuine, keep it up to date, and what the web rider portal can do.
+summary: Download the Android app from flavrly.in, allow the install once, check the file is genuine, and keep it up to date.
 audience: RIDER
 appArea: rider.home
 tags: install, download, apk, update, android, unknown sources, sha-256, checksum, web portal, rider portal
-related: rider-sign-in-with-otp, rider-app-tour-and-profile, rider-kyc-documents
+related: rider-web-portal, rider-app-troubleshooting, rider-sign-in-with-otp, rider-app-tour-and-profile, rider-kyc-documents
 language: en
 ---
 ## Where to download
@@ -38,11 +38,9 @@ The long code it prints must match the checksum on the download card exactly. If
 
 ## Keeping the app up to date
 
-- When a newer version is published, the app shows an **Update available** banner. Tap the banner to get the new file and install it over the old one. Your account and earnings stay as they are.
-- If your version is too old to keep working safely, the app shows an **Update required** screen. Download and install the update to continue. The emergency call button still works on that screen.
+- When a newer version is published, the app shows an **Update available** banner. Tap the banner to get the new file and install it over the old one. The **X** hides the banner for that version. Your account and earnings stay as they are.
+- If your version is too old to keep working safely, the app shows an **Update required** screen. Tap **Download** and install the update to continue. **Emergency · call 112** still works on that screen, and so does **Send SOS** if you are signed in.
 
 ## The web rider portal
 
-You can also sign in on the web at [flavrly.in/rider](/rider) with the same phone number and code. The portal shows your earnings, lets you request payouts, upload KYC documents, book shifts, take training, read help articles and edit your profile and emergency contacts.
-
-Going online and running deliveries only works in the app, because live GPS tracking is required. You can be signed in on the web and in the app at the same time — signing in or out of the web portal never signs the app on your phone out.
+You can also use [flavrly.in/rider](/rider) in a browser for earnings, payouts, documents, shifts and training. Deliveries work only in the app. See [Use the web rider portal](help:rider-web-portal).

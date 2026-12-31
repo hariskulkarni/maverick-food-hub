@@ -1,6 +1,6 @@
 ---
 title: Connect Razorpay to take online payments
-summary: Six steps to connect your own Razorpay account - get keys, test them, add the webhook, save the secret, get your website approved and run the ready check.
+summary: Six steps to connect your own Razorpay account: get keys, test them, add the webhook, save the secret, get your website approved and run the ready check.
 audience: RESTAURANT_ADMIN
 appArea: admin.payments
 tags: razorpay, online payment, setup, api key, webhook, secret, test mode, live mode, gateway
@@ -31,12 +31,9 @@ The setup page has two tabs. Each has its own keys and its own webhook, and one 
 
 To practise, open the **Test Mode** tab, save your test keys, add the test webhook, then make a test payment and refund it. The list at the top shows what already works. When every line says **OK**, continue to Live Mode.
 
-## If PhonePe is connected too
-
-PhonePe is used first. Razorpay waits until PhonePe is disconnected. **Customers pay through** on the setup page shows which one is in use.
-
 ## Good to know
 
+- **Customers pay through** on the setup page should say Razorpay. If it names another service, contact Flavrly support.
 - Never send your Key Secret or webhook secret by chat or email. Flavrly support does not need them.
 - Before you disconnect Razorpay, check the number of open payments in the warning. It is safer to wait until it is zero.
 - If you limit your Razorpay keys to certain IP addresses, ask Flavrly support for our server address first. Otherwise payments stop.

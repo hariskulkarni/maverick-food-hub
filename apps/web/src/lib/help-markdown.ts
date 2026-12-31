@@ -8,7 +8,8 @@
  *
  *   ## Heading / ### Subheading, paragraphs, "- " bullets, "1. " numbered
  *   items, "> " notes, **bold**, *italic*, `code`, [text](url) and
- *   [text](help:<slug>) cross-links.
+ *   [text](help:<slug>) cross-links, and a picture alone on its line:
+ *   ![what it shows](/tutorials/name.webp).
  *
  * Anything else is kept as literal text. Links are restricted to http(s),
  * relative paths, mailto/tel and help: — so `javascript:` can never become
@@ -26,7 +27,8 @@ export type Inline =
 
 export type Block =
   | { type: 'h2' | 'h3' | 'p' | 'note'; inline: Inline[] }
-  | { type: 'ul' | 'ol'; items: Inline[][] };
+  | { type: 'ul' | 'ol'; items: Inline[][] }
+  | { type: 'img'; src: string; alt: string };
 
 const SAFE_HREF = /^(https?:\/\/|\/(?!\/)|mailto:|tel:|help:[a-z0-9-]+$)/i;
 
@@ -78,7 +80,11 @@ export function parseHelpMarkdown(md: string): Block[] {
       continue;
     }
     let m: RegExpMatchArray | null;
-    if ((m = line.match(/^(#{1,3})\s+(.*)$/))) {
+    if ((m = line.match(/^!\[([^\]]*)\]\((\/[^)\s]+)\)$/)) && safeHref(m[2])) {
+      flushPara();
+      flushList();
+      blocks.push({ type: 'img', src: m[2], alt: m[1] });
+    } else if ((m = line.match(/^(#{1,3})\s+(.*)$/))) {
       flushPara();
       flushList();
       blocks.push({ type: m[1].length === 3 ? 'h3' : 'h2', inline: parseInline(m[2]) });

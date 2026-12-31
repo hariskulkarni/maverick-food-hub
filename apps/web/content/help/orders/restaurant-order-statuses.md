@@ -1,10 +1,10 @@
 ---
 title: Order statuses explained
-summary: What every order status means, from Payment Pending and Received through Preparing, Ready and Delivered, plus cancellation and refund states.
+summary: What every order status means, from Awaiting Payment and Order Received through Preparing, Ready and Delivered, plus cancellation and refund states.
 audience: RESTAURANT_ADMIN, KITCHEN
 appArea: admin.orders
 tags: order status, lifecycle, received, accepted, preparing, ready, delivered, cancelled, refund
-related: restaurant-accept-orders, kitchen-board, restaurant-dedicated-riders
+related: restaurant-cancel-orders-refunds, restaurant-accept-orders, kitchen-board, restaurant-dedicated-riders
 language: en
 ---
 ## What it is
@@ -37,7 +37,7 @@ Cash on delivery and wallet orders skip this step and arrive as Order Received.
 
 ## Cancellations and refunds
 
-- **Cancelled by Customer**, **Cancelled by Restaurant**, **Cancelled by Support**, and the older plain **Cancelled**. On the Orders board, **Reject** on a new order cancels it. If the customer paid through Razorpay or PhonePe, the full refund normally starts by itself and cannot be stopped. If it cannot start, the Flavrly team reviews it. The board's **Cancelled** filter shows all of these.
+- **Cancelled by Customer**, **Cancelled by Restaurant**, **Cancelled by Support**, and the older plain **Cancelled**. On the Orders board, **Reject** on a new order cancels it. If the customer paid online, the full refund normally starts by itself. See [Cancel an order](help:restaurant-cancel-orders-refunds). The board's **Cancelled** filter shows all of these.
 - **Refund Under Review**, **Refund Initiated** and **Refunded** track money going back to the customer.
 
 ## Good to know

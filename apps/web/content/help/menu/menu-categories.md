@@ -42,5 +42,5 @@ Each window must end after it starts. With the schedule on, you need at least on
 
 - Customers cannot add items from a disabled or off-hours category, and checkout rejects them. Your storefront shows when an off-hours category opens next.
 - The kitchen still sees the category; only ordering is blocked.
-- To reorder categories or hide them on your storefront, use **Storefront CMS > Design > Menu categories — order & visibility**.
+- To reorder categories or hide them on your storefront, use **Storefront CMS > Design > Categories & items** and tap **Save menu order**.
 - Schedule changes are recorded in the admin Activity log.

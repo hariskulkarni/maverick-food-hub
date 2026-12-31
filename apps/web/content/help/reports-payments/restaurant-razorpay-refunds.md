@@ -17,7 +17,7 @@ Open **Payments** in the restaurant admin. **Needs attention** at the top lists 
 - **Refunded** - Razorpay has confirmed the refund. The bank can still take 5 to 7 working days, sometimes longer, to show it. If the customer cannot see it, give them the **Bank ref.** (the ARN) when one is shown. Their bank can trace it.
 - **Failed** - the customer has not received the money. Contact Flavrly support.
 
-When you reject or cancel a paid order, also from your Novaryq till, the full refund to the customer starts by itself. The Flavrly team sends all other refunds. You can follow them here but not start them from this page.
+When you reject or cancel a paid order, also from your Novaryq till, the full refund to the customer normally starts by itself. See [Cancel an order and refunds](help:restaurant-cancel-orders-refunds). The Flavrly team sends all other refunds. You can follow them here but not start them from this page.
 
 ## Where the refund money comes from
 

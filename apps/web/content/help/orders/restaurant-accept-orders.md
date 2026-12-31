@@ -4,7 +4,7 @@ summary: Use Admin > Orders to accept or reject new orders, move them through pr
 audience: RESTAURANT_ADMIN
 appArea: admin.orders
 tags: orders, accept, reject, new order alert, filters, invoice, live board
-related: restaurant-order-statuses, restaurant-pause-orders, kot-printing, kitchen-board, restaurant-order-flow-settings
+related: restaurant-order-statuses, restaurant-cancel-orders-refunds, restaurant-pause-orders, kot-printing, kitchen-board, restaurant-order-flow-settings
 language: en
 ---
 ## What it is
@@ -13,11 +13,13 @@ language: en
 
 ## New order alerts
 
-When a new order arrives you get a short chime, a browser notification (if you allowed notifications) and a red **NEW ORDER** strip at the top. The alert repeats every 30 seconds while the order is still Received. Tap **Acknowledge** to dismiss the strip. Use the bell button to turn sound on or off.
+When a new order arrives you get a short chime, a browser notification (if you allowed notifications) and a red **NEW ORDER** strip at the top. The alert repeats every 30 seconds while the order is still Order Received. Tap **Acknowledge** to dismiss the strip. Use the bell button to turn sound on or off.
 
 ## How to process an order
 
-1. **Received** orders show **Accept** and **Reject**. Reject cancels the order.
+![The Orders page with a new order and the Accept and Reject buttons](/tutorials/help-orders-new.webp)
+
+1. **Order Received** orders show **Accept** and **Reject**. Reject cancels the order at once, without asking again.
 2. On an Accepted order, tap **Start preparing**.
 3. On a Preparing order, tap **Food ready — call rider** (delivery orders) or **Food ready** (pickup and dine-in orders).
 4. For delivery orders, the card then shows "Waiting for a rider to pick this up" until a rider claims it, and then the rider's name. The rider completes the order at hand-over. If your own staff deliver it, tap **Delivered by our staff** instead; this works only while no rider has the order.
@@ -31,7 +33,11 @@ Use the filter chips: **Active**, **All**, **Pending**, **Preparing**, **Out for
 
 ## Free gifts
 
-If an order includes a freebie, **Remove gift** is available while the order is Received or Accepted.
+If an order includes a freebie, **Remove gift** is available while the order is Order Received or Accepted. See [Freebies](help:restaurant-freebies).
+
+## If you do not accept in time
+
+An order that nobody accepts is cancelled by itself, normally after 15 minutes. If it comes in while your branch is closed, the time starts when you open. A customer who paid gets a refund. See [Cancel an order and refunds](help:restaurant-cancel-orders-refunds).
 
 ## Good to know
 

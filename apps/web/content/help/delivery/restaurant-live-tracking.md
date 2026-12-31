@@ -11,6 +11,12 @@ language: en
 
 **Admin > Live tracking** shows a live map of riders who are working an order for your restaurant. Click any pin for ETA, trail and contact information.
 
+## The numbers at the top
+
+- **Online**, **Awaiting pickup** and **On delivery** – how many riders are in each step.
+- **Signal lost** – riders whose phone has not sent a location for a while.
+- **Avg ETA** – the average time to the next stop.
+
 ## What's on the map
 
 - **Riders** with an active job for your orders – assigned, accepted or picked up. A rider only appears once their location is known.

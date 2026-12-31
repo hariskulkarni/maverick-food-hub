@@ -416,8 +416,8 @@ export default function ShiftsScreen() {
         >
           <Text style={styles.headline}>Plan your week</Text>
           <Text style={styles.subhead}>
-            Reserve busy windows in advance — booked riders get first pick of the
-            pool.
+            Book the hours you want to ride. Orders in the pool stay open to every
+            rider who is online.
           </Text>
 
           {error ? <Text style={styles.errorBanner}>{error}</Text> : null}

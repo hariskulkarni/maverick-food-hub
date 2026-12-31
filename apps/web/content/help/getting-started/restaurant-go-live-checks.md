@@ -39,7 +39,7 @@ Each failing check has a **Fix in …** button (for example **Fix in Legal**) th
 
 Tap **Go live**. Flavrly runs the checks again, marks your setup complete and creates your storefront QR code if you don't have one yet.
 
-- **Already approved by Flavrly:** you'll see **You are live! 🎉** and *You are live and taking orders.* Keep the Orders screen open – new orders ring there.
+- **Already approved by Flavrly:** you'll see **You are live!** and *You are live and taking orders.* Keep the Orders screen open – new orders ring there.
 - **Not approved yet:** you'll see **Setup complete — waiting for Flavrly approval.** Customers see your restaurant once the Flavrly team approves it. See [Sign up and approval](help:restaurant-signup-and-approval).
 
 Use **Open Orders** or **View my page** to carry on.

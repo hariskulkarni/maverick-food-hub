@@ -18,7 +18,7 @@ Type at least two letters in **Search help articles…**. Results appear as you 
 
 ## Help for the page you're on
 
-On **Orders**, **Menu**, **Reports**, **Reviews**, **Dedicated Riders** and **Settings**, a round **?** button opens **Help for this page** – the guides for what you can do there. Read an article right in the dialog, or tap **Browse all help topics**.
+On **Orders**, **Menu**, **Reports**, **Reviews**, **Payments**, **POS integration**, **Dedicated Riders** and **Settings**, a round **?** button opens **Help for this page** – the guides for what you can do there. Read an article right in the dialog, or tap **Browse all help topics**.
 
 ## Rate an article
 

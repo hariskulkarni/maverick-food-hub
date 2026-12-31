@@ -78,22 +78,22 @@ const SLIDES: Slide[] = [
   {
     icon: '🟢',
     title: 'Go online to receive orders',
-    body: 'Flip the switch on your dashboard when you start your shift. Delivery requests only reach you while you’re online.',
+    body: 'Turn on the switch on the Home tab when you start work. New orders reach you only while you’re online.',
   },
   {
     icon: '📋',
-    title: 'Claim a delivery from the pool',
-    body: 'Browse the shared Orders pool and grab the run that suits you. First to claim it gets it — your payout is shown up front.',
+    title: 'Claim an order',
+    body: 'Open the Orders tab and tap Claim this order. The first rider to claim it gets it. Each card shows what you earn.',
   },
   {
     icon: '🗺️',
-    title: 'Follow the step-by-step flow',
-    body: 'Each delivery walks you through it — head to pickup, collect the food, reach the customer, and confirm with their code.',
+    title: 'Follow the steps',
+    body: 'The button at the bottom shows the next step: reach the restaurant, pick up the order, reach the customer, and confirm with their delivery code.',
   },
   {
     icon: '💸',
-    title: 'Track your earnings & streaks',
-    body: 'See today’s payout, lifetime totals and your rating any time. Keep delivering to build your streak.',
+    title: 'See your earnings',
+    body: 'The Earnings tab shows today, this week, your lifetime total and your rating. Open Payouts there to withdraw money.',
   },
 ];
 

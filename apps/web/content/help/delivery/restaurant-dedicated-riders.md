@@ -4,7 +4,7 @@ summary: Choose whether ready orders go to the platform rider fleet, only your o
 audience: RESTAURANT_ADMIN
 appArea: admin.riders
 tags: riders, dedicated riders, dispatch, fleet, rider pool, fallback
-related: restaurant-live-tracking, restaurant-order-statuses, restaurant-delivery-zones
+related: restaurant-live-tracking, restaurant-rider-messages, restaurant-rider-safety, restaurant-order-statuses, restaurant-delivery-zones
 language: en
 ---
 ## What it is
@@ -14,6 +14,8 @@ When a delivery order is marked **Ready**, a rider has to claim it. **Admin > De
 ## Choose a dispatch mode
 
 Under **Dispatch mode**, pick one:
+
+![The three dispatch modes, the fallback window and the save button](/tutorials/help-dispatch-mode.webp)
 
 - **Fleet only** – ready orders go straight to the platform-wide rider pool. Any online rider can claim them. This is the default.
 - **Dedicated only** – only riders dedicated to your restaurant can claim your orders. Orders wait until one of your riders is free.

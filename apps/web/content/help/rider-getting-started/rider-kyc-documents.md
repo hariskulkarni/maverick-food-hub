@@ -1,6 +1,6 @@
 ---
-title: Check your KYC documents
-summary: See the verification status of your ID, licence and vehicle documents on the Profile tab, and open any document full-screen.
+title: Upload and check your KYC documents
+summary: Upload your ID, licence and vehicle documents in the app, see the verification status of each one, and open any document full-screen.
 audience: RIDER
 appArea: rider.profile
 tags: kyc, documents, verification, aadhaar, driving licence, insurance, rc, pan
@@ -19,6 +19,18 @@ KYC documents prove who you are and that your vehicle is road-legal. Flavrly kee
 
 The driving licence, vehicle insurance and vehicle RC are all required.
 
+## How to upload a document
+
+1. Open **Profile** and tap **Upload or update documents**. The **My documents** screen opens.
+2. The first time, read the notice about how Flavrly uses your documents and accept it.
+3. Tap **Upload**, **Replace** or **Re-upload** on the document.
+4. Fill in the details, then add the document from **Camera**, **Gallery** or as a **PDF**. Files can be JPG, PNG, WebP or PDF, up to 8 MB.
+5. Tap **Submit**.
+
+You can also upload in the web portal at [flavrly.in/rider](/rider).
+
+> If a required document is missing, rejected or expired, you can't go online until it is fixed.
+
 ## How to check your documents
 
 1. Open the **Profile** tab.
@@ -36,9 +48,9 @@ Tap a document with an eye icon to open it full-screen. That way you can show it
 
 ## Good to know
 
-- You can upload documents in the app: open **Profile**, then **My documents**, and tap **Upload**, **Replace** or **Re-upload**. The web portal at [flavrly.in/rider](/rider) works too. If something goes wrong, raise a ticket with the **KYC** category from **Profile > Help & Support**. See [Raise and follow a support ticket](help:rider-support-tickets).
+- If something goes wrong, raise a ticket with the **KYC** category from **Profile > Help & Support**. See [Raise and follow a support ticket](help:rider-support-tickets).
 - A rejected document shows the reason on its card. Fix that, then upload it again.
-- **My documents** also shows documents that are missing or expire soon.
+- **My documents** also shows documents that are missing, and those that expire within 30 days.
 - PAN and driving licence numbers may be checked automatically against official records after they're submitted. Insurance and RC documents are reviewed by the Flavrly team.
 - When a document is replaced, it goes back to **PENDING** until it's reviewed again.
 - Driving licence, insurance and RC documents need an expiry date in the future.

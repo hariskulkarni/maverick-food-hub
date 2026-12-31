@@ -10,8 +10,8 @@ import {
 } from '@/server/training/content';
 import { ModuleContentSchema } from '@/server/training/authoring';
 import { csvField, reportToCsv, type TrainingReport } from '@/server/training/report';
-import { RIDER_MODULES } from '@/server/training/seed-content/rider';
-import { STAFF_MODULES } from '@/server/training/seed-content/staff';
+import { existsSync, statSync } from 'node:fs';
+import { SEED_LIBRARY as all, sameContent } from '@/server/training/seed-content';
 
 describe('training markdown', () => {
   it('parses headings, lists, paragraphs and images', () => {
@@ -92,14 +92,10 @@ describe('localization', () => {
 });
 
 describe('starter library', () => {
-  const all = [...RIDER_MODULES, ...STAFF_MODULES];
-
   it('covers every requested topic with unique slugs', () => {
     expect(new Set(all.map((m) => m.slug)).size).toBe(all.length);
-    expect(RIDER_MODULES.length).toBe(7);
-    expect(STAFF_MODULES.filter((m) => m.audience === 'KITCHEN').length).toBe(4);
-    expect(STAFF_MODULES.filter((m) => m.audience === 'RESTAURANT_ADMIN').length).toBe(3);
-    expect(RIDER_MODULES.every((m) => m.audience === 'RIDER')).toBe(true);
+    const count = (audience: string) => all.filter((m) => m.audience === audience).length;
+    expect([count('RIDER'), count('KITCHEN'), count('RESTAURANT_ADMIN')]).toEqual([11, 4, 8]);
   });
 
   it.each(all.map((m) => [m.slug, m] as const))('%s: 3-6 lessons, 5 questions, valid for the editor schema', (_slug, m) => {
@@ -116,6 +112,33 @@ describe('starter library', () => {
       expect(l.kind === 'TEXT' || l.kind === 'CHECKLIST').toBe(true);
       expect(/lorem ipsum/i.test(l.body)).toBe(false);
     }
+  });
+
+  it('every lesson picture exists, is small, and is reachable from the rider app when riders see it', () => {
+    for (const m of all) {
+      for (const l of m.lessons) {
+        for (const body of [l.body, l.translations?.hi?.body ?? '']) {
+          for (const b of parseMarkdown(body)) {
+            if (b.type !== 'image') continue;
+            const path = b.src.replace('https://flavrly.in', '');
+            expect(path, m.slug).toMatch(/^\/tutorials\/[a-z0-9-]+\.webp$/);
+            if (m.audience === 'RIDER') expect(b.src.startsWith('https://flavrly.in/'), b.src).toBe(true);
+            expect(existsSync(`public${path}`), path).toBe(true);
+            expect(statSync(`public${path}`).size, path).toBeLessThan(100_000);
+          }
+        }
+      }
+    }
+  });
+
+  it('sees whether a stored module still has the starter text, whatever the key order', () => {
+    const def = all.find((m) => m.translations?.hi)!;
+    const flip = (v: any): any => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, flip(x)])) : v);
+    const row = { title: def.title, summary: def.summary, durationMin: def.durationMin, translations: flip(def.translations) };
+    const lessons = def.lessons.map((l) => ({ kind: l.kind, title: l.title, body: l.body, checklistItems: l.checklistItems ?? [], translations: flip(l.translations) ?? null }));
+    const questions = def.questions.map((q) => ({ ...q, explanation: q.explanation ?? null, translations: flip(q.translations) ?? null }));
+    expect(sameContent(def, row, lessons, questions)).toBe(true);
+    expect(sameContent(def, row, [{ ...lessons[0], body: 'changed' }, ...lessons.slice(1)], questions)).toBe(false);
   });
 
   it('ships Hindi for the required rider safety modules', () => {

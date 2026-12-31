@@ -2,6 +2,7 @@ import { requireTenantAdmin, accessibleRestaurants } from '@/server/tenancy';
 import { CmsRestaurantPicker } from './cms-restaurant-picker';
 import { CmsTabs } from './cms-tabs';
 import { LogoMark } from '@/components/brand/logo';
+import { HelpButton } from '@/components/help/help-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,10 @@ export default async function StorefrontCmsLayout({ children }: { children: Reac
         <header className="flex items-center gap-3 sm:gap-4">
           <LogoMark className="size-11 shrink-0 sm:size-12" />
           <div className="min-w-0">
-            <h1 className="display text-gradient-brand text-2xl font-semibold sm:text-3xl">Storefront</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="display text-gradient-brand text-2xl font-semibold sm:text-3xl">Storefront</h1>
+              <HelpButton appArea="admin.storefront" />
+            </div>
             <p className="mt-0.5 text-sm text-muted-foreground">
               Design your public storefront, menu, promotions, and integrations.
             </p>

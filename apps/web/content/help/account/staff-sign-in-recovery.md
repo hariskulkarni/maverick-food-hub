@@ -1,6 +1,6 @@
 ---
 title: Sign-in trouble – lockouts, temporary passwords and lost authenticators
-summary: What to do when staff sign-in is locked, a super admin gave you a temporary password, or you lost your Google Authenticator.
+summary: What to do when staff sign-in is locked, a super admin gave you a temporary password, or you lost your authenticator app.
 audience: RESTAURANT_ADMIN, KITCHEN
 appArea: admin.staff
 tags: sign in, login, locked, lockout, password, temporary password, authenticator, 2fa, recovery code, lost phone
@@ -13,14 +13,14 @@ After 5 wrong passwords in a short time, sign-in is paused for that email on tha
 
 ## You were given a temporary password
 
-When an account is created for you, or a platform super admin resets your password, you sign in once with that temporary password and are asked to **choose a new password** (at least 12 characters) before anything else. Then you set up or enter your Google Authenticator code as usual.
+When an account is created for you, or a platform super admin resets your password, you sign in once with that temporary password and are asked to **choose a new password** (at least 12 characters) before anything else. Then you set up or enter the code from your authenticator app as usual.
 
-## You lost your Google Authenticator
+## You lost your authenticator app
 
-- **Use a recovery code.** When you first set up Google Authenticator you were shown 10 recovery codes. On the code step, tap **Lost your authenticator? Use a recovery code** and type one of them. Each code works once.
+- **Use a recovery code.** When you first set up the authenticator app you were shown 10 recovery codes. On the code step, tap **Lost your authenticator? Use a recovery code** and type one of them. Each code works once.
 - **No codes left?** Ask a platform super admin to **Reset authenticator** for you. At your next sign-in you scan a fresh QR code, and get new recovery codes.
 
-Resetting your password by email does **not** remove your authenticator — that is on purpose, so someone who gets into your mailbox still can't take over your account.
+Resetting your password by email does **not** remove your authenticator. This is on purpose, so someone who gets into your mailbox still can't take over your account.
 
 ## Account suspended or closed
 

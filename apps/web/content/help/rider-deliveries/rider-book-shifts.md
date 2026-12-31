@@ -21,6 +21,8 @@ Open it from **Home > Shifts** (under Quick actions) or **Profile > My Shifts**.
 4. Optionally, type a **Preferred zone** (for example, an area name).
 5. Tap **Book this slot**. You'll see **Slot booked**.
 
+You can't book a shift that overlaps another one you have on the same day.
+
 The shift appears under **Upcoming shifts** with the status **Booked**.
 
 ## Work your shift

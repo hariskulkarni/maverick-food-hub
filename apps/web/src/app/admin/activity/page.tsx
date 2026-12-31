@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/server/db';
 import { requireTenantAdmin } from '@/server/tenancy';
 import ActivityClient from './activity-client';
+import { HelpButton } from '@/components/help/help-button';
 
 export const metadata = { title: 'Admin · Activity' };
 export const dynamic = 'force-dynamic';
@@ -78,7 +79,10 @@ export default async function ActivityPage() {
   return (
     <div className="p-4 sm:p-6 space-y-6">
       <header>
-        <h1 className="display text-2xl font-semibold">Activity</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="display text-2xl font-semibold">Activity</h1>
+          <HelpButton appArea="admin.activity" />
+        </div>
         <p className="text-sm text-muted-foreground">Menu and integration changes across {restaurant.name}.</p>
       </header>
       <ActivityClient rows={data} />

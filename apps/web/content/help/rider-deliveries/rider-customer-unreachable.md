@@ -4,15 +4,15 @@ summary: Call first, then tap Customer unreachable on the delivery screen. Flavr
 audience: RIDER
 appArea: rider.delivery
 tags: unreachable, customer, not answering, phone off, no answer, support, cancelled, closed
-related: rider-delivery-steps, rider-delivery-code-and-photo
+related: rider-cannot-complete-delivery, rider-delivery-steps, rider-delivery-code-and-photo
 language: en
 ---
 ## Before you report it
 
-Most "unreachable" customers are just hard to find. At the drop location:
+Most "unreachable" customers are only hard to find. At the drop location:
 
 1. Re-read the **DROP** details (address, floor/flat, landmark, note) and the **CUSTOMER NOTE**.
-2. Tap **Call customer** and let it ring fully.
+2. Tap **Call customer**, then **Call now**. Flavrly rings your phone first, then connects you to the customer. Let it ring fully.
 3. Wait a few minutes and call again. Ask a guard or neighbour politely if there is one.
 
 ## Report the customer unreachable
@@ -31,6 +31,8 @@ The screen then shows **Customer unreachable** with *This is now on the support 
 - Flavrly support will contact you and tell you whether to wait longer, leave the order somewhere or take it elsewhere. Tap **Check for updates** to refresh the screen; it also refreshes on its own every 30 seconds.
 - If the customer turns up, ask for their delivery code and tap **Confirm delivery** as usual.
 - If support closes the order, the screen shows **Closed by Flavrly support**. Follow the instructions support gave you for the food, then tap **Back to home**.
+
+If support has not solved it and you can't finish the order, see [When you can't complete a pickup or delivery](help:rider-cannot-complete-delivery).
 
 ## If something goes wrong
 

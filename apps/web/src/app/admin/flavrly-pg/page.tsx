@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { StatementUpload } from './statement-upload';
 import { RefundsPanel } from './refunds-panel';
 import { HeldOrders } from './held-orders';
+import { HelpButton } from '@/components/help/help-button';
 
 export const metadata = { title: 'Admin · Flavrly PG payments' };
 export const dynamic = 'force-dynamic';
@@ -61,7 +62,10 @@ export default async function FlavrlyPgPaymentsPage({ searchParams }: { searchPa
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
       <header className="space-y-1">
-        <h1 className="display text-2xl sm:text-3xl font-semibold">Flavrly PG payments</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="display text-2xl sm:text-3xl font-semibold">Flavrly PG payments</h1>
+          <HelpButton appArea="admin.payments" />
+        </div>
         <p className="text-sm text-muted-foreground">
           Direct UPI payments into your bank account. An order reaches your kitchen only after the credit is matched on your bank
           statement. A gateway "paid" signal alone is not enough.

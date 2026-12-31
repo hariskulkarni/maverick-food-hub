@@ -4,7 +4,7 @@ summary: Draw delivery areas as a polygon, a circle or a list of pincodes, and s
 audience: RESTAURANT_ADMIN
 appArea: admin.delivery-zones
 tags: delivery zones, delivery fee, pincode, radius, polygon, minimum order, eta
-related: restaurant-branch-settings, restaurant-dedicated-riders, restaurant-live-tracking
+related: restaurant-delivery-packing-charges, restaurant-branch-settings, restaurant-dedicated-riders, restaurant-live-tracking
 language: en
 ---
 ## What it is
@@ -17,6 +17,8 @@ language: en
 2. Tap **Add zone** and enter a **Zone name**.
 3. Choose a **Zone type** and set the area (see below).
 4. Set the options and fee rules, then tap **Create zone**.
+
+![Drawing a circle zone on the map](/tutorials/help-zone-area.webp)
 
 Zone types:
 
@@ -32,6 +34,8 @@ Zone types:
 - **Active** and **Default zone (fallback)** – the default zone is used for addresses outside every other zone.
 
 ## Fee rules
+
+![Fee brackets and distance tiers of a zone](/tutorials/help-zone-fees.webp)
 
 - **Fee brackets** charge by cart subtotal. Add rows of **Subtotal from (₹)** and **Charge (₹, 0 = free)**. The highest matching "from" amount applies. Turn on **Unavailable** for a bracket to refuse delivery in that range.
 - **Distance tiers** add a charge by distance from the branch: **Up to (km)** and **Charge (₹)**.

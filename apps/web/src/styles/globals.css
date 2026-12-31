@@ -46,9 +46,9 @@
 
     --radius: 1rem;
 
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--font-latin-ext, ui-sans-serif), var(--font-latin, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
     /* One family everywhere (Swiggy-style): headings reuse the body font at
-       heavier weights. `--font-sans` is overridden on <html> by next/font. */
+       heavier weights. The two font files are loaded in app/layout.tsx. */
     --font-display: var(--font-sans);
   }
 

@@ -28,11 +28,11 @@ You can change:
 
 ## Adding a branch
 
-Open **Admin > Branches** (My branches) and tap **+ Add branch**. Enter the name, address, city, PIN, contact details, tax % and delivery fees, then tap **Create branch**. The My branches page lists each branch with its menu item, order and rider counts.
+Open **Admin > Branches** (My branches) and tap **+ Add branch**. Enter the name, address, city, PIN, contact details, tax % and delivery fees, then tap **Create branch**. A new branch starts with an empty menu and is open from 11 am to 11 pm every day until you change its hours. Set its map pin in **Settings > Branches**. The My branches page lists each branch with its menu item, order and rider counts.
 
 ## Good to know
 
-- If a branch has active delivery zones, the zone's fee rules are used instead of the base and per-km fee. See [Delivery zones](help:restaurant-delivery-zones).
+- If a branch has active delivery zones, the zone's fee rules are used instead of the base and per-km fee. See [Delivery zones](help:restaurant-delivery-zones) and [Delivery, packing and tax charges](help:restaurant-delivery-packing-charges).
 - A banner appears at the top of Settings when a branch licence needs attention.
 - Pausing orders from the Orders page turns **Accepting orders** off until you resume. See [Pause incoming orders](help:restaurant-pause-orders).
-- The menu, dashboard and reports pages work on your first active branch.
+- The menu, reservations and tables pages and **Pause orders** work on your first active branch. Reports cover all your branches. See [Several restaurants or branches](help:restaurant-multiple-restaurants).

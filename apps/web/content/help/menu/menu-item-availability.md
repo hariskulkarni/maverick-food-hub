@@ -22,6 +22,12 @@ The change saves straight away. If the save fails (for example your session expi
 
 Tick the items, then tap **Make available** or **Make hidden** in the bulk action bar.
 
+## From the kitchen
+
+Kitchen staff can do this without the admin. On the kitchen screen they tap **Sold out**, find the dish and switch it off.
+
+![The Sold out page on the kitchen screen](/tutorials/help-sold-out.webp)
+
 ## Sizes and add-on options
 
 Inside an item's **Variants & add-ons** section, each size and each add-on option has its own **Available** switch. Use it when, say, only the large size has run out.
@@ -33,6 +39,7 @@ To take a whole category off the menu, use the category's **Enabled / Disabled**
 ## Good to know
 
 - Checkout checks availability again on the server, so a customer cannot order an item that was hidden after they opened your page.
+- The **Availability schedule** inside a dish does not block orders today. To limit hours, use a [category schedule](help:menu-categories).
 - A combo cannot be ordered while any item inside it is unavailable.
 - Hiding is better than deleting for temporary stock-outs: hidden items keep their photo, price, sizes and add-ons.
-- If you need to stop all orders for a while (not just some items), pause the branch from the Orders page. See [Pause incoming orders](help:restaurant-pause-orders).
+- If you need to stop all orders for a while (not only some items), pause the branch from the Orders page. See [Pause incoming orders](help:restaurant-pause-orders).

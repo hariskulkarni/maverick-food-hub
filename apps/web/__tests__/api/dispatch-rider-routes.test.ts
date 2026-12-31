@@ -16,11 +16,13 @@ let lastPoolWhere: any;
 const events: any[] = [];
 const transitions: any[] = [];
 let created: any[] = [];
+let refuse = false;
+const published: any[] = [];
 /** Status the row lock reads, when staff changed it after the first read. */
 let lockedStatus: string | null;
 
 vi.mock('@/server/rider-auth', () => ({ auth: async () => session }));
-vi.mock('@/server/realtime', () => ({ publish: vi.fn() }));
+vi.mock('@/server/realtime', () => ({ publish: (channel: string, e: any) => published.push([channel, e.status]) }));
 vi.mock('@/server/payouts', () => ({ computeBasePayout: async () => ({ payout: 50, baseAmount: 40, distanceKm: 2 }) }));
 vi.mock('@/server/rider-sourcing', () => ({
   resolveDedicatedGroup: async (p: any) => p,
@@ -37,7 +39,7 @@ vi.mock('@/server/dispatch/jit', () => ({
   releasedPreReadyOrderIds: async () => jitIds,
 }));
 vi.mock('@/server/orders', () => ({
-  transitionOrder: async (id: string, next: string, opts: any) => { transitions.push({ id, next, opts }); if (order) order.status = next; return {}; },
+  transitionOrder: async (id: string, next: string, opts: any) => { transitions.push({ id, next, opts }); if (refuse) throw new Error('not allowed'); if (order) order.status = next; return {}; },
 }));
 vi.mock('@/server/db', () => {
   const tx = {
@@ -54,7 +56,7 @@ vi.mock('@/server/db', () => {
       },
       riderAssignment: {
         // Pickup reads the assignment with its order (P1-7 guards).
-        findUnique: async () => (assignment ? { ...assignment, order: { id: order.id, status: order.status } } : null),
+        findUnique: async () => (assignment ? { ...assignment, order: { id: order.id, status: order.status, branchId: 'b1', branch: { restaurantId: 'r1', restaurant: { parentId: null } } } } : null),
         update: async ({ data }: any) => ({ ...assignment, ...data }),
         updateMany: async () => ({ count: 1 }),
       },
@@ -87,6 +89,8 @@ beforeEach(() => {
   events.length = 0;
   transitions.length = 0;
   created = [];
+  refuse = false;
+  published.length = 0;
   lockedStatus = null;
 });
 
@@ -188,6 +192,14 @@ describe('arrival taps', () => {
     expect(r.status).toBe(200);
     expect(events[0]).toMatchObject({ orderId: 'o1', type: 'ARRIVED_RESTAURANT', source: 'RIDER', lat: 12.9 });
     expect(transitions[0].opts.eventSource).toBe('RIDER');
+  });
+  it('reach-restaurant tells the kitchen once when the order itself cannot move', async () => {
+    refuse = true;
+    await reachRestaurant({} as any, p('id', 'a1'));
+    expect(published).toEqual([['branch:b1:orders', 'RIDER_REACHED_RESTAURANT'], ['group:r1:orders', 'RIDER_REACHED_RESTAURANT']]);
+    assignment.notes = '[reached-restaurant 2026-12-30]';
+    await reachRestaurant({} as any, p('id', 'a1'));
+    expect(published).toHaveLength(2);
   });
   it.each(['PENDING', 'CANCELLED', 'DELIVERED'])('are refused on a %s assignment', async (status) => {
     assignment.status = status;

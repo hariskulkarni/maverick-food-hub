@@ -6,26 +6,29 @@
  *     module's `legacyAliases` titles is ADOPTED (same id → rider progress and
  *     backfilled certificates survive).
  *   • A module that already has lessons is left alone (admin edits are never
- *     clobbered) unless `--force` is passed.
+ *     clobbered) unless `--update` or `--force` is passed. `--update` rewrites
+ *     only modules whose text differs and that nobody changed in the console;
+ *     it keeps the version, so certificates stay valid, and keeps the
+ *     required / active / blocks-shift switches as they are on the site.
  *   • When content replaces a module learners already hold certificates for,
  *     the version is bumped so they re-certify on the new content.
  *   • Nothing is ever deleted.
  *
  * Run:  npm run db:seed:training            (from apps/web)
+ *       npm run db:seed:training -- --update [--dry-run]
  *       npm run db:seed:training -- --force (re-apply seed content, bumps versions)
  */
 import { loadEnvConfig } from '@next/env';
 import { PrismaClient } from '@prisma/client';
-import { RIDER_MODULES } from '../src/server/training/seed-content/rider';
-import { STAFF_MODULES } from '../src/server/training/seed-content/staff';
+import { SEED_LIBRARY, sameContent } from '../src/server/training/seed-content';
 import { applyModuleContent } from '../src/server/training/authoring';
 import type { SeedModule } from '../src/server/training/types';
 
 loadEnvConfig(process.cwd());
 const prisma = new PrismaClient();
 const FORCE = process.argv.includes('--force');
-
-const SEED_LIBRARY: SeedModule[] = [...RIDER_MODULES, ...STAFF_MODULES];
+const UPDATE = process.argv.includes('--update');
+const DRY_RUN = process.argv.includes('--dry-run');
 
 async function findExisting(def: SeedModule) {
   const bySlug = await prisma.trainingModule.findUnique({ where: { slug: def.slug } });
@@ -38,7 +41,8 @@ async function findExisting(def: SeedModule) {
 }
 
 async function main() {
-  const summary = { created: 0, adopted: 0, skipped: 0, forced: 0, bumped: 0 };
+  if (DRY_RUN && FORCE) throw new Error('--dry-run works with --update only');
+  const summary = { created: 0, updated: 0, unchanged: 0, edited: 0, adopted: 0, skipped: 0, forced: 0, bumped: 0 };
   for (const def of SEED_LIBRARY) {
     const existing = await findExisting(def);
     const content = {
@@ -61,6 +65,11 @@ async function main() {
     };
 
     if (!existing) {
+      if (DRY_RUN) {
+        summary.created++;
+        console.log(`  + would create ${def.slug}`);
+        continue;
+      }
       const created = await prisma.trainingModule.create({
         data: { slug: def.slug, title: def.title, contentBody: def.summary, category: def.category, audience: def.audience, contentVersion: 2 },
       });
@@ -70,11 +79,37 @@ async function main() {
       continue;
     }
 
-    if (!existing.slug) await prisma.trainingModule.update({ where: { id: existing.id }, data: { slug: def.slug } });
-    const lessonCount = await prisma.trainingLesson.count({ where: { moduleId: existing.id } });
+    if (!existing.slug && !DRY_RUN) await prisma.trainingModule.update({ where: { id: existing.id }, data: { slug: def.slug } });
+    const byOrder = { where: { moduleId: existing.id }, orderBy: { order: 'asc' } } as const;
+    const [lessons, questions] = await Promise.all([prisma.trainingLesson.findMany(byOrder), prisma.trainingQuestion.findMany(byOrder)]);
+    const lessonCount = lessons.length;
+    if (lessonCount > 0 && UPDATE && !FORCE) {
+      const byHand = await prisma.auditLog.count({
+        where: { entityType: 'TrainingModule', entityId: existing.id, action: { in: ['training.module.create', 'training.module.update', 'training.module.version_bump'] } },
+      });
+      const state = sameContent(def, existing, lessons, questions) ? 'unchanged' : byHand ? 'edited' : 'updated';
+      summary[state]++;
+      if (state === 'unchanged') continue;
+      console.log(state === 'edited' ? `  = kept     ${def.slug} (changed in the console)` : `  ~ ${DRY_RUN ? 'would update' : 'updated '} ${def.slug}`);
+      if (state === 'edited' || DRY_RUN) continue;
+      // Reuse the rows in place: learners keep the lessons they have finished.
+      const { isRequired: _r, isActive: _a, blocksShift: _b, ...text } = content;
+      const update = {
+        ...text,
+        lessons: content.lessons.map((l, i) => ({ ...l, id: lessons[i]?.id })),
+        questions: content.questions.map((q, i) => ({ ...q, id: questions[i]?.id })),
+      };
+      await prisma.$transaction((tx) => applyModuleContent(tx, existing.id, update), { timeout: 30_000 });
+      continue;
+    }
     if (lessonCount > 0 && !FORCE) {
       summary.skipped++;
-      console.log(`  = kept     ${def.slug} (already has ${lessonCount} lessons; use --force to overwrite)`);
+      console.log(`  = kept     ${def.slug} (already has ${lessonCount} lessons; use --update or --force to overwrite)`);
+      continue;
+    }
+    if (DRY_RUN) {
+      summary.adopted++;
+      console.log(`  ~ would fill ${def.slug}`);
       continue;
     }
     const certs = await prisma.trainingCertificate.count({ where: { moduleId: existing.id, moduleVersion: existing.version } });

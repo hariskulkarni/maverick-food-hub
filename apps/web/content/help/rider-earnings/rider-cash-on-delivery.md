@@ -33,6 +33,12 @@ Open **Earnings > PAYMENTS > Cash in Hand**.
 - COD orders are grouped as **Still to collect**, **Cash in hand — deposit soon**, **Needs attention** and **Settled**.
 - Each row shows the order code, the time, the amount and a status: **To collect**, **Collected**, **Partial**, **Deposit pending**, **Mismatch**, **Reconciled** or **Waived**. If you collected a different amount than expected, the row also shows *Expected ₹…*.
 
+## If you hold too much cash
+
+Flavrly can set a limit on the cash a fleet rider holds. The limit counts the cash you have not handed in yet and the cash orders you are delivering now.
+
+If a new cash order would take you over the limit, you can't claim it. Hand in your cash, then try again. Orders that are already paid online are not affected.
+
 ## Good to know
 
 - An order paid digitally shows as **Collected** with ₹0 cash, plus a note that it was paid digitally. It doesn't add to your cash to deposit.
