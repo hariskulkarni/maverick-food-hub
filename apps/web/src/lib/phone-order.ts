@@ -129,6 +129,8 @@ export interface PhoneOrderRow {
   whatsappUrl: string;
   smsUrl: string;
   canAutoSend: { sms: boolean; whatsapp: boolean };
+  /** The text Razorpay sends with its own payment page. ENDED: that page no longer works. null: none was tried. */
+  text: 'SENT' | 'FAILED' | 'ENDED' | null;
   /** Who took the call: the restaurant's own admin, or one of Flavrly's admin assistants. */
   takenBy: { name: string; role: 'ADMIN' | 'ADMIN_ASSIST' };
   canEdit: boolean;

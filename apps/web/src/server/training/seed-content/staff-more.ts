@@ -266,7 +266,7 @@ Open **Phone orders** and work from top to bottom:
 2. Choose pickup or delivery. For delivery, check that the address is inside your area before you add dishes.
 3. Add the dishes.
 4. Read the order aloud from the card. Tick **Customer confirmed** only when they agree.
-5. Send the payment link. When WhatsApp opens, you still have to press send there.
+5. Check that the screen says the text was sent. If it was not, send the payment link on WhatsApp. When WhatsApp opens, you still have to press send there.
 
 Ask the customer to stay on the line until the link reaches them.
 

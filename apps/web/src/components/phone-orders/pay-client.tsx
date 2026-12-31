@@ -271,7 +271,7 @@ function Order({ view }: { view: PayView }) {
         {view.items.map((i, n) => (
           <li key={n} className="flex justify-between gap-3">
             <span className="min-w-0 break-words"><b className="tabular-nums">{i.quantity} ×</b> {i.name}{i.options && <span className="block text-sm text-muted-foreground">{i.options}</span>}</span>
-            <span className="shrink-0 tabular-nums">{exactMoney(i.total)}</span>
+            <span className="shrink-0 tabular-nums">{i.total === 0 ? 'Free' : exactMoney(i.total)}</span>
           </li>
         ))}
       </ul>

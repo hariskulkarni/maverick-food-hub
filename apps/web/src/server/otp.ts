@@ -66,9 +66,9 @@ const CODES_MAY_SURFACE = !IS_PROD || process.env.DEMO_MODE === 'true';
 // F12: same setting the dispatcher reads — NOTIFIER_SMS, legacy alias SMS_PROVIDER.
 const SMS_PROVIDER = (process.env.NOTIFIER_SMS || process.env.SMS_PROVIDER || 'mock').toLowerCase().trim();
 const SMS_IS_REAL = SMS_PROVIDER !== '' && SMS_PROVIDER !== 'mock';
-// Real WhatsApp provider configured? (Meta Cloud API or Twilio WhatsApp.)
+// Real WhatsApp provider for login codes? (Meta Cloud API or Twilio WhatsApp. `msg91` sends the phone order link only.)
 const WHATSAPP_PROVIDER = (process.env.NOTIFIER_WHATSAPP || 'mock').toLowerCase().trim();
-const WHATSAPP_IS_REAL = WHATSAPP_PROVIDER !== '' && WHATSAPP_PROVIDER !== 'mock';
+const WHATSAPP_IS_REAL = !['', 'mock', 'msg91'].includes(WHATSAPP_PROVIDER);
 // Any real delivery channel means surfacing codes would leak real users' OTPs.
 const DELIVERY_IS_REAL = SMS_IS_REAL || WHATSAPP_IS_REAL;
 // OTP delivery channel(s). Default 'sms' preserves prior behaviour. Options:

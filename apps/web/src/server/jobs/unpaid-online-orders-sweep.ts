@@ -23,6 +23,7 @@ import { prisma } from '../db';
 import { LATE_MONEY_MS } from '@/lib/phone-order';
 import { log } from '../log';
 import { PHONE_ORDER_CHANGED } from '../phone-order-rules';
+import { closePaymentLinks } from '../payments/razorpay-link';
 import { markOrderPaymentFailed, reconcileRazorpayPayment } from '../payments/reconcile';
 
 function envNumber(name: string, fallback: number): number {
@@ -98,6 +99,9 @@ export async function sweepUnpaidOnlineOrders(opts: { now?: Date; limit?: number
     try {
       if (p.order.status === 'PAYMENT_PENDING' || p.order.status === 'PAYMENT_FAILED') {
         if (await mayHaveBeenPaid(p.orderId)) continue;
+        let paid = false;
+        const ended = await closePaymentLinks(p.orderId, async () => { paid = await mayHaveBeenPaid(p.orderId); });
+        if (paid || !ended) continue;
         await transitionOrder(p.orderId, 'CANCELLED_BY_ADMIN', { from: p.order.status, note: 'Phone order not paid in time', phoneClosed: 'EXPIRED' });
       } else {
         // Closed to be changed, and the change was never saved.

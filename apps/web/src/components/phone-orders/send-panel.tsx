@@ -53,6 +53,13 @@ export function SendPanel({ row, skew, onRow }: { row: PhoneOrderRow; skew: numb
 
   // Only our own sending has a limit; staff can always send from their own phone.
   const auto = used ? [] : (['whatsapp', 'sms'] as const).filter((c) => row.canAutoSend[c]);
+  /** The text already went out, or just failed: then the staff phone is the next thing to try. */
+  const ownFirst = row.text === 'SENT' || row.text === 'FAILED';
+  const autoButtons = auto.map((c) => (
+    <Button key={c} type="button" variant={ownFirst ? 'outline' : 'default'} className="h-14 w-full text-base" disabled={busy || wait > 0} onClick={() => post('send', c === 'sms' ? 'SMS' : 'WHATSAPP')}>
+      {c === 'sms' ? <MessageSquareText aria-hidden /> : <MessageCircle aria-hidden />} {row.text === 'SENT' && c === 'sms' ? 'Send the text again' : `Send ${c === 'sms' ? 'the text message' : 'the WhatsApp message'} for me`}{wait > 0 && ` (in ${clock(wait)})`}
+    </Button>
+  ));
   return (
     <div className="space-y-4">
       <p className="text-sm">
@@ -60,14 +67,14 @@ export function SendPanel({ row, skew, onRow }: { row: PhoneOrderRow; skew: numb
         {msLeft(row.expiresAt, now) > 0 && <> (<span className="tabular-nums">{clock(msLeft(row.expiresAt, now))}</span> left)</>}.
       </p>
 
-      {row.sendCount > 0 && <Note>The link was sent{row.sendCount > 1 ? ` ${row.sendCount} times` : ''}. Ask the customer if it has arrived.</Note>}
+      {row.text === 'SENT' && <Note>Text sent to <b className="tabular-nums">{digitGroups(row.phone)}</b>. Ask the customer if it has arrived.</Note>}
+      {row.text === 'FAILED' && row.sendCount > 0 && <Note tone="warn"><b>The text was not sent</b>, but the link went out another way. Ask the customer if it has arrived.</Note>}
+      {row.text === 'FAILED' && row.sendCount === 0 && <Note tone="bad" role="alert"><b>The text was not sent.</b> The order is saved. Send the link from your own phone now.</Note>}
+      {row.text === 'ENDED' && <Note tone="warn">The link in the text we sent no longer works. Send the customer the link again.</Note>}
+      {row.text === null && row.sendCount > 0 && <Note>The link was sent{row.sendCount > 1 ? ` ${row.sendCount} times` : ''}. Ask the customer if it has arrived.</Note>}
 
-      {auto.map((c) => (
-        <Button key={c} type="button" className="h-14 w-full text-base" disabled={busy || wait > 0} onClick={() => post('send', c === 'sms' ? 'SMS' : 'WHATSAPP')}>
-          {c === 'sms' ? <MessageSquareText aria-hidden /> : <MessageCircle aria-hidden />} Send {c === 'sms' ? 'the text message' : 'the WhatsApp message'} for me{wait > 0 && ` (in ${clock(wait)})`}
-        </Button>
-      ))}
-      <Button asChild variant={auto.length ? 'outline' : 'default'} className="h-14 w-full text-base">
+      {!ownFirst && autoButtons}
+      <Button asChild variant={auto.length && !ownFirst ? 'outline' : 'default'} className="h-14 w-full text-base">
         <a href={row.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => setAsking('WHATSAPP')}><MessageCircle aria-hidden /> Send on WhatsApp</a>
       </Button>
       <div className="grid grid-cols-2 gap-2">
@@ -76,6 +83,7 @@ export function SendPanel({ row, skew, onRow }: { row: PhoneOrderRow; skew: numb
         </Button>
         <Button type="button" variant="outline" className="h-12" onClick={copy}><Copy aria-hidden /> Copy link</Button>
       </div>
+      {ownFirst && autoButtons}
 
       {asking && (
         <div ref={askRef} tabIndex={-1} role="group" aria-labelledby="po-ask" className="rounded-xl border-2 border-primary/50 bg-primary/5 p-4 focus:outline-none">

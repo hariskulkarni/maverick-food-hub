@@ -27,6 +27,7 @@ import { sweepUnpaidOnlineOrders } from '@/server/jobs/unpaid-online-orders-swee
 import { runRazorpaySweep } from '@/server/jobs/razorpay-sweep';
 import { transitionOrder } from '@/server/orders';
 import { reconcileRazorpayPayment } from '@/server/payments/reconcile';
+import { handleRazorpayWebhook } from '@/server/payments/razorpay-inbox';
 import { saveRazorpayKeys } from '@/server/payments/razorpay-creds';
 import { payNotMine, payOpened, payStart, payVerify, payView } from '@/server/phone-order-pay';
 import {
@@ -47,7 +48,7 @@ import { GET as detailRoute, PUT as updateRoute } from '@/app/api/admin/phone-or
 import { GET as returnRoute } from '@/app/api/pay/return/route';
 import { POST as viewRoute } from '@/app/api/pay/view/route';
 import { prisma, uid } from './fixtures';
-import { startFakeRazorpay, type FakeRazorpay } from './rzp-fake';
+import { signedEvent, startFakeRazorpay, type FakeRazorpay } from './rzp-fake';
 
 type Shop = Staff & { branchId: string; dal: string; naan: string; keyId: string };
 let rzp: FakeRazorpay;
@@ -56,7 +57,7 @@ let n = 0;
 const newPhone = () => `9${String(Date.now()).slice(-6)}${String(++n).padStart(3, '0')}`;
 const MIN = 60_000;
 
-async function makeShop(): Promise<Shop> {
+async function makeShop(mode: 'test' | 'live' = 'test'): Promise<Shop> {
   const id = uid();
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `po-${id}@test.invalid` } });
   const r = await prisma.restaurant.create({ data: { slug: `po-${id}`, name: `Spice ${id}`, status: 'ACTIVE', ownerUserId: owner.id, members: { create: { userId: owner.id, role: 'ADMIN' } } } });
@@ -64,7 +65,7 @@ async function makeShop(): Promise<Shop> {
   const c = await prisma.category.create({ data: { branchId: b.id, name: 'Mains', slug: `m-${id}` } });
   const [dal, naan] = await Promise.all([['Dal', 300], ['Naan', 50]].map(([name, price]) =>
     prisma.menuItem.create({ data: { branchId: b.id, categoryId: c.id, name: String(name), slug: `${name}-${id}`, price: Number(price) } })));
-  const keyId = `rzp_test_${id}`;
+  const keyId = `rzp_${mode}_${id}`;
   rzp.addKey(keyId, 's');
   await saveRazorpayKeys(r.id, { keyId, keySecret: 's', webhookSecret: 'w' }, {});
   return { restaurantId: r.id, userId: owner.id, role: 'ADMIN', branchId: b.id, dal: dal!.id, naan: naan!.id, keyId };
@@ -605,5 +606,276 @@ describe('the caller is not the staff member', () => {
     const row = await create();
     const o = await order(row.orderId);
     expect(await prisma.user.findUniqueOrThrow({ where: { id: o.customerId } })).toMatchObject({ role: 'CUSTOMER', phoneVerifiedAt: null, createdByPhoneOrder: true });
+  });
+});
+
+describe('Razorpay texts its own payment page', () => {
+  let live: Shop;
+  beforeAll(async () => { live = await makeShop('live'); });
+
+  const linksOf = (orderId: string) => rzp.links().filter((l) => l.notes?.orderId === orderId);
+  const linkOf = (row: PhoneOrderRow) => linksOf(row.orderId).at(-1)!;
+  const hook = async (event: string, payload: Record<string, Record<string, unknown>>, id?: string) => {
+    const e = signedEvent(event, payload, 'w', id);
+    return handleRazorpayWebhook(new Request('http://x', { method: 'POST', body: e.body, headers: e.headers }), live.restaurantId);
+  };
+  /** The job looks at a payment again only after a while. */
+  const later = async (orderId: string, ms = 2 * MIN) => { await prisma.$executeRaw`UPDATE "Payment" SET "updatedAt" = timezone('utc', now()) - ${ms}::int * interval '1 millisecond' WHERE "orderId" = ${orderId}`; };
+  const againNow = (id: string) => prisma.phoneOrder.update({ where: { id }, data: { lastSentAt: new Date(Date.now() - 2 * MIN) } });
+  const cooked = async (orderId: string) => (await order(orderId)).statusEvents.filter((e) => e.status === 'RECEIVED').length;
+
+  it('saving sends the text at once, with nothing in it but phone, amount, restaurant and code', async () => {
+    const phone = newPhone();
+    const row = await create({ phone, notes: 'ring the bell' }, live);
+    expect(row).toMatchObject({ text: 'SENT', stage: 'SENT', sendCount: 1, canAutoSend: { sms: true, whatsapp: false } });
+    const { id: _id, short_url: _u, created_at: _c, status: _s, amount_paid: _a, payments: _p, ...asked } = linkOf(row);
+    const { name } = await prisma.restaurant.findUniqueOrThrow({ where: { id: live.restaurantId } });
+    const mine = (await order(row.orderId)).payments[0]!;
+    expect(asked).toEqual({
+      amount: 30000, currency: 'INR', accept_partial: false, expire_by: expect.any(Number), reference_id: mine.id, description: `${name} order ${row.code}`,
+      customer: { contact: `+91${phone}` }, notify: { sms: true, email: false }, reminder_enable: false,
+      callback_url: expect.stringContaining(`/api/pay/return?t=${tokenOf(row)}`), callback_method: 'get', notes: { orderId: row.orderId, paymentId: mine.id },
+    });
+    expect(asked.expire_by).toBe(Math.floor(Date.parse(row.expiresAt) / 1000));
+    expect(h.sms).not.toHaveBeenCalled();
+    expect((await payView(tokenOf(row))).state).toBe('OPEN');
+  });
+
+  it('the approved WhatsApp message goes out as well; test keys send nothing', async () => {
+    h.senders = { sms: false, whatsapp: true };
+    process.env.WHATSAPP_TEMPLATE_PHONE_ORDER_PAY = 'pay';
+    const row = await create({}, live);
+    expect(row).toMatchObject({ text: 'SENT', sendCount: 1 });
+    expect(h.sms).toHaveBeenCalledTimes(1);
+    expect(h.sms.mock.calls[0]![0]).toMatchObject({ whatsappTemplate: { name: 'pay', params: [expect.any(String), row.code, '300', expect.any(String)], buttonSuffix: tokenOf(row) } });
+    // Either one may fail; the order and the other message stay.
+    h.sms.mockResolvedValueOnce({ ok: false });
+    expect(await create({}, live)).toMatchObject({ text: 'SENT', sendCount: 1 });
+    rzp.fail('POST /payment_links', '500');
+    expect(await create({}, live)).toMatchObject({ text: 'FAILED', stage: 'SENT', sendCount: 1 });
+    delete process.env.WHATSAPP_TEMPLATE_PHONE_ORDER_PAY;
+    h.senders = { sms: false, whatsapp: false };
+    const before = rzp.count('POST /payment_links');
+    expect(await create()).toMatchObject({ text: null, stage: 'NOT_SENT', canAutoSend: { sms: false } });
+    expect(rzp.count('POST /payment_links')).toBe(before);
+  });
+
+  it('the text fails: the order is kept, staff are told, and sending again works', async () => {
+    for (const mode of ['500', '429', 'drop'] as const) {
+      rzp.fail('POST /payment_links', mode);
+      const row = await create({}, live);
+      expect(row).toMatchObject({ text: 'FAILED', stage: 'NOT_SENT', sendCount: 0 });
+      expect((await order(row.orderId)).status).toBe('PAYMENT_PENDING');
+      await prisma.payment.updateMany({ where: { orderId: row.orderId }, data: { createdAt: new Date(Date.now() - MIN) } });
+      expect(await sendPhoneOrder(live, row.id, 'SMS')).toMatchObject({ text: 'SENT', sendCount: 1 });
+      expect(linksOf(row.orderId)).toHaveLength(1);
+    }
+  });
+
+  it('the answer is lost but the text went out: the payment is found without a webhook', async () => {
+    rzp.fail('POST /payment_links', 'accept-then-drop');
+    const row = await create({}, live);
+    expect(row.text).toBe('FAILED');
+    const p = rzp.payLink(linkOf(row).id);
+    await later(row.orderId);
+    await runRazorpaySweep();
+    expect([await cooked(row.orderId), back(p.id)]).toEqual([1, 0]);
+
+    // The same, and Razorpay's event comes first.
+    rzp.fail('POST /payment_links', 'accept-then-drop');
+    const other = await create({}, live);
+    const link = linkOf(other);
+    const q = rzp.payLink(link.id);
+    await hook('payment_link.paid', { payment_link: { id: link.id, reference_id: link.reference_id, status: 'paid' }, payment: q });
+    expect(await cooked(other.orderId)).toBe(1);
+  });
+
+  it('"Send again" texts the same page, within the limits', async () => {
+    const row = await create({}, live);
+    expect(await reason(sendPhoneOrder(live, row.id, 'SMS'))).toBe('send_too_soon');
+    await againNow(row.id);
+    expect(await sendPhoneOrder(live, row.id, 'SMS')).toMatchObject({ sendCount: 2, text: 'SENT' });
+    expect(linksOf(row.orderId)).toHaveLength(1);
+    await againNow(row.id);
+    rzp.fail('POST /payment_links/:id/notify_by/sms', '429');
+    expect(await reason(sendPhoneOrder(live, row.id, 'SMS'))).toBe('send_failed');
+    expect((await phoneOrder(row.id)).sendCount).toBe(2);
+    await sendPhoneOrder(live, row.id, 'SMS');
+    await againNow(row.id);
+    expect(await reason(sendPhoneOrder(live, row.id, 'SMS'))).toBe('send_limit');
+  });
+
+  it('paid on the page: each webhook, repeated webhooks, and no webhook at all start the kitchen once', async () => {
+    const ways: Record<string, (row: PhoneOrderRow, p: Record<string, any>) => Promise<unknown>> = {
+      link: (row, p) => hook('payment_link.paid', { payment_link: { id: linkOf(row).id, reference_id: linkOf(row).reference_id, status: 'paid' }, payment: p }),
+      payment: (_row, p) => hook('payment.captured', { payment: p }),
+      order: (_row, p) => hook('order.paid', { order: rzp.order(p.order_id), payment: p }),
+      repeated: async (_row, p) => { for (const id of ['a', 'a', 'b']) await hook('payment.captured', { payment: p }, `${p.id}-${id}`); },
+      sweep: async (row) => { await later(row.orderId); await runRazorpaySweep(); },
+      list: async (row) => { await later(row.orderId); await listPhoneOrders(live); },
+      page: async (row) => { await later(row.orderId); await payView(tokenOf(row)); },
+      return: (row) => returnRoute(new Request(`http://x/api/pay/return?t=${tokenOf(row)}&razorpay_payment_link_status=paid`) as never),
+    };
+    for (const [name, find] of Object.entries(ways)) {
+      const row = await create({}, live);
+      const p = rzp.payLink(linkOf(row).id);
+      await find(row, p);
+      expect([name, await cooked(row.orderId), back(p.id)]).toEqual([name, 1, 0]);
+      expect((await payView(tokenOf(row))).state).toBe('PAID');
+    }
+  });
+
+  it('"paid" in the return address or an event is not believed', async () => {
+    const row = await create({}, live);
+    const link = linkOf(row);
+    await returnRoute(new Request(`http://x/api/pay/return?t=${tokenOf(row)}&razorpay_payment_link_status=paid&razorpay_payment_id=pay_x`) as never);
+    await hook('payment_link.paid', { payment_link: { id: link.id, reference_id: link.reference_id, status: 'paid' } });
+    expect((await order(row.orderId)).status).toBe('PAYMENT_PENDING');
+  });
+
+  it('paid on both pages: cooked once, the second payment goes back', async () => {
+    const row = await create({}, live);
+    const t = tokenOf(row);
+    const { providerOrderId } = await payStart(t);
+    const first = pay(t, providerOrderId);
+    expect(await first.done).toBe('PAID');
+    const second = rzp.payLink(linkOf(row).id);
+    await later(row.orderId);
+    await runRazorpaySweep();
+    expect([await cooked(row.orderId), back(first.payment.id), back(second.id)]).toEqual([1, 0, 30000]);
+  });
+
+  it('paid on our page: the texted page is closed', async () => {
+    const row = await create({}, live);
+    const t = tokenOf(row);
+    await pay(t, (await payStart(t)).providerOrderId).done;
+    await later(row.orderId);
+    await runRazorpaySweep();
+    expect(linkOf(row).status).toBe('cancelled');
+  });
+
+  it('cancel, change and "not my order" close the texted page first', async () => {
+    const input = body({}, live);
+    const changed = await createPhoneOrder(live, input);
+    const old = linkOf(changed);
+    const next = await updatePhoneOrder(live, changed.id, { ...input, clientRequestId: uid(), lines: [{ menuItemId: live.naan, quantity: 2 }] });
+    expect(next).toMatchObject({ total: 100, text: 'SENT', sendCount: 1 });
+    expect([old.status, linkOf(next).status, linkOf(next).amount]).toEqual(['cancelled', 'created', 10000]);
+
+    const cancelled = await create({}, live);
+    await cancelPhoneOrder(live, cancelled.id);
+    const refused = await create({}, live);
+    await payNotMine(tokenOf(refused));
+    expect([linkOf(cancelled).status, linkOf(refused).status]).toEqual(['cancelled', 'cancelled']);
+  });
+
+  it('staff cancel or change while the customer pays on the texted page: never both, never lost', async () => {
+    for (const act of ['cancel', 'change'] as const) {
+      const input = body({}, live);
+      const row = await createPhoneOrder(live, input);
+      const go = () => (act === 'cancel' ? cancelPhoneOrder(live, row.id) : updatePhoneOrder(live, row.id, { ...input, clientRequestId: uid(), lines: [{ menuItemId: live.naan, quantity: 2 }] }));
+      const link = linkOf(row);
+      const bank = rzp.payLink(link.id, { status: 'authorized' });
+      rzp.allowCapture(false);
+      expect(await reason(go())).toBe('paying');
+      rzp.allowCapture(true);
+      expect(link.status).toBe('created');
+      Object.assign(bank, { status: 'captured', captured: true });
+      expect(await reason(go())).toBe('paid');
+      expect([await cooked(row.orderId), back(bank.id)]).toEqual([1, 0]);
+
+      // Paid between our question and the closing.
+      const raced = await createPhoneOrder(live, { ...input, clientRequestId: uid(), phone: newPhone() });
+      const [out, p] = await Promise.all([reason(cancelPhoneOrder(live, raced.id)), Promise.resolve().then(() => rzp.payLink(linkOf(raced).id))]);
+      await later(raced.orderId);
+      await runRazorpaySweep();
+      expect(back(p.id)).toBe((await cooked(raced.orderId)) ? 0 : 30000);
+      expect(['ok', 'paid', 'paying']).toContain(out);
+    }
+  });
+
+  it('Razorpay does not answer: staff may not cancel, and the page that would not close keeps the order open', async () => {
+    const row = await create({}, live);
+    rzp.fail('GET /payment_links/:id', '500');
+    expect(await reason(cancelPhoneOrder(live, row.id))).toBe('paying');
+    rzp.fail('POST /payment_links/:id/cancel', '500');
+    expect(await reason(cancelPhoneOrder(live, row.id))).toBe('paying');
+    expect((await order(row.orderId)).status).toBe('PAYMENT_PENDING');
+    // The closing worked, only its answer was lost.
+    rzp.fail('POST /payment_links/:id/cancel', 'accept-then-drop');
+    expect(await reason(cancelPhoneOrder(live, row.id))).toBe('ok');
+  });
+
+  it('10 minutes: Razorpay keeps its page 15, ours ends at 10 and the job closes it', async () => {
+    const row = await create({ expiresInMin: 10 }, live);
+    const link = linkOf(row);
+    expect(link.expire_by * 1000 - Date.now()).toBeGreaterThan(15 * MIN);
+    await expireAt(row.id, MIN);
+    await later(row.orderId);
+    await runRazorpaySweep();
+    expect(link.status).toBe('cancelled');
+    // More time does not bring that page back; sending again makes a new one.
+    expect(await extendPhoneOrder(live, row.id, 20)).toMatchObject({ text: 'ENDED' });
+    await againNow(row.id);
+    expect(await sendPhoneOrder(live, row.id, 'SMS')).toMatchObject({ text: 'SENT' });
+    expect(linksOf(row.orderId).map((l) => l.status)).toEqual(['cancelled', 'created']);
+  });
+
+  it('"More time" moves the end of the texted page', async () => {
+    const row = await create({}, live);
+    const longer = await extendPhoneOrder(live, row.id, 60);
+    expect(linkOf(row).expire_by).toBe(Math.floor(Date.parse(longer.expiresAt) / 1000));
+  });
+
+  it('sold out: the texted page is closed', async () => {
+    const row = await create({}, live);
+    await prisma.menuItem.update({ where: { id: live.dal }, data: { isAvailable: false } });
+    await later(row.orderId);
+    await runRazorpaySweep();
+    await prisma.menuItem.update({ where: { id: live.dal }, data: { isAvailable: true } });
+    expect(linkOf(row).status).toBe('cancelled');
+  });
+
+  it('paid after the end: cooked when a little late, given back when too late, also on a closed order', async () => {
+    for (const [ago, starts] of [[5, 1], [16, 0]] as const) {
+      const row = await create({}, live);
+      await expireAt(row.id, ago * MIN);
+      const p = rzp.payLink(linkOf(row).id);
+      await later(row.orderId);
+      await runRazorpaySweep();
+      expect([ago, await cooked(row.orderId), back(p.id)]).toEqual([ago, starts, starts ? 0 : 30000]);
+    }
+    const row = await create({}, live);
+    await expireAt(row.id, 16 * MIN);
+    await sweepUnpaidOnlineOrders();
+    expect([(await phoneOrder(row.id)).closedReason, linkOf(row).status]).toEqual(['EXPIRED', 'cancelled']);
+    const p = rzp.payLink(linkOf(row).id); // Razorpay does not say that this cannot happen
+    await later(row.orderId, 15 * MIN);
+    await runRazorpaySweep();
+    expect([await cooked(row.orderId), back(p.id)]).toEqual([0, 30000]);
+  });
+
+  it('a wrong amount or somebody else’s page never starts the kitchen', async () => {
+    const row = await create({}, live);
+    rzp.payLink(linkOf(row).id, { amount: 100 });
+    await later(row.orderId);
+    await runRazorpaySweep();
+    const o = await order(row.orderId);
+    expect([o.status, o.payments[0]!.errorMessage]).toEqual(['PAYMENT_PENDING', expect.stringContaining('Payment not accepted')]);
+
+    const [a, b] = [await create({}, live), await create({}, live)];
+    rzp.payLink(linkOf(b).id);
+    const mine = (await order(a.orderId)).payments[0]!;
+    await prisma.payment.update({ where: { id: mine.id }, data: { gatewayLinkId: linkOf(b).id } });
+    expect((await reconcileRazorpayPayment(mine.id, 'test')).state).toBe('UNKNOWN');
+    expect((await order(a.orderId)).status).toBe('PAYMENT_PENDING');
+    await hook('payment_link.paid', { payment_link: { id: 'plink_unknown', reference_id: 'somebody', status: 'paid' } });
+  });
+
+  it('neither the link nor the number is kept with the payment', async () => {
+    const phone = newPhone();
+    const row = await create({ phone }, live);
+    const stored = JSON.stringify((await order(row.orderId)).payments);
+    for (const secret of [phone, tokenOf(row), linkOf(row).short_url]) expect(stored).not.toContain(secret);
   });
 });

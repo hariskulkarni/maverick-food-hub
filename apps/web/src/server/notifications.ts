@@ -24,7 +24,8 @@ import { recordNotifyOutcome } from './observability/hooks';
 import { getConfig } from './integrations';
 import { sendMsg91 } from './notifications/msg91';
 import { resolveSmsTemplate, type ResolvedSms } from './notifications/sms-templates';
-import { sendMetaWhatsApp } from './notifications/meta-whatsapp';
+import { sendMetaWhatsApp, type WhatsAppTemplate } from './notifications/meta-whatsapp';
+import { sendMsg91WhatsApp } from './notifications/msg91-whatsapp';
 import { sendFast2Sms } from './notifications/fast2sms';
 import { sendTwoFactor } from './notifications/twofactor';
 import { sendTextlocal } from './notifications/textlocal';
@@ -59,8 +60,8 @@ interface SendArgs {
   template?: string;
   userId?: string | null;
   meta?: Record<string, unknown>;
-  /** WhatsApp: an approved template to send instead of plain text, with its body values in order. Never stored. */
-  whatsappTemplate?: { name: string; params: string[] };
+  /** WhatsApp: an approved template to send instead of plain text. Never stored. */
+  whatsappTemplate?: WhatsAppTemplate;
   /** When provided, prefer this restaurant's integration credentials. */
   restaurantId?: string;
 }
@@ -275,6 +276,10 @@ async function sendOnChannel(channel: Channel, args: SendArgs): Promise<SendResu
         copyCodeButton: process.env.META_WHATSAPP_COPY_CODE_BUTTON,
       }, args);
     }
+    // Named templates only. Login codes and plain text stay where they were: nothing is sent for them here.
+    if (wa === 'msg91' && args.whatsappTemplate && process.env.MSG91_AUTH_KEY && process.env.MSG91_WHATSAPP_NUMBER) {
+      return sendMsg91WhatsApp({ authKey: process.env.MSG91_AUTH_KEY, number: process.env.MSG91_WHATSAPP_NUMBER }, args.to, args.whatsappTemplate);
+    }
     if (wa === 'twilio_whatsapp' && process.env.TWILIO_ACCOUNT_SID) {
       return sendTwilioWhatsApp({ accountSid: process.env.TWILIO_ACCOUNT_SID!, authToken: process.env.TWILIO_AUTH_TOKEN!, whatsappFrom: process.env.TWILIO_WHATSAPP_FROM! }, args);
     }
@@ -387,7 +392,9 @@ export function phoneOrderSenders(): { sms: boolean; whatsapp: boolean } {
   const wa = envProvider('NOTIFIER_WHATSAPP');
   return {
     sms: env('SMS_TEMPLATE_PHONE_ORDER_PAY') && ((sms === 'msg91' && env('MSG91_AUTH_KEY')) || (sms === '2factor' && env('TWOFACTOR_API_KEY')) || (sms === 'fast2sms' && env('FAST2SMS_API_KEY'))),
-    whatsapp: env('WHATSAPP_TEMPLATE_PHONE_ORDER_PAY') && ['meta', 'meta_whatsapp', 'whatsapp_cloud'].includes(wa) && env('META_WHATSAPP_ACCESS_TOKEN') && env('META_WHATSAPP_PHONE_NUMBER_ID'),
+    whatsapp: env('WHATSAPP_TEMPLATE_PHONE_ORDER_PAY') && (
+      (wa === 'msg91' && env('MSG91_AUTH_KEY') && env('MSG91_WHATSAPP_NUMBER'))
+      || (['meta', 'meta_whatsapp', 'whatsapp_cloud'].includes(wa) && env('META_WHATSAPP_ACCESS_TOKEN') && env('META_WHATSAPP_PHONE_NUMBER_ID'))),
   };
 }
 

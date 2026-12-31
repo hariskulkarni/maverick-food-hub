@@ -60,7 +60,7 @@ export async function startFakeRazorpay() {
     Object.assign(p, { status: 'captured', captured: true, tax, fee: Math.round(p.amount * 0.02) + tax });
   };
 
-  function handle(a: Account, method: string, parts: string[], body: Row, headers: http.IncomingHttpHeaders): Row {
+  function handle(a: Account, method: string, parts: string[], body: Row, headers: http.IncomingHttpHeaders, query: URLSearchParams): Row {
     const [kind, id, action] = parts;
     if (kind === 'orders') {
       if (method === 'POST' && !id) {
@@ -114,12 +114,20 @@ export async function startFakeRazorpay() {
     }
     if (kind === 'payment_links') {
       if (method === 'POST' && !id) {
+        if (body.expire_by < now() + 15 * 60) throw new Refused(400, 'expire_by should be at least 15 minutes after current time');
+        if ([...a.links.values()].some((x) => x.reference_id === body.reference_id)) throw new Refused(400, 'payment link with given reference_id already exists');
         const l = { id: `plink_${rid()}`, ...body, status: 'created', amount_paid: 0, payments: null, short_url: `https://rzp.example.test/i/${rid()}`, created_at: now() };
         a.links.set(l.id, l);
         return l;
       }
+      if (!id) return { payment_links: [...a.links.values()].filter((x) => x.reference_id === query.get('reference_id')) };
       const l = a.links.get(id);
       if (!l) throw missing();
+      if (action === 'notify_by') return { success: true };
+      if (method === 'PATCH') {
+        if (l.status !== 'created') throw new Refused(400, 'update can only be made in created or partially paid state');
+        Object.assign(l, body);
+      }
       if (action === 'cancel') {
         if (l.status !== 'created') throw new Refused(400, `Payment link cannot be cancelled in ${l.status} state`);
         l.status = 'cancelled';
@@ -134,7 +142,7 @@ export async function startFakeRazorpay() {
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       const path = new URL(req.url!, 'http://x').pathname.replace(/^\/v1/, '').replace(/\/$/, '');
-      const route = `${req.method} ${path.replace(/\/[a-z]+_[A-Za-z0-9]+(?=\/|$)/g, (m) => (m === '/payment_links' || m === '/qr_codes' ? m : '/:id'))}`;
+      const route = `${req.method} ${path.replace(/\/[a-z]+_[A-Za-z0-9]+(?=\/|$)/g, (m) => (['/payment_links', '/qr_codes', '/notify_by'].includes(m) ? m : '/:id'))}`;
       calls.push(route);
       const reply = (status: number, body: unknown) => {
         res.writeHead(status, { 'content-type': 'application/json' });
@@ -155,7 +163,7 @@ export async function startFakeRazorpay() {
       if (canned.has(route)) return reply(200, canned.get(route));
       try {
         const raw = Buffer.concat(chunks).toString();
-        const out = handle(acct(key.account), req.method!, path.split('/').filter(Boolean), raw ? JSON.parse(raw) : {}, req.headers);
+        const out = handle(acct(key.account), req.method!, path.split('/').filter(Boolean), raw ? JSON.parse(raw) : {}, req.headers, new URL(req.url!, 'http://x').searchParams);
         if (f?.mode === 'accept-then-drop') return void req.socket.destroy();
         reply(200, out);
       } catch (e) {
@@ -180,15 +188,19 @@ export async function startFakeRazorpay() {
       a.payments.set(p.id, p);
       return p;
     },
-    payLink(linkId: string): Row {
+    /** The customer pays on the link's page. Not captured: the link itself says nothing about it yet, as the real one. */
+    payLink(linkId: string, pay: { status?: 'authorized' | 'captured'; amount?: number } = {}): Row {
       const { a, row } = find('links', linkId);
-      const o = { id: `order_${rid()}`, amount: row.amount, status: 'paid', notes: [], receipt: null };
+      const o = { id: `order_${rid()}`, amount: row.amount, status: 'paid', notes: [], receipt: row.reference_id ?? null };
       a.orders.set(o.id, o);
-      const p = this.pay(o.id);
+      const p = this.pay(o.id, pay);
+      row.order_id = o.id;
+      if (p.status !== 'captured') return p;
       Object.assign(row, { status: 'paid', amount_paid: row.amount, order_id: o.id, payments: [{ payment_id: p.id, plink_id: linkId, status: 'captured', amount: String(p.amount), method: 'upi' }] });
       return p;
     },
     link: (id: string) => find('links', id).row,
+    links: () => [...accounts.values()].flatMap((a) => [...a.links.values()]),
     order: (id: string) => find('orders', id).row,
     refundsOf: (paymentId: string) => [...find('payments', paymentId).a.refunds.values()].filter((r) => r.payment_id === paymentId),
     refundsSettleAs: (s: 'pending' | 'processed' | 'failed') => void (refundStatus = s),

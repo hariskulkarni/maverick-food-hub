@@ -7,6 +7,8 @@ import { audit } from './audit';
 import { prisma } from './db';
 import { log } from './log';
 import { OnlinePaymentError, startOnlinePayment, type OnlinePaymentSession } from './payments/online';
+import { closeUnneededLink } from './payments/razorpay-link';
+import { isLinkRow } from './payments/razorpay-reconcile';
 import { confirmRazorpayCheckout, razorpayOrderState } from './payments/razorpay-order-state';
 import { razorpaySiteUrl } from './payments/razorpay-creds';
 import { releaseOrderAfterCapture } from './payments/reconcile';
@@ -16,6 +18,7 @@ import { groupRootIdFor } from './group-scope';
 import { publishPhoneOrder } from './orders';
 
 const LINK_LIVES_MS = 7 * 86_400_000;
+const LINK_CHECK_MS = 10_000; // every open page asks again every 15 seconds
 
 /** The same answer for a wrong, made-up and long-finished link. */
 async function byToken(t: string): Promise<LoadedPhoneOrder> {
@@ -40,10 +43,14 @@ const MESSAGE: Partial<Record<PayState, string>> = {
 
 export async function payView(t: string): Promise<PayView> {
   let p = await byToken(t);
-  // A payment window was opened: Razorpay may know more than we do.
+  // A payment window was opened, or Razorpay texted its own page: Razorpay may know more than we do.
   let confirming = isConfirming(p);
-  if (isUnpaid(p.order.status) && p.order.payments.some((x) => x.providerName === 'razorpay' && x.providerRef)) {
+  const links = p.order.payments.filter((x) => x.providerName === 'razorpay' && isLinkRow(x));
+  const due = links.some((x) => Date.now() - x.updatedAt.getTime() > LINK_CHECK_MS);
+  if (isUnpaid(p.order.status) && (due || p.order.payments.some((x) => x.providerName === 'razorpay' && x.providerRef))) {
     const { state } = await razorpayOrderState(p.orderId, 'phone-link');
+    // This look counts as the job's look, so do the rest of its work too.
+    if (state === 'UNPAID') for (const x of links) await closeUnneededLink(x.id);
     p = await byToken(t);
     confirming = isUnpaid(p.order.status) && (state === 'CONFIRMING' || isConfirming(p));
   }

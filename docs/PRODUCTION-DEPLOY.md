@@ -416,6 +416,14 @@ MSG91 is the most reliable Indian SMS gateway for OTP. Fast2SMS is fine for one-
    ```
 5. Top up with at least ₹500 — that's ~3,000 OTPs at ~₹0.15 each
 
+To send the payment link of phone orders on WhatsApp from a number connected in MSG91, also set the lines below. The
+template and the steps are in `docs/SMS-DLT-TEMPLATES.md`. Login codes do not use it.
+   ```
+   NOTIFIER_WHATSAPP="msg91"
+   MSG91_WHATSAPP_NUMBER="91XXXXXXXXXX"
+   WHATSAPP_TEMPLATE_PHONE_ORDER_PAY="phone_order_pay"
+   ```
+
 Fallback: set `NOTIFIER_SMS="fast2sms"` and provide `FAST2SMS_API_KEY` if you want a same-day option while waiting for DLT.
 
 ---

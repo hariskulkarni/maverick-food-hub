@@ -56,9 +56,8 @@ export interface Draft {
   edit: { id: string; code: string } | null;
 }
 
-let made = 0;
 /** Unique inside this browser; the server only needs it to recognise a repeated request. */
-export const newId = () => globalThis.crypto?.randomUUID?.() ?? `po-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${++made}`;
+export const newId = () => crypto.randomUUID?.() ?? `po-${Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('-')}`;
 
 export const emptyDraft = (branchId: string): Draft => ({
   step: 'caller', phone: '', callerName: '', branchId, fulfillmentType: null, addressId: null, address: null, addressLine: '',

@@ -12,6 +12,7 @@ import { pollDelay, screenFor, takeToken } from '@/components/phone-orders/pay-s
 import { clock } from '@/components/phone-orders/countdown';
 import { toPhoneAddress } from '@/components/phone-orders/address-entry';
 import { LiveList } from '@/components/phone-orders/live-list';
+import { SendPanel } from '@/components/phone-orders/send-panel';
 import { StaffProvider } from '@/components/phone-orders/staff';
 import { callFor } from '@/components/phone-orders/api';
 import { findRestaurants } from '@/components/phone-orders/restaurants';
@@ -50,7 +51,7 @@ const quote: PhoneOrderQuote = { subtotal: 100, discount: 0, delivery: 40, packi
 const row = (o: Partial<PhoneOrderRow>): PhoneOrderRow => ({
   id: 'p1', orderId: 'o1', code: 'FL-1', branchId: 'b1', phone: '+919876543210', callerName: 'Asha', total: 145, itemsSummary: '1 Spicy Paneer', fulfillmentType: 'PICKUP',
   scheduledFor: null, stage: 'SENT', orderStatus: 'PAYMENT_PENDING', expiresAt: '2027-01-01T10:20:00Z', sendCount: 1, lastSentAt: null, openedAt: null, paidAt: null,
-  link: 'l', message: 'm', whatsappUrl: 'w', smsUrl: 's', canAutoSend: { sms: false, whatsapp: false }, canEdit: true, canCancel: true, problem: null, refund: null, takenBy: { name: 'Ravi', role: 'ADMIN' }, ...o,
+  link: 'l', message: 'm', whatsappUrl: 'w', smsUrl: 's', canAutoSend: { sms: false, whatsapp: false }, text: null, canEdit: true, canCancel: true, problem: null, refund: null, takenBy: { name: 'Ravi', role: 'ADMIN' }, ...o,
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -271,5 +272,17 @@ describe('who may open the pages', () => {
     h.role = 'ADMIN'; // a global admin can still be only kitchen staff here
     h.member = 'KITCHEN';
     await expect(AdminPage()).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('sending the link', () => {
+  it('says whether the text went out, and puts the staff phone first when it did not', () => {
+    const html = (o: Partial<PhoneOrderRow>) =>
+      renderToStaticMarkup(createElement(StaffProvider, { value: { call: vi.fn(), place: null } }, createElement(SendPanel, { row: row({ canAutoSend: { sms: true, whatsapp: false }, ...o }), skew: 0, onRow: () => {} })));
+    expect(html({ text: 'SENT' })).toMatch(/Text sent to .*98765 43210.*Send on WhatsApp.*Send the text again/);
+    expect(html({ text: 'FAILED', sendCount: 0 })).toMatch(/The text was not sent\..*Send on WhatsApp.*Send the text message for me/);
+    expect(html({ text: 'FAILED', sendCount: 1 })).toContain('went out another way');
+    expect(html({ text: 'ENDED' })).toMatch(/no longer works.*Send the text message for me.*Send on WhatsApp/);
+    expect(html({ text: null, canAutoSend: { sms: false, whatsapp: false } })).not.toContain('for me');
   });
 });

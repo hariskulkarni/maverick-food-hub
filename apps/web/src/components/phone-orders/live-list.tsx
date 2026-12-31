@@ -82,6 +82,9 @@ function RowCard({ row, now, onRow, onSend, onEdit }: { row: PhoneOrderRow; now:
         <p className="mt-1 text-sm">{STATUS_LABELS[row.orderStatus] ?? row.orderStatus}. <Link href={place ? `/platform/orders?q=${encodeURIComponent(row.code)}` : `/admin/orders/${row.orderId}`} className="inline-flex min-h-11 items-center font-medium text-primary underline">Open the order</Link></p>
       )}
       <p className="mt-1 text-sm text-muted-foreground">Taken by {row.takenBy.name}{row.takenBy.role === 'ADMIN_ASSIST' && ', admin assistant'}</p>
+      {waiting && row.text === 'SENT' && <p className="mt-1 text-sm text-muted-foreground">Text sent to {digitGroups(row.phone)}</p>}
+      {waiting && row.text === 'FAILED' && row.sendCount === 0 && <p className="mt-2 text-sm font-medium text-destructive">The text was not sent. Send the link from your own phone.</p>}
+      {waiting && row.text === 'ENDED' && <p className="mt-2 text-sm font-medium">The link in the text no longer works. Send it again.</p>}
       {row.problem && <p className="mt-2 text-sm font-medium">{row.problem}</p>}
       {urgent && <p className="mt-2 text-sm font-semibold">Call the customer. The link stops working soon.</p>}
 

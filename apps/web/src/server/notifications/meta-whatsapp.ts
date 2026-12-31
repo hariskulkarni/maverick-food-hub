@@ -36,12 +36,19 @@ export interface MetaWhatsAppConfig {
   copyCodeButton?: string;
 }
 
+/** An approved template: the values of its body in order, and what goes at the end of its link button's address. */
+export interface WhatsAppTemplate {
+  name: string;
+  params: string[];
+  buttonSuffix?: string;
+}
+
 interface SendArgs {
   to: string;
   body: string;
   template?: string;
   meta?: Record<string, unknown>;
-  whatsappTemplate?: { name: string; params: string[] };
+  whatsappTemplate?: WhatsAppTemplate;
 }
 
 export interface SendResult {
@@ -76,7 +83,7 @@ export async function sendMetaWhatsApp(cfg: MetaWhatsAppConfig, args: SendArgs):
     let payload: Record<string, unknown>;
     const code = resolveCode(args);
     if (args.whatsappTemplate) {
-      const { name, params } = args.whatsappTemplate;
+      const { name, params, buttonSuffix } = args.whatsappTemplate;
       payload = {
         messaging_product: 'whatsapp',
         to,
@@ -84,7 +91,10 @@ export async function sendMetaWhatsApp(cfg: MetaWhatsAppConfig, args: SendArgs):
         template: {
           name,
           language: { code: cfg.templateLang?.trim() || 'en_US' },
-          components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }],
+          components: [
+            { type: 'body', parameters: params.map((text) => ({ type: 'text', text })) },
+            ...(buttonSuffix ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: buttonSuffix }] }] : []),
+          ],
         },
       };
     } else if (cfg.templateName?.trim() && code) {

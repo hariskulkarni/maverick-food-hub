@@ -224,6 +224,7 @@ export function PhoneOrdersClient({ restaurantId, branches, channel, assistant }
 function SavedHead({ row }: { row: PhoneOrderRow }) {
   const text = row.stage === 'PAID' ? { title: `${row.code} is paid`, body: 'The kitchen has the order. You can end the call.' }
     : row.stage === 'PAYING' ? { title: 'The customer is paying', body: 'The kitchen gets the order as soon as the payment is confirmed.' }
+    : isWaiting(row) && row.text === 'SENT' ? { title: `${row.code} is saved`, body: 'The customer has the payment link. The kitchen gets the order after they pay.' }
     : isWaiting(row) ? { title: `${row.code} is saved`, body: 'Now send the payment link. The kitchen gets the order after the customer pays.' }
     : { title: `${row.code} is closed`, body: row.problem ?? 'The payment link no longer works.' };
   return (

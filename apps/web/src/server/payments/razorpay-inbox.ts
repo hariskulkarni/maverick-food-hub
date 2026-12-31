@@ -17,7 +17,7 @@ import { backoffMs, newLeaseOwner } from '../pg/job-lease';
 import { secretMatches } from '../http/secret-compare';
 import { RazorpayApiError, razorpayRequest } from './razorpay-api';
 import { RAZORPAY_PLATFORM_OWNER, razorpayOwnerById, resolveRazorpayForPayment, type RazorpayOwner } from './razorpay-creds';
-import { reconcileRazorpayPayment } from './razorpay-reconcile';
+import { isLinkRow, reconcileRazorpayPayment } from './razorpay-reconcile';
 import { handleRazorpayTestWebhook, TEST_OWNER } from '../razorpay/test-mode';
 
 const MAX_ATTEMPTS = 8; // about an hour with the shared backoff
@@ -212,7 +212,7 @@ async function processEvent(ev: EventRow): Promise<string | null> {
   return null;
 }
 
-const SELECT = { id: true, orderId: true, credentialOwnerId: true, gatewayKeyId: true, gatewayPaymentId: true, providerRef: true } as const;
+const SELECT = { id: true, orderId: true, credentialOwnerId: true, gatewayKeyId: true, gatewayPaymentId: true, providerRef: true, gatewayLinkId: true, providerData: true } as const;
 type Match = Prisma.PaymentGetPayload<{ select: typeof SELECT }>;
 
 /** Our payment for these ids, or a note saying why there is none for this account. */
@@ -228,9 +228,16 @@ async function findPayment(owner: RazorpayOwner, e: Entities): Promise<Match | s
   const rows = or.length ? await prisma.payment.findMany({ where: { providerName: 'razorpay', OR: or }, select: SELECT, orderBy: { createdAt: 'asc' } }) : [];
   let found = rows.find((r) => r.gatewayPaymentId === payId) ?? rows[0];
 
+  // The answer that named the link was lost, but the link carries our id.
+  const reference = str(e.payment_link?.reference_id);
+  if (!found && linkId && reference) {
+    const row = await prisma.payment.findUnique({ where: { id: reference }, select: SELECT });
+    if (row && !row.gatewayLinkId && isLinkRow(row)) found = row;
+  }
+
   if (!found && orderId) {
     // Either the reply that opened this order was lost, or it is a sale outside Flavrly on the same account.
-    let order: { id: string; notes?: unknown };
+    let order: { id: string; notes?: unknown; receipt?: unknown };
     try {
       order = await razorpayRequest(owner.creds, 'GET', `/orders/${orderId}`);
     } catch (err) {
@@ -238,9 +245,12 @@ async function findPayment(owner: RazorpayOwner, e: Entities): Promise<Match | s
       throw err;
     }
     const notes = (order.notes ?? {}) as Record<string, unknown>;
-    const ours = str(notes.paymentId);
+    // An order that Razorpay made for a payment link has the link's reference, our row's id, as its receipt.
+    const receipt = str(order.receipt);
+    const ours = str(notes.paymentId) ?? receipt;
     const row = ours ? await prisma.payment.findUnique({ where: { id: ours }, select: SELECT }) : null;
-    if (row && row.orderId === notes.orderId && row.credentialOwnerId === owner.ownerId) {
+    if (row && isLinkRow(row) && row.credentialOwnerId === owner.ownerId) found = row;
+    else if (row && row.orderId === notes.orderId && row.credentialOwnerId === owner.ownerId) {
       await prisma.payment.updateMany({ where: { id: row.id, providerName: 'razorpay', providerRef: null }, data: { providerRef: orderId } });
       found = await prisma.payment.findUniqueOrThrow({ where: { id: row.id }, select: SELECT });
     }

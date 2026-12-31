@@ -1,18 +1,21 @@
 /**
- * Paying a cash order at the door by Razorpay. The rider's phone shows a Razorpay-hosted payment page
- * (a Payment Link); capture closes the cash record. The amount is always the order total.
+ * Razorpay Payment Links: Razorpay-hosted payment pages. The amount is always the order total.
+ *   - Paying a cash order at the door: the rider's phone shows the page; capture closes the cash record.
+ *   - Phone orders: Razorpay itself texts the page to the caller.
  */
-import { PaymentMethod, PaymentStatus } from '@prisma/client';
+import { PaymentMethod, PaymentStatus, type Payment } from '@prisma/client';
 import { z } from 'zod';
 import { brand } from '@/lib/brand';
 import { prisma } from '../db';
 import { log } from '../log';
 import { decimalToPaise } from '../pg/money';
+import { orderUnavailable } from '../phone-order-rules';
+import { checkoutGateway } from './index';
 import { OnlinePaymentError, type OnlinePaymentSession } from './online';
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './razorpay';
-import { razorpayRequest } from './razorpay-api';
-import { resolveRazorpayForNew, resolveRazorpayForPayment } from './razorpay-creds';
-import { CLOSED_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
+import { RazorpayApiError, razorpayRequest } from './razorpay-api';
+import { resolveRazorpayForNew, resolveRazorpayForPayment, type RazorpayOwner } from './razorpay-creds';
+import { CLOSED_STATUSES, PAYABLE_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
 
 const LINK_MS = 20 * 60_000; // Razorpay's minimum life is 15 minutes
 const OPENING_MS = 20_000;
@@ -107,27 +110,161 @@ export async function startRazorpayDoorPayment(orderId: string): Promise<OnlineP
 }
 
 /**
- * The rider took cash, or the order was closed, while the payment page was still open: close the page so the
- * customer cannot pay twice. If Razorpay refuses, the payment may just have been made; the job looks again.
+ * The rider took cash, the order was closed or paid another way, or a phone order may no longer be paid, while the
+ * payment page was still open: close the page so the customer cannot pay twice or for nothing. If Razorpay refuses, the payment may just have been made; the job looks again.
  */
 export async function closeUnneededLink(paymentId: string): Promise<void> {
   const p = await prisma.payment.findUnique({
     where: { id: paymentId },
-    include: { order: { select: { status: true, codCollection: { select: { status: true } } } } },
+    include: { order: { select: { status: true, source: true, codCollection: { select: { status: true } }, phoneOrder: { select: { closedReason: true, expiresAt: true } } } } },
   });
   if (!p?.gatewayLinkId || p.status !== PaymentStatus.PENDING) return;
-  const close = (errorMessage: string) =>
-    prisma.payment.updateMany({ where: { id: p.id, status: PaymentStatus.PENDING }, data: { status: PaymentStatus.FAILED, errorMessage } });
-  const data = LinkData.safeParse(p.providerData);
-  if (data.success && data.data.expireAt < Date.now()) return void (await close('Payment page expired unpaid.'));
-  const cash = p.order.codCollection;
-  if (!CLOSED_STATUSES.includes(p.order.status) && (!cash || cash.status === 'PENDING_COLLECTION')) return;
+  if (linkEnds(p) < Date.now()) return void (await markEnded(p.id, 'Payment page expired unpaid.'));
+  const { status, source, codCollection: cash, phoneOrder: phone } = p.order;
+  const needed = source === 'PHONE'
+    ? PAYABLE_STATUSES.includes(status) && !!phone && !phone.closedReason && phone.expiresAt > new Date() && !(await orderUnavailable(p.orderId))
+    : !CLOSED_STATUSES.includes(status) && (!cash || cash.status === 'PENDING_COLLECTION');
+  if (!needed) await cancelLink(p);
+}
+
+/** When Razorpay itself ends the page. Unknown counts as never. */
+const linkEnds = (p: Pick<Payment, 'providerData'>) => (p.providerData as { expireAt?: number } | null)?.expireAt ?? Infinity;
+
+const markEnded = (id: string, errorMessage: string) =>
+  prisma.payment.updateMany({ where: { id, status: PaymentStatus.PENDING }, data: { status: PaymentStatus.FAILED, errorMessage } });
+
+/** Leaves the row open when Razorpay refuses or cannot be reached: the customer may just have paid. */
+async function cancelLink(p: Payment): Promise<void> {
   try {
     const owner = await resolveRazorpayForPayment(p);
     if (!owner) return;
     await razorpayRequest(owner.creds, 'POST', `/payment_links/${p.gatewayLinkId}/cancel`);
-    await close('Payment page closed: no longer needed.');
+    await markEnded(p.id, 'Payment page closed: no longer needed.');
   } catch (e) {
-    log.warn({ paymentId, err: (e as Error).message }, 'razorpay: payment link not closed');
+    log.warn({ paymentId: p.id, err: (e as Error).message }, 'razorpay: payment link not closed');
   }
+}
+
+// ── Phone orders ─────────────────────────────────────────────────────────────
+
+const openLinks = (orderId: string) =>
+  prisma.payment.findMany({ where: { orderId, providerName: 'razorpay', status: PaymentStatus.PENDING, gatewayLinkId: { not: null } }, orderBy: { createdAt: 'desc' } });
+
+/**
+ * Close an order's payment pages before the order itself. True when none is left open. The caller asks Razorpay again
+ * afterwards: a page that would not close may have been paid.
+ */
+export async function closePaymentLinks(orderId: string, recheck: () => Promise<unknown>): Promise<boolean> {
+  const links = await openLinks(orderId);
+  if (!links.length) return true;
+  for (const p of links) await cancelLink(p);
+  await recheck();
+  return (await openLinks(orderId)).length === 0;
+}
+
+/** Look for a payment on an open page and close the page when it is no longer wanted. */
+export async function checkPaymentLink(paymentId: string, source: string): Promise<void> {
+  if ((await reconcileRazorpayPayment(paymentId, source)).state === 'UNPAID') await closeUnneededLink(paymentId);
+}
+
+/** The account whose payment links Razorpay texts to customers. Live keys only: texts in test mode are not documented. */
+export async function linkTextAccount(restaurantId: string): Promise<RazorpayOwner | null> {
+  if ((await checkoutGateway(restaurantId)) !== 'RAZORPAY') return null;
+  const owner = await resolveRazorpayForNew(restaurantId);
+  return owner?.creds.keyId.startsWith('rzp_live_') ? owner : null;
+}
+
+/** Razorpay refuses a page that ends in less than 15 minutes. When ours ends sooner, the per-minute job closes it. */
+const linkEndFor = (expiresAt: Date) => Math.max(expiresAt.getTime(), Date.now() + 16 * 60_000);
+
+const failure = (e: unknown) => (e instanceof RazorpayApiError ? `Razorpay ${e.status ?? 'unreachable'} ${e.code ?? ''}`.trim() : (e as Error).name);
+
+/**
+ * Razorpay texts its payment page to the caller: the open page again, or a new one. False when the text did not go out.
+ * Razorpay gets the number, the amount, the restaurant's name and the order code, and our row ids.
+ * Its own error words are not logged, because they may repeat the number.
+ */
+export async function textPaymentLink(
+  owner: RazorpayOwner,
+  o: { orderId: string; code: string; total: Payment['amount']; restaurantName: string; phone: string; expiresAt: Date; callbackUrl: string },
+): Promise<boolean> {
+  const open = (await openLinks(o.orderId)).find((p) => linkEnds(p) > Date.now());
+  if (open) {
+    try {
+      const holder = await resolveRazorpayForPayment(open);
+      if (!holder) return false;
+      const { success } = await razorpayRequest<{ success?: boolean }>(holder.creds, 'POST', `/payment_links/${open.gatewayLinkId}/notify_by/sms`);
+      if (success) await prisma.payment.updateMany({ where: { id: open.id, status: PaymentStatus.PENDING }, data: { providerData: { link: true, expireAt: linkEnds(open), texted: true } } });
+      return success === true;
+    } catch (e) {
+      log.warn({ paymentId: open.id, err: failure(e) }, 'razorpay: payment link not texted again');
+      return false;
+    }
+  }
+
+  const amount = decimalToPaise(o.total);
+  const expireAt = linkEndFor(o.expiresAt);
+  // Saved first and marked as a link: if the answer is lost, the job finds the page by this row's id.
+  const row = await prisma.payment.create({
+    data: {
+      orderId: o.orderId, method: PaymentMethod.RAZORPAY, status: PaymentStatus.PENDING, amount: o.total, currency: 'INR', providerName: 'razorpay',
+      credentialOwnerId: owner.ownerId, gatewayKeyId: owner.creds.keyId, providerData: { link: true, expireAt, texted: false },
+    },
+  });
+  try {
+    const link = Link.parse(
+      await razorpayRequest<unknown>(owner.creds, 'POST', '/payment_links', {
+        body: {
+          amount,
+          currency: 'INR',
+          accept_partial: false,
+          expire_by: Math.floor(expireAt / 1000),
+          reference_id: row.id,
+          description: `${o.restaurantName} order ${o.code}`,
+          customer: { contact: o.phone },
+          notify: { sms: true, email: false },
+          reminder_enable: false,
+          callback_url: o.callbackUrl,
+          callback_method: 'get',
+          notes: { orderId: o.orderId, paymentId: row.id },
+        },
+      }),
+    );
+    await prisma.payment.updateMany({ where: { id: row.id, gatewayLinkId: null }, data: { gatewayLinkId: link.id } });
+    await prisma.payment.updateMany({ where: { id: row.id, status: PaymentStatus.PENDING }, data: { providerData: { link: true, expireAt, texted: true } } });
+    await closeUnneededLink(row.id); // the order may have been closed meanwhile
+    return true;
+  } catch (e) {
+    log.error({ orderId: o.orderId, paymentId: row.id, err: failure(e) }, 'razorpay: payment link not texted');
+    // A clear refusal means there is no page to look for.
+    if (e instanceof RazorpayApiError && e.definite) {
+      await prisma.payment.updateMany({ where: { id: row.id, gatewayLinkId: null }, data: { status: PaymentStatus.FAILED, errorMessage: failure(e), providerData: { texted: false } } });
+    }
+    return false;
+  }
+}
+
+/** "More time" for the texted page too. When Razorpay does not take it, that page ends as planned and staff see it ended. */
+export async function extendPaymentLinks(orderId: string, expiresAt: Date): Promise<void> {
+  for (const p of await openLinks(orderId)) {
+    const expireAt = linkEndFor(expiresAt);
+    if (expireAt <= linkEnds(p)) continue;
+    try {
+      const owner = await resolveRazorpayForPayment(p);
+      if (!owner) continue;
+      await razorpayRequest(owner.creds, 'PATCH', `/payment_links/${p.gatewayLinkId}`, { body: { expire_by: Math.floor(expireAt / 1000) } });
+      await prisma.payment.updateMany({ where: { id: p.id, status: PaymentStatus.PENDING }, data: { providerData: { ...(p.providerData as object), expireAt } } });
+    } catch (e) {
+      log.warn({ paymentId: p.id, err: failure(e) }, 'razorpay: payment link not extended');
+    }
+  }
+}
+
+/** What became of the newest text for an order; null when none was tried. ENDED: its page no longer works. */
+export function linkTextState(payments: Payment[], now = Date.now()): 'SENT' | 'FAILED' | 'ENDED' | null {
+  const texted = (p: Payment) => (p.providerData as { texted?: boolean } | null)?.texted;
+  const last = payments.filter((p) => texted(p) !== undefined).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  if (!last) return null;
+  if (!texted(last)) return 'FAILED';
+  return last.status === PaymentStatus.PENDING && linkEnds(last) > now ? 'SENT' : 'ENDED';
 }

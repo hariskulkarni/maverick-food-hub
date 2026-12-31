@@ -49,20 +49,52 @@ const GatewayPayment = z.object({
 type GatewayPayment = z.infer<typeof GatewayPayment>;
 const PaymentList = z.object({ items: z.array(GatewayPayment) });
 const LinkPayment = z.object({ payment_id: z.string().min(1) });
-const Link = z.object({ status: z.string(), payments: z.union([z.array(LinkPayment), LinkPayment]).nullish() });
+const Link = z.object({
+  id: z.string(),
+  status: z.string(),
+  reference_id: z.string().nullish(),
+  order_id: z.string().nullish(),
+  payments: z.union([z.array(LinkPayment), LinkPayment]).nullish(),
+});
+const LinkList = z.object({ payment_links: z.array(z.object({ id: z.string().startsWith('plink_'), reference_id: z.string().nullish() })) });
+
+/** Paid through a Payment Link, also while Razorpay's answer with the link's id is still missing. */
+export const isLinkRow = (p: Pick<Payment, 'gatewayLinkId' | 'providerData'>) => !!p.gatewayLinkId || (p.providerData as { link?: boolean } | null)?.link === true;
 
 /** Every payment Razorpay holds for this attempt. Throws when that cannot be known. */
 async function gatewayPayments(owner: RazorpayOwner, p: Payment): Promise<GatewayPayment[]> {
   const get = (path: string) => razorpayRequest<unknown>(owner.creds, 'GET', path);
-  if (!p.gatewayLinkId) {
-    const { items } = PaymentList.parse(await get(`/orders/${p.providerRef}/payments`));
-    if (items.some((i) => i.order_id !== p.providerRef)) throw new Error('Razorpay listed a payment of another order');
+  const ofOrder = async (id: string) => {
+    const { items } = PaymentList.parse(await get(`/orders/${id}/payments`));
+    if (items.some((i) => i.order_id !== id)) throw new Error('Razorpay listed a payment of another order');
     return items;
-  }
+  };
+  if (!p.gatewayLinkId) return ofOrder(p.providerRef!);
+
   const link = Link.parse(await get(`/payment_links/${p.gatewayLinkId}`));
+  // A second payment on one link has its own row, so the link may carry the id of its sibling.
+  const maker = link.id === p.gatewayLinkId && link.reference_id ? await prisma.payment.findUnique({ where: { id: link.reference_id }, select: { orderId: true } }) : null;
+  if (maker?.orderId !== p.orderId) throw new Error('This Razorpay payment link was not made for this order');
   const ids = [link.payments ?? []].flat().map((x) => x.payment_id);
   if (link.status === 'paid' && !ids.length) throw new Error('Razorpay says the link is paid but names no payment');
-  return Promise.all(ids.map(async (id) => GatewayPayment.parse(await get(`/payments/${id}`))));
+  // The link names successful payments only. One still with the bank shows on its order, when Razorpay tells us that.
+  const onOrder = link.order_id && link.status !== 'paid' ? await ofOrder(link.order_id) : [];
+  const listed = await Promise.all(ids.filter((id) => !onOrder.some((o) => o.id === id)).map(async (id) => GatewayPayment.parse(await get(`/payments/${id}`))));
+  if (['cancelled', 'expired'].includes(link.status)) {
+    await prisma.payment.updateMany({ where: { id: p.id, status: PaymentStatus.PENDING }, data: { status: PaymentStatus.FAILED, errorMessage: 'Payment page ended unpaid.' } });
+  }
+  return [...onOrder, ...listed];
+}
+
+const LINK_REPLY_MS = 30_000; // longer than one gateway call may take
+
+/** Razorpay's answer to "make a link" was lost: is there one? Null when there is none; throws while that is not certain. */
+async function findLostLink(owner: RazorpayOwner, p: Payment): Promise<string | null> {
+  const { payment_links } = LinkList.parse(await razorpayRequest<unknown>(owner.creds, 'GET', `/payment_links?reference_id=${encodeURIComponent(p.id)}`));
+  const link = payment_links.find((l) => l.reference_id === p.id);
+  if (link) await prisma.payment.updateMany({ where: { id: p.id, gatewayLinkId: null }, data: { gatewayLinkId: link.id } });
+  else if (Date.now() - p.createdAt.getTime() < LINK_REPLY_MS) throw new Error('the payment link may still be being made');
+  return link?.id ?? null;
 }
 
 /**
@@ -70,15 +102,23 @@ async function gatewayPayments(owner: RazorpayOwner, p: Payment): Promise<Gatewa
  * UNPAID is the only answer that allows closing the order. UNKNOWN means nothing was learned or changed.
  */
 export async function reconcileRazorpayPayment(paymentId: string, source: string): Promise<{ state: RazorpayState }> {
-  const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+  let payment = await prisma.payment.findUnique({ where: { id: paymentId } });
   if (!payment || payment.providerName !== 'razorpay') return { state: 'UNKNOWN' };
   // The gateway never answered with an order, so no browser ever got something to pay.
-  if (!payment.gatewayLinkId && !payment.providerRef?.startsWith('order_')) return { state: 'UNPAID' };
+  if (!isLinkRow(payment) && !payment.providerRef?.startsWith('order_')) return { state: 'UNPAID' };
 
   let seen: GatewayPayment[];
   try {
     const owner = await resolveRazorpayForPayment(payment);
     if (!owner) throw new KeysUnusable('no usable keys for the account that took this payment');
+    if (!payment.gatewayLinkId && isLinkRow(payment)) {
+      const gatewayLinkId = await findLostLink(owner, payment);
+      if (!gatewayLinkId) {
+        await touch(paymentId);
+        return { state: 'UNPAID' };
+      }
+      payment = { ...payment, gatewayLinkId };
+    }
     seen = await gatewayPayments(owner, payment);
     const expected = decimalToPaise(payment.amount);
     const authorized = seen.find((s) => s.status === 'authorized' && s.amount === expected && s.currency === 'INR');

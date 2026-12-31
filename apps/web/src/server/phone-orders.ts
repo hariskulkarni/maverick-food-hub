@@ -5,6 +5,7 @@
  * Every id is checked against the staff member's own restaurant.
  */
 import { createHash, randomUUID } from 'node:crypto';
+import { after } from 'next/server';
 import { OrderStatus, Role, type PhoneOrderClosedReason, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { moneyBack } from '@/lib/checkout-helpers';
@@ -21,11 +22,15 @@ import { isCategoryAvailableNow } from './category-availability';
 import { quoteCart } from './checkout-quote';
 import { prisma } from './db';
 import { groupRootIdFor } from './group-scope';
+import { log } from './log';
 import { MenuSelectionError } from './menu-selections';
 import { notify, phoneOrderSenders } from './notifications';
 import { BenefitUnavailableError } from './order-benefits';
 import { CheckoutRejectedError, OrderTransitionError, placeOrder, publishPhoneOrder, transitionOrder } from './orders';
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
+import { razorpaySiteUrl } from './payments/razorpay-creds';
+import { checkPaymentLink, closePaymentLinks, extendPaymentLinks, linkTextAccount, linkTextState, textPaymentLink } from './payments/razorpay-link';
+import { isLinkRow } from './payments/razorpay-reconcile';
 import { reconcileRazorpayPayment } from './payments/reconcile';
 import { maskPhone, toIndianMobileE164 } from './phone';
 import { NO_PHONE_PAYMENTS, PHONE_ORDER_CHANGED, branchClosed, orderUnavailable, phoneOrderToken, phonePaymentsAvailable, phoneTokenHash } from './phone-order-rules';
@@ -42,6 +47,7 @@ export class PhoneOrderError extends Error {
 const notFound = () => new PhoneOrderError('Phone order not found.', 'not_found', 404);
 const alreadyPaid = () => new PhoneOrderError('The customer has already paid. You can cancel or refund from the order page.', 'paid');
 const stillPaying = () => new PhoneOrderError('The customer’s payment is being confirmed. Wait a minute and try again.', 'paying');
+const cannotTell = () => new PhoneOrderError('Razorpay did not answer, so we cannot tell whether the customer is paying. Wait a minute and try again.', 'paying');
 
 export type { PhoneOrderStaff as Staff } from './tenancy';
 
@@ -351,7 +357,9 @@ const REFUND_WORDS: Record<MoneyBackState, string> = {
   NOT_REFUNDED: 'The customer’s money has not been sent back yet. Open the order to refund it.',
 };
 
-async function toRow(p: LoadedPhoneOrder, now = new Date()): Promise<PhoneOrderRow> {
+async function toRow(p: LoadedPhoneOrder, razorpayTexts?: boolean): Promise<PhoneOrderRow> {
+  const now = new Date();
+  const senders = phoneOrderSenders();
   const taker = await prisma.user.findUnique({ where: { id: p.createdById }, select: { name: true, role: true } });
   const o = p.order;
   const phone = o.customer.phone ?? '';
@@ -360,7 +368,7 @@ async function toRow(p: LoadedPhoneOrder, now = new Date()): Promise<PhoneOrderR
   const confirming = isConfirming(p);
   const stage = phoneOrderStage({
     closedReason: p.closedReason, orderStatus: o.status, paidAt, changing, openedAt: p.openedAt, sendCount: p.sendCount, expiresAt: p.expiresAt,
-    paying: confirming || (isUnpaid(o.status) && o.payments.some((x) => x.status === 'PENDING' && now.getTime() - x.createdAt.getTime() < WINDOW_OPEN_MS)),
+    paying: confirming || (isUnpaid(o.status) && o.payments.some((x) => x.status === 'PENDING' && !isLinkRow(x) && now.getTime() - x.createdAt.getTime() < WINDOW_OPEN_MS)),
   }, now);
   const live = !p.closedReason && (isUnpaid(o.status) || changing);
   const refund = refundState(p);
@@ -372,7 +380,9 @@ async function toRow(p: LoadedPhoneOrder, now = new Date()): Promise<PhoneOrderR
     itemsSummary: o.items.map((i) => `${i.quantity} x ${itemLabel(i)}`).join(', '),
     fulfillmentType: o.fulfillmentType, scheduledFor: o.scheduledFor?.toISOString() ?? null, stage, orderStatus: o.status,
     expiresAt: p.expiresAt.toISOString(), sendCount: p.sendCount, lastSentAt: p.lastSentAt?.toISOString() ?? null, openedAt: p.openedAt?.toISOString() ?? null, paidAt: paidAt?.toISOString() ?? null,
-    link, message, whatsappUrl: whatsappUrl(phone, message), smsUrl: smsUrl(phone, message), canAutoSend: phoneOrderSenders(),
+    link, message, whatsappUrl: whatsappUrl(phone, message), smsUrl: smsUrl(phone, message), 
+    canAutoSend: { sms: senders.sms || (razorpayTexts ?? !!(await linkTextAccount(p.restaurantId))), whatsapp: senders.whatsapp },
+    text: linkTextState(o.payments, now.getTime()),
     takenBy: { name: taker?.name ?? 'Staff', role: taker?.role === Role.ADMIN_ASSIST ? 'ADMIN_ASSIST' : 'ADMIN' },
     canEdit: live && !confirming, canCancel: live && !confirming, refund,
     problem: refund ? REFUND_WORDS[refund]
@@ -392,7 +402,26 @@ export async function listPhoneOrders(staff: Staff): Promise<PhoneOrderRow[]> {
     orderBy: { createdAt: 'desc' },
     take: 200,
   });
-  return Promise.all(rows.map((p) => toRow(p)));
+  const texts = !!(await linkTextAccount(staff.restaurantId));
+  const look = () => lookForLinkPayments(rows);
+  try {
+    after(look);
+  } catch {
+    await look(); // no request scope to outlive (tests)
+  }
+  return Promise.all(rows.map((p) => toRow(p, texts)));
+}
+
+const LIST_CHECK_MS = 20_000;
+
+/** The open list helps find payments on texted pages. The answer does not wait for Razorpay: the next one shows the change. */
+async function lookForLinkPayments(rows: LoadedPhoneOrder[]): Promise<void> {
+  const old = new Date(Date.now() - LIST_CHECK_MS);
+  const due = rows.filter((p) => isUnpaid(p.order.status)).flatMap((p) => p.order.payments).filter((x) => isLinkRow(x) && x.status !== 'FAILED' && x.updatedAt < old);
+  for (const { id } of due.slice(0, 5)) {
+    const mine = await prisma.payment.updateMany({ where: { id, updatedAt: { lt: old } }, data: { updatedAt: new Date() } });
+    if (mine.count) await checkPaymentLink(id, 'phone-list').catch((e) => log.warn({ paymentId: id, err: (e as Error).name }, 'phone list: payment link not checked'));
+  }
 }
 
 export async function phoneOrderDetail(staff: Staff, id: string): Promise<PhoneOrderDetail> {
@@ -527,7 +556,7 @@ export async function createPhoneOrder(staff: Staff, input: OrderInput): Promise
   const row = await getRow(staff, id);
   await audit('phone_order.create', { actorId: staff.userId, actorRole: staff.role, restaurantId: staff.restaurantId, entityType: 'PhoneOrder', entityId: id, after: { orderId: row.orderId, code: row.code, total: row.total, phone: maskPhone(phone) } });
   await announce({ id, branchId: input.branchId, restaurantId: staff.restaurantId });
-  return row;
+  return sendOnSave(staff, id);
 }
 
 /** Throws unless Razorpay itself says that nobody is paying or has paid this order. */
@@ -537,13 +566,14 @@ export async function refuseIfMoneyMoving(orderId: string): Promise<void> {
     if (p.providerName !== 'razorpay') continue;
     const { state } = await reconcileRazorpayPayment(p.id, 'phone-order');
     if (state === 'CAPTURED') throw alreadyPaid();
-    if (state !== 'UNPAID') throw stillPaying();
+    if (state !== 'UNPAID') throw state === 'UNKNOWN' ? cannotTell() : stillPaying();
   }
 }
 
 /** Ends the unpaid order. If money arrived in the same moment, one of the two wins: here that shows as "already paid". */
 export async function closeUnpaid(p: LoadedPhoneOrder, next: OrderStatus, opts: { note: string; actorId?: string; closed?: PhoneOrderClosedReason }): Promise<void> {
   await refuseIfMoneyMoving(p.orderId);
+  if (!(await closePaymentLinks(p.orderId, () => refuseIfMoneyMoving(p.orderId)))) throw cannotTell();
   try {
     await transitionOrder(p.orderId, next, { from: p.order.status, note: opts.note, actorId: opts.actorId, phoneClosed: opts.closed });
   } catch (e) {
@@ -583,7 +613,7 @@ export async function updatePhoneOrder(staff: Staff, id: string, input: OrderInp
     before: { orderId: p.orderId, total: Number(p.order.total) }, after: { orderId: order.id, total: Number(order.total) },
   });
   await announce({ id, branchId: input.branchId, restaurantId: staff.restaurantId });
-  return getRow(staff, id);
+  return sendOnSave(staff, id);
 }
 
 export async function cancelPhoneOrder(staff: Staff, id: string): Promise<PhoneOrderRow> {
@@ -612,6 +642,7 @@ export async function extendPhoneOrder(staff: Staff, id: string, minutes = DEFAU
   const { count } = await prisma.phoneOrder.updateMany({ where: { id, orderId: p.orderId, closedReason: null, order: { status: p.order.status } }, data: { expiresAt } });
   if (!count) throw new PhoneOrderError('This order has just changed. Refresh to see what happened.', 'changed');
   await audit('phone_order.extend', { actorId: staff.userId, actorRole: staff.role, restaurantId: staff.restaurantId, entityType: 'PhoneOrder', entityId: id, before: { expiresAt: p.expiresAt }, after: { expiresAt } });
+  await extendPaymentLinks(p.orderId, expiresAt);
   await announce(p);
   return getRow(staff, id);
 }
@@ -632,35 +663,83 @@ export async function markPhoneOrderSent(staff: Staff, id: string, channel: stri
   return getRow(staff, id);
 }
 
-/** Sends the link by Flavrly's own SMS or WhatsApp account. */
-export async function sendPhoneOrder(staff: Staff, id: string, channel: 'SMS' | 'WHATSAPP'): Promise<PhoneOrderRow> {
-  const p = await loadOwn(staff, id);
-  assertSendable(p);
-  if (!phoneOrderSenders()[channel === 'SMS' ? 'sms' : 'whatsapp']) throw new PhoneOrderError('Automatic sending is not set up. Send the link from your own phone.', 'not_configured');
-  const gone = await orderUnavailable(p.orderId);
-  if (gone) throw new PhoneOrderError(`${gone} Change the order first.`, 'unavailable');
-  const now = new Date();
-  const claimed = await prisma.phoneOrder.updateMany({
-    where: { id, orderId: p.orderId, sendCount: { lt: MAX_SENDS }, OR: [{ lastSentAt: null }, { lastSentAt: { lte: new Date(now.getTime() - SEND_GAP_MS) } }] },
-    data: { sendCount: { increment: 1 }, lastSentAt: now },
-  });
-  if (!claimed.count) {
-    throw p.sendCount >= MAX_SENDS
-      ? new PhoneOrderError('The link was already sent 3 times. Call the customer, or send it from your own phone.', 'send_limit', 429)
-      : new PhoneOrderError('The link was sent less than a minute ago. Please wait a moment.', 'send_too_soon', 429);
-  }
+type Channel = 'SMS' | 'WHATSAPP';
+
+async function deliver(p: LoadedPhoneOrder, channel: Channel): Promise<boolean> {
   const row = await toRow(p);
-  const vars = phoneOrderMessageVars({ restaurantName: p.order.branch.restaurant.name, code: row.code, total: row.total, expiresAt: p.expiresAt, link: row.link });
+  const restaurantName = p.order.branch.restaurant.name;
+  const razorpay = channel === 'SMS' ? await linkTextAccount(p.restaurantId) : null;
+  if (razorpay) {
+    return textPaymentLink(razorpay, {
+      orderId: p.orderId, code: row.code, total: p.order.total, restaurantName, phone: row.phone, expiresAt: p.expiresAt,
+      callbackUrl: `${razorpaySiteUrl()}/api/pay/return?t=${phoneOrderToken(p.id)}`,
+    });
+  }
   const message = { to: row.phone, body: row.message, template: 'phone-order.pay', userId: p.order.customer.id };
   // Without the restaurant id: the approved templates belong to Flavrly's own account, not to the restaurant's.
   const sent = channel === 'SMS'
     ? await notify.sms(message)
-    : await notify.whatsapp({ ...message, whatsappTemplate: { name: process.env.WHATSAPP_TEMPLATE_PHONE_ORDER_PAY!.trim(), params: vars } });
-  await audit('phone_order.send', { actorId: staff.userId, actorRole: staff.role, restaurantId: staff.restaurantId, entityType: 'PhoneOrder', entityId: id, after: { channel, automatic: true, ok: sent.ok } });
-  if (!sent.ok) {
-    await prisma.phoneOrder.updateMany({ where: { id, lastSentAt: now }, data: { sendCount: { decrement: 1 }, lastSentAt: p.lastSentAt } });
-    throw new PhoneOrderError('The message could not be sent. Send the link from your own phone.', 'send_failed', 502);
-  }
+    : await notify.whatsapp({ ...message, whatsappTemplate: {
+        name: process.env.WHATSAPP_TEMPLATE_PHONE_ORDER_PAY!.trim(),
+        // The link is the template's button (docs/SMS-DLT-TEMPLATES.md): its address ends in "/pay?t=" and gets the link's secret.
+        params: phoneOrderMessageVars({ restaurantName, code: row.code, total: row.total, expiresAt: p.expiresAt, link: row.link }).slice(0, 4),
+        buttonSuffix: phoneOrderToken(p.id),
+      } });
+  return sent.ok;
+}
+
+/** All channels together count as one send, and only when a message went out. BUSY: over the limits, or just closed. */
+async function sendNow(staff: Staff, p: LoadedPhoneOrder, channels: Channel[]): Promise<'SENT' | 'FAILED' | 'BUSY'> {
+  const now = new Date();
+  const claimed = await prisma.phoneOrder.updateMany({
+    where: {
+      id: p.id, orderId: p.orderId, closedReason: null, order: { status: { in: ['PAYMENT_PENDING', 'PAYMENT_FAILED'] } },
+      sendCount: { lt: MAX_SENDS }, OR: [{ lastSentAt: null }, { lastSentAt: { lte: new Date(now.getTime() - SEND_GAP_MS) } }],
+    },
+    data: { sendCount: { increment: 1 }, lastSentAt: now },
+  });
+  if (!claimed.count) return 'BUSY';
+  const sent = await Promise.all(channels.map(async (channel) => {
+    const ok = await deliver(p, channel).catch((e) => {
+      log.error({ phoneOrderId: p.id, channel, err: (e as Error).name }, 'phone order: message not sent');
+      return false;
+    });
+    await audit('phone_order.send', { actorId: staff.userId, actorRole: staff.role, restaurantId: staff.restaurantId, entityType: 'PhoneOrder', entityId: p.id, after: { channel, automatic: true, ok } });
+    return ok;
+  }));
+  if (!sent.includes(true)) await prisma.phoneOrder.updateMany({ where: { id: p.id, lastSentAt: now }, data: { sendCount: { decrement: 1 }, lastSentAt: p.lastSentAt } });
   await announce(p);
+  return sent.includes(true) ? 'SENT' : 'FAILED';
+}
+
+/** The order is saved whatever happens here; the row says whether the text went out. */
+async function sendOnSave(staff: Staff, id: string): Promise<PhoneOrderRow> {
+  try {
+    const p = await loadOwn(staff, id);
+    const channels: Channel[] = [...((await linkTextAccount(p.restaurantId)) ? ['SMS' as const] : []), ...(phoneOrderSenders().whatsapp ? ['WHATSAPP' as const] : [])];
+    if (channels.length) await sendNow(staff, p, channels);
+  } catch (e) {
+    log.error({ phoneOrderId: id, err: (e as Error).name }, 'phone order: saved, but the link was not sent');
+  }
+  return getRow(staff, id);
+}
+
+/** "Send again": Razorpay's text or Flavrly's own SMS, or Flavrly's own WhatsApp account. */
+export async function sendPhoneOrder(staff: Staff, id: string, channel: Channel): Promise<PhoneOrderRow> {
+  const p = await loadOwn(staff, id);
+  assertSendable(p);
+  const texts = channel === 'SMS' && !!(await linkTextAccount(p.restaurantId));
+  if (!texts && !phoneOrderSenders()[channel === 'SMS' ? 'sms' : 'whatsapp']) throw new PhoneOrderError('Automatic sending is not set up. Send the link from your own phone.', 'not_configured');
+  const gone = await orderUnavailable(p.orderId);
+  if (gone) throw new PhoneOrderError(`${gone} Change the order first.`, 'unavailable');
+  // Also notices a page that has ended, so that a new one is made instead of texting a dead one.
+  if (texts) await refuseIfMoneyMoving(p.orderId);
+  const outcome = await sendNow(staff, p, [channel]);
+  if (outcome === 'BUSY') {
+    throw p.sendCount >= MAX_SENDS
+      ? new PhoneOrderError('The link was already sent 3 times. Call the customer, or send it from your own phone.', 'send_limit', 429)
+      : new PhoneOrderError('The link was sent less than a minute ago. Please wait a moment.', 'send_too_soon', 429);
+  }
+  if (outcome === 'FAILED') throw new PhoneOrderError('The message could not be sent. Send the link from your own phone.', 'send_failed', 502);
   return getRow(staff, id);
 }
