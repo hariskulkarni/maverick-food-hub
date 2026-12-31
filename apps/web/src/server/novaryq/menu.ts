@@ -73,6 +73,9 @@ export async function fetchNovaryqMenu(creds: NovaryqCredentials, locationId?: s
 
 function apiError(e: unknown): string {
   if (e instanceof NovaryqApiError) {
+    const code = (e.body as { code?: unknown } | null)?.code;
+    if (code === 'devplatform_unknown_api_key') return 'Novaryq does not know this API key. Copy the key again from Developer > API keys (HTTP 401).';
+    if (code === 'devplatform_api_key_revoked') return 'This Novaryq API key was switched off. Create a new key in Developer > API keys (HTTP 401).';
     if (e.status === 401) return 'Novaryq rejected the API key or secret (HTTP 401).';
     if (e.status === 403) return 'The Novaryq API key lacks a required scope (read:menu, write:orders, read:orders) (HTTP 403).';
     return e.message;
@@ -80,8 +83,30 @@ function apiError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** No Novaryq order can have this id, so the checks below never touch an order. */
+const NO_SUCH_ORDER = 'flavrly-connection-check';
+
+/** The first order scope the key lacks, or null. Without this a menu-only key passes the test and every order then fails. */
+async function missingOrderScope(creds: NovaryqCredentials): Promise<string | null> {
+  const checks = [
+    { scope: 'read:orders', run: () => novaryqRequest(creds, 'GET', `/orders?externalRef=${NO_SUCH_ORDER}&source=flavrly`) },
+    // Novaryq checks the scope before it looks for the order: 404 means the key may write orders.
+    { scope: 'write:orders', run: () => novaryqRequest(creds, 'POST', `/orders/${NO_SUCH_ORDER}/cancel`, { reason: 'other' }) },
+  ];
+  for (const { scope, run } of checks) {
+    try {
+      await run();
+    } catch (e) {
+      if (!(e instanceof NovaryqApiError)) throw e;
+      if (e.status === 403) return scope;
+      if (e.status !== 404) throw e;
+    }
+  }
+  return null;
+}
+
 /**
- * Integration test(): a signed GET /menu (novaryqRequest applies the base-URL guard).
+ * Integration test(): a signed GET /menu, then the two order scopes (novaryqRequest applies the base-URL guard).
  * Flavrly connects only to Novaryq India tenants (ADR-FNI-001 §1.4): any non-INR currency
  * in the tenant-wide menu refuses the connection (a mixed tenant answers currency null, so
  * item currencies are checked too; every linked location is checked again on linking).
@@ -92,6 +117,10 @@ export async function testNovaryqConnection(creds: NovaryqCredentials): Promise<
     const foreign = [...new Set([menu.currency, ...menu.items.map((i) => i.currency)].filter((c): c is string => !!c && c.toUpperCase() !== 'INR'))];
     if (foreign.length) {
       return { ok: false, error: `This Novaryq account sells in ${foreign.join(', ')}. Flavrly connects only to Novaryq India (INR) accounts — use your novaryq.in account's API key.` };
+    }
+    const missing = await missingOrderScope(creds);
+    if (missing) {
+      return { ok: false, error: `This Novaryq API key may not use ${missing}. In Novaryq, open Developer > API keys and create a key with read:menu, read:orders and write:orders.` };
     }
     return { ok: true, detail: `Connected to Novaryq. ${menu.items.length} menu items visible to this API key.` };
   } catch (e) {

@@ -208,7 +208,7 @@ function IndiaSetup({ ov, onSaved }: { ov: Overview; onSaved: () => void }) {
 
 function Credentials({ ov, onSaved }: { ov: Overview; onSaved: () => void }) {
   const api = useApi();
-  const [baseUrl, setBaseUrl] = useState(ov.summary?.baseUrl ?? '');
+  const [baseUrl, setBaseUrl] = useState(ov.summary?.baseUrl ?? 'https://novaryq.in');
   const [clientId, setClientId] = useState(ov.summary?.clientId ?? '');
   const [secret, setSecret] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
@@ -238,11 +238,12 @@ function Credentials({ ov, onSaved }: { ov: Overview; onSaved: () => void }) {
         <div>
           <h2 className="font-semibold">Connection</h2>
           <p className="text-xs text-muted-foreground">
-            From Novaryq → Developer → API keys, create a key with scopes read:menu, read:orders and write:orders. Secrets are encrypted and never shown again.
+            From Novaryq → Developer → API keys, create a live key with scopes read:menu, read:orders and write:orders. Novaryq may ask you to confirm it is you, and shows the secret only once.
+            For Novaryq India the URL is https://novaryq.in. Secrets are encrypted here and never shown again.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="nq-url" label="Novaryq URL" value={baseUrl} onChange={setBaseUrl} placeholder="https://app.novaryq.com" />
+          <Field id="nq-url" label="Novaryq URL" value={baseUrl} onChange={setBaseUrl} placeholder="https://novaryq.in" />
           <Field id="nq-key" label="API key (client id)" value={clientId} onChange={setClientId} placeholder="nq_live_…" />
           <Field id="nq-secret" label="API secret" type="password" value={secret} onChange={setSecret} placeholder={ov.summary?.secret ? `Saved (${ov.summary.secret}); leave blank to keep` : 'nqsec_…'} />
           <Field id="nq-whsec" label="Webhook signing secret" type="password" value={webhookSecret} onChange={setWebhookSecret} placeholder={ov.summary?.webhookSecret && ov.summary.webhookSecret !== '(not set)' ? `Saved (${ov.summary.webhookSecret}); leave blank to keep` : 'whsec_… (from the webhook you create below)'} />
@@ -289,7 +290,7 @@ function Webhook({ ov }: { ov: Overview }) {
         </div>
         <ol start={2} className="list-decimal pl-5 text-sm space-y-1">
           <li>Tick the events <span className="font-mono text-xs">{ov.webhookEvents.join(', ')}</span>.</li>
-          <li>Copy the signing secret Novaryq shows (whsec_…) into <b>Webhook signing secret</b> above and save.</li>
+          <li>Copy the signing secret Novaryq shows once (whsec_…) into <b>Webhook signing secret</b> above and save.</li>
           <li>Press <b>Send test</b> in Novaryq. It appears here within seconds.</li>
         </ol>
         <p className="text-xs text-muted-foreground">

@@ -12,6 +12,34 @@ export const BUG_MASK = [
 
 const TIMEOUT_MS = 12_000;
 
+/** Makes the library read this value from the element. The page itself is not changed; undone by `restore`. */
+const pretend = (el: Element, name: 'src' | 'currentSrc' | 'poster', value: string) =>
+  Object.defineProperty(el, name, { value, configurable: true });
+const restore = (el: Element) => ['src', 'currentSrc', 'poster'].forEach((name) => Reflect.deleteProperty(el, name));
+
+/**
+ * The library downloads every video again to copy it. It uses the poster of a video without a source,
+ * so each one gets the frame now on screen as its poster. False = nothing to show, leave the video out.
+ */
+function freezeVideo(video: HTMLVideoElement): boolean {
+  let frame = video.poster;
+  if (video.readyState >= 2 && video.videoWidth) {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.offsetWidth;
+    canvas.height = video.offsetHeight;
+    const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+    const [w, h] = [video.videoWidth * scale, video.videoHeight * scale];
+    try {
+      canvas.getContext('2d')!.drawImage(video, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+      frame = canvas.toDataURL('image/jpeg', 0.85);
+    } catch { /* a video from another site cannot be copied: its poster is used */ }
+  }
+  pretend(video, 'src', '');
+  pretend(video, 'currentSrc', '');
+  if (frame) pretend(video, 'poster', frame);
+  return !!frame;
+}
+
 /** What is on the screen now as a JPEG, or null when the browser cannot do it in time. */
 export async function takePicture(): Promise<Blob | null> {
   const body = document.body;
@@ -38,8 +66,16 @@ export async function takePicture(): Promise<Blob | null> {
 
   const offScreen = (el: Element) => {
     const r = el.getBoundingClientRect();
-    return r.bottom < -50 || r.top > height + 50;
+    return r.bottom < -50 || r.top > height + 50 || r.right < -50 || r.left > width + 50;
   };
+  const videos = [...body.querySelectorAll('video')];
+  const noFrame = new Set<Node>(videos.filter((v) => !freezeVideo(v) || offScreen(v)));
+  // Pictures further down load only on scrolling; the library would wait its whole time limit for them.
+  const unloaded = [...body.querySelectorAll('img')].filter((img) => !img.complete);
+  for (const img of unloaded) {
+    pretend(img, 'src', '');
+    pretend(img, 'currentSrc', '');
+  }
   const picture = domToBlob(body, {
     width, height, type: 'image/jpeg', quality: 0.85, scale: Math.min(window.devicePixelRatio || 1, 1.5),
     backgroundColor: getComputedStyle(body).backgroundColor || '#fff',
@@ -50,6 +86,7 @@ export async function takePicture(): Promise<Blob | null> {
     filter: (node) => {
       const parent = node.parentElement;
       if (node instanceof Element && node.hasAttribute('data-bug-ui')) return false;
+      if (noFrame.has(node)) return false;
       if (!parent || parent === body) return true;
       if (parent.closest(BUG_MASK)) return false;
       return holdsFixed.has(node as Element) || !offScreen(parent);
@@ -73,6 +110,7 @@ export async function takePicture(): Promise<Blob | null> {
     return null;
   } finally {
     sticky.forEach((el) => el.removeAttribute('data-bug-moved'));
+    [...videos, ...unloaded].forEach(restore);
   }
 }
 

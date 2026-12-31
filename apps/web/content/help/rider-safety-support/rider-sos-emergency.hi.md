@@ -22,7 +22,7 @@ SOS आपके अकाउंट से एक आपातकालीन �
 
 ## SOS कैसे दबाएँ
 
-1. **Safety Centre** खोलें: **Home > Safety** (Quick actions में) या **Profile > Safety Centre**।
+1. **Safety Centre** खोलें: **Home > Safety** (Quick actions में) या **Profile > Safety Centre**। ऐप के वर्शन 1.1.1 से डिलीवरी स्क्रीन पर भी **SOS** बटन है।
 2. लाल **SOS — Emergency** बटन दबाएँ।
 3. पुष्टि के लिए **Trigger SOS** दबाएँ।
 
