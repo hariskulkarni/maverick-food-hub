@@ -26,13 +26,14 @@ function translatorFor(area: Area): Translator {
 
 const perRequest = new WeakMap<object, Translator | null>();
 function current(): Translator | null {
-  const store = workUnitAsyncStorage.getStore();
+  // `?.`: this store is Next's own. If an update renames it, the server answers in English (and a test fails).
+  const store = workUnitAsyncStorage?.getStore?.();
   if (store?.type !== 'request') return null;
   let t = perRequest.get(store);
   if (t === undefined) {
     // An API may build a bill or a message: those are English.
-    const shown = !store.url.pathname.startsWith('/api/') && asLocale(store.cookies.get(LOCALE_COOKIE)?.value) === 'te';
-    t = shown ? translatorFor(areaOf(store.url.pathname)) : null;
+    const shown = !store.url?.pathname.startsWith('/api/') && asLocale(store.cookies?.get(LOCALE_COOKIE)?.value) === 'te';
+    t = shown ? translatorFor(areaOf(store.url?.pathname ?? '/')) : null;
     perRequest.set(store, t);
   }
   return t;

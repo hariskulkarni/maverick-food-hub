@@ -13,6 +13,8 @@ interface Pattern {
   /** Place of the first text part, and that text trimmed: how a list of children finds the pattern. */
   at: number;
   re: RegExp;
+  /** Letters of its fixed text. */
+  size: number;
   /** Only one fixed word, and nothing like ":" beside it. */
   single: boolean;
 }
@@ -35,6 +37,7 @@ function parseOut(te: string): Out[] {
   return out;
 }
 
+const WORD = /[A-Za-z]+/g;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** "OUT_FOR_DELIVERY", "pickup": a status or a lower-cased label inside a sentence, as the label reads on its own. */
@@ -55,7 +58,8 @@ const NEVER = new Set<unknown>(['code', 'pre', 'style', 'script', 'textarea', 'k
 export class Translator {
   private exact = new Map<string, string>();
   private byText = new Map<string, Pattern[]>();
-  private patterns: Pattern[] = [];
+  /** The most specific first. A text tries only the patterns whose longest whole word it has, and the few without one. */
+  private byWord = new Map<string, Pattern[]>();
   private memo = new Map<string, string>();
 
   constructor(...dictionaries: Record<string, string>[]) {
@@ -76,15 +80,16 @@ export class Translator {
         out: parseOut(te),
         at,
         re: new RegExp(`^${parts.map((p) => (typeof p === 'string' ? escape(p) : '(.*?)')).join('')}$`, 's'),
+        size: key.replace(/\{\d+\}/g, '').length,
         single: /^[^A-Za-z,:·(]*[A-Za-z]*[^A-Za-z,:·(]*$/.test(key.replace(/\{\d+\}/g, ' ')),
       };
       const first = (parts[at] as string).trim();
       this.byText.set(first, [...(this.byText.get(first) ?? []), pattern].sort((a, b) => b.parts.length - a.parts.length));
-      this.patterns.push(pattern);
+      // Whole words only: the "m" of "{0}m ago" is part of "5m".
+      const words = ` ${key} `.replace(/[^\s{}]*\{\d+\}[^\s{}]*/g, ' ').match(WORD) ?? [];
+      const word = words.reduce((a, b) => (b.length > a.length ? b : a), '');
+      this.byWord.set(word, [...(this.byWord.get(word) ?? []), pattern]);
     }
-    // The most specific pattern first.
-    const size = (p: Pattern) => p.parts.reduce<number>((n, x) => n + (typeof x === 'string' ? x.length : 0), 0);
-    this.patterns.sort((a, b) => size(b) - size(a));
     this.memo.clear();
   }
 
@@ -107,7 +112,8 @@ export class Translator {
 
   private match(s: string): string | undefined {
     if (s.length > 1000) return undefined;
-    for (const p of this.patterns) {
+    const candidates = ['', ...new Set(s.match(WORD))].flatMap((w) => this.byWord.get(w) ?? []);
+    for (const p of candidates.sort((a, b) => b.size - a.size)) {
       const m = p.re.exec(s);
       if (!m) continue;
       const values = new Map<number, string>();
