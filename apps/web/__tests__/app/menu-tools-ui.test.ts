@@ -53,7 +53,7 @@ it('categories can be ordered without dragging, and every icon button has a name
   const html = render(CategoriesEditor, { branchId: 'b1', categories, counts: { c1: 1 }, onEditItems: () => {}, onAddItems: () => {} });
   expect(html).toContain('aria-label="Move Mains up"');
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Move Starters up"|aria-label="Move Starters up"[^>]*disabled=""/);
-  for (const [, tag, inner] of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) if (!inner!.replace(/<[^>]+>/g, '').trim()) expect(tag).toContain('aria-label=');
+  for (const [, tag, inner] of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) if (!/(?:^|>)\s*[^<\s]/.test(inner!)) expect(tag).toContain('aria-label=');
 });
 
 describe('list of changes', () => {

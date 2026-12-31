@@ -142,7 +142,7 @@ export function PhotosDialog({ branchId, categories, items, onClose }: { branchI
                 {[...photos.filter((p) => !p.itemId), ...matched].map((p) => (
                   <li key={p.key} className={`flex items-center gap-3 rounded-lg border p-2 ${p.error || twice.has(p.itemId) ? 'border-destructive' : !p.itemId ? 'border-warning/50' : ''}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.preview} alt="" className="size-14 shrink-0 rounded-md object-cover" />
+                    <img src={encodeURI(p.preview)} alt="" className="size-14 shrink-0 rounded-md object-cover" />
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="truncate text-xs text-muted-foreground">{p.file.name}</div>
                       {/* A native list: with hundreds of dishes, phones scroll it better. */}
