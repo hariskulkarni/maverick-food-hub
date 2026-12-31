@@ -14,27 +14,27 @@ const STEPS = [
   {
     n: 1, icon: LogIn,
     title: 'Sign in with your phone',
-    body: 'Open the app, enter your mobile number, type the OTP we send. No password needed.',
+    body: 'Open the app, enter your mobile number and type the code you receive. You do not need a password.',
   },
   {
     n: 2, icon: Wifi,
-    title: 'Toggle online',
-    body: 'On the home screen, flip the big toggle at the top. You can now receive orders.',
+    title: 'Go online',
+    body: 'On the Home tab, turn on the switch. The card says "You\'re online" and you can now receive orders.',
   },
   {
     n: 3, icon: BellRing,
-    title: 'Accept an order',
-    body: 'A popup shows the restaurant, the distance and what it pays. Tap "Accept" to take it.',
+    title: 'Claim an order',
+    body: 'A pop-up shows the restaurant, the drop area, the distance to the pickup and what you earn. Tap "View order", then "Claim this order". The first rider to claim it gets it.',
   },
   {
     n: 4, icon: Package,
-    title: 'Pickup at the restaurant',
-    body: 'Collect the order from the kitchen and mark it picked up in the app.',
+    title: 'Pick up at the restaurant',
+    body: 'Check the order code and the number of items with the staff. Then tap "I\'ve picked up the order".',
   },
   {
     n: 5, icon: KeyRound,
     title: 'Deliver',
-    body: 'At the customer\'s door, enter the delivery OTP they give you. When you confirm, what the delivery pays is added to your earnings balance.',
+    body: 'Hand over the food, type the delivery code the customer gives you and tap "Confirm delivery". Your pay for the delivery is then added to your earnings.',
   },
 ] as const;
 
@@ -127,14 +127,14 @@ function PhoneFrame({ children, accent = 'from-primary to-berry' }: { children: 
 function LoginMockup() {
   return (
     <PhoneFrame accent="from-primary via-primary to-berry">
-      <div className="display text-2xl font-extrabold">Welcome 👋</div>
-      <p className="mt-1 text-xs text-white/85 max-w-[200px]">Enter your phone to get started</p>
+      <div className="display text-2xl font-extrabold">Sign in to start delivering</div>
+      <p className="mt-1 text-xs text-white/85 max-w-[200px]">Enter your registered rider phone number</p>
       <div className="mt-6 w-full rounded-2xl bg-white/15 backdrop-blur p-4 text-left">
-        <div className="text-[10px] uppercase tracking-wider text-white/70">Mobile number</div>
+        <div className="text-[10px] uppercase tracking-wider text-white/70">Phone number</div>
         <div className="display text-xl font-bold tracking-wider mt-1">+91 ••••• •••••</div>
       </div>
       <button className="mt-4 w-full rounded-xl bg-white text-primary font-bold text-sm py-3 shadow-lg">
-        Send OTP
+        Send verification code
       </button>
     </PhoneFrame>
   );
@@ -150,7 +150,7 @@ function OnlineMockup() {
         <div>
           <div className="display font-bold text-lg">You&apos;re online</div>
           <div className="text-[11px] text-white/80 flex items-center gap-1.5 mt-0.5">
-            <span className="size-2 rounded-full bg-white pulse-soft" /> Looking for orders
+            <span className="size-2 rounded-full bg-white pulse-soft" /> Receiving delivery requests
           </div>
         </div>
         <div className="w-12 h-7 rounded-full bg-white/30 relative">
@@ -164,17 +164,17 @@ function OnlineMockup() {
 function AcceptMockup() {
   return (
     <PhoneFrame accent="from-warning via-warning to-primary">
-      <div className="text-[11px] uppercase tracking-wider text-white/80">New order</div>
+      <div className="text-[11px] uppercase tracking-wider text-white/80">New order ready</div>
       <div className="display text-3xl font-extrabold mt-1">Example</div>
       <div className="text-xs text-white/85 mt-0.5">The amount it pays shows here</div>
       <div className="mt-5 w-full rounded-2xl bg-white/15 backdrop-blur p-4 text-left text-xs space-y-1.5">
         <div className="flex justify-between"><span className="opacity-80">Restaurant</span><span className="font-bold">Example Kitchen</span></div>
         <div className="flex justify-between"><span className="opacity-80">Drop-off area</span><span className="font-bold">Example area</span></div>
-        <div className="flex justify-between"><span className="opacity-80">Total trip</span><span className="font-bold">Distance and time</span></div>
+        <div className="flex justify-between"><span className="opacity-80">Pickup</span><span className="font-bold">Distance to the restaurant</span></div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 w-full">
-        <button className="rounded-xl bg-white/20 text-white text-sm font-semibold py-3">Skip</button>
-        <button className="rounded-xl bg-white text-warning text-sm font-bold py-3 shadow-lg">Accept</button>
+        <button className="rounded-xl bg-white/20 text-white text-sm font-semibold py-3">Dismiss</button>
+        <button className="rounded-xl bg-white text-warning text-sm font-bold py-3 shadow-lg">View order</button>
       </div>
     </PhoneFrame>
   );
@@ -185,7 +185,7 @@ function PickupMockup() {
     <PhoneFrame accent="from-berry via-primary to-warning">
       <div className="text-[11px] uppercase tracking-wider text-white/80">Pickup</div>
       <div className="display text-2xl font-extrabold mt-2 pop-in">Collect the order</div>
-      <div className="text-xs text-white/85 mt-2 max-w-[220px]">Check it with the kitchen, then mark it picked up.</div>
+      <div className="text-xs text-white/85 mt-2 max-w-[220px]">Check it with the kitchen, then tap I&apos;ve picked up the order.</div>
       <div className="mt-5 w-full rounded-xl bg-white/15 backdrop-blur p-3 text-left text-xs">
         <div className="flex items-center gap-2">
           <div className="size-2 rounded-full bg-warning pulse-soft" />
@@ -202,8 +202,8 @@ function DeliveredMockup() {
       <div className="grid size-20 place-items-center rounded-full bg-white/20 backdrop-blur burst">
         <Check className="size-10" />
       </div>
-      <div className="display text-2xl font-extrabold mt-4">Delivered ✨</div>
-      <div className="mt-2 text-xs text-white/85">Added to your earnings balance</div>
+      <div className="display text-2xl font-extrabold mt-4">Delivered!</div>
+      <div className="mt-2 text-xs text-white/85">Your earnings have been added</div>
     </PhoneFrame>
   );
 }

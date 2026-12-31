@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import { Plus, Pencil, Power, Armchair } from 'lucide-react';
+import { HelpButton } from '@/components/help/help-button';
 
 interface TableRow {
   id: string;
@@ -52,7 +53,10 @@ export function TablesClient({
             <Armchair className="size-5" />
           </div>
           <div>
-            <h1 className="display text-2xl font-semibold">Tables</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="display text-2xl font-semibold">Tables</h1>
+              <HelpButton appArea="admin.reservations" />
+            </div>
             <p className="text-sm text-muted-foreground">Manage the tables guests can reserve for dine-in.</p>
           </div>
         </div>

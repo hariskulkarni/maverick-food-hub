@@ -18,6 +18,8 @@ It shows the current state:
 
 ## How to pause
 
+![The Pause orders menu with a reason and a length of time](/tutorials/help-orders-pause.webp)
+
 1. Tap **Pause orders**.
 2. Pick a **Reason**: Too busy, Out of stock, Equipment issue, Closing early or Other.
 3. Choose how long: **15 minutes**, **30 minutes**, **1 hour** or **Until I resume**.
@@ -37,6 +39,6 @@ Tap **Resume**. You will see "Pause ended". Timed pauses also end on their own w
 
 ## Good to know
 
-- The pause applies to your primary branch (the one the Orders page is showing).
+- The pause applies to your primary branch (your first active branch). To stop another branch, turn off its **Accepting orders** switch in **Settings > Branches**.
 - If only a few dishes are unavailable, hide those items instead of pausing everything. See [Item availability](help:menu-item-availability).
 - You can also switch **Accepting orders** on or off in **Settings > Branches**. See [Branch settings](help:restaurant-branch-settings).

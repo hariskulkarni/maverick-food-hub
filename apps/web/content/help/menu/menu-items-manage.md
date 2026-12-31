@@ -13,6 +13,8 @@ The menu editor lives under **Storefront CMS > Menu** (also at [/admin/menu](/ad
 
 ## How to add an item
 
+![The menu page with the Items and Categories tabs and the New item button](/tutorials/help-menu-items.webp)
+
 1. Open the **Items** tab and tap **New item**.
 2. Fill in the details listed below.
 3. Tap **Create item**.

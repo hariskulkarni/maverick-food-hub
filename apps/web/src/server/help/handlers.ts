@@ -47,6 +47,8 @@ export async function handleArticle(req: Request, session: Session | null, slug:
   const v = viewer(session);
   const article = await getArticle(slug, v.audiences, lang(req), { countView: v.role !== 'SUPER_ADMIN' });
   if (!article) return Response.json({ error: 'Not found' }, { status: 404 });
+  // Rider apps installed before pictures existed close on a block type they do not know.
+  if (v.role === 'RIDER') article.blocks = article.blocks.filter((b) => b.type !== 'img');
   return Response.json({ article });
 }
 

@@ -4,14 +4,14 @@ summary: The five tabs, the first-launch welcome tour, and what you can change o
 audience: RIDER
 appArea: rider.home
 tags: tabs, profile, photo, name, onboarding, tour, dedicated rider, fleet rider
-related: rider-sign-in-with-otp, rider-go-online, rider-kyc-documents
+related: rider-delivery-preferences, rider-demand-map, rider-refer-a-rider, rider-sign-in-with-otp, rider-go-online, rider-kyc-documents
 language: en
 ---
 ## The five tabs
 
 - **Home**: your online/offline switch, the delivery you're on now, a break option and quick actions (Demand Map, Safety, Shifts, Incentives).
 - **Orders**: ready orders you can claim.
-- **Activity**: one list of your recent runs, newest first, including deliveries in progress and completed ones.
+- **Activity**: one list of your recent runs, newest first, with deliveries in progress and completed ones.
 - **Earnings**: today's earnings, goals, payouts, cash in hand and incentives.
 - **Profile**: your details, documents, and links to every other rider tool.
 
@@ -39,8 +39,15 @@ Your tier badge also appears here once it loads.
 - **SAFETY & WORK**: Safety Centre, My Shifts, Delivery Preferences.
 - **GROWTH & SUPPORT**: My Tier, Customer Feedback, Refer & Earn, Training & Certification, Help & Support.
 
-**Training & Certification** has short learning modules with quizzes and certificates – see [Rider training and certificates](help:rider-training). **Help & Support** opens the [help center](help:rider-help-center) and your support tickets.
+**Training & Certification** has short learning modules with quizzes and certificates. See [Rider training and certificates](help:rider-training). For **Delivery Preferences**, see [Set your delivery preferences](help:rider-delivery-preferences). For **Refer & Earn**, see [Refer a rider](help:rider-refer-a-rider). **Help & Support** opens the [help center](help:rider-help-center) and your support tickets.
+
+## Ask Flavrly to delete your account
+
+1. On **Profile**, tap **Delete my account and documents**.
+2. Read the message, then tap **Ask for deletion**.
+
+You'll see **Request saved**. The Flavrly team completes it after open items, such as an active delivery or cash you still hold, are settled.
 
 ## Good to know
 
-Pull down on Home or Orders to refresh. To learn about documents, see [Check your KYC documents](help:rider-kyc-documents).
+Pull down on Home or Orders to refresh. To learn about documents, see [Upload and check your KYC documents](help:rider-kyc-documents). You can change your email address only in the [web rider portal](help:rider-web-portal).

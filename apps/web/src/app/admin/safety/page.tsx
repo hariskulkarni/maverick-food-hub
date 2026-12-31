@@ -12,6 +12,7 @@
 import { requireTenantAdmin } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { RiderSafetyClient } from './rider-safety-client';
+import { HelpButton } from '@/components/help/help-button';
 
 export const metadata = { title: 'Admin · Rider Safety' };
 export const dynamic = 'force-dynamic';
@@ -73,7 +74,10 @@ export default async function AdminSafetyPage() {
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-5xl">
       <header>
-        <h1 className="display text-3xl font-semibold">Rider Safety</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="display text-3xl font-semibold">Rider Safety</h1>
+          <HelpButton appArea="admin.safety" />
+        </div>
         <p className="text-sm text-muted-foreground mt-1">
           Live SOS alerts and open incident reports for riders dedicated to your restaurant. The platform
           safety team handles resolution — this view keeps you informed.

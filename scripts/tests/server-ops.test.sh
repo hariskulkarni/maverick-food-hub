@@ -41,6 +41,8 @@ is "drill: only empty tables show a number" "$OUT" $'count "Order" = [some]\ncou
 stub npx 'echo "$*" >> "$T/npx"; echo "Finished. See the audit log for what changed."'
 ops old-passwords-reset; is "old passwords: applies" "$(grep -c 'reset-published-passwords.ts --apply' "$T/npx")" 1; is "old passwords: nothing but done in the log" "$OUT" "Finished. See the audit log for what changed."
 
+: > "$T/npx"; ops tutorials-update; is "tutorials: a failed backup stops it" "$RC:$(grep -c '' "$T/npx")" 1:0
+ops tutorials-preview; is "tutorials: the preview changes nothing" "$RC:$(grep -c -- '--dry-run' "$T/npx"):$(grep -c '' "$T/npx")" 0:2:2
 : > "$T/npx"; ops customers-remove 35; is "customers: a failed backup stops it" "$RC:$(grep -c '' "$T/npx")" 1:0
 echo 'exit 0' > "$APP/deploy/backup.sh"
 for n in '' 0 '3;5'; do ops customers-remove "$n"; is "customers: '$n' is refused" "$RC:$(grep -c '' "$T/npx")" 1:0; done

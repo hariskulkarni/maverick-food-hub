@@ -17,6 +17,8 @@
 #   bash scripts/server-ops.sh node-22           # give rm-web and its deploys their own Node 22; goes back by itself when unhealthy
 #   bash scripts/server-ops.sh old-passwords-reset  # lock accounts that still use a password from the public git history
 #   bash scripts/server-ops.sh customers-remove N  # NO UNDO: backup, then remove all N customer accounts; stops when N is not the current number
+#   bash scripts/server-ops.sh tutorials-preview   # read-only: which lessons and help articles an update would change
+#   bash scripts/server-ops.sh tutorials-update    # backup, then bring them up to date; keeps what was edited in the console
 #   bash scripts/server-ops.sh cleanup-stale-orders-dryrun  # list stuck orders >7d (no change)
 #   bash scripts/server-ops.sh cleanup-stale-orders-apply   # cancel stuck orders >7d
 #
@@ -208,6 +210,10 @@ customers_remove() {
   (cd "$WEB_DIR" && npx tsx scripts/remove-customers.ts --apply --expect "$1") 2>&1 | mask | hide | if [ "$PRIVATE" = 1 ]; then cat; else sed -uE 's/[0-9]+/[n]/g'; fi
 }
 
+tutorials() {
+  cd "$WEB_DIR" && npx tsx prisma/seed-training-library.ts --update "$@" && npx tsx prisma/seed-help.ts --update "$@"
+}
+
 set_flag() {
   local key="$1" val="$2" f="$WEB_DIR/.env"
   cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
@@ -240,8 +246,12 @@ case "${1:-}" in
   node-22) node_22 ;;
   old-passwords-reset) (cd "$WEB_DIR" && npx tsx scripts/reset-published-passwords.ts --apply) 2>&1 | mask | hide ;;
   customers-remove) customers_remove "${2:-}" ;;
+  tutorials-preview) (tutorials --dry-run) 2>&1 | mask | hide ;;
+  tutorials-update)
+    bash "$APP_DIR/deploy/backup.sh" >/dev/null 2>&1 || { echo "ERROR: the backup failed. Nothing was changed."; exit 1; }
+    (tutorials) 2>&1 | mask | hide ;;
   cleanup-stale-orders-dryrun) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply)  load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply-paid) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply --include-paid) 2>&1 | mask | hide_codes ;;
-  *) sed -n '2,23p' "$0"; exit 1 ;;
+  *) sed -n '2,25p' "$0"; exit 1 ;;
 esac

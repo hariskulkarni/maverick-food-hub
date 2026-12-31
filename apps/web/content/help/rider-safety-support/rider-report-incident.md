@@ -27,8 +27,8 @@ Under **PHOTO (OPTIONAL)**, tap **Add a photo**, then **Take photo** or **Choose
 
 When you submit, the photo is uploaded first and attached to your report so the safety team can see it. If the upload fails, you'll see **Photo upload failed** with two choices:
 
-- **Submit without photo** – sends the report straight away, without the picture.
-- **Cancel** – keeps the form open so you can try again when your connection is better.
+- **Submit without photo**: sends the report straight away, without the picture.
+- **Cancel**: keeps the form open so you can try again when your connection is better.
 
 If you haven't allowed camera or photo access, the app tells you how to enable it in Settings. You can still submit without a photo.
 

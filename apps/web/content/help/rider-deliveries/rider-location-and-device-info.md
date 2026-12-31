@@ -23,7 +23,7 @@ So that deliveries are fair for everyone, Flavrly checks that the location you s
 
 - **Fake/mock GPS**: Android tells the app when a location is a "mock" (set by a fake-GPS app). A mock location is never used as your live position, and repeated mock locations are flagged for a Flavrly review.
 - **Unrealistic movement**: obviously impossible movement (for example jumping several kilometres in a few seconds) is flagged for review.
-- **App and device integrity**: when you sign in and start a shift, your phone's Android system confirms you are running the official Flavrly app on a standard device. Flavrly receives only a pass/fail *result* of this check — **not** a list of your apps and **not** any personal information.
+- **App and device integrity**: when you sign in or go online, your phone's Android system confirms you are running the official Flavrly app on a standard device. Flavrly receives only the result of this check. It does not receive a list of your apps or any personal information.
 
 If something looks off, your account may be reviewed by the Flavrly team. Nothing here reads your personal phone activity.
 
@@ -38,7 +38,7 @@ If something looks off, your account may be reviewed by the Flavrly team. Nothin
 - So customers, restaurants and Flavrly support can follow a delivery.
 - To check a delivery's distance and time if there is a question about it.
 - To fix problems: for example, when your location stops updating, support can see whether the phone lost signal, the battery was low, or the app needs an update.
-- To prevent fraud, by checking your shared location and the app are genuine (see below) — this keeps orders and earnings fair for every rider.
+- To prevent fraud, by checking your shared location and the app are genuine (see above). This keeps orders and earnings fair for every rider.
 
 ## Who can see it
 
@@ -48,7 +48,8 @@ Only the Flavrly platform team, on your rider page. Restaurants and customers se
 
 - Route points (GPS history): 90 days.
 - Online/offline history: 90 days.
-- Device, network and battery history: 30 days.
+- Device, network and battery history: 30 days. The latest device details are kept for up to 90 days.
+- Records of fake or impossible locations: 90 days.
 
 After that it is deleted automatically. A short summary of each delivery (distance and time, no map points) is kept with the order.
 

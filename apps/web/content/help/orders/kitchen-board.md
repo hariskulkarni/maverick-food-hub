@@ -4,7 +4,7 @@ summary: How kitchen staff see new orders, accept them, move them from Accepted 
 audience: KITCHEN, RESTAURANT_ADMIN
 appArea: kitchen.board
 tags: kitchen, kds, board, new order, accept, preparing, ready, sound
-related: kot-printing, restaurant-order-statuses, restaurant-accept-orders, restaurant-staff-roles
+related: kitchen-kot-settings, kot-printing, restaurant-order-statuses, restaurant-accept-orders, restaurant-staff-roles
 language: en
 ---
 ## What it is
@@ -20,6 +20,8 @@ Orders appear and move by themselves; you don't need to reload.
 
 ## How to work an order
 
+![The kitchen board with a new order and the Accept order and Reject buttons](/tutorials/help-kitchen-new.webp)
+
 1. In **New**, tap **Accept order**. If you cannot make it, tap **Reject** and confirm. After you accept, only an admin can cancel.
 2. In **Accepted**, tap **Start preparing**.
 3. In **Preparing**, tap **Food ready**.
@@ -33,17 +35,21 @@ Each card shows the items and quantities, the order code, the time since it star
 
 ## New order alarm
 
-When an order arrives, a banner says "New order — needs attention" and a chime loops every few seconds. Tap **ACKNOWLEDGE** to stop it. Use the **Sound on / Sound off** button to mute it on this device.
+When an order arrives, a banner says "New order — needs attention" and an alarm repeats, normally every 3 seconds. It stops when you accept the order on this screen or tap **ACKNOWLEDGE**. Use the **Sound on / Sound off** button to mute it on this device.
 
 If you see **Sound is off. Tap here to turn it on**, tap it. Browsers block sound until someone touches the page, so do this each time you open the board.
 
 ## Late orders
 
-A card gets a red outline when a **New** order has waited more than 5 minutes since it was placed, or an **Accepted** or **Preparing** order is more than 25 minutes past acceptance. The timer on each card shows the minutes elapsed.
+A card gets a red outline when a **New** order has waited more than 5 minutes since it was placed, or an **Accepted** or **Preparing** order is more than 25 minutes past acceptance. Your admin can choose other times, and add a yellow outline before the red one. The timer on each card shows the minutes elapsed.
+
+## A dish runs out
+
+Tap **Sold out** in the top bar and switch the dish off. Customers cannot order it until you switch it on again.
 
 ## Change the sounds and the look
 
-A restaurant admin can open **Admin > Storefront CMS > Kitchen & KOT** to choose the sounds, volume and how often they repeat, add sounds for cancelled orders and arriving riders, and set the text size, dark colours, orders in a row, flashing new orders, the minutes for yellow and red, and keeping the screen awake. Open boards change within 15 seconds.
+A restaurant admin can open **Admin > Storefront CMS > Kitchen & KOT** to choose the sounds, volume and how often they repeat, add sounds for cancelled orders and arriving riders, and set the text size, dark colours, orders in a row, flashing new orders, the minutes for yellow and red, and keeping the screen awake. Open boards change within 15 seconds. See [Kitchen sounds, screen and ticket](help:kitchen-kot-settings).
 
 ## Good to know
 

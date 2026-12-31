@@ -4,7 +4,7 @@ summary: Print a narrow kitchen ticket for any order from the Orders board, the 
 audience: KITCHEN, RESTAURANT_ADMIN
 appArea: kitchen.board
 tags: kot, print, kitchen ticket, printer, invoice, thermal
-related: kitchen-board, restaurant-accept-orders, restaurant-order-statuses
+related: kitchen-board, kitchen-kot-settings, restaurant-accept-orders, restaurant-order-statuses
 language: en
 ---
 ## What it is
@@ -36,7 +36,9 @@ A restaurant admin can open **Admin > Storefront CMS > Kitchen & KOT** and choos
 
 ## Print tickets automatically
 
-On the [kitchen board](help:kitchen-board), set **Auto-print here** to **New orders** or **Accepted orders**. It is saved on that device only, so turn it on just on the one next to your printer.
+![The kitchen board with Auto-print here set to Accepted orders](/tutorials/help-auto-print.webp)
+
+On the [kitchen board](help:kitchen-board), set **Auto-print here** to **New orders** or **Accepted orders**. It is saved on that device only, so turn it on only on the one next to your printer.
 
 ## Printing an invoice
 

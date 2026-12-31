@@ -9,7 +9,9 @@
  *   npm run db:seed:help              # create missing only
  *   npm run db:seed:help -- --update  # also overwrite categories, and update
  *                                     # articles whose fixture content differs
- *                                     # (as a new version — history is kept)
+ *                                     # (as a new version — history is kept).
+ *                                     # Articles a person changed in the console stay.
+ *   ... -- --update --dry-run         # only say what --update would do
  *
  * Articles go through the same authoring service as the platform console, so
  * each gets a version-1 snapshot and a fresh search vector.
@@ -23,6 +25,7 @@ const ROOT = path.join(__dirname, '..', 'content', 'help');
 const ACTOR: Actor = { id: 'system:help-seed', name: 'Help starter content', role: 'SYSTEM' };
 
 async function main() {
+  const dryRun = process.argv.includes('--dry-run');
   const update = process.argv.includes('--update');
   const { categories, articles } = loadFixtures(ROOT);
   const catIds = new Map<string, string>();
@@ -30,6 +33,11 @@ async function main() {
   for (const c of categories) {
     const data = { title: c.title, description: c.description ?? null, audience: c.audience, sortOrder: c.sortOrder };
     const existing = await prisma.helpCategory.findUnique({ where: { slug: c.slug } });
+    if (dryRun) {
+      if (!existing) catCreated++;
+      else catIds.set(c.slug, existing.id);
+      continue;
+    }
     const row = existing
       ? update
         ? await prisma.helpCategory.update({ where: { id: existing.id }, data })
@@ -42,6 +50,7 @@ async function main() {
   let created = 0;
   let updated = 0;
   let skipped = 0;
+  const edited: string[] = [];
   for (const f of articles) {
     const input = {
       slug: f.slug,
@@ -58,7 +67,7 @@ async function main() {
     };
     const existing = await prisma.helpArticle.findUnique({ where: { slug_language: { slug: f.slug, language: f.language } } });
     if (!existing) {
-      await createArticle(input, ACTOR, { publish: true, note: 'starter content' });
+      if (!dryRun) await createArticle(input, ACTOR, { publish: true, note: 'starter content' });
       created++;
     } else if (
       update &&
@@ -67,16 +76,21 @@ async function main() {
         existing.audience.join() !== f.audience.join() || existing.relatedSlugs.join() !== f.relatedSlugs.join() ||
         existing.categoryId !== input.categoryId)
     ) {
+      if (existing.updatedById && existing.updatedById !== ACTOR.id) {
+        edited.push(`${f.slug}.${f.language}`);
+        continue;
+      }
       const { slug: _s, language: _l, ...patch } = input;
-      await updateArticle(existing.id, { ...patch, note: 'starter content refresh' }, ACTOR);
+      if (!dryRun) await updateArticle(existing.id, { ...patch, note: 'starter content refresh' }, ACTOR);
       updated++;
     } else {
       skipped++;
     }
   }
   console.log(
-    `help seed: categories +${catCreated} (${categories.length} total); articles +${created} created, ${updated} updated, ${skipped} unchanged/kept (${articles.length} fixtures)`
+    `help seed${dryRun ? ' (dry run, nothing changed)' : ''}: categories +${catCreated} (${categories.length} total); articles +${created} created, ${updated} updated, ${skipped} unchanged/kept (${articles.length} fixtures)`
   );
+  if (edited.length) console.log(`kept, a person changed them in the console: ${edited.join(', ')}`);
 }
 
 if (require.main === module) {

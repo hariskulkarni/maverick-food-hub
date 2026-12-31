@@ -4,7 +4,7 @@ summary: Build percentage, flat, buy-X-get-Y, combo, free-item, first-order and 
 audience: RESTAURANT_ADMIN
 appArea: admin.offers
 tags: offers, auto-apply, bogo, buy x get y, first order, free item, promo code, stackable
-related: restaurant-coupons, restaurant-happy-hours, restaurant-coupon-campaigns
+related: restaurant-coupons, restaurant-freebies, restaurant-combos, restaurant-happy-hours, restaurant-coupon-campaigns
 language: en
 ---
 ## What it is
@@ -24,6 +24,8 @@ Offers are flexible promotions with their own eligibility rules. Find them under
 
 ## Create an offer
 
+![The top of the New offer form with the name and promo code](/tutorials/help-offer-form.webp)
+
 1. Tap **New offer** and choose the **Offer type**.
 2. Enter an **Internal name**, an optional **Promo code** and a **Customer-facing description**.
 3. Fill in the reward fields for that type.
@@ -41,5 +43,6 @@ Offers are flexible promotions with their own eligibility rules. Find them under
 
 ## Good to know
 
+- An offer and a coupon are never added together. The customer gets the better one.
 - Leave all fulfillment types unchecked to apply to every type.
 - To stop an offer, turn off **Active** or deactivate it from the editor.

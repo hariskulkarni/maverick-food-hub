@@ -17,11 +17,13 @@ Save the item first. Then open it with the pencil (**Edit**) and expand **Varian
 
 ## Add sizes / variants
 
+![Two sizes of a dish, each with its own price](/tutorials/help-menu-sizes.webp)
+
 1. Under **Sizes / variants**, enter a **Name** (for example "Full") and a **Price (₹)**, then add it.
 2. Repeat for each size. **Suggest sizes** proposes common sizes based on the item name, when it recognises one.
 3. On each variant, use **Default** to choose the size picked when the customer does not choose, and **Available** to switch a size off.
 
-A variant's price **replaces** the item's base price – it is the full price for that size, not an extra charge. With no variants, the item simply uses its base price.
+A variant's price **replaces** the item's base price – it is the full price for that size, not an extra charge. With no variants, the item uses its base price.
 
 ## Add add-on groups
 

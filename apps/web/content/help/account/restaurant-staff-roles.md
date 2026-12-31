@@ -28,7 +28,7 @@ Restaurant staff use one of two roles. Each account is linked to your restaurant
 ## How staff accounts are created
 
 - The **owner account** is created when you sign up your restaurant and has the Admin role. See [Sign up and get approved](help:restaurant-signup-and-approval).
-- An admin adds everyone else under **Team** at [/admin/team](/admin/team). The new login gets a temporary password that is shown once.
+- An admin adds everyone else under **Team** at [/admin/team](/admin/team), as **Kitchen staff** or **Manager (admin)**. The new login gets a temporary password that is shown once.
 
 ## Change a role or remove someone
 
@@ -38,4 +38,5 @@ Open [/admin/team](/admin/team). Change the role in the list, or tap the bin ico
 
 - Give the Kitchen role to anyone who only needs to work the cooking line – they can't see reports, payments or settings.
 - If your account manages several restaurants, use the restaurant switcher at the top of the admin sidebar to change which one you're working on.
+- An admin can be signed in on one device at a time. A new sign-in signs the old device out. One kitchen login works on up to 5 devices.
 - Each person should have their own login, so the order timeline records who changed each order.

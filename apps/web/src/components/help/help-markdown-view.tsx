@@ -63,6 +63,9 @@ export function HelpMarkdownView({ blocks, basePath }: { blocks: Block[]; basePa
               </Tag>
             );
           }
+          case 'img':
+            // eslint-disable-next-line @next/next/no-img-element
+            return <img key={idx} src={b.src} alt={b.alt} loading="lazy" className="w-full max-w-2xl rounded-lg border bg-muted" />;
           default:
             return <p key={idx}><InlineView inline={b.inline} basePath={basePath} /></p>;
         }

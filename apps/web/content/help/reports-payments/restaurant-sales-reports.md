@@ -17,6 +17,7 @@ language: en
 - **Best sellers** (top 10) and **Least sellers** (bottom 5).
 - **Customer insights** – customers, repeat rate, average order value (AOV) and orders per customer.
 - **Rider performance (30d)** – deliveries done and failed, average minutes and rating for each rider.
+- **Kitchen & dispatch (30 days)** – how often the kitchen taps **Food ready**, typical cooking time, how long food waits for a rider, how long riders wait at your counter, and how many orders arrive on time.
 
 ## Download a report
 
@@ -34,11 +35,11 @@ Available reports:
 
 ## Group restaurants
 
-If your restaurant heads a group and group report sharing is enabled, the sales chart is rolled up across the group and a **By restaurant (30 days)** table appears. If sharing is off, a note explains that you're seeing only this restaurant's numbers.
+If your restaurant heads a group and group report sharing is enabled, the sales chart is rolled up across the group and a **By restaurant (30 days)** table appears. If sharing is off, a note explains that you're seeing only this restaurant's numbers. Downloaded reports always cover every restaurant in the group.
 
 ## Good to know
 
 - **Daily sales** leaves out cancelled orders and orders whose payment failed.
 - Reports are based on when the order was placed.
 - On-screen insights include all your branches.
-- For payment methods and settlement, see [Payments overview](help:restaurant-payments-overview).
+- For payment methods, see [Payments overview](help:restaurant-payments-overview). For commission and fees, see [What Flavrly deducts](help:restaurant-settlement-charges).

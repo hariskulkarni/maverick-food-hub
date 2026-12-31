@@ -25,7 +25,7 @@ If you don't pass, tap **Review lessons and retake**. Required modules have a sh
 
 ## Certificates
 
-Tap the ribbon icon on the Training screen to open **Certificates**. Each shows the date, version, score and certificate code. When Flavrly updates a module, it shows **Re-certify** – redo the lessons and quiz to stay current.
+Tap the ribbon icon on the Training screen to open **Certificates**. Each shows the date, version, score and certificate code. When Flavrly updates a module, it shows **Re-certify**. Redo the lessons and quiz to stay current.
 
 ## Going online
 

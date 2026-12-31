@@ -57,7 +57,7 @@ function csp(inline) {
     `script-src 'self' ${inline}${dev ? " 'unsafe-eval'" : ''} https://checkout.razorpay.com https://*.razorpay.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://verify.msg91.com https://control.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com https://hcaptcha.com https://*.hcaptcha.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://hcaptcha.com https://*.hcaptcha.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://*.razorpay.com https://images.unsplash.com https://*.unsplash.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.googleusercontent.com" +
+    "img-src 'self' data: blob: https://flavrly.in https://*.razorpay.com https://images.unsplash.com https://*.unsplash.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.googleusercontent.com" +
       (process.env.IMAGE_CDN_HOST ? ` https://${process.env.IMAGE_CDN_HOST}` : ''),
     "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com https://api.phonepe.com https://api-preprod.phonepe.com https://mercury.phonepe.com https://mercury-stg.phonepe.com https://*.phonepe.com https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://control.msg91.com https://verify.msg91.com https://*.msg91.com https://pass.hostnsoft.com https://*.hostnsoft.com https://hcaptcha.com https://*.hcaptcha.com",
     // The PhonePe iframe PayPage renders inside a mercury-hosted frame; UPI

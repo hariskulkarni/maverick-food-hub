@@ -31,6 +31,6 @@ Only one contact can be primary. If you make a new contact primary, the old prim
 
 ## Good to know
 
-- When you trigger SOS, every saved contact (not just the primary one) gets a text message with your name, the time and a map link to your location – up to 5 numbers, primary first. The alert also goes to Flavrly's safety team. See [Use SOS in an emergency](help:rider-sos-emergency).
+- When you trigger SOS, every saved contact (not only the primary one) gets a text message with your name, the time and a map link to your location, up to 5 numbers, primary first. The alert also goes to Flavrly's safety team. See [Use SOS in an emergency](help:rider-sos-emergency).
 - Texts need SMS to be set up on Flavrly's side. If they can't be sent, the safety team still gets your alert, so call your contact yourself if you can.
-- Keep the numbers up to date – a wrong number means your contact won't hear about an SOS.
+- Keep the numbers up to date. A wrong number means your contact won't hear about an SOS.

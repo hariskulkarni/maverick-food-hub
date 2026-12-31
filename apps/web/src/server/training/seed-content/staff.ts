@@ -3,7 +3,8 @@
  *
  * App-specific lessons describe Flavrly screens as they exist in code
  * (kitchen board, /admin/menu, /admin/combos, /admin/reviews,
- * /admin/feedback, /admin/reports, admin dashboard). Food-safety content is
+ * /admin/feedback, /admin/reports, admin dashboard). Pictures are in
+ * public/tutorials (staff-a-*). Food-safety content is
  * deliberately general good practice; it cites no legal sections or figures.
  */
 import type { SeedModule } from '../types';
@@ -248,19 +249,23 @@ Many allergens hide inside gravies, marinades and garnishes. Cashew paste in a k
         title: 'Reading customer notes on Flavrly',
         body: `## Where allergy requests appear
 
-Customers can add notes to their order. On your Flavrly kitchen board, the order's customer note appears on the order card as a highlighted warning line, just below the list of items. You cannot miss it if you read the whole card.
+Customers can write a note for the restaurant when they order. Many people write allergies there. On your Flavrly kitchen board, the note is on the order card, in a **yellow strip** below the list of dishes. If a single dish has its own note, it is shown under that dish.
 
-When you print the KOT from the card, the printed ticket also shows the customer's notes at the bottom, and any note attached to a single item is printed under that item.
+The printed kitchen ticket (KOT) shows both. A note on a dish is printed under that dish. The order note is printed at the bottom, after **Notes**.
+
+![A kitchen ticket. The note on a dish is under the dish, and the order note is at the bottom](/tutorials/staff-a-kot-ticket.webp)
+
+Your manager can turn the order note off on the printed ticket. The card on the screen always shows it. So read the card, not only the paper.
 
 ### Make it a habit
 
-1. Read every line of the card before you start, including the highlighted note.
-2. If the note mentions an allergy, such as "no peanuts" or "nut allergy", tell everyone working on that order.
+1. Read every line of the card before you start, including the yellow strip.
+2. If a note mentions an allergy, such as "no peanuts" or "nut allergy", tell everyone working on that order.
 3. Keep the printed KOT with the order while you cook and pack it.
 
 ### What the menu shows customers
 
-In your Flavrly menu, each item has a **Vegetarian** marker and a **Spicy level**. There is no separate allergen field. Restaurants describe ingredients in the item **Description**, and the editor prompts them with "What's in it? Any allergens?". Vegetarian does not mean allergen-free. A veg dish can still contain milk, nuts, wheat or sesame.`
+In your Flavrly menu, each item has a **Vegetarian** switch and a **Spicy level**. There is no separate allergen field. Restaurants describe ingredients in the item **Description**. Vegetarian does not mean allergen-free. A veg dish can still contain milk, nuts, wheat or sesame.`
       },
       {
         kind: 'TEXT',
@@ -304,7 +309,7 @@ Tell your manager immediately. Your manager will handle the customer and contact
         title: 'Allergy order checklist',
         body: `Run through this every time an order card or KOT mentions an allergy.`,
         checklistItems: [
-          'Read the highlighted customer note on the order card',
+          'Read the customer note in the yellow strip and any note under a dish',
           'Told everyone working on the order about the allergy',
           'Washed hands and changed gloves',
           'Used clean boards, knives, pans and spoons',
@@ -317,7 +322,7 @@ Tell your manager immediately. Your manager will handle the customer and contact
     ],
     questions: [
       {
-        prompt: 'An order card shows a highlighted note: "Nut allergy". The dish normally has cashew paste. What do you do?',
+        prompt: 'An order card shows this note: "Nut allergy". The dish normally has cashew paste. What do you do?',
         options: [
           'Make it as usual; a little cashew is fine',
           'Pick out the visible cashews before packing',
@@ -330,13 +335,13 @@ Tell your manager immediately. Your manager will handle the customer and contact
       {
         prompt: 'Where do customer notes appear on the Flavrly kitchen board?',
         options: [
-          'As a highlighted warning line on the order card, below the items',
+          'In a yellow strip on the order card, below the dishes',
           'Only in the admin reports',
           'They are never shown to the kitchen',
           'Only after the order is marked ready'
         ],
         correctIndex: 0,
-        explanation: 'The kitchen board shows the order\'s customer note on the card, and the printed KOT shows it too.'
+        explanation: 'The card always shows the customer note in a yellow strip. A note on one dish is shown under that dish.'
       },
       {
         prompt: 'A dish is marked Vegetarian on the menu. Does that mean it is free of allergens?',
@@ -378,7 +383,7 @@ Tell your manager immediately. Your manager will handle the customer and contact
     slug: 'kitchen-order-prep-packaging',
     title: 'Order prep and packaging for delivery',
     summary:
-      'Check every item against the ticket, seal and spill-proof the bag, keep hot and cold apart, and mark orders ready on time so Flavrly riders do not wait.',
+      'Check every item against the ticket, seal and spill-proof the bag, keep hot and cold apart, and press Food ready on time so Flavrly riders do not wait.',
     category: 'KITCHEN_OPS',
     audience: 'KITCHEN',
     isRequired: true,
@@ -394,17 +399,19 @@ Tell your manager immediately. Your manager will handle the customer and contact
         title: 'Check against the ticket',
         body: `## The ticket is the source of truth
 
-Missing items and wrong items are the most common delivery complaints. Most of them are caught by one simple habit: check the bag against the ticket before it leaves.
+Missing items and wrong items lead to complaints. One habit catches most of them: check the bag against the ticket before it leaves.
 
-- Count every line on the order card or printed KOT. "2x Veg Biryani" means two.
+- Count every line on the order card or printed KOT. "2× Veg Biryani" means two.
+- Check the size and extras under each dish, for example "Full" or "Extra raita".
 - For combos, the kitchen board lists each item inside the combo under the combo name. Pack every one.
-- If the card shows a **Free** item, pack the free item too. The customer expects it.
+- If the card shows a **Free** tag, pack the free item too. The customer expects it.
 - Read the customer note and follow it, for example "less spicy" or "no onion".
 - Add the cutlery, sauces and sides that come with the dish.
 
-### If something is missing
+### If something has run out
 
-If an item has run out, do not quietly send the order without it. Tell your manager straight away so they can decide what to do and update the customer.`
+1. Do not send the order without it. Tell your manager straight away, so they can decide what to do and tell the customer.
+2. Open **Sold out** at the top of the kitchen board and switch the dish off. Customers cannot order it until you switch it on again.`
       },
       {
         kind: 'TEXT',
@@ -438,19 +445,26 @@ Packing hot and cold together spoils both and is a common cause of "cold food" c
       },
       {
         kind: 'TEXT',
-        title: 'Mark ready on time',
+        title: 'Press Food ready on time',
         body: `## Do not make the rider wait
 
-On your Flavrly kitchen board, press **Mark ready** only when the order is fully packed, sealed and at the handover point.
+On your Flavrly kitchen board, press **Food ready** only when the order is fully packed, sealed and at the handover point.
 
-For delivery orders, marking an order ready is what tells Flavrly to send it to available riders. So:
+For delivery orders, **Food ready** tells Flavrly that a rider can take the order. So:
 
-- Do not mark ready too early. A rider who arrives to find the food not packed is stuck waiting, and the food that is ready gets cold.
-- Do not mark ready too late. If the bag is packed and sitting on the counter but not marked ready, the rider is not called and the customer waits longer.
+- Do not press it too early. A rider who comes before the food is packed has to wait.
+- Do not press it too late. The bag sits on the counter, the food gets cold and the customer waits longer.
 
-For pickup orders, the card shows a pickup **Code**. The customer collects the order at your counter, so no rider is sent. When you hand it over, press **Mark collected** to complete the order. For dine-in orders, press **Mark served — complete** once the food is at the table.
+### Handing over
 
-Keep ready orders in one clear handover spot so riders and staff can find them quickly.`
+- **Delivery by a rider:** give the bag to the rider. The rider completes the order.
+- **Delivery by your own staff:** press **Delivered by our staff** only after the customer has the food. It cannot be undone. Never press it when a Flavrly rider takes the food.
+- **Pickup:** ask the customer for their code and compare it with the **Code** on the card. Then press **Mark collected**.
+- **Dine-in:** press **Mark served — complete** once the food is at the table.
+
+![A pickup order that is ready. Compare the code, then press Mark collected](/tutorials/staff-a-order-note.webp)
+
+Keep ready orders in one clear handover spot, so riders and staff can find them quickly.`
       },
       {
         kind: 'CHECKLIST',
@@ -465,13 +479,13 @@ Keep ready orders in one clear handover spot so riders and staff can find them q
           'Hot and cold items kept apart',
           'Cutlery, sauces and sides added',
           'Bag closed and sealed',
-          'Order marked ready on the kitchen board only when fully packed'
+          'Food ready pressed on the kitchen board only when fully packed'
         ]
       }
     ],
     questions: [
       {
-        prompt: 'When should you press Mark ready for a delivery order?',
+        prompt: 'When should you press Food ready for a delivery order?',
         options: [
           'As soon as cooking starts',
           'When the order is fully packed, sealed and at the handover point',
@@ -479,7 +493,7 @@ Keep ready orders in one clear handover spot so riders and staff can find them q
           'At the end of the shift for all orders together'
         ],
         correctIndex: 1,
-        explanation: 'For delivery orders, Mark ready is what sends the order to riders, so the food should be packed and waiting.'
+        explanation: 'After Food ready, a rider can take a delivery order, so the food should be packed and waiting.'
       },
       {
         prompt: 'An order has a hot biryani and a cold kulfi. How should you pack them?',
@@ -512,7 +526,7 @@ Keep ready orders in one clear handover spot so riders and staff can find them q
           'Cancel the whole order yourself'
         ],
         correctIndex: 2,
-        explanation: 'Your manager decides how to handle a missing item and updates the customer.'
+        explanation: 'Your manager decides how to handle a missing item and tells the customer. Also switch the dish off on the Sold out page.'
       },
       {
         prompt: 'What is the best way to stop a dal from leaking during delivery?',
@@ -532,7 +546,7 @@ Keep ready orders in one clear handover spot so riders and staff can find them q
     slug: 'kitchen-kot-workflow',
     title: 'Using the Flavrly kitchen board',
     summary:
-      'How the Flavrly kitchen board works: the New, Accepted, Preparing and Ready columns, the buttons that move orders, new-order alerts, overdue warnings and KOT printing.',
+      'How the Flavrly kitchen board works: the four steps, the red "Sound is off" bar, stopping the alarm, the buttons that move orders, late colours, and printing tickets by hand or automatically.',
     category: 'KITCHEN_OPS',
     audience: 'KITCHEN',
     isRequired: true,
@@ -545,94 +559,154 @@ Keep ready orders in one clear handover spot so riders and staff can find them q
     lessons: [
       {
         kind: 'TEXT',
-        title: 'The four columns',
-        body: `## How the board is laid out
+        title: 'The board and the order cards',
+        body: `## Four steps from new to ready
 
-Your Flavrly kitchen board shows every active order in four columns. Each column header shows how many orders are in it.
+Your Flavrly kitchen board shows every order in the kitchen, in four steps. Each step shows how many orders are in it.
 
-1. **New** - the customer has just placed the order. It needs to be accepted.
-2. **Accepted** - the order is accepted but cooking has not started.
+1. **New** - nobody has accepted the order yet.
+2. **Accepted** - the order is accepted, but cooking has not started.
 3. **Preparing** - the order is being cooked and packed.
 4. **Ready** - the order is packed and waiting to be handed over.
 
-Once an order moves past Ready it leaves the board: a delivery order when the rider picks it up, a pickup order when you press **Mark collected**, and a dine-in order when you press **Mark served — complete**.
+On most screens **Ready** is below the other three. Scroll down to see it. Your manager can also put all the steps one below the other.
 
 ### What is on each card
 
-- The order code and the customer's name
-- Minutes since the order was placed (or accepted)
-- Whether it is Delivery, Pickup or Dine-in
+- The order code and the customer's name. Your manager can hide the name.
+- The minutes since the order came in or, after that, since it was accepted
+- **Delivery**, **Pickup** or **Dine-in**, with the table for a booked table and the **Code** for pickup
 - A **Scheduled** time if the customer ordered for later
-- A pickup **Code** for pickup orders
-- A **Free** item if the order includes one
-- Each item with its quantity, and the items inside any combo
-- The customer's note, shown as a highlighted warning line
+- A **Free** tag if a gift goes with the order
+- Each dish with its size, extras and notes, and the items inside any combo
+- The customer's note in a yellow strip
 
-If your account runs more than one restaurant, filter tabs at the top let you see **All** orders or one restaurant at a time, and each card shows the restaurant's name.`
+### Is the board up to date?
+
+The badge at the top says **Live** when the board is up to date. If it changes to **Synced ... ago**, updates are not arriving. Check the internet and press **Refresh**.
+
+If your account covers more than one restaurant, use the names at the top to see **All** orders or one restaurant.`
+      },
+      {
+        kind: 'TEXT',
+        title: 'Sound, the red bar and ACKNOWLEDGE',
+        body: `## Make sure you can hear new orders
+
+A new order rings an alarm and shows an orange bar that says **New order — needs attention**. The alarm normally repeats every few seconds.
+
+### If you see a red bar
+
+Browsers block sound until someone touches the page. Then the board shows a red bar: **Sound is off. Tap here to turn it on.** While you see it, new orders make no sound.
+
+1. Open the board at the start of your shift.
+2. Look for the red bar.
+3. Tap it. The bar goes away and the alarm can ring.
+
+Do this each time you open or reload the board.
+
+![The red bar means that new orders make no sound. Tap it](/tutorials/staff-a-kitchen-sound.webp)
+
+There is also a **Sound on** or **Sound off** button at the top, for this device only. If it says **Sound off**, there is no alarm and no red bar. Press it so that it says **Sound on**. Turn up the volume of the tablet or computer too.
+
+### Stop the alarm
+
+The alarm for an order stops when you:
+
+- press **Accept order** or **Reject** on this screen, or
+- press **ACKNOWLEDGE** on the orange bar
+
+**ACKNOWLEDGE** only stops the alarm. It does not accept the order. You still need to press **Accept order** on the card.
+
+If someone accepts the order on another device, the alarm here can carry on. Press **ACKNOWLEDGE** to stop it.
+
+### Other sounds
+
+Your manager chooses the sound, its volume and how often it repeats. They can also turn on a sound for a cancelled order. A message on the screen tells you which order to stop cooking.`
       },
       {
         kind: 'TEXT',
         title: 'Moving an order along',
-        body: `## One button per step
+        body: `## One step at a time
 
-Each card shows one button to move the order to the next column:
+1. In **New**, check that you can make every dish. Then press **Accept order**.
+2. In **Accepted**, press **Start preparing** when cooking begins.
+3. In **Preparing**, press **Food ready** when the order is fully packed. For a delivery order, a rider can now take it.
+4. In **Ready**, hand the order over. Press **Mark collected** for pickup or **Mark served — complete** for dine-in.
 
-1. In **New**, press **Accept order**. The order moves to Accepted.
-2. In **Accepted**, press **Start preparing** when cooking begins. The order moves to Preparing.
-3. In **Preparing**, press **Mark ready** when the order is fully packed. The order moves to Ready.
-4. In **Ready**, pickup and dine-in orders have one more button. Press **Mark collected** when the customer collects a pickup order, or **Mark served — complete** when a dine-in order is served. The order is then complete. Delivery orders have no button here; the rider completes them at handover.
+A delivery order leaves the board when the rider takes the food. **Delivered by our staff** is only for orders that your own staff took to the customer.
 
-Orders can only move forward one step at a time. You cannot skip from New straight to Ready.
+### If you cannot make an order
+
+In **New**, press **Reject** and confirm. The order is cancelled. If the customer has paid, the refund starts, or Flavrly reviews it first. You cannot undo this.
+
+After an order is accepted, the kitchen has no reject button. Tell your manager straight away.
 
 ### Things to know
 
-- If your restaurant has auto-accept switched on, new orders may skip New and appear straight in **Accepted**.
-- Your restaurant admin can also accept orders from the admin orders page. Both update the same order, so the board stays in step.
-- For delivery orders, **Mark ready** is what sends the order out to Flavrly riders. Press it only when the bag is packed.
-- There is no reject or cancel button on the kitchen board. If you cannot make an order, tell your manager straight away.`
+- Accept quickly. An order that nobody accepts is cancelled automatically, normally after 15 minutes.
+- If your restaurant uses auto-accept, new orders go straight to **Accepted**. The alarm still rings. Press **ACKNOWLEDGE** or **Start preparing** to stop it.
+- Your manager can also accept orders on the admin **Orders** page. Both screens show the same order.
+
+### When a dish runs out
+
+Press **Sold out** at the top, find the dish and switch it off. Customers cannot order it until you switch it on again. It stays off the next day too, so check this page at the start of each day.`
       },
       {
         kind: 'TEXT',
-        title: 'New-order alerts and staying live',
-        body: `## The chime and the banner
+        title: 'Late orders: yellow and red cards',
+        body: `## Red cards first
 
-When a new order arrives, the board:
+A card that has waited too long gets a coloured outline and a warning sign next to the minutes.
 
-- Shows a large **New order - needs attention** banner at the top with the number of waiting orders
-- Plays a repeating chime every few seconds
-- Shows a pop-up message, and a browser notification if you allowed notifications
+![A late order has a red outline and red minutes](/tutorials/staff-a-kitchen-late.webp)
 
-The chime keeps playing until someone presses **ACKNOWLEDGE** on the banner. Acknowledging stops the alert. It does not accept the order, so you still need to press **Accept order** on the card.
+With the standard setting, there is only red:
 
-Use the **Sound on / Sound off** button to control the chime. Keep the sound on during service.
+- A **New** order turns red after 5 minutes.
+- An **Accepted** or **Preparing** order turns red 25 minutes after it was accepted.
 
-## Is the board live?
+### Your manager can change this
 
-A small badge at the top shows **Live** when the board is up to date. If it changes to **Synced ... ago**, the connection may be delayed. Press **Refresh** to pull the latest orders. The board also refreshes by itself every few seconds and whenever you come back to the tab.
+Your manager can choose other times, for example yellow after 10 minutes and red after 15. Then **yellow** means "hurry" and **red** means "late". Ask which times your kitchen uses.
 
-Keep the board open on a screen in the kitchen, with the tab visible, during service.`
+Cards in **Ready** never change colour. Look at them yourself, so that no food is forgotten.
+
+### What to do
+
+1. Work on red cards first, then yellow ones.
+2. Accept a late **New** order at once, or reject it if you cannot make it.
+3. If an order will be very late, tell your manager so they can call the customer.`
       },
       {
         kind: 'TEXT',
-        title: 'Overdue warnings and printing the KOT',
-        body: `## Red cards need attention
+        title: 'Printing kitchen tickets',
+        body: `## Print one ticket
 
-A card turns red with a warning sign when it is overdue:
+KOT means kitchen order ticket.
 
-- A **New** order turns red after about 5 minutes without being accepted. The customer is waiting with no confirmation.
-- An **Accepted** or **Preparing** order turns red after about 25 minutes.
+1. Press **KOT** on the card. The ticket opens in a new tab with the print window.
+2. Choose your printer and print.
 
-Deal with red cards first, and tell your manager if you are falling behind.
+You can print a ticket again at any time. The ticket always shows the order code, the dishes, quantities, sizes, extras and notes on a dish. Your manager chooses the paper, the text size, the copies and the other details.
 
-## Printing the KOT
+If an order was cancelled, its ticket says **CANCELLED** at the top. Do not cook it.
 
-Each card has a **KOT** button. It opens a printable kitchen order ticket in a new tab and starts printing straight away. The KOT shows:
+## Print automatically
 
-- Your branch name, the order code and the time it was placed
-- Each item with its quantity, and any note on a single item
-- The customer's notes at the bottom
+**Auto-print here** at the top of the board opens the print window for you. It works only on the device where you set it, and it starts **Off**.
 
-Keep the printed KOT with the order while you cook and pack so nothing is missed.`
+1. Use the one device next to the printer.
+2. Set **Auto-print here** to **New orders** or **Accepted orders**.
+3. Keep the board open on that device.
+
+- **New orders** prints when an order arrives.
+- **Accepted orders** prints when an order is accepted. Choose this if you do not want tickets for orders you reject.
+
+Each order prints once. Orders that are already on the board are not printed.
+
+Leave auto-print **Off** on every other device. If two devices have it on, each one prints, and the kitchen may cook the same order twice.
+
+The browser asks before each print, unless the computer runs Chrome in kiosk printing mode. If a ticket does not open, a message names the order. Press **KOT** on that card.`
       },
       {
         kind: 'CHECKLIST',
@@ -640,71 +714,73 @@ Keep the printed KOT with the order while you cook and pack so nothing is missed
         body: `Set up the board at the start of every shift and keep it running.`,
         checklistItems: [
           'Kitchen board open on a screen the whole team can see',
-          'Sound is on',
-          'Status badge shows Live (press Refresh if not)',
-          'Acknowledge the banner and accept new orders quickly',
-          'Press Start preparing when cooking begins',
-          'Print the KOT and read the customer note on every order',
-          'Press Mark ready only when the order is packed',
-          'Check for red overdue cards and deal with them first'
+          'Red "Sound is off" bar tapped, if it was there',
+          'Button says Sound on, and the device volume is up',
+          'Badge says Live',
+          'Auto-print here set on one device only, next to the printer',
+          'Sold out page checked, and dishes back in stock switched on',
+          'New orders accepted quickly, not only acknowledged',
+          'Customer note read on every order',
+          'Food ready pressed only when the order is packed',
+          'Red and yellow cards dealt with first'
         ]
       }
     ],
     questions: [
       {
-        prompt: 'What are the four columns on the Flavrly kitchen board, in order?',
+        prompt: 'You open the board and see a red bar: "Sound is off. Tap here to turn it on." What do you do?',
         options: [
-          'New, Accepted, Preparing, Ready',
-          'Open, Cooking, Done, Delivered',
-          'Pending, Kitchen, Packed, Picked up',
-          'Received, Cooking, Dispatched, Closed'
+          'Tap the bar, so that new orders can ring',
+          'Ignore it, because orders still ring',
+          'Close the board and wait for a call',
+          'Reject the next order'
         ],
         correctIndex: 0,
-        explanation: 'Orders move through New, Accepted, Preparing and Ready.'
+        explanation: 'The browser is blocking sound. New orders make no sound until you tap the bar.'
       },
       {
-        prompt: 'You press ACKNOWLEDGE on the new-order banner. What happens?',
+        prompt: 'You press ACKNOWLEDGE on the new-order bar. What happens?',
         options: [
           'The order is accepted',
           'The order is cancelled',
-          'The alert stops, but you still need to press Accept order on the card',
+          'The alarm stops, but you still need to press Accept order on the card',
           'The order moves to Ready'
         ],
         correctIndex: 2,
-        explanation: 'Acknowledge only silences the alert. Accepting is a separate button on the card.'
+        explanation: 'ACKNOWLEDGE only stops the alarm. Accepting is a separate button on the card.'
       },
       {
-        prompt: 'Which button moves an order from Accepted to Preparing?',
+        prompt: 'Your kitchen has three screens and one printer. Where do you turn on Auto-print here?',
         options: [
-          'Accept order',
-          'Mark ready',
-          'KOT',
-          'Start preparing'
+          'On all three screens',
+          'On the manager\'s phone',
+          'On two screens, in case one fails',
+          'Only on the one device next to the printer'
         ],
         correctIndex: 3,
-        explanation: 'In the Accepted column, the card shows Start preparing.'
+        explanation: 'Every device with auto-print on prints its own ticket. One device means one ticket for each order.'
       },
       {
-        prompt: 'The status badge says "Synced 45s ago" instead of "Live". What should you do?',
+        prompt: 'Which button do you press when a delivery order is packed and sealed?',
         options: [
-          'Ignore it',
-          'Press Refresh to pull the latest orders',
-          'Close the board for the rest of the shift',
-          'Turn the sound off'
+          'Start preparing',
+          'Food ready',
+          'Delivered by our staff',
+          'KOT'
         ],
         correctIndex: 1,
-        explanation: 'The badge warns that real-time updates may be delayed. Refresh pulls the latest order list.'
+        explanation: 'Food ready moves the order to Ready, and a rider can take it. Delivered by our staff is only for orders your own staff took to the customer.'
       },
       {
-        prompt: 'A card in the New column has turned red. What does that mean?',
+        prompt: 'A card has turned red. What does that mean?',
         options: [
           'The customer cancelled',
           'The order is paid',
           'The order is a combo',
-          'It has waited too long without being accepted'
+          'The order has waited too long and needs attention first'
         ],
         correctIndex: 3,
-        explanation: 'New orders turn red after about 5 minutes without being accepted.'
+        explanation: 'Red means late. Your manager can choose after how many minutes a card turns yellow or red.'
       }
     ]
   },
@@ -732,7 +808,9 @@ Keep the printed KOT with the order while you cook and pack so nothing is missed
         title: 'Categories',
         body: `## Organise your menu
 
-Open **Menu** in your Flavrly admin. The page has two tabs: **Items** and **Categories**. Each tab shows a count.
+Open **Storefront CMS**, then **Menu**. The page has two tabs: **Items** and **Categories**. Each tab shows a count.
+
+![The menu page: 1 dishes, 2 categories, 3 new dish, 4 select a dish, 5 show or hide it](/tutorials/staff-a-menu.webp)
 
 ### Add a category
 
@@ -743,11 +821,18 @@ On the **Categories** tab, type a name in **New category name** and press **Add*
 Each category has a switch. Use the **More actions** menu for two bulk options:
 
 - **Disable category + all items** - hides the category and everything in it
-- **Enable category + all items** - brings them all back
+- **Enable category + all items** - brings them all back. This also switches on dishes that you had hidden because they ran out, so check them afterwards.
 
 ### Category schedules
 
-Press **Set schedule** to choose the days and time windows when a category is offered, for example breakfast items only in the morning. Use **Add window** for each time slot and **Copy to all 7 days** to repeat it. The category badge shows whether it is **Available now**, in **Off-hours**, **Always on** or **Disabled**.
+Use a schedule to sell a category only at certain times, for example breakfast in the morning.
+
+1. Press **Set schedule** on the category and turn the schedule on.
+2. Pick a preset such as **Breakfast** or **Lunch**, or choose a day and press **Add window**.
+3. Use **Copy to all 7 days** if every day is the same.
+4. Press **Save schedule**.
+
+Each window must end later than it starts, so it cannot run past midnight. The category badge shows whether it is **Available now**, in **Off-hours**, **Always on** or **Disabled**.
 
 You cannot delete a category that still has items in it. Move or delete the items first.`
       },
@@ -762,7 +847,7 @@ On the **Items** tab, press **New item**, or press the pencil icon on an existin
 - **Name**
 - **Description** - say what is in it. The form prompts you with "What's in it? Any allergens?"
 - **Price (₹)**
-- **Prep time (min)**
+- **Prep time (min)** - from 1 to 180
 - **Category**
 - **Spicy level** - Mild or one to three chillies
 - Switches for **Vegetarian**, **Available**, **Popular** and **Recommended**
@@ -771,11 +856,14 @@ Press **Create item** for a new item or **Save changes** for an edit.
 
 ### Sizes and add-ons
 
-After an item is saved, open it again to see more sections:
+Save the item first. Then open it again to see more sections:
 
-- **Sizes / variants** - for example Half and Full, each with its own price. With no variants, the item uses its base price.
-- **Add-on groups** - for example "Add-ons" with options like "Extra cheese" and a **+ Price (₹)**. Set a **Min** and **Max** for how many options a customer can pick.
-- **Availability schedule** - override branch hours for this one item.
+- **Sizes / variants** - for example Half and Full. The price of a size **replaces** the item price. **Suggest sizes** adds common sizes, so set their prices.
+- **Add-on groups** - for example "Add-ons" with options like "Extra cheese". The **+ Price (₹)** is **added** to the item price. Set **Min** and **Max** for how many options a customer can pick. Turn on **Required** if they must choose.
+
+![1 suggest sizes, 2 add a size, 3 add an option, 4 add a group](/tutorials/staff-a-menu-sizes.webp)
+
+The item also has an **Availability schedule** section. Checkout does not use it yet. To sell a dish only at certain times, put it in a category with a schedule, or use the **Available** switch.
 
 ### Good practice
 
@@ -792,6 +880,8 @@ Each item row has a switch showing **Available** or **Hidden**. Flip it to **Hid
 
 Do this as soon as an item runs out. Hiding an item is much better than accepting an order and then calling the customer to say it is not available.
 
+Your kitchen can do the same on the **Sold out** page of the kitchen board. It is the same switch. Flavrly does not count stock and does not switch items back on for you, so check hidden items every morning.
+
 ### Bulk actions
 
 Tick items to select them, or use **Select all**. Then use:
@@ -803,27 +893,31 @@ Tick items to select them, or use **Select all**. Then use:
 
 ### Deleting items
 
-The trash icon deletes an item. Deleting cannot be undone. If an item cannot be deleted, Flavrly offers to hide it from the storefront instead. When you only want to stop selling an item for a while, hide it rather than delete it.`
+The bin icon deletes an item. Deleting cannot be undone. It also removes the item from combos and from free gift rules. Past orders keep the item name and price. To stop selling an item for a while, hide it and do not delete it.
+
+### If you use the Novaryq till
+
+If the page says **POS: Novaryq**, the name, price and availability of linked items are managed in Novaryq. You cannot import a file then. You can still change photos, descriptions, sizes and add-ons here.`
       },
       {
         kind: 'TEXT',
         title: 'Combos',
         body: `## Bundle items into a combo
 
-Open **Combos** in your Flavrly admin. A combo groups two or more menu items into a single bundle with its own price, image and availability switch.
+Open **Storefront CMS**, then **Promotions**, then **Combos**. A combo groups two or more menu items into a single bundle with its own price, image and availability switch.
 
 Press **New combo** and fill in:
 
 - **Name** and **Slug** (the short web name)
 - **Description**, for example "2 mains + 1 starter + 1 dessert, serves 4."
-- **Price** and **Sort order**
+- **Price** and **Sort order**. Lower numbers come first.
 - **Available**
 - **Image**
 - **Items (pick at least 2)**, with a **Qty** for each
 
 Press **Save**. The Combos page also shows totals such as **Total combos**, **Active** and **Avg combo price**, and lets you search combos or the items inside them.
 
-On the kitchen board, combos appear with each item inside listed underneath, so the kitchen knows exactly what to pack. If an item inside a combo runs out, remember to hide the combo too.`
+On the kitchen board, combos appear with each item inside listed underneath, so the kitchen knows exactly what to pack. If an item inside a combo is hidden, customers cannot order the combo. Switch the combo off too, so nobody tries.`
       },
       {
         kind: 'TEXT',
@@ -836,7 +930,7 @@ At the top of the Menu page, the **Bulk import & export** panel lets you work in
 - **Indian catalog template** - a pre-filled starting point of common Indian dishes
 - **Export current menu** - download your live menu to edit or keep as a backup
 
-The columns are: Category, Item Name, Description, Price, Veg, Spicy Level, Prep Time (min) and Available.
+The columns are: Category, Item Name, Description, Price, Veg, Spicy Level, Prep Time (min) and Available. Category, Item Name and Price are required.
 
 ### How to import
 
@@ -859,7 +953,7 @@ Items are matched by category name and item name. A matching item is updated; a 
           'Leave it and call customers who order it'
         ],
         correctIndex: 2,
-        explanation: 'The availability switch hides the item temporarily without losing its details.'
+        explanation: 'The switch hides the item and keeps its details. It stays hidden until someone switches it back on.'
       },
       {
         prompt: 'Where do you add Half and Full portions with different prices?',
@@ -870,7 +964,7 @@ Items are matched by category name and item name. A matching item is updated; a 
           'In the Reports page'
         ],
         correctIndex: 0,
-        explanation: 'Sizes / variants let one item have several sizes, each with its own price.'
+        explanation: 'Sizes / variants let one item have several sizes. The price of the size replaces the item price.'
       },
       {
         prompt: 'What does the menu import NOT set up for you?',
@@ -947,6 +1041,7 @@ Every reply is read by the customer and by everyone who reads your reviews later
 - Argue, blame the customer or blame the rider in public
 - Share order details, phone numbers or addresses in a public reply
 - Promise refunds or compensation you cannot arrange
+- Offer a discount or gift for a better review, or ask a customer to change a review
 - Copy and paste the same reply to everyone`
       },
       {
@@ -954,7 +1049,9 @@ Every reply is read by the customer and by everyone who reads your reviews later
         title: 'Customer feedback on Flavrly',
         body: `## The Customer feedback page
 
-Open **Feedback** in your Flavrly admin. It shows ratings and comments from your recent Flavrly orders.
+Open **Feedback** in your Flavrly admin. It shows ratings and comments that customers leave on Flavrly after an order. Google reviews are on another page.
+
+![1 low ratings only, 2 hide, 3 flag, 4 reply](/tutorials/staff-a-feedback.webp)
 
 At the top you see summary numbers: **Avg Food**, **Avg Overall**, **Total Feedback** and **Low-Rated %**.
 
@@ -968,9 +1065,9 @@ A tag cloud shows how often customers report issues such as **Missing item**, **
 
 ### What you can do on each row
 
-- **Reply** - write a public reply and press **Post reply**
-- **Hide** or **Unhide** - control whether the feedback is shown publicly
-- **Flag** - flag feedback with a reason, for example if it is abusive or about the wrong restaurant
+- **Reply** (the arrow) - write a public reply and press **Post reply**
+- **Hide** or **Unhide** (the eye) - control whether the feedback is shown publicly
+- **Flag** (the flag) - mark feedback and write the reason, for example if it is abusive or about the wrong restaurant. Flagged feedback is not shown publicly.
 - **Open order** - see the full order the feedback is about
 
 You can also select several rows and hide or unhide them together.
@@ -979,37 +1076,53 @@ Use Hide and Flag only for feedback that is genuinely abusive, irrelevant or wro
 
 ### Auto-publish
 
-In **Settings**, the **Auto-publish customer reviews** switch decides whether new customer reviews go live immediately or stay hidden until you publish them.`
+In **Settings**, under **Reviews**, the **Auto-publish customer reviews** switch decides whether new feedback is public at once. If it is off, new feedback stays hidden until you press **Unhide**.
+
+### Service recovery
+
+A low rating can open a ticket on the **Service recovery** page. Contact the customer, then set the **Status** to **Contacted** or **Resolved**. Use **Notes (internal)** for your team. **Goodwill gesture** only records what you gave. It does not send money.`
       },
       {
         kind: 'TEXT',
         title: 'Google reviews in your Flavrly admin',
         body: `## Google Reviews page
 
-Open **Reviews** in your Flavrly admin to read and reply to your Google reviews. First connect your Google listing in **Settings**, then press **Sync from Google** to bring reviews in.
+Open **Reviews** in your Flavrly admin to read and reply to your Google reviews. First connect your Google listing in **Settings**, under **Reviews**. Then press **Sync from Google** to bring reviews in.
 
-Filter by **Rating** (1 to 5 stars) and by **Reply** status: All replies, Pending approval, Posted, Failed or Skipped.
+![1 sync, 2 insights, 3 post the draft, 4 ask for a new draft, 5 save it](/tutorials/staff-a-reviews.webp)
+
+Filter by **Rating** (1 to 5 stars) and by **Reply** status: All replies, Pending approval, Saved drafts, Posted, Failed or Skipped. **Overdue** shows reviews that have waited too long for a reply.
 
 ### Replying
 
 How you reply depends on how your Google listing is connected:
 
-- **Google Business Profile connected** - type in the reply box and press **Post reply**, or press **Generate draft** to get an AI-written draft first. Your reply is shown under the review once posted.
+- **Google Business Profile connected** - type in the reply box and press **Post reply**, or press **Generate draft** to get an AI-written draft first. Google may check a reply before it shows it.
 - **Quick connect (Google Places)** - these reviews are read-only in Flavrly. Press **AI draft** to get a suggested reply, **Copy** it, then press **Reply on Google** and paste it into Google. Replies to these reviews are posted on Google, not in Flavrly.
 
-Always read and edit an AI draft before posting. Make sure it mentions the customer's real issue and sounds like your restaurant.`
+AI drafts work only after you add your own key under **AI reply model** in **Settings**, under **Reviews**.
+
+Always read and edit an AI draft before posting. Make sure it mentions the customer's real issue and sounds like your restaurant.
+
+### Replies that Flavrly blocks
+
+You see **This reply cannot be posted yet** if the text has a phone number, an email address, order details, an offer, or asks the guest to change the review. Remove that part and post again.
+
+### Insights
+
+Press **Insights** to see your average rating, how fast you reply, and the dishes and problems that guests mention.`
       },
       {
         kind: 'TEXT',
         title: 'Auto-reply and the Draft inbox',
         body: `## Let Flavrly help, but stay in control
 
-In **Settings**, the **Auto-reply** section lets you switch on **Enable auto-reply** for Google reviews and choose two thresholds:
+In **Settings**, under **Reviews**, the **Auto-reply** card answers Google reviews for you. It needs a Google Business Profile connection and a saved **AI reply model**. Turn on its switch, choose two ratings and press **Save**:
 
 - **Auto-post at or above** - reviews with this star rating or higher get a reply posted automatically
 - **Draft for approval at or below** - reviews with this rating or lower get a draft that waits for you
 
-The draft threshold must be lower than the auto-post threshold. Ratings in between are skipped. You can also add **Tone instructions (optional)**, such as "Warm, brief, sign off with the owner's name."
+The draft rating must be lower than the auto-post rating. Ratings in between are skipped. You can also add **Tone instructions (optional)**, such as "Warm, brief, sign off with the owner's name."
 
 ### The Draft inbox
 
@@ -1017,7 +1130,7 @@ Drafts waiting for you appear at the top of the Reviews page in the **Draft inbo
 
 - Edit the text so it fits the review
 - Press **Approve & Post** to publish it
-- Press **Regenerate** for a new draft
+- Press **Regenerate** for a new draft, or **Save draft** to finish later
 
 Low ratings are exactly where a careless automatic reply does the most harm. Keep low-rated reviews in draft so a person always reads them first.`
       },
@@ -1029,10 +1142,11 @@ Low ratings are exactly where a careless automatic reply does the most harm. Kee
           'Check Feedback with Low-rated only (≤2) switched on',
           'Look at the issue tags and share the top kitchen issues with your team',
           'Reply to every low-rated feedback: acknowledge, apologise, fix, take offline',
-          'Sync from Google and clear the Draft inbox',
+          'Sync from Google, clear the Draft inbox and check Overdue',
           'Edit every AI draft before posting',
           'Thank customers for positive reviews',
           'Hide or flag only abusive or irrelevant feedback',
+          'Work on open tickets in Service recovery',
           'Contact Flavrly Support for refunds or disputes you cannot resolve'
         ]
       }
@@ -1116,10 +1230,16 @@ Low ratings are exactly where a careless automatic reply does the most harm. Kee
         title: 'Your dashboard at a glance',
         body: `## The Dashboard
 
-The **Dashboard** is the first page in your Flavrly admin. The top row shows four numbers:
+The **Dashboard** is the first page in your Flavrly admin.
 
-- **Orders today** - all orders placed today
-- **Revenue today** - the value of today's orders, not counting cancelled or failed-payment orders
+![The dashboard: 1 pause or resume orders, 2 order alerts, 3 today's numbers](/tutorials/staff-a-dashboard.webp)
+
+At the top, **Taking orders now?** shows if each branch is open. **Order alerts on this device** sends you a notification for new orders, even when the page is closed. Press **Turn on** and allow notifications.
+
+### Today's numbers
+
+- **Orders today** - orders placed today. Cancelled and unpaid orders are not counted.
+- **Revenue today** - the total value of those orders
 - **Pending** - new orders that have not been accepted yet. It says **Action required** when this is above zero, and **All caught up** when it is zero.
 - **Out for delivery** - orders currently on the way to customers
 
@@ -1127,9 +1247,9 @@ Below that you will find:
 
 - **Revenue, last 14 days** - a chart of daily sales
 - **Payment mix (today)** - how customers paid today
-- **Best sellers**
-- **Peak hours** - when your orders come in
-- **Customers** - Customers, Repeat rate, Avg order value and Avg orders / customer
+- **Best sellers** - your top dishes since you started
+- **Peak hours** - when your orders came in over the last 14 days
+- **Customers** - how many customers you have, how many came back, and the average order
 - **Recent menu changes** - the latest menu updates, with **View all**
 - **Latest orders** - your newest orders, with **All orders**
 
@@ -1146,13 +1266,26 @@ Below that you will find:
 Open **Reports** in your Flavrly admin. It shows:
 
 - **Sales (30 days)** - a chart of the last month
-- **Best sellers** and **Least sellers**
-- **Customer insights** - Customers, Repeat rate, AOV (average order value) and Orders / customer
-- **Rider performance (30d)** - for each rider: Done, Failed, Avg min and Rating
+- **Best sellers** and **Least sellers** - counted over all your orders
+- **Kitchen & dispatch (30 days)** - how fast food is ready and collected
+- **Customer insights** - Customers, Repeat rate, AOV (average order value) and Orders / customer, over all your orders
+- **Rider performance (30d)** - for each of your own riders: Done, Failed, Avg min and Rating
+
+![Kitchen and dispatch numbers for the last 30 days](/tutorials/staff-a-reports-dispatch.webp)
+
+### Kitchen & dispatch in plain words
+
+- **Food-ready tap rate** - how often the kitchen pressed **Food ready**
+- **Typical prep (P50 / P90)** - the prep time that half of your orders stay within, then the time that 9 out of 10 stay within
+- **Food waiting for rider** - how long packed food usually waits
+- **Rider wait at your counter** - how long a rider usually waits for you
+- **On time vs promise** - the share of orders delivered by the promised time
 
 If your restaurant heads a group and group report sharing is on, sales are rolled up across the group with a **By restaurant (30 days)** table.
 
 ## Downloadable reports
+
+The date range is only for downloads. It does not change the charts.
 
 Pick a date range: **Today**, **7 days**, **30 days**, **90 days** or **Custom** (with **From** and **To** dates). Then download any report with **Download CSV** or **Download XLSX**:
 
@@ -1161,7 +1294,9 @@ Pick a date range: **Today**, **7 days**, **30 days**, **90 days** or **Custom**
 - **Cancelled orders** - order code, customer, reason and refunded amount
 - **Payment mode** - count and total for each payment method
 - **Taxes** - daily tax collected
-- **Delivery fees** - daily delivery fee revenue and order counts`
+- **Delivery fees** - daily delivery fee revenue and order counts
+
+Some files contain customer names. Keep them safe and share them only when needed.`
       },
       {
         kind: 'TEXT',
@@ -1173,6 +1308,8 @@ Reports are only useful if you act on them. Some practical examples:
 - **Least sellers** - is the photo poor, the description unclear or the price too high? Improve it, try it in a combo, or hide it to simplify your menu and kitchen.
 - **Best sellers** - make sure these are always in stock, well photographed and prepped ahead of peak hours.
 - **Cancelled orders** - read the reasons. If many are about items running out, update availability faster. If they are about delays, look at your prep times.
+- **Rider wait at your counter** - if riders wait long, the kitchen presses **Food ready** too early.
+- **Food-ready tap rate** - if it is low, remind the kitchen to press **Food ready** for every order.
 - **Repeat rate** - if few customers come back, read your feedback for the reasons, such as cold food or missing items.
 - **AOV** - if it is low, consider combos or add-ons that make a natural meal.
 - **Daily sales, Taxes and Payment mode** - download these for your accountant and to match against your own records.
@@ -1221,15 +1358,15 @@ If a number looks wrong, or you have a question about payouts, contact Flavrly S
         explanation: 'Peak hours shows when your orders come in.'
       },
       {
-        prompt: 'In which formats can you download reports from the Reports page?',
+        prompt: 'Rider wait at your counter is high. What is the most likely cause?',
         options: [
-          'PDF only',
-          'Word and PDF',
-          'Image files',
-          'CSV and XLSX'
+          'Your prices are too low',
+          'Customers are ordering too many combos',
+          'Your photos are missing',
+          'The kitchen presses Food ready before the order is packed'
         ],
         correctIndex: 3,
-        explanation: 'Each report has Download CSV and Download XLSX buttons.'
+        explanation: 'Riders come when an order is marked ready. If the food is not packed yet, they have to wait.'
       },
       {
         prompt: 'An item keeps appearing in Least sellers. What is a sensible first step?',

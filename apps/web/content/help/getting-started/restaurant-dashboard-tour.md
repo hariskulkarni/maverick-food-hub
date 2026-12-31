@@ -13,6 +13,8 @@ language: en
 
 ## What the dashboard shows
 
+![The dashboard with order status, alerts, the setup card and today's numbers](/tutorials/help-dashboard.webp)
+
 - **Taking orders now?** – whether each branch is open, with a link to pause or resume.
 - **Order alerts on this device** – turn on notifications for new orders.
 - **Orders today**, **Revenue today**, **Pending** (shows "Action required" when orders are waiting) and **Out for delivery**.
@@ -26,14 +28,14 @@ If your restaurant heads a group and group report sharing is on, the headline nu
 
 ## Finding your way around
 
-The sidebar holds the day-to-day pages: **Dashboard**, **Setup guide**, **Orders**, **Reservations**, **Tables**, **Live tracking**, **Branches**, **Team**, **Delivery Zones**, **Dedicated Riders**, **Rider Safety**, **Messages**, **Reports**, **Payments**, **Flavrly PG**, **POS integration**, **Activity**, **Feedback**, **Reviews**, **Service recovery** and **Training**. **Help center** is further down the sidebar.
+The sidebar holds the day-to-day pages: **Dashboard**, **Setup guide**, **Orders**, **Reservations**, **Tables**, **Live tracking**, **Branches**, **Team**, **Delivery Zones**, **Dedicated Riders**, **Rider Safety**, **Messages**, **Reports**, **Payments**, **Flavrly PG**, **POS integration** (only when Flavrly has switched it on for you), **Activity**, **Feedback**, **Reviews**, **Service recovery** and **Training**. **Help center** is further down the sidebar.
 
 Under the **Storefront** heading you will find:
 
-- **Storefront CMS** – tabs for **Design**, **Menu**, **Promotions** (offers, coupons, coupon campaigns, happy hours, freebies, challenges, cross-sell, combos) and **Integrations**.
+- **Storefront CMS** – tabs for **Design**, **Menu**, **Promotions** (offers, coupons, coupon campaigns, happy hours, freebies, challenges, cross-sell, combos), **Kitchen & KOT** and **Integrations**.
 - **Settings** – branding, order flow, branches, integrations, reviews and notifications.
 
-If your account manages more than one restaurant, the restaurant name at the top becomes a switcher.
+If your account manages more than one restaurant, the restaurant name at the top becomes a switcher. See [Several restaurants or branches](help:restaurant-multiple-restaurants).
 
 ## Good to know
 

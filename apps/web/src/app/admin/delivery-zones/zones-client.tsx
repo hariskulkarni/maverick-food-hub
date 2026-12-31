@@ -10,6 +10,7 @@ import { reportApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { MapPinned, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ZoneForm, type ZoneRow } from './zone-form';
+import { HelpButton } from '@/components/help/help-button';
 
 export interface BranchLite { id: string; name: string; lat: number | null; lng: number | null }
 
@@ -52,7 +53,10 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <LogoMark className="size-11 shrink-0 sm:size-12" />
           <div className="min-w-0">
-            <h1 className="display text-gradient-brand text-2xl font-semibold sm:text-3xl">Delivery zones</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="display text-gradient-brand text-2xl font-semibold sm:text-3xl">Delivery zones</h1>
+              <HelpButton appArea="admin.delivery-zones" />
+            </div>
             <p className="mt-0.5 text-sm text-muted-foreground">
               Draw where each branch delivers and set fees, minimum order and ETA per zone.
             </p>

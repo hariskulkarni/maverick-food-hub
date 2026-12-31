@@ -39,7 +39,7 @@ If the support team closes the alert for you, the app picks that up within about
 ## Good to know
 
 - You can only have one active SOS at a time. Tapping SOS again while one is active doesn't create a second alert.
-- If location access is off, the alert is still sent, just without your position.
+- If location access is off, the alert is still sent, but without your position.
 - Your contacts get a text message, not a call. If you can, call them yourself as well. Keep their numbers up to date in [Manage your emergency contacts](help:rider-emergency-contacts).
 - Tapping SOS again while an alert is active doesn't text your contacts a second time.
 - For something that isn't an emergency, such as an accident report after the fact or a breakdown, use [Report an incident](help:rider-report-incident).

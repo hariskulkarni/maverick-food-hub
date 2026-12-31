@@ -17,6 +17,8 @@ If you have no coupons yet, tap **Create WELCOME50**. It creates a coupon worth 
 
 ## Create a coupon
 
+![The top of the New coupon form with the code and description](/tutorials/help-coupon-form.webp)
+
 1. Tap **New coupon**.
 2. Enter a **Code**. It is converted to capitals; only letters, numbers, hyphens and underscores are kept.
 3. Pick the **Branch** and add a **Description** – this is what customers see.

@@ -234,10 +234,12 @@ Long hours, heat and traffic wear you down. When you are tired, you react late, 
 ### What to do
 
 - **Take a real break.** Stop, get off the bike, drink water and eat something.
-- Use **Take a break** on the Flavrly app Home screen to pause for 15, 30 or 60 minutes without going offline. Tap **End break now** when you are ready.
+- On the Home screen of the app, tap **Take a break** and choose 15, 30 or 60 minutes. No new orders come during the break. Orders you already have stay with you, so finish them or stop somewhere safe first. Tap **End break now** to come back early.
 - If you are too tired to ride safely, go offline for the day. Your safety comes first.
 - Get enough sleep before an early or long shift.
-- Do not ride after drinking alcohol or taking anything that makes you drowsy. Traffic law forbids riding under the influence, and it puts you and others in danger.`,
+- Do not ride after drinking alcohol or taking anything that makes you drowsy. Traffic law forbids riding under the influence, and it puts you and others in danger.
+
+![A break in the app: the time left and the button End break now](https://flavrly.in/tutorials/rider-a-break.webp)`,
         translations: {
           hi: {
             title: 'थकान: कब रुकना है, यह पहचानें',
@@ -255,10 +257,12 @@ Long hours, heat and traffic wear you down. When you are tired, you react late, 
 ### क्या करें
 
 - **सच में ब्रेक लें।** रुकें, गाड़ी से उतरें, पानी पिएं और कुछ खाएं।
-- Flavrly ऐप की Home स्क्रीन पर **Take a break** से 15, 30 या 60 मिनट का ब्रेक लें, ऑफ़लाइन हुए बिना। तैयार होने पर **End break now** दबाएं।
+- ऐप की Home स्क्रीन पर **Take a break** दबाएं और 15, 30 या 60 मिनट चुनें। ब्रेक में नए ऑर्डर नहीं आते। जो ऑर्डर पहले से हैं वे आपके पास रहते हैं, इसलिए पहले उन्हें पूरा करें या सुरक्षित जगह रुकें। जल्दी वापस आने के लिए **End break now** दबाएं।
 - अगर इतने थके हैं कि सुरक्षित नहीं चला सकते, तो उस दिन ऑफ़लाइन हो जाएं। आपकी सुरक्षा सबसे पहले है।
 - सुबह जल्दी या लंबी शिफ़्ट से पहले पूरी नींद लें।
-- शराब पीकर या नींद लाने वाली कोई चीज़ लेकर गाड़ी न चलाएं। ट्रैफ़िक कानून नशे में गाड़ी चलाने से मना करता है, और इससे आप और दूसरे ख़तरे में पड़ते हैं।`,
+- शराब पीकर या नींद लाने वाली कोई चीज़ लेकर गाड़ी न चलाएं। ट्रैफ़िक कानून नशे में गाड़ी चलाने से मना करता है, और इससे आप और दूसरे ख़तरे में पड़ते हैं।
+
+![ऐप में ब्रेक: बचा हुआ समय और End break now बटन](https://flavrly.in/tutorials/rider-a-break.webp)`,
           },
         },
       },
@@ -315,7 +319,7 @@ Long hours, heat and traffic wear you down. When you are tired, you react late, 
         },
       },
       {
-        prompt: 'The restaurant is just across the road, but the U-turn is 300 metres away. What is the right choice?',
+        prompt: 'The restaurant is across the road, but the U-turn is 300 metres away. What is the right choice?',
         options: [
           'Take the U-turn and ride on the correct side',
           'Ride the wrong way slowly for the short distance',
@@ -730,8 +734,10 @@ If you have fever, vomiting, loose motions, a bad cough or any infection that co
 When you reach the customer, the delivery screen shows everything the customer told Flavrly. Read it before you call or ring the bell.
 
 - **DROP**: the address, plus *Floor / flat* and *Landmark* when the customer added them.
-- **Note**: special instructions such as "ring the second bell" or "leave with security".
+- **Note**: directions for the address, such as "ring the second bell" or "leave with security".
 - **CUSTOMER NOTE**: anything the customer wrote about the order itself.
+
+If you cannot find the place, pull over and tap **Call customer**, then **Call now**. Flavrly rings your phone first. Pick up, and it connects you to the customer.
 
 ### At the gate
 
@@ -751,7 +757,9 @@ A calm, polite handover is often the only part of Flavrly a customer sees in per
 2. Confirm it is the right person or flat before you hand anything over.
 3. Hand the package over upright, the way it was packed.
 4. Ask for the **delivery code** and enter it in the app (more on this below).
-5. Thank them and leave.
+5. Tap **Confirm delivery**, thank the customer and leave.
+
+On a cash order, collect the money before you confirm.
 
 ### Do
 
@@ -773,18 +781,22 @@ A calm, polite handover is often the only part of Flavrly a customer sees in per
 
 Every Flavrly order has a delivery code. The customer reads it to you, you type it in the app and tap **Confirm delivery**. This proves the order reached the right person.
 
-- Always ask the customer for the code. **Never guess it, and never confirm an order without it.**
-- If the app says the code is incorrect, politely ask the customer to read it again.
-- You can also tap **Add proof-of-delivery photo** to take a photo of the handover. It is optional but helpful if there is ever a question later.
+![The handover part of the delivery screen: photo (1) and delivery code (2)](https://flavrly.in/tutorials/rider-a-hand-over.webp)
+
+- The customer finds the code on their order page. **Never guess it.**
+- Never confirm before the customer has the food.
+- If the code is wrong, the app shows how many tries are left. Politely ask the customer to read it again. After five wrong codes the order locks, and only Flavrly support can help.
+- You can also tap **Add proof-of-delivery photo** to take a photo of the order at the door. It is optional.
 
 ## Contactless handover
 
 Some customers prefer not to meet face to face. If the customer asks for contactless delivery:
 
-1. Ask them to share the delivery code over the phone or through the door.
+1. Tap **Call customer**, or speak through the door, and ask for the delivery code.
 2. Place the package on a clean, dry surface at the door, never directly on the ground or in a puddle.
 3. Step back a little and wait until the customer collects it, or until they confirm they have it.
-4. Take a proof-of-delivery photo if useful.
+4. Take a proof-of-delivery photo if you like.
+5. Type the code and tap **Confirm delivery**.
 
 Only leave an order at a door or with security when the customer has clearly asked for it.`,
       },
@@ -793,9 +805,9 @@ Only leave an order at a door or with security when the customer has clearly ask
         title: 'Privacy and difficult moments',
         body: `## Respect the customer's privacy
 
-The app shows you the customer's name, address and a call button so you can complete the order. That information is for this delivery only.
+The app shows you the customer's name and address so you can complete the order. Calls go through Flavrly, so neither side sees the other's number. This information is for this delivery only.
 
-- Do not save the customer's number or contact them after the delivery.
+- Do not ask for the customer's number, and do not contact them after the delivery.
 - Do not share their address, name or order details with anyone.
 - Do not take photos of the customer or the inside of their home.
 
@@ -806,7 +818,7 @@ Sometimes a customer is upset about a late order, a missing item or something el
 - Stay calm and polite. Do not argue or raise your voice.
 - Explain what you know honestly. Do not make promises about refunds or replacements.
 - For order problems, message **Platform Support** from **Messages** or raise an **Order issue** ticket in **Help & Support**.
-- If you feel unsafe, leave the situation. Open **Safety Centre** and use **SOS** if you need urgent help.
+- If you feel unsafe, leave. In danger, call 112 first, then use SOS in the **Safety Centre**.
 - If a customer is abusive or a serious dispute happens, file it afterwards under **Report an Incident** and choose *Customer dispute* or *Harassment*.`,
       },
     ],
@@ -833,7 +845,7 @@ Sometimes a customer is upset about a late order, a missing item or something el
         ],
         correctIndex: 2,
         explanation:
-          'The delivery code proves the order reached the right person. Never guess it or skip it.',
+          'The delivery code proves the order reached the right person. Never guess it: after five wrong codes the order locks.',
       },
       {
         prompt: 'A customer asks for a contactless handover. Which is correct?',
@@ -869,7 +881,7 @@ Sometimes a customer is upset about a late order, a missing item or something el
         ],
         correctIndex: 1,
         explanation:
-          'Stay calm and do not promise refunds. Raise the order problem with Flavrly support; if you feel unsafe, leave and use Safety Centre.',
+          'Stay calm and do not promise refunds. Raise the order problem with Flavrly support; if you feel unsafe, leave. In danger, call 112 first.',
       },
     ],
   },
@@ -882,7 +894,7 @@ Sometimes a customer is upset about a late order, a missing item or something el
     legacyAliases: ['Handling cash-on-delivery orders', 'Handling COD orders', 'COD basics'],
     title: 'Cash on delivery and payments',
     summary:
-      'How cash-on-delivery orders work in the Flavrly app: collecting cash or a digital payment at the door, tracking your cash in hand, depositing it, and withdrawing your earnings.',
+      'How cash-on-delivery orders work in the Flavrly app: collecting cash or a digital payment at the door, tracking your cash in hand, depositing it, and how it affects your withdrawals.',
     category: 'EARNINGS',
     audience: 'RIDER',
     isRequired: true,
@@ -892,103 +904,239 @@ Sometimes a customer is upset about a late order, a missing item or something el
     maxAttempts: null,
     retakeCooldownMin: 5,
     dueDays: 7,
+    translations: {
+      hi: {
+        title: 'कैश ऑन डिलीवरी और पेमेंट',
+        summary:
+          'Flavrly ऐप में कैश ऑन डिलीवरी ऑर्डर कैसे चलते हैं: दरवाज़े पर कैश या डिजिटल पेमेंट लेना, अपने पास का कैश देखना, उसे जमा करना, और पैसे निकालने पर इसका असर।',
+      },
+    },
     lessons: [
       {
         kind: 'TEXT',
         title: 'Cash on delivery: the basics',
         body: `## What a COD order means
 
-On a cash-on-delivery (COD) order, the customer has not paid yet. They pay when you hand over the food. The money you collect belongs to Flavrly, not to you, until you deposit it.
+On a cash-on-delivery (COD) order, the customer has not paid yet. They pay when you hand over the food. The cash you collect is not your earnings. You must hand it in.
 
 ### Know the amount
 
-At the top of the active delivery screen you can see the order code, the number of items and the **order total in ₹**. That total is what the customer pays. The amount in the small pill on the right is *your earning* for the trip, not the amount to collect.
+The top of the delivery screen shows the order code, the number of items and the **order total in ₹**, rounded to a whole rupee. That total is what the customer pays. The green amount on the right is *your earning* for the trip, not the amount to collect.
+
+When you reach the customer, the card **Customer wants to pay digitally?** shows the exact amount. The card does not appear on an order that is already paid. On that order, do not ask for money.
 
 ### At the door
 
-- Tell the customer the order total clearly.
-- Count the cash in front of the customer, and give the correct change.
-- Keep your cash in a safe, separate place, not loose in the food bag.
-- Do not accept payment into your personal UPI or bank account. If the customer wants to pay digitally, use the app (next lesson).
+1. Tell the customer the order total clearly.
+2. Count the cash in front of the customer and give the correct change.
+3. Hand over the food and ask for the delivery code.
+4. Type the code and tap **Confirm delivery**. The app now counts the full amount as cash in your hand.
+
+- Collect the cash before you confirm the delivery.
+- Keep the cash in a safe, separate place, not loose in the food bag.
+- Do not accept payment into your personal UPI or bank account. If the customer wants to pay digitally, use the app. The next lesson shows how.
 
 ### Never mix cash with your own money
 
-Keep COD cash separate from your personal money. Do not spend it, lend it or use it for fuel. You will deposit it, and the records must match.`,
+Keep COD cash separate from your personal money. Do not spend it, lend it or use it for fuel. You hand it in, and the records must match.`,
+        translations: {
+          hi: {
+            title: 'कैश ऑन डिलीवरी: बुनियादी बातें',
+            body: `## COD ऑर्डर का मतलब
+
+कैश ऑन डिलीवरी (COD) ऑर्डर में ग्राहक ने अभी पैसे नहीं दिए हैं। वह खाना मिलने पर पैसे देता है। जो कैश आप लेते हैं, वह आपकी कमाई नहीं है। उसे जमा करना ज़रूरी है।
+
+### रकम जानें
+
+डिलीवरी स्क्रीन के ऊपर ऑर्डर कोड, आइटम की संख्या और **ऑर्डर का कुल ₹** दिखता है, पूरे रुपये में। ग्राहक यही कुल रकम देता है। दाईं तरफ़ की हरी रकम इस ट्रिप की *आपकी कमाई* है, लेने वाली रकम नहीं।
+
+ग्राहक के पास पहुंचने पर **Customer wants to pay digitally?** कार्ड सही-सही रकम दिखाता है। जिस ऑर्डर का पेमेंट पहले हो चुका है, उस पर यह कार्ड नहीं आता। ऐसे ऑर्डर पर पैसे न मांगें।
+
+### दरवाज़े पर
+
+1. ग्राहक को ऑर्डर की कुल रकम साफ़ बताएं।
+2. कैश ग्राहक के सामने गिनें और सही छुट्टा लौटाएं।
+3. खाना दें और डिलीवरी कोड मांगें।
+4. कोड टाइप करें और **Confirm delivery** दबाएं। अब ऐप पूरी रकम को आपके हाथ का कैश गिनता है।
+
+- डिलीवरी कन्फ़र्म करने से पहले कैश ले लें।
+- कैश को सुरक्षित और अलग जगह रखें, खाने के बैग में खुला नहीं।
+- अपने निजी UPI या बैंक खाते में पेमेंट न लें। ग्राहक डिजिटल पेमेंट करना चाहे तो ऐप का इस्तेमाल करें। अगला पाठ तरीका बताता है।
+
+### कैश को अपने पैसों में न मिलाएं
+
+COD का कैश अपने निजी पैसों से अलग रखें। उसे ख़र्च न करें, उधार न दें और पेट्रोल में न लगाएं। यह कैश जमा करना होता है, और हिसाब मिलना चाहिए।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'Customer wants to pay by UPI or card',
         body: `## Collect digitally from the app
 
-Many customers on COD orders prefer to pay by UPI or card at the door. The Flavrly app lets you take that payment properly.
+Some customers on COD orders prefer to pay by UPI or card at the door. The app lets you take that payment, if the restaurant accepts online payment.
 
-When you have tapped **I've reached the customer** on a COD order, a card appears on the delivery screen: **Customer wants to pay digitally?**
+After you tap **I've reached the customer** on a COD order, the card **Customer wants to pay digitally?** appears.
+
+![The card with the exact amount and the button Collect via UPI / Card](https://flavrly.in/tutorials/rider-a-pay-digital.webp)
 
 1. Tap **Collect via UPI / Card**.
 2. The app asks **Collect digitally?** and shows the amount. Tap **Open payment page**.
-3. A secure payment page opens on your phone. The customer pays the order total by UPI or card on that page.
-4. Close the page when they are done. The app shows **Confirming payment…** while it checks with the payment provider.
-5. When it is confirmed, you see **Paid digitally** with the amount and the message *Don't collect any cash for this order.*
+3. A payment page opens on your phone. The customer pays by UPI or card on that page.
+4. Go back to the app. It shows **Confirming payment…** while it checks the payment.
+5. When the money has arrived, you see **Paid digitally** with the amount and *Don't collect any cash for this order.*
+6. Ask for the delivery code and tap **Confirm delivery** as usual.
 
 ### Important
 
 - The amount is always the order total. You cannot change it.
-- **Do not take cash as well** once a digital payment is confirmed.
-- Closing the payment page does not mean the money arrived. Only the **Paid digitally** message means it did.
-- If the payment fails or is not confirmed, the button changes to **Try digital payment again**. You can try again or collect cash instead.
-- A confirmed digital payment does not count against your cash in hand.
+- **Do not take cash as well** once you see **Paid digitally**.
+- Closing the payment page does not mean the money arrived. Only **Paid digitally** means it did.
+- If the payment does not go through, the app tells you why and the button changes to **Try digital payment again**. Try again or take cash.
+- A digital payment does not count as cash in your hand.`,
+        translations: {
+          hi: {
+            title: 'ग्राहक UPI या कार्ड से देना चाहता है',
+            body: `## ऐप से डिजिटल पेमेंट लें
 
-After payment, you still ask for the delivery code and tap **Confirm delivery** as usual.`,
+COD ऑर्डर पर कुछ ग्राहक दरवाज़े पर UPI या कार्ड से देना पसंद करते हैं। अगर रेस्टोरेंट ऑनलाइन पेमेंट लेता है, तो आप ऐप से यह पेमेंट ले सकते हैं।
+
+COD ऑर्डर पर **I've reached the customer** दबाने के बाद **Customer wants to pay digitally?** कार्ड आता है।
+
+![सही रकम वाला कार्ड और Collect via UPI / Card बटन](https://flavrly.in/tutorials/rider-a-pay-digital.webp)
+
+1. **Collect via UPI / Card** दबाएं।
+2. ऐप **Collect digitally?** पूछता है और रकम दिखाता है। **Open payment page** दबाएं।
+3. आपके फ़ोन पर पेमेंट पेज खुलता है। ग्राहक उसी पेज पर UPI या कार्ड से पैसे देता है।
+4. ऐप पर वापस आएं। पेमेंट की जांच होने तक **Confirming payment…** दिखता है।
+5. पैसे आ जाने पर रकम के साथ **Paid digitally** और *Don't collect any cash for this order.* दिखता है।
+6. डिलीवरी कोड मांगें और हमेशा की तरह **Confirm delivery** दबाएं।
+
+### ज़रूरी बातें
+
+- रकम हमेशा ऑर्डर की कुल रकम होती है। आप उसे बदल नहीं सकते।
+- **Paid digitally** दिखने के बाद **कैश न लें**।
+- पेमेंट पेज बंद होने का मतलब यह नहीं कि पैसे आ गए। सिर्फ़ **Paid digitally** का मतलब है कि पैसे आ गए।
+- पेमेंट न हो तो ऐप कारण बताता है और बटन **Try digital payment again** बन जाता है। दोबारा कोशिश करें या कैश लें।
+- डिजिटल पेमेंट आपके हाथ के कैश में नहीं गिना जाता।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'Cash in Hand and depositing',
         body: `## Track what you are holding
 
-Open the **Earnings** tab and tap **Cash in Hand**. At the top you see **CASH TO DEPOSIT**: the COD cash you have collected that has not been settled yet.
+Open the **Earnings** tab and tap **Cash in Hand**. The top card, **CASH TO DEPOSIT**, shows the COD cash you have collected and not yet settled.
 
-COD cash you collect stays with you until you deposit it **at your branch**. Deposit regularly so your balance always matches. The screen will tell you when you are all settled.
+![Cash in Hand: the top card is the cash you must hand in](https://flavrly.in/tutorials/rider-a-cash-in-hand.webp)
+
+### Hand in the cash
+
+1. Take the cash to your branch.
+2. Give it to the staff with the order codes from the list.
+3. Ask them to record it while you are there.
+
+You cannot mark cash as handed in yourself. The order moves to **Settled** after the team records it. Pull down on the screen to refresh.
+
+### There is a limit on cash
+
+A fleet rider can hold only a limited amount of COD cash. The limit is ₹3,000 unless Flavrly has changed it. Cash orders you have taken but not delivered count too. Above the limit you cannot claim more cash orders until you hand some in. Prepaid orders are not affected.
 
 ### What the statuses mean
 
-Your COD orders are grouped by status:
-
-- **To collect**: still to be collected from the customer.
-- **Collected**, **Partial** or **Deposit pending**: cash is with you. Deposit it soon.
-- **Mismatch**: the amount recorded does not match. This needs attention.
+- **To collect**: the order is not delivered yet.
+- **Collected**, **Partial** or **Deposit pending**: the cash still counts as with you. Hand it in soon.
+- **Mismatch**: the recorded amount does not match. This needs attention.
 - **Reconciled** or **Waived**: settled. Nothing more to do.
-
-The Flavrly team updates these records when your deposit is checked. Digital payments taken through the app update automatically once the payment is confirmed. Pull down on the screen to refresh.
 
 ### If you see a Mismatch
 
-Do not ignore it. Open **Help & Support**, tap **Raise a ticket**, choose the **Payment** category and explain what happened with that order code.`,
+Talk to your branch. You can also open **Help & Support**, tap **Raise a ticket**, choose **Payment** and give the order code.`,
+        translations: {
+          hi: {
+            title: 'Cash in Hand और कैश जमा करना',
+            body: `## आपके पास कितना कैश है
+
+**Earnings** टैब खोलें और **Cash in Hand** दबाएं। सबसे ऊपर का कार्ड **CASH TO DEPOSIT** वह COD कैश दिखाता है जो आपने लिया है और जिसका हिसाब अभी नहीं हुआ है।
+
+![Cash in Hand: ऊपर का कार्ड वह कैश है जो आपको जमा करना है](https://flavrly.in/tutorials/rider-a-cash-in-hand.webp)
+
+### कैश जमा करें
+
+1. कैश अपनी ब्रांच पर ले जाएं।
+2. लिस्ट के ऑर्डर कोड के साथ स्टाफ़ को दें।
+3. वहीं रहते हुए उनसे इसे दर्ज करने को कहें।
+
+आप ख़ुद कैश को जमा हुआ नहीं दिखा सकते। टीम के दर्ज करने के बाद ऑर्डर **Settled** में चला जाता है। रीफ़्रेश करने के लिए स्क्रीन को नीचे खींचें।
+
+### कैश की एक सीमा है
+
+फ़्लीट राइडर एक सीमा तक ही COD कैश रख सकता है। सीमा ₹3,000 है, जब तक Flavrly ने उसे बदला न हो। जो कैश ऑर्डर आपने लिए हैं पर डिलीवर नहीं किए, वे भी गिने जाते हैं। सीमा से ऊपर होने पर, कुछ कैश जमा करने तक आप और कैश ऑर्डर नहीं ले सकते। पहले से पेमेंट किए गए ऑर्डर पर असर नहीं होता।
+
+### स्टेटस का मतलब
+
+- **To collect**: ऑर्डर अभी डिलीवर नहीं हुआ।
+- **Collected**, **Partial** या **Deposit pending**: कैश अभी आपके पास गिना जाता है। जल्दी जमा करें।
+- **Mismatch**: दर्ज रकम मेल नहीं खाती। इस पर ध्यान देना ज़रूरी है।
+- **Reconciled** या **Waived**: हिसाब पूरा। अब कुछ नहीं करना।
+
+### अगर Mismatch दिखे
+
+अपनी ब्रांच से बात करें। आप **Help & Support** खोलकर **Raise a ticket** भी दबा सकते हैं। **Payment** चुनें और ऑर्डर कोड लिखें।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
-        title: 'Your earnings and withdrawals',
-        body: `## Where your earnings show
+        title: 'Cash and your withdrawals',
+        body: `## Your pay and the cash are separate
 
-When you confirm a delivery, the app shows **Delivered!** and adds that trip's earnings to your account. You can see your totals in the **Earnings** tab.
+When you confirm a delivery, the app shows **Delivered!** and adds your pay for that trip. You can see it in the **Earnings** tab.
 
-## Withdrawing money
+COD cash is not part of your earnings. But while you still hold it, the same amount is held back from what you can withdraw.
 
-In the **Earnings** tab, tap **Payouts**. Payouts are not instant: you send a request, and the Flavrly team processes it and makes the transfer.
+### What you can withdraw
 
-- The screen shows your available balance, your lifetime earnings and how much has been paid out.
-- Your available balance is your earnings minus withdrawals already paid or still being processed.
-- Enter an amount (tap the max option to fill your full balance), then choose **UPI** or **Bank account**.
-- For UPI, type your UPI ID carefully. For Bank account, money goes to the bank account on file with Flavrly.
-- Tap **Request withdrawal**, then **Request** to confirm.
+Open **Earnings** and tap **Payouts**. **AVAILABLE TO WITHDRAW** is:
 
-### After you request
+- your total earnings,
+- less withdrawals already paid or still being processed,
+- less the COD cash you still carry.
 
-- Your request appears under **PAYOUT HISTORY** with its status: **Requested**, then **Processing**, then **Paid** once the money is sent.
-- The amount is held from your balance straight away, so you cannot withdraw it twice.
-- If a request shows **Failed**, that amount returns to your available balance and you can request it again.
-- If something looks wrong, raise a **Payment** ticket in Help & Support.
+For example, you have earned ₹2,000, you have made no withdrawals and you carry ₹500 in cash. You can withdraw ₹1,500. After the team settles the ₹500, you can withdraw the full ₹2,000.
 
-*Remember:* COD cash is not your earnings. Your earnings come through Payouts. Cash you collect is deposited at your branch.`,
+### Good to know
+
+- A withdrawal is a request. The Flavrly team makes the transfer. It is not instant.
+- If the balance looks too low, check **Cash in Hand** first.
+- If something still looks wrong, raise a **Payment** ticket in **Help & Support**.`,
+        translations: {
+          hi: {
+            title: 'कैश और पैसे निकालना',
+            body: `## आपकी कमाई और कैश अलग हैं
+
+डिलीवरी कन्फ़र्म करने पर ऐप **Delivered!** दिखाता है और उस ट्रिप की कमाई जोड़ता है। आप इसे **Earnings** टैब में देख सकते हैं।
+
+COD कैश आपकी कमाई का हिस्सा नहीं है। लेकिन जब तक वह आपके पास है, उतनी ही रकम निकालने वाले बैलेंस से रोक ली जाती है।
+
+### आप कितना निकाल सकते हैं
+
+**Earnings** खोलें और **Payouts** दबाएं। **AVAILABLE TO WITHDRAW** इस तरह बनता है:
+
+- आपकी कुल कमाई,
+- उसमें से वे निकासी घटाकर जो हो चुकी हैं या चल रही हैं,
+- और वह COD कैश घटाकर जो अभी आपके पास है।
+
+उदाहरण: आपने ₹2,000 कमाए हैं, अब तक कोई पैसा नहीं निकाला और आपके पास ₹500 कैश है। आप ₹1,500 निकाल सकते हैं। टीम के ₹500 का हिसाब पूरा करने के बाद आप पूरे ₹2,000 निकाल सकते हैं।
+
+### जानने लायक बातें
+
+- पैसे निकालना एक रिक्वेस्ट है। ट्रांसफ़र Flavrly टीम करती है। यह तुरंत नहीं होता।
+- बैलेंस कम लगे तो पहले **Cash in Hand** देखें।
+- फिर भी कुछ गलत लगे तो **Help & Support** में **Payment** टिकट बनाएं।`,
+          },
+        },
       },
       {
         kind: 'CHECKLIST',
@@ -998,24 +1146,51 @@ In the **Earnings** tab, tap **Payouts**. Payouts are not instant: you send a re
           'Open Cash in Hand and check the CASH TO DEPOSIT amount',
           'Count the COD cash you are carrying and make sure it matches',
           'Keep COD cash separate from your personal money',
-          'Deposit the cash at your branch as soon as you can',
+          'Hand in the cash at your branch as soon as you can, with the order codes',
+          'Ask the staff to record it while you are there',
           'Check for any Mismatch status and raise a Payment ticket if you see one',
-          'Check the status of any withdrawal you requested in Payouts',
         ],
+        translations: {
+          hi: {
+            title: 'शिफ़्ट के अंत की कैश चेकलिस्ट',
+            body: 'दिन का काम ख़त्म करने से पहले यह लिस्ट देखें।',
+            checklistItems: [
+              'Cash in Hand खोलें और CASH TO DEPOSIT की रकम देखें',
+              'अपने पास का COD कैश गिनें और देखें कि रकम मेल खाती है',
+              'COD कैश को अपने निजी पैसों से अलग रखें',
+              'जितनी जल्दी हो सके, ऑर्डर कोड के साथ कैश अपनी ब्रांच पर जमा करें',
+              'वहीं रहते हुए स्टाफ़ से इसे दर्ज करने को कहें',
+              'देखें कि कहीं Mismatch तो नहीं है, और हो तो Payment टिकट बनाएं',
+            ],
+          },
+        },
       },
     ],
     questions: [
       {
         prompt: 'On the active delivery screen, which amount does a COD customer pay?',
         options: [
-          'The amount in the earnings pill on the right',
+          'The green amount on the right',
           'Whatever the customer has in cash',
           'The order total shown under the order code',
           'The order total plus your earning',
         ],
         correctIndex: 2,
         explanation:
-          'The customer pays the order total shown under the order code. The pill on the right is your earning for the trip.',
+          'The customer pays the order total shown under the order code. The green amount on the right is your earning for the trip.',
+        translations: {
+          hi: {
+            prompt: 'डिलीवरी स्क्रीन पर COD ग्राहक कौन-सी रकम देता है?',
+            options: [
+              'दाईं तरफ़ की हरी रकम',
+              'ग्राहक के पास जितना कैश हो',
+              'ऑर्डर कोड के नीचे दिखने वाली ऑर्डर की कुल रकम',
+              'ऑर्डर की कुल रकम और आपकी कमाई',
+            ],
+            explanation:
+              'ग्राहक ऑर्डर कोड के नीचे दिखने वाली कुल रकम देता है। दाईं तरफ़ की हरी रकम इस ट्रिप की आपकी कमाई है।',
+          },
+        },
       },
       {
         prompt: 'A COD customer wants to pay by UPI. What is the right way?',
@@ -1028,42 +1203,94 @@ In the **Earnings** tab, tap **Payouts**. Payouts are not instant: you send a re
         correctIndex: 0,
         explanation:
           'The app lets you collect digitally through Collect via UPI / Card. Never take payment into a personal account.',
+        translations: {
+          hi: {
+            prompt: 'COD ग्राहक UPI से पैसे देना चाहता है। सही तरीका क्या है?',
+            options: [
+              'ऐप में Collect via UPI / Card दबाएं और ग्राहक को पेमेंट पेज पर पैसे देने दें',
+              'उसे अपना निजी UPI ID दें',
+              'उससे कहें कि सीधे रेस्टोरेंट को पैसे दे',
+              'मना करें और कैश पर ज़ोर दें',
+            ],
+            explanation:
+              'ऐप में Collect via UPI / Card से डिजिटल पेमेंट लिया जाता है। निजी खाते में पेमेंट कभी न लें।',
+          },
+        },
       },
       {
         prompt: 'The customer closed the payment page, but the app still shows Confirming payment… What does that mean?',
         options: [
           'The payment definitely went through, so hand over the food',
-          'You should collect cash as well, just in case',
+          'You should collect cash as well, to be safe',
           'The payment failed, so cancel the order',
           'The app is still checking; only Paid digitally means the money arrived',
         ],
         correctIndex: 3,
         explanation:
-          'Closing the page is not proof of payment. Wait for Paid digitally. If it fails or is not confirmed, try again or collect cash instead.',
+          'Closing the page is not proof of payment. Wait for Paid digitally. If the payment does not go through, try again or take cash.',
+        translations: {
+          hi: {
+            prompt: 'ग्राहक ने पेमेंट पेज बंद कर दिया, लेकिन ऐप में अभी भी Confirming payment… दिख रहा है। इसका क्या मतलब है?',
+            options: [
+              'पेमेंट पक्का हो गया, इसलिए खाना दे दें',
+              'सुरक्षित रहने के लिए कैश भी ले लें',
+              'पेमेंट फ़ेल हो गया, इसलिए ऑर्डर कैंसल करें',
+              'ऐप अभी जांच रहा है; सिर्फ़ Paid digitally का मतलब है कि पैसे आ गए',
+            ],
+            explanation:
+              'पेज बंद होना पेमेंट का सबूत नहीं है। Paid digitally का इंतज़ार करें। पेमेंट न हो तो दोबारा कोशिश करें या कैश लें।',
+          },
+        },
       },
       {
-        prompt: 'Where should you deposit COD cash you have collected?',
+        prompt: 'You have earned ₹2,000 and made no withdrawals. You still carry ₹500 of COD cash. How much can you withdraw?',
         options: [
-          'Into your own bank account first, then transfer it',
-          'At your branch, as the Cash in Hand screen says',
-          'Hand it to the next customer as change',
-          'Keep it until the end of the month',
+          '₹2,500',
+          '₹1,500',
+          '₹2,000',
+          'Nothing until the end of the month',
         ],
         correctIndex: 1,
         explanation:
-          'The Cash in Hand screen tells you to deposit at your branch. Deposit regularly so your balance reconciles.',
+          'COD cash you still carry is held back from your balance. After it is handed in and settled, the ₹500 becomes available again.',
+        translations: {
+          hi: {
+            prompt: 'आपने ₹2,000 कमाए हैं और कोई पैसा नहीं निकाला है। आपके पास अभी ₹500 COD कैश है। आप कितना निकाल सकते हैं?',
+            options: [
+              '₹2,500',
+              '₹1,500',
+              '₹2,000',
+              'महीने के अंत तक कुछ नहीं',
+            ],
+            explanation:
+              'जो COD कैश अभी आपके पास है, उतनी रकम बैलेंस से रोक ली जाती है। जमा होकर हिसाब पूरा होने पर ₹500 फिर से मिल जाते हैं।',
+          },
+        },
       },
       {
         prompt: 'One of your COD orders shows Mismatch in Cash in Hand. What should you do?',
         options: [
           'Ignore it; it will clear itself',
           'Pay the difference to the next customer',
-          'Raise a ticket in Help & Support under the Payment category',
+          'Talk to your branch, or raise a Payment ticket with the order code',
           'Withdraw your earnings quickly before it is noticed',
         ],
         correctIndex: 2,
         explanation:
-          'A Mismatch needs attention. Raise a Payment ticket in Help & Support with the order code so the Flavrly team can sort it out.',
+          'A Mismatch needs attention. Talk to your branch or raise a Payment ticket in Help & Support with the order code.',
+        translations: {
+          hi: {
+            prompt: 'Cash in Hand में आपके एक COD ऑर्डर पर Mismatch दिख रहा है। क्या करें?',
+            options: [
+              'नज़रअंदाज़ करें; अपने आप ठीक हो जाएगा',
+              'अंतर की रकम अगले ग्राहक को दे दें',
+              'अपनी ब्रांच से बात करें, या ऑर्डर कोड के साथ Payment टिकट बनाएं',
+              'किसी के देखने से पहले जल्दी अपनी कमाई निकाल लें',
+            ],
+            explanation:
+              'Mismatch पर ध्यान देना ज़रूरी है। अपनी ब्रांच से बात करें या Help & Support में ऑर्डर कोड के साथ Payment टिकट बनाएं।',
+          },
+        },
       },
     ],
   },
@@ -1090,6 +1317,13 @@ In the **Earnings** tab, tap **Payouts**. Payouts are not instant: you send a re
     maxAttempts: null,
     retakeCooldownMin: 5,
     dueDays: 7,
+    translations: {
+      hi: {
+        title: 'Flavrly राइडर ऐप का इस्तेमाल',
+        summary:
+          'Flavrly राइडर ऐप की कदम-दर-कदम गाइड: ऑनलाइन होना, ऑर्डर पाना, रास्ता देखना, पिकअप, डिलीवरी कन्फ़र्म करना, SOS और सुरक्षा टूल, घटना की रिपोर्ट और मदद पाना।',
+      },
+    },
     lessons: [
       {
         kind: 'TEXT',
@@ -1098,220 +1332,477 @@ In the **Earnings** tab, tap **Payouts**. Payouts are not instant: you send a re
 
 The app has five tabs at the bottom: **Home**, **Orders**, **Activity**, **Earnings** and **Profile**.
 
-On **Home**, use the switch at the top to change your status:
+On **Home**, use the switch to change your status:
 
-- **You're online**: you are receiving delivery requests.
-- **You're offline**: you will not get new orders.
+- **You're online**: you receive delivery requests.
+- **You're offline**: you do not get new orders.
 
-Below the switch, a small line shows when the app last synced. While you are online, the app keeps checking in with Flavrly in the background, so keep the app running and your internet on.
+If the app cannot put you online, it tells you why. A common reason is a document that is missing or expired.
 
 ### Before you switch on
 
-- Allow **location** permission. Flavrly needs your location to match you with nearby orders and to show your position to the customer during a delivery.
+- Allow **location**. The first time you go online, the app shows **Location while you're online**. Tap **Continue** and choose **Allow all the time** (Android) or **Always** (iPhone).
 - Allow **notifications**, so you hear new orders.
-- Keep your phone charged.
+- Keep your phone charged and your internet on.
+
+Flavrly uses your location while you are online or on a delivery. It stops when you go offline or sign out. While it runs on Android, a notification says **You're online** or **Delivery in progress**.
+
+### If you see You were set offline
+
+Flavrly had no contact with your phone for over 2 minutes. Check your internet and the location setting. Then go online again.
 
 ### Need a short pause?
 
-On Home, tap **Take a break** and pick 15, 30 or 60 minutes. You stay online but pause new pings. Tap **End break now** to come back early.
+Tap **Take a break** on Home and pick 15, 30 or 60 minutes. During a break you get no new orders and the **Orders** list is empty. Orders you already have stay with you. New orders start again when the time is up, or when you tap **End break now**.`,
+        translations: {
+          hi: {
+            title: 'ऑनलाइन होना',
+            body: `## Home टैब
 
-Your current delivery, if you have one, also appears on Home. Tap it to open the delivery screen.`,
+ऐप में नीचे पांच टैब हैं: **Home**, **Orders**, **Activity**, **Earnings** और **Profile**।
+
+**Home** पर स्विच से अपना स्टेटस बदलें:
+
+- **You're online**: आपको डिलीवरी रिक्वेस्ट मिलती हैं।
+- **You're offline**: आपको नए ऑर्डर नहीं मिलते।
+
+अगर ऐप आपको ऑनलाइन नहीं कर पाता, तो वह कारण बताता है। एक आम कारण है कोई कागज़ जो अपलोड नहीं है या जिसकी तारीख़ निकल गई है।
+
+### चालू करने से पहले
+
+- **लोकेशन** की अनुमति दें। पहली बार ऑनलाइन होने पर ऐप **Location while you're online** दिखाता है। **Continue** दबाएं और **Allow all the time** (Android) या **Always** (iPhone) चुनें।
+- **नोटिफ़िकेशन** की अनुमति दें, ताकि नए ऑर्डर की आवाज़ सुनाई दे।
+- फ़ोन चार्ज रखें और इंटरनेट चालू रखें।
+
+Flavrly आपकी लोकेशन तब इस्तेमाल करता है जब आप ऑनलाइन हों या डिलीवरी पर हों। ऑफ़लाइन होने या साइन आउट करने पर यह बंद हो जाता है। Android पर इस दौरान **You're online** या **Delivery in progress** का नोटिफ़िकेशन दिखता है।
+
+### अगर You were set offline दिखे
+
+Flavrly का आपके फ़ोन से 2 मिनट से ज़्यादा संपर्क नहीं हुआ। अपना इंटरनेट और लोकेशन की सेटिंग देखें। फिर दोबारा ऑनलाइन हों।
+
+### थोड़ी देर रुकना है?
+
+Home पर **Take a break** दबाएं और 15, 30 या 60 मिनट चुनें। ब्रेक में नए ऑर्डर नहीं आते और **Orders** की लिस्ट ख़ाली रहती है। जो ऑर्डर आपके पास पहले से हैं, वे आपके पास रहते हैं। समय पूरा होने पर या **End break now** दबाने पर नए ऑर्डर फिर शुरू हो जाते हैं।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'Getting orders',
         body: `## Three ways orders reach you
 
-### 1. New order popup
+### 1. The New order ready pop-up
 
-When a new order is ready while you are online, a full-screen alert appears with a sound and vibration: **New order ready**. It shows the restaurant, the customer area, **YOU EARN** and how far the **PICKUP** is.
+When a new order is ready while you are online, a pop-up appears with a sound: **New order ready**. It shows the restaurant, the drop area, **YOU EARN** and how far the **PICKUP** is.
 
-- Tap **VIEW ORDER** to go to the Orders tab.
-- Tap **DISMISS** to close it. If you do nothing, it closes by itself after about 20 seconds.
+![The pop-up shows what you earn, the distance to the pickup, DISMISS and VIEW ORDER](https://flavrly.in/tutorials/rider-a-new-order.webp)
 
-### 2. The Orders tab (order pool)
+- Tap **VIEW ORDER** to open the Orders tab. The order is not yours until you claim it there.
+- Tap **DISMISS** to close the pop-up. It also closes by itself after about 20 seconds.
 
-The **Orders** tab lists **Available orders** that restaurants have marked ready. Each card shows the route, the items and what you earn.
+### 2. The Orders tab
 
-- Tap **Claim this order** to take it. You must be online to claim.
-- If you see **Order claimed**, it is now your active delivery.
-- If you see **Just missed it**, another rider claimed it first. Try another one.
+The **Orders** tab lists **Available orders**. Each card shows the restaurant, what you earn, the items, the distance and the drop area. You see the full address only after you claim.
+
+- Tap **Claim this order** to take it. You must be online.
+- **Order claimed** means it is now your active delivery. Tap **View on Home** to start.
+- **Just missed it** usually means another rider was faster. You also see it when you already have as many deliveries as allowed, or when you hold too much COD cash. If it keeps happening, check your current deliveries and **Cash in Hand**.
 
 ### 3. Assigned orders and batch offers
 
-- Sometimes an order is assigned to you directly. It shows on Home as **New request**. Open it and tap **Accept this delivery**.
-- While you are on a trip, you may get a **Quick batch offer**: **Add this delivery?** It shows the **EXTRA EARNINGS**, the detour and the pickup time. Tap **Accept** or **Decline**. A countdown ring runs for 15 seconds; if you do not answer, the offer is declined automatically.
+- Sometimes an order is given to you directly. It shows on Home as **New request**. Open it and tap **Accept this delivery**. If you wait too long, it can go to another rider.
+- While you are on a delivery, you may get a **Quick batch offer**. Tap **Accept** or **Decline** within 15 seconds. If you do not answer, the offer is declined.
 
 *Safety first:* do not tap offers while riding. Pull over if you want to respond.`,
+        translations: {
+          hi: {
+            title: 'ऑर्डर पाना',
+            body: `## ऑर्डर तीन तरीकों से मिलते हैं
+
+### 1. New order ready पॉप-अप
+
+जब आप ऑनलाइन हों और नया ऑर्डर तैयार हो, तो आवाज़ के साथ पॉप-अप आता है: **New order ready**। इसमें रेस्टोरेंट, डिलीवरी का इलाका, **YOU EARN** और **PICKUP** की दूरी दिखती है।
+
+![पॉप-अप में आपकी कमाई, पिकअप की दूरी, DISMISS और VIEW ORDER दिखते हैं](https://flavrly.in/tutorials/rider-a-new-order.webp)
+
+- Orders टैब खोलने के लिए **VIEW ORDER** दबाएं। वहां क्लेम करने तक ऑर्डर आपका नहीं है।
+- पॉप-अप बंद करने के लिए **DISMISS** दबाएं। यह करीब 20 सेकंड में अपने आप भी बंद हो जाता है।
+
+### 2. Orders टैब
+
+**Orders** टैब में **Available orders** की लिस्ट है। हर कार्ड पर रेस्टोरेंट, आपकी कमाई, आइटम, दूरी और डिलीवरी का इलाका दिखता है। पूरा पता क्लेम करने के बाद ही दिखता है।
+
+- ऑर्डर लेने के लिए **Claim this order** दबाएं। आपका ऑनलाइन होना ज़रूरी है।
+- **Order claimed** का मतलब है कि यह अब आपकी चालू डिलीवरी है। शुरू करने के लिए **View on Home** दबाएं।
+- **Just missed it** का मतलब आम तौर पर यह है कि कोई दूसरा राइडर पहले ले गया। यह तब भी दिखता है जब आपके पास पहले से उतनी डिलीवरी हों जितनी की अनुमति है, या आपके पास ज़्यादा COD कैश हो। बार-बार दिखे तो अपनी चालू डिलीवरी और **Cash in Hand** देखें।
+
+### 3. सीधे दिए गए ऑर्डर और बैच ऑफ़र
+
+- कभी-कभी ऑर्डर सीधे आपको दिया जाता है। वह Home पर **New request** के रूप में दिखता है। उसे खोलें और **Accept this delivery** दबाएं। ज़्यादा देर करने पर वह दूसरे राइडर को जा सकता है।
+- डिलीवरी के दौरान आपको **Quick batch offer** मिल सकता है। 15 सेकंड के अंदर **Accept** या **Decline** दबाएं। जवाब न देने पर ऑफ़र अपने आप मना हो जाता है।
+
+*पहले सुरक्षा:* चलते हुए ऑफ़र पर टैप न करें। जवाब देना हो तो साइड में रुकें।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'Pickup and navigation',
         body: `## The delivery screen
 
-When you have an active order, the delivery screen guides you through four steps, shown as a progress tracker: **Reach restaurant**, **Pick up order**, **Reach customer**, **Hand over**. The big button at the bottom always shows the next action.
+Tap your current delivery on **Home** to open it. The screen shows four steps. The big button at the bottom always shows the next action.
+
+![The four steps: Reach restaurant, Pick up order, Reach customer, Hand over](https://flavrly.in/tutorials/rider-a-steps.webp)
 
 ### Getting to the restaurant
 
-- The map shows the pickup, the drop and your live position. When the app knows your location, a banner shows the distance and rough time to the next stop.
-- Tap **Navigate to pickup in Google Maps** to open turn-by-turn directions in the Google Maps app on your phone. Set this up *before* you start riding. You can also check the pickup route from an order card in the **Orders** tab before you claim it.
-- When you arrive, tap **I've reached the restaurant**.
+1. Tap **Navigate to pickup in Google Maps** for directions. Do this *before* you start riding.
+2. When you arrive, tap **I've reached the restaurant**.
+
+The screen may say **Being prepared**. The food is not ready yet, but you can already ride to the restaurant.
 
 ### At the restaurant
 
-- Show the order code (at the top of the delivery screen) to the restaurant staff.
-- Check the number of items against what the screen shows, and check that every package is sealed.
-- Pack the bag properly: hot and cold apart, containers upright.
-- Tap **I've picked up the order**.
+1. Show the order code to the staff. It is at the top of the delivery screen.
+2. Check the number of items, and check that every package is sealed.
+3. Pack the bag well: hot and cold apart, containers upright.
+4. Tap **I've picked up the order** only when you have the food.
 
-### Location while you deliver
+If the app says the restaurant has not marked the order ready yet, ask the staff to mark it ready. Then tap again.
 
-From the moment you accept a delivery until it is delivered, cancelled or closed by support, Flavrly keeps sharing your location in the background, even while Google Maps is on screen or your phone is locked. On Android a notification says *Flavrly is sharing your location for an active delivery*; on iPhone a blue indicator shows in the status bar.
+If you cannot do the pickup, tap **Can't do this pickup**. The order goes back to other riders.
 
-- The first time, Flavrly explains what it collects and why. Tap **Continue** and choose **Allow all the time** (Android) or **Always** (iPhone).
-- If you don't allow it, tracking pauses whenever the app is not on screen and the delivery screen shows **Tracking pauses in the background** with a button to fix it.
-- It stops by itself when the delivery ends, when you go offline or when you sign out.
+### Your location during a delivery
 
-If location is switched off completely, the app warns that your live position will not show on the customer's tracker. Turn it on in your phone settings so the customer can follow the order.`,
+The customer can follow the order on a map. This keeps working while you use Google Maps or lock your phone, if you chose **Allow all the time** or **Always**.
+
+If you see **Tracking pauses in the background**, tap the button under it and allow location all the time.`,
+        translations: {
+          hi: {
+            title: 'पिकअप और रास्ता',
+            body: `## डिलीवरी स्क्रीन
+
+**Home** पर अपनी चालू डिलीवरी पर टैप करके उसे खोलें। स्क्रीन पर चार स्टेप दिखते हैं। नीचे का बड़ा बटन हमेशा अगला काम बताता है।
+
+![चार स्टेप: Reach restaurant, Pick up order, Reach customer, Hand over](https://flavrly.in/tutorials/rider-a-steps.webp)
+
+### रेस्टोरेंट तक जाना
+
+1. रास्ते के लिए **Navigate to pickup in Google Maps** दबाएं। यह *चलने से पहले* करें।
+2. पहुंचने पर **I've reached the restaurant** दबाएं।
+
+स्क्रीन पर **Being prepared** दिख सकता है। खाना अभी तैयार नहीं है, लेकिन आप रेस्टोरेंट के लिए निकल सकते हैं।
+
+### रेस्टोरेंट पर
+
+1. स्टाफ़ को ऑर्डर कोड दिखाएं। वह डिलीवरी स्क्रीन के ऊपर होता है।
+2. आइटम की संख्या जांचें और देखें कि हर पैकेट सील बंद है।
+3. बैग ठीक से लगाएं: गर्म और ठंडा अलग, डिब्बे सीधे।
+4. खाना मिल जाने पर ही **I've picked up the order** दबाएं।
+
+अगर ऐप कहे कि रेस्टोरेंट ने ऑर्डर को अभी तैयार नहीं दिखाया है, तो स्टाफ़ से उसे तैयार दिखाने को कहें। फिर दोबारा दबाएं।
+
+अगर आप पिकअप नहीं कर सकते, तो **Can't do this pickup** दबाएं। ऑर्डर दूसरे राइडरों को वापस चला जाता है।
+
+### डिलीवरी के दौरान आपकी लोकेशन
+
+ग्राहक मैप पर ऑर्डर को देख सकता है। अगर आपने **Allow all the time** या **Always** चुना है, तो यह Google Maps चलाते समय या फ़ोन लॉक होने पर भी चलता रहता है।
+
+अगर **Tracking pauses in the background** दिखे, तो उसके नीचे का बटन दबाएं और लोकेशन की अनुमति हमेशा के लिए दें।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'Delivering and confirming the handover',
         body: `## Getting to the customer
 
-- Tap **Navigate to customer in Google Maps** to open directions to the drop. Tracking keeps running while Google Maps is open.
-- Read the **DROP** details: address, *Floor / flat*, *Landmark* and any *Note*. Check the **CUSTOMER NOTE** too.
-- If you need to speak to the customer, pull over and tap the **call** button next to their details.
-- When you arrive, tap **I've reached the customer**.
+1. Tap **Navigate to customer in Google Maps** for directions.
+2. Read the **DROP** details: address, *Floor / flat*, *Landmark* and any *Note*. Check the **CUSTOMER NOTE** too.
+3. To speak to the customer, pull over and tap **Call customer**, then **Call now**. Flavrly rings your phone first. Pick up, and you are connected. Neither side sees the other's number.
+4. When you arrive, tap **I've reached the customer**.
 
 ## Confirming delivery
 
 At the customer, the screen shows **Confirm hand-over**.
 
-1. Optional: tap **Add proof-of-delivery photo** to take a photo of the handover. Once it uploads you see **Proof photo attached — retake**.
-2. Hand over the order and ask the customer for their **delivery code**.
-3. Type the code in the box and tap **Confirm delivery**.
-4. If the code is wrong, the app tells you. Ask the customer to read it again.
-5. When it is accepted, you see **Delivered!** and your earnings for the trip are added. Tap **Back to home**.
+1. If you like, tap **Add proof-of-delivery photo** and take a photo. It is optional.
+2. On a cash order, collect the money first. See the module *Cash on delivery and payments*.
+3. Hand over the order and ask the customer for their **delivery code**.
+4. Type the code and tap **Confirm delivery**.
+5. You see **Delivered!** and your earnings are added. Tap **Back to home**.
 
-On a cash-on-delivery order, a **Customer wants to pay digitally?** card also appears at this step. See the *Cash on delivery and payments* module for how it works.`,
+### If the code is wrong
+
+The app shows how many tries are left. Ask the customer to read the code again. After five wrong codes the order locks, and only Flavrly support can help. Never guess a code.
+
+### If the connection is weak
+
+If the app cannot reach Flavrly, tap **Confirm delivery** again. You are not paid twice for the same order.`,
+        translations: {
+          hi: {
+            title: 'डिलीवरी और हैंडओवर कन्फ़र्म करना',
+            body: `## ग्राहक तक जाना
+
+1. रास्ते के लिए **Navigate to customer in Google Maps** दबाएं।
+2. **DROP** की जानकारी पढ़ें: पता, *Floor / flat*, *Landmark* और कोई *Note*। **CUSTOMER NOTE** भी देखें।
+3. ग्राहक से बात करनी हो तो साइड में रुकें और **Call customer** दबाएं, फिर **Call now**। Flavrly पहले आपके फ़ोन पर घंटी करता है। फ़ोन उठाएं और आपकी बात जुड़ जाती है। दोनों में से किसी को दूसरे का नंबर नहीं दिखता।
+4. पहुंचने पर **I've reached the customer** दबाएं।
+
+## डिलीवरी कन्फ़र्म करना
+
+ग्राहक के पास पहुंचने पर स्क्रीन पर **Confirm hand-over** दिखता है।
+
+1. चाहें तो **Add proof-of-delivery photo** दबाकर फ़ोटो लें। यह ज़रूरी नहीं है।
+2. कैश ऑर्डर पर पहले पैसे लें। *कैश ऑन डिलीवरी और पेमेंट* मॉड्यूल देखें।
+3. ऑर्डर दें और ग्राहक से उसका **डिलीवरी कोड** मांगें।
+4. कोड टाइप करें और **Confirm delivery** दबाएं।
+5. **Delivered!** दिखता है और आपकी कमाई जुड़ जाती है। **Back to home** दबाएं।
+
+### अगर कोड गलत हो
+
+ऐप बताता है कि कितनी कोशिशें बची हैं। ग्राहक से कोड दोबारा पढ़ने को कहें। पांच गलत कोड के बाद ऑर्डर लॉक हो जाता है, और तब सिर्फ़ Flavrly सपोर्ट मदद कर सकता है। कोड का अंदाज़ा कभी न लगाएं।
+
+### अगर नेटवर्क कमज़ोर हो
+
+अगर ऐप Flavrly तक नहीं पहुंच पाता, तो **Confirm delivery** दोबारा दबाएं। एक ही ऑर्डर के पैसे दो बार नहीं जुड़ते।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'SOS and the Safety Centre',
         body: `## Your safety tools
 
-Open **Safety Centre** from **Profile**, or tap **Safety** on the Home screen.
+Tap **Safety** on the Home screen, or open **Safety Centre** from **Profile**.
 
-### SOS
+### In danger
 
-At the top of Safety Centre is the red **SOS — Emergency** button.
+**Call 112 first.** SOS in the app is extra help. It does not replace 112.
 
-1. Tap it. The app asks **Trigger SOS?** to confirm.
-2. Tap **Trigger SOS**. The app captures your location and sends the alert to Flavrly's safety team. Every emergency contact you have saved also gets a text message with your name, the time and a map link to your location (when SMS is set up).
-3. While the alert is live, you see **SOS ACTIVE**.
-4. When you are safe, tap **Mark safe / resolve** to close the alert.
+1. Tap **Call 112** at the top of the Safety Centre.
+2. Then tap the big red **SOS** button and tap **Trigger SOS**. The app tries to alert the Flavrly team and to text your emergency contacts.
+3. Read the **SOS ACTIVE** card. It says who was reached and who was not. If someone was not reached, call them yourself.
+4. When you are safe, tap **Mark safe / resolve**, then **I'm safe**.
 
-**In a medical emergency or a crime, dial 112 first, then trigger SOS** so Flavrly can help too.
+### Set up before you ride
 
-### Emergency Contacts
-
-Tap **Emergency Contacts** to add the people who should be texted when you use SOS. Add a name and phone number. All your saved contacts get the SOS text, so keep the numbers up to date; **Set as primary contact** puts your main contact at the top of the list. Add at least one contact before you start riding.
+Tap **Emergency Contacts** and add at least one person with a name and phone number. You can save up to five. The app tries to text them when you use SOS.
 
 ### Share my live trip
 
-Tap **Share my live trip** to send family a live-location link that works for four hours. Your phone's share sheet opens so you can send it on WhatsApp, SMS or any app. The link shows your first name, your status and your last known location on a map, never the customer's details. It stops working after four hours, or as soon as you share a new link. Useful on late-night shifts.`,
+Tap **Share my live trip** to send family a link that shows where you are on a map. The link works for 4 hours. A new link stops the old one.`,
+        translations: {
+          hi: {
+            title: 'SOS और Safety Centre',
+            body: `## आपके सुरक्षा टूल
+
+Home स्क्रीन पर **Safety** दबाएं, या **Profile** से **Safety Centre** खोलें।
+
+### ख़तरे में
+
+**पहले 112 पर कॉल करें।** ऐप का SOS अतिरिक्त मदद है। यह 112 की जगह नहीं लेता।
+
+1. Safety Centre में ऊपर **Call 112** दबाएं।
+2. फिर बड़ा लाल **SOS** बटन दबाएं और **Trigger SOS** दबाएं। ऐप Flavrly टीम को अलर्ट करने और आपके इमरजेंसी कॉन्टैक्ट को मैसेज भेजने की कोशिश करता है।
+3. **SOS ACTIVE** कार्ड पढ़ें। उसमें लिखा होता है कि किस तक ख़बर पहुंची और किस तक नहीं। जिस तक नहीं पहुंची, उसे ख़ुद कॉल करें।
+4. सुरक्षित होने पर **Mark safe / resolve** दबाएं, फिर **I'm safe**।
+
+### चलने से पहले तैयारी
+
+**Emergency Contacts** दबाएं और नाम व फ़ोन नंबर के साथ कम से कम एक व्यक्ति जोड़ें। आप पांच तक जोड़ सकते हैं। SOS दबाने पर ऐप उन्हें मैसेज भेजने की कोशिश करता है।
+
+### Share my live trip
+
+परिवार को मैप पर अपनी लोकेशन दिखाने वाला लिंक भेजने के लिए **Share my live trip** दबाएं। लिंक 4 घंटे चलता है। नया लिंक बनाने पर पुराना बंद हो जाता है।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'Reporting incidents and getting help',
         body: `## Report an Incident
 
-From **Safety Centre**, tap **Report an Incident** to tell Flavrly's safety team about something that happened on the road.
+Use this when you are safe, to tell Flavrly about something that happened on the road.
 
-1. Pick a type: **Accident**, **Harassment**, **Vehicle breakdown**, **Theft**, **Unsafe location**, **Customer dispute** or **Something else**.
-2. Describe what happened in a sentence or two.
-3. Optionally tap **Add a photo** to take or choose a picture.
-4. Your location is attached automatically.
-5. Tap submit and confirm with **Submit report**. If the photo cannot upload, choose **Submit without photo** to send the report anyway, or **Cancel** to try again later.
+1. Open **Safety Centre** and tap **Report an Incident**.
+2. Pick a type: **Accident**, **Harassment**, **Vehicle breakdown**, **Theft**, **Unsafe location**, **Customer dispute** or **Something else**.
+3. Describe what happened in a sentence or two.
+4. If you have a photo, tap **Add a photo**.
+5. Tap **Submit report**, then **Submit report** again.
 
-Your past reports appear below with a status such as **Open**, **Under review** or **Resolved**. Report incidents when you are safe; in an emergency use SOS and call 112 first.
+You see **Report saved**. Read the message: it tells you if the team could not be alerted. Your past reports are at the bottom of the screen with their status.
 
 ## Messages
 
-Open **Messages** from **Profile** to chat with **Platform Support**, the Flavrly support desk. If you are a dedicated rider for one restaurant, you also have a **My Restaurant** thread.
+Open **Messages** from **Profile** to chat with **Platform Support**. If you ride for one restaurant only, you can also write to **My Restaurant**.
 
 ## Help & Support
 
-Open **Help & Support** from **Profile** to:
+Open **Help & Support** from **Profile**:
 
 - **Raise a ticket**: add a subject, pick a category (**Payment**, **App bug**, **Order issue**, **KYC**, **Account**, **Safety** or **Other**), describe the problem and tap **Submit ticket**.
-- Track your tickets under **YOUR TICKETS**. If a ticket says **Needs your reply**, open it and answer.
-- Browse **FREQUENTLY ASKED** questions.
+- **YOUR TICKETS**: follow your tickets. If one says **Needs your reply**, open it and answer.
+- **Help center**: search the help articles. You can also read saved articles without internet.
 
-You can also find this course and others under **Training & Certification** in Profile.`,
+This course and others are under **Training & Certification** in Profile.`,
+        translations: {
+          hi: {
+            title: 'घटना की रिपोर्ट और मदद पाना',
+            body: `## Report an Incident
+
+सड़क पर कुछ हुआ हो तो सुरक्षित होने के बाद Flavrly को यहां बताएं।
+
+1. **Safety Centre** खोलें और **Report an Incident** दबाएं।
+2. प्रकार चुनें: **Accident**, **Harassment**, **Vehicle breakdown**, **Theft**, **Unsafe location**, **Customer dispute** या **Something else**।
+3. एक-दो वाक्य में लिखें कि क्या हुआ।
+4. फ़ोटो हो तो **Add a photo** दबाएं।
+5. **Submit report** दबाएं, फिर दोबारा **Submit report** दबाएं।
+
+**Report saved** दिखता है। मैसेज पढ़ें: अगर टीम को अलर्ट नहीं भेजा जा सका, तो उसमें लिखा होता है। आपकी पुरानी रिपोर्ट स्टेटस के साथ स्क्रीन के नीचे दिखती हैं।
+
+## Messages
+
+**Platform Support** से चैट करने के लिए **Profile** से **Messages** खोलें। अगर आप सिर्फ़ एक रेस्टोरेंट के लिए चलाते हैं, तो **My Restaurant** को भी लिख सकते हैं।
+
+## Help & Support
+
+**Profile** से **Help & Support** खोलें:
+
+- **Raise a ticket**: विषय लिखें, कैटेगरी चुनें (**Payment**, **App bug**, **Order issue**, **KYC**, **Account**, **Safety** या **Other**), दिक्कत बताएं और **Submit ticket** दबाएं।
+- **YOUR TICKETS**: अपने टिकट देखें। किसी पर **Needs your reply** लिखा हो तो उसे खोलकर जवाब दें।
+- **Help center**: मदद के लेख खोजें। सेव हुए लेख इंटरनेट के बिना भी पढ़े जा सकते हैं।
+
+यह कोर्स और बाकी कोर्स Profile में **Training & Certification** के अंदर हैं।`,
+          },
+        },
       },
     ],
     questions: [
       {
-        prompt: 'How do you start receiving delivery requests?',
+        prompt: 'What happens while you are on a break in the app?',
         options: [
-          'Open the Orders tab and wait',
-          'Raise a ticket asking for orders',
-          'Turn the switch on the Home tab so it shows You\'re online',
-          'Tap Take a break',
+          'You are signed out of the app',
+          'The order you are carrying goes to another rider',
+          'No new orders come, and the orders you already have stay with you',
+          'Your earnings for the day are reset',
         ],
         correctIndex: 2,
         explanation:
-          'Use the switch on the Home tab. When it shows You\'re online, you receive delivery requests.',
+          'During a break you get no new orders and the Orders list is empty. Orders you already have stay with you, so finish them.',
+        translations: {
+          hi: {
+            prompt: 'ऐप में ब्रेक पर होने पर क्या होता है?',
+            options: [
+              'आप ऐप से साइन आउट हो जाते हैं',
+              'जो ऑर्डर आपके पास है, वह दूसरे राइडर को चला जाता है',
+              'नए ऑर्डर नहीं आते, और जो ऑर्डर पहले से हैं वे आपके पास रहते हैं',
+              'दिन की कमाई शून्य हो जाती है',
+            ],
+            explanation:
+              'ब्रेक में नए ऑर्डर नहीं आते और Orders की लिस्ट ख़ाली रहती है। जो ऑर्डर पहले से हैं वे आपके पास रहते हैं, इसलिए उन्हें पूरा करें।',
+          },
+        },
       },
       {
-        prompt: 'You tap Claim this order and see Just missed it. What happened?',
+        prompt: 'The New order ready pop-up appears and you want the order. What do you do?',
         options: [
-          'Another rider claimed that order first',
-          'You are offline',
-          'The order was cancelled by the customer',
-          'Your account is blocked',
+          'Tap VIEW ORDER, then tap Claim this order on the Orders tab',
+          'Tap DISMISS and wait for a call',
+          'Do nothing; the order becomes yours after 20 seconds',
+          'Raise a ticket and ask for the order',
         ],
         correctIndex: 0,
         explanation:
-          'Claiming is first come, first served. Just missed it means another rider got it first; try another order.',
+          'The pop-up only tells you about the order. It is yours when you tap Claim this order. The first rider to claim gets it.',
+        translations: {
+          hi: {
+            prompt: 'New order ready पॉप-अप आता है और आप ऑर्डर लेना चाहते हैं। क्या करें?',
+            options: [
+              'VIEW ORDER दबाएं, फिर Orders टैब पर Claim this order दबाएं',
+              'DISMISS दबाएं और कॉल का इंतज़ार करें',
+              'कुछ न करें; 20 सेकंड बाद ऑर्डर आपका हो जाता है',
+              'टिकट बनाकर ऑर्डर मांगें',
+            ],
+            explanation:
+              'पॉप-अप सिर्फ़ ऑर्डर के बारे में बताता है। Claim this order दबाने पर ऑर्डर आपका होता है। जो राइडर पहले क्लेम करे, उसे मिलता है।',
+          },
+        },
       },
       {
         prompt: 'What must you enter before tapping Confirm delivery?',
         options: [
           'The restaurant\'s phone number',
           'The order total',
-          'Your own login OTP',
+          'Your own sign-in code',
           'The delivery code the customer gives you',
         ],
         correctIndex: 3,
         explanation:
-          'The customer reads their delivery code to you. Type it in and tap Confirm delivery. The proof photo is optional.',
+          'The customer reads their delivery code to you. Type it in and tap Confirm delivery. After five wrong codes the order locks.',
+        translations: {
+          hi: {
+            prompt: 'Confirm delivery दबाने से पहले क्या डालना ज़रूरी है?',
+            options: [
+              'रेस्टोरेंट का फ़ोन नंबर',
+              'ऑर्डर की कुल रकम',
+              'आपका अपना साइन-इन कोड',
+              'ग्राहक का बताया हुआ डिलीवरी कोड',
+            ],
+            explanation:
+              'ग्राहक आपको अपना डिलीवरी कोड पढ़कर बताता है। उसे टाइप करें और Confirm delivery दबाएं। पांच गलत कोड के बाद ऑर्डर लॉक हो जाता है।',
+          },
+        },
       },
       {
-        prompt: 'Where do you find the SOS button?',
+        prompt: 'You are in danger. What do you do first?',
         options: [
-          'In the Earnings tab',
-          'At the top of the Safety Centre',
-          'Inside the Orders tab',
-          'Only on the Help & Support screen',
+          'Report an incident',
+          'Call 112, then trigger SOS in the Safety Centre',
+          'Raise a Safety ticket',
+          'Trigger SOS and wait for a call back',
         ],
         correctIndex: 1,
         explanation:
-          'SOS is at the top of Safety Centre, which you can open from Profile or the Safety shortcut on Home. In an emergency, dial 112 first.',
+          'Always call 112 first. SOS is extra help, and the app shows who it could reach.',
+        translations: {
+          hi: {
+            prompt: 'आप ख़तरे में हैं। सबसे पहले क्या करें?',
+            options: [
+              'घटना की रिपोर्ट बनाएं',
+              '112 पर कॉल करें, फिर Safety Centre में SOS दबाएं',
+              'Safety टिकट बनाएं',
+              'SOS दबाएं और कॉल आने का इंतज़ार करें',
+            ],
+            explanation:
+              'हमेशा पहले 112 पर कॉल करें। SOS अतिरिक्त मदद है, और ऐप दिखाता है कि ख़बर किस तक पहुंची।',
+          },
+        },
       },
       {
-        prompt: 'Your bike breaks down in the middle of a delivery. Which app action records it for Flavrly\'s safety team?',
+        prompt: 'Where do you record a vehicle breakdown for the Flavrly team?',
         options: [
-          'Tap DISMISS on the next order popup',
-          'Change your Delivery Preferences',
-          'Report an Incident and choose Vehicle breakdown',
-          'Tap Take a break',
+          'In the Earnings tab, under Incentives',
+          'In Delivery Preferences',
+          'In Report an Incident, with the type Vehicle breakdown',
+          'In Take a break',
         ],
         correctIndex: 2,
         explanation:
-          'Report an Incident lets you choose Vehicle breakdown. Also message Platform Support so they can help with the order.',
+          'Open Safety Centre, tap Report an Incident and choose Vehicle breakdown. If you have an order, use the button on the delivery screen as well.',
+        translations: {
+          hi: {
+            prompt: 'गाड़ी ख़राब होने की जानकारी Flavrly टीम के लिए कहां दर्ज करते हैं?',
+            options: [
+              'Earnings टैब में, Incentives के अंदर',
+              'Delivery Preferences में',
+              'Report an Incident में, Vehicle breakdown प्रकार चुनकर',
+              'Take a break में',
+            ],
+            explanation:
+              'Safety Centre खोलें, Report an Incident दबाएं और Vehicle breakdown चुनें। आपके पास ऑर्डर हो तो डिलीवरी स्क्रीन का बटन भी इस्तेमाल करें।',
+          },
+        },
       },
     ],
   },
@@ -1323,7 +1814,7 @@ You can also find this course and others under **Training & Certification** in P
     slug: 'rider-cancellations-unreachable',
     title: 'Cancellations and unreachable customers',
     summary:
-      'What to do when you cannot reach the customer, when an order is cancelled, or when you cannot finish a delivery. Use the tools the app gives you and let Flavrly Support guide you.',
+      'What to do when you cannot reach the customer, when an order is cancelled, or when you cannot finish a delivery. Learn which button to use and what happens next.',
     category: 'CUSTOMER_SERVICE',
     audience: 'RIDER',
     isRequired: false,
@@ -1333,81 +1824,223 @@ You can also find this course and others under **Training & Certification** in P
     maxAttempts: null,
     retakeCooldownMin: 0,
     dueDays: 30,
+    translations: {
+      hi: {
+        title: 'कैंसल ऑर्डर और ग्राहक से संपर्क न होना',
+        summary:
+          'ग्राहक से संपर्क न हो, ऑर्डर कैंसल हो जाए या आप डिलीवरी पूरी न कर सकें, तो क्या करें। जानें कि कौन-सा बटन दबाना है और उसके बाद क्या होता है।',
+      },
+    },
     lessons: [
       {
         kind: 'TEXT',
         title: 'Before you call it unreachable',
-        body: `## Most "unreachable" customers are just hard to find
+        body: `## Most customers can be found
 
-Before you decide a customer cannot be reached, check everything the app already gives you.
+Before you decide that a customer cannot be reached, check everything the app gives you.
 
-1. Re-read the **DROP** details: address, *Floor / flat*, *Landmark* and the *Note*.
+1. Read the **DROP** details again: address, *Floor / flat*, *Landmark* and the *Note*.
 2. Check the **CUSTOMER NOTE** for instructions.
-3. Ask the security guard or a neighbour politely, if there is one.
-4. Pull over and tap the **call** button next to the customer's details. Let it ring fully.
-5. Wait a few minutes and call again. People may be in the lift, in a meeting or unable to hear the phone.
+3. Knock or ring the bell. Politely ask the security guard, if there is one.
+4. Tap **Call customer**, then **Call now**. Flavrly rings your phone first. Pick up, and it connects you to the customer.
+5. Wait a few minutes and call again. The customer may be in the lift or unable to hear the phone.
+
+You can call the same customer three times in 10 minutes. If the app cannot place the call, it tells you why.
 
 Stay at the address while you try. Keep the food bag closed so the order stays hot.`,
+        translations: {
+          hi: {
+            title: 'संपर्क नहीं हो रहा, यह मानने से पहले',
+            body: `## ज़्यादातर ग्राहक मिल जाते हैं
+
+ग्राहक से संपर्क नहीं हो सकता, यह मानने से पहले ऐप में दी गई पूरी जानकारी देखें।
+
+1. **DROP** की जानकारी दोबारा पढ़ें: पता, *Floor / flat*, *Landmark* और *Note*।
+2. निर्देशों के लिए **CUSTOMER NOTE** देखें।
+3. दरवाज़ा खटखटाएं या घंटी बजाएं। सिक्योरिटी गार्ड हो तो उससे विनम्रता से पूछें।
+4. **Call customer** दबाएं, फिर **Call now**। Flavrly पहले आपके फ़ोन पर घंटी करता है। फ़ोन उठाएं और वह आपको ग्राहक से जोड़ता है।
+5. कुछ मिनट रुकें और दोबारा कॉल करें। ग्राहक लिफ़्ट में हो सकता है या उसे फ़ोन सुनाई न दिया हो।
+
+आप एक ग्राहक को 10 मिनट में तीन बार कॉल कर सकते हैं। कॉल न लग पाए तो ऐप कारण बताता है।
+
+कोशिश करते समय पते पर ही रहें। खाने का बैग बंद रखें ताकि ऑर्डर गर्म रहे।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'When you still cannot reach the customer',
-        body: `## Tap Customer unreachable and let Flavrly Support decide
+        body: `## Tap Customer unreachable
 
-Once you have tapped **I've reached the customer**, the delivery screen shows a **Customer unreachable** button under the delivery code box.
+The **Customer unreachable** button appears under the delivery code box after you tap **I've reached the customer**.
 
-1. Tap **Customer unreachable**. The app first asks you to call the customer: tap **Call customer** to try again, or **I've already called** if you have.
-2. Add a short note for support if you like, for example how many times you called or that the gate is locked. The note is optional.
-3. Tap **Alert support** and confirm. Flavrly Support gets an urgent alert straight away.
-4. The screen now shows **Customer unreachable** with *Flavrly support has been alerted; wait for instructions*. Stay at the location with the order. Support will contact you and tell you whether to wait longer, leave the order somewhere or take it elsewhere. Tap **Check for updates** to refresh.
-5. If the customer turns up while you wait, ask for their delivery code and tap **Confirm delivery** as usual.
+1. Tap **Customer unreachable**. The app asks you to call first. Tap **Call customer**, or **I've already called** if you have.
+2. Add a short note if you like, for example how many times you called or that the gate is locked.
+3. Tap **Alert support**, then **Alert support** again.
 
-If the app says you are offline, support was **not** alerted. Try again when you have signal, or call rider support. You can also message **Platform Support** from **Messages** with the order code at any time.
+The order goes on hold and onto the support team's list.
 
-If support closes the order, the delivery screen shows **Closed by Flavrly support**. Follow the instructions support gave you for the food.
+![The yellow card says to stay at the drop location and check for updates](https://flavrly.in/tutorials/rider-a-unreachable.webp)
+
+- Stay at the drop location with the order. The screen checks for news by itself. You can also tap **Check for updates**.
+- If the customer turns up, hand over the order. Type their delivery code and tap **Confirm delivery** as usual.
+
+If the app says you are offline, support was **not** alerted. Try again when you have signal. You can also write to **Platform Support** in **Messages** with the order code.
 
 ### Never
 
-- Never type a guessed code or tap **Confirm delivery** for an order you have not handed over.
-- Never leave food at a door or with a guard unless the customer or Flavrly Support has told you to.
-- Never keep, eat or give away the food.
-- Never open the package.`,
+- Never type a guessed code. After five wrong codes the order locks.
+- Never confirm an order you have not handed over.
+- Never leave food at a door or with a guard unless the customer or Flavrly support has told you to.
+- Never keep, eat or give away the food, and never open the package.`,
+        translations: {
+          hi: {
+            title: 'जब फिर भी संपर्क न हो',
+            body: `## Customer unreachable दबाएं
+
+**I've reached the customer** दबाने के बाद डिलीवरी कोड के बॉक्स के नीचे **Customer unreachable** बटन आता है।
+
+1. **Customer unreachable** दबाएं। ऐप पहले कॉल करने को कहता है। **Call customer** दबाएं, या कॉल कर चुके हों तो **I've already called**।
+2. चाहें तो छोटा नोट लिखें, जैसे कितनी बार कॉल किया या गेट बंद है।
+3. **Alert support** दबाएं, फिर दोबारा **Alert support** दबाएं।
+
+ऑर्डर होल्ड पर चला जाता है और सपोर्ट टीम की लिस्ट में आ जाता है।
+
+![पीला कार्ड बताता है कि डिलीवरी की जगह पर रुकें और अपडेट देखें](https://flavrly.in/tutorials/rider-a-unreachable.webp)
+
+- ऑर्डर के साथ डिलीवरी की जगह पर ही रुकें। स्क्रीन अपने आप नई जानकारी देखती रहती है। आप **Check for updates** भी दबा सकते हैं।
+- ग्राहक आ जाए तो ऑर्डर दे दें। उसका डिलीवरी कोड टाइप करें और हमेशा की तरह **Confirm delivery** दबाएं।
+
+अगर ऐप कहे कि आप ऑफ़लाइन हैं, तो सपोर्ट को अलर्ट **नहीं** गया। नेटवर्क आने पर दोबारा कोशिश करें। आप **Messages** में ऑर्डर कोड के साथ **Platform Support** को भी लिख सकते हैं।
+
+### कभी नहीं
+
+- अंदाज़े से कोड कभी न डालें। पांच गलत कोड के बाद ऑर्डर लॉक हो जाता है।
+- जो ऑर्डर दिया नहीं, उसे कभी कन्फ़र्म न करें।
+- जब तक ग्राहक या Flavrly सपोर्ट न कहे, खाना दरवाज़े पर या गार्ड के पास न छोड़ें।
+- खाना न अपने पास रखें, न खाएं, न किसी को दें, और पैकेट कभी न खोलें।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'When an order is cancelled',
         body: `## How a cancellation looks in the app
 
-If an order is cancelled while you are on it, it stops being an active delivery. When you open it, the delivery screen shows **Not an active delivery** and *This delivery is no longer in progress*, or **Closed by Flavrly support** if support closed it while you had the food. Tap **Back to home**.
+If an order is cancelled while you are on it, it is no longer an active delivery. When you open it, the screen shows **Not an active delivery**. If support closed the order, you may see **Closed by Flavrly support**. Tap **Back to home**.
 
 ### What to do
 
-- If you have not picked up the food yet, you do not need to go to the restaurant for that order.
-- If you already have the food with you, **do not throw it away or keep it**. Message **Platform Support** or raise an **Order issue** ticket and ask what to do with it.
-- If you think an order disappeared by mistake, contact Platform Support straight away with the order code.
+- If you have not picked up the food, you do not need to go to the restaurant for that order.
+- If you have the food with you, **do not throw it away or keep it**. Write to **Platform Support** in **Messages** or raise an **Order issue** ticket. Ask what to do with it.
+- If you think an order disappeared by mistake, contact Platform Support with the order code.
+
+### Your pay
+
+If an order is cancelled after you picked it up, you get the cancellation pay instead of the full pay. How much depends on Flavrly's pay rule. In the **Earnings** tab the order code then ends with **(cancelled)**. There is no pay for an order cancelled before pickup.
 
 ### Wrong or unsafe address
 
-- If the address looks wrong, call the customer first, then contact Platform Support if it cannot be sorted out.
-- If the drop location feels unsafe, do not go in. Trust your instincts, contact support, and use **Safety Centre** if you need urgent help.`,
+- If the address looks wrong, call the customer first. If that does not help, contact Platform Support.
+- If the place feels unsafe, do not go in. Contact support. In danger, call 112 first, then use SOS in the **Safety Centre**.`,
+        translations: {
+          hi: {
+            title: 'जब ऑर्डर कैंसल हो जाए',
+            body: `## ऐप में कैंसल ऑर्डर कैसा दिखता है
+
+अगर आपके पास रहते हुए ऑर्डर कैंसल हो जाए, तो वह चालू डिलीवरी नहीं रहता। उसे खोलने पर **Not an active delivery** दिखता है। अगर सपोर्ट ने ऑर्डर बंद किया है, तो **Closed by Flavrly support** दिख सकता है। **Back to home** दबाएं।
+
+### क्या करें
+
+- अगर आपने खाना नहीं उठाया है, तो उस ऑर्डर के लिए रेस्टोरेंट जाने की ज़रूरत नहीं।
+- अगर खाना आपके पास है, तो **उसे न फेंकें, न अपने पास रखें**। **Messages** में **Platform Support** को लिखें या **Order issue** टिकट बनाएं। पूछें कि खाने का क्या करना है।
+- अगर लगे कि ऑर्डर गलती से हट गया, तो ऑर्डर कोड के साथ Platform Support से संपर्क करें।
+
+### आपकी कमाई
+
+अगर ऑर्डर आपके उठाने के बाद कैंसल हुआ, तो पूरी कमाई की जगह कैंसलेशन की रकम मिलती है। कितनी मिलेगी, यह Flavrly के पे नियम पर निर्भर है। **Earnings** टैब में ऑर्डर कोड के आख़िर में **(cancelled)** दिखता है। पिकअप से पहले कैंसल हुए ऑर्डर पर कमाई नहीं मिलती।
+
+### गलत या असुरक्षित पता
+
+- पता गलत लगे तो पहले ग्राहक को कॉल करें। बात न बने तो Platform Support से संपर्क करें।
+- जगह असुरक्षित लगे तो अंदर न जाएं। सपोर्ट से संपर्क करें। ख़तरे में पहले 112 पर कॉल करें, फिर **Safety Centre** में SOS दबाएं।`,
+          },
+        },
       },
       {
         kind: 'TEXT',
         title: 'When you cannot finish a delivery',
-        body: `## Breakdowns, accidents and emergencies
+        body: `## Get safe first
 
-Sometimes you cannot finish an order yourself: your vehicle breaks down, you have a minor accident, or you feel unwell.
+Your vehicle may break down, you may have an accident, or you may feel unwell. Move to a safe place first. In danger, call 112, then use SOS in the **Safety Centre**.
 
-1. Get to a safe place first. In an emergency, dial 112 and use **SOS** in Safety Centre.
-2. Message **Platform Support** with the order code and what happened, so they can sort out the order and the customer.
-3. Afterwards, file a **Report an Incident** with the right type, such as **Vehicle breakdown** or **Accident**.
+## Before you pick up the order
 
-## Turning down orders
+1. Open the delivery and tap **Can't do this pickup**.
+2. Choose a reason: **Vehicle problem**, **Personal emergency**, **Restaurant too busy**, **Items out of stock**, **Restaurant closed** or **Other**.
+3. Tap **Give up pickup**, then **Give up pickup** again.
 
-- On the **New order ready** popup, tap **DISMISS** if you do not want it.
-- In the **Orders** tab, simply do not claim an order you cannot take.
-- On a **Quick batch offer**, tap **Decline**.
-- Once you have claimed or accepted an order, there is no cancel button in the app. If you cannot complete it, contact Platform Support straight away rather than abandoning it.`,
+The order goes back to other riders.
+
+## After you pick up the order
+
+1. Tap **Can't deliver**.
+2. Choose a reason: **Customer unreachable**, **Wrong address**, **Vehicle problem**, **Personal emergency** or **Other**.
+3. Tap **Mark failed**, then **Mark failed** again.
+
+![The reasons under Can't deliver](https://flavrly.in/tutorials/rider-a-cant-deliver.webp)
+
+**Mark failed** ends the delivery and cannot be undone in the app. You are not paid for a failed delivery. If the customer only does not answer, use **Customer unreachable** at the door instead. Then write to **Platform Support** with the order code and ask what to do with the food.
+
+For **Other**, you must write what happened.
+
+## Afterwards
+
+After a breakdown or an accident, also file **Report an Incident** in the Safety Centre.
+
+## Orders you do not want
+
+- On the **New order ready** pop-up, tap **DISMISS**.
+- On the **Orders** tab, do not claim an order you cannot take.
+- On a **Quick batch offer**, tap **Decline**.`,
+        translations: {
+          hi: {
+            title: 'जब आप डिलीवरी पूरी न कर सकें',
+            body: `## पहले सुरक्षित हों
+
+गाड़ी ख़राब हो सकती है, एक्सीडेंट हो सकता है या तबीयत बिगड़ सकती है। पहले सुरक्षित जगह पर जाएं। ख़तरे में 112 पर कॉल करें, फिर **Safety Centre** में SOS दबाएं।
+
+## ऑर्डर उठाने से पहले
+
+1. डिलीवरी खोलें और **Can't do this pickup** दबाएं।
+2. कारण चुनें: **Vehicle problem**, **Personal emergency**, **Restaurant too busy**, **Items out of stock**, **Restaurant closed** या **Other**।
+3. **Give up pickup** दबाएं, फिर दोबारा **Give up pickup** दबाएं।
+
+ऑर्डर दूसरे राइडरों को वापस चला जाता है।
+
+## ऑर्डर उठाने के बाद
+
+1. **Can't deliver** दबाएं।
+2. कारण चुनें: **Customer unreachable**, **Wrong address**, **Vehicle problem**, **Personal emergency** या **Other**।
+3. **Mark failed** दबाएं, फिर दोबारा **Mark failed** दबाएं।
+
+![Can't deliver के अंदर के कारण](https://flavrly.in/tutorials/rider-a-cant-deliver.webp)
+
+**Mark failed** से डिलीवरी ख़त्म हो जाती है और इसे ऐप में वापस नहीं लिया जा सकता। फ़ेल डिलीवरी की कमाई नहीं मिलती। अगर ग्राहक सिर्फ़ जवाब नहीं दे रहा, तो दरवाज़े पर इसकी जगह **Customer unreachable** दबाएं। इसके बाद ऑर्डर कोड के साथ **Platform Support** को लिखें और पूछें कि खाने का क्या करना है।
+
+**Other** चुनने पर यह लिखना ज़रूरी है कि क्या हुआ।
+
+## इसके बाद
+
+गाड़ी ख़राब होने या एक्सीडेंट के बाद Safety Centre में **Report an Incident** भी भरें।
+
+## जो ऑर्डर नहीं लेना है
+
+- **New order ready** पॉप-अप पर **DISMISS** दबाएं।
+- **Orders** टैब पर वह ऑर्डर क्लेम न करें जिसे आप नहीं ले सकते।
+- **Quick batch offer** पर **Decline** दबाएं।`,
+          },
+        },
       },
     ],
     questions: [
@@ -1415,61 +2048,126 @@ Sometimes you cannot finish an order yourself: your vehicle breaks down, you hav
         prompt: 'You reach the address but nobody answers the door. What should you do first?',
         options: [
           'Leave the food at the door and confirm delivery',
-          'Check the DROP details and customer note, then call the customer using the call button',
+          'Check the DROP details and customer note, then tap Call customer',
           'Go offline and take the food home',
           'Return the food to the restaurant immediately',
         ],
         correctIndex: 1,
         explanation:
-          'Start with what the app gives you: re-read the address, landmark and notes, then call the customer, and try again after a few minutes.',
+          'Start with what the app gives you: read the address, landmark and notes again, then call the customer. Try again after a few minutes.',
+        translations: {
+          hi: {
+            prompt: 'आप पते पर पहुंचे, लेकिन कोई दरवाज़ा नहीं खोल रहा। सबसे पहले क्या करें?',
+            options: [
+              'खाना दरवाज़े पर छोड़कर डिलीवरी कन्फ़र्म कर दें',
+              'DROP की जानकारी और ग्राहक का नोट देखें, फिर Call customer दबाएं',
+              'ऑफ़लाइन होकर खाना घर ले जाएं',
+              'खाना तुरंत रेस्टोरेंट को लौटा दें',
+            ],
+            explanation:
+              'ऐप में दी गई जानकारी से शुरू करें: पता, लैंडमार्क और नोट दोबारा पढ़ें, फिर ग्राहक को कॉल करें। कुछ मिनट बाद फिर कोशिश करें।',
+          },
+        },
       },
       {
         prompt: 'You have called twice and waited, and the customer is still unreachable. What is next?',
         options: [
-          'Tap Customer unreachable on the delivery screen, then wait for Flavrly Support\'s instructions',
+          'Tap Customer unreachable, alert support and stay at the drop location',
           'Guess the delivery code',
           'Give the food to the security guard without asking anyone',
           'Eat the food since it will go cold',
         ],
         correctIndex: 0,
         explanation:
-          'Tap Customer unreachable on the delivery screen, add a note and confirm. Flavrly Support is alerted straight away; stay with the order and follow their instructions.',
+          'Tap Customer unreachable and confirm with Alert support. Stay at the drop location with the order and check the screen for updates.',
+        translations: {
+          hi: {
+            prompt: 'आपने दो बार कॉल किया और इंतज़ार किया, फिर भी ग्राहक से संपर्क नहीं हुआ। अब क्या करें?',
+            options: [
+              'Customer unreachable दबाएं, सपोर्ट को अलर्ट करें और डिलीवरी की जगह पर रुकें',
+              'डिलीवरी कोड का अंदाज़ा लगाएं',
+              'बिना किसी से पूछे खाना सिक्योरिटी गार्ड को दे दें',
+              'खाना ठंडा हो जाएगा, इसलिए ख़ुद खा लें',
+            ],
+            explanation:
+              'Customer unreachable दबाएं और Alert support से कन्फ़र्म करें। ऑर्डर के साथ डिलीवरी की जगह पर रुकें और स्क्रीन पर अपडेट देखते रहें।',
+          },
+        },
       },
       {
-        prompt: 'You open your delivery and see Not an active delivery. What does this usually mean?',
+        prompt: 'An order is cancelled after you picked it up. What happens to your pay?',
         options: [
-          'The app has crashed and you must reinstall it',
-          'You have been paid twice',
-          'The customer has already received the food from someone else',
-          'The delivery is no longer in progress, for example because it was cancelled',
+          'You must pay for the food',
+          'You always get the full pay',
+          'You are paid twice',
+          'You get the cancellation pay, and the order code ends with (cancelled) in Earnings',
         ],
         correctIndex: 3,
         explanation:
-          'This message means the order is no longer an active delivery. If you are holding the food, contact Platform Support for what to do with it.',
+          'After pickup, the cancellation pay from the pay rule replaces the full pay. If you hold the food, ask Platform Support what to do with it.',
+        translations: {
+          hi: {
+            prompt: 'ऑर्डर आपके उठाने के बाद कैंसल हो जाता है। आपकी कमाई का क्या होता है?',
+            options: [
+              'आपको खाने के पैसे देने होंगे',
+              'हमेशा पूरी कमाई मिलती है',
+              'कमाई दो बार मिलती है',
+              'कैंसलेशन की रकम मिलती है, और Earnings में ऑर्डर कोड के आख़िर में (cancelled) दिखता है',
+            ],
+            explanation:
+              'पिकअप के बाद पूरी कमाई की जगह पे नियम की कैंसलेशन रकम मिलती है। खाना आपके पास हो तो Platform Support से पूछें कि उसका क्या करना है।',
+          },
+        },
       },
       {
-        prompt: 'You accepted an order but your bike breaks down. How do you cancel it in the app?',
+        prompt: 'You claimed an order, but your bike breaks down before you reach the restaurant. What do you do in the app?',
         options: [
-          'Tap the cancel button on the delivery screen',
+          'Tap Mark failed on the next order',
           'Switch yourself offline; the order cancels itself',
-          'There is no cancel button: get safe, contact Platform Support, then report the breakdown',
-          'Tap DISMISS on the delivery screen',
+          'Tap Can\'t do this pickup, choose Vehicle problem and tap Give up pickup',
+          'Confirm the delivery and explain later',
         ],
         correctIndex: 2,
         explanation:
-          'Once accepted, there is no in-app cancel. Contact Platform Support so they can handle the order, and file a Vehicle breakdown report.',
+          'Before pickup, Can\'t do this pickup gives the order back to other riders. After pickup the button is called Can\'t deliver.',
+        translations: {
+          hi: {
+            prompt: 'आपने ऑर्डर क्लेम किया, लेकिन रेस्टोरेंट पहुंचने से पहले बाइक ख़राब हो गई। ऐप में क्या करें?',
+            options: [
+              'अगले ऑर्डर पर Mark failed दबाएं',
+              'ऑफ़लाइन हो जाएं; ऑर्डर अपने आप कैंसल हो जाता है',
+              'Can\'t do this pickup दबाएं, Vehicle problem चुनें और Give up pickup दबाएं',
+              'डिलीवरी कन्फ़र्म कर दें और बाद में बताएं',
+            ],
+            explanation:
+              'पिकअप से पहले Can\'t do this pickup से ऑर्डर दूसरे राइडरों को वापस चला जाता है। पिकअप के बाद बटन का नाम Can\'t deliver होता है।',
+          },
+        },
       },
       {
         prompt: 'When may you leave an order at the door or with a security guard?',
         options: [
           'Whenever the customer does not answer within one minute',
-          'Only when the customer or Flavrly Support has told you to',
+          'Only when the customer or Flavrly support has told you to',
           'Always, to save time',
           'Only on cash orders',
         ],
         correctIndex: 1,
         explanation:
-          'Leave an order unattended only when the customer or Flavrly Support asks you to. Otherwise, wait and follow support\'s instructions.',
+          'Leave an order only when the customer or Flavrly support asks you to. Otherwise stay with it and wait for instructions.',
+        translations: {
+          hi: {
+            prompt: 'ऑर्डर दरवाज़े पर या सिक्योरिटी गार्ड के पास कब छोड़ सकते हैं?',
+            options: [
+              'जब ग्राहक एक मिनट में जवाब न दे',
+              'सिर्फ़ जब ग्राहक या Flavrly सपोर्ट ऐसा कहे',
+              'हमेशा, समय बचाने के लिए',
+              'सिर्फ़ कैश ऑर्डर पर',
+            ],
+            explanation:
+              'ऑर्डर तभी छोड़ें जब ग्राहक या Flavrly सपोर्ट कहे। नहीं तो उसके साथ रुकें और निर्देश का इंतज़ार करें।',
+          },
+        },
       },
     ],
   },
@@ -1515,7 +2213,7 @@ Wet roads are slippery, brakes take longer to work, and potholes hide under wate
 - Use a waterproof pouch for your phone.
 - Use a rain cover on your delivery bag so the food stays dry.
 
-If waterlogging makes riding unsafe, take a break or go offline. No order is worth being swept away.`,
+If waterlogging makes riding unsafe, take a break or go offline. Flavrly may add a rain bonus to orders in bad weather. No bonus is worth an accident.`,
       },
       {
         kind: 'TEXT',
@@ -1527,7 +2225,7 @@ Hours in the sun and hot traffic can cause heat exhaustion before you notice it.
 ### Stay cool
 
 - Drink water regularly, even when you are not thirsty. Carry a bottle.
-- Take short breaks in the shade. Use **Take a break** in the app to pause pings.
+- Take short breaks in the shade. Tap **Take a break** on the Home screen so no new orders come.
 - Wear light, breathable clothing under your jacket. Keep your helmet on; a helmet liner or cloth helps with sweat.
 - Eat light meals during the day.
 
@@ -1566,9 +2264,9 @@ In winter fog and at night, other road users may not see you, and you may not se
 - Choose well-lit main roads over dark shortcuts, even if they are a little longer.
 - Watch out for unlit vehicles, stray animals and speed breakers.
 - Keep your phone charged.
-- Use **Share my live trip** in **Safety Centre** to send family a live-location link while you ride late.
+- Use **Share my live trip** in **Safety Centre** to send family a link with your live location. It works for 4 hours.
 
-Trust your instincts. If a drop-off feels unsafe, contact support before going in. In an emergency, dial 112 first, then trigger **SOS**.`,
+Trust your instincts. If a drop-off feels unsafe, contact support before going in. In danger, call 112 first, then trigger **SOS**.`,
       },
       {
         kind: 'CHECKLIST',
@@ -1646,7 +2344,7 @@ Trust your instincts. If a drop-off feels unsafe, contact support before going i
         ],
         correctIndex: 2,
         explanation:
-          'Share my live trip in Safety Centre sends a live-location link that works for four hours.',
+          'Share my live trip in Safety Centre sends a live-location link that works for 4 hours.',
       },
     ],
   },

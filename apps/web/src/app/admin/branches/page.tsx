@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { money } from '@/lib/utils';
 import { requireTenantAdmin } from '@/server/tenancy';
 import Link from 'next/link';
+import { HelpButton } from '@/components/help/help-button';
 
 export const metadata = { title: 'Admin · Branches' };
 
@@ -16,7 +17,10 @@ export default async function BranchesPage() {
   return (
     <div className="p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="display text-2xl font-semibold">My branches</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="display text-2xl font-semibold">My branches</h1>
+          <HelpButton appArea="admin.branches" />
+        </div>
         <Button asChild><Link href="/admin/branches/new">+ Add branch</Link></Button>
       </div>
       <p className="text-sm text-muted-foreground">Each branch has its own menu, riders, and orders. Open a branch in a new city when you're ready to scale.</p>

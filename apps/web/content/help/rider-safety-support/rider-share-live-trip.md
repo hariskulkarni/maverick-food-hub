@@ -21,7 +21,7 @@ If the link can't be created, you'll see **Could not create share link**. Check 
 
 ## What the other person sees
 
-The link opens a **Live trip** page in any browser – no app or sign-in needed. It shows:
+The link opens a **Live trip** page in any browser. No app or sign-in is needed. It shows:
 
 - your **first name** and your trip status (for example *Rider on shift*, or the delivery stage when the link is tied to a delivery),
 - your **last known location** on a map, with how long ago it was updated and an **Open in Maps** button,

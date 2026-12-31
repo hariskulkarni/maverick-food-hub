@@ -22,7 +22,8 @@ The code is digits only, and you need to enter at least 4 digits. If you acciden
 ### If the code is rejected
 
 - **"Enter the 4-digit code the customer gives you."** or **"Enter at least 4 digits."**: the code is too short.
-- **"That code is incorrect. Ask the customer to read it again."**: the digits don't match. Check them with the customer and try again.
+- **"That code is incorrect. Ask the customer to read it again"**, with the number of tries left: the digits don't match. Check them with the customer before you try again. You have 5 tries for each order.
+- **"Too many incorrect codes. Contact Flavrly support to complete this delivery."**: you have used every try. Stay with the order and contact support from **Profile > Messages** or **Help & Support**.
 - **"No delivery code is set for this order. Contact support."**: the order can't be confirmed with a code. Contact support from **Help & Support**.
 
 ## Add a proof-of-delivery photo (optional)
@@ -35,7 +36,7 @@ The photo is saved with the delivery. It isn't required to confirm the delivery.
 
 ## After confirming
 
-You'll see **Delivered!**. The delivery's earnings are added to your lifetime earnings, and any incentive target you just reached is credited. See [Understand your Earnings tab](help:rider-earnings-screen).
+You'll see **Delivered!**. The delivery's earnings are added to your lifetime earnings, and any incentive target you have now reached is credited. See [Understand your Earnings tab](help:rider-earnings-screen).
 
 ## Good to know
 

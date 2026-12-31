@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import { CalendarClock, Check, Armchair, CircleCheck, UserX, X } from 'lucide-react';
+import { HelpButton } from '@/components/help/help-button';
 
 type Status = 'PENDING' | 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 
@@ -90,7 +91,10 @@ export function ReservationsClient({
           <CalendarClock className="size-5" />
         </div>
         <div>
-          <h1 className="display text-2xl font-semibold">Reservations</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="display text-2xl font-semibold">Reservations</h1>
+            <HelpButton appArea="admin.reservations" />
+          </div>
           <p className="text-sm text-muted-foreground">Upcoming dine-in bookings for this branch.</p>
         </div>
       </header>

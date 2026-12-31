@@ -84,7 +84,7 @@ export function parseMarkdown(src: string): MdBlock[] {
     } else if (img) {
       flushPara();
       flushList();
-      if (isSafeUrl(img[2])) blocks.push({ type: 'image', src: img[2], alt: img[1] });
+      if (isSafeUrl(img[2]) || /^\/[^/\\]/.test(img[2])) blocks.push({ type: 'image', src: img[2], alt: img[1] });
     } else if (bullet || num) {
       flushPara();
       const ordered = !!num;
