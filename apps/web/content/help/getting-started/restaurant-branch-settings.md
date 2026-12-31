@@ -35,4 +35,4 @@ Open **Admin > Branches** (My branches) and tap **+ Add branch**. Enter the name
 - If a branch has active delivery zones, the zone's fee rules are used instead of the base and per-km fee. See [Delivery zones](help:restaurant-delivery-zones) and [Delivery, packing and tax charges](help:restaurant-delivery-packing-charges).
 - A banner appears at the top of Settings when a branch licence needs attention.
 - Pausing orders from the Orders page turns **Accepting orders** off until you resume. See [Pause incoming orders](help:restaurant-pause-orders).
-- The menu, reservations and tables pages and **Pause orders** work on your first active branch. Reports cover all your branches. See [Several restaurants or branches](help:restaurant-multiple-restaurants).
+- Some pages work on one branch only. Reports cover all your branches. See [Several restaurants or branches](help:restaurant-multiple-restaurants).

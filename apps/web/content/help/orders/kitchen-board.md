@@ -22,7 +22,7 @@ Orders appear and move by themselves; you don't need to reload.
 
 ![The kitchen board with a new order and the Accept order and Reject buttons](/tutorials/help-kitchen-new.webp)
 
-1. In **New**, check **Food ready in**, change the minutes if you need to, and tap **Accept order**. If you cannot make it, tap **Reject** and confirm. After you accept, only an admin can cancel.
+1. In **New**, check **Food ready in**, change the minutes if you need to, and tap **Accept order**. If you cannot make it, tap **Reject** and confirm. After you accept, the kitchen cannot cancel the order. Tell your manager. See [Cancel an order](help:restaurant-cancel-orders-refunds).
 2. In **Accepted**, tap **Start preparing**.
 3. In **Preparing**, tap **Food ready**.
 4. For self-pickup and dine-in orders, finish the order from **Ready**:

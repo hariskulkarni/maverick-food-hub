@@ -49,7 +49,7 @@ const WELCOME: TrainingDefault = {
   heroImageUrl: img('1542838132-92c53300491e'),
   contentBlocks: [
     { id: id('w-h1'), type: 'heading', text: 'You\'re officially on the road with Flavrly 🎉' },
-    { id: id('w-p1'), type: 'paragraph', text: 'Flavrly is a two-sided marketplace — customers order, restaurants cook, and you deliver. Every order you complete keeps the platform running and puts money in your wallet. This module covers everything you need to know in your first week: how the app works, what your day looks like, who to contact, and how you get paid.' },
+    { id: id('w-p1'), type: 'paragraph', text: 'Customers order on Flavrly, restaurants cook, and you deliver. Every order you complete keeps the platform running and puts money in your wallet. This module covers everything you need to know in your first week: how the app works, what your day looks like, who to contact, and how you get paid.' },
     { id: id('w-img1'), type: 'image', src: img('1556909114-f6e7ad7d3136'), alt: 'A delivery rider on a scooter', caption: 'Most Flavrly deliveries are within 5 km. We dispatch the closest available rider.' },
 
     { id: id('w-h2'), type: 'heading', text: 'A typical day, end-to-end' },
@@ -324,7 +324,7 @@ const EARNINGS: TrainingDefault = {
 
     { id: id('e-h4'), type: 'heading', text: '3. Surge zones' },
     { id: id('e-img1'), type: 'image', src: img('1597366605946-b5b00de4ea6c'), alt: 'A map showing busy areas', caption: 'Surge is automatic — the engine knows when demand is outpacing supply in an area.' },
-    { id: id('e-p4'), type: 'paragraph', text: 'When demand outstrips supply in an area (e.g. lunch hour in HSR, a sudden downpour in Indiranagar), that area goes "surge" — every delivery picked up there pays an extra 1.2×, 1.5×, or 2.0× of the base + distance. The home screen shows a heat-map of currently surging zones. Positioning yourself in or near a surge zone is the single biggest lever you have.' },
+    { id: id('e-p4'), type: 'paragraph', text: 'When demand outstrips supply in an area (e.g. lunch hour in Brodipet, a sudden downpour in Arundelpet), that area goes "surge" — every delivery picked up there pays an extra 1.2×, 1.5×, or 2.0× of the base + distance. The home screen shows a heat-map of currently surging zones. Positioning yourself in or near a surge zone is the single biggest lever you have.' },
     { id: id('e-cta1'), type: 'callout', tone: 'tip', title: 'Park, don\'t roam',
       body: 'Once you\'re inside a surge zone, park somewhere safe and wait. Riding around burns fuel + time. The next order will find you in under 3 minutes during a real surge.' },
 

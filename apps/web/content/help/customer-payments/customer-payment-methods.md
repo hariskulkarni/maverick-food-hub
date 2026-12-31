@@ -3,7 +3,7 @@ title: Payment methods
 summary: Pay online through the restaurant's payment partner, by UPI where offered, or with cash on delivery. The full breakdown is shown before you pay.
 audience: CUSTOMER
 appArea: customer.payments
-tags: payment, pay now, pending, confirming, upi, card, cash on delivery, cod, razorpay, phonepe, safety
+tags: payment, pay now, pending, confirming, upi, card, cash on delivery, cod, razorpay, safety
 related: customer-coupons-wallet-rewards, customer-refunds, place-an-order
 language: en
 ---
@@ -11,7 +11,7 @@ language: en
 
 **How would you like to pay?** at checkout shows the options available for that restaurant:
 
-- **Pay online** — through the restaurant's payment partner. Depending on the restaurant this is Razorpay (UPI, cards, netbanking and wallets) or PhonePe (UPI, cards and netbanking). The line under the options names the partner, and you pay on its own secure page.
+- **Pay online** — through the restaurant's payment partner. This is Razorpay (UPI, cards, netbanking and wallets). The line under the options names the partner, and you pay on its own secure page.
 - **UPI (Flavrly PG — experimental)** — offered only at some restaurants. You pay by UPI directly, and the order is confirmed after your bank verifies the payment.
 - **Cash on Delivery** — pay the rider when the order arrives. Pickup orders are paid online before the restaurant starts cooking, so this choice is for delivery only.
 

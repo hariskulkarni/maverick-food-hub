@@ -25,7 +25,7 @@ const MSG = {
   outside: 'This place is outside India.',
   notFound: 'We could not find that place. Try the area, town and PIN code, or paste a map link.',
   unreadable: 'We could not read a place from that link. Open it in your maps app, copy the address or the coordinates, and paste those.',
-  needsTown: 'A short plus code needs its town after it, for example XHPF+3R Bengaluru.',
+  needsTown: 'A short plus code needs its town after it, for example 8C4P+MJ Guntur.',
   nearestCode: 'That short code has no town, so this is the match closest to the map you are looking at. Check the pin.',
   empty: 'Type or paste an address, a map link or coordinates.',
   tooLong: 'That text is too long. Paste only the address or the link.',

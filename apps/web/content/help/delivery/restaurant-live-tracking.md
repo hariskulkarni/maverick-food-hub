@@ -33,13 +33,22 @@ Before pickup, a rider is shown heading to your branch. After pickup, they are s
 2. Click a rider pin to see their ETA, recent trail and contact details.
 3. Use this alongside **Admin > Orders**, which shows each order's status and the rider who picked it up.
 
+## Choose a rider for a waiting order
+
+Riders normally take orders themselves. Accepted orders that have no rider yet are listed below the map.
+
+1. Tap **Assign** next to the order.
+2. Choose a rider from the list, or tap **Auto-assign best**.
+
+The list shows only riders who are online now. If the rider cannot take the order, a message tells you why.
+
 ## Find a place on the map
 
 Use the **Find a place** box above the map. Paste or type any of these:
 
 - An address, even one copied from a chat. Leave the PIN code in, it helps.
 - A Google Maps or Apple Maps link, including short share links.
-- Coordinates, such as 12.9352, 77.6245, or a plus code with its town.
+- Coordinates, such as 16.3067, 80.4365, or a plus code with its town.
 
 Pasting searches at once. For typed text, press Enter or **Search**. If several places match, choose one from the list.
 

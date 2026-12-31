@@ -89,7 +89,7 @@ export function BrandsClient({ initial }: { initial: BrandRow[] }) {
           <EmptyState
             icon={Layers}
             title="No umbrella brands yet"
-            description="Create your first to group cuisines under a single hospitality client."
+            description="Create your first brand to group restaurants that belong to one client."
             action={<Button onClick={() => setCreateOpen(true)}><Plus className="size-4" /> New brand</Button>}
           />
         ) : (
@@ -143,7 +143,7 @@ function BrandRowCard({ brand }: { brand: BrandRow }) {
               {brand.tagline && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{brand.tagline}</p>}
               <div className="mt-3 flex flex-wrap gap-3 text-[11px]">
                 <span className="rounded-md border bg-card px-2 py-1">
-                  <span className="text-muted-foreground">Cuisines</span> <strong>{brand.cuisineCount}</strong>
+                  <span className="text-muted-foreground">Restaurants</span> <strong>{brand.cuisineCount}</strong>
                 </span>
                 <span className="rounded-md border bg-card px-2 py-1">
                   <span className="text-muted-foreground">Lifetime</span> <strong>{money(brand.lifetimeRevenue)}</strong>
@@ -211,7 +211,7 @@ function CreateBrandDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>New umbrella brand</DialogTitle>
-          <DialogDescription>Brands group cuisines under one hospitality client.</DialogDescription>
+          <DialogDescription>A brand groups restaurants that belong to one client.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
           <div>

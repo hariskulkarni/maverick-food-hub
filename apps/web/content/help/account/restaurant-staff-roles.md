@@ -15,7 +15,7 @@ Restaurant staff use one of two roles. Each account is linked to your restaurant
 
 - Full access to the restaurant admin at [/admin](/admin): dashboard, orders, menu, promotions, delivery zones, riders, reports, reviews, storefront and settings.
 - Can also open the kitchen board at [/kitchen](/kitchen).
-- Only admins can choose how ready orders reach riders (the dispatch mode) and change order-flow settings. Nobody at the restaurant picks one rider for an order.
+- Only admins can choose how ready orders reach riders (the dispatch mode) and change order-flow settings. Riders normally take orders themselves. For an order that has no rider yet, an admin can also choose one in [Live tracking](help:restaurant-live-tracking).
 - Signs in at [/login?mode=admin](/login?mode=admin&next=/admin).
 
 ## Kitchen

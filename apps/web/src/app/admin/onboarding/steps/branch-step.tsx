@@ -108,7 +108,7 @@ export function BranchStep({ data, draft, saveDraft, complete, refresh }: StepPr
       title="Branch & opening hours"
       intro="Tell us where you cook and when you take orders. The map pin is used to measure delivery distance, so drop it on your kitchen's entrance, not the area centre."
       why="Riders navigate to your pin, delivery fees are measured from it, and customers can only place orders during your opening hours."
-      example={<>“12, 80 Feet Road, Koramangala 4th Block, Bengaluru 560034 · pin 12.9352, 77.6245”. Hours: 11:00–23:00 every day, <b>closed on Mondays</b> as a weekly holiday. For one-off holidays like Diwali, use <b>Pause orders → Until I resume</b> on the Orders screen that morning.</>}
+      example={<>“12, 4th Lane, Brodipet, Guntur 522002 · pin 16.3067, 80.4365”. Hours: 11:00–23:00 every day, <b>closed on Mondays</b> as a weekly holiday. For one-off holidays like Diwali, use <b>Pause orders → Until I resume</b> on the Orders screen that morning.</>}
     >
       {active.length > 1 && (
         <Field label="Branch">
@@ -120,21 +120,21 @@ export function BranchStep({ data, draft, saveDraft, complete, refresh }: StepPr
       {!branchId && <p className="rounded-lg border border-dashed p-3 text-sm">You don&apos;t have a branch yet — fill this in and we&apos;ll create your first one.</p>}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Branch name" hint="Usually the area, e.g. Koramangala">
-          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Koramangala" />
+        <Field label="Branch name" hint="Usually the area, e.g. Brodipet">
+          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Brodipet" />
         </Field>
         <Field label="Branch phone" error={show('phone')} hint="Optional — if different from your main number.">
           <Input inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="+91 80 4123 4567" />
         </Field>
         <Field label="Street address" required error={show('line1')} className="sm:col-span-2">
-          <Input value={f.line1} onChange={(e) => setF({ ...f, line1: e.target.value })} placeholder="12, 80 Feet Road, Koramangala 4th Block" />
+          <Input value={f.line1} onChange={(e) => setF({ ...f, line1: e.target.value })} placeholder="12, 4th Lane, Brodipet" />
         </Field>
         <Field label="City" required error={show('city')}>
-          <Input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} placeholder="Bengaluru" />
+          <Input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} placeholder="Guntur" />
         </Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="State"><Input value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} placeholder="Karnataka" /></Field>
-          <Field label="PIN code" required error={show('postalCode')}><Input inputMode="numeric" maxLength={6} value={f.postalCode} onChange={(e) => setF({ ...f, postalCode: e.target.value })} placeholder="560034" /></Field>
+          <Field label="State"><Input value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} placeholder="Andhra Pradesh" /></Field>
+          <Field label="PIN code" required error={show('postalCode')}><Input inputMode="numeric" maxLength={6} value={f.postalCode} onChange={(e) => setF({ ...f, postalCode: e.target.value })} placeholder="522002" /></Field>
         </div>
       </div>
 
@@ -152,8 +152,8 @@ export function BranchStep({ data, draft, saveDraft, complete, refresh }: StepPr
           onPick={(p) => setF((x) => ({ ...x, lat: String(p.lat), lng: String(p.lng) }))}
         />
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Latitude"><Input inputMode="decimal" value={f.lat} onChange={(e) => setF({ ...f, lat: e.target.value })} placeholder="12.9352" /></Field>
-          <Field label="Longitude"><Input inputMode="decimal" value={f.lng} onChange={(e) => setF({ ...f, lng: e.target.value })} placeholder="77.6245" /></Field>
+          <Field label="Latitude"><Input inputMode="decimal" value={f.lat} onChange={(e) => setF({ ...f, lat: e.target.value })} placeholder="16.3067" /></Field>
+          <Field label="Longitude"><Input inputMode="decimal" value={f.lng} onChange={(e) => setF({ ...f, lng: e.target.value })} placeholder="80.4365" /></Field>
         </div>
         {show('coords') && <p className="text-[11px] text-destructive">{errors.coords}</p>}
       </div>

@@ -83,7 +83,7 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
         if (!mounted.current) return;
         if (Date.now() - started > MAX_POLL_MS) {
           setPhase('failed');
-          setError('Still not confirmed. Collect cash instead, or try again.');
+          setError("Still not confirmed. Ask the customer to check their UPI or bank app. If the money has left their account, do not take cash: try again, or message support.");
           return;
         }
         const delay = POLL_SCHEDULE_MS[Math.min(next, POLL_SCHEDULE_MS.length - 1)];

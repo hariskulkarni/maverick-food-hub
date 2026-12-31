@@ -798,7 +798,7 @@ Some customers prefer not to meet face to face. If the customer asks for contact
 4. Take a proof-of-delivery photo if you like.
 5. Type the code and tap **Confirm delivery**.
 
-Only leave an order at a door or with security when the customer has clearly asked for it.`,
+Only leave an order at a door or with security when the customer or Flavrly support has clearly told you to.`,
       },
       {
         kind: 'TEXT',
@@ -993,6 +993,18 @@ After you tap **I've reached the customer** on a COD order, the card **Customer 
 - **Do not take cash as well** once you see **Paid digitally**.
 - Closing the payment page does not mean the money arrived. Only **Paid digitally** means it did.
 - If the payment does not go through, the app tells you why and the button changes to **Try digital payment again**. Try again or take cash.
+- If the app says online payment is not available for this restaurant, take cash.
+
+### If you see Still not confirmed
+
+The payment can still arrive later. Ask the customer to check their UPI or bank app first.
+
+- **The money has left their account**: do not take cash. Tap **Try digital payment again**. If it is still not confirmed, message support and wait.
+- **The money has not left**: you can take cash. Ask the customer not to pay on that page any more. Then confirm the delivery straight away.
+- **They paid both ways**: raise a **Payment** ticket with the order code. The Flavrly team returns one payment. It does not happen by itself.
+
+### Remember
+
 - A digital payment does not count as cash in your hand.`,
         translations: {
           hi: {
@@ -1018,6 +1030,18 @@ COD ऑर्डर पर **I've reached the customer** दबाने के 
 - **Paid digitally** दिखने के बाद **कैश न लें**।
 - पेमेंट पेज बंद होने का मतलब यह नहीं कि पैसे आ गए। सिर्फ़ **Paid digitally** का मतलब है कि पैसे आ गए।
 - पेमेंट न हो तो ऐप कारण बताता है और बटन **Try digital payment again** बन जाता है। दोबारा कोशिश करें या कैश लें।
+- अगर ऐप बताए कि इस रेस्टोरेंट के लिए ऑनलाइन पेमेंट उपलब्ध नहीं है, तो कैश लें।
+
+### अगर Still not confirmed दिखे
+
+पेमेंट बाद में भी आ सकता है। पहले ग्राहक से उनका UPI या बैंक ऐप देखने को कहें।
+
+- **खाते से पैसे कट गए हैं**: कैश न लें। **Try digital payment again** दबाएं। फिर भी कन्फ़र्म न हो तो सपोर्ट को मैसेज करें और इंतज़ार करें।
+- **पैसे नहीं कटे हैं**: आप कैश ले सकते हैं। ग्राहक से कहें कि अब उस पेज पर पेमेंट न करें। फिर तुरंत डिलीवरी कन्फ़र्म करें।
+- **दोनों तरह से पैसे दे दिए**: ऑर्डर कोड के साथ **Payment** टिकट बनाएं। Flavrly टीम एक पेमेंट लौटाती है। यह अपने आप नहीं होता।
+
+### याद रखें
+
 - डिजिटल पेमेंट आपके हाथ के कैश में नहीं गिना जाता।`,
           },
         },
@@ -1033,11 +1057,10 @@ Open the **Earnings** tab and tap **Cash in Hand**. The top card, **CASH TO DEPO
 
 ### Hand in the cash
 
-1. Take the cash to your branch.
-2. Give it to the staff with the order codes from the list.
-3. Ask them to record it while you are there.
+- **Fleet riders**: hand the cash to the Flavrly team. If you do not know where, ask in a **Payment** ticket.
+- **Dedicated riders**: hand the cash to your own restaurant.
 
-You cannot mark cash as handed in yourself. The order moves to **Settled** after the team records it. Pull down on the screen to refresh.
+Give the order codes from the list with the cash. Only the Flavrly team can record it. Neither you nor the restaurant staff can do it. The order moves to **Settled** after Flavrly records it. Pull down on the screen to refresh.
 
 ### There is a limit on cash
 
@@ -1052,7 +1075,7 @@ A fleet rider can hold only a limited amount of COD cash. The limit is ₹3,000 
 
 ### If you see a Mismatch
 
-Talk to your branch. You can also open **Help & Support**, tap **Raise a ticket**, choose **Payment** and give the order code.`,
+Open **Help & Support**, tap **Raise a ticket**, choose **Payment** and give the order code.`,
         translations: {
           hi: {
             title: 'Cash in Hand और कैश जमा करना',
@@ -1064,11 +1087,10 @@ Talk to your branch. You can also open **Help & Support**, tap **Raise a ticket*
 
 ### कैश जमा करें
 
-1. कैश अपनी ब्रांच पर ले जाएं।
-2. लिस्ट के ऑर्डर कोड के साथ स्टाफ़ को दें।
-3. वहीं रहते हुए उनसे इसे दर्ज करने को कहें।
+- **फ़्लीट राइडर**: कैश Flavrly टीम को दें। कहां देना है, यह पता न हो तो **Payment** टिकट में पूछें।
+- **डेडिकेटेड राइडर**: कैश अपने रेस्टोरेंट को दें।
 
-आप ख़ुद कैश को जमा हुआ नहीं दिखा सकते। टीम के दर्ज करने के बाद ऑर्डर **Settled** में चला जाता है। रीफ़्रेश करने के लिए स्क्रीन को नीचे खींचें।
+कैश के साथ लिस्ट के ऑर्डर कोड भी दें। इसे सिर्फ़ Flavrly टीम दर्ज कर सकती है। न आप, न रेस्टोरेंट का स्टाफ़। Flavrly के दर्ज करने के बाद ऑर्डर **Settled** में चला जाता है। रीफ़्रेश करने के लिए स्क्रीन को नीचे खींचें।
 
 ### कैश की एक सीमा है
 
@@ -1083,7 +1105,7 @@ Talk to your branch. You can also open **Help & Support**, tap **Raise a ticket*
 
 ### अगर Mismatch दिखे
 
-अपनी ब्रांच से बात करें। आप **Help & Support** खोलकर **Raise a ticket** भी दबा सकते हैं। **Payment** चुनें और ऑर्डर कोड लिखें।`,
+**Help & Support** खोलकर **Raise a ticket** दबाएं। **Payment** चुनें और ऑर्डर कोड लिखें।`,
           },
         },
       },
@@ -1146,8 +1168,8 @@ COD कैश आपकी कमाई का हिस्सा नहीं �
           'Open Cash in Hand and check the CASH TO DEPOSIT amount',
           'Count the COD cash you are carrying and make sure it matches',
           'Keep COD cash separate from your personal money',
-          'Hand in the cash at your branch as soon as you can, with the order codes',
-          'Ask the staff to record it while you are there',
+          'Hand in the cash as soon as you can, with the order codes: to the Flavrly team, or to your restaurant if you are a dedicated rider',
+          'Later, check that the orders have moved to Settled',
           'Check for any Mismatch status and raise a Payment ticket if you see one',
         ],
         translations: {
@@ -1158,8 +1180,8 @@ COD कैश आपकी कमाई का हिस्सा नहीं �
               'Cash in Hand खोलें और CASH TO DEPOSIT की रकम देखें',
               'अपने पास का COD कैश गिनें और देखें कि रकम मेल खाती है',
               'COD कैश को अपने निजी पैसों से अलग रखें',
-              'जितनी जल्दी हो सके, ऑर्डर कोड के साथ कैश अपनी ब्रांच पर जमा करें',
-              'वहीं रहते हुए स्टाफ़ से इसे दर्ज करने को कहें',
+              'जितनी जल्दी हो सके, ऑर्डर कोड के साथ कैश जमा करें: Flavrly टीम को, या डेडिकेटेड राइडर हों तो अपने रेस्टोरेंट को',
+              'बाद में देखें कि वे ऑर्डर Settled में चले गए हैं',
               'देखें कि कहीं Mismatch तो नहीं है, और हो तो Payment टिकट बनाएं',
             ],
           },
@@ -1272,23 +1294,23 @@ COD कैश आपकी कमाई का हिस्सा नहीं �
         options: [
           'Ignore it; it will clear itself',
           'Pay the difference to the next customer',
-          'Talk to your branch, or raise a Payment ticket with the order code',
+          'Raise a Payment ticket with the order code',
           'Withdraw your earnings quickly before it is noticed',
         ],
         correctIndex: 2,
         explanation:
-          'A Mismatch needs attention. Talk to your branch or raise a Payment ticket in Help & Support with the order code.',
+          'A Mismatch needs attention. Raise a Payment ticket in Help & Support with the order code.',
         translations: {
           hi: {
             prompt: 'Cash in Hand में आपके एक COD ऑर्डर पर Mismatch दिख रहा है। क्या करें?',
             options: [
               'नज़रअंदाज़ करें; अपने आप ठीक हो जाएगा',
               'अंतर की रकम अगले ग्राहक को दे दें',
-              'अपनी ब्रांच से बात करें, या ऑर्डर कोड के साथ Payment टिकट बनाएं',
+              'ऑर्डर कोड के साथ Payment टिकट बनाएं',
               'किसी के देखने से पहले जल्दी अपनी कमाई निकाल लें',
             ],
             explanation:
-              'Mismatch पर ध्यान देना ज़रूरी है। अपनी ब्रांच से बात करें या Help & Support में ऑर्डर कोड के साथ Payment टिकट बनाएं।',
+              'Mismatch पर ध्यान देना ज़रूरी है। Help & Support में ऑर्डर कोड के साथ Payment टिकट बनाएं।',
           },
         },
       },
@@ -1341,11 +1363,11 @@ If the app cannot put you online, it tells you why. A common reason is a documen
 
 ### Before you switch on
 
-- Allow **location**. The first time you go online, the app shows **Location while you're online**. Tap **Continue** and choose **Allow all the time** (Android) or **Always** (iPhone).
+- Allow **location**. The first time you go online, the app shows **Location while you're online**. Tap **Continue** and choose **Allow all the time**.
 - Allow **notifications**, so you hear new orders.
 - Keep your phone charged and your internet on.
 
-Flavrly uses your location while you are online or on a delivery. It stops when you go offline or sign out. While it runs on Android, a notification says **You're online** or **Delivery in progress**.
+Flavrly uses your location while you are online or on a delivery. It stops when you go offline or sign out. While it runs, a notification says **You're online** or **Delivery in progress**.
 
 ### If you see You were set offline
 
@@ -1370,11 +1392,11 @@ Tap **Take a break** on Home and pick 15, 30 or 60 minutes. During a break you g
 
 ### चालू करने से पहले
 
-- **लोकेशन** की अनुमति दें। पहली बार ऑनलाइन होने पर ऐप **Location while you're online** दिखाता है। **Continue** दबाएं और **Allow all the time** (Android) या **Always** (iPhone) चुनें।
+- **लोकेशन** की अनुमति दें। पहली बार ऑनलाइन होने पर ऐप **Location while you're online** दिखाता है। **Continue** दबाएं और **Allow all the time** चुनें।
 - **नोटिफ़िकेशन** की अनुमति दें, ताकि नए ऑर्डर की आवाज़ सुनाई दे।
 - फ़ोन चार्ज रखें और इंटरनेट चालू रखें।
 
-Flavrly आपकी लोकेशन तब इस्तेमाल करता है जब आप ऑनलाइन हों या डिलीवरी पर हों। ऑफ़लाइन होने या साइन आउट करने पर यह बंद हो जाता है। Android पर इस दौरान **You're online** या **Delivery in progress** का नोटिफ़िकेशन दिखता है।
+Flavrly आपकी लोकेशन तब इस्तेमाल करता है जब आप ऑनलाइन हों या डिलीवरी पर हों। ऑफ़लाइन होने या साइन आउट करने पर यह बंद हो जाता है। इस दौरान **You're online** या **Delivery in progress** का नोटिफ़िकेशन दिखता है।
 
 ### अगर You were set offline दिखे
 

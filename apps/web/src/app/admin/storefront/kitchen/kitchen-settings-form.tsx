@@ -175,7 +175,7 @@ export function KitchenSettingsForm({ restaurantId, restaurantName, initial }: {
               <SwitchRow key={k} label={SHOW_LABEL[k]} on={ticket.show[k]} onChange={(on) => setTicket({ show: { ...ticket.show, [k]: on } })}
                 hint={k === 'orderNotes' ? 'Customers often write allergies here. Recommended: on.' : k === 'customerPhone' ? 'Recommended: off. The kitchen does not need it, and tickets get left lying around.' : undefined} />
             ))}
-            <Hint>The order number, dishes, quantities, options and notes on a dish always print.</Hint>
+            <Hint>The order code, dishes, quantities, options and notes on a dish always print.</Hint>
           </fieldset>
           <Choices label="Options (size, extras)" options={MODIFIER_STYLES} text={(m) => MODIFIER_LABEL[m]} value={ticket.modifiers} onChange={(modifiers) => setTicket({ modifiers })} />
           <SwitchRow label="Add up identical dishes" hint="Two lines of the same dish become one line with quantity 2, only when the options and notes are the same. Recommended: on." on={ticket.combine} onChange={(combine) => setTicket({ combine })} />

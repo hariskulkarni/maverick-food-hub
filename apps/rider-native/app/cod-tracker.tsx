@@ -180,7 +180,7 @@ export default function CodTrackerScreen() {
             <Text style={styles.heroAmount}>{rupees(cashInHand)}</Text>
             <Text style={styles.heroSub}>
               {cashInHand > 0
-                ? 'Hand this over at your branch to keep your account clean'
+                ? 'Fleet riders: hand this to the Flavrly team. Dedicated riders: hand it to your restaurant.'
                 : "You're all settled — no cash pending"}
             </Text>
           </View>
@@ -189,8 +189,8 @@ export default function CodTrackerScreen() {
           <View style={styles.explainer}>
             <Ionicons name="information-circle-outline" size={18} color={colors.textMuted} />
             <Text style={styles.explainerText}>
-              COD cash you collect from customers stays in your hand until you deposit it
-              at the branch. Deposit regularly so your balance always reconciles.
+              COD cash you collect from customers stays on your account until Flavrly
+              records it as handed in. Hand it in regularly.
             </Text>
           </View>
 

@@ -25,7 +25,7 @@ export const DISCOVERY_BANNERS: DiscoveryBanner[] = [
   },
   {
     src: '/banners/discovery-2.jpg',
-    alt: 'No third parties — fresh food directly from Bowl & Barbeque',
+    alt: 'Order fresh food directly from Bowl & Barbeque',
     fallback: 'from-[#7a1f9e] via-[#c41f8a] to-[#ff5a2c]'
   },
   {

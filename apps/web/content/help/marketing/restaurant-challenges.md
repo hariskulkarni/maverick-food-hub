@@ -30,7 +30,7 @@ Each challenge shows its goal, its reward, how many customers take part and its 
 
 - A number of orders.
 - An amount spent.
-- Different cuisines tried.
+- Different restaurants ordered from.
 - A run of weekend orders.
 - The customer's first orders.
 

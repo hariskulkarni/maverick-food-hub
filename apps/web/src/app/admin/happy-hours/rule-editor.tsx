@@ -270,7 +270,7 @@ export function RuleEditor({
                 required
                 value={draft.name}
                 onChange={(v) => patch('name', v)}
-                placeholder="e.g. Weekday cocktails"
+                placeholder="e.g. Weekday lunch biryani"
               />
               <Field
                 label="Priority (higher wins)"

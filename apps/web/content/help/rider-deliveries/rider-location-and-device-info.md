@@ -15,7 +15,7 @@ Flavrly records the items below **only while you are online or on an active deli
 
 - **Location**: your GPS position about every 30 seconds while you wait for orders, and about every 15 seconds or 30 metres on a delivery. This builds the route of each delivery.
 - **Online and offline times**: when you go online or offline, when the app stops responding and you are set offline automatically, and when your signal is lost and comes back during a delivery.
-- **Device and network info**: your phone model, Android or iOS version, Flavrly app version, network type (Wi-Fi or mobile data, plus 4G or 5G when your phone reports it), battery level and whether the phone is charging.
+- **Device and network info**: your phone model, Android version, Flavrly app version, network type (Wi-Fi or mobile data, plus 4G or 5G when your phone reports it), battery level and whether the phone is charging.
 
 ## Checking location and app are genuine (fraud prevention)
 
@@ -42,7 +42,9 @@ If something looks off, your account may be reviewed by the Flavrly team. Nothin
 
 ## Who can see it
 
-Only the Flavrly platform team, on your rider page. Restaurants and customers see your live position only during their own delivery, as before.
+- **Customers** see where you are now, only while you deliver their order.
+- **Restaurants** see where you are now and your route for their order, only while you work on it.
+- **The Flavrly team** can see your live position and everything else on this page, on your rider page. Restaurants and customers never see your online times or your device, network and battery info.
 
 ## How long it is kept
 

@@ -1,6 +1,6 @@
 ---
 title: Use the help center in the rider app
-summary: Search guides on shifts, deliveries, earnings, payouts and safety, read them offline, switch to Hindi, and raise a ticket if you're still stuck.
+summary: Search guides on shifts, deliveries, earnings, payouts and safety, read them offline, change the language, and raise a ticket if you're still stuck.
 audience: RIDER
 appArea: rider.support
 tags: help center, help, search, offline, hindi, support
@@ -15,9 +15,9 @@ Go to **Profile > Help & Support**, then tap the **Help center** card under **HE
 
 Type at least two letters in **Search help…**. If nothing matches, try other words or raise a support ticket.
 
-## Hindi or English
+## Change the language
 
-Tap **हिं** / **EN** at the top right of the help center to switch language. On an article, tap **हिंदी में पढ़ें** or **Read in English** when the other version exists. If an article has no Hindi version, you see the English one.
+Tap the language button at the top right of the help center. An article that also exists in another language has a button for it. If an article is not available in your language, you see the English one.
 
 ## Reading offline
 

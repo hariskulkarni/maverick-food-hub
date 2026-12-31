@@ -364,7 +364,7 @@ function PlacesCard({ part, qs, onChanged }: { part: PlacesPart; qs: string; onC
           <div className="space-y-3">
             <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); search(); }}>
               <Label htmlFor="places-q" className="sr-only">Search your restaurant on Google</Label>
-              <Input id="places-q" className="min-h-[44px]" placeholder="Restaurant name and area, e.g. Biryani House Indiranagar"
+              <Input id="places-q" className="min-h-[44px]" placeholder="Restaurant name and area, e.g. Biryani House Brodipet"
                 value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
               <Button type="submit" size="sm" className="min-h-[44px] w-full sm:w-auto" disabled={busy !== null || query.trim().length < 2}>
                 <Search className="size-4" /> {busy === 'search' ? 'Searching...' : 'Search'}

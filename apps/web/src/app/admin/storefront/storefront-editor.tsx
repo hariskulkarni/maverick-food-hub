@@ -286,7 +286,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                       </div>
                     </div>
                   ) : (
-                    <Input placeholder="Image URL (e.g. /banners/slide1.jpg or https://…)" value={s.src} onChange={(e) => setSlide(i, { src: e.target.value })} className="h-9" />
+                    <Input placeholder="Image link, e.g. https://…" value={s.src} onChange={(e) => setSlide(i, { src: e.target.value })} className="h-9" />
                   )}
                   <div className="grid grid-cols-2 gap-2">
                     <Input placeholder="Headline (optional)" value={s.headline ?? ''} onChange={(e) => setSlide(i, { headline: e.target.value })} className="h-9" />
@@ -301,7 +301,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                 </div>
               ))}
               <Button size="sm" variant="outline" onClick={addSlide}><Plus className="size-4" /> Add slide</Button>
-              <p className="text-[11px] text-muted-foreground">Tip: upload images under Menu → image upload or drop files into <span className="font-mono">public/banners/</span>, then paste the path here.</p>
+              <p className="text-[11px] text-muted-foreground">Tip: paste the web address (link) of an image that is already online.</p>
             </div>
           </>
         )}
@@ -556,7 +556,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
 
       {section === 'hero' && (<>
       {/* LAYOUT */}
-      <Section title="Info bar (under the hero)" subtitle="The status row beneath your banner — open status, delivery time, rating, city and the verified badge. Hide any chip, or fix the delivery time / rating.">
+      <Section title="Info bar (under the hero)" subtitle="The status row beneath your banner — open status, delivery time, rating, city and the verified badge. Hide any of them, or set the delivery time yourself.">
         <div className="grid sm:grid-cols-2 gap-2">
           <Toggle on={cfg.infoBar.showOpen} onClick={() => setInfoBar({ showOpen: !cfg.infoBar.showOpen })} label="Open / closed status" />
           <Toggle on={cfg.infoBar.showEta} onClick={() => setInfoBar({ showEta: !cfg.infoBar.showEta })} label="Delivery time" />

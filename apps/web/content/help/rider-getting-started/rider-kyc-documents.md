@@ -41,10 +41,12 @@ Tap a document with an eye icon to open it full-screen. That way you can show it
 
 ## What the statuses mean
 
-- **PENDING**: submitted and waiting for review.
-- **APPROVED**: verified.
-- **REJECTED**: not accepted. Submit a corrected document.
-- **EXPIRED**: the document is past its validity. Submit a current one.
+- **Pending review**: submitted and waiting for review.
+- **Approved**: verified.
+- **Rejected**: not accepted. Submit a corrected document.
+- **Expired**: the document is past its validity. Submit a current one.
+
+Older app versions show these in capital letters on the **Profile** tab, and **PENDING** instead of **Pending review**. The meaning is the same.
 
 ## Good to know
 
@@ -52,5 +54,5 @@ Tap a document with an eye icon to open it full-screen. That way you can show it
 - A rejected document shows the reason on its card. Fix that, then upload it again.
 - **My documents** also shows documents that are missing, and those that expire within 30 days.
 - PAN and driving licence numbers may be checked automatically against official records after they're submitted. Insurance and RC documents are reviewed by the Flavrly team.
-- When a document is replaced, it goes back to **PENDING** until it's reviewed again.
+- When a document is replaced, it goes back to **Pending review** until it's reviewed again.
 - Driving licence, insurance and RC documents need an expiry date in the future.
