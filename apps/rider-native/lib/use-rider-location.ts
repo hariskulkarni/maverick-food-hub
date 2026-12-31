@@ -18,6 +18,7 @@
  * feeds the in-app map and sends nothing, so points aren't duplicated.
  */
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import { api } from './api';
 import { isBackgroundTrackingActive } from './background-location';
@@ -33,6 +34,16 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
   const [position, setPosition] = useState<LatLng | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
+  /** Counts the returns to the app without permission: the rider may have changed it in the settings. */
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    if (!permissionDenied) return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setRecheck((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, [permissionDenied]);
+
   const { orderId, enabled } = opts;
   // On an active delivery we want the tightest possible fix; while merely
   // online, High is accurate enough and far easier on the battery.
@@ -43,9 +54,13 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
 
     let cancelled = false;
     let subscription: Location.LocationSubscription | null = null;
+    let watching = false;
 
     (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      // Ask only once: the question itself takes the rider out of the app and back.
+      const { status } = await (recheck
+        ? Location.getForegroundPermissionsAsync()
+        : Location.requestForegroundPermissionsAsync());
       if (cancelled) return;
       if (status !== 'granted') {
         setPermissionDenied(true);
@@ -54,14 +69,16 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
       setPermissionDenied(false);
 
       // Push an immediate fix so the fleet map shows the rider the moment they
-      // go online, instead of waiting for the first watch callback.
-      try {
-        const first = await Location.getCurrentPositionAsync({
-          accuracy: onDelivery
-            ? Location.Accuracy.BestForNavigation
-            : Location.Accuracy.High,
-        });
-        if (!cancelled) {
+      // go online, instead of waiting for the first watch callback. Not awaited:
+      // with a weak GPS signal it can take minutes, and the watch must run meanwhile.
+      Location.getCurrentPositionAsync({
+        accuracy: onDelivery
+          ? Location.Accuracy.BestForNavigation
+          : Location.Accuracy.High,
+        // The watch below asks to turn location on. Two questions at once are too many.
+        mayShowUserSettingsDialog: false,
+      }).then((first) => {
+        if (!cancelled && !watching) {
           const lat = first.coords.latitude;
           const lng = first.coords.longitude;
           setPosition({ lat, lng, accuracy: first.coords.accuracy ?? undefined });
@@ -72,13 +89,13 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
             api.sendLocation(lat, lng, orderId ?? undefined, undefined, first.timestamp, accuracy, mocked).catch(() => {});
           }
         }
-      } catch {
+      }).catch(() => {
         // Non-fatal — the watch below will deliver the first fix shortly.
-      }
-      if (cancelled) return;
+      });
 
-      subscription = await Location.watchPositionAsync(
+      const watch = (mayShowUserSettingsDialog: boolean) => Location.watchPositionAsync(
         {
+          mayShowUserSettingsDialog,
           accuracy: onDelivery
             ? Location.Accuracy.BestForNavigation
             : Location.Accuracy.High,
@@ -92,6 +109,7 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
         },
         (loc) => {
           if (cancelled) return;
+          watching = true;
           const lat = loc.coords.latitude;
           const lng = loc.coords.longitude;
           // coords.speed is m/s and can be null or -1 when unknown.
@@ -108,13 +126,17 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
           }
         }
       );
-    })();
+      // Location is off and the rider said no: wait quietly, so positions come once it is turned on.
+      const sub = await watch(true).catch(() => watch(false));
+      if (cancelled) sub.remove();
+      else subscription = sub;
+    })().catch(() => {});
 
     return () => {
       cancelled = true;
       subscription?.remove();
     };
-  }, [enabled, orderId, onDelivery]);
+  }, [enabled, orderId, onDelivery, recheck]);
 
   return { position, permissionDenied };
 }

@@ -29,6 +29,22 @@ export function GoogleMapsButton({ target }: { target: NavTarget }) {
   );
 }
 
+/** Shown once the rider is at the stop, by a straight line to the pin. */
+export function AtStopNote({ metres }: { metres: number }) {
+  return (
+    <View style={styles.atStop} accessibilityLiveRegion="polite">
+      <Ionicons name="flag" size={22} color={colors.success} />
+      <View style={styles.flex}>
+        <View style={styles.atStopRow}>
+          <Text style={styles.eta}>You are near the pin</Text>
+          <Text style={styles.eta}>{distanceText(metres)}</Text>
+        </View>
+        <Text style={styles.note}>Not the right place? Check the written address, or call.</Text>
+      </View>
+    </View>
+  );
+}
+
 export function RouteCard({
   route,
   label,
@@ -39,10 +55,12 @@ export function RouteCard({
   label: string;
   target: NavTarget;
 }) {
-  const { eta, track, failed } = route;
+  const { eta, track, failed, atStopM } = route;
   return (
     <View style={styles.card}>
-      {eta ? (
+      {atStopM != null ? (
+        <AtStopNote metres={atStopM} />
+      ) : eta ? (
         <View style={styles.row}>
           <Ionicons name="navigate-circle" size={24} color={colors.primary} />
           <View style={styles.flex}>
@@ -83,6 +101,15 @@ const styles = StyleSheet.create({
   },
   eta: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   note: { marginTop: 2, fontSize: font.size.sm, color: colors.text },
+  atStop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSoft,
+  },
+  atStopRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   google: {
     flexDirection: 'row',
     alignItems: 'center',

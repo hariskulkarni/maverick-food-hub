@@ -10,7 +10,16 @@ import { colors, font, spacing } from '../lib/theme';
 import type { LatLng } from '../lib/geo';
 import { useMapStyle } from '../lib/map-style';
 
-export function BaseMap({ children, inPage = true }: { children: ReactNode; /** False for a map that fills the screen. */ inPage?: boolean }) {
+export function BaseMap({
+  children,
+  inPage = true,
+  onLongPress,
+}: {
+  children: ReactNode;
+  /** False for a map that fills the screen. */
+  inPage?: boolean;
+  onLongPress?: (p: LatLng) => void;
+}) {
   const mapStyle = useMapStyle();
   if (!mapStyle) {
     return (
@@ -27,7 +36,16 @@ export function BaseMap({ children, inPage = true }: { children: ReactNode; /** 
         // The faster view does not scroll or round its corners with the page on Android.
         androidView={inPage ? 'texture' : 'surface'}
         touchPitch={false}
-        compass={false}
+        // Shows only on a turned map: a tap turns it back to north. Clear of the buttons and the legend.
+        compass
+        compassPosition={inPage ? { top: spacing.sm, right: spacing.sm } : { top: spacing.sm, left: spacing.sm }}
+        onLongPress={
+          onLongPress &&
+          ((e) => {
+            const [lng, lat] = e.nativeEvent.lngLat;
+            onLongPress({ lat, lng });
+          })
+        }
         logo={false}
         attribution={false}
       >

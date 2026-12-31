@@ -6,6 +6,7 @@
  * Backed by:
  *   GET    /api/rider/heatmap
  *   POST   /api/rider/places/resolve
+ *   POST   /api/rider/places/address
  *   POST   /api/rider/route
  *   POST   /api/rider/stops
  *   POST   /api/geo/route
@@ -46,6 +47,8 @@ export interface FoundPlace {
   lat: number;
   lng: number;
   label: string;
+  /** The rider pressed and held this point on the map. */
+  marked?: true;
 }
 
 export interface FindPlaceResponse {
@@ -122,6 +125,10 @@ export const dispatch = {
       method: 'POST',
       body: { text, near: near && { lat: near.lat, lng: near.lng } },
     }),
+
+  /** The address nearest to a point, or null when the map has none. */
+  addressAt: ({ lat, lng }: LatLng) =>
+    apiRequest<{ label: string | null }>('/api/rider/places/address', { method: 'POST', body: { lat, lng } }),
 
   /** Road route to this assignment's next stop. The server picks the stop. */
   riderRoute: (assignmentId: string, from: LatLng) =>
