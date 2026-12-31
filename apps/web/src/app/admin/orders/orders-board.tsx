@@ -9,7 +9,7 @@ import { PhoneBadge } from '@/components/phone-orders/phone-badge';
 import { useSSE } from '@/hooks/use-sse';
 import { useStaffSession } from '@/hooks/use-staff-session';
 import { PAYMENT_STATE_LABEL, exactMoney, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
-import { fmtDate } from '@/lib/utils';
+import { fmtDate, stepStatus } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
@@ -30,7 +30,7 @@ export const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'PENDING', label: 'Pending', match: (o: any) => o.status === 'RECEIVED' },
   { key: 'PREPARING', label: 'Preparing', match: (o: any) => ['ACCEPTED', 'PREPARING', 'READY'].includes(o.status) },
-  { key: 'OUT', label: 'Out for delivery', match: (o: any) => o.status === 'OUT_FOR_DELIVERY' },
+  { key: 'OUT', label: 'Out for delivery', match: (o: any) => stepStatus(o.status) === 'OUT_FOR_DELIVERY' },
   { key: 'COMPLETED', label: 'Completed', match: (o: any) => o.status === 'DELIVERED' },
   { key: 'CANCELLED', label: 'Cancelled', match: (o: any) => isCancelledStatus(o.status) },
   { key: 'COD', label: 'COD', match: (o: any) => o.paymentMethod === 'COD' },
@@ -439,7 +439,7 @@ export function OrdersBoard({
                 {o.status === 'RECEIVED' && (
                   <>
                     <Button size="sm" disabled={busy[o.id]} onClick={() => transition(o.id, 'ACCEPTED')}><Check className="size-4" /> Accept</Button>
-                    <Button size="sm" variant="outline" disabled={busy[o.id]} onClick={() => transition(o.id, 'CANCELLED_BY_RESTAURANT', { note: 'Rejected by restaurant' })}>
+                    <Button size="sm" variant="outline" disabled={busy[o.id]} onClick={() => { if (confirm(`Reject order ${o.code}? If the customer has paid, they are refunded.`)) transition(o.id, 'CANCELLED_BY_RESTAURANT', { note: 'Rejected by restaurant' }); }}>
                       <X className="size-4" /> Reject
                     </Button>
                   </>

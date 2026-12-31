@@ -49,6 +49,8 @@ export default async function OffersPage() {
     include: {
       appliesToCategories: { select: { categoryId: true } },
       appliesToItems: { select: { menuItemId: true } },
+      // The editor saves the hours it was given: left out here, every save would delete them.
+      schedules: { select: { dayOfWeek: true, startMin: true, endMin: true } },
       _count: { select: { redemptions: true } }
     }
   });

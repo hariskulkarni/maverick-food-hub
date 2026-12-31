@@ -211,7 +211,7 @@ function DietPicker({ diet, setDiet, compact = false }: { diet: Diet; setDiet: (
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${active ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent text-muted-foreground'} ${o.cls}`}
           >
             {Icon && <Icon className="size-3" />}
-            {compact && o.value === 'all' ? '·' : o.label}
+            {o.label}
           </button>
         );
       })}

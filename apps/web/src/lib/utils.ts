@@ -130,6 +130,12 @@ export const STATUS_PROGRESSION = ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY',
 const COUNTER_PROGRESSION = STATUS_PROGRESSION.filter((s) => s !== 'OUT_FOR_DELIVERY');
 export const orderSteps = (fulfillmentType?: string | null): readonly string[] =>
   !fulfillmentType || fulfillmentType === 'DELIVERY' ? STATUS_PROGRESSION : COUNTER_PROGRESSION;
+const STEP_OF: Record<string, string> = {
+  RIDER_ASSIGNED: 'READY', RIDER_REACHED_RESTAURANT: 'READY', PICKED_UP: 'OUT_FOR_DELIVERY',
+  RIDER_REACHED_CUSTOMER: 'OUT_FOR_DELIVERY', DELIVERY_OTP_FAILED: 'OUT_FOR_DELIVERY', CUSTOMER_UNREACHABLE: 'OUT_FOR_DELIVERY',
+};
+/** The progress step a status belongs to: a rider at the door is still on the way. */
+export const stepStatus = (status: string): string => STEP_OF[status] ?? status;
 /** What the customer reads for a status: a pickup order is collected, not delivered. */
 export const customerStatusLabel = (status: string, fulfillmentType?: string | null): string =>
   status === 'DELIVERED' && fulfillmentType === 'PICKUP' ? 'Collected'

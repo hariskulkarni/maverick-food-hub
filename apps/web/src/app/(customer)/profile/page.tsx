@@ -5,7 +5,7 @@ import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { money, fmtDate } from '@/lib/utils';
+import { customerStatusLabel, money, fmtDate } from '@/lib/utils';
 import { Gift, ArrowRight } from 'lucide-react';
 import { remainingBalance } from '@/server/signup-bonus';
 import { LogoutButton } from './logout-button';
@@ -166,7 +166,7 @@ export default async function ProfilePage() {
                   <li key={o.id} className="flex items-center justify-between py-3">
                     <div>
                       <Link href={`/orders/${o.id}`} className="font-medium hover:text-primary">{o.code}</Link>
-                      <div className="text-xs text-muted-foreground">{o.status} · {fmtDate(o.placedAt)}</div>
+                      <div className="text-xs text-muted-foreground">{customerStatusLabel(o.status, o.fulfillmentType)} · {fmtDate(o.placedAt)}</div>
                     </div>
                     <div className="text-sm font-semibold">{money(o.total as any)}</div>
                   </li>
