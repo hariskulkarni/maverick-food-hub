@@ -1,12 +1,13 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { AssignmentStatus, OrderStatus } from '@prisma/client';
+import { AssignmentStatus, OrderStatus, PaymentMethod } from '@prisma/client';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { transitionOrder, OrderTransitionError } from '@/server/orders';
 import { applyIncentivesForDelivery } from '@/server/rider-payments';
 import { normalizeOtp } from '@/lib/utils';
 import { log } from '@/server/log';
+import { takeCashInstead } from '@/server/payments/cash-instead';
 import { rateLimit } from '@/server/http/rate-limit';
 import { MAX_DELIVERY_OTP_ATTEMPTS, RIDER_DELIVERABLE_ORDER_STATES } from '@/server/rider-delivery-rules';
 
@@ -130,6 +131,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // The right code costs no try (a failed hand-over can be repeated).
   await prisma.riderAssignment.updateMany({ where: { id: a.id }, data: { deliveryOtpAttempts: { decrement: 1 } } });
+
+  // Cash order: the customer may have paid online meanwhile, or may still be able to. Same check as the app's "Take cash instead".
+  if (a.order.paymentMethod === PaymentMethod.COD) {
+    const cash = await takeCashInstead(a.order.id, profile.id, true);
+    if (!cash.go) return fail(409, `cash-${cash.answer.toLowerCase()}`, cash.message);
+  }
 
   // Verified. Record the OTP fact, then the DELIVERED transition is the
   // single-winner write that credits the rider.

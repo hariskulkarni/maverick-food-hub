@@ -20,6 +20,37 @@ import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 export const COD_CASH_HELD_STATUSES = ['COLLECTED', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING'] as const;
 
 /**
+ * What the rider was last told about the online payment of a cash order, kept as a sentence in CodCollection.notes.
+ * CASH also means: from here on the rider counts as holding the cash, even before the delivery is confirmed.
+ */
+const RIDER_TOLD = {
+  CASH: 'Rider told to take cash.',
+  PAID: 'Rider told that the order is paid online.',
+  UNSURE: 'Rider told that an online payment may still arrive.',
+} as const;
+export type RiderTold = keyof typeof RIDER_TOLD;
+
+export const riderTold = (notes: string | null | undefined): RiderTold | null =>
+  (Object.keys(RIDER_TOLD) as RiderTold[]).find((k) => notes?.includes(RIDER_TOLD[k])) ?? null;
+
+/** The notes with this as the only thing the rider was told; null removes it. */
+export function withRiderTold(notes: string | null | undefined, told: RiderTold | null): string | null {
+  const rest = Object.values(RIDER_TOLD).reduce((s, t) => s.replace(t, ''), notes ?? '').replace(/ {2,}/g, ' ').trim();
+  return [rest, told && RIDER_TOLD[told]].filter(Boolean).join(' ') || null;
+}
+
+/**
+ * PAID: the rider's screen now says "paid". null: the rider opened a payment page (again), so an earlier
+ * "take cash" no longer holds.
+ */
+export async function setRiderTold(db: Pick<Prisma.TransactionClient, 'codCollection'>, orderId: string, told: 'PAID' | null): Promise<void> {
+  const cod = await db.codCollection.findUnique({ where: { orderId }, select: { id: true, notes: true } });
+  const before = riderTold(cod?.notes);
+  if (!cod || before === told || (told && before === 'CASH')) return;
+  await db.codCollection.updateMany({ where: { id: cod.id, notes: cod.notes }, data: { notes: withRiderTold(cod.notes, told) } });
+}
+
+/**
  * Make sure a COD order has a CodCollection row pointing at `riderId`.
  * No-op for non-COD orders. If a row exists and is still PENDING_COLLECTION it
  * is re-pointed to the new rider (re-assignment); a row past collection is
@@ -39,12 +70,12 @@ export async function ensureCodCollection(
     },
   });
   if (!order || order.paymentMethod !== PaymentMethod.COD) return;
-  const existing = await tx.codCollection.findUnique({ where: { orderId }, select: { id: true, status: true, riderId: true } });
+  const existing = await tx.codCollection.findUnique({ where: { orderId }, select: { id: true, status: true, riderId: true, notes: true } });
   if (existing) {
     if (existing.status === 'PENDING_COLLECTION' && existing.riderId !== riderId) {
       await tx.codCollection.updateMany({
         where: { id: existing.id, status: 'PENDING_COLLECTION' },
-        data: { riderId },
+        data: { riderId, notes: withRiderTold(existing.notes, null) }, // the new rider was told nothing yet
       });
     }
     return;

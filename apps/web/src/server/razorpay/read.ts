@@ -32,6 +32,12 @@ const text = (data: Prisma.JsonValue, key: string): string | null => {
 const PAYMENT_FILTERS: Record<RzpPaymentFilter, Prisma.PaymentWhereInput> = {
   EXTRA: { extraCapturedAt: { not: null }, status: { not: PaymentStatus.REFUNDED } },
   WRONG_AMOUNT: { errorMessage: { startsWith: NOT_ACCEPTED } },
+  // Until one payment goes back: a refund on the order, or the cash record waived after the cash was returned by hand.
+  CASH_TOO: {
+    status: PaymentStatus.CAPTURED,
+    extraCapturedAt: null,
+    order: { codCollection: { is: { amountCollected: { gt: 0 }, status: { not: 'WAIVED' } } }, refunds: { none: { status: { not: RefundStatus.FAILED } } } },
+  },
 };
 /** Failed refunds nobody has sent again. Same rule as `sentAgain`: a newer attempt on the payment for at least as much replaces it. */
 const owedRefunds = async (restaurantId: string | null): Promise<Prisma.RefundWhereInput> => {
@@ -48,13 +54,13 @@ const owedRefunds = async (restaurantId: string | null): Promise<Prisma.RefundWh
 };
 /** Razorpay never says that a customer gave up, so the order tells: once it failed or closed, nobody is paying. */
 const GIVEN_UP: OrderStatus[] = [OrderStatus.PAYMENT_FAILED, ...CLOSED_STATUSES];
-const PaymentFilter = z.enum(['EXTRA', 'WRONG_AMOUNT']);
+const PaymentFilter = z.enum(['EXTRA', 'WRONG_AMOUNT', 'CASH_TOO']);
 const RefundFilter = z.enum(['OWED']);
 
 const paymentWhere = (restaurantId: string | null, status?: PaymentStatus | RzpPaymentFilter): Prisma.PaymentWhereInput => {
   const filter = PaymentFilter.safeParse(status);
   const scope = { providerName: 'razorpay', order: ofOrder(restaurantId) };
-  if (filter.success) return { ...scope, ...PAYMENT_FILTERS[filter.data] };
+  if (filter.success) return { AND: [scope, PAYMENT_FILTERS[filter.data]] };
   if (status === PaymentStatus.PENDING) return { ...scope, status, NOT: { order: { status: { in: GIVEN_UP } } } };
   if (status === PaymentStatus.FAILED) return { ...scope, OR: [{ status }, { status: PaymentStatus.PENDING, order: { status: { in: GIVEN_UP } } }] };
   return { ...scope, status: status as PaymentStatus | undefined };
@@ -208,13 +214,14 @@ export async function razorpayListResponse(list: string, restaurantId: string | 
 }
 
 export async function razorpayAttention(restaurantId: string | null): Promise<RzpAttention> {
-  const [open, failedRefunds, extraCaptures, amountMismatches, deadLetteredEvents] = await Promise.all([
+  const [open, failedRefunds, extraCaptures, amountMismatches, paidCashToo, deadLetteredEvents] = await Promise.all([
     prisma.$queryRaw<{ n: number; next: Date | null }[]>`
       SELECT count(*)::int AS n, min(d."respondBy") FILTER (WHERE d."respondBy" > (now() AT TIME ZONE 'UTC')) AS next
       ${disputeFrom} WHERE d."status" = 'open' AND ${disputeScope(restaurantId)}`,
     refundWhere(restaurantId, 'OWED').then((where) => prisma.refund.count({ where })),
     prisma.payment.count({ where: paymentWhere(restaurantId, 'EXTRA') }),
     prisma.payment.count({ where: paymentWhere(restaurantId, 'WRONG_AMOUNT') }),
+    prisma.payment.count({ where: paymentWhere(restaurantId, 'CASH_TOO') }),
     prisma.paymentWebhookEvent.count({
       where: { provider: 'razorpay', processed: false, deadLetteredAt: { not: null }, ...(restaurantId ? { restaurantId } : {}) },
     }),
@@ -225,6 +232,7 @@ export async function razorpayAttention(restaurantId: string | null): Promise<Rz
     failedRefunds,
     extraCaptures,
     amountMismatches,
+    paidCashToo,
     deadLetteredEvents,
   };
 }

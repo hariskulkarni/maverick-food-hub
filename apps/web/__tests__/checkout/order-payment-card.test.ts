@@ -22,6 +22,9 @@ describe('orderPaymentState', () => {
   it('cash, cash paid online at the door, wallet, refunded', () => {
     expect(orderPaymentState({ status: 'ACCEPTED', paymentMethod: 'COD', payments: [pay('PENDING', 'COD')] })).toBe('CASH');
     expect(orderPaymentState({ status: 'DELIVERED', paymentMethod: 'COD', payments: [pay('PENDING', 'COD'), pay('CAPTURED')] })).toBe('PAID');
+    const back = { paymentMethod: 'COD', payments: [pay('PENDING', 'COD'), pay('REFUNDED', 'RAZORPAY')] };
+    expect(orderPaymentState({ status: 'DELIVERED', ...back })).toBe('CASH'); // paid twice, the online payment went back
+    expect(orderPaymentState({ status: 'REFUNDED', ...back })).toBe('REFUNDED');
     expect(orderPaymentState({ status: 'ACCEPTED', paymentMethod: 'WALLET', payments: [] })).toBe('WALLET');
     expect(orderPaymentState({ status: 'REFUNDED', paymentMethod: 'PHONEPE', payments: [pay('REFUNDED', 'PHONEPE')] })).toBe('REFUNDED');
   });

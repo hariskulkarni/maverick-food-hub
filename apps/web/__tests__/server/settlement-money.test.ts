@@ -22,7 +22,7 @@ const order = (over: object = {}) => ({
   id: 'o1', code: 'TEST-1', status: 'DELIVERED', placedAt: new Date('2026-12-20T07:00:00Z'), deliveredAt: new Date('2026-12-20T08:00:00Z'),
   paymentMethod: 'COD', fulfillmentType: 'PICKUP',
   subtotal: 1000, packagingFee: 20, deliveryFee: 0, discountAmount: 0, signupBonusApplied: 0,
-  walletApplied: 0, loyaltyApplied: 0, reservationDepositApplied: 0, taxAmount: 50,
+  walletApplied: 0, loyaltyApplied: 0, reservationDepositApplied: 0, taxAmount: 50, total: 1070,
   offerRedemptions: [], couponRedemption: null, payments: [], refunds: [], codCollection: null, ...over,
 }) as unknown as Order;
 const pay = (over: object = {}) => ({
@@ -80,6 +80,56 @@ describe('refunds', () => {
   });
   it('a cancelled order that was never delivered carries nothing', () => {
     expect(line({ ...online, status: 'REFUNDED', deliveredAt: null, refunds: [refund(1110)] })).toMatchObject({ delivered: false, payout: 0 });
+  });
+});
+
+describe('a cash order that was also paid online', () => {
+  const P = { credentialOwnerId: 'platform' };
+  const both = (keys: object, status: string, rider: string, refunds: object[] = [], cash = 1070) => ({
+    payments: [pay({ amount: 1070, ...keys })], refunds, codCollection: { ...cod(status, rider), amountCollected: cash },
+  });
+  const plain = (status: string, rider: string, cash = 1070) => ({ codCollection: { ...cod(status, rider), amountCollected: cash } });
+  const cases = [{}, P].flatMap((keys) => ['FLEET', 'DEDICATED'].flatMap((rider) => ['COLLECTED', 'RECONCILED'].map((status) => ({ keys, rider, status }))));
+
+  it.each(cases)('online refunded in full settles exactly like plain cash: %o', ({ keys, rider, status }) => {
+    const paid = both({ ...keys, status: 'REFUNDED', gatewayFeePaise: 2140, gatewayTaxPaise: 326 }, status, rider, [refund(1070)]);
+    expect(line(paid)).toEqual(line(plain(status, rider)));
+    // A later wallet refund for a missing item is a refund of the cash order.
+    const later = refund(100, { destination: 'WALLET', payment: null });
+    expect(line({ ...paid, refunds: [refund(1070), later] })).toEqual(line({ ...plain(status, rider), refunds: [later] }));
+  });
+  it.each(cases)('both kept: the online payment pays for the order, the cash is owed back: %o', ({ keys, rider, status }) => {
+    expect(line(both(keys, status, rider))).toMatchObject({ payout: keys === P ? 891.98 : -178.02, payoutHeld: 0, refunded: 0 });
+  });
+  it.each(cases)('cash returned and waived settles like an order paid online: %o', ({ keys, rider }) => {
+    const alone = { payments: [pay({ amount: 1070, ...keys })], codCollection: { ...cod('COLLECTED', rider), amountCollected: 0 } };
+    expect(line(both(keys, 'WAIVED', rider))).toEqual(line(alone));
+    expect(line({ ...both(keys, 'WAIVED', rider), refunds: [refund(50)] })).toEqual(line({ ...alone, refunds: [refund(50)] }));
+  });
+  // 400 of the online money went back, so the order is paid with 670 online and 400 of the cash.
+  it.each([
+    [{}, 'FLEET', 'COLLECTED', { collectedByMerchant: 670, payout: 0, payoutHeld: 221.98 }],
+    [{}, 'FLEET', 'RECONCILED', { collectedByMerchant: 670, payout: 221.98, payoutHeld: 0 }],
+    [{}, 'DEDICATED', 'COLLECTED', { collectedByMerchant: 1070, payout: -178.02, payoutHeld: 0 }],
+    [P, 'FLEET', 'COLLECTED', { collectedByMerchant: 0, payout: 0, payoutHeld: 891.98 }],
+    [P, 'FLEET', 'RECONCILED', { collectedByMerchant: 0, payout: 891.98, payoutHeld: 0 }],
+    [P, 'DEDICATED', 'COLLECTED', { collectedByMerchant: 400, payout: 491.98, payoutHeld: 0 }],
+  ])('part of the online payment back does not reduce the order: %o %s %s', (keys, rider, status, want) => {
+    expect(line(both(keys, status, rider, [refund(400)]))).toMatchObject({ refunded: 0, netOrderValue: 1070, commission: 150, ...want });
+  });
+  it.each(cases)('only what was paid twice is outside the order: %o', ({ keys, rider, status }) => {
+    // 500 cash and 1070 online: 500 was paid twice.
+    const some = (n: number) => line(both(keys, status, rider, [refund(n)], 500));
+    expect(some(500)).toMatchObject({ refunded: 0, netOrderValue: 1070 });
+    expect(some(600)).toMatchObject({ refunded: 100, netOrderValue: 970 });
+    // All of it back leaves a cash order of which 500 was paid.
+    const all = some(1070);
+    expect(all).toMatchObject({ refunded: 570, netOrderValue: 500, collectedByMerchant: rider === 'DEDICATED' && status === 'COLLECTED' ? 500 : 0 });
+  });
+  it('the extra money given back as wallet credit does not reduce the order either', () => {
+    expect(line(both({}, 'RECONCILED', 'FLEET', [refund(1070, { destination: 'WALLET' })]))).toMatchObject({ refunded: 0, payout: -178.02 });
+    // Flavrly gave its 1070 to the customer and the restaurant keeps the cash.
+    expect(line(both(P, 'COLLECTED', 'DEDICATED', [refund(1070, { destination: 'WALLET' })]))).toMatchObject({ collectedByMerchant: 1070, payout: -178.02 });
   });
 });
 

@@ -29,6 +29,8 @@ export async function ownedPayment(owner: string, gatewayPaymentId: string): Pro
  */
 export async function alertOperators(a: {
   ownerId: string | null;
+  /** The order's restaurant, when it must know too and the key owner may be someone else. */
+  restaurantId?: string;
   kind: string;
   entityId: string;
   subject: string;
@@ -37,9 +39,11 @@ export async function alertOperators(a: {
 }): Promise<boolean> {
   try {
     if (a.windowMin && (await checkAndStamp('Razorpay', a.entityId, a.kind, {}, a.windowMin)).skipped) return false;
-    const restaurantId = a.ownerId && a.ownerId !== 'platform' ? a.ownerId : null;
+    const owner = a.ownerId && a.ownerId !== 'platform' ? a.ownerId : null;
+    const recipients = new Set(await recipientsForRestaurant(owner));
+    if (a.restaurantId && a.restaurantId !== owner) for (const to of await recipientsForRestaurant(a.restaurantId)) recipients.add(to);
     let sent = false;
-    for (const to of await recipientsForRestaurant(restaurantId)) {
+    for (const to of recipients) {
       const r = await notify.email({ to, subject: a.subject, body: a.body, template: `alert.razorpay.${a.kind}` });
       sent ||= r.ok;
     }
