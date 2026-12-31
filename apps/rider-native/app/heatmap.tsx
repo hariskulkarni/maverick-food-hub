@@ -19,13 +19,14 @@ import { useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
-import { dispatch, type HeatmapPoint, type DemandIntensity, type FoundPlace } from '../lib/api-dispatch';
+import { dispatch, type HeatmapPoint, type DemandIntensity } from '../lib/api-dispatch';
 import { ApiError } from '../lib/api';
 import { PlaceSearch } from '../components/place-search';
 import { DemandHeatmap } from '../components/demand-heatmap';
 import { GuidanceView } from '../components/guidance-view';
 import { OfflineMapCard } from '../components/offline-map-card';
 import { RouteCard } from '../components/route-card';
+import { useFoundPlace } from '../lib/use-found-place';
 import { useRiderRoute } from '../lib/use-rider-route';
 import { ScreenHeader } from '../components/screen-header';
 
@@ -70,11 +71,10 @@ export default function HeatmapScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [found, setFound] = useState<FoundPlace | null>(null);
   const [rider, setRider] = useState<{ lat: number; lng: number } | null>(null);
 
   // The way to a searched place, when the rider asks for it.
-  const [routing, setRouting] = useState(false);
+  const { found, routing, setRouting, pick, mark } = useFoundPlace();
   const goal = routing ? found : null;
   const route = useRiderRoute({
     routeKey: goal ? `place:${goal.lat},${goal.lng}` : null,
@@ -82,18 +82,18 @@ export default function HeatmapScreen() {
     to: goal,
     fetchRoute: (from) => dispatch.routeTo(from, goal!),
   });
-  const pickPlace = useCallback((p: FoundPlace | null) => {
-    setFound(p);
-    setRouting(false);
-  }, []);
 
-  // The last known position is enough to centre the map; never asks for permission here.
+  // The last known position can be hours old, so the real one follows. Never asks for permission here.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const { granted } = await Location.getForegroundPermissionsAsync();
-      const last = granted ? await Location.getLastKnownPositionAsync() : null;
-      if (last && !cancelled) setRider({ lat: last.coords.latitude, lng: last.coords.longitude });
+      if (!granted) return;
+      const show = (p: Location.LocationObject | null) => {
+        if (p && !cancelled) setRider({ lat: p.coords.latitude, lng: p.coords.longitude });
+      };
+      show(await Location.getLastKnownPositionAsync());
+      show(await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false }));
     })().catch(() => {});
     return () => {
       cancelled = true;
@@ -167,14 +167,14 @@ export default function HeatmapScreen() {
           <View style={styles.searchWrap}>
             <PlaceSearch
               place={found}
-              onPlace={pickPlace}
+              onPlace={pick}
               rider={rider}
               onRoute={rider && !routing ? () => setRouting(true) : undefined}
             />
             {goal ? <RouteCard route={route} label={goal.label} target={goal} /> : null}
           </View>
           <View style={styles.mapWrap}>
-            <DemandHeatmap key={rider ? 'located' : 'default'} points={points} rider={rider} found={found} line={route.track?.line} />
+            <DemandHeatmap key={rider ? 'located' : 'default'} points={points} rider={rider} found={found} line={route.track?.line} onLongPress={mark} />
           </View>
           <OfflineMapCard rider={rider} />
 

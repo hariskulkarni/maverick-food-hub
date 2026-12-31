@@ -23,6 +23,7 @@ export function DeliveryMap({
   found = null,
   line = null,
   fullScreen = false,
+  onLongPress,
 }: {
   pickup?: LatLng | null;
   drop?: LatLng | null;
@@ -33,20 +34,25 @@ export function DeliveryMap({
   line?: LatLng[] | null;
   /** Fills its parent and follows the rider from the start, for guidance. */
   fullScreen?: boolean;
+  /** The rider pressed and held a point. */
+  onLongPress?: (p: LatLng) => void;
 }) {
   const camera = useRef<CameraRef>(null);
   const [following, setFollowing] = useState(fullScreen);
   const points = [pickup, drop, found, rider].filter((p): p is LatLng => p != null);
   // Fixed at the start: a later change must not pull the map away from the rider's hand.
-  const [initialView] = useState(() => {
+  const [initialView, setInitialView] = useState(startView);
+  function startView() {
     if (fullScreen && rider) return { center: [rider.lng, rider.lat] as [number, number], zoom: FOLLOW_ZOOM };
     const bounds = boundsOf(points);
     return bounds ? { bounds, padding: PADDING } : undefined;
-  });
+  }
+  // An order without pins has its first point only when the phone knows where it is.
+  if (!initialView && points.length > 0) setInitialView(startView());
 
-  // Show a searched place as soon as it is found.
+  // Show a searched place as soon as it is found. A marked point is on the screen already.
   useEffect(() => {
-    if (!found || fullScreen) return;
+    if (!found || found.marked || fullScreen) return;
     setFollowing(false);
     camera.current?.easeTo({ center: [found.lng, found.lat], zoom: 15 });
   }, [found, fullScreen]);
@@ -75,7 +81,7 @@ export function DeliveryMap({
 
   return (
     <View style={fullScreen ? styles.fill : styles.wrap}>
-      <BaseMap inPage={!fullScreen}>
+      <BaseMap inPage={!fullScreen} onLongPress={onLongPress}>
         <Camera
           ref={camera}
           initialViewState={initialView}

@@ -52,6 +52,12 @@ export function StopList({ assignments, rider }: { assignments: Assignment[]; ri
     return a && !(s.type === 'pickup' && a.status === 'PICKED_UP');
   });
   if (!plan || stops.length === 0) return null;
+  // An order without a pin, or newer than the list, must not be forgotten.
+  const missing = assignments.some(
+    (a) =>
+      (a.status === 'ACCEPTED' || a.status === 'PICKED_UP') &&
+      !stops.some((s) => s.assignmentId === a.id && s.type === 'drop')
+  );
 
   return (
     <View style={styles.wrap}>
@@ -82,6 +88,9 @@ export function StopList({ assignments, rider }: { assignments: Assignment[]; ri
       <Text style={styles.note}>
         You can open any stop first.{plan.source === 'estimate' ? ' Times are estimates.' : ''}
       </Text>
+      {missing ? (
+        <Text style={styles.warning}>One of your orders is not complete in this list. See the orders below.</Text>
+      ) : null}
     </View>
   );
 }
@@ -108,5 +117,6 @@ const styles = StyleSheet.create({
   kind: { fontSize: font.size.xs, fontWeight: font.weight.bold, color: colors.textMuted },
   label: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   eta: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
+  warning: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.text },
   note: { fontSize: font.size.sm, color: colors.textMuted },
 });
