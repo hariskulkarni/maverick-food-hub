@@ -7,6 +7,7 @@
  * order out of the "latest 100".
  */
 import type { OrderStatus, Prisma } from '@prisma/client';
+import { kitchenSettingsOf, type KitchenSettings } from '@/lib/kitchen-settings';
 
 export const STAFF_USER_SELECT = { id: true, name: true, phone: true } as const;
 
@@ -84,4 +85,16 @@ export function withComboBreakdown<T extends { items: any[] }>(o: T) {
         : null,
     })),
   };
+}
+
+/** Each branch's kitchen settings: one kitchen screen can show the orders of several restaurants. */
+export async function loadKitchenSettings(
+  prisma: { branch: { findMany: (args: any) => Promise<any[]> } },
+  branchIds: string[],
+): Promise<Record<string, KitchenSettings>> {
+  const branches = await prisma.branch.findMany({
+    where: { id: { in: branchIds } },
+    select: { id: true, restaurant: { select: { storefrontConfig: true } } },
+  });
+  return Object.fromEntries(branches.map((b) => [b.id, kitchenSettingsOf(b.restaurant.storefrontConfig)]));
 }

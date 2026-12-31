@@ -19,10 +19,12 @@ export async function PATCH(req: NextRequest) {
   const session = await auth();
   const body = await req.json().catch(() => ({}));
   const config = parseStorefrontConfig(body?.config ?? body);
-  await prisma.restaurant.update({
-    where: { id: restaurant.id },
-    data: { storefrontConfig: config as object },
-  });
+  // The same column also holds the kitchen settings (storefront/kitchen/route.ts), which this form does not know about: keep them.
+  await prisma.$executeRaw`
+    UPDATE "Restaurant"
+    SET "storefrontConfig" = ${JSON.stringify(config)}::jsonb || jsonb_strip_nulls(jsonb_build_object('kitchen', "storefrontConfig"->'kitchen')),
+        "updatedAt" = now() AT TIME ZONE 'UTC'
+    WHERE "id" = ${restaurant.id}`;
   // Bust the public storefront's cache so the change shows immediately.
   try { revalidatePath(`/r/${restaurant.slug}`); } catch { /* best-effort */ }
   await audit('restaurant.settings.update', {
