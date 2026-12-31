@@ -17,6 +17,7 @@ import { ACTIVE_BOARD_STATUSES } from '@/server/staff-orders';
 import { itemLabel, isUnpaid } from '@/lib/kot';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
+import { PrepExtend, PrepMinutes } from '@/components/orders/prep-time';
 // AssignRiderDialog removed — riders self-claim from the platform pool now.
 
 type Order = any;
@@ -275,15 +276,18 @@ export function OrdersBoard({
     return list.filter((o) => (f as any).match(o));
   }, [orders, filter, restaurantFilter, isGroup]);
 
+  // Minutes chosen on a card before cooking starts; an untouched card uses the suggested ones.
+  const [prepMin, setPrepMin] = useState<Record<string, number>>({});
+
   async function transition(id: string, next: string, opts: { note?: string } = {}) {
     if (busy[id]) return; // guard against rapid double-clicks
     setBusy((b) => ({ ...b, [id]: true }));
     try {
-      const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note: opts.note }) });
+      const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note: opts.note, prepMinutes: prepMin[id] }) });
       if (!r.ok) { await reportApiError(r, 'Could not change order status'); return; }
       // Apply the server's result immediately (don't wait for SSE/polling).
-      const res = await r.json().catch(() => null) as { status?: string; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
-      if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status } : o)));
+      const res = await r.json().catch(() => null) as { status?: string; estimatedReadyAt?: string | null; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
+      if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status, estimatedReadyAt: res.estimatedReadyAt } : o)));
       if (res?.refund === 'STARTED') toast.success('Order cancelled. The customer’s refund has started.');
       if (res?.refund === 'REVIEW') toast.warning('Order cancelled. Flavrly will review the customer’s refund. No money has been sent back yet.');
     } finally {
@@ -421,6 +425,8 @@ export function OrdersBoard({
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
+                <PrepMinutes order={o} value={prepMin[o.id]} onChange={(m) => setPrepMin((p) => ({ ...p, [o.id]: m }))} />
+                <PrepExtend order={o} now={nowTick} onSaved={(estimatedReadyAt) => setOrders((prev) => prev.map((x) => (x.id === o.id ? { ...x, estimatedReadyAt } : x)))} />
                 {o.status === 'RECEIVED' && (
                   <>
                     <Button size="sm" disabled={busy[o.id]} onClick={() => transition(o.id, 'ACCEPTED')}><Check className="size-4" /> Accept</Button>

@@ -1,5 +1,6 @@
 import { prisma } from '@/server/db';
 import { KITCHEN_BOARD_INCLUDE, KITCHEN_STATUSES, loadKitchenSettings, withComboBreakdown } from '@/server/staff-orders';
+import { withPrepSuggestion } from '@/server/dispatch/prep';
 import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
 
 export const dynamic = 'force-dynamic';
@@ -39,7 +40,7 @@ export async function GET() {
   // Same combo expansion the SSR path does — keeps the shape identical so
   // the client can swap snapshot for SSE-driven state without juggling
   // two formats.
-  const decorated = orders.map((o) => ({
+  const decorated = (await withPrepSuggestion(orders)).map((o) => ({
     ...withComboBreakdown(o),
     _label: scope.labelByBranchId[o.branchId] ?? null,
   }));

@@ -43,6 +43,13 @@ describe('H3: delivery ETA auth', () => {
     session = { user: { id: 'a', role: 'ADMIN' } };
     expect((await get()).status).toBe(200);
   });
+  it('is never earlier than the food while it is cooking, even with a rider waiting', async () => {
+    order = { ...order, status: 'PREPARING', estimatedReadyAt: new Date(Date.now() + 30 * 60_000), address: { latitude: 1, longitude: 1 },
+      assignment: { rider: { userId: 'r', currentLat: 1, currentLng: 1 } } };
+    const body = await (await get()).json();
+    expect(body.source).toBe('KITCHEN_READY');
+    expect(new Date(body.etaAt).getTime()).toBeGreaterThan(order.estimatedReadyAt.getTime());
+  });
   it('200 for the owning customer', async () => {
     expect((await get()).status).toBe(200);
   });

@@ -7,6 +7,8 @@
  *     handover buffer.
  *   - Otherwise fall back to assignment.assignedAt + the same 25 + 4 * dKm
  *     formula used at checkout (branch → customer distance).
+ *   - While the food is still cooking, start from the kitchen's own ready time,
+ *     so delivery is never shown earlier than the food.
  *   - If neither rider nor address coords exist, return a null ETA so the
  *     client can show "—".
  */
@@ -80,8 +82,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
       ? { lat: rider.currentLat, lng: rider.currentLng }
       : null;
 
+  const cookingUntil = order.status === 'ACCEPTED' || order.status === 'PREPARING' ? order.estimatedReadyAt : null;
+
   // Path A — rider GPS available: live-distance ETA.
-  if (riderPos && dest) {
+  if (riderPos && dest && !cookingUntil) {
     const leg = await routeDistance(riderPos, dest);
     const remainingKm = clampTwo(leg.distanceKm);
     const etaMin = Math.max(1, Math.round(remainingKm * PER_KM_MIN + HANDOVER_MIN));
@@ -104,6 +108,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ord
   const driveLeg = branch && dest ? await routeDistance(branch, dest) : null;
   const driveKm = driveLeg ? clampTwo(driveLeg.distanceKm) : 0;
   const baseMin = COOK_MIN + PER_KM_MIN * driveKm;
+
+  if (cookingUntil) {
+    const etaAt = new Date(Math.max(cookingUntil.getTime(), Date.now()) + (PER_KM_MIN * driveKm + HANDOVER_MIN) * 60_000);
+    return Response.json({
+      orderId: order.id,
+      status: order.status,
+      etaAt: etaAt.toISOString(),
+      etaMin: Math.round((etaAt.getTime() - Date.now()) / 60_000),
+      ...(driveLeg?.polyline ? { polyline: driveLeg.polyline } : {}),
+      source: 'KITCHEN_READY'
+    });
+  }
 
   if (order.assignment?.assignedAt) {
     const etaAt = new Date(order.assignment.assignedAt.getTime() + baseMin * 60_000);

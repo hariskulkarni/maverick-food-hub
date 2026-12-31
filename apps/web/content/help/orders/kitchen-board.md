@@ -22,7 +22,7 @@ Orders appear and move by themselves; you don't need to reload.
 
 ![The kitchen board with a new order and the Accept order and Reject buttons](/tutorials/help-kitchen-new.webp)
 
-1. In **New**, tap **Accept order**. If you cannot make it, tap **Reject** and confirm. After you accept, only an admin can cancel.
+1. In **New**, check **Food ready in**, change the minutes if you need to, and tap **Accept order**. If you cannot make it, tap **Reject** and confirm. After you accept, only an admin can cancel.
 2. In **Accepted**, tap **Start preparing**.
 3. In **Preparing**, tap **Food ready**.
 4. For self-pickup and dine-in orders, finish the order from **Ready**:
@@ -32,6 +32,12 @@ Orders appear and move by themselves; you don't need to reload.
 Delivery orders are completed by the rider at hand-over. If your own staff take the food to the customer, tap **Delivered by our staff**. This works only while no rider has the order.
 
 Each card shows the items and quantities, the order code, the time since it started, and a pickup code for self-pickup orders. Combo items list what goes into the combo, so you know exactly what to plate. Tap **KOT** to print a kitchen ticket – see [KOT printing](help:kot-printing).
+
+## Food ready time
+
+The minutes in **Food ready in** are filled in from your dishes' preparation times and how long your kitchen usually takes. After you accept, the customer sees when the food should be ready, and the card shows **Ready by** with the same time.
+
+If you need longer, tap **+5 min** or **+10 min**. The customer sees the new time at once. If the time passes, the customer reads that the food is taking a little longer than expected. For a scheduled order, you choose the minutes when you tap **Start preparing**.
 
 ## New order alarm
 
