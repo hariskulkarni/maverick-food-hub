@@ -362,9 +362,12 @@ function main([command, folder]: string[]) {
     for (const e of wrong) console.error(`${a}: ${problem(e)}\n  ${e.key}\n  ${e.te}`);
     console.log(`${a}: ${all[a].length} texts, ${all[a].filter((e) => !e.te).length} missing, ${wrong.length} wrong`);
     if (command === 'import') {
-      const good = all[a].filter((e) => e.te && !problem(e)).sort((x, y) => (x.key < y.key ? -1 : 1));
+      const good = all[a].filter((e) => e.te && !problem(e));
+      // A key that is not found in the code stays: a text built from parts, or a text of an older rider app.
+      const before = existsSync(dictionaryFile(a)) ? (JSON.parse(readFileSync(dictionaryFile(a), 'utf8')) as Record<string, string>) : {};
+      const kept = { ...before, ...Object.fromEntries(good.map((e) => [e.key, e.te])) };
       mkdirSync(path.dirname(dictionaryFile(a)), { recursive: true });
-      writeFileSync(dictionaryFile(a), JSON.stringify(Object.fromEntries(good.map((e) => [e.key, e.te])), null, 1) + '\n');
+      writeFileSync(dictionaryFile(a), JSON.stringify(Object.fromEntries(Object.entries(kept).sort(([x], [y]) => (x < y ? -1 : 1))), null, 1) + '\n');
     }
   }
   if (bad) process.exit(1);

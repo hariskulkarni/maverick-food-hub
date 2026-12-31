@@ -27,7 +27,7 @@ language: te
 ## లొకేషన్ సమస్యలు
 
 - **లొకేషన్ ఆఫ్‌లో ఉంది (Location is off)**: **సెట్టింగ్స్ తెరవండి (Open settings)** నొక్కి, యాప్‌కు లొకేషన్ ఆన్ చేయండి.
-- **బ్యాక్‌గ్రౌండ్ లొకేషన్‌కు అనుమతి లేదు (Background location not allowed)** లేదా **బ్యాక్‌గ్రౌండ్‌లో ట్రాకింగ్ ఆగుతుంది (Tracking pauses in the background)**: ఆ మెసేజ్ నుంచి సెట్టింగ్స్ తెరిచి, Androidలో **అన్ని వేళలా అనుమతించండి (Allow all the time)**, iPhoneలో **ఎల్లప్పుడూ (Always)** ఎంచుకోండి.
+- **బ్యాక్‌గ్రౌండ్ లొకేషన్‌కు అనుమతి లేదు (Background location not allowed)** లేదా **బ్యాక్‌గ్రౌండ్‌లో ట్రాకింగ్ ఆగుతుంది (Tracking pauses in the background)**: ఆ మెసేజ్ నుంచి సెట్టింగ్స్ తెరిచి, **అన్ని వేళలా అనుమతించండి (Allow all the time)** ఎంచుకోండి.
 
 [Google Mapsతో వెళ్లడం, ట్రాకింగ్ ఆన్‌లో ఉంచడం](help:rider-navigation-and-background-location) చూడండి.
 
