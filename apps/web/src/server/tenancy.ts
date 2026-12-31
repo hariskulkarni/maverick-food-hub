@@ -230,14 +230,14 @@ export async function tenantAdminOrError(restaurantId?: string | null): Promise<
 export interface PhoneOrderStaff { restaurantId: string; userId: string; role: 'ADMIN' | 'ADMIN_ASSIST' }
 
 /**
- * Who may take phone orders, and for which restaurant (owner's rule, 31 Dec): an ADMIN of the restaurant, or a
+ * Who may take phone orders or set up printers (`doing`), and for which restaurant (owner's rule, 31 Dec): an ADMIN of the restaurant, or a
  * platform ADMIN_ASSIST for the approved restaurant they name. Nobody else, SUPER_ADMIN included.
  * Returns the 401/403/404 Response to send as-is otherwise.
  */
-export async function phoneOrderStaff(restaurantId?: string | null): Promise<PhoneOrderStaff | Response> {
+export async function phoneOrderStaff(restaurantId?: string | null, doing = 'take phone orders'): Promise<PhoneOrderStaff | Response> {
   const user = (await auth())?.user;
   if (!user) return tenantAuthError(401, 'You are signed out. Please sign in again to continue.');
-  const refused = () => tenantAuthError(403, 'Only a restaurant admin or an admin assistant can take phone orders.');
+  const refused = () => tenantAuthError(403, `Only a restaurant admin or an admin assistant can ${doing}.`);
 
   if (user.role === Role.ADMIN_ASSIST) {
     if (!restaurantId) return Response.json({ error: 'Choose a restaurant first.', reason: 'restaurant_required' }, { status: 400 });

@@ -5,6 +5,8 @@ import { clampTwo } from '@/lib/utils';
 import { formatIst } from '@/lib/ist';
 import { itemLabel } from '@/lib/kot';
 import { staffCustomerName } from '@/lib/phone-order';
+import { renderBillHtml } from '@/lib/bill-ticket';
+import type { Paper } from '@/lib/printers';
 import { csvLine } from './reports/csv';
 import { PG_PAYMENT_MODE, PG_PAYMENT_MODE_LABEL, paymentModeOf } from './payment-mode-label';
 import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
@@ -171,12 +173,34 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
 }
 
 /** Null when the money for the order never arrived: there is nothing to bill. */
-export async function invoicePdf(orderId: string): Promise<Buffer | null> {
+async function billedOrder(orderId: string) {
   const o = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
     include: { items: true, customer: true, phoneOrder: { select: { callerName: true } }, address: true, branch: { include: { restaurant: { select: { name: true, legalName: true, gstin: true } } } }, payments: true }
   });
-  if (moneyNeverArrived(o)) return null;
+  return moneyNeverArrived(o) ? null : o;
+}
+
+/** The invoice as a receipt for a saved printer. */
+export async function billHtml(orderId: string, paper: Paper, copies: number, print: boolean): Promise<string | null> {
+  const o = await billedOrder(orderId);
+  if (!o) return null;
+  return renderBillHtml({
+    ...invoiceContent(o),
+    restaurantName: o.branch.restaurant.name,
+    code: o.code,
+    placedAt: o.placedAt,
+    customer: [staffCustomerName(o), o.customer.phone].filter(Boolean).join(' · '),
+    address: o.address && `${o.address.line1}, ${o.address.city} ${o.address.postalCode}`,
+    items: o.items.map((i) => ({ name: itemLabel(i) + (i.isFreebie ? ' (free gift)' : ''), quantity: i.quantity, amount: Number(i.unitPrice) * i.quantity })),
+    payment: PAYMENT_STATE_LABEL[orderPaymentState(o)],
+  }, paper, copies, print);
+}
+
+/** Null when the money for the order never arrived: there is nothing to bill. */
+export async function invoicePdf(orderId: string): Promise<Buffer | null> {
+  const o = await billedOrder(orderId);
+  if (!o) return null;
   const content = invoiceContent(o);
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
   const chunks: Buffer[] = [];

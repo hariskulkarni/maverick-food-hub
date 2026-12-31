@@ -1,13 +1,13 @@
 import type { PhoneOrderRow } from '@/lib/phone-order';
 
-/** One way to call the phone order routes: the answer or a plain sentence, never a thrown error. */
+/** One way to call the staff routes: the answer or a plain sentence, never a thrown error. */
 export type Answer<T> =
   | { ok: true; data: T; /** Server clock minus this device's clock, for countdowns. */ skew: number }
   | { ok: false; /** 0 when the request never got an answer. */ status: number; error: string; reason?: string; /** The unpaid order this number already has. */ phoneOrder?: PhoneOrderRow };
 
 const OFFLINE = 'No connection. Check the internet and try again.';
 
-type Init = { method?: 'GET' | 'POST' | 'PUT'; body?: unknown; signal?: AbortSignal };
+type Init = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal };
 export type Call = <T>(url: string, init?: Init) => Promise<Answer<T>>;
 
 export async function call<T>(url: string, init: Init = {}): Promise<Answer<T>> {
