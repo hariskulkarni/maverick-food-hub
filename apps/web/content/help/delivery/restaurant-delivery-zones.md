@@ -3,7 +3,7 @@ title: Set up delivery zones and fees
 summary: Draw delivery areas as a polygon, a circle or a list of pincodes, and set fees by order value and distance, minimum order and ETA per zone.
 audience: RESTAURANT_ADMIN
 appArea: admin.delivery-zones
-tags: delivery zones, check address, delivery fee, pincode, radius, polygon, minimum order, eta
+tags: delivery zones, import, export, kml, geojson, google my maps, check address, delivery fee, pincode, radius, polygon, minimum order, eta
 related: restaurant-delivery-packing-charges, restaurant-branch-settings, restaurant-dedicated-riders, restaurant-live-tracking
 language: en
 ---
@@ -31,6 +31,21 @@ Zone types:
 While you add or edit a polygon or circle zone, use **Check an address** above the map. Paste an address, a map link or coordinates. The map moves there, marks the place, and lists every zone of the branch with **Inside** or **Outside**. This does not change the zone.
 
 A pincode zone shows **PIN code not known** when the place you searched has no PIN code.
+
+## Export and import areas
+
+**Export areas** saves the polygon and circle zones of the chosen branch as a GeoJSON file, for a backup or for another branch. Pincode zones and fees are not in the file.
+
+To bring areas in from a file:
+
+1. Draw the areas as closed shapes, for example in Google My Maps, and export the map as **KML**, not KMZ. GeoJSON files work too.
+2. Pick the **Branch**, tap **Import areas** and choose the file.
+3. Check the map. Orange shapes come from the file, grey dashed ones are the zones you have now. **Left out** lists anything that cannot be used, and why.
+4. Untick what you do not want, then tap **Import**.
+
+Imported zones start switched off, with the branch's base delivery fee. Open each one, check the fees, then turn on **Active**.
+
+A file can be up to 1 MB with 50 areas, and each area can have up to 2,000 corners. Areas must be inside India, without holes and without edges that cross each other.
 
 ## Zone options
 

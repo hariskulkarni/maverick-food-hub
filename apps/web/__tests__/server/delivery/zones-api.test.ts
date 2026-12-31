@@ -117,6 +117,11 @@ describe("POST validation by type", () => {
     expect((await post({ ...base })).status).toBe(400);
     expect((await post({ ...base, polygon })).status).toBe(201);
   });
+  it("POLYGON takes 2000 points at most", async () => {
+    const zone = (n: number) => ({ branchId: "b1", name: "P", type: "POLYGON", polygon: Array(n).fill([77, 12]) });
+    expect((await POST(req(URL0, "POST", zone(2000)))).status).toBe(201);
+    expect((await POST(req(URL0, "POST", zone(2001)))).status).toBe(400);
+  });
   it("PINCODE needs >=1 pincode", async () => {
     const base = { branchId: "b1", name: "Pin", type: "PINCODE" };
     expect((await post({ ...base, pincodes: [] })).status).toBe(400);
