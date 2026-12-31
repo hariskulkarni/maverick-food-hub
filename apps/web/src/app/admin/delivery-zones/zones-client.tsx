@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,9 +9,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { LogoMark } from '@/components/brand/logo';
 import { reportApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
-import { MapPinned, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, MapPinned, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { zonesToGeoJson } from '@/lib/geo/zone-file';
 import { ZoneForm, type ZoneRow } from './zone-form';
 import { HelpButton } from '@/components/help/help-button';
+
+// Leaflet touches `window`; load the map client-only.
+const ZoneImport = dynamic(() => import('./zone-import').then((m) => m.ZoneImport), { ssr: false });
 
 export interface BranchLite { id: string; name: string; lat: number | null; lng: number | null }
 
@@ -21,6 +26,7 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
   const [zones, setZones] = useState<ZoneRow[] | null>(null);
   const [editing, setEditing] = useState<ZoneRow | null>(null);
   const [open, setOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const branch = branches.find((b) => b.id === branchId) ?? branches[0]!;
 
@@ -47,6 +53,16 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
     } finally { setBusyId(null); }
   }
 
+  const shapes = zonesToGeoJson(zones ?? []);
+  function exportFile() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(shapes, null, 2)], { type: 'application/geo+json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `delivery-zones-${branch.name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').toLowerCase()}.geojson`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-5xl">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -62,9 +78,17 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
             </p>
           </div>
         </div>
-        <Button className="h-11" onClick={() => { setEditing(null); setOpen(true); }}>
-          <Plus className="size-4" /> Add zone
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="h-11" disabled={shapes.features.length === 0} onClick={exportFile}>
+            <Download className="size-4" /> Export areas
+          </Button>
+          <Button variant="outline" className="h-11" disabled={zones === null} onClick={() => setImporting(true)}>
+            <Upload className="size-4" /> Import areas
+          </Button>
+          <Button className="h-11" onClick={() => { setEditing(null); setOpen(true); }}>
+            <Plus className="size-4" /> Add zone
+          </Button>
+        </div>
       </header>
 
       {branches.length > 1 && (
@@ -146,6 +170,22 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
               zones={zones ?? []}
               editing={editing}
               onDone={() => { setOpen(false); void load(); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importing} onOpenChange={setImporting}>
+        <DialogContent className="md:max-w-3xl">
+          <DialogHeader><DialogTitle>Import delivery areas</DialogTitle></DialogHeader>
+          {importing && (
+            <ZoneImport
+              restaurantId={restaurantId}
+              branchId={branchId}
+              branchPoint={branch.lat != null && branch.lng != null ? { lat: branch.lat, lng: branch.lng } : null}
+              zones={zones ?? []}
+              onSaved={() => void load()}
+              onClose={() => setImporting(false)}
             />
           )}
         </DialogContent>

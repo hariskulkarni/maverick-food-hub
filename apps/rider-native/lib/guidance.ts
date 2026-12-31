@@ -9,16 +9,29 @@ import { decodePolyline, type RoutePlan, type RouteStep } from './route';
 export interface Fix extends LatLng {
   /** Reported error in metres, when the phone gives one. */
   accuracy?: number;
+  /** Direction of travel in degrees from north, only while really moving. */
+  heading?: number;
+  speedKph?: number;
 }
 
 /** Further than this from the line counts as off the route. */
 export const OFF_ROUTE_M = 60;
 /** This many good fixes in a row off the line asks for a new route. */
 export const OFF_ROUTE_FIXES = 3;
-/** At most one route request in this time. */
+/** Wait this long for an answer, and after an estimate, before asking for a route again. */
 export const REROUTE_EVERY_MS = 60_000;
+/** The wait after a road route, or after a request that found no signal. */
+export const REROUTE_SOON_MS = 15_000;
 /** A fix with a larger error than this says nothing about leaving the road. */
 const GOOD_FIX_M = 35;
+/** A fix with a larger error than this is of no use for guidance. */
+export const USABLE_FIX_M = 100;
+/** Before the first road and after the last one the rider may be this far from the line: a colony, a mall, a pin off the road. */
+const LOOSE_M = 300;
+/** Of two passes next to each other, the one in the direction of travel wins unless it is this much further away. */
+const AGAINST_M = 40;
+/** This close to the pin, the rider is at the stop. */
+const AT_STOP_M = 75;
 const FAR_M = 200;
 const NEAR_M = 45;
 
@@ -38,6 +51,8 @@ export interface Progress {
   offM: number;
   /** Good fixes in a row that were off the line. */
   offCount: number;
+  /** The rider has been on the line since this route came. */
+  joined: boolean;
   remainingM: number;
   /** The next thing to do, and how far away it is. */
   step: RouteStep | null;
@@ -56,11 +71,19 @@ export function toTrack(plan: RoutePlan): Track | null {
   return { line, cum, totalM: cum[cum.length - 1], durationMin: best.durationMin, steps: best.steps };
 }
 
-/** Nearest point of the line between two distances along it. */
-function nearest(track: Track, p: LatLng, fromM: number, toM: number): { alongM: number; offM: number } | null {
+interface Hit {
+  alongM: number;
+  offM: number;
+  /** The rider is moving the opposite way here. */
+  against: boolean;
+}
+
+/** Nearest point of the line between two distances along it, best in the rider's direction of travel. */
+function nearest(track: Track, p: Fix, fromM: number, toM: number): Hit | null {
   const mPerLat = 111_195;
   const mPerLng = mPerLat * Math.cos((p.lat * Math.PI) / 180);
-  let best: { alongM: number; offM: number } | null = null;
+  const score = (h: Hit) => h.offM + (h.against ? AGAINST_M : 0);
+  let best: Hit | null = null;
   for (let i = 1; i < track.line.length; i++) {
     if (track.cum[i] < fromM || track.cum[i - 1] > toM) continue;
     const a = track.line[i - 1];
@@ -72,7 +95,9 @@ function nearest(track: Track, p: LatLng, fromM: number, toM: number): { alongM:
     const len2 = dx * dx + dy * dy;
     const t = len2 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2)) : 0;
     const offM = Math.hypot(ax + t * dx, ay + t * dy);
-    if (!best || offM < best.offM) best = { offM, alongM: track.cum[i - 1] + t * (track.cum[i] - track.cum[i - 1]) };
+    const turn = p.heading == null || !len2 ? 0 : Math.abs(((Math.atan2(dx, dy) * 180) / Math.PI - p.heading + 540) % 360 - 180);
+    const hit = { offM, against: turn > 120, alongM: track.cum[i - 1] + t * (track.cum[i] - track.cum[i - 1]) };
+    if (!best || score(hit) < score(best)) best = hit;
   }
   return best;
 }
@@ -81,11 +106,17 @@ function nearest(track: Track, p: LatLng, fromM: number, toM: number): { alongM:
 export function advance(prev: Progress | null, track: Track, fix: Fix): Progress {
   const last = prev?.track === track ? prev : null;
   const good = fix.accuracy == null || fix.accuracy <= GOOD_FIX_M;
-  if (last && !good) return last;
   // Look just ahead first, so a road used twice does not make the rider jump to the other pass.
-  let hit = last ? nearest(track, fix, last.alongM - 50, last.alongM + 400) : null;
-  if (!hit || hit.offM > OFF_ROUTE_M) hit = nearest(track, fix, 0, Infinity)!;
-  const { alongM, offM } = hit;
+  const from = last?.alongM ?? 0;
+  let hit = nearest(track, fix, from - 50, from + 400);
+  const onLine = !!hit && hit.offM <= OFF_ROUTE_M && !hit.against;
+  // A weak position may move the rider on along the line, but not off it.
+  if (last && !good && (!onLine || fix.accuracy! > USABLE_FIX_M)) return last;
+  if (!onLine) hit = nearest(track, fix, 0, Infinity);
+  const { alongM, offM, against } = hit!;
+  const ended = !!last && last.remainingM <= NEAR_M;
+  const joined = !!last?.joined || offM <= OFF_ROUTE_M;
+  const off = offM > (joined && !ended ? OFF_ROUTE_M : LOOSE_M) || (against && !ended);
   const at = (s: RouteStep) => track.cum[Math.min(s.at, track.cum.length - 1)];
   let stepIndex = track.steps.findIndex((s, i) => i > 0 && at(s) > alongM);
   if (stepIndex < 0) stepIndex = track.steps.length - 1;
@@ -94,12 +125,20 @@ export function advance(prev: Progress | null, track: Track, fix: Fix): Progress
     track,
     alongM,
     offM,
-    offCount: good && offM > OFF_ROUTE_M ? (last?.offCount ?? 0) + 1 : 0,
+    offCount: !good ? (last?.offCount ?? 0) : off ? (last?.offCount ?? 0) + 1 : 0,
+    joined,
     remainingM: track.totalM - alongM,
     step,
     stepIndex,
     toStepM: step ? Math.max(0, at(step) - alongM) : 0,
   };
+}
+
+/** Metres to the pin when the rider is at the stop, or null. A straight line: the road can end before the pin. */
+export function atStop(rider: Fix | null, pin: LatLng | null): number | null {
+  if (!rider || !pin || (rider.accuracy ?? 0) > AT_STOP_M) return null;
+  const m = haversineKm(rider, pin) * 1000;
+  return m <= AT_STOP_M ? m : null;
 }
 
 export interface Eta {
@@ -147,7 +186,7 @@ export interface Said {
  * 40 m (45, because the rider moves on between two fixes). `said` is the last thing spoken on this route.
  */
 export function whatToSay(said: Said | null, p: Progress): Said | null {
-  if (!p.step || p.offM > OFF_ROUTE_M) return null;
+  if (!p.step || p.offM > OFF_ROUTE_M || p.offCount >= OFF_ROUTE_FIXES) return null;
   const same = said?.step === p.stepIndex ? said.stage : null;
   if (p.toStepM <= NEAR_M) return same === 'near' ? null : { step: p.stepIndex, stage: 'near' };
   if (p.toStepM <= FAR_M) return same === 'far' || same === 'near' ? null : { step: p.stepIndex, stage: 'far' };

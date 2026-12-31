@@ -18,7 +18,7 @@ The integration only does anything while the platform switch `NOVARYQ_INTEGRATIO
 ## Set up a restaurant
 
 1. Find the restaurant (search by name or slug, or use **Not set up**) and tap **Set up**.
-2. Enter the restaurant's Novaryq India URL, API key and secret, turn on **Send new Flavrly orders to Novaryq** and tap **Test & save**. Only Novaryq India (INR) accounts connect.
+2. Check the Novaryq URL (https://novaryq.in for Novaryq India), enter the restaurant's API key and secret, turn on **Send new Flavrly orders to Novaryq** and tap **Test & save**. Only Novaryq India (INR) accounts connect.
 3. Give the restaurant the **webhook URL** and the **Flavrly restaurant page** link to add in their Novaryq admin, then paste the webhook signing secret they get back.
 4. Link each branch to its Novaryq location, then **Import Novaryq menu** or **Auto-match by name**.
 5. Optionally turn on **POS: Novaryq** so Novaryq becomes the menu master for linked items.

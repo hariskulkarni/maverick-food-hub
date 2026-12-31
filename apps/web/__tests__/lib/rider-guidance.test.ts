@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advance,
+  atStop,
   distanceText,
   OFF_ROUTE_FIXES,
   roadOf,
@@ -12,9 +13,10 @@ import {
   whatToSay,
   type Said
 } from '../../../rider-native/lib/guidance';
-import { boundsOf, isNight, saveBounds, SAVE_ZOOMS, slimStyle, tileCount } from '../../../rider-native/lib/map-core';
+import { boundsOf, isNight, plusCode, saveBounds, SAVE_ZOOMS, slimStyle, tileCount } from '../../../rider-native/lib/map-core';
 import * as appRoute from '../../../rider-native/lib/route';
 import * as webRoute from '@/lib/geo/route';
+import { decodePlusCode } from '@/lib/geo/plus-code';
 
 const HERE = { lat: 16.3, lng: 80.44 };
 /** A point this many metres north and east of HERE. */
@@ -101,6 +103,57 @@ describe('following the line', () => {
     expect(advance(p, track, off).offCount).toBe(OFF_ROUTE_FIXES);
   });
 
+  // North for 1 km on one side of a divided road, a U-turn, and back on the other side, 15 m east.
+  const divided = toTrack({ ...plan, routes: [{ ...plan.routes[0], polyline: encode([at(0, 0), at(1000, 0), at(1000, 15), at(0, 15)]) }] })!;
+
+  it('starts at the start when the stop is across a divided road', () => {
+    // The GPS puts the rider nearer to the other side of the road.
+    expect(advance(null, divided, at(5, 12)).alongM).toBeLessThan(20);
+  });
+
+  it('keeps to the side of the road that goes the rider\'s way', () => {
+    const before = advance(null, divided, { ...at(900, 0), heading: 0 });
+    expect(advance(before, divided, { ...at(910, 12), heading: 2 }).alongM).toBeLessThan(915);
+    // An earlier gap in the middle: the rider is now on the way back.
+    const early = advance(advance(null, divided, { ...at(300, 0), heading: 0 }), divided, { ...at(290, 14), heading: 180 });
+    expect(Math.abs(early.alongM - 1725)).toBeLessThan(5);
+    expect(early.offCount).toBe(0);
+  });
+
+  it('asks for a new route when the rider goes the wrong way on the right road', () => {
+    let p = advance(null, track, { ...at(300, 0), heading: 0 });
+    for (const m of [290, 280, 270]) p = advance(p, track, { ...at(m, 0), heading: 180 });
+    expect(p.offCount).toBe(OFF_ROUTE_FIXES);
+    expect(whatToSay(null, p)).toBeNull();
+    // A right turn is not the wrong way.
+    expect(advance(null, track, { ...at(595, 0), heading: 90 }).offCount).toBe(0);
+  });
+
+  it('moves on with a weak position near the line, and ignores a useless one', () => {
+    const p = advance(null, track, at(300, 0));
+    expect(Math.abs(advance(p, track, { ...at(380, 20), accuracy: 60 }).alongM - 380)).toBeLessThan(3);
+    expect(advance(p, track, { ...at(380, 20), accuracy: 500 })).toBe(p);
+    expect(advance(p, track, { ...at(380, 20), accuracy: Infinity })).toBe(p);
+  });
+
+  it('is not off the route on the walk to the first road or from the last one', () => {
+    let p = advance(null, track, at(0, -120));
+    for (let i = 0; i < 4; i++) p = advance(p, track, at(0, -110));
+    expect(p.offCount).toBe(0);
+    p = advance(p, track, at(600, 390));
+    for (let i = 0; i < 4; i++) p = advance(p, track, at(720, 400));
+    expect(p.offCount).toBe(0);
+    for (let i = 0; i < 3; i++) p = advance(p, track, at(1100, 400));
+    expect(p.offCount).toBe(OFF_ROUTE_FIXES);
+  });
+
+  it('knows when the rider is at the pin, also where the road ends before it', () => {
+    expect(atStop(at(40, 0), HERE)).toBeCloseTo(40, 0);
+    expect(atStop(at(200, 0), HERE)).toBeNull();
+    expect(atStop({ ...at(40, 0), accuracy: 400 }, HERE)).toBeNull();
+    expect(atStop(null, HERE)).toBeNull();
+  });
+
   it('starts again on a new route', () => {
     const p = advance({ ...advance(null, track, at(300, -90)), offCount: 5 }, toTrack(plan)!, at(300, 0));
     expect(p.offCount).toBe(0);
@@ -181,6 +234,17 @@ describe('map', () => {
     expect(slimStyle(style).layers).toEqual([style.layers[2]]);
     expect(slimStyle(style).sources).toBe(style.sources);
     expect(slimStyle(style, ['t']).sources.openmaptiles).toEqual({ type: 'vector', tiles: ['t'], minzoom: 0, maxzoom: 14 });
+  });
+
+  it('writes a plus code that the web app reads back', () => {
+    // An example of the open-location-code project.
+    expect(plusCode({ lat: 20.3700625, lng: 2.7821875 })).toBe('7FG49QCJ+2V');
+    for (const p of [HERE, at(1234, -987), { lat: 28.6139, lng: 77.209 }, { lat: 8.0883, lng: 77.5385 }]) {
+      const back = decodePlusCode(plusCode(p));
+      expect(plusCode(p)).toMatch(/^[2-9CFGHJMPQRVWX]{8}\+[2-9CFGHJMPQRVWX]{2}$/);
+      expect(Math.abs(back.lat - p.lat)).toBeLessThanOrEqual(0.0000626);
+      expect(Math.abs(back.lng - p.lng)).toBeLessThanOrEqual(0.0000626);
+    }
   });
 
   it('is dark at night in India', () => {

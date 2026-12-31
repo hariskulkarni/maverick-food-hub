@@ -29,8 +29,13 @@ on:
           - cleanup-stale-orders-dryrun
           - cleanup-stale-orders-apply
           - cleanup-stale-orders-apply-paid
+          - maps-check
+          - maps-status
+          - maps-install-roads
+          - maps-remove
 permissions:
   contents: read
+  actions: read # maps-install-roads takes its data from the last "Maps data" run
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -48,6 +53,15 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "${VPS_KNOWN_HOSTS}" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+      - name: Fetch the road data
+        if: inputs.action == 'maps-install-roads'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow maps-data.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run" ]; then echo '::error::No road data yet. Run "Maps data" on main first.'; exit 1; fi
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n roads -D roads || { echo '::error::The data of the last "Maps data" run is gone (kept for 14 days). Run "Maps data" again.'; exit 1; }
+          cd roads && sha256sum -c flavrly-roads.tar.sha256
       - name: Run ${{ inputs.action }}
         env:
           APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
@@ -55,8 +69,15 @@ jobs:
           # Only for customers-remove: the number from the preview. A secret, so that the public log hides it.
           CUSTOMERS_EXPECT: ${{ inputs.action == 'customers-remove' && secrets.CUSTOMERS_EXPECT || '' }}
         run: |
-          case "$ACTION" in status|install-cron|backup-now|backup-status|restore-drill|notify-check|push-keys|novaryq-on|novaryq-off|signups-open|signups-closed|node-22|old-passwords-reset|customers-remove|tutorials-preview|tutorials-update|cleanup-stale-orders-dryrun|cleanup-stale-orders-apply|cleanup-stale-orders-apply-paid) ;; *) echo "bad action"; exit 1;; esac
+          case "$ACTION" in status|install-cron|backup-now|backup-status|restore-drill|notify-check|push-keys|novaryq-on|novaryq-off|signups-open|signups-closed|node-22|old-passwords-reset|customers-remove|tutorials-preview|tutorials-update|cleanup-stale-orders-dryrun|cleanup-stale-orders-apply|cleanup-stale-orders-apply-paid|maps-check|maps-status|maps-install-roads|maps-remove) ;; *) echo "bad action"; exit 1;; esac
           case "$CUSTOMERS_EXPECT" in *[!0-9]*) echo "CUSTOMERS_EXPECT must be a number"; exit 1;; esac
+          ARG="$CUSTOMERS_EXPECT"
+          if [ "$ACTION" = maps-install-roads ]; then
+            ARG=$(cut -c1-64 roads/flavrly-roads.tar.sha256)
+            case "$ARG" in ''|*[!0-9a-f]*) echo "bad checksum"; exit 1;; esac
+            exec < roads/flavrly-roads.tar
+          fi
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-            "bash -lc 'cd ${APP_DIR} && bash scripts/server-ops.sh ${ACTION} ${CUSTOMERS_EXPECT}'"
+            "bash -lc 'cd ${APP_DIR} && bash scripts/server-ops.sh ${ACTION} ${ARG}'"

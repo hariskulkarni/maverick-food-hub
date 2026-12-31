@@ -23,10 +23,10 @@ You need a restaurant admin login on Flavrly and access to **Developer** in your
 
 ## Set it up
 
-1. In Novaryq, open **Developer > API keys** and create a key with the scopes **read:menu**, **read:orders** and **write:orders**. Copy the key and the secret.
-2. On Flavrly, open **Admin > POS integration**. Enter your Novaryq URL, the API key and the API secret, turn on **Send new Flavrly orders to Novaryq**, and tap **Test & save**.
+1. In Novaryq, open **Developer > API keys** and create a key with the scopes **read:menu**, **read:orders** and **write:orders**. Novaryq may ask you to confirm it is you first. Copy the key and the secret: the secret is shown only once.
+2. On Flavrly, open **Admin > POS integration**. The Novaryq URL is already filled in (https://novaryq.in for Novaryq India). Enter the API key and the API secret, turn on **Send new Flavrly orders to Novaryq**, and tap **Test & save**. Flavrly checks that the key can read your menu and read and send orders, and names the scope if one is missing.
 3. Copy the **webhook URL** shown on the page. In Novaryq, open **Developer > Webhooks**, add that URL and tick the events listed on the page.
-4. Copy the signing secret Novaryq shows (it starts with whsec_) into **Webhook signing secret** on Flavrly and save again. Press **Send test** in Novaryq; the time appears under "Last webhook received".
+4. Copy the signing secret Novaryq shows (it starts with whsec_ and is shown only once) into **Webhook signing secret** on Flavrly and save again. Press **Send test** in Novaryq; the time appears under "Last webhook received".
 5. Under **Branches → Novaryq locations**, enter the Novaryq location id for each branch and tap **Save**. Novaryq lists your location ids under **Admin > Integrations > Flavrly**.
 6. Link your menu: tap **Import Novaryq menu** to copy the Novaryq menu into the branch, or use **Auto-match by name** and pick the Novaryq item for anything left over.
 

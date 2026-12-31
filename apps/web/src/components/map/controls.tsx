@@ -9,8 +9,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Plus, Minus, LocateFixed, Maximize2, Shrink } from 'lucide-react';
+import { Link2, Plus, Minus, LocateFixed, Maximize2, Shrink } from 'lucide-react';
 import { toast } from 'sonner';
+import { viewHash } from '@/lib/geo/map-math';
 
 export interface MapControlsProps {
   mapRef: React.RefObject<L.Map | null>;
@@ -69,6 +70,19 @@ export function MapControls({ mapRef, onFit, recenterZoom = 15 }: MapControlsPro
     );
   }, [mapRef, recenterZoom]);
 
+  async function copyView() {
+    const map = mapRef.current;
+    if (!map) return;
+    const url = window.location.pathname + window.location.search + viewHash(map.getZoom(), map.getCenter());
+    try {
+      await navigator.clipboard.writeText(window.location.origin + url);
+      toast.success('Link to this map view copied');
+    } catch {
+      window.history.replaceState(null, '', url);
+      toast.message('Copy the link from the address bar.');
+    }
+  }
+
   const toggleFullscreen = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -109,6 +123,9 @@ export function MapControls({ mapRef, onFit, recenterZoom = 15 }: MapControlsPro
             <span className="text-[10px] font-bold leading-none">FIT</span>
           </PillButton>
         )}
+        <PillButton onClick={() => void copyView()} title="Copy link to this view">
+          <Link2 className="size-4" />
+        </PillButton>
         {canFullscreen && (
           <PillButton onClick={toggleFullscreen} title={isFullscreen ? 'Exit full screen' : 'Full screen'}>
             {isFullscreen ? <Shrink className="size-4" /> : <Maximize2 className="size-4" />}

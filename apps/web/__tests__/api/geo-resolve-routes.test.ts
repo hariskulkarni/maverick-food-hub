@@ -1,13 +1,15 @@
 /** Who may search for a place, how often, and what they may send. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const h = vi.hoisted(() => ({ web: null as any, rider: null as any, resolve: vi.fn(async (..._a: unknown[]) => ({ status: 'not_found' })) }));
+const h = vi.hoisted(() => ({ web: null as any, rider: null as any, resolve: vi.fn(async (..._a: unknown[]) => ({ status: 'not_found' })), reverse: vi.fn() }));
 vi.mock('@/server/auth', () => ({ auth: async () => h.web }));
 vi.mock('@/server/rider-auth', () => ({ auth: async () => h.rider }));
 vi.mock('@/server/geo/resolve-location', () => ({ resolveLocation: h.resolve }));
+vi.mock('@/server/geocoding', () => ({ reverseGeocode: h.reverse }));
 
 import { POST as web } from '@/app/api/geo/resolve/route';
 import { POST as rider } from '@/app/api/rider/places/resolve/route';
+import { POST as address } from '@/app/api/rider/places/address/route';
 
 const req = (body: unknown, ip: string) =>
   new Request('http://x/api', { method: 'POST', headers: { 'x-real-ip': ip }, body: JSON.stringify(body) });
@@ -46,5 +48,25 @@ describe('/api/rider/places/resolve', () => {
     expect(h.resolve).not.toHaveBeenCalled();
     h.rider = { user: { id: 'r1', role: 'RIDER' } };
     expect((await rider(req({ text: 'x' }, '203.0.113.91'))).status).toBe(200);
+  });
+});
+
+describe('/api/rider/places/address', () => {
+  const point = { lat: 16.3, lng: 80.44 };
+  it('is for signed-in riders and places in India', async () => {
+    for (const role of [null, 'CUSTOMER', 'ADMIN']) {
+      h.rider = role && { user: { id: 'x', role } };
+      expect((await address(req(point, '203.0.113.92'))).status).toBe(403);
+    }
+    h.rider = { user: { id: 'r2', role: 'RIDER' } };
+    for (const bad of [null, {}, { lat: 51.5, lng: -0.1 }]) expect((await address(req(bad, '203.0.113.92'))).status).toBe(400);
+    expect(h.reverse).not.toHaveBeenCalled();
+  });
+  it('gives one line, or null when the map knows nothing', async () => {
+    h.rider = { user: { id: 'r3', role: 'RIDER' } };
+    h.reverse.mockResolvedValueOnce({ line1: 'Brodipet Main Road', city: 'Guntur', state: 'Andhra Pradesh', postalCode: '522002', country: 'IN' });
+    expect(await (await address(req(point, '203.0.113.93'))).json()).toEqual({ label: 'Brodipet Main Road, Guntur, 522002' });
+    h.reverse.mockResolvedValueOnce({ line1: '', city: '', state: '', postalCode: '', country: 'IN' });
+    expect(await (await address(req(point, '203.0.113.93'))).json()).toEqual({ label: null });
   });
 });

@@ -15,7 +15,7 @@
  *
  * Interactive surface:
  *   - clicking a pin opens a 360px <RiderPanel/> over the map
- *   - branch + customer + trail layers can be toggled on/off
+ *   - branch + customer + trail + delivery-zone layers can be toggled on/off
  *   - status filter (idle / on-delivery / awaiting-pickup) hides pins
  *   - the selected rider's road route to the next stop and the customer, with times (use-rider-route.ts)
  *   - "Follow" keeps the selected rider centered until the map is dragged
@@ -33,12 +33,14 @@ import { FoundPlacePanel } from '@/components/map/found-place-panel';
 import { addBasemap, type Basemap } from '@/components/map/basemap';
 import { MapControls } from '@/components/map/controls';
 import { StyleToggle } from '@/components/map/style-toggle';
+import { zoneShape } from '@/components/map/zone-shape';
 import { glideMarker } from '@/components/map/glide-marker';
 import { useRiderRoute } from '@/components/live-tracking/use-rider-route';
 import { AssignRiderDialog } from '@/app/admin/orders/assign-rider-dialog';
 import { Button } from '@/components/ui/button';
 import type { LatLng, Place } from '@/lib/geo/place';
-import { groupByCell, headingOf, remainingLine } from '@/lib/geo/map-math';
+import { groupByCell, headingOf, readViewHash, remainingLine } from '@/lib/geo/map-math';
+import type { ZoneOutline } from '@/lib/geo/zone-file';
 import { isStale, mergePolled, mergeSse, type FleetRider, type WaitingOrder, type WaitingRider } from '@/lib/live-fleet';
 
 /** A rider pin. Workflow status / leg are derived server-side (lib/live-fleet.ts). */
@@ -52,12 +54,20 @@ const GROUP_ABOVE = 25;
 const GROUP_BELOW_ZOOM = 15;
 const GROUP_CELL_PX = 70;
 const NO_ORDERS: WaitingOrder[] = [];
+const NO_ZONES: ZonePin[] = [];
 
 export interface BranchPin {
   id: string;
   name: string;
   lat: number;
   lng: number;
+}
+
+/** An active delivery zone with an area to draw. */
+export interface ZonePin extends ZoneOutline {
+  id: string;
+  name: string;
+  branchId: string;
 }
 
 export interface CustomerPin {
@@ -75,6 +85,7 @@ export interface VisibleLayers {
   trails: boolean;
   /** Where the current orders are going, as overlapping spots. */
   heat?: boolean;
+  zones?: boolean;
 }
 
 interface Props {
@@ -87,6 +98,8 @@ interface Props {
   height?: string;
   /** Branches to overlay when `visibleLayers.branches` is true. */
   branches?: BranchPin[];
+  /** Delivery zones to draw when `visibleLayers.zones` is true. */
+  zones?: ZonePin[];
   /** Customer drop points (typically the destination of in-flight orders). */
   customers?: CustomerPin[];
   /** Status filter; pins outside the active set are hidden. */
@@ -212,6 +225,7 @@ export function LiveRiderFleetMap({
   center,
   height = '420px',
   branches = [],
+  zones = NO_ZONES,
   customers = [],
   statusFilter = 'ALL',
   visibleLayers = { branches: true, customers: false, trails: false },
@@ -343,13 +357,21 @@ export function LiveRiderFleetMap({
     });
     syncPins();
 
-    if (initial.length >= 2) {
+    // A link to a map view wins over showing everybody.
+    const showLinkedView = () => {
+      const view = readViewHash(window.location.hash);
+      if (view) { setFollow(false); map.setView([view.lat, view.lng], view.zoom); }
+      return Boolean(view);
+    };
+    window.addEventListener('hashchange', showLinkedView);
+    if (!showLinkedView() && initial.length >= 2) {
       const bounds = L.latLngBounds(initial.map((p) => [p.lat, p.lng] as [number, number]));
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
     }
 
     return () => {
       cancelAnimationFrame(syncFrame.current);
+      window.removeEventListener('hashchange', showLinkedView);
       map.remove();
       mapRef.current = null;
       groupsRef.current = null;
@@ -428,6 +450,20 @@ export function LiveRiderFleetMap({
     }
     return () => { layer.remove(); };
   }, [customers, waitingOrders, visibleLayers.heat]);
+
+  // Delivery zones: under the pins, and a click still reaches the map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !visibleLayers.zones) return;
+    const layer = L.layerGroup().addTo(map);
+    for (const z of zones) {
+      const branch = branches.find((b) => b.id === z.branchId)?.name;
+      zoneShape(z, { color: '#0d9488', weight: 2, fillOpacity: 0.07, className: '!outline-none' })
+        ?.bindTooltip(escapeHtml(branch ? `${branch} · ${z.name}` : z.name), { sticky: true })
+        .addTo(layer);
+    }
+    return () => { layer.remove(); };
+  }, [zones, branches, visibleLayers.zones]);
 
   // Branches layer
   useEffect(() => {

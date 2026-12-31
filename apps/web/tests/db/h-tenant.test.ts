@@ -112,7 +112,8 @@ describe('H tenant isolation: PG routes', () => {
     expect(ok.status).toBe(200);
     const body = await ok.json();
     // Customer view never leaks bank/attempt internals.
-    expect(JSON.stringify(body)).not.toMatch(/utr|observedUtr|receivingAccount|vpa|merchant/i);
+    // Without the random order id: its letters can spell "utr" or "vpa" by chance.
+    expect(JSON.stringify({ ...body, orderId: undefined })).not.toMatch(/utr|observedUtr|receivingAccount|vpa|merchant/i);
   });
 
   it("admin/youpi/vpa: admin A naming B's restaurantId writes only A's config", async () => {

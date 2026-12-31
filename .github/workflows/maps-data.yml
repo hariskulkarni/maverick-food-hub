@@ -1,6 +1,6 @@
 name: Maps data
-# Builds the road data for our own road engine away from the live server. Owner-triggered; it does not touch the server.
-# The result is a download on the run's page for two weeks: see scripts/maps/README.md.
+# Builds our own road engine with its data away from the live server. Owner-triggered; it does not touch the server.
+# Kept for two weeks. "Server ops", maps-install-roads puts the newest one on the server: see scripts/maps/README.md.
 on:
   workflow_dispatch:
 permissions:

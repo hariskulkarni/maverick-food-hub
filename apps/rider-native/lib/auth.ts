@@ -106,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // End any background delivery tracking and drop unsent points + the
     // background token copy before the session goes away.
     await stopDeliveryTracking({ clearQueue: true }).catch(() => {});
-    clearSavedRoute();
+    void clearSavedRoute();
     await Promise.all([
       saveBackgroundToken(null),
       SecureStore.deleteItemAsync(TOKEN_KEY),

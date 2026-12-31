@@ -48,6 +48,11 @@ export function placeUrl(p: { lat: number; lng: number }): string {
   return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 }
 
+/** Street photos of a place in Google Maps, free and without a key. Not every street has them. */
+export function streetViewUrl(p: { lat: number; lng: number }): string {
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`;
+}
+
 /** Candidate URLs, most preferred first. Exported for tests / debugging. */
 export function navigationUrls(t: NavTarget, os: string = Platform.OS): string[] {
   const label = t.label?.trim() ?? '';

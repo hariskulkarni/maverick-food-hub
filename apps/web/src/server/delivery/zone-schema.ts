@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ZONE_POINTS } from "@/lib/geo/zone-file";
 
 /**
  * Validation for delivery zone create/patch bodies.
@@ -28,7 +29,7 @@ export const ZoneBody = z
     priority: z.number().int().min(0).max(100000).optional(),
     isActive: z.boolean().optional(),
     isDefault: z.boolean().optional(),
-    polygon: z.array(Point).nullish(),
+    polygon: z.array(Point).max(MAX_ZONE_POINTS).nullish(),
     centerLat: z.number().min(-90).max(90).nullish(),
     centerLng: z.number().min(-180).max(180).nullish(),
     radiusKm: z.number().nullish(),

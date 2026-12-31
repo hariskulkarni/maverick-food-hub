@@ -155,6 +155,16 @@ describe('base URL guard', () => {
     expect(normalizeBaseUrl('https://pos.example.com/api/v1/')).toBe('https://pos.example.com');
   });
 
+  it("any page of Novaryq's own site gives the address that answers without a redirect", () => {
+    for (const raw of ['novaryq.in', ' https://www.novaryq.in/ ', 'https://novaryq.in/admin/developer?tab=keys', 'https://NOVARYQ.in/api/v1']) {
+      expect(normalizeBaseUrl(raw)).toBe('https://novaryq.in');
+    }
+    expect(normalizeBaseUrl('https://app.novaryq.com/admin')).toBe('https://app.novaryq.com');
+    for (const raw of ['http://novaryq.in', 'https://novaryq.in.evil.example', 'https://evilnovaryq.in', 'https://u:p@novaryq.in']) {
+      expect(normalizeBaseUrl(raw)).toBe(raw);
+    }
+  });
+
   it('requires https and a public host', async () => {
     expect(await checkBaseUrl('http://pos.example.com', { resolve: async () => ['93.184.216.34'] })).toMatch(/https/);
     expect(await checkBaseUrl('https://localhost:4000', { resolve: async () => ['127.0.0.1'] })).toMatch(/public/);

@@ -17,17 +17,18 @@ search_works() { curl -fsS --max-time 10 'http://127.0.0.1:2322/api?q=guntur&lim
 
 case "${1:-}" in
   install)
+    need_root
     preflight "$OWN_MB" "$UNIT" 6
     if ! systemctl is-active --quiet "$UNIT" && ss -Hltn 'sport = :2322' | grep -q .; then die "something else already uses port 2322"; fi
     say "Programs"
     PACKAGES=()
-    for p in openjdk-21-jre-headless bzip2; do dpkg-query -W "$p" >/dev/null 2>&1 || PACKAGES+=("$p"); done
-    [ ${#PACKAGES[@]} = 0 ] || { apt-get update -q; apt-get install -y -q "${PACKAGES[@]}"; }
-    make_user
-    install -d -m 755 "$BASE"
-    NEW=$BASE/data-$(date +%Y%m%d%H%M%S)
-    trap 'rm -f -- "$BASE/download"; [ "$(readlink -f "$BASE/current" 2>/dev/null)" = "$NEW" ] || rm -rf -- "$NEW"' EXIT
-    install -d -m 755 "$NEW"
+    for p in openjdk-21-jre-headless bzip2; do
+      [ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null || true)" = 'ii ' ] || PACKAGES+=("$p")
+    done
+    # needrestart would restart the database or nginx after an install, without asking.
+    export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
+    [ ${#PACKAGES[@]} = 0 ] || { apt-get update -q; apt-get install -y -q --no-install-recommends -o DPkg::Lock::Timeout=120 "${PACKAGES[@]}"; }
+    new_folder
     curl -fsSL --retry 3 --max-time 900 -o "$NEW/photon.jar" "https://github.com/komoot/photon/releases/download/$VERSION/photon-$VERSION.jar"
     echo "$JAR_SHA256  $NEW/photon.jar" | sha256sum -c -
 
@@ -40,7 +41,7 @@ case "${1:-}" in
     chown -R "$MAPS_USER:" "$NEW/photon_data"
 
     write_unit "$UNIT" "$MEMORY_MB" "$BASE" "/usr/bin/java -Xms${HEAP_MB}m -Xmx${HEAP_MB}m -XX:MaxDirectMemorySize=128m -jar $BASE/current/photon.jar serve -data-dir $BASE/current -listen-ip 127.0.0.1 -listen-port 2322 -max-results 10 -max-reverse-results 20 -query-timeout 2"
-    switch_to "$BASE" "$NEW" "$UNIT" search_works
+    switch_to "$UNIT" search_works
     say "Done. First time only: add this line to apps/web/.env and restart the site"
     echo 'PHOTON_URL="http://127.0.0.1:2322"'
     ;;
