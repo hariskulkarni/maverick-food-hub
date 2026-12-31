@@ -1,5 +1,5 @@
 /**
- * Pure geo helpers for delivery zones. No I/O.
+ * Pure geo helpers for delivery zones. No I/O, so the zone editor uses them in the browser too.
  */
 
 /**
@@ -52,4 +52,43 @@ export function haversineKm(
     Math.sin(dLat / 2) ** 2 +
     Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** The parts of a delivery zone that say where it is. */
+export interface ZoneArea {
+  type: "POLYGON" | "CIRCLE" | "PINCODE";
+  polygon: unknown;
+  centerLat: number | null;
+  centerLng: number | null;
+  radiusKm: number | null;
+  pincodes: string[];
+}
+
+export function zoneContains(zone: ZoneArea, loc: { lat: number; lng: number; pincode?: string }): boolean {
+  switch (zone.type) {
+    case "POLYGON": {
+      const ring = parseRing(zone.polygon);
+      return ring ? pointInPolygon(loc.lng, loc.lat, ring) : false;
+    }
+    case "CIRCLE":
+      if (zone.centerLat == null || zone.centerLng == null || zone.radiusKm == null) return false;
+      return (
+        haversineKm({ lat: loc.lat, lng: loc.lng }, { lat: zone.centerLat, lng: zone.centerLng }) <=
+        zone.radiusKm
+      );
+    case "PINCODE":
+      return !!loc.pincode && zone.pincodes.includes(loc.pincode);
+    default:
+      return false;
+  }
+}
+
+function parseRing(v: unknown): [number, number][] | null {
+  if (!Array.isArray(v)) return null;
+  const ring: [number, number][] = [];
+  for (const p of v) {
+    if (!Array.isArray(p) || typeof p[0] !== "number" || typeof p[1] !== "number") return null;
+    ring.push([p[0], p[1]]);
+  }
+  return ring;
 }

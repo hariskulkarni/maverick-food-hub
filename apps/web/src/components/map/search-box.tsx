@@ -1,175 +1,225 @@
 'use client';
 /**
- * SearchBox — debounced Nominatim (OpenStreetMap) place search.
+ * The one place search box: type or paste an address, a map link, a plus code or
+ * coordinates. The server does the reading and searching (/api/geo/resolve).
  *
- * Nominatim usage policy (https://operations.osmfoundation.org/policies/nominatim/):
- *   - Maximum 1 request per second, absolute hard limit.
- *   - Identifying User-Agent / Referer required.
- *   - No heavy/bulk usage on the public endpoint.
- *
- * We enforce the rate limit on the client with a tiny serial queue. Note that
- * browsers strip the User-Agent header on fetch — the Referer (set by the
- * browser automatically from window.location) is what Nominatim actually sees
- * for our identification; we still pass a UA-style header for completeness in
- * case this code is ever reused server-side.
+ * It searches on Enter, on the button and at once on paste. While typing it only
+ * suggests places from our own search server, when there is one (lib/geo/suggest.ts):
+ * the free search services do not allow type-ahead.
  */
-
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search, Loader2 } from 'lucide-react';
-
-export interface SearchPick {
-  lat: number;
-  lng: number;
-  displayName: string;
-}
+import { useEffect, useId, useRef, useState } from 'react';
+import { ExternalLink, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { googleMapsUrl, MAX_PASTE_LENGTH, type LatLng, type Place, type ResolveResult } from '@/lib/geo/place';
+import { createSuggester } from '@/lib/geo/suggest';
 
 export interface SearchBoxProps {
-  onPick: (pick: SearchPick) => void;
-  /** Restrict results to country codes (default 'in'). Pass '' to disable. */
-  countryCodes?: string;
-  /** Placeholder text. */
+  onPick: (place: Place) => void;
+  /** Called when the person clears the box. */
+  onClear?: () => void;
+  label?: string;
   placeholder?: string;
+  /** Prefer results around here. Read when a search starts. */
+  near?: () => LatLng | undefined;
+  /** Shows a "Use my location" button; the screen does the locating. */
+  onUseMyLocation?: () => void;
+  locating?: boolean;
+  /** For forms without a map: a link to check the chosen spot. */
+  showMapLink?: boolean;
   className?: string;
 }
 
-interface NominatimResult {
-  lat: string;
-  lon: string;
-  display_name: string;
-  place_id: number;
-}
-
-// --- Rate limiter: 1 req/sec, serial queue --------------------------------
-let lastRequestAt = 0;
-const PENDING: Array<() => void> = [];
-let draining = false;
-
-function scheduleRequest<T>(fn: () => Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    PENDING.push(() => {
-      fn().then(resolve, reject);
-    });
-    drain();
-  });
-}
-
-function drain() {
-  if (draining) return;
-  draining = true;
-  const tick = () => {
-    if (PENDING.length === 0) {
-      draining = false;
-      return;
-    }
-    const now = Date.now();
-    const wait = Math.max(0, 1000 - (now - lastRequestAt));
-    setTimeout(() => {
-      const task = PENDING.shift();
-      lastRequestAt = Date.now();
-      task?.();
-      tick();
-    }, wait);
-  };
-  tick();
-}
+const NO_CONNECTION = 'We could not reach the search. Check your connection and try again.';
 
 export function SearchBox({
   onPick,
-  countryCodes = 'in',
-  placeholder = 'Search a place…',
+  onClear,
+  label = 'Find a place',
+  placeholder = 'Type or paste an address, map link or coordinates',
+  near,
+  onUseMyLocation,
+  locating = false,
+  showMapLink = false,
   className
 }: SearchBoxProps) {
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<NominatimResult[]>([]);
+  const id = useId();
+  const [text, setText] = useState('');
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [active, setActive] = useState(-1);
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Place | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const request = useRef<AbortController | null>(null);
+  /** The list holds suggestions for half-typed text, not the answer to a search. */
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggester] = useState(() => createSuggester((found) => {
+    setPlaces(found);
+    setActive(-1);
+    setSuggesting(true);
+  }));
+  useEffect(() => () => { request.current?.abort(); suggester.cancel(); }, [suggester]);
 
-  // Debounce 350ms
-  useEffect(() => {
-    if (!q.trim()) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
+  const open = places.length > 0;
+
+  function reset() {
+    request.current?.abort();
+    suggester.cancel();
+    setSuggesting(false);
+    setLoading(false);
+    setPlaces([]);
+    setActive(-1);
+    setMessage(null);
+    setPicked(null);
+  }
+
+  function pick(place: Place) {
+    setPlaces([]);
+    setActive(-1);
+    setText(place.label);
+    setPicked(place);
+    onPick(place);
+  }
+
+  async function search(value: string) {
+    reset();
+    if (!value.trim()) return;
+    const ctrl = new AbortController();
+    request.current = ctrl;
     setLoading(true);
-    const handle = setTimeout(() => {
-      const params = new URLSearchParams({
-        format: 'json',
-        q,
-        limit: '5'
+    try {
+      const res = await fetch('/api/geo/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: value.slice(0, MAX_PASTE_LENGTH), near: near?.() }),
+        signal: ctrl.signal
       });
-      if (countryCodes) params.set('countrycodes', countryCodes);
-      const url = `https://nominatim.openstreetmap.org/search?${params.toString()}`;
-      scheduleRequest(() =>
-        fetch(url, {
-          headers: {
-            // Browsers ignore User-Agent on fetch; included for parity if reused server-side.
-            'User-Agent': 'Flavrly Admin (https://flavrly.in)',
-            'Accept-Language': 'en'
-          }
-        }).then((r) => r.json() as Promise<NominatimResult[]>)
-      )
-        .then((data) => {
-          setResults(Array.isArray(data) ? data : []);
-          setOpen(true);
-        })
-        .catch(() => setResults([]))
-        .finally(() => setLoading(false));
-    }, 350);
-    return () => clearTimeout(handle);
-  }, [q, countryCodes]);
-
-  // Close on outside click
-  useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const data = (await res.json().catch(() => null)) as (ResolveResult & { error?: string }) | null;
+      if (ctrl.signal.aborted) return;
+      if (!res.ok || !data) {
+        setMessage(data?.error ?? NO_CONNECTION);
+        return;
+      }
+      setMessage(data.message);
+      if (data.places.length === 1) pick(data.places[0]!);
+      else setPlaces(data.places);
+    } catch {
+      if (!ctrl.signal.aborted) setMessage(NO_CONNECTION);
+    } finally {
+      if (!ctrl.signal.aborted) setLoading(false);
     }
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
+  }
 
-  const pick = useCallback(
-    (r: NominatimResult) => {
-      onPick({ lat: parseFloat(r.lat), lng: parseFloat(r.lon), displayName: r.display_name });
-      setQ(r.display_name);
-      setOpen(false);
-    },
-    [onPick]
-  );
+  function onPaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    // The browser joins pasted lines without a space, which glues the parts of an address together.
+    e.preventDefault();
+    const { selectionStart, selectionEnd } = e.currentTarget;
+    const pasted = e.clipboardData.getData('text').trim().replace(/\s*[\r\n]+\s*/g, ', ');
+    const next = text.slice(0, selectionStart ?? text.length) + pasted + text.slice(selectionEnd ?? text.length);
+    setText(next);
+    void search(next);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      e.preventDefault(); // never submits the form around it
+      if (open && active >= 0) pick(places[active]!);
+      else void search(text);
+    } else if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i < 0 && step < 0 ? places.length - 1 : (i + step + places.length) % places.length));
+    } else if (open && e.key === 'Escape') {
+      e.stopPropagation(); // closes the list, not the dialog around it
+      setPlaces([]);
+      setActive(-1);
+    }
+  }
 
   return (
-    <div ref={wrapRef} className={`relative ${className ?? ''}`}>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
-        <input
-          type="text"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onFocus={() => results.length > 0 && setOpen(true)}
-          placeholder={placeholder}
-          className="w-full rounded-full border border-gray-200 bg-white py-1.5 pl-8 pr-8 text-sm shadow-sm outline-none ring-emerald-500 focus:ring-2"
-        />
-        {loading && (
-          <Loader2 className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-gray-400" />
+    <div className={className}>
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-muted-foreground">{label}</label>
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-0 flex-1 basis-56">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={inputRef}
+            id={id}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={`${id}-list`}
+            aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
+            aria-describedby={`${id}-status`}
+            autoComplete="off"
+            maxLength={MAX_PASTE_LENGTH}
+            value={text}
+            onChange={(e) => { reset(); setText(e.target.value); suggester.ask(e.target.value, near); }}
+            onBlur={() => {
+              // Suggestions must not open over the next field, or stay there.
+              suggester.cancel();
+              if (suggesting) { setPlaces([]); setActive(-1); }
+            }}
+            onPaste={onPaste}
+            onKeyDown={onKeyDown}
+            placeholder={placeholder}
+            className="h-11 pl-9 pr-11"
+          />
+          {text && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => { reset(); setText(''); onClear?.(); inputRef.current?.focus(); }}
+              className="absolute right-0 top-0 grid size-11 place-items-center text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+          <ul
+            id={`${id}-list`}
+            role="listbox"
+            aria-label="Matching places"
+            hidden={!open}
+            className="absolute inset-x-0 top-full z-[1100] mt-1 max-h-72 overflow-auto rounded-md border bg-popover py-1 text-sm shadow-lg"
+          >
+            {places.map((p, i) => (
+              <li
+                key={`${p.lat},${p.lng},${i}`}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(p)}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 hover:bg-accent ${i === active ? 'bg-accent' : ''}`}
+              >
+                <MapPin aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 break-words">{p.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Button type="button" variant="secondary" className="h-11" disabled={loading || !text.trim()} onClick={() => void search(text)}>
+          {loading && <Loader2 aria-hidden className="size-4 animate-spin" />} Search
+        </Button>
+        {onUseMyLocation && (
+          <Button type="button" variant="outline" className="h-11" disabled={locating} onClick={onUseMyLocation}>
+            {locating ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <LocateFixed aria-hidden className="size-4" />} Use my location
+          </Button>
         )}
       </div>
-      {open && results.length > 0 && (
-        <ul className="absolute left-0 right-0 z-[500] mt-1 max-h-72 overflow-auto rounded-lg bg-white py-1 text-sm shadow-lg ring-1 ring-black/5">
-          {results.map((r) => (
-            <li key={r.place_id}>
-              <button
-                type="button"
-                onClick={() => pick(r)}
-                className="block w-full truncate px-3 py-1.5 text-left hover:bg-gray-50"
-                title={r.display_name}
-              >
-                {r.display_name}
-              </button>
-            </li>
-          ))}
-        </ul>
+      <p id={`${id}-status`} role="status" className="mt-1 text-xs text-muted-foreground empty:hidden">
+        {loading ? 'Searching…' : [message, open && (suggesting
+          ? `${places.length} ${places.length === 1 ? 'suggestion' : 'suggestions'}. Choose one, or press Enter to search.`
+          : `${places.length} places found. Choose one.`)].filter(Boolean).join(' ')}
+      </p>
+      {showMapLink && picked && (
+        <a href={googleMapsUrl(picked)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+          Check this spot in Google Maps <ExternalLink aria-hidden className="size-3" />
+        </a>
       )}
+      {/* The maps carry this credit themselves; a form without one has to show it. */}
+      {showMapLink && <p className="mt-1 text-[11px] text-muted-foreground">Search data © OpenStreetMap contributors</p>}
     </div>
   );
 }

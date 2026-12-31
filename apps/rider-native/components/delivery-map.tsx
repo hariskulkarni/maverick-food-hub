@@ -1,144 +1,145 @@
 /**
- * Native map for the active delivery — pickup pin, drop-off pin, and the
- * rider's live position. Uses react-native-maps (Google Maps on Android).
- *
- * `initialRegion` is computed once at mount from pickup + drop, so the map
- * frames the route on first paint; the rider marker then moves within it
- * without yanking the viewport around.
+ * Map of a job: pickup and drop pins, the road line to the next stop and the rider.
+ * Two buttons: follow me (the map turns with the direction of travel) and show the
+ * whole route. Moving the map by hand stops following.
  */
-import { useRef } from 'react';
-import MapView, { Marker } from 'react-native-maps';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Camera, NativeUserLocation, type CameraRef } from '@maplibre/maplibre-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, font, shadow } from '../lib/theme';
-import { mapsAvailable } from '../lib/maps';
+import type { FoundPlace } from '../lib/api-dispatch';
+import type { LatLng } from '../lib/geo';
+import { boundsOf } from '../lib/map-core';
+import { BaseMap, Pin, RouteLine } from './base-map';
 
-export interface MapPoint {
-  lat: number;
-  lng: number;
-}
+const PADDING = { top: 40, right: 64, bottom: 40, left: 40 };
+const FOLLOW_ZOOM = 16.5;
 
 export function DeliveryMap({
-  pickup,
-  drop,
+  pickup = null,
+  drop = null,
   rider,
+  found = null,
+  line = null,
+  fullScreen = false,
 }: {
-  pickup: MapPoint | null;
-  drop: MapPoint | null;
-  rider: MapPoint | null;
+  pickup?: LatLng | null;
+  drop?: LatLng | null;
+  rider: LatLng | null;
+  /** A place the rider searched for. */
+  found?: FoundPlace | null;
+  /** Road line to the next stop. */
+  line?: LatLng[] | null;
+  /** Fills its parent and follows the rider from the start, for guidance. */
+  fullScreen?: boolean;
 }) {
-  const mapRef = useRef<MapView>(null);
-  const fixed = [pickup, drop].filter((p): p is MapPoint => p != null);
+  const camera = useRef<CameraRef>(null);
+  const [following, setFollowing] = useState(fullScreen);
+  const points = [pickup, drop, found, rider].filter((p): p is LatLng => p != null);
+  // Fixed at the start: a later change must not pull the map away from the rider's hand.
+  const [initialView] = useState(() => {
+    if (fullScreen && rider) return { center: [rider.lng, rider.lat] as [number, number], zoom: FOLLOW_ZOOM };
+    const bounds = boundsOf(points);
+    return bounds ? { bounds, padding: PADDING } : undefined;
+  });
 
-  // Nothing to anchor the map on — the order has no geocoded coordinates.
-  if (fixed.length === 0) {
+  // Show a searched place as soon as it is found.
+  useEffect(() => {
+    if (!found || fullScreen) return;
+    setFollowing(false);
+    camera.current?.easeTo({ center: [found.lng, found.lat], zoom: 15 });
+  }, [found, fullScreen]);
+
+  if (points.length === 0) {
     return (
       <View style={styles.placeholder}>
         <Text style={styles.placeholderText}>
-          No map for this order — pickup/drop coordinates aren&apos;t set.
+          No map for this order: the pickup and drop are not set on the map.
         </Text>
       </View>
     );
   }
 
-  if (!mapsAvailable) {
-    return (
-      <View style={styles.placeholder}>
-        <Text style={styles.placeholderText}>
-          The map is not available in this version. Use the Navigate button for directions.
-        </Text>
-      </View>
-    );
-  }
-
-  const all = [...fixed, ...(rider ? [rider] : [])];
-  const lats = all.map((p) => p.lat);
-  const lngs = all.map((p) => p.lng);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-
-  const initialRegion = {
-    latitude: (minLat + maxLat) / 2,
-    longitude: (minLng + maxLng) / 2,
-    latitudeDelta: Math.max((maxLat - minLat) * 1.8, 0.015),
-    longitudeDelta: Math.max((maxLng - minLng) * 1.8, 0.015),
-  };
-
-  // Re-frame the viewport on the rider's current position.
-  function recenterOnRider() {
+  function followMe() {
     if (!rider) return;
-    mapRef.current?.animateToRegion(
-      {
-        latitude: rider.lat,
-        longitude: rider.lng,
-        latitudeDelta: 0.015,
-        longitudeDelta: 0.015,
-      },
-      350
-    );
+    camera.current?.jumpTo({ center: [rider.lng, rider.lat], zoom: FOLLOW_ZOOM });
+    setFollowing(true);
+  }
+
+  function showAll() {
+    setFollowing(false);
+    const bounds = boundsOf([...points, ...(line ?? [])]);
+    if (bounds) camera.current?.fitBounds(bounds, { padding: PADDING, bearing: 0, duration: 600 });
   }
 
   return (
-    <View style={styles.wrap}>
-      <MapView ref={mapRef} style={styles.map} initialRegion={initialRegion}>
-        {pickup ? (
-          <Marker
-            coordinate={{ latitude: pickup.lat, longitude: pickup.lng }}
-            title="Pickup"
-            pinColor={colors.primary}
-          />
-        ) : null}
-        {drop ? (
-          <Marker
-            coordinate={{ latitude: drop.lat, longitude: drop.lng }}
-            title="Drop-off"
-            pinColor={colors.success}
-          />
-        ) : null}
+    <View style={fullScreen ? styles.fill : styles.wrap}>
+      <BaseMap inPage={!fullScreen}>
+        <Camera
+          ref={camera}
+          initialViewState={initialView}
+          trackUserLocation={following && rider ? 'course' : undefined}
+          onTrackUserLocationChange={(e) => {
+            if (!e.nativeEvent.trackUserLocation) setFollowing(false);
+          }}
+        />
+        {line ? <RouteLine line={line} /> : null}
+        {pickup ? <Pin at={pickup} title="Pickup" icon="restaurant" color={colors.primary} /> : null}
+        {drop ? <Pin at={drop} title="Drop-off" icon="home" color={colors.success} /> : null}
+        {found ? <Pin at={found} title={found.label} icon="search" color="#7c3aed" /> : null}
+        {/* A position means the rider has allowed location, which this needs. */}
+        {rider ? <NativeUserLocation mode={following ? 'course' : 'default'} /> : null}
+      </BaseMap>
+      <View style={styles.buttons}>
+        <MapButton icon="scan-outline" label="Show the whole route" onPress={showAll} />
         {rider ? (
-          <Marker
-            coordinate={{ latitude: rider.lat, longitude: rider.lng }}
-            title="You"
-            pinColor="#2563eb"
-          />
+          <MapButton icon="navigate" label="Follow me" active={following} onPress={followMe} />
         ) : null}
-      </MapView>
-      {rider ? (
-        <Pressable
-          style={({ pressed }) => [
-            styles.recenterBtn,
-            pressed && styles.recenterBtnPressed,
-          ]}
-          onPress={recenterOnRider}
-          hitSlop={8}
-          accessibilityLabel="Recenter map on my location"
-        >
-          <Ionicons name="locate" size={20} color={colors.primary} />
-        </Pressable>
-      ) : null}
+      </View>
     </View>
   );
 }
 
+function MapButton({
+  icon,
+  label,
+  active = false,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={[styles.button, active && styles.buttonActive]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+    >
+      <Ionicons name={icon} size={24} color={active ? colors.white : colors.primary} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   wrap: {
-    height: 200,
+    height: 280,
     borderRadius: radius.lg,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.md,
   },
-  map: { flex: 1 },
-  recenterBtn: {
-    position: 'absolute',
-    bottom: spacing.md,
-    right: spacing.md,
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
+  buttons: { position: 'absolute', right: spacing.sm, bottom: spacing.lg, gap: spacing.sm },
+  button: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
@@ -146,7 +147,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadow.card,
   },
-  recenterBtnPressed: { backgroundColor: colors.primarySoft },
+  buttonActive: { backgroundColor: colors.primary },
   placeholder: {
     minHeight: 90,
     borderRadius: radius.lg,
@@ -160,9 +161,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     marginBottom: spacing.md,
   },
-  placeholderText: {
-    fontSize: font.size.sm,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
+  placeholderText: { fontSize: font.size.sm, color: colors.textMuted, textAlign: 'center' },
 });

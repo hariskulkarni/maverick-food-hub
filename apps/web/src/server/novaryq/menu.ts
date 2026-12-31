@@ -291,7 +291,7 @@ export async function importNovaryqMenu(restaurantId: string, branchId: string) 
     price: i.price!,
     isAvailable: i.available,
   }));
-  const summary = rows.length ? await applyMenuImport(branchId, rows) : { created: 0, updated: 0, skipped: 0, categoriesCreated: 0 };
+  const summary = rows.length ? await applyMenuImport(branchId, rows, { label: 'Imported from Novaryq' }) : { created: 0, updated: 0, skipped: 0, categoriesCreated: 0 };
 
   const branchItems = await prisma.menuItem.findMany({ where: { branchId }, select: { id: true, name: true, category: { select: { name: true } } } });
   const byKey = new Map(branchItems.map((b) => [`${b.category.name.toLowerCase()}::${b.name.toLowerCase()}`, b.id]));

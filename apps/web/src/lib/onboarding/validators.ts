@@ -5,6 +5,8 @@
  * names the expected shape with an example, so the UI can show it inline.
  */
 
+import { inIndia } from '@/lib/geo/place';
+
 const GST_CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** FSSAI licence / registration number: exactly 14 digits (e.g. 10020042007183). */
@@ -90,22 +92,8 @@ export function validateIndiaLatLng(lat: number | null | undefined, lng: number 
   if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
     return 'Map location is required so we can measure delivery distance (e.g. 12.9352, 77.6245).';
   }
-  if (lat < 6 || lat > 37.5 || lng < 68 || lng > 97.5) {
+  if (!inIndia({ lat, lng })) {
     return 'Those coordinates are outside India — did you swap latitude and longitude? (Bengaluru is 12.97, 77.59.)';
   }
   return null;
-}
-
-/**
- * Pull "lat, lng" out of whatever the owner pastes: "12.9352, 77.6245",
- * "12.9352 77.6245", or a Google Maps URL containing "@12.9352,77.6245" / "q=12.93,77.62".
- */
-export function parseLatLngInput(raw: string): { lat: number; lng: number } | null {
-  const s = (raw ?? '').trim();
-  const m = s.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) ?? s.match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);
-  if (!m) return null;
-  const lat = Number(m[1]);
-  const lng = Number(m[2]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  return { lat, lng };
 }

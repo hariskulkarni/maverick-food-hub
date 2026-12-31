@@ -5,7 +5,7 @@
  * branches with open orders, so a rider can pre-position toward demand instead
  * of waiting cold. Pull-to-refresh; clean empty state when the pool is quiet.
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,11 +16,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
-import { dispatch, type HeatmapPoint, type DemandIntensity } from '../lib/api-dispatch';
+import { dispatch, type HeatmapPoint, type DemandIntensity, type FoundPlace } from '../lib/api-dispatch';
 import { ApiError } from '../lib/api';
+import { PlaceSearch } from '../components/place-search';
 import { DemandHeatmap } from '../components/demand-heatmap';
+import { GuidanceView } from '../components/guidance-view';
+import { OfflineMapCard } from '../components/offline-map-card';
+import { RouteCard } from '../components/route-card';
+import { useRiderRoute } from '../lib/use-rider-route';
 import { ScreenHeader } from '../components/screen-header';
 
 /** Chip colour treatment for each intensity band. */
@@ -64,6 +70,35 @@ export default function HeatmapScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [found, setFound] = useState<FoundPlace | null>(null);
+  const [rider, setRider] = useState<{ lat: number; lng: number } | null>(null);
+
+  // The way to a searched place, when the rider asks for it.
+  const [routing, setRouting] = useState(false);
+  const goal = routing ? found : null;
+  const route = useRiderRoute({
+    routeKey: goal ? `place:${goal.lat},${goal.lng}` : null,
+    position: rider,
+    to: goal,
+    fetchRoute: (from) => dispatch.routeTo(from, goal!),
+  });
+  const pickPlace = useCallback((p: FoundPlace | null) => {
+    setFound(p);
+    setRouting(false);
+  }, []);
+
+  // The last known position is enough to centre the map; never asks for permission here.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { granted } = await Location.getForegroundPermissionsAsync();
+      const last = granted ? await Location.getLastKnownPositionAsync() : null;
+      if (last && !cancelled) setRider({ lat: last.coords.latitude, lng: last.coords.longitude });
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -95,6 +130,8 @@ export default function HeatmapScreen() {
     setRefreshing(false);
   }, [load]);
 
+  if (goal && route.guiding) return <GuidanceView route={route} label={goal.label} target={goal} />;
+
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title="Demand Map" />
@@ -106,6 +143,7 @@ export default function HeatmapScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -126,9 +164,19 @@ export default function HeatmapScreen() {
 
           {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
 
-          <View style={styles.mapWrap}>
-            <DemandHeatmap points={points} />
+          <View style={styles.searchWrap}>
+            <PlaceSearch
+              place={found}
+              onPlace={pickPlace}
+              rider={rider}
+              onRoute={rider && !routing ? () => setRouting(true) : undefined}
+            />
+            {goal ? <RouteCard route={route} label={goal.label} target={goal} /> : null}
           </View>
+          <View style={styles.mapWrap}>
+            <DemandHeatmap key={rider ? 'located' : 'default'} points={points} rider={rider} found={found} line={route.track?.line} />
+          </View>
+          <OfflineMapCard rider={rider} />
 
           {points.length === 0 ? (
             <View style={styles.emptyCard}>
@@ -183,8 +231,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 
+  searchWrap: { marginTop: spacing.md },
   mapWrap: {
-    marginTop: spacing.md,
     height: 320,
   },
 

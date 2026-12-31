@@ -18,6 +18,7 @@ import { DecoyField } from '../decoy-field';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { SearchBox } from '@/components/map/search-box';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
@@ -374,6 +375,11 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
         <Field label="State"><Input value={data.state} onChange={(e) => update('state', e.target.value)} placeholder="Karnataka" /></Field>
         <Field label="PIN code" required error={errors.postalCode} hint="6 digits, e.g. 560102"><Input inputMode="numeric" maxLength={6} value={data.postalCode} onChange={(e) => update('postalCode', e.target.value)} placeholder="560102" /></Field>
       </div>
+      <SearchBox
+        label="Find your kitchen"
+        showMapLink
+        onPick={(p) => { update('latitude', p.lat); update('longitude', p.lng); }}
+      />
       <div className="grid gap-4 md:grid-cols-3">
         <Field label="Latitude">
           <Input type="number" step="any" value={data.latitude ?? ''} onChange={(e) => update('latitude', e.target.value === '' ? null : Number(e.target.value))} placeholder="12.9716" />
@@ -389,7 +395,7 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
           >
             Find on Google Maps <ExternalLink className="size-3.5" />
           </a>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Right-click your pin → copy coordinates.</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Copy the link or the coordinates of your pin and paste them in the box above.</p>
           {errors.coords && <p className="text-[11px] text-destructive mt-0.5">{errors.coords}</p>}
         </div>
       </div>

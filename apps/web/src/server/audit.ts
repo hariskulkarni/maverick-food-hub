@@ -45,6 +45,8 @@ export type AuditAction =
   // Menu
   | 'menu.price.change' | 'menu.item.toggle'
   | 'menu.bulk_toggle' | 'menu.bulk_delete' | 'menu.bulk_add'
+  // Import, copy, merge, reorder, photos and undo; `after.summary` says what happened
+  | 'menu.bulk_change'
   | 'menu.category.schedule.update'
   | 'menu.category.schedule.disable'
   | 'menu.category.toggle'

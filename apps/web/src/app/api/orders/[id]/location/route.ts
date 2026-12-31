@@ -34,16 +34,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     allowed = order.assignment?.rider?.userId === session.user.id;
   }
   if (!allowed) return new Response('Forbidden', { status: 403 });
-  if (role !== 'SUPER_ADMIN' && !RIDER_ON_ORDER.includes(order.status)) return Response.json({ rider: null, trail: [] });
+  const shown = role === 'SUPER_ADMIN' || RIDER_ON_ORDER.includes(order.status);
+  const at = shown ? order.assignment?.rider : null;
+  const rider = at?.currentLat != null && at?.currentLng != null ? { lat: at.currentLat, lng: at.currentLng } : null;
+  // The customer's page draws only where the rider is now, so where they have been stays here.
+  if (role === 'CUSTOMER') return Response.json({ rider });
+  if (!shown) return Response.json({ rider, trail: [] });
   const pings = await prisma.deliveryLocationPing.findMany({
     where: { orderId: id },
     orderBy: { createdAt: 'asc' },
     take: 200,
     select: { lat: true, lng: true }
   });
-  const rider = order.assignment?.rider;
-  return Response.json({
-    rider: rider?.currentLat != null && rider?.currentLng != null ? { lat: rider.currentLat, lng: rider.currentLng } : null,
-    trail: pings
-  });
+  return Response.json({ rider, trail: pings });
 }

@@ -14,7 +14,7 @@ vi.mock('@/server/tenancy', () => ({ currentRestaurant: async () => restaurant }
 vi.mock('@/server/db', () => ({
   prisma: {
     order: { findUnique: async () => order },
-    deliveryLocationPing: { findMany: async () => [] }
+    deliveryLocationPing: { findMany: async () => [{ lat: 16.1, lng: 80.1 }] }
   }
 }));
 
@@ -44,8 +44,19 @@ describe('H4: order location scope', () => {
     expect((await (await get()).json()).rider).toEqual({ lat: 16.3, lng: 80.4 });
     for (const status of ['DELIVERED', 'CANCELLED_BY_RESTAURANT', 'REFUNDED', 'PREPARING']) {
       order.status = status;
-      expect(await (await get()).json()).toEqual({ rider: null, trail: [] });
+      expect(await (await get()).json()).toEqual({ rider: null });
     }
+  });
+  it('the customer gets only the latest point, staff and the rider also get the trail', async () => {
+    expect(await (await get()).json()).toEqual({ rider: { lat: 16.3, lng: 80.4 } });
+    const withTrail = { rider: { lat: 16.3, lng: 80.4 }, trail: [{ lat: 16.1, lng: 80.1 }] };
+    for (const user of [{ id: 'a', role: 'ADMIN' }, { id: 'k', role: 'KITCHEN' }, { id: 's', role: 'SUPER_ADMIN' }, { id: 'rider1', role: 'RIDER' }]) {
+      session = { user };
+      expect(await (await get()).json()).toEqual(withTrail);
+    }
+    session = { user: { id: 'a', role: 'ADMIN' } };
+    order.status = 'DELIVERED';
+    expect(await (await get()).json()).toEqual({ rider: null, trail: [] });
   });
   it('200 super-admin any tenant', async () => { session = { user: { id: 's', role: 'SUPER_ADMIN' } }; restaurant = null; expect((await get()).status).toBe(200); });
 });

@@ -3,7 +3,8 @@
  *
  * One helper for every "Navigate" button (incoming offer, pickup, drop):
  *
- *   Android: google.navigation:q=lat,lng&mode=d  (Google Maps driving nav)
+ *   Android: google.navigation:q=lat,lng&mode=l  (Google Maps two-wheeler nav:
+ *            riders are on motorbikes, scooters or bicycles, never in cars)
  *            → geo:lat,lng?q=lat,lng(label)      (any installed maps app)
  *            → https Google Maps directions URL  (browser)
  *   iOS:     comgooglemaps://?daddr=lat,lng&directionsmode=driving when Google
@@ -42,15 +43,20 @@ export function canNavigate(t: NavTarget | null | undefined): boolean {
   return hasCoords(t) || !!t.label?.trim();
 }
 
+/** A Google Maps link anyone can open, for sharing a place. */
+export function placeUrl(p: { lat: number; lng: number }): string {
+  return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+}
+
 /** Candidate URLs, most preferred first. Exported for tests / debugging. */
 export function navigationUrls(t: NavTarget, os: string = Platform.OS): string[] {
   const label = t.label?.trim() ?? '';
   if (hasCoords(t)) {
     const ll = `${t.lat},${t.lng}`;
-    const web = `https://www.google.com/maps/dir/?api=1&destination=${ll}&travelmode=driving`;
+    const web = `https://www.google.com/maps/dir/?api=1&destination=${ll}&travelmode=two-wheeler`;
     if (os === 'android') {
       const geoQ = label ? `${ll}(${encodeURIComponent(label)})` : ll;
-      return [`google.navigation:q=${ll}&mode=d`, `geo:${ll}?q=${geoQ}`, web];
+      return [`google.navigation:q=${ll}&mode=l`, `geo:${ll}?q=${geoQ}`, web];
     }
     if (os === 'ios') {
       return [
@@ -64,7 +70,7 @@ export function navigationUrls(t: NavTarget, os: string = Platform.OS): string[]
   if (!label) return [];
   const q = encodeURIComponent(label);
   const web = `https://www.google.com/maps/search/?api=1&query=${q}`;
-  if (os === 'android') return [`google.navigation:q=${q}&mode=d`, `geo:0,0?q=${q}`, web];
+  if (os === 'android') return [`google.navigation:q=${q}&mode=l`, `geo:0,0?q=${q}`, web];
   if (os === 'ios') {
     return [
       `comgooglemaps://?daddr=${q}&directionsmode=driving`,

@@ -12,6 +12,7 @@ vi.mock('@/server/tenancy', () => ({ requireRestaurant: async () => ({ id: 'A', 
 vi.mock('@/server/alerts', () => ({ sendMenuToggleAlert: async () => {} }));
 vi.mock('@/server/audit', () => ({ audit: async () => {} }));
 vi.mock('@/server/novaryq/menu-master', () => ({ novaryqItemLock: async () => null }));
+vi.mock('@/server/menu-history', () => ({ menuAction: async (_: unknown, run: any) => run((await import('@/server/db')).prisma) }));
 vi.mock('@/server/db', () => {
   const owned = (where: any) => where.id.in.filter((id: string) => branches[items[id]] === where.branch.restaurantId);
   const prisma: any = {

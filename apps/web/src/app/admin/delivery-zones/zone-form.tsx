@@ -47,11 +47,13 @@ const toRupees = (paise: number) => String(paise / 100);
 const fieldCls = 'h-11';
 
 export function ZoneForm({
-  restaurantId, branchId, branchPoint, editing, onDone,
+  restaurantId, branchId, branchPoint, zones, editing, onDone,
 }: {
   restaurantId: string;
   branchId: string;
   branchPoint: { lat: number; lng: number } | null;
+  /** The saved zones of this branch. */
+  zones: ZoneRow[];
   editing: ZoneRow | null;
   onDone: () => void;
 }) {
@@ -180,7 +182,15 @@ export function ZoneForm({
             mode={type}
             polygon={polygon}
             circle={circle}
+            branchId={branchId}
             branchPoint={branchPoint}
+            zones={[
+              {
+                id: 'drawing', name: name.trim() || 'This zone', isActive, type, pincodes, polygon,
+                centerLat: circle?.lat ?? null, centerLng: circle?.lng ?? null, radiusKm: circle?.radiusKm ?? null,
+              },
+              ...zones.filter((z) => z.id !== editing?.id),
+            ]}
             onPolygon={setPolygon}
             onCircle={setCircle}
           />

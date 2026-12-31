@@ -31,7 +31,7 @@ export type ScopeError = {
   error: string;
 };
 export type BranchScope =
-  | { branchId: string; restaurantId: string; restaurantName: string }
+  | { branchId: string; restaurantId: string; restaurantName: string; actorId: string }
   | { error: Response };
 
 function jsonError(err: ScopeError): Response {
@@ -41,7 +41,8 @@ function jsonError(err: ScopeError): Response {
   );
 }
 
-export async function resolveBranchScope(): Promise<BranchScope> {
+/** The branch asked for, which must belong to the active restaurant, or else its first one. */
+export async function resolveBranchScope(branchId?: string | null): Promise<BranchScope> {
   // 1) Session. A missing/expired/revoked JWT is a 401 — distinct from a 403
   //    "wrong role" so the UI can prompt for re-sign-in instead of guessing.
   const session = await auth();
@@ -92,7 +93,7 @@ export async function resolveBranchScope(): Promise<BranchScope> {
   //    selected restaurant. A paused branch (isActive=false) still counts —
   //    pausing orders must not lock the admin out of their menu.
   const branch = await prisma.branch.findFirst({
-    where: { restaurantId: restaurant.id },
+    where: { restaurantId: restaurant.id, ...(branchId ? { id: branchId } : {}) },
     orderBy: STAFF_BRANCH_ORDER,
     select: { id: true },
   });
@@ -101,10 +102,21 @@ export async function resolveBranchScope(): Promise<BranchScope> {
       error: jsonError({
         status: 404,
         reason: 'no_active_branch',
-        error: `${restaurant.name} has no branch yet. Add one in Settings → Branches, then retry.`,
+        error: branchId ? 'That branch was not found. Refresh the page and try again.' : `${restaurant.name} has no branch yet. Add one in Settings → Branches, then retry.`,
       }),
     };
   }
 
-  return { branchId: branch.id, restaurantId: restaurant.id, restaurantName: restaurant.name };
+  return { branchId: branch.id, restaurantId: restaurant.id, restaurantName: restaurant.name, actorId: session.user.id };
+}
+
+/** Runs a menu tool for one branch of the active restaurant; a refusal thrown on the way becomes its answer. */
+export async function withBranch(branchId: string | null | undefined, run: (scope: Exclude<BranchScope, { error: Response }>) => Promise<Response>): Promise<Response> {
+  try {
+    const scope = await resolveBranchScope(branchId);
+    return 'error' in scope ? scope.error : await run(scope);
+  } catch (e) {
+    if (e instanceof Response) return e;
+    throw e;
+  }
 }

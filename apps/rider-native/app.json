@@ -2,7 +2,7 @@
   "expo": {
     "name": "Flavrly",
     "slug": "rider-native",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "flavrlyrider",
@@ -39,12 +39,7 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS"
-      ],
-      "config": {
-        "googleMaps": {
-          "apiKey": ""
-        }
-      }
+      ]
     },
     "web": {
       "output": "static",
@@ -91,6 +86,7 @@
           }
         }
       ],
+      "@maplibre/maplibre-react-native",
       "expo-audio",
       "expo-font",
       "expo-image",

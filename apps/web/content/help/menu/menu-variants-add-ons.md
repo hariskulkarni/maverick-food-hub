@@ -37,4 +37,4 @@ An option's price is **added** to the selected size (or base) price.
 ## Good to know
 
 - Prices are always recalculated on the server at checkout, and selections that break your Min/Max rules are rejected.
-- Menu import does not create variants or add-ons. Add them in the item editor after importing. See [Bulk import and export](help:menu-bulk-import-export).
+- To add or change sizes and add-ons of many dishes at once, use the sheets of the menu file. See [Menu tools](help:menu-bulk-import-export).

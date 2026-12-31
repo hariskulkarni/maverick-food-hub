@@ -15,7 +15,7 @@ Saved addresses make checkout faster. Your default address is listed first when 
 
 1. Go to **Profile > Addresses** (or tap **Add one** / **+ Add another address** at checkout).
 2. Choose a label — **Home**, **Work** or **Other**. For **Other**, give the address a name, for example "Mom's place".
-3. Set the place on the map: search, tap **Use my location**, or tap the map. Then fill in the address line, city and PIN code (all required), plus any extra details.
+3. Set the place on the map: tap **Use my location**, tap the map, or paste an address, a map link or coordinates in the search box. After a search, move the pin to your door if needed and tap **Yes, the pin is in the right place**. Then fill in the address line, city and PIN code (all required), plus any extra details.
 4. Tick **Set as default** if you want this to be your main address.
 5. Save the address.
 

@@ -143,11 +143,14 @@ describe('public uploads', () => {
 });
 
 describe('Content-Security-Policy', () => {
-  it('allows the map styles we offer and no Google script host', async () => {
+  it('allows the two map services we use, no others, and no Google script host', async () => {
     const all = (await nextConfig.headers()).find((x: any) => x.source === '/(.*)').headers;
     const csp: string = all.find((x: any) => x.key === 'Content-Security-Policy').value;
     const part = (name: string) => csp.split('; ').find((p) => p.startsWith(`${name} `))!;
-    expect(part('img-src')).toContain('https://*.basemaps.cartocdn.com https://server.arcgisonline.com');
+    expect(part('connect-src')).toContain('https://tiles.openfreemap.org');
+    expect(part('img-src')).toContain('https://tile.openstreetmap.org');
+    expect(part('worker-src')).toContain('blob:');
+    expect(csp).not.toMatch(/cartocdn|arcgisonline|\*\.tile\.openstreetmap/);
     expect(part('script-src')).not.toMatch(/google/);
     for (const host of ['https://checkout.razorpay.com', 'https://verify.msg91.com']) expect(part('script-src')).toContain(host);
     for (const d of ['script-src', 'style-src', 'connect-src', 'frame-src']) expect(part(d)).toContain('https://*.hcaptcha.com'); // MSG91's captcha
@@ -159,7 +162,7 @@ describe('live map', () => {
   it('escapes names: Leaflet writes tooltip strings with innerHTML', () => {
     const src = readFileSync(path.join(__dirname, '../../src/components/live-rider-fleet-map.tsx'), 'utf8');
     const tips = src.match(/\.bindTooltip\([^,]+/g)!;
-    expect(tips).toHaveLength(2);
+    expect(tips).toHaveLength(4);
     for (const t of tips) expect(t).toContain('bindTooltip(escapeHtml(');
   });
 });

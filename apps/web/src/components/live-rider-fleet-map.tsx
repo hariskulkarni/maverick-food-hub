@@ -17,21 +17,41 @@
  *   - clicking a pin opens a 360px <RiderPanel/> over the map
  *   - branch + customer + trail layers can be toggled on/off
  *   - status filter (idle / on-delivery / awaiting-pickup) hides pins
- *   - flyTo() keeps the selected rider centered as their pin moves
+ *   - the selected rider's road route to the next stop and the customer, with times (use-rider-route.ts)
+ *   - "Follow" keeps the selected rider centered until the map is dragged
+ *   - a searched place or a click on the map lists the riders who get there soonest
+ *   - orders waiting for a rider: pins and a list, leading to the existing assign dialog
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useSSE } from '@/hooks/use-sse';
 import { RiderPanel } from '@/components/live-tracking/rider-panel';
-import { isStale, mergePolled, mergeSse, type FleetRider, type WaitingRider } from '@/lib/live-fleet';
+import { SearchBox } from '@/components/map/search-box';
+import { FoundPlacePanel } from '@/components/map/found-place-panel';
+import { addBasemap, type Basemap } from '@/components/map/basemap';
+import { MapControls } from '@/components/map/controls';
+import { StyleToggle } from '@/components/map/style-toggle';
+import { glideMarker } from '@/components/map/glide-marker';
+import { useRiderRoute } from '@/components/live-tracking/use-rider-route';
+import { AssignRiderDialog } from '@/app/admin/orders/assign-rider-dialog';
+import { Button } from '@/components/ui/button';
+import type { LatLng, Place } from '@/lib/geo/place';
+import { groupByCell, headingOf, remainingLine } from '@/lib/geo/map-math';
+import { isStale, mergePolled, mergeSse, type FleetRider, type WaitingOrder, type WaitingRider } from '@/lib/live-fleet';
 
 /** A rider pin. Workflow status / leg are derived server-side (lib/live-fleet.ts). */
 export type RiderPosition = FleetRider;
 
 /** Without a poll (restaurant view) a rider silent this long leaves the map. */
 const NO_POLL_DROP_MS = 10 * 60 * 1000;
+
+/** Pins are grouped when there are more riders than this and the map is zoomed out. */
+const GROUP_ABOVE = 25;
+const GROUP_BELOW_ZOOM = 15;
+const GROUP_CELL_PX = 70;
+const NO_ORDERS: WaitingOrder[] = [];
 
 export interface BranchPin {
   id: string;
@@ -53,6 +73,8 @@ export interface VisibleLayers {
   branches: boolean;
   customers: boolean;
   trails: boolean;
+  /** Where the current orders are going, as overlapping spots. */
+  heat?: boolean;
 }
 
 interface Props {
@@ -71,6 +93,12 @@ interface Props {
   statusFilter?: StatusFilter;
   /** Visible-layer toggles. Default: { branches: true, customers: false, trails: false }. */
   visibleLayers?: VisibleLayers;
+  /** Orders that no rider has yet. */
+  waitingOrders?: WaitingOrder[];
+  /** Whether this person may use the restaurant's assign dialog. Otherwise an order links to its page. */
+  canAssign?: boolean;
+  /** The assign dialog was closed, so the waiting orders may have changed. */
+  onOrdersChanged?: () => void;
   /** Whether the user has super-admin powers (drives the panel's CTAs). */
   isSuperAdmin?: boolean;
   /** Optional REST endpoint returning `{ riders: [...] }`. When set, the map
@@ -91,22 +119,44 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-function riderIcon(name?: string, selected = false, stale = false) {
+function riderIcon(name?: string, selected = false, stale = false, heading: number | null = null) {
   const label = escapeHtml((name ?? '').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase() || '🛵');
   const bg = stale ? '#9ca3af' : '#16a34a';
   const glow = stale ? 'rgba(107,114,128,.35)' : 'rgba(22,163,74,.45)';
   const ring = selected ? `box-shadow:0 0 0 4px #fbbf24,0 4px 10px ${glow}` : `box-shadow:0 4px 10px ${glow}`;
   const caption = name ? escapeHtml(name) + (stale ? ' · signal lost' : '') : stale ? 'signal lost' : '';
+  const arrow = heading == null || stale ? '' : `<div style="position:absolute;inset:-12px;transform:rotate(${heading}deg)"><div style="width:0;height:0;margin:0 auto;border:6px solid transparent;border-top:0;border-bottom:9px solid ${bg}"></div></div>`;
   return L.divIcon({
     html: `
       <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;${stale ? 'opacity:.75' : ''}">
-        <div style="font-size:14px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:${bg};color:white;font-weight:700;${ring};border:2px solid white">${label}</div>
+        <div style="position:relative;width:34px;height:34px">${arrow}<div style="position:relative;font-size:14px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:${bg};color:white;font-weight:700;${ring};border:2px solid white">${label}</div></div>
         ${caption ? `<div style="background:rgba(255,255,255,0.95);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:600;color:#1f2937;box-shadow:0 1px 3px rgba(0,0,0,.15);white-space:nowrap">${caption}</div>` : ''}
       </div>
     `,
     className: '',
     iconSize: [60, 50],
     iconAnchor: [30, 17]
+  });
+}
+
+/** A Leaflet point as plain numbers. */
+const pick = ({ x, y }: L.Point) => ({ x, y });
+
+function groupIcon(n: number) {
+  return L.divIcon({
+    html: `<div style="display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#15803d;color:white;font-weight:700;font-size:15px;border:3px solid white;box-shadow:0 3px 10px rgba(0,0,0,.35)">${n}</div>`,
+    className: '',
+    iconSize: [44, 44],
+    iconAnchor: [22, 22]
+  });
+}
+
+function orderIcon() {
+  return L.divIcon({
+    html: `<div style="font-size:18px;background:#fff;border:3px solid #dc2626;border-radius:10px;width:34px;height:34px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(220,38,38,.45)">📦</div>`,
+    className: '',
+    iconSize: [34, 34],
+    iconAnchor: [17, 17]
   });
 }
 
@@ -128,19 +178,20 @@ function customerIcon() {
   });
 }
 
-function animateMarker(marker: L.Marker, target: { lat: number; lng: number }, ms = 600) {
-  const start = marker.getLatLng();
-  const t0 = performance.now();
-  const lat0 = start.lat, lng0 = start.lng;
-  const dlat = target.lat - lat0, dlng = target.lng - lng0;
-  if (Math.abs(dlat) < 1e-7 && Math.abs(dlng) < 1e-7) return;
-  function step(now: number) {
-    const t = Math.min(1, (now - t0) / ms);
-    const e = 1 - Math.pow(1 - t, 3);
-    marker.setLatLng([lat0 + dlat * e, lng0 + dlng * e]);
-    if (t < 1) requestAnimationFrame(step);
-  }
-  requestAnimationFrame(step);
+function foundPlaceIcon() {
+  return L.divIcon({
+    html: `<div style="font-size:18px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#7c3aed;border:2px solid white;box-shadow:0 2px 8px rgba(0,0,0,.35)">📍</div>`,
+    className: '',
+    iconSize: [34, 34],
+    iconAnchor: [17, 17]
+  });
+}
+
+/** Map centre that puts a rider in the part the rider panel leaves free: it is at the bottom on phones, else on the right. */
+function besidePanel(map: L.Map, at: LatLng, zoom: number): L.LatLng {
+  const phone = window.innerWidth < 640;
+  const shift: L.PointTuple = phone ? [0, map.getSize().y * 0.27] : [180, 0];
+  return map.unproject(map.project([at.lat, at.lng], zoom).add(shift), zoom);
 }
 
 export function matchesStatus(pos: RiderPosition, filter: StatusFilter): boolean {
@@ -165,6 +216,9 @@ export function LiveRiderFleetMap({
   statusFilter = 'ALL',
   visibleLayers = { branches: true, customers: false, trails: false },
   isSuperAdmin = false,
+  waitingOrders = NO_ORDERS,
+  canAssign = false,
+  onOrdersChanged,
   pollUrl,
   onPositionsChange,
   onCustomersChange,
@@ -172,7 +226,16 @@ export function LiveRiderFleetMap({
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const markers = useRef<Map<string, L.Marker>>(new Map());
+  const basemapRef = useRef<Basemap | null>(null);
+  const markers = useRef<Map<string, { marker: L.Marker; look: string; at: LatLng }>>(new Map());
+  const headings = useRef<Map<string, number>>(new Map());
+  const groupsRef = useRef<{ layer: L.LayerGroup; key: string } | null>(null);
+  const syncFrame = useRef(0);
+  const statusFilterRef = useRef(statusFilter);
+  statusFilterRef.current = statusFilter;
+  const [follow, setFollow] = useState(true);
+  const followRef = useRef(follow);
+  followRef.current = follow;
   const branchMarkers = useRef<L.Marker[]>([]);
   const customerMarkers = useRef<L.Marker[]>([]);
   const positions = useRef<Map<string, RiderPosition>>(new Map(initial.map((r) => [r.riderId, r])));
@@ -188,7 +251,75 @@ export function LiveRiderFleetMap({
   // Keep the latest selectedId reachable from the polling closure without
   // re-subscribing the interval every time the selection changes.
   const selectedIdRef = useRef<string | null>(null);
-  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
+  selectedIdRef.current = selectedId;
+
+  /** Makes the pins match `positions`, the filter and the selection. The only place that touches rider pins. */
+  const syncPins = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const shown = Array.from(positions.current.values()).filter((p) => matchesStatus(p, statusFilterRef.current));
+    const single = new Set(shown.map((p) => p.riderId));
+    const groups: FleetRider[][] = [];
+    if (shown.length > GROUP_ABOVE && map.getZoom() < GROUP_BELOW_ZOOM) {
+      const points = shown
+        .filter((p) => p.riderId !== selectedIdRef.current)
+        .map((rider) => ({ rider, ...pick(map.project([rider.lat, rider.lng])) }));
+      for (const cell of groupByCell(points, GROUP_CELL_PX)) {
+        if (cell.length < 2) continue;
+        groups.push(cell.map((c) => c.rider));
+        for (const c of cell) single.delete(c.rider.riderId);
+      }
+    }
+
+    for (const [id, m] of markers.current) {
+      if (single.has(id)) continue;
+      m.marker.remove();
+      markers.current.delete(id);
+    }
+    for (const id of single) {
+      const p = positions.current.get(id)!;
+      const heading = headings.current.get(id) ?? null;
+      const selected = id === selectedIdRef.current;
+      const look = [p.name, selected, p.stale, heading].join('|');
+      const m = markers.current.get(id);
+      if (!m) {
+        const marker = L.marker([p.lat, p.lng], { icon: riderIcon(p.name, selected, p.stale, heading), title: p.name ?? 'Rider' }).addTo(map);
+        marker.on('click', () => { setFollow(true); setSelectedId(id); });
+        markers.current.set(id, { marker, look, at: p });
+        continue;
+      }
+      if (m.look !== look) { m.marker.setIcon(riderIcon(p.name, selected, p.stale, heading)); m.look = look; }
+      if (m.at.lat !== p.lat || m.at.lng !== p.lng) {
+        glideMarker(m.marker, p);
+        m.at = p;
+        if (selected && followRef.current) map.panTo(besidePanel(map, p, map.getZoom()), { animate: true, duration: 0.6 });
+      }
+    }
+
+    const key = groups.map((g) => g.map((p) => p.riderId).join()).join('|') + map.getZoom();
+    if (groupsRef.current?.key === key) return;
+    groupsRef.current?.layer.remove();
+    const layer = L.layerGroup(groups.map((g) => {
+      const bounds = L.latLngBounds(g.map((p) => [p.lat, p.lng] as [number, number]));
+      return L.marker(bounds.getCenter(), { icon: groupIcon(g.length), title: `${g.length} riders. Zoom in to see them.` })
+        .on('click', () => map.flyToBounds(bounds, { padding: [60, 60], maxZoom: GROUP_BELOW_ZOOM, duration: 0.6 }));
+    })).addTo(map);
+    groupsRef.current = { layer, key };
+  }, []);
+
+  /** Many frames can arrive at once: draw them together. */
+  const scheduleSync = useCallback(() => {
+    cancelAnimationFrame(syncFrame.current);
+    syncFrame.current = requestAnimationFrame(syncPins);
+  }, [syncPins]);
+
+  /** Stores a rider's newest row and works out which way they are going. */
+  const place = useCallback((next: RiderPosition) => {
+    const prev = positions.current.get(next.riderId);
+    const heading = prev && headingOf(prev, next);
+    if (heading != null) headings.current.set(next.riderId, Math.round(heading / 15) * 15);
+    positions.current.set(next.riderId, next);
+  }, []);
 
   // Init map once
   useEffect(() => {
@@ -198,36 +329,105 @@ export function LiveRiderFleetMap({
     const map = L.map(containerRef.current, {
       center: [seedCenter.lat, seedCenter.lng],
       zoom: 12,
-      scrollWheelZoom: true
+      scrollWheelZoom: true,
+      zoomControl: false
     });
     mapRef.current = map;
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19
-    }).addTo(map);
+    basemapRef.current = addBasemap(map);
+    L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
+    map.on('dragstart', () => setFollow(false));
+    map.on('zoomend', scheduleSync);
+    map.on('click', (e) => {
+      setFoundOrder(null);
+      setFound({ lat: e.latlng.lat, lng: e.latlng.lng, label: 'Point on the map' });
+    });
+    syncPins();
 
-    // Seed initial markers
-    for (const p of initial) {
-      if (!matchesStatus(p, statusFilter)) continue;
-      const m = L.marker([p.lat, p.lng], { icon: riderIcon(p.name, false, p.stale) }).addTo(map);
-      m.on('click', () => setSelectedId(p.riderId));
-      markers.current.set(p.riderId, m);
-    }
     if (initial.length >= 2) {
       const bounds = L.latLngBounds(initial.map((p) => [p.lat, p.lng] as [number, number]));
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
     }
 
     return () => {
+      cancelAnimationFrame(syncFrame.current);
       map.remove();
       mapRef.current = null;
+      groupsRef.current = null;
       markers.current.clear();
-      positions.current.clear();
       branchMarkers.current = [];
       customerMarkers.current = [];
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Searched or clicked place, or the pickup of a waiting order: a temporary labelled pin
+  const [found, setFound] = useState<Place | null>(null);
+  const [foundOrder, setFoundOrder] = useState<WaitingOrder | null>(null);
+  const [assigning, setAssigning] = useState<string | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !found) return;
+    const m = L.marker([found.lat, found.lng], { icon: foundPlaceIcon(), zIndexOffset: 1000 })
+      .bindTooltip(escapeHtml(found.label), { direction: 'top', offset: [0, -14], permanent: true })
+      .addTo(map);
+    return () => { m.remove(); };
+  }, [found]);
+
+  function goTo(place: Place) {
+    setFoundOrder(null);
+    setFound(place);
+    setFollow(false);
+    const map = mapRef.current;
+    map?.flyTo([place.lat, place.lng], Math.max(map.getZoom(), 15), { duration: 0.6 });
+  }
+
+  function openOrder(order: WaitingOrder) {
+    const from = order.pickup ?? order.drop;
+    if (!from) return;
+    goTo({ ...from, label: `Order ${order.code} · pick up at ${order.branchName}` });
+    setFoundOrder(order);
+  }
+  const openOrderRef = useRef(openOrder);
+  openOrderRef.current = openOrder;
+
+  // An order that found a rider leaves the list, and its panel with it.
+  const foundOrderId = foundOrder?.id;
+  useEffect(() => {
+    if (!foundOrderId || waitingOrders.some((o) => o.id === foundOrderId)) return;
+    setFoundOrder(null);
+    setFound(null);
+  }, [waitingOrders, foundOrderId]);
+
+  // Orders waiting for a rider, at the customer's end
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const layer = L.layerGroup().addTo(map);
+    for (const o of waitingOrders) {
+      const at = o.drop ?? o.pickup;
+      if (!at) continue;
+      L.marker([at.lat, at.lng], { icon: orderIcon(), title: `Order ${o.code} needs a rider`, zIndexOffset: 500 })
+        .bindTooltip(escapeHtml(`${o.code} needs a rider`), { direction: 'top', offset: [0, -14] })
+        .on('click', () => openOrderRef.current(o))
+        .addTo(layer);
+    }
+    return () => { layer.remove(); };
+  }, [waitingOrders]);
+
+  // Busy areas: one soft spot per order on the road or waiting; where they overlap it gets darker.
+  // shortcut: overlapping circles, not a density grid; use one if a city has hundreds of orders at a time.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !visibleLayers.heat) return;
+    const layer = L.layerGroup().addTo(map);
+    for (const p of [...customers, ...waitingOrders.map((o) => o.drop)]) {
+      if (typeof p?.lat !== 'number' || typeof p.lng !== 'number') continue;
+      for (const radius of [40, 24]) {
+        L.circleMarker([p.lat, p.lng], { radius, stroke: false, fillColor: '#dc2626', fillOpacity: 0.14, interactive: false }).addTo(layer);
+      }
+    }
+    return () => { layer.remove(); };
+  }, [customers, waitingOrders, visibleLayers.heat]);
 
   // Branches layer
   useEffect(() => {
@@ -261,35 +461,18 @@ export function LiveRiderFleetMap({
     }
   }, [customers, visibleLayers.customers]);
 
-  // Re-apply status filter (show/hide markers) when filter changes
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    for (const [id, p] of positions.current) {
-      const m = markers.current.get(id);
-      if (!m) continue;
-      const show = matchesStatus(p, statusFilter);
-      if (show && !map.hasLayer(m)) m.addTo(map);
-      if (!show && map.hasLayer(m)) m.remove();
-    }
-  }, [statusFilter]);
+  // Filter, selection: restyle and show or hide pins
+  useEffect(() => { scheduleSync(); }, [statusFilter, selectedId, scheduleSync]);
 
-  // Auto-pan when a rider is selected (or moves while selected)
+  // Go to a rider when they are selected, or followed again
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedId) return;
     const p = positions.current.get(selectedId);
     if (!p) return;
-    map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 14), { animate: true, duration: 0.6 });
-  }, [selectedId]);
-
-  // Refresh "selected" marker styling
-  useEffect(() => {
-    for (const [id, m] of markers.current) {
-      const pos = positions.current.get(id);
-      m.setIcon(riderIcon(pos?.name, id === selectedId, pos?.stale));
-    }
-  }, [selectedId]);
+    const zoom = Math.max(map.getZoom(), 14);
+    if (follow) map.flyTo(besidePanel(map, p, zoom), zoom, { animate: true, duration: 0.6 });
+  }, [selectedId, follow]);
 
   // Signal sweep (every 5 s): a rider whose app has been silent longer than
   // the auto-offline window turns grey ("signal lost") instead of looking
@@ -298,13 +481,10 @@ export function LiveRiderFleetMap({
   useEffect(() => {
     const t = setInterval(() => {
       const now = Date.now();
-      const map = mapRef.current;
       let changed = false;
       for (const [id, p] of Array.from(positions.current)) {
         const seen = p.seenAt ?? p.at;
         if (!pollUrl && now - new Date(seen).getTime() > NO_POLL_DROP_MS) {
-          markers.current.get(id)?.remove();
-          markers.current.delete(id);
           positions.current.delete(id);
           if (id === selectedIdRef.current) setSelectedId(null);
           changed = true;
@@ -312,31 +492,22 @@ export function LiveRiderFleetMap({
         }
         const stale = isStale(seen, now);
         if (stale !== Boolean(p.stale)) {
-          const next = { ...p, stale };
-          positions.current.set(id, next);
-          const m = markers.current.get(id);
-          if (m) {
-            m.setIcon(riderIcon(next.name, id === selectedIdRef.current, stale));
-            const show = matchesStatus(next, statusFilter);
-            if (map && show && !map.hasLayer(m)) m.addTo(map);
-            if (map && !show && map.hasLayer(m)) m.remove();
-          }
+          positions.current.set(id, { ...p, stale });
           changed = true;
         }
       }
       if (changed) {
+        scheduleSync();
         setCount(positions.current.size);
         onPositionsChange?.(Array.from(positions.current.values()));
       }
     }, 5_000);
     return () => clearInterval(t);
-  }, [onPositionsChange, pollUrl, statusFilter]);
+  }, [onPositionsChange, pollUrl, scheduleSync]);
 
   useSSE(channel, {
     onMessage: (e: any) => {
       if (e?.kind !== 'rider:position') return;
-      const map = mapRef.current;
-      if (!map) return;
       const prev = positions.current.get(e.riderId);
       // With a poll, the poll decides who is on the map (it knows who is
       // online and what they are doing); an SSE frame for an unknown rider
@@ -344,23 +515,8 @@ export function LiveRiderFleetMap({
       if (!prev && pollUrl) return;
       const next = mergeSse(prev, e);
       if (!next) return; // out-of-order frame: never rewind a pin
-      positions.current.set(next.riderId, next);
-      let m = markers.current.get(next.riderId);
-      const show = matchesStatus(next, statusFilter);
-      if (m) {
-        animateMarker(m, { lat: next.lat, lng: next.lng });
-        if (prev?.stale) m.setIcon(riderIcon(next.name, next.riderId === selectedId, false));
-        if (!show && map.hasLayer(m)) m.remove();
-        if (show && !map.hasLayer(m)) m.addTo(map);
-      } else if (show) {
-        m = L.marker([next.lat, next.lng], { icon: riderIcon(next.name, next.riderId === selectedId, next.stale) }).addTo(map);
-        m.on('click', () => setSelectedId(next.riderId));
-        markers.current.set(next.riderId, m);
-      }
-      // Pan with the rider if they're the one we're watching
-      if (next.riderId === selectedId) {
-        map.panTo([next.lat, next.lng], { animate: true, duration: 0.4 });
-      }
+      place(next);
+      scheduleSync();
       setCount(positions.current.size);
       setLastUpdateAt(Date.now());
       onPositionsChange?.(Array.from(positions.current.values()));
@@ -382,8 +538,6 @@ export function LiveRiderFleetMap({
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (cancelled) return;
-        const map = mapRef.current;
-        if (!map) return;
         const rows: RiderPosition[] = Array.isArray(data?.riders) ? data.riders : [];
         if (Array.isArray(data?.customers)) onCustomersChange?.(data.customers);
         if (Array.isArray(data?.waiting)) onWaitingChange?.(data.waiting);
@@ -397,35 +551,19 @@ export function LiveRiderFleetMap({
           // Status / leg / signal come from the poll (authoritative); the
           // position never rewinds behind a newer SSE fix.
           const next = mergePolled(prev, row);
-          const moved = !prev || prev.lat !== next.lat || prev.lng !== next.lng;
-          const restyled = !prev || prev.stale !== next.stale || prev.name !== next.name;
-          const sameState = prev && !moved && !restyled && prev.status === next.status
+          const sameState = prev && prev.lat === next.lat && prev.lng === next.lng
+            && prev.stale === next.stale && prev.name === next.name && prev.status === next.status
             && prev.orderId === next.orderId && prev.activeOrders === next.activeOrders
             && prev.at === next.at && prev.seenAt === next.seenAt
             && prev.dest?.lat === next.dest?.lat && prev.dest?.lng === next.dest?.lng;
           if (sameState) continue;
-          positions.current.set(row.riderId, next);
-          let m = markers.current.get(row.riderId);
-          const show = matchesStatus(next, statusFilter);
-          if (m) {
-            if (moved) animateMarker(m, { lat: next.lat, lng: next.lng });
-            if (restyled) m.setIcon(riderIcon(next.name, row.riderId === selectedIdRef.current, next.stale));
-            if (!show && map.hasLayer(m)) m.remove();
-            if (show && !map.hasLayer(m)) m.addTo(map);
-          } else if (show) {
-            m = L.marker([next.lat, next.lng], { icon: riderIcon(next.name, row.riderId === selectedIdRef.current, next.stale) }).addTo(map);
-            const id = row.riderId;
-            m.on('click', () => setSelectedId(id));
-            markers.current.set(row.riderId, m);
-          }
+          place(next);
           changed = true;
         }
 
         // Prune riders the endpoint no longer reports as online.
         for (const id of Array.from(positions.current.keys())) {
           if (seen.has(id)) continue;
-          markers.current.get(id)?.remove();
-          markers.current.delete(id);
           positions.current.delete(id);
           if (id === selectedIdRef.current) setSelectedId(null);
           changed = true;
@@ -434,6 +572,7 @@ export function LiveRiderFleetMap({
         setPollError(false);
         setPolledOnce(true);
         if (changed) {
+          scheduleSync();
           setCount(positions.current.size);
           setLastUpdateAt(Date.now());
           onPositionsChange?.(Array.from(positions.current.values()));
@@ -453,41 +592,81 @@ export function LiveRiderFleetMap({
       clearInterval(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pollUrl, statusFilter, onPositionsChange, onCustomersChange, onWaitingChange]);
+  }, [pollUrl, onPositionsChange, onCustomersChange, onWaitingChange]);
 
-  const selectedPos = selectedId ? positions.current.get(selectedId) : null;
+  const selectedPos = (selectedId && positions.current.get(selectedId)) || null;
+  // Customer pins carry their order's id, so the drop is known here before the food is picked up.
+  const route = useRiderRoute(selectedPos, customers.find((c) => c.id === selectedPos?.orderId) ?? null);
+
+  // The route still ahead: solid to the next stop, lighter from there to the customer. No line for an estimate.
+  const selLat = selectedPos?.lat;
+  const selLng = selectedPos?.lng;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !route || selLat == null || selLng == null) return;
+    const layer = L.layerGroup().addTo(map);
+    const draw = (line: LatLng[], color: string) => {
+      L.polyline(line, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(layer);
+      L.polyline(line, { color, weight: 5, interactive: false }).addTo(layer);
+    };
+    if (route.onward?.line) draw(route.onward.line, '#93b4f5');
+    if (route.next.line) draw(remainingLine(route.next.line, { lat: selLat, lng: selLng }).line, '#2563eb');
+    return () => { layer.remove(); };
+  }, [route, selLat, selLng]);
+
+  function fitAll() {
+    const map = mapRef.current;
+    const points: LatLng[] = [
+      ...Array.from(positions.current.values()).filter((p) => matchesStatus(p, statusFilter)),
+      ...waitingOrders.flatMap((o) => o.drop ?? o.pickup ?? []),
+      ...(visibleLayers.branches ? branches : []),
+    ];
+    if (!map || points.length === 0) return;
+    setFollow(false);
+    map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), { padding: [40, 40], maxZoom: 16 });
+  }
+
+  /** Dialogs open outside the map, so full screen would hide them. */
+  function openAssign(orderId: string) {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    setAssigning(orderId);
+  }
 
   // Toggling the trail switch lives in the panel header; expose a handler.
   const [panelTrailOn, setPanelTrailOn] = useState(visibleLayers.trails);
   useEffect(() => { setPanelTrailOn(visibleLayers.trails); }, [visibleLayers.trails]);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
-      <div ref={containerRef} className="h-full w-full" />
-      <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-medium shadow">
-          <span className="relative inline-flex">
-            <span className="size-2 rounded-full bg-success" />
-            <span className="absolute inset-0 size-2 rounded-full bg-success pulse-soft" />
-          </span>
-          {count} {count === 1 ? 'rider' : 'riders'} live
+    <div className="space-y-3">
+      <SearchBox onPick={goTo} onClear={() => { setFound(null); setFoundOrder(null); }} near={() => mapRef.current?.getCenter()} />
+      <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
+        {/* z-0 keeps Leaflet's own layers under the buttons and panels. */}
+        <div ref={containerRef} className="z-0 h-full w-full" />
+        <MapControls mapRef={mapRef} onFit={fitAll} />
+        <StyleToggle onChange={(id) => basemapRef.current?.setStyle(id)} />
+        <div className="absolute top-3 left-3 right-16 z-[400] flex flex-wrap items-center gap-2 pointer-events-none">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-medium shadow">
+            <span className="relative inline-flex">
+              <span className="size-2 rounded-full bg-success" />
+              <span className="absolute inset-0 size-2 rounded-full bg-success pulse-soft" />
+            </span>
+            {count} {count === 1 ? 'rider' : 'riders'} live
+          </div>
+          <div className="flex items-center gap-2">
+            {pollError && (
+              <div className="rounded-full bg-warning/95 text-warning-foreground px-2.5 py-1 text-[11px] font-medium shadow">
+                Reconnecting…
+              </div>
+            )}
+            {lastUpdateAt && (
+              <div className="rounded-full bg-white/95 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground shadow">
+                Updated <UpdatedAgo at={lastUpdateAt} />
+              </div>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {pollError && (
-            <div className="rounded-full bg-warning/95 text-warning-foreground px-2.5 py-1 text-[11px] font-medium shadow">
-              Reconnecting…
-            </div>
-          )}
-          {lastUpdateAt && (
-            <div className="rounded-full bg-white/95 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground shadow">
-              Updated <UpdatedAgo at={lastUpdateAt} />
-            </div>
-          )}
-        </div>
-      </div>
-      {count === 0 && (
-        <div className="absolute inset-0 grid place-items-center bg-card/60 backdrop-blur-sm pointer-events-none">
-          <div className="text-center">
+        {count === 0 && (
+          <div role="status" className="absolute inset-x-3 bottom-6 z-[400] mx-auto max-w-sm rounded-lg bg-white/95 px-3 py-2 text-center shadow pointer-events-none">
             {pollUrl && !polledOnce ? (
               <>
                 <div className="text-sm font-medium text-muted-foreground">Loading live riders…</div>
@@ -496,47 +675,81 @@ export function LiveRiderFleetMap({
             ) : pollError ? (
               <>
                 <div className="text-sm font-medium text-muted-foreground">Can't reach the live feed</div>
-                <div className="text-xs text-muted-foreground mt-1">Retrying automatically — positions will reappear shortly.</div>
+                <div className="text-xs text-muted-foreground mt-1">Trying again. Riders will come back on the map shortly.</div>
               </>
             ) : (
               <>
-                <div className="text-sm font-medium text-muted-foreground">Waiting for riders to go online…</div>
-                <div className="text-xs text-muted-foreground mt-1">Pins appear in real-time as the app reports GPS.</div>
+                <div className="text-sm font-medium text-muted-foreground">No riders on the map right now</div>
+                <div className="text-xs text-muted-foreground mt-1">They appear here as soon as their app sends a location.</div>
               </>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {selectedPos && (
-        <RiderPanel
-          rider={{
-            riderId: selectedPos.riderId,
-            name: selectedPos.name ?? 'Rider',
-            lat: selectedPos.lat,
-            lng: selectedPos.lng,
-            at: selectedPos.at,
-            seenAt: selectedPos.seenAt,
-            stale: selectedPos.stale,
-            status: selectedPos.status,
-            orderId: selectedPos.orderId
-          }}
-          isSuperAdmin={isSuperAdmin}
-          trailVisible={panelTrailOn}
-          onToggleTrail={(next) => setPanelTrailOn(next)}
-          onClose={() => { setSelectedId(null); setTrailPings([]); }}
-          onPings={(pings) => setTrailPings(pings)}
+        {selectedPos && (
+          <RiderPanel
+            rider={{
+              riderId: selectedPos.riderId,
+              name: selectedPos.name ?? 'Rider',
+              lat: selectedPos.lat,
+              lng: selectedPos.lng,
+              at: selectedPos.at,
+              seenAt: selectedPos.seenAt,
+              stale: selectedPos.stale,
+              status: selectedPos.status,
+              orderId: selectedPos.orderId
+            }}
+            isSuperAdmin={isSuperAdmin}
+            route={route}
+            following={follow}
+            onFollow={setFollow}
+            trailVisible={panelTrailOn}
+            onToggleTrail={(next) => setPanelTrailOn(next)}
+            onClose={() => { setSelectedId(null); setTrailPings([]); }}
+            onPings={(pings) => setTrailPings(pings)}
+          />
+        )}
+
+        {/* When the user toggles trail from the panel, swap visibility. Note: the
+            panel only flips its local switch; we also have to drive `visibleLayers.trails`
+            for the polyline render effect. We piggyback on panelTrailOn to gate. */}
+        <TrailGate
+          active={panelTrailOn && Boolean(selectedId) && trailPings.length >= 2}
+          map={mapRef}
+          pings={trailPings}
+        />
+      </div>
+      {found && (
+        <FoundPlacePanel
+          place={found}
+          riders={Array.from(positions.current.values())}
+          onSelectRider={(id) => { setFollow(true); setSelectedId(id); }}
+          freeOnly={Boolean(foundOrder)}
+          emptyText={foundOrder && canAssign ? 'This map shows only riders already on your orders. “Choose a rider” lists everyone who can take it.' : undefined}
+          action={foundOrder && (canAssign ? (
+            <Button type="button" className="h-11 w-full sm:w-auto" onClick={() => openAssign(foundOrder.id)}>Choose a rider for {foundOrder.code}</Button>
+          ) : (
+            <Button asChild className="h-11 w-full sm:w-auto"><a href={`/platform/orders?q=${encodeURIComponent(foundOrder.code)}`}>Open order {foundOrder.code}</a></Button>
+          ))}
         />
       )}
-
-      {/* When the user toggles trail from the panel, swap visibility. Note: the
-          panel only flips its local switch; we also have to drive `visibleLayers.trails`
-          for the polyline render effect. We piggyback on panelTrailOn to gate. */}
-      <TrailGate
-        active={panelTrailOn && Boolean(selectedId) && trailPings.length >= 2}
-        map={mapRef}
-        pings={trailPings}
-      />
+      {waitingOrders.length > 0 && (
+        <section aria-label="Orders waiting for a rider" className="rounded-xl border bg-card p-3 text-sm">
+          <h3 className="font-medium">{waitingOrders.length === 1 ? '1 order needs' : `${waitingOrders.length} orders need`} a rider</h3>
+          <ul className="mt-1 max-h-64 divide-y overflow-y-auto">
+            {waitingOrders.map((o) => (
+              <li key={o.id} className="flex items-center justify-between gap-3 py-1">
+                <span className="min-w-0 truncate"><span className="font-mono">{o.code}</span> · {o.branchName}</span>
+                <span className="flex shrink-0 gap-2">
+                  {(o.pickup ?? o.drop) && <Button type="button" variant="outline" className="h-11" onClick={() => openOrder(o)}>Show</Button>}
+                  {canAssign && <Button type="button" className="h-11" onClick={() => openAssign(o.id)}>Assign</Button>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {assigning && <AssignRiderDialog orderId={assigning} onClose={() => { setAssigning(null); onOrdersChanged?.(); }} />}
     </div>
   );
 }

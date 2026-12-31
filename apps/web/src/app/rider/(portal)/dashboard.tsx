@@ -4,6 +4,7 @@
  * week earnings and KYC gating — all from the same endpoints as the app.
  * Going online and running deliveries stay in the app (live GPS tracking).
  */
+import { googleDirectionsUrl } from '@/lib/geo/place';
 import Link from 'next/link';
 import { Smartphone, MapPin, Wallet, Navigation, CircleDot, ShieldAlert, CalendarClock, LifeBuoy, ChevronRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,7 +22,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 function mapsLink(lat: number | null | undefined, lng: number | null | undefined): string | null {
   if (lat == null || lng == null) return null;
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  return googleDirectionsUrl({ lat, lng });
 }
 
 export function Dashboard({ firstName, children }: { firstName: string | null; children: React.ReactNode }) {

@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { SearchBox } from '@/components/map/search-box';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -851,6 +852,12 @@ function BranchStep({ state, dispatch, issues }: { state: BranchState; dispatch:
         <Input value={state.country} onChange={(e) => dispatch({ type: 'branch', patch: { country: e.target.value } })} placeholder="IN" />
       </div>
 
+      <SearchBox
+        className="md:col-span-2"
+        label="Find the kitchen"
+        showMapLink
+        onPick={(p) => dispatch({ type: 'branch', patch: { latitude: String(p.lat), longitude: String(p.lng) } })}
+      />
       <div>
         <Label>Latitude *</Label>
         <Input value={state.latitude} onChange={(e) => dispatch({ type: 'branch', patch: { latitude: e.target.value } })} placeholder="16.3067" inputMode="decimal" />
@@ -860,7 +867,7 @@ function BranchStep({ state, dispatch, issues }: { state: BranchState; dispatch:
         <Input value={state.longitude} onChange={(e) => dispatch({ type: 'branch', patch: { longitude: e.target.value } })} placeholder="80.4365" inputMode="decimal" />
       </div>
       <div className="md:col-span-2 text-xs text-muted-foreground -mt-3">
-        Tip: in Google Maps right-click the kitchen entrance and copy the two numbers (e.g. 16.3067, 80.4365). Delivery distance is measured from here.
+        Tip: paste the address, a Google Maps link or the two numbers (e.g. 16.3067, 80.4365) in the box above. Delivery distance is measured from here.
       </div>
 
       <div>

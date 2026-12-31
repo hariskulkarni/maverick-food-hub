@@ -56,7 +56,8 @@ All admin routes are tenant-gated. Most check `auth()` + `role === 'ADMIN'` (or 
 | Route group | Method(s) | Public/Private | Required role | Tenant-scoped? | Rate limit | Validation | Notes (member paths) |
 |---|---|---|---|---|---|---|---|
 | Active restaurant switch | POST | Private | ADMIN/KITCHEN | Yes (validates membership before writing cookie) | No | Yes | `admin/active-restaurant` |
-| Address tools | GET | Private | ADMIN | Yes | No | partial | `admin/addresses/reverse`, `admin/addresses/search` |
+| Address tools | GET | Private | ADMIN | Yes | No | partial | `admin/addresses/reverse` |
+| Place search | POST | Public | none | n/a | Yes (guest 20/min per IP; signed-in 30/min per user, 90/min per IP) | Yes | `geo/resolve`: pasted address, map link or coordinates to a place. Phone numbers and labelled names are removed before any outside search |
 | Branches & pause | GET/POST/PATCH | Private | ADMIN | Yes | No | Yes | `admin/branches`, `admin/branch/[id]/pause`, `admin/branch/[id]/unpause`, `admin/settings/branch/[id]` |
 | Menu CRUD | GET/POST/PATCH/DELETE | Private | ADMIN (KITCHEN read on some) | Yes (via `requireOwnedItem`/`resolveBranchScope`) | No | Yes | `admin/menu/categories`(+`[id]`,`/schedule`,`/toggle`), `admin/menu/items`(+`[id]`, `/schedule`, `/variants`(+`[variantId]`), `/modifier-groups`(+`[groupId]`,`/options`(+`[optionId]`)), `/bulk`) |
 | Menu import/export | GET/POST | Private | ADMIN | Yes (`resolveBranchScope`) | No | file-parse | `admin/menu/export`, `admin/menu/template`, `admin/menu/import`, `admin/menu/import/apply` |
@@ -82,7 +83,8 @@ Every platform route enforces `requireSuperAdmin()` (or an inline `SUPER_ADMIN` 
 | Brands | GET/POST/PATCH | Private | SUPER_ADMIN | No | No | Yes | `platform/brands`(+`[id]`,`/reports`,`/restaurants`(+`[restaurantId]`)) |
 | Users | GET/PATCH | Private | SUPER_ADMIN | No | No | Yes | `platform/users/[id]` — full PII bundle (orders, wallet, addresses), wallet adjustments |
 | Payouts / COD / payments | GET/POST/PATCH | Private | SUPER_ADMIN | No | No | Yes | `platform/payouts`(+`/preview`), `platform/cod`(+`[id]/mark-collected`,`/mark-mismatch`,`/reconcile`,`/waive`), `platform/rider-payouts`(+`[id]`) |
-| Riders (ops) | GET/POST/PATCH | Private | SUPER_ADMIN | No | No | Yes | `platform/riders/[id]`(+`/active-order`,`/dispatch`,`/payout-override`(+`/preview`),`/recent-pings`), `platform/riders/live`, `platform/rider-applications/[id]/approve`,`/reject`, `platform/rider-incentives`(+`[id]`), `platform/rider-incidents`(+`[id]`), `platform/rider-referrals`, `platform/rider-shifts`, `platform/rider-sos`(+`[id]`), `platform/rider-support`(+`[id]`), `platform/rider-tiers` |
+| Riders (ops) | GET/POST/PATCH | Private | SUPER_ADMIN | No | No | Yes | `platform/riders/[id]`(+`/dispatch`,`/payout-override`(+`/preview`)), `platform/riders/live`, `platform/rider-applications/[id]/approve`,`/reject`, `platform/rider-incentives`(+`[id]`), `platform/rider-incidents`(+`[id]`), `platform/rider-referrals`, `platform/rider-shifts`, `platform/rider-sos`(+`[id]`), `platform/rider-support`(+`[id]`), `platform/rider-tiers` |
+| Rider on the live map | GET | Private | ops:read, or restaurant ADMIN | No | n/a | No | `platform/riders/[id]/active-order`, `/recent-pings`. A restaurant ADMIN only while the rider has a live job for a restaurant they are ADMIN of: that order, and points since it was accepted. Otherwise 404 (`__tests__/api/rider-view-access.test.ts`) |
 | KYC | GET/POST/PATCH | Private | SUPER_ADMIN | No | No | Yes | `platform/kyc`(+`[id]`) |
 | Reports | GET | Private | SUPER_ADMIN | No | No | query-parse | `platform/reports/gmv-by-day`, `/restaurant-sales`, `/rider-earnings`, `/cancellations`, `/cod-pending`, `/delayed-orders`, `/payment-mode-split` |
 | Live-ops / escalations | GET/POST | Private | SUPER_ADMIN (+cron secret on `scan`) | No | No | partial | `platform/escalations/[id]/acknowledge`,`/resolve`, `platform/escalations/scan`, `platform/orders/[id]`, `platform/discovery-radius`, `platform/surge-zones`(+`[id]`) |
@@ -104,6 +106,8 @@ All `/api/rider/*` handlers import `auth()` from `server/rider-auth.ts` and chec
 | Pool / batches | GET/POST | Private | RIDER | Self | No | Yes | `rider/pool`, `rider/pool/[orderId]/claim`, `rider/batch-invitations`(+`[id]/accept`,`/decline`) |
 | Presence / location | POST | Private | RIDER | Self | No | Yes | `rider/heartbeat`, `rider/online`, `rider/location`, `rider/push-token`, `rider/trip-share` |
 | Earnings / payouts / incentives | GET | Private | RIDER | Self | No | n/a | `rider/earnings`, `rider/payouts`, `rider/incentives`, `rider/surge`, `rider/tier`, `rider/referrals`, `rider/reports/statement`, `rider/cod`, `rider/heatmap` |
+| Place search | POST | Private | RIDER | n/a | Yes (30/min per rider, 90/min per IP) | Yes | `rider/places/resolve`: same search as `geo/resolve` |
+| Route to the next stop / stop order | POST | Private | RIDER | Self (RiderProfile) | Yes (30 and 20/min per rider) | Yes | `rider/route`: the server picks the stop of the rider's own assignment, 404 for anybody else's. `rider/stops`: own accepted orders |
 | Profile / KYC | GET/POST/PATCH | Private | RIDER | Self | No | Yes | `rider/profile`(+`/preview-verify`), `rider/me`, `rider/avatar`, `rider/preferences`, `rider/kyc`(+`[id]`,`/reverify`), `rider/emergency-contacts`(+`[id]`) |
 | Shifts / training | GET/POST | Private | RIDER | Self | No | Yes | `rider/shifts`(+`[id]`), `rider/training`(+`[id]`) |
 | Messages / feedback / support / SOS / incidents | GET/POST | Private | RIDER | Self | No | Yes | `rider/messages`(+`[id]`), `rider/feedback`, `rider/support`(+`[id]`), `rider/sos`(+`[id]/resolve`), `rider/incidents` |
@@ -117,7 +121,7 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 | Route group | Method(s) | Public/Private | Required role | Tenant-scoped? | Rate limit | Validation | Notes (member paths) |
 |---|---|---|---|---|---|---|---|
 | Profile | GET | Private | Any signed-in (`me` not role-gated) | Self | No | n/a | `customer/me`, `customer/me/[slug]` — page enforces CUSTOMER; route allows any signed-in user to read own profile |
-| Addresses | GET/POST/PATCH/DELETE | Private | signed-in | Self (`userId`) | No | Yes | `customer/addresses`(+`[id]`,`/default`), `customer/addresses/reverse`, `/search` |
+| Addresses | GET/POST/PATCH/DELETE | Private | signed-in | Self (`userId`) | No | Yes | `customer/addresses`(+`[id]`,`/default`), `customer/addresses/reverse` |
 | Orders/feedback/reorder | GET/POST/PATCH | Private | signed-in (owner check) | Self (`customerId`) | No | Yes | `customer/orders/[id]/feedback`, `customer/recent-orders`, `customer/reorder/[orderId]`, `customer/feedback/pending` |
 | Rewards / offers / bonus | GET/POST | Private | signed-in | Self | No | Yes | `customer/rewards`, `customer/offers/eligible`, `customer/offers/apply-code`, `customer/signup-bonus`(+`/preview`), `customer/challenges` |
 | Favorites / sessions | GET/POST/DELETE | Private | signed-in | Self | No | Yes | `customer/favorites/items`, `/restaurants`, `customer/sessions/[id]`, `customer/sessions/terminate-others` |
@@ -133,13 +137,17 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 | `/api/orders` | POST | Private | signed-in | order tied to `customerId` | No | Yes | Place order. Server re-prices from IDs; client prices never trusted. |
 | `/api/orders/[id]/items` | GET | Private | signed-in (owner) | Self | No | n/a | 404 unless `order.customerId == user.id`. |
 | `/api/orders/[id]/confirm-mock-payment` | POST | Private | signed-in (owner) | Self | No | n/a | Owner-only; only flips a `mock`-provider PENDING payment. Dev/test path — see follow-ups. |
-| `/api/orders/[id]/location` | GET | Private | signed-in | owner OR ADMIN/KITCHEN/RIDER | No | n/a | CUSTOMER limited to own order; staff/rider scoping noted as "done elsewhere" — see **VERIFY**. |
+| `/api/orders/[id]/location` | GET | Private | signed-in | owner OR ADMIN/KITCHEN/RIDER | No | n/a | CUSTOMER limited to own order and the latest point (no trail); staff by active restaurant, rider by assignment (`__tests__/server/order-location-route.test.ts`). |
 | `/api/orders/[id]/tip` | POST | Private | signed-in (owner) | Self | No | Yes | Owner-only; adds rider tip. |
 | `/api/orders/lookup` | GET | **Public limited** | — | No | **Yes** (`order-lookup` 30/min) | n/a (query) | Resolves order **code → id** with no auth. Rate-limited against enumeration. Returns only `{ id }`. See **business-owner confirmation**. |
 | `/api/checkout/quote` | POST | **Public** | — | No | No | Yes | Cart pricing preview, no auth. Reads menu/coupon by id. |
 | `/api/checkout/validate-address` | POST | **Public** | — | No | No | Yes | Service-zone check; unauthenticated by design (guest cart). |
 | `/api/delivery/calculate-fee` | POST | **Public** | — | No | No | Yes | Distance fee preview, no auth. |
-| `/api/delivery/eta/[orderId]` | GET | signed-in | signed-in | partial | No | n/a | Imports `auth()`; ETA for an in-flight order — confirm owner/role scoping. **VERIFY**. |
+| `/api/delivery/eta/[orderId]` | GET | signed-in | signed-in | order owner, the assigned rider, staff of that restaurant, SUPER_ADMIN | Yes (120/min per person) | n/a | Checked before the shared one-minute cache is read. The line starts at the restaurant until pickup, and is left out when the rider has another door first. |
+| `/api/geo/route` | POST | Private | RIDER, ADMIN/KITCHEN of an approved restaurant, or `ops:read` | n/a | Yes (60/min per person) | Yes | Road route through 2 to 10 places in India. |
+| `/api/geo/reach` | POST | Private | ADMIN of the branch's restaurant, or `ops:read` | Yes (404 for another restaurant's branch) | Yes (20/min) | Yes | Area reachable in N minutes; suggestion only, saves nothing. |
+| `/api/geo/suggest` | GET | **Public limited** | — | No | Yes (60/min) | Yes | Our own Photon server only; off without one. |
+| `/api/geo/nearby` | POST | **Public limited** | — | No | Yes | Yes | Our own Photon server only; empty without one. POST keeps the pin out of access logs. |
 
 ---
 
@@ -191,8 +199,8 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 These are functionally public or have non-obvious scoping. Confirm the intent before treating them as safe:
 
 1. **`/api/orders/lookup` (GET, public, rate-limited).** Anyone can resolve an order **code → internal id** with no auth — by design for guest order tracking. Confirm: (a) the resulting `id` only unlocks owner-gated detail endpoints (`orders/[id]/items` etc. do check ownership), and (b) order codes are not trivially guessable. The rate limit (30/min) mitigates enumeration but does not eliminate it.
-2. **`/api/orders/[id]/location` (GET).** CUSTOMER access is owner-gated, but for ADMIN/KITCHEN/RIDER the comment says scoping is "done elsewhere" — the handler itself does **not** verify the staff/rider belongs to the order's restaurant/assignment. Confirm whether an ADMIN of restaurant A can read live location for an order at restaurant B. Marked **VERIFY**.
-3. **`/api/delivery/eta/[orderId]` (GET).** Imports `auth()` but the read portion (only first ~22 lines reviewed) needs confirmation that it enforces order ownership/role. Marked **VERIFY**.
+2. **`/api/orders/[id]/location` (GET).** Closed: owner, assigned rider, own-restaurant staff or SUPER_ADMIN only; the trail is never sent to the customer (`__tests__/server/order-location-route.test.ts`).
+3. **`/api/delivery/eta/[orderId]` (GET).** Closed: owner, assigned rider, own-restaurant staff or SUPER_ADMIN only (`__tests__/server/delivery-eta-route.test.ts`).
 4. **`/api/customer/location` (POST/DELETE).** Sets a deliberately **non-httpOnly** cookie (client header reads it). Holds only a coarse user-chosen location — confirm that's acceptable and that nothing sensitive is ever stored in it.
 5. **`/api/checkout/quote`, `/api/checkout/validate-address`, `/api/delivery/calculate-fee` (public).** All read menu/branch/coupon data with no auth and no rate limit. Confirm these are acceptable as public (they are storefront previews; server re-prices on real order placement). Consider whether coupon-code probing via `quote` warrants rate limiting.
 6. **`/api/r/[slug]/reservations/availability` & `/api/r/[slug]/freebies` (public).** Expose per-branch availability/freebie info without auth — intended for the storefront, confirm no sensitive capacity/financial data leaks.

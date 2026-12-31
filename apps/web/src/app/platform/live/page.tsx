@@ -1,6 +1,7 @@
 import { prisma } from '@/server/db';
 import { requireCapability } from '@/server/tenancy';
 import { loadFleetSnapshot } from '@/server/live-fleet';
+import { loadWaitingOrders } from '@/server/waiting-orders';
 import { LivePlatformClient } from '@/components/live-tracking/live-platform-client';
 import { Radio } from 'lucide-react';
 
@@ -13,8 +14,9 @@ export default async function PlatformLivePage() {
   // Same snapshot as the 4 s poll (GET /api/platform/riders/live), so the first
   // paint shows real GPS-fix times, "signal lost" riders and each rider's leg —
   // nothing is stamped "now".
-  const [snapshot, branches] = await Promise.all([
+  const [snapshot, waitingOrders, branches] = await Promise.all([
     loadFleetSnapshot(),
+    loadWaitingOrders(),
     prisma.branch.findMany({
       where: { isActive: true, latitude: { not: null }, longitude: { not: null } },
       select: { id: true, name: true, latitude: true, longitude: true }
@@ -41,6 +43,7 @@ export default async function PlatformLivePage() {
         branches={branchPins}
         customers={snapshot.customers}
         waiting={snapshot.waiting}
+        waitingOrders={waitingOrders}
         isSuperAdmin={true}
         channel="platform:riders"
         pollUrl="/api/platform/riders/live"

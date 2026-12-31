@@ -5,6 +5,10 @@
  *
  * Backed by:
  *   GET    /api/rider/heatmap
+ *   POST   /api/rider/places/resolve
+ *   POST   /api/rider/route
+ *   POST   /api/rider/stops
+ *   POST   /api/geo/route
  *   GET    /api/rider/shifts
  *   POST   /api/rider/shifts
  *   PATCH  /api/rider/shifts/[id]
@@ -13,6 +17,8 @@
  *   PATCH  /api/rider/preferences
  */
 import { apiRequest } from './api';
+import type { LatLng } from './geo';
+import type { RoutePlan, StopPlan } from './route';
 
 // ─── Heatmap ─────────────────────────────────────────────────────────────────
 
@@ -32,6 +38,20 @@ export interface HeatmapResponse {
   /** Total open orders across all points. */
   totalOpen: number;
   generatedAt: string;
+}
+
+// ─── Place search ────────────────────────────────────────────────────────────
+
+export interface FoundPlace {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+export interface FindPlaceResponse {
+  places: FoundPlace[];
+  /** Plain words to show the rider, or null. */
+  message: string | null;
 }
 
 // ─── Shifts ──────────────────────────────────────────────────────────────────
@@ -95,6 +115,31 @@ export interface PreferencesPatch {
 export const dispatch = {
   /** Live demand heatmap — open orders grouped by pickup branch. */
   heatmap: () => apiRequest<HeatmapResponse>('/api/rider/heatmap'),
+
+  /** Find a pasted address, map link, plus code or coordinates. */
+  findPlace: (text: string, near?: LatLng) =>
+    apiRequest<FindPlaceResponse>('/api/rider/places/resolve', {
+      method: 'POST',
+      body: { text, near: near && { lat: near.lat, lng: near.lng } },
+    }),
+
+  /** Road route to this assignment's next stop. The server picks the stop. */
+  riderRoute: (assignmentId: string, from: LatLng) =>
+    apiRequest<RoutePlan>('/api/rider/route', {
+      method: 'POST',
+      body: { assignmentId, lat: from.lat, lng: from.lng },
+    }),
+
+  /** Road route to any place. */
+  routeTo: (from: LatLng, to: LatLng) =>
+    apiRequest<RoutePlan>('/api/geo/route', {
+      method: 'POST',
+      body: { points: [from, to].map(({ lat, lng }) => ({ lat, lng })) },
+    }),
+
+  /** All stops of this rider's active orders, in the best order. */
+  stops: (from: LatLng) =>
+    apiRequest<StopPlan>('/api/rider/stops', { method: 'POST', body: { lat: from.lat, lng: from.lng } }),
 
   /** This rider's upcoming shifts, soonest first. */
   shifts: () => apiRequest<ShiftsResponse>('/api/rider/shifts'),

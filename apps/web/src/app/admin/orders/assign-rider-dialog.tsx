@@ -9,7 +9,8 @@ export function AssignRiderDialog({ orderId, onClose }: { orderId: string; onClo
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/admin/orders/${orderId}/suggest-riders`).then((r) => r.json()).then(setCandidates);
+    fetch(`/api/admin/orders/${orderId}/suggest-riders`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`status ${r.status}`)))).then(setCandidates)
+      .catch(() => { setCandidates([]); toast.error('Could not load the riders. Close this and try again.'); });
   }, [orderId]);
 
   return (
@@ -34,7 +35,7 @@ export function AssignRiderDialog({ orderId, onClose }: { orderId: string; onClo
                   setBusy(true);
                   const r = await fetch(`/api/admin/orders/${orderId}/assign`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ riderId: c.riderId }) });
                   setBusy(false);
-                  if (!r.ok) return toast.error('Failed');
+                  if (!r.ok) return toast.error((await r.json().catch(() => null))?.error ?? 'Could not assign this rider.');
                   toast.success(`Assigned ${c.riderName}`);
                   onClose();
                 }}
