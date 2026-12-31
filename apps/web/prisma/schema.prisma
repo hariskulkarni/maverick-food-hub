@@ -837,8 +837,26 @@ model Branch {
   freebieRules   FreebieRule[]
   deliveryZones  DeliveryZone[]
   novaryqLink    NovaryqLocationLink?
+  menuSnapshots  MenuSnapshot[]
 
   @@index([isActive])
+}
+
+/// What one bulk menu action changed, so it can be undone (src/server/menu-history.ts).
+/// The last 20 per branch are kept, for at most 30 days.
+model MenuSnapshot {
+  id        String   @id @default(cuid())
+  branchId  String
+  action    String
+  actorId   String?
+  summary   String
+  /// Every changed row: [{ t, id, before, after }]. `before` is null for an added row, `after` for a removed one.
+  data      Json
+  createdAt DateTime @default(now())
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, createdAt])
 }
 
 enum DeliveryZoneType {

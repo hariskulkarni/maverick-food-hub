@@ -1,18 +1,21 @@
 /**
  * POST /api/admin/menu/import
  *
- * Bulk-import PREVIEW. Reads the uploaded CSV/.xlsx, classifies each row as
- * create / update / error against the active branch's current menu, and
- * returns a read-only diff for the confirmation table. The actual write
- * happens in /apply with the rows the admin confirmed.
+ * Reads an uploaded .csv/.xlsx file, or rows pasted from a spreadsheet, and
+ * returns them. Nothing is compared or saved here: ./apply shows what the rows
+ * would do, and then does it.
+ *
+ * Form fields: `file` or `text`; `branchId`; `chosenCategory=1` when every dish
+ * goes into one category, so a Category column is not needed; `columns`, the
+ * person's own match of columns to ours as JSON.
  *
  * Error responses are JSON `{ error, reason? }` so the panel can render an
- * actionable toast (re-sign-in, link to /admin/branches, etc.) instead of
- * just a raw status line.
+ * actionable toast. Reason `columns` comes with the columns of the file.
  */
 import { NextRequest } from 'next/server';
 import { csrfGuard } from '@/server/http/csrf';
-import { parseMenuFile, diffMenuImport } from '@/server/menu-io';
+import { z } from 'zod';
+import { ITEM_COLUMNS, parseMenuFile, UnknownColumnsError } from '@/server/menu-io';
 import { resolveBranchScope } from './_helpers';
 import { rateLimit } from '@/server/http/rate-limit';
 
@@ -21,19 +24,19 @@ import { rateLimit } from '@/server/http/rate-limit';
 // from accidentally uploading a corrupted gigabyte-sized file.
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
+const col = z.number().int().min(1).max(16_384);
+/** headerRow 0: the first row is already a dish. */
+const Columns = z.preprocess(
+  (v) => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch { return null; } },
+  z.object({ headerRow: z.number().int().min(0).max(5), map: z.partialRecord(z.enum(ITEM_COLUMNS.map((c) => c.field) as [string, ...string[]]), col) })
+    .transform((c) => ({ headerRow: c.headerRow, map: c.map as Record<string, number> }))
+    .optional(),
+);
+
 export async function POST(req: NextRequest) {
   // This path skips the middleware, so the cross-site check runs here.
   const blocked = csrfGuard(req, new URL(req.url).pathname);
   if (blocked) return blocked;
-  let scope;
-  try {
-    scope = await resolveBranchScope();
-  } catch (e) {
-    if (e instanceof Response) return e;
-    throw e;
-  }
-  if ('error' in scope) return scope.error;
-
   // Excluded from the middleware limiter (large body) — rate-limit here.
   const rl = await rateLimit(req, { name: 'menu-import', limit: 20, windowMs: 60_000 });
   if (!rl.ok) return rl.response;
@@ -47,7 +50,12 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  const file = form.get('file');
+  const scope = await resolveBranchScope((form.get('branchId') as string) || null);
+  if ('error' in scope) return scope.error;
+
+  const text = form.get('text');
+  const pasted = typeof text === 'string';
+  const file = pasted ? new File([text], 'pasted rows') : form.get('file');
   if (!(file instanceof File)) {
     return Response.json(
       { error: 'No file attached. Choose a CSV or .xlsx file and retry.', reason: 'no_file' },
@@ -56,13 +64,13 @@ export async function POST(req: NextRequest) {
   }
   if (file.size === 0) {
     return Response.json(
-      { error: 'The file is empty.', reason: 'empty_file' },
+      { error: pasted ? 'Paste some rows first.' : 'The file is empty.', reason: 'empty_file' },
       { status: 400 }
     );
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return Response.json(
-      { error: `File is ${(file.size / (1024 * 1024)).toFixed(1)} MB — limit is 10 MB. Trim sheets or split into batches.`, reason: 'too_large' },
+      { error: `File is ${(file.size / (1024 * 1024)).toFixed(1)} MB. The limit is 10 MB. Remove sheets you do not need, or split it.`, reason: 'too_large' },
       { status: 413 }
     );
   }
@@ -72,50 +80,31 @@ export async function POST(req: NextRequest) {
   // errors for non-spreadsheet inputs are not great UX.
   const lowerName = file.name.toLowerCase();
   const ok = lowerName.endsWith('.csv') || lowerName.endsWith('.xlsx');
-  if (!ok) {
+  if (!pasted && !ok) {
     return Response.json(
       { error: 'Unsupported file type. Upload a .csv or .xlsx (use the blank template if unsure).', reason: 'wrong_type' },
       { status: 415 }
     );
   }
 
+  const match = Columns.safeParse(form.get('columns') ?? undefined);
+  if (!match.success) return Response.json({ error: 'Match the columns again.', reason: 'bad_columns' }, { status: 400 });
+
   const buffer = Buffer.from(await file.arrayBuffer());
-  let rows;
+  const restaurant = { id: scope.restaurantId, name: scope.restaurantName };
   try {
-    rows = await parseMenuFile(buffer, file.name);
+    const parsed = await parseMenuFile(buffer, file.name, { match: match.data, needCategory: form.get('chosenCategory') !== '1', pasted });
+    if (Object.values(parsed.file).every((rows) => rows.length === 0)) {
+      return Response.json({ error: 'No filled-in rows found.', reason: 'no_rows' }, { status: 422 });
+    }
+    return Response.json({ ...parsed, fields: ITEM_COLUMNS, restaurant });
   } catch (e) {
     return Response.json(
-      { error: (e as Error).message || 'Could not read that file.', reason: 'parse' },
+      {
+        error: (e as Error).message || 'Could not read that file.',
+        ...(e instanceof UnknownColumnsError ? { reason: 'columns', columns: e.columns, fields: ITEM_COLUMNS } : { reason: 'parse' }),
+      },
       { status: 422 }
     );
   }
-
-  if (rows.length === 0) {
-    return Response.json({
-      rows: [],
-      diff: [],
-      summary: { created: 0, updated: 0, errors: 0 },
-      restaurant: { id: scope.restaurantId, name: scope.restaurantName },
-      notice: 'No rows found in that file.',
-    });
-  }
-
-  const diff = await diffMenuImport(scope.branchId, rows);
-  // The engine returns `price` as a plain number, but normalise defensively in
-  // case a Prisma Decimal ever flows through, so JSON is always serialisable.
-  const safeDiff = diff.map((d) => ({
-    ...d,
-    price: d.price === undefined || d.price === null ? undefined : Number(d.price),
-  }));
-
-  const created = safeDiff.filter((d) => d.action === 'create').length;
-  const updated = safeDiff.filter((d) => d.action === 'update').length;
-  const errors = safeDiff.filter((d) => d.action === 'error').length;
-
-  return Response.json({
-    rows,
-    diff: safeDiff,
-    summary: { created, updated, errors },
-    restaurant: { id: scope.restaurantId, name: scope.restaurantName },
-  });
 }

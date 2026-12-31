@@ -1,15 +1,14 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { Download, FileSpreadsheet, LayoutTemplate, Loader2, PencilLine, Upload, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Download, FileSpreadsheet, LayoutTemplate, Loader2, PencilLine, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
-import { reportApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { MENU_TEMPLATES, buildExampleCsv, type MenuTemplate } from '@/lib/onboarding/menu-templates';
+import { ImportFlow } from '../../menu/import-flow';
 import { StepFrame, Field, apiJson, SampleItemCard, VegDot } from '../parts';
 import type { StepProps } from '../wizard-client';
 
@@ -28,7 +27,7 @@ export function MenuStep({ data, complete, refresh }: StepProps) {
   return (
     <StepFrame
       title="Menu"
-      intro={`Choose whichever is fastest for you — you can mix them, and everything stays editable later under Menu.${data.branches.filter((b) => b.isActive).length > 1 ? ' Dishes are added to your first branch; copy them to others from the menu editor.' : ''}`}
+      intro={`Choose whichever is fastest for you. You can mix them, and everything stays editable later under Menu.${data.branches.filter((b) => b.isActive).length > 1 ? ' Dishes are added to your first branch; use Copy to other outlets under Menu for the others.' : ''}`}
       why="Customers can only order dishes that are marked available and priced above ₹0. Clear names, honest descriptions and veg/non-veg marks reduce wrong orders and refunds."
       example={<>Category <b>Main Course</b> → dish <b>Paneer Butter Masala</b>, ₹280, veg, mild, “Paneer in a buttery tomato-cashew gravy.” Customers see it exactly like the card below.</>}
     >
@@ -152,17 +151,7 @@ function TemplatePath({ accent, onApplied }: { accent: string; onApplied: () => 
 
 // ── CSV path ─────────────────────────────────────────────────────────────────
 
-interface DiffRow { index: number; action: 'create' | 'update' | 'error'; category: string; name: string; price?: number; errors: string[] }
-interface ParsedRow { category: string; name: string; description?: string; price?: number; isVeg?: boolean; spicyLevel?: number; prepTimeMin?: number; isAvailable?: boolean }
-
 function CsvPath({ onApplied }: { onApplied: () => void }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [rows, setRows] = useState<ParsedRow[] | null>(null);
-  const [diff, setDiff] = useState<DiffRow[] | null>(null);
-  const good = useMemo(() => (diff ?? []).filter((d) => d.action !== 'error').length, [diff]);
-  const bad = (diff ?? []).filter((d) => d.action === 'error');
-
   function downloadExample() {
     const blob = new Blob([buildExampleCsv()], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -171,83 +160,15 @@ function CsvPath({ onApplied }: { onApplied: () => void }) {
     URL.revokeObjectURL(url);
   }
 
-  async function preview() {
-    const file = fileRef.current?.files?.[0];
-    if (!file) { toast.error('Choose a .csv or .xlsx file first.'); return; }
-    setBusy(true); setRows(null); setDiff(null);
-    const body = new FormData();
-    body.append('file', file);
-    try {
-      const r = await fetch('/api/admin/menu/import', { method: 'POST', body });
-      if (!r.ok) { await reportApiError(r, 'Could not read that file'); return; }
-      const j = await r.json();
-      if (j.notice) toast.message(j.notice);
-      setRows(j.rows); setDiff(j.diff);
-    } catch {
-      toast.error('Upload failed — check your connection and retry.');
-    } finally { setBusy(false); }
-  }
-
-  async function apply() {
-    if (!rows || !diff) return;
-    const valid = rows.filter((_, i) => diff[i]?.action !== 'error');
-    if (valid.length === 0) { toast.error('No valid rows to import — fix the errors and re-upload.'); return; }
-    setBusy(true);
-    const res = await apiJson<{ created: number; updated: number; skipped: number }>('/api/admin/menu/import/apply', 'POST', { rows: valid }, 'Import failed');
-    setBusy(false);
-    if (res) {
-      toast.success(`Imported: ${res.created} new, ${res.updated} updated.`);
-      setRows(null); setDiff(null);
-      if (fileRef.current) fileRef.current.value = '';
-      onApplied();
-    }
-  }
-
   return (
     <div className="space-y-4">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>Download the example file and open it in Excel or Google Sheets.</li>
-        <li>Keep the header row. One dish per row: <b>Category, Item Name, Price</b> are required; Veg is “Veg” or “Non-Veg”; Spicy Level 0–3; Available “Yes”/“No”.</li>
-        <li>Save as CSV (or .xlsx) and upload. We check every row and show exactly what to fix before anything is saved.</li>
+        <li>Download the example or an empty template and open it in Excel or Google Sheets.</li>
+        <li>Keep the first row with the column names. One dish per row: <b>Category, Item Name, Price and Veg</b> are needed. Veg is “Veg” or “Non-Veg”.</li>
+        <li>Save it as .xlsx or .csv and upload it here. We check every row and show what to fix before anything is saved.</li>
       </ol>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={downloadExample}><Download className="size-4" /> Example CSV</Button>
-        <Button asChild variant="ghost"><a href="/api/admin/menu/template">Blank Excel template</a></Button>
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <input ref={fileRef} type="file" accept=".csv,.xlsx" className="text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-sm" />
-        <Button type="button" onClick={preview} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} Check file</Button>
-      </div>
-
-      {diff && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Badge variant="success">{good} ready</Badge>
-            {bad.length > 0 && <Badge variant="destructive">{bad.length} with errors</Badge>}
-          </div>
-          {bad.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border border-destructive/30">
-              <table className="w-full max-w-full min-w-[420px] text-sm">
-                <thead className="bg-destructive/5 text-left text-xs"><tr><th className="p-2 w-16">Row</th><th className="p-2">Dish</th><th className="p-2">What to fix</th></tr></thead>
-                <tbody>
-                  {bad.map((d) => (
-                    <tr key={d.index} className="border-t">
-                      {/* +1: the header is row 1 in the spreadsheet. */}
-                      <td className="p-2 font-mono">{d.index + 1}</td>
-                      <td className="p-2">{d.name || <span className="text-muted-foreground">(blank)</span>}</td>
-                      <td className="p-2 text-destructive">{d.errors.join('; ')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {bad.length > 0 && <span className="text-xs text-muted-foreground">Rows with errors are skipped. Fix and re-upload to include them.</span>}
-            <Button onClick={apply} disabled={busy || good === 0}>{busy && <Loader2 className="size-4 animate-spin" />} Import {good} row{good === 1 ? '' : 's'}</Button>
-          </div>
-        </div>
-      )}
+      <Button type="button" variant="outline" onClick={downloadExample}><Download className="size-4" /> Example CSV</Button>
+      <ImportFlow categories={[]} onSaved={onApplied} />
     </div>
   );
 }

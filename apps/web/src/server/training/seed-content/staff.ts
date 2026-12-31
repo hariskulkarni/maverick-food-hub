@@ -792,7 +792,7 @@ The browser asks before each print, unless the computer runs Chrome in kiosk pri
     slug: 'admin-menu-management',
     title: 'Managing your menu',
     summary:
-      'Add and edit items and categories, set prices and availability, upload photos, add sizes and add-ons, build combos and bulk import your menu in your Flavrly admin.',
+      'Add and edit items and categories, set prices and availability, upload photos, add sizes and add-ons, build combos and change many dishes at once in your Flavrly admin.',
     category: 'RESTAURANT_OPS',
     audience: 'RESTAURANT_ADMIN',
     isRequired: true,
@@ -834,7 +834,12 @@ Use a schedule to sell a category only at certain times, for example breakfast i
 
 Each window must end later than it starts, so it cannot run past midnight. The category badge shows whether it is **Available now**, in **Off-hours**, **Always on** or **Disabled**.
 
-You cannot delete a category that still has items in it. Move or delete the items first.`
+### Rename, reorder, merge or delete
+
+- The pencil icon changes the name and the photo.
+- Drag a category, or use the up and down arrows. Customers see this order.
+- **More actions** also has **Duplicate category**, and **Merge into another category**, which moves all items and removes the empty category.
+- If you delete a category that has items, you choose which category they move to. No item is deleted.`
       },
       {
         kind: 'TEXT',
@@ -900,13 +905,17 @@ To edit a whole category in one go, open the **Categories** tab, then **More act
 2. Type a name and a price for each item, and choose **Veg** or **Non-veg**. You can also copy rows from a spreadsheet and paste them into a name box.
 3. Press the **Add items** button. If a name is already on your menu, nothing is saved and that row is marked, so you can fix it.
 
+### Copy an item
+
+The **Duplicate** icon makes a copy with the same sizes and add-ons. It stays hidden until you make it available.
+
 ### Deleting items
 
-The bin icon deletes an item. Deleting cannot be undone. It also removes the item from combos and from free gift rules. Past orders keep the item name and price. To stop selling an item for a while, hide it and do not delete it.
+The bin icon deletes one item for good. Items removed with **Delete selected** can be brought back under **History and undo**. Deleting also removes the item from combos and from free gift rules. Past orders keep the item name and price. To stop selling an item for a while, hide it and do not delete it.
 
 ### If you use the Novaryq till
 
-If the page says **POS: Novaryq**, the name, price and availability of linked items are managed in Novaryq. You cannot import a file then. You can still change photos, descriptions, sizes and add-ons here.`
+If the page says **POS: Novaryq**, the name, price and availability of linked items are managed in Novaryq. You cannot upload a menu file then. You can still change photos, descriptions, sizes and add-ons here.`
       },
       {
         kind: 'TEXT',
@@ -930,26 +939,40 @@ On the kitchen board, combos appear with each item inside listed underneath, so 
       },
       {
         kind: 'TEXT',
-        title: 'Bulk import and export',
-        body: `## Load a whole menu at once
+        title: 'Menu tools: Excel, photos, copy and undo',
+        body: `## Change many dishes at once
 
-At the top of the Menu page, the **Bulk import & export** panel lets you work in a spreadsheet.
+The **Menu tools** box is at the top of the Menu page. If your restaurant has more than one branch, choose the branch first.
 
-- **Blank template** - an empty spreadsheet with the right columns
-- **Indian catalog template** - a pre-filled starting point of common Indian dishes
-- **Export current menu** - download your live menu to edit or keep as a backup
+### Edit your menu in Excel
 
-The columns are: Category, Item Name, Description, Price, Veg, Spicy Level, Prep Time (min) and Available. Category, Item Name and Price are required.
+1. Press **Download the menu**, choose categories, and open the file in Excel or Google Sheets. It has sheets for categories, items, sizes and add-ons.
+2. Change what you need. An empty cell changes nothing. Type **CLEAR** to empty a description or a photo. Leave the **ID** column as it is.
+3. A new dish needs a category, a name, a price, and **Veg** or **Non-Veg**. For dishes with egg, type Non-Veg.
+4. Press **Upload a menu**, choose the file and press **Check the dishes**.
+5. Look at what is new, changed or has a problem, with old and new values. Then press **Save**.
 
-### How to import
+Rows with a problem are not saved. Press **Download the rows to fix**, correct them, and upload that file. Dishes already saved are not added twice.
 
-1. Fill in the spreadsheet. You can upload a CSV or Excel (.xlsx) file.
-2. Choose the file and press **Preview import**.
-3. Check the summary of **new** items, **updates** and **errors**, and the row-by-row table.
-4. If there are errors, fix those rows in your file and preview again.
-5. Press **Confirm & apply** to save.
+### Import into one category
 
-Items are matched by category name and item name. A matching item is updated; a new one is created, and missing categories are created for you. Import only covers basic item details. Add photos, sizes and add-ons afterwards in the item editor.`
+Press **Import** on the **Items** tab, or **Import items here** under **More actions** on a category. Your file then needs no Category column. You can also paste rows copied from a spreadsheet.
+
+### Replace
+
+The choice **Replace** also hides dishes that are not in your file, only in the categories you choose. You must confirm how many. Nothing is deleted.
+
+### Add many photos
+
+Name each photo after its dish, press **Add many photos**, check the matches, and save. Keep the page open until it is done.
+
+### Copy to other outlets
+
+Copy some categories or the whole menu to other outlets where you are an admin. You choose whether prices and availability are copied, and you see every change first.
+
+### Undo a mistake
+
+**History and undo** keeps your last 20 bulk changes for 30 days. Press **Undo**, check what will change, and confirm. Dishes that already have orders are hidden and not deleted.`
       }
     ],
     questions: [
@@ -976,15 +999,15 @@ Items are matched by category name and item name. A matching item is updated; a 
         explanation: 'Sizes / variants let one item have several sizes. The price of the size replaces the item price.'
       },
       {
-        prompt: 'What does the menu import NOT set up for you?',
+        prompt: 'In your menu file, you leave the Description cell of a dish empty and upload it. What happens to its description?',
         options: [
-          'Item prices',
-          'Categories',
-          'Veg markers',
-          'Photos, sizes and add-ons'
+          'It is emptied',
+          'The dish is deleted',
+          'The upload fails',
+          'Nothing. An empty cell changes nothing'
         ],
         correctIndex: 3,
-        explanation: 'Import covers basic item fields. Photos, variants and add-ons are added in the item editor.'
+        explanation: 'An empty cell changes nothing. To empty a description, type CLEAR in the cell.'
       },
       {
         prompt: 'How many menu items must a combo contain at minimum?',

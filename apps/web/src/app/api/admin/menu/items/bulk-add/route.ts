@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { menuAction } from '@/server/menu-history';
 import { uniqueSlug } from '@/server/menu-io';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, categoryInBranch, notFound } from '../../_tenant';
@@ -54,7 +55,9 @@ export async function POST(req: NextRequest) {
   const lastSort = existing.reduce((m, i) => (i.categoryId === categoryId ? Math.max(m, i.sortOrder) : m), 0);
   let count: number;
   try {
-    ({ count } = await prisma.menuItem.createMany({
+    ({ count } = await menuAction({
+      branchIds: [branchId], action: 'add', actorId: gate.user.id, summary: `Added ${items.length} ${items.length === 1 ? 'dish' : 'dishes'}`
+    }, (tx) => tx.menuItem.createMany({
       data: items.map((i, n) => ({
         branchId,
         categoryId,
@@ -65,7 +68,7 @@ export async function POST(req: NextRequest) {
         isVeg: i.isVeg,
         sortOrder: lastSort + 1 + n
       }))
-    }));
+    })));
   } catch (e) {
     // @@unique([branchId, slug]): someone added a dish between our read and this write.
     if ((e as { code?: string })?.code === 'P2002') {

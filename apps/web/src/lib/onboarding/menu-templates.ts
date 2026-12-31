@@ -142,7 +142,7 @@ export function getTemplate(id: string): MenuTemplate | undefined {
 }
 
 /** Matches the MenuRow shape consumed by applyMenuImport (src/server/menu-io.ts). */
-export interface TemplateMenuRow {
+export type TemplateMenuRow = {
   category: string;
   name: string;
   description?: string;

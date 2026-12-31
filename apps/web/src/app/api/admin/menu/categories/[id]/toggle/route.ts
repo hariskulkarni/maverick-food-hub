@@ -7,6 +7,7 @@ import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
+import { menuAction } from '@/server/menu-history';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
@@ -36,7 +37,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!cat) return Response.json({ error: 'Category not found.', reason: 'not_found' }, { status: 404 });
 
   let itemCount = 0;
-  await prisma.$transaction(async (tx) => {
+  await menuAction({
+    branchIds: [cat.branchId], action: 'category', actorId: session.user.id,
+    summary: `Switched ${isActive ? 'on' : 'off'} the category ${cat.name}${cascadeItems ? ' and its dishes' : ''}`
+  }, async (tx) => {
     await tx.category.update({ where: { id }, data: { isActive } });
     if (cascadeItems) {
       const r = await tx.menuItem.updateMany({

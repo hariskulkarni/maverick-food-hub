@@ -1,6 +1,6 @@
 ---
 title: Organise categories and set category schedules
-summary: Add, enable, disable and delete menu categories, and schedule a category (like Breakfast) so it can only be ordered during set hours.
+summary: Add, rename, reorder, merge, enable, disable and delete menu categories, and schedule a category (like Breakfast) so it can only be ordered during set hours.
 audience: RESTAURANT_ADMIN
 appArea: admin.menu
 tags: categories, schedule, breakfast, lunch, dinner, off-hours, menu sections
@@ -15,11 +15,19 @@ Categories group your items into menu sections. Each category can be switched on
 
 1. Go to **Storefront CMS > Menu** and open the **Categories** tab.
 2. Type a name in **New category name** and tap **Add**.
-3. To delete, tap the bin icon and confirm. If the category is still in use, deletion fails.
+3. To delete, tap the bin icon. If the category has items, choose which category they move to. No item is deleted.
+
+## Rename, reorder, copy or merge
+
+- Tap the pencil to change the name or the photo.
+- Drag a category by its handle, or tap the up and down arrows. Customers see the categories in this order.
+- **More actions > Duplicate category** makes a copy with all its items, sizes and add-ons. The copy is switched off until you turn it on.
+- **More actions > Merge into another category** moves all items to the category you choose and removes this one. If both have an item with the same name, the moved one gets the old category name added, and you can hide it.
+- You cannot merge or delete a category that an offer or a happy hour uses. Change that first.
 
 ## Enable or disable a category
 
-Use the **Enabled / Disabled** switch on the category row. The **More actions** menu (three dots) also offers **Disable category + all items** and **Enable category + all items**, which switch every item in the category at the same time.
+Use the switch on the category row. The **More actions** menu (three dots) also offers **Disable category + all items** and **Enable category + all items**, which switch every item in the category at the same time.
 
 ## Schedule a category
 
@@ -42,5 +50,5 @@ Each window must end after it starts. With the schedule on, you need at least on
 
 - Customers cannot add items from a disabled or off-hours category, and checkout rejects them. Your storefront shows when an off-hours category opens next.
 - The kitchen still sees the category; only ordering is blocked.
-- To reorder categories or hide them on your storefront, use **Storefront CMS > Design > Categories & items** and tap **Save menu order**.
+- You can undo these changes under **History and undo**. See [Menu tools](help:menu-bulk-import-export).
 - Schedule changes are recorded in the admin Activity log.
