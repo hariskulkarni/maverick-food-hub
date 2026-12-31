@@ -25,6 +25,8 @@ import { isBackgroundTrackingActive } from './background-location';
 export interface LatLng {
   lat: number;
   lng: number;
+  /** Reported error in metres. */
+  accuracy?: number;
 }
 
 export function useRiderLocation(opts: { orderId: string | null; enabled: boolean }) {
@@ -62,7 +64,7 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
         if (!cancelled) {
           const lat = first.coords.latitude;
           const lng = first.coords.longitude;
-          setPosition({ lat, lng });
+          setPosition({ lat, lng, accuracy: first.coords.accuracy ?? undefined });
           if (!isBackgroundTrackingActive()) {
             // `accuracy` (m) + `mocked` (OS fake-GPS flag) feed location-integrity.
             const accuracy = first.coords.accuracy ?? undefined;
@@ -96,7 +98,7 @@ export function useRiderLocation(opts: { orderId: string | null; enabled: boolea
           const rawSpeed = loc.coords.speed;
           const speedKph =
             rawSpeed != null && rawSpeed >= 0 ? rawSpeed * 3.6 : undefined;
-          setPosition({ lat, lng });
+          setPosition({ lat, lng, accuracy: loc.coords.accuracy ?? undefined });
           // Fire-and-forget — a dropped ping just means one missed update.
           // Skipped while the background task is streaming the same fixes.
           if (!isBackgroundTrackingActive()) {

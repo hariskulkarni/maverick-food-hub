@@ -44,6 +44,9 @@ export const keys = {
   /** User → restaurant memberships (tenancy.accessibleSet). */
   accessibleSet: (userId: string) => k('tenancy', 'accessible', userId),
 
+  /** Arrival time of a live order. A new rider, pickup or status makes a new key. */
+  deliveryEta: (orderId: string, state: string) => k('eta', orderId, state),
+
   // Locks (auto-released via TTL)
   lock: (name: string) => k('lock', name),
 

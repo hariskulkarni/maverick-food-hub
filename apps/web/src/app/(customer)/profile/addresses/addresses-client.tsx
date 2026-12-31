@@ -87,14 +87,12 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
   const [picked, setPicked] = useState<PickedAddress | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [landmark, setLandmark] = useState(toPin?.landmark ?? '');
   const [floor, setFloor] = useState(toPin?.floor ?? '');
   const [instructions, setInstructions] = useState(toPin?.instructions ?? '');
   const [labelType, setLabelType] = useState<LabelType>(toPin?.labelType ?? 'HOME');
   const [labelName, setLabelName] = useState(toPin?.labelName ?? '');
 
   function loadDetails(a: AddressRow | null) {
-    setLandmark(a?.landmark ?? '');
     setFloor(a?.floor ?? '');
     setInstructions(a?.instructions ?? '');
     setLabelType(a?.labelType ?? 'HOME');
@@ -139,7 +137,7 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
         ...picked,
         // Keep the legacy free-text label in step with the structured chip.
         label: labelType === 'OTHER' ? labelName.trim() : labelType === 'WORK' ? 'Work' : 'Home',
-        landmark: landmark.trim(),
+        landmark: picked.landmark?.trim(),
         floor: floor.trim(),
         instructions: instructions.trim(),
         labelType,
@@ -213,6 +211,7 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
             </DialogHeader>
             <div className="max-h-[70vh] overflow-y-auto pr-1">
               <AddressPicker
+                landmark
                 initial={
                   editing
                     ? {
@@ -224,7 +223,8 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
                         postalCode: editing.postalCode,
                         country: editing.country,
                         latitude: editing.latitude,
-                        longitude: editing.longitude
+                        longitude: editing.longitude,
+                        landmark: editing.landmark || ''
                       }
                     : undefined
                 }
@@ -261,27 +261,15 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
                     />
                   )}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="addr-landmark">Landmark</Label>
-                    <Input
-                      id="addr-landmark"
-                      placeholder="Near / opposite..."
-                      maxLength={120}
-                      value={landmark}
-                      onChange={(e) => setLandmark(e.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="addr-floor">Floor / flat</Label>
-                    <Input
-                      id="addr-floor"
-                      placeholder="e.g. 3rd floor, Flat 302"
-                      maxLength={40}
-                      value={floor}
-                      onChange={(e) => setFloor(e.target.value)}
-                    />
-                  </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="addr-floor">Floor / flat</Label>
+                  <Input
+                    id="addr-floor"
+                    placeholder="e.g. 3rd floor, Flat 302"
+                    maxLength={40}
+                    value={floor}
+                    onChange={(e) => setFloor(e.target.value)}
+                  />
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="addr-instructions">Delivery instructions</Label>

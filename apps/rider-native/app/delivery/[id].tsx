@@ -40,12 +40,13 @@ import { useAuth } from '../../lib/auth';
 import { useRiderLocation } from '../../lib/use-rider-location';
 import { DeliveryMap } from '../../components/delivery-map';
 import { PlaceSearch } from '../../components/place-search';
-import type { FoundPlace } from '../../lib/api-dispatch';
+import { GuidanceView } from '../../components/guidance-view';
+import { RouteCard } from '../../components/route-card';
+import { dispatch, type FoundPlace } from '../../lib/api-dispatch';
 import { SuccessCelebration } from '../../components/success-celebration';
 import { CollectOnlineCard } from '../../components/collect-online-card';
-import { haversineKm, estimateEtaMinutes } from '../../lib/geo';
 import { orderHold } from '../../lib/order-hold';
-import { openNavigation, canNavigate } from '../../lib/maps-nav';
+import { clearSavedRoute, useRiderRoute } from '../../lib/use-rider-route';
 import { useDeliveryTracking } from '../../lib/delivery-tracking';
 import { BackgroundLocationBanner } from '../../components/background-location-banner';
 import { useMaskedCall } from '../../lib/use-masked-call';
@@ -139,14 +140,6 @@ function nextWaypoint(a: Assignment, step: Step): Waypoint | null {
     };
   }
   return null;
-}
-
-/** Open the waypoint in the phone's Google Maps app (see lib/maps-nav.ts). */
-function navigateTo(wp: Waypoint | null) {
-  if (!wp) return;
-  openNavigation({ lat: wp.coords?.lat, lng: wp.coords?.lng, label: wp.address }).then((ok) => {
-    if (!ok) Alert.alert('Could not open maps', 'Install Google Maps or another maps app and try again.');
-  });
 }
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
@@ -286,6 +279,7 @@ export default function DeliveryScreen() {
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [acting, setActing] = useState(false);
   const [delivered, setDelivered] = useState(false);
   const [otp, setOtp] = useState('');
@@ -296,6 +290,12 @@ export default function DeliveryScreen() {
   const [unreachOpen, setUnreachOpen] = useState(false);
   const [unreachNote, setUnreachNote] = useState('');
   const [foundPlace, setFoundPlace] = useState<FoundPlace | null>(null);
+  // The rider asked for the way to the searched place instead of the next stop.
+  const [toPlace, setToPlace] = useState(false);
+  const pickPlace = useCallback((p: FoundPlace | null) => {
+    setFoundPlace(p);
+    setToPlace(false);
+  }, []);
   const [unreachError, setUnreachError] = useState<string | null>(null);
   // "Can't complete this delivery" sheet.
   const [failOpen, setFailOpen] = useState(false);
@@ -317,6 +317,7 @@ export default function DeliveryScreen() {
     try {
       const list = await api.assignments();
       const found = list.find((a) => a.id === id);
+      setLoadError(false);
       if (found) {
         setAssignment(found);
         setNotFound(false);
@@ -324,7 +325,8 @@ export default function DeliveryScreen() {
         setNotFound(true);
       }
     } catch {
-      setNotFound(true);
+      // A lost signal must not take a running delivery off the screen.
+      setLoadError(true);
     }
   }, [id]);
 
@@ -344,6 +346,17 @@ export default function DeliveryScreen() {
       !delivered &&
       assignment.status !== 'DELIVERED' &&
       orderHold(assignment) !== 'closed',
+  });
+
+  // The road route to the next stop, or to the searched place.
+  const place = toPlace ? foundPlace : null;
+  const stop = assignment && !delivered ? nextWaypoint(assignment, deriveStep(assignment)) : null;
+  const goal = place ? { label: place.label, coords: { lat: place.lat, lng: place.lng }, address: place.label } : stop;
+  const route = useRiderRoute({
+    routeKey: place ? `place:${place.lat},${place.lng}` : assignment && stop ? `${assignment.id}:${stop.label}` : null,
+    position: riderPos,
+    to: goal?.coords ?? null,
+    fetchRoute: (from) => (place ? dispatch.routeTo(from, place) : dispatch.riderRoute(assignment!.id, from)),
   });
 
   // Background tracking (keeps streaming while the rider is in Google Maps or
@@ -418,6 +431,7 @@ export default function DeliveryScreen() {
         }
       }
       if (lastErr) throw lastErr;
+      clearSavedRoute();
       setDelivered(true);
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) {
@@ -513,6 +527,7 @@ export default function DeliveryScreen() {
     try {
       await api.failAssignment(assignment.id, failReason, note || undefined);
       setFailOpen(false);
+      clearSavedRoute();
       router.replace('/');
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) {
@@ -606,14 +621,20 @@ export default function DeliveryScreen() {
   }
 
   if (notFound || !assignment) {
+    const noSignal = !notFound && loadError;
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.center}>
           <Ionicons name="cube-outline" size={40} color={colors.textMuted} />
-          <Text style={styles.successTitle}>Not an active delivery</Text>
+          <Text style={styles.successTitle}>{noSignal ? 'Could not load this delivery' : 'Not an active delivery'}</Text>
           <Text style={styles.successBody}>
-            This delivery is no longer in progress.
+            {noSignal ? 'Check your connection and try again.' : 'This delivery is no longer in progress.'}
           </Text>
+          {noSignal ? (
+            <Pressable style={styles.primaryBtn} onPress={() => void load()}>
+              <Text style={styles.primaryBtnText}>Try again</Text>
+            </Pressable>
+          ) : null}
           <Pressable style={styles.primaryBtn} onPress={() => router.replace('/')}>
             <Text style={styles.primaryBtnText}>Back to home</Text>
           </Pressable>
@@ -627,19 +648,8 @@ export default function DeliveryScreen() {
   const o = assignment.order;
   const itemCount = o.items.reduce((s, it) => s + (it.quantity ?? 1), 0);
 
-  // Distance + ETA from the rider's live position to the next waypoint.
-  const waypoint = nextWaypoint(assignment, step);
-  const etaInfo =
-    riderPos && waypoint?.coords
-      ? (() => {
-          const km = haversineKm(riderPos, waypoint.coords!);
-          return {
-            label: waypoint.label,
-            distanceKm: km,
-            etaMin: estimateEtaMinutes(km),
-          };
-        })()
-      : null;
+  const target = { lat: goal?.coords?.lat, lng: goal?.coords?.lng, label: goal?.address };
+  if (goal && route.guiding) return <GuidanceView route={route} label={goal.label} target={target} />;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -664,7 +674,12 @@ export default function DeliveryScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <PlaceSearch place={foundPlace} onPlace={setFoundPlace} rider={riderPos} />
+          <PlaceSearch
+            place={foundPlace}
+            onPlace={pickPlace}
+            rider={riderPos}
+            onRoute={riderPos && !toPlace ? () => setToPlace(true) : undefined}
+          />
           <DeliveryMap
             pickup={
               o.branch?.latitude != null && o.branch?.longitude != null
@@ -678,17 +693,13 @@ export default function DeliveryScreen() {
             }
             rider={riderPos}
             found={foundPlace}
+            line={route.track?.line}
           />
-          {etaInfo ? (
-            <View style={styles.etaBanner}>
-              <Ionicons name="navigate-circle" size={20} color={colors.primary} />
-              <Text style={styles.etaText}>
-                {etaInfo.distanceKm < 10
-                  ? etaInfo.distanceKm.toFixed(1)
-                  : Math.round(etaInfo.distanceKm)}{' '}
-                km · ~{etaInfo.etaMin} min to {etaInfo.label}
-              </Text>
-            </View>
+          {goal ? <RouteCard route={route} label={goal.label} target={target} /> : null}
+          {place && stop ? (
+            <Pressable style={styles.backToStop} onPress={() => setToPlace(false)} accessibilityRole="button">
+              <Text style={styles.backToStopText}>Back to the route to the {stop.label}</Text>
+            </Pressable>
           ) : null}
           {permissionDenied ? (
             <Text style={styles.permWarning}>
@@ -702,24 +713,6 @@ export default function DeliveryScreen() {
               onEnable={tracking.openDisclosure}
               onOpenSettings={tracking.openSettings}
             />
-          ) : null}
-          {waypoint ? (
-            <Pressable
-              style={({ pressed }) => [
-                styles.navBtn,
-                pressed && styles.navBtnPressed,
-                !canNavigate({ ...waypoint.coords, label: waypoint.address }) && styles.navBtnDisabled,
-              ]}
-              onPress={() => navigateTo(waypoint)}
-              disabled={!canNavigate({ ...waypoint.coords, label: waypoint.address })}
-              accessibilityRole="button"
-              accessibilityHint="Opens Google Maps with directions"
-            >
-              <Ionicons name="navigate" size={18} color={colors.primary} />
-              <Text style={styles.navBtnText}>
-                {waypoint.label === 'pickup' ? 'Navigate to pickup' : 'Navigate to customer'} in Google Maps
-              </Text>
-            </Pressable>
           ) : null}
           <Stepper activeIndex={idx} />
           {/* JIT dispatch: the rider may be sent before the kitchen finishes.
@@ -1374,47 +1367,8 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: spacing.xl,
   },
-  // ETA + distance banner
-  etaBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    marginBottom: spacing.md,
-  },
-  etaText: {
-    flex: 1,
-    fontSize: font.size.sm,
-    fontWeight: font.weight.semibold,
-    color: colors.text,
-  },
-
-  // Navigate (external turn-by-turn) button
-  navBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    marginBottom: spacing.md,
-    ...shadow.card,
-  },
-  navBtnPressed: { backgroundColor: colors.primarySoft },
-  navBtnDisabled: { opacity: 0.4 },
-  navBtnText: {
-    fontSize: font.size.md,
-    fontWeight: font.weight.bold,
-    color: colors.primary,
-  },
+  backToStop: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
+  backToStopText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryDark },
 
   // Customer unreachable
   unreachBtn: {

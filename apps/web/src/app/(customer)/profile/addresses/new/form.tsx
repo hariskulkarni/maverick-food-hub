@@ -44,7 +44,7 @@ export function NewAddressForm({ next }: { next: string }) {
 
   return (
     <div className="space-y-4">
-      <AddressPicker onChange={setPicked} />
+      <AddressPicker landmark onChange={setPicked} />
       <label className="flex items-center justify-between rounded-lg border p-3">
         <span className="text-sm">Set as default</span>
         <Switch checked={isDefault} onCheckedChange={(v) => setIsDefault(!!v)} />

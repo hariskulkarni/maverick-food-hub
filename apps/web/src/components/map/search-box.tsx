@@ -3,7 +3,8 @@
  * The one place search box: type or paste an address, a map link, a plus code or
  * coordinates. The server does the reading and searching (/api/geo/resolve).
  *
- * It searches on Enter, on the button and at once on paste, never while typing:
+ * It searches on Enter, on the button and at once on paste. While typing it only
+ * suggests places from our own search server, when there is one (lib/geo/suggest.ts):
  * the free search services do not allow type-ahead.
  */
 import { useEffect, useId, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { ExternalLink, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { googleMapsUrl, MAX_PASTE_LENGTH, type LatLng, type Place, type ResolveResult } from '@/lib/geo/place';
+import { createSuggester } from '@/lib/geo/suggest';
 
 export interface SearchBoxProps {
   onPick: (place: Place) => void;
@@ -50,12 +52,21 @@ export function SearchBox({
   const [picked, setPicked] = useState<Place | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  /** The list holds suggestions for half-typed text, not the answer to a search. */
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggester] = useState(() => createSuggester((found) => {
+    setPlaces(found);
+    setActive(-1);
+    setSuggesting(true);
+  }));
+  useEffect(() => () => { request.current?.abort(); suggester.cancel(); }, [suggester]);
 
   const open = places.length > 0;
 
   function reset() {
     request.current?.abort();
+    suggester.cancel();
+    setSuggesting(false);
     setLoading(false);
     setPlaces([]);
     setActive(-1);
@@ -144,7 +155,12 @@ export function SearchBox({
             autoComplete="off"
             maxLength={MAX_PASTE_LENGTH}
             value={text}
-            onChange={(e) => { reset(); setText(e.target.value); }}
+            onChange={(e) => { reset(); setText(e.target.value); suggester.ask(e.target.value, near); }}
+            onBlur={() => {
+              // Suggestions must not open over the next field, or stay there.
+              suggester.cancel();
+              if (suggesting) { setPlaces([]); setActive(-1); }
+            }}
             onPaste={onPaste}
             onKeyDown={onKeyDown}
             placeholder={placeholder}
@@ -193,7 +209,9 @@ export function SearchBox({
         )}
       </div>
       <p id={`${id}-status`} role="status" className="mt-1 text-xs text-muted-foreground empty:hidden">
-        {loading ? 'Searching…' : [message, open && `${places.length} places found. Choose one.`].filter(Boolean).join(' ')}
+        {loading ? 'Searching…' : [message, open && (suggesting
+          ? `${places.length} ${places.length === 1 ? 'suggestion' : 'suggestions'}. Choose one, or press Enter to search.`
+          : `${places.length} places found. Choose one.`)].filter(Boolean).join(' ')}
       </p>
       {showMapLink && picked && (
         <a href={googleMapsUrl(picked)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">

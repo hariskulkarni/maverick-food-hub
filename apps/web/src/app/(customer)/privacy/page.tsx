@@ -13,7 +13,7 @@ const PROCESSORS = [
   { name: 'MSG91', use: 'Sends and checks one-time passwords: your phone number.' },
   { name: 'Razorpay', use: 'Take online payments and send refunds, where a restaurant offers them: payment details, amount, and your contact details.' },
   { name: 'Google', use: 'Signs you in if you choose Google: name, email and photo. Also provides restaurant reviews and place search, and checks that a rider\u2019s phone and app are genuine.' },
-  { name: 'OpenStreetMap, Photon (komoot) and Esri', use: 'Map pictures and address search: the address you search for, or the map area you look at.' },
+  { name: 'OpenFreeMap, OpenStreetMap and Photon (komoot)', use: 'Maps and address search: the address you search for, or the map area you look at, and your internet address.' },
   { name: 'Meta (WhatsApp), SMS and email providers', use: 'Send order and account messages when these channels are switched on: your phone number or email, and the message.' },
   { name: 'Exotel', use: 'Connects calls between rider and customer without showing either number, when switched on: both phone numbers.' },
   { name: 'Browser and app push services (such as Google, Apple, Mozilla and Expo)', use: 'Deliver notifications that you allow: a device token and the message.' },

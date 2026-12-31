@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { ts } from './sql-time';
 import path from 'node:path';
 import { prisma } from '../db';
+import { mapServicesNote } from '../geo/status-note';
 import { redactText } from './redact';
 import { processSnapshot } from './process-stats';
 
@@ -200,10 +201,10 @@ async function externalDependencies() {
   const lastReviewSync = await safe(() => prisma.googleReview.aggregate({ _max: { syncedAt: true } }), null);
   deps.push(
     {
-      key: 'google:maps',
-      label: 'Google Maps',
-      configured: !!(process.env.GOOGLE_MAPS_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY),
-      detail: process.env.GOOGLE_MAPS_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? 'API key set' : 'No key — OSM/Leaflet fallback',
+      key: 'maps',
+      label: 'Maps (our own road and place search)',
+      configured: !!process.env.VALHALLA_URL,
+      detail: mapServicesNote(),
       lastSuccessAt: null,
       lastFailureAt: null,
     },

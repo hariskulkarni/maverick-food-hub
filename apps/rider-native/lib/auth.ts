@@ -10,6 +10,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { AppState } from 'react-native';
 import { api, ApiError, setAuthToken, type Rider } from './api';
 import { saveBackgroundToken, stopDeliveryTracking } from './background-location';
+import { clearSavedRoute } from './use-rider-route';
 import { attestDeviceIntegrity } from './integrity';
 
 const TOKEN_KEY = 'flavrly_rider_token';
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // End any background delivery tracking and drop unsent points + the
     // background token copy before the session goes away.
     await stopDeliveryTracking({ clearQueue: true }).catch(() => {});
+    clearSavedRoute();
     await Promise.all([
       saveBackgroundToken(null),
       SecureStore.deleteItemAsync(TOKEN_KEY),

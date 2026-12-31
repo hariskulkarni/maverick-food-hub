@@ -1,9 +1,9 @@
 # Flavrly Rider — building & distributing the APK
 
 The rider app is an Expo (React Native) app. During development you run it
-through **Expo Go** (`npx expo start` + scan the QR). To get a real,
-installable, standalone **APK** — one a rider downloads and uses without Expo
-Go — you build it with **EAS Build** (Expo's cloud build service).
+with `npx expo run:android` or `npx expo run:ios` on a machine with Android Studio or
+Xcode: the map needs native code that Expo Go does not have. To get a real,
+installable, standalone **APK** — one a rider downloads — you build it with **EAS Build** (Expo's cloud build service).
 
 ---
 
@@ -28,20 +28,12 @@ This creates an EAS project and writes `extra.eas.projectId` into `app.json`.
 That projectId is also what `getExpoPushTokenAsync()` uses, so push
 notifications start working in the built app once this is done.
 
-### 3. Google Maps API key (required for the map screen)
+### 3. Maps: nothing to set up
 
-`react-native-maps` works keyless inside Expo Go, but a standalone Android build
-needs your own key:
-
-1. Google Cloud Console → create a project (or reuse one) → enable
-   **Maps SDK for Android**.
-2. Create an API key, restrict it to Android apps with package name
-   `com.flavrly.rider`.
-3. In `app.json`, replace `REPLACE_WITH_GOOGLE_MAPS_ANDROID_KEY` under
-   `android.config.googleMaps.apiKey` with the real key.
-
-(If you skip this, everything else works — the delivery screen just shows the
-"map unavailable" placeholder instead of the map.)
+The in-app map is MapLibre with free OpenFreeMap tiles, on Android and iOS. There is
+no key and no account. The map and the voice are native code, so **Expo Go cannot
+open the map screens**, and an app built before this change needs a new build, not
+only an update.
 
 ---
 
@@ -101,9 +93,9 @@ Internal Testing → Closed → Open → Production.
 | Feature | Expo Go (dev) | EAS APK (standalone) |
 |---|---|---|
 | Login, dashboard, pool, delivery flow | ✅ | ✅ |
-| Native map + GPS streaming | ✅ (keyless) | ✅ (needs Maps API key) |
+| GPS streaming | ✅ | ✅ |
+| Native map, directions with voice | ❌ (native code) | ✅ (no key) |
 | Camera proof-of-delivery | ✅ | ✅ |
 | **Remote push notifications** | ❌ (Expo Go dropped this in SDK 53+) | ✅ (after `eas init` sets projectId) |
 
-So the only thing you genuinely *can't* test in Expo Go is remote push — and
-that lights up automatically in the EAS-built APK.
+So Expo Go cannot show the map or receive remote push. Both work in an EAS build.
