@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { PAYMENT_STATE_LABEL, orderPaymentState } from '@/lib/checkout-helpers';
 import { OrdersClient, type OrderRow } from './orders-client';
 
 export const metadata = { title: 'My orders' };
@@ -16,6 +17,7 @@ export default async function OrdersPage() {
     where: { customerId: session.user.id },
     include: {
       items: true,
+      payments: { select: { status: true, method: true } },
       assignment: { select: { deliveredAt: true } },
       // No staff ids or flag reason: the row goes to the browser.
       feedback: {
@@ -37,7 +39,7 @@ export default async function OrdersPage() {
       status: o.status,
       placedAt: (o.placedAt as Date).toISOString(),
       total: o.total.toString(),
-      paymentMethod: o.paymentMethod,
+      payment: PAYMENT_STATE_LABEL[orderPaymentState(o)],
       items: o.items.map((i: any) => ({ id: i.id, name: i.name, quantity: i.quantity })),
       deliveredAt: delivered ? new Date(delivered).toISOString() : null,
       feedback: o.feedback

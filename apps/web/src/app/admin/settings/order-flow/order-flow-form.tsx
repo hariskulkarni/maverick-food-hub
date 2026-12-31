@@ -73,7 +73,7 @@ export function OrderFlowForm({ initial }: { initial: OrderFlowSettings }) {
       <Separator />
       <ToggleRow
         label="Allow self-pickup"
-        hint="Customers can collect their order from the counter instead of delivery."
+        hint="Customers can collect their order from the counter instead of delivery. Pickup orders are always paid online, so this needs online payments."
         checked={f.selfPickupEnabled}
         onChange={(v) => set('selfPickupEnabled', v)}
       />

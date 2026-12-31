@@ -102,3 +102,7 @@ export async function makeCredit(
     },
   });
 }
+
+/** An address a branch can deliver to: cash is for delivery only. */
+export const mappedAddress = async (userId: string) =>
+  (await prisma.address.create({ data: { userId, line1: '1 Road', city: 'y', postalCode: '560001', latitude: 12.901, longitude: 77.601 } })).id;

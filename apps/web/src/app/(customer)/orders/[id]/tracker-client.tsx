@@ -14,6 +14,7 @@ import { FeedbackDialog, type FeedbackLite } from '../feedback-dialog';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
+import { isUnpaid } from '@/lib/kot';
 import { usePayNow } from '../use-pay-now';
 import { PaymentCard, type RefundView } from './payment-card';
 import { stageEtaMinutes } from './stage-eta';
@@ -368,7 +369,7 @@ export function OrderTrackerClient({
             <DeliveryOtpCard otp={order.deliveryOtp} status={order.status} />
           )}
 
-          {order.fulfillmentType === 'PICKUP' && order.pickupCode && !isDelivered && !isTerminal && !order.pickupCodeVerified && (
+          {order.fulfillmentType === 'PICKUP' && order.pickupCode && !isUnpaid(order.status) && !isDelivered && !isTerminal && !order.pickupCodeVerified && (
             <PickupCodeCard code={order.pickupCode} status={order.status} />
           )}
 

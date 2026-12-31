@@ -15,6 +15,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { clientIp } from '@/server/http/client-ip';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
@@ -52,7 +53,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   let totalAmountOff = 0;
   if (offerIds.length > 0) {
     const agg = await (prisma as any).offerRedemption.aggregate({
-      where: { offerId: { in: offerIds } },
+      where: { offerId: { in: offerIds }, order: { status: REVENUE_STATUS_FILTER } },
       _count: { _all: true },
       _sum: { amountOff: true }
     });

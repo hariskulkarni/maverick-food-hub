@@ -16,6 +16,7 @@ import { notify } from './notifications';
 import { genDeliveryOtp, genOrderCode, STATUS_LABELS } from '@/lib/utils';
 import { pricing, type OfferReward } from './pricing';
 import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './payments/online';
+import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
 import { isCategoryAvailableNow } from './category-availability';
@@ -27,6 +28,7 @@ import { notifyRidersOfNewOrder } from './rider-push';
 import { maybeOfferAsBatch } from './batch-dispatch';
 import { resolveQualifyingFreebie, grantFreebieTx, restoreFreebieStock } from './freebies';
 import { clampTwo } from '@/lib/utils';
+import { PICKUP_PREPAID } from '@/lib/checkout-helpers';
 import { loyaltyPointsForSubtotal } from '@/lib/loyalty';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from './happy-hours';
 import { refreshChallengeProgressForOrder } from './challenges';
@@ -433,6 +435,9 @@ export async function placeOrder(input: PlaceOrderInput) {
   if (fulfillmentType === FulfillmentType.PICKUP && flow && !flow.selfPickupEnabled) {
     throw new CheckoutRejectedError('Self-pickup is not available at this restaurant');
   }
+  if (fulfillmentType === FulfillmentType.PICKUP && input.paymentMethod === PaymentMethod.COD) {
+    throw new CheckoutRejectedError(PICKUP_PREPAID);
+  }
   if (fulfillmentType === FulfillmentType.DINE_IN && flow && !flow.dineInEnabled) {
     throw new CheckoutRejectedError('Dine-in is not available at this restaurant');
   }
@@ -551,6 +556,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   if (awaitingPayment && !(finalTotal > 0)) {
     throw new CheckoutRejectedError('Nothing is left to pay online for this order. Choose wallet to place it.');
   }
+  if (awaitingPayment && Math.round(finalTotal * 100) < RAZORPAY_MIN_PAISE) throw new CheckoutRejectedError(ONLINE_MIN_MESSAGE);
 
   const order = await prisma.$transaction(async (tx) => {
     // Claim the freebie atomically (conditional stock decrement). If we win a

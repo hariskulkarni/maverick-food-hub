@@ -18,7 +18,7 @@ import { paymentProvider, youpiEnabledForRestaurant, type PaymentProvider, type 
 import { brand } from '@/lib/brand';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '@prisma/client';
 import { PAYABLE_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
-import { RAZORPAY_MIN_PAISE } from './razorpay';
+import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './razorpay';
 import { razorpaySiteUrl } from './razorpay-creds';
 import { createPgAttempt, precheckPgAttempt, PgAttemptError } from '../pg/attempts';
 import { decimalToPaise, paiseToInrString } from '../pg/money';
@@ -249,7 +249,7 @@ async function startRazorpaySession(
   amount: number,
 ): Promise<OnlinePaymentSession> {
   const amountPaise = decimalToPaise(amount.toFixed(2));
-  if (amountPaise < RAZORPAY_MIN_PAISE) throw new OnlinePaymentError('Online payment needs an order of at least ₹1.');
+  if (amountPaise < RAZORPAY_MIN_PAISE) throw new OnlinePaymentError(ONLINE_MIN_MESSAGE);
 
   const session = (paymentId: string, providerOrderId: string): OnlinePaymentSession => ({
     paymentId,

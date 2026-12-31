@@ -10,6 +10,7 @@
  */
 import { istStartOfDay, istTodayKey } from '@/lib/ist';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { CampaignsClient, type CampaignRow } from './campaigns-client';
 
@@ -30,7 +31,7 @@ export default async function CouponCampaignsPage() {
           isActive: true,
           usageLimit: true,
           usedCount: true,
-          _count: { select: { redemptions: true } }
+          _count: { select: { redemptions: { where: { order: { status: REVENUE_STATUS_FILTER } } } } }
         }
       }
     }
@@ -89,7 +90,7 @@ export default async function CouponCampaignsPage() {
   let revenueThisMonth = 0;
   if (offerIds.length > 0) {
     const rs = await (prisma as any).offerRedemption.findMany({
-      where: { offerId: { in: offerIds }, createdAt: { gte: monthStart } },
+      where: { offerId: { in: offerIds }, createdAt: { gte: monthStart }, order: { status: REVENUE_STATUS_FILTER } },
       include: { order: { select: { total: true } } }
     });
     redemptionsThisMonth = rs.length;

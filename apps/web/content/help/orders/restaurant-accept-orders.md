@@ -25,11 +25,11 @@ When a new order arrives you get a short chime, a browser notification (if you a
 4. For delivery orders, the card then shows "Waiting for a rider to pick this up" until a rider claims it, and then the rider's name. The rider completes the order at hand-over. If your own staff deliver it, tap **Delivered by our staff** instead; this works only while no rider has the order.
 5. For pickup orders, tap **Mark collected** when the customer collects the food. For dine-in orders, tap **Mark served — complete** once it is served. The order then moves to Delivered (completed).
 
-Every card also has **KOT** and **Invoice** buttons. Tap an order code to open its detail page with items, totals, customer, rider, status timeline and any customer feedback.
+Every card also has **KOT** and **Invoice** buttons, except orders that were never paid. Tap an order code to open its detail page with items, totals, customer, rider, status timeline and any customer feedback.
 
 ## Filters
 
-Use the filter chips: **Active**, **All**, **Pending**, **Preparing**, **Out for delivery**, **Completed**, **Cancelled**, **COD** and **Online paid**. **Cancelled** includes every kind of cancellation – rejected orders and orders cancelled by the customer, the restaurant or an admin. If you manage several restaurants, a **Restaurant** filter appears and each card is labelled with its restaurant.
+Use the filter chips: **Active**, **All**, **Pending**, **Preparing**, **Out for delivery**, **Completed**, **Cancelled**, **COD**, **Online paid** and **Payment not received**. **Online paid** shows only orders whose money has arrived. **Payment not received** shows online orders that were never paid; do not cook them. **Cancelled** includes every kind of cancellation – rejected orders and orders cancelled by the customer, the restaurant or an admin. If you manage several restaurants, a **Restaurant** filter appears and each card is labelled with its restaurant.
 
 ## Free gifts
 

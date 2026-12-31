@@ -11,6 +11,7 @@ import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { useSmsCode } from '@/hooks/use-sms-code';
 import { errorMessage } from '../_lib/api';
 import { inputCls } from '../_components/bits';
 import { ApplicationStatus } from './application-status';
@@ -56,6 +57,7 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const phone = `+91${digits}`;
+  useSmsCode(setCode, { waiting: step === 'code' && !busy, min: 4, max: 8 });
 
   useEffect(() => {
     if (cooldown <= 0) return;

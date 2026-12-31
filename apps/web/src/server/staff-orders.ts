@@ -36,6 +36,7 @@ export const ADMIN_BOARD_INCLUDE = {
   items: true,
   address: true,
   assignment: { select: { status: true, rider: { select: { id: true, user: { select: STAFF_USER_SELECT } } } } },
+  payments: { select: { status: true, method: true } },
 } satisfies Prisma.OrderInclude;
 
 /** Include for kitchen board rows (combo constituents for the breakdown). */

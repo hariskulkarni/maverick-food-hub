@@ -7,6 +7,7 @@ import type { RazorpayOwner } from './razorpay-creds';
 export const RAZORPAY_PROVIDER_NAME = 'razorpay';
 /** Razorpay refuses orders below one rupee. */
 export const RAZORPAY_MIN_PAISE = 100;
+export const ONLINE_MIN_MESSAGE = 'Online payment needs an order of at least ₹1.';
 
 const Order = z.object({ id: z.string().startsWith('order_'), amount: z.number().int(), currency: z.string() });
 

@@ -53,7 +53,8 @@ const reply = (order: Order, payment: OnlinePaymentSession | null, paymentError?
     orderId: order.id,
     orderCode: order.code,
     fulfillmentType: order.fulfillmentType,
-    pickupCode: order.pickupCode,
+    // Without the payment the kitchen never sees the order, so there is nothing to collect yet.
+    pickupCode: isPayable(order.status) ? null : order.pickupCode,
     scheduledFor: order.scheduledFor,
     payment,
     // Set only when the order committed but the gateway checkout could not be

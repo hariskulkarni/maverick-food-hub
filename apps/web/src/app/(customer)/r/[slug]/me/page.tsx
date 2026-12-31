@@ -16,6 +16,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { MeClient } from './me-client';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 // Customer account dashboard reads live per-user data (addresses, orders) — keep
 // it dynamic so a second device never paints a cached, stale view.
@@ -85,7 +86,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
         }),
     branchIds.length === 0
       ? Promise.resolve(0)
-      : prisma.order.count({ where: { customerId: userId, branchId: { in: branchIds } } }),
+      : prisma.order.count({ where: { customerId: userId, branchId: { in: branchIds }, status: REVENUE_STATUS_FILTER } }),
     branchIds.length === 0
       ? Promise.resolve([] as Array<{ menuItemId: string | null; _sum: { quantity: number | null } }>)
       : prisma.orderItem.groupBy({
@@ -93,7 +94,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
           _sum: { quantity: true },
           where: {
             menuItemId: { not: null },
-            order: { customerId: userId, branchId: { in: branchIds }, status: { notIn: ['CANCELLED', 'PAYMENT_FAILED'] } }
+            order: { customerId: userId, branchId: { in: branchIds }, status: REVENUE_STATUS_FILTER }
           },
           orderBy: { _sum: { quantity: 'desc' } },
           take: 4

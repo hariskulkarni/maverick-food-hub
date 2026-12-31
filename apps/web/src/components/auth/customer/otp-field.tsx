@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { useSmsCode } from '@/hooks/use-sms-code';
 import { OTP_LENGTH, applyOtpBackspace, applyOtpInput } from '@/lib/customer-auth';
 
 /**
@@ -45,6 +46,8 @@ export function OtpField({
     if (next.code.length === length && /^\d+$/.test(next.code)) onComplete?.(next.code);
   }
 
+  useSmsCode((sms) => commit({ code: sms, focus: length - 1 }), { waiting: !disabled, min: length });
+
   return (
     <div
       role="group"
@@ -65,10 +68,14 @@ export function OtpField({
             autoComplete={i === 0 ? 'one-time-code' : 'off'}
             aria-label={`Digit ${i + 1} of ${length}`}
             aria-invalid={invalid || undefined}
-            // Let the first box accept a full pasted / autofilled code.
-            maxLength={i === 0 ? length : 1}
+            // Any box may receive the full pasted or suggested code.
+            maxLength={length}
             onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => commit(applyOtpInput(value, i, e.currentTarget.value.replace(ch, '') || e.currentTarget.value, length))}
+            onChange={(e) => {
+              const v = e.currentTarget.value;
+              // Two characters: a digit typed next to the old one. More: a suggested code, taken as it is.
+              commit(applyOtpInput(value, i, v.length > 2 ? v : v.replace(ch, '') || v, length));
+            }}
             onPaste={(e) => {
               e.preventDefault();
               commit(applyOtpInput(value, i, e.clipboardData.getData('text'), length));

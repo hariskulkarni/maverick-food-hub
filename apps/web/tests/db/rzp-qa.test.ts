@@ -48,12 +48,12 @@ import { POST as unpaidJob } from '@/app/api/platform/jobs/phonepe-reconcile/run
 import { POST as refundRoute } from '@/app/api/platform/orders/[id]/route';
 import { POST as recheckPayment } from '@/app/api/platform/razorpay/payments/[id]/recheck/route';
 import { POST as recheckRefund } from '@/app/api/platform/razorpay/refunds/[id]/recheck/route';
-import { razorpayAttention } from '@/server/razorpay/read';
+import { razorpayAttention, razorpayListResponse } from '@/server/razorpay/read';
 import { POST as retryRefund } from '@/app/api/platform/razorpay/refunds/[id]/retry/route';
 import { GET as platformAttention } from '@/app/api/platform/razorpay/attention/route';
 import { GET as exportRoute } from '@/app/api/platform/settlements/export/route';
 import { GET as doorStatus, POST as doorPay } from '@/app/api/rider/assignments/[id]/collect-online/route';
-import { uid } from './fixtures';
+import { mappedAddress, uid } from './fixtures';
 import { signedEvent, startFakeRazorpay, type FakeRazorpay } from './rzp-fake';
 
 type Shop = { id: string; branchId: string; comboId: string; keyId: string; secret: string; hook: string };
@@ -1001,9 +1001,26 @@ describe('placing the order', () => {
     expect(again).toMatchObject({ status: 200, body: { orderId: first.body.orderId, payment: null } });
     expect(again.body.paymentError).toBeUndefined();
     expect([await status(first.body.orderId), await balance()]).toEqual(['RECEIVED', start - 100]);
-    const cash = { clientRequestId: uid(), paymentMethod: 'COD' };
+    const cash = { clientRequestId: uid(), paymentMethod: 'COD', fulfillmentType: 'DELIVERY', addressId: await mappedAddress(customerId) };
     const [a, b] = [await place(s, cash), await place(s, cash)];
-    expect(b.body).toMatchObject({ orderId: a.body.orderId, payment: null, pickupCode: a.body.pickupCode });
+    expect(b.body).toMatchObject({ orderId: a.body.orderId, payment: null });
+  });
+});
+
+describe('payments list', () => {
+  it('a payment the customer gave up on is Failed, not Waiting, in the row and in both filters', async () => {
+    const s = await shop();
+    const ids: Record<string, string> = {};
+    for (const orderStatus of ['PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED_BY_ADMIN']) {
+      const o = await newOrder(s, { status: orderStatus });
+      ids[orderStatus] = (await prisma.payment.create({ data: { orderId: o.id, method: 'RAZORPAY', status: 'PENDING', amount: 300, providerName: 'razorpay', providerRef: `order_${uid()}` } })).id;
+    }
+    const list = async (q = '') => ((await (await razorpayListResponse('payments', s.id, new URLSearchParams(q))).json()).rows as Pay[]).map((r) => [r.id, r.status]);
+    const waiting = [ids.PAYMENT_PENDING, 'PENDING'];
+    const failed = [[ids.PAYMENT_FAILED, 'FAILED'], [ids.CANCELLED_BY_ADMIN, 'FAILED']];
+    expect((await list()).sort()).toEqual([waiting, ...failed].sort());
+    expect(await list('status=PENDING')).toEqual([waiting]);
+    expect((await list('status=FAILED')).sort()).toEqual(failed.sort());
   });
 });
 

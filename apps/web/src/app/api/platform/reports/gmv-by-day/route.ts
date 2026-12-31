@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
+import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { SETTLEMENT_ORDER_SELECT, settlementLineOf } from '@/server/settlement';
@@ -11,7 +12,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const { from, to, format } = parseRange(new URL(req.url));
 
   const orders = await prisma.order.findMany({
-    where: { placedAt: { gte: from, lte: to } },
+    where: { placedAt: { gte: from, lte: to }, status: REVENUE_STATUS_FILTER },
     select: {
       ...SETTLEMENT_ORDER_SELECT,
       total: true,
@@ -20,10 +21,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
     }
   });
 
-  const ignored = new Set(['CANCELLED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN']);
   const buckets = new Map<string, { orders: number; gmv: number; commission: number; deliveryFees: number; riderPayouts: number }>();
   for (const o of orders) {
-    if (ignored.has(o.status)) continue;
     const day = istDayKey(o.placedAt);
     const b = buckets.get(day) ?? { orders: 0, gmv: 0, commission: 0, deliveryFees: 0, riderPayouts: 0 };
     const gmv = Number(o.total);
