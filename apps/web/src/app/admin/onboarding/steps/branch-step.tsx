@@ -5,7 +5,8 @@ import { Copy, ExternalLink, Loader2, MapPin, PauseCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { validateIndiaLatLng, validateIndianPhone, validatePinCode, parseLatLngInput } from '@/lib/onboarding/validators';
+import { SearchBox } from '@/components/map/search-box';
+import { validateIndiaLatLng, validateIndianPhone, validatePinCode } from '@/lib/onboarding/validators';
 import { StepFrame, Field, apiJson, useDebouncedSave, minutesToTime, timeToMinutes } from '../parts';
 import type { StepProps } from '../wizard-client';
 import type { OnbBranch } from '../types';
@@ -39,7 +40,6 @@ export function BranchStep({ data, draft, saveDraft, complete, refresh }: StepPr
   });
   const d = draft as (BranchForm & { branchId?: string | null }) | undefined;
   const [f, setF] = useState<BranchForm>(d && d.branchId === branchId ? { ...fromBranch(branch), ...d } : fromBranch(branch));
-  const [paste, setPaste] = useState('');
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   useDebouncedSave({ ...f, branchId }, saveDraft);
@@ -72,12 +72,6 @@ export function BranchStep({ data, draft, saveDraft, complete, refresh }: StepPr
         : kind === 'monday-off' ? { ...h, openMin: 660, closeMin: 1380, closed: h.dayOfWeek === 1 }
         : { ...h, openMin: 720, closeMin: h.dayOfWeek === 5 || h.dayOfWeek === 6 ? 60 : 1380, closed: false }),
     }));
-  };
-  const applyPaste = () => {
-    const p = parseLatLngInput(paste);
-    if (!p) { toast.error('Could not find coordinates — paste something like "12.9352, 77.6245".'); return; }
-    setF((x) => ({ ...x, lat: String(p.lat), lng: String(p.lng) }));
-    setPaste('');
   };
 
   async function save() {
@@ -151,11 +145,12 @@ export function BranchStep({ data, draft, saveDraft, complete, refresh }: StepPr
             Open Google Maps <ExternalLink className="size-3" />
           </a>
         </div>
-        <p className="text-xs text-muted-foreground">In Google Maps, long-press (phone) or right-click (computer) your entrance, copy the numbers shown, and paste them here.</p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Paste e.g. 12.9352, 77.6245 or a Maps link" />
-          <Button type="button" variant="outline" onClick={applyPaste}>Use these</Button>
-        </div>
+        <p className="text-xs text-muted-foreground">Paste your address, a Google Maps link or the coordinates of your entrance. To copy the coordinates in Google Maps, long-press (phone) or right-click (computer) the entrance.</p>
+        <SearchBox
+          label="Find your entrance"
+          showMapLink
+          onPick={(p) => setF((x) => ({ ...x, lat: String(p.lat), lng: String(p.lng) }))}
+        />
         <div className="grid grid-cols-2 gap-4">
           <Field label="Latitude"><Input inputMode="decimal" value={f.lat} onChange={(e) => setF({ ...f, lat: e.target.value })} placeholder="12.9352" /></Field>
           <Field label="Longitude"><Input inputMode="decimal" value={f.lng} onChange={(e) => setF({ ...f, lng: e.target.value })} placeholder="77.6245" /></Field>

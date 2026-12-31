@@ -1,8 +1,9 @@
 'use client';
 /**
  * Reusable address picker — Leaflet map (vanilla, no react-leaflet) + a search
- * box, "Use my location" button, and editable address fields. All Nominatim
- * traffic goes through our server routes so the 1 req/sec rate-limit holds.
+ * box, "Use my location" button, and editable address fields. A searched place
+ * only moves the pin: the location counts once the customer confirms, taps the
+ * map or drags the pin.
  *
  * Owner: customer profile (`/profile/addresses`). Other surfaces may reuse it
  * later — keep the API simple: `initial` + `onChange`.
@@ -11,11 +12,13 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Loader2, MapPin, Search, Crosshair } from 'lucide-react';
+import { MapPinCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { SearchBox } from '@/components/map/search-box';
+import type { Place } from '@/lib/geo/place';
 import {
   Select,
   SelectContent,
@@ -39,13 +42,6 @@ export interface PickedAddress {
 interface Props {
   initial?: Partial<PickedAddress>;
   onChange: (addr: PickedAddress) => void;
-}
-
-interface SearchHit {
-  label: string;
-  lat: number;
-  lng: number;
-  pincode?: string;
 }
 
 // Guntur as a sensible default — most of the platform's launch users.
@@ -81,12 +77,10 @@ export function AddressPicker({ initial, onChange }: Props) {
     longitude: initial?.longitude ?? null
   });
 
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchHit[]>([]);
-  const [searching, setSearching] = useState(false);
+  /** A searched place whose pin the customer has not confirmed yet. */
+  const [unconfirmed, setUnconfirmed] = useState<Place | null>(null);
   const [reverseLoading, setReverseLoading] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
-  const [showResults, setShowResults] = useState(false);
 
   // Bubble form changes up to the parent.
   useEffect(() => {
@@ -133,7 +127,8 @@ export function AddressPicker({ initial, onChange }: Props) {
   // A saved address that only lacks its pin keeps the text the customer typed (door number, floor).
   const keepText = !!initial?.line1 && initial.latitude == null;
 
-  async function reverseFill(lat: number, lng: number) {
+  async function reverseFill(lat: number, lng: number, searched?: Place) {
+    setUnconfirmed(null);
     // The pin counts even when the address lookup is slow or fails.
     setForm((f) => ({ ...f, latitude: lat, longitude: lng }));
     setReverseLoading(true);
@@ -148,10 +143,11 @@ export function AddressPicker({ initial, onChange }: Props) {
         : null;
       setForm((f) => ({
         ...f,
-        line1: data?.line1 || f.line1,
+        // Guests get no address lookup, so the name of the searched place stands in.
+        line1: data?.line1 || f.line1 || searched?.label.slice(0, 120) || '',
         city: data?.city || f.city,
         state: data?.state || f.state,
-        postalCode: data?.postalCode || f.postalCode,
+        postalCode: data?.postalCode || (!keepText && searched?.pincode) || f.postalCode,
         country: data?.country || f.country
       }));
     } catch {
@@ -169,34 +165,11 @@ export function AddressPicker({ initial, onChange }: Props) {
     marker.setLatLng([lat, lng]);
   }
 
-  async function runSearch() {
-    if (!query.trim()) return;
-    setSearching(true);
-    setShowResults(true);
-    try {
-      const res = await fetch('/api/customer/addresses/autocomplete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: query })
-      });
-      const data = res.ok ? ((await res.json()) as SearchHit[]) : [];
-      setResults(data);
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  function pickResult(hit: SearchHit) {
-    flyToAndPin(hit.lat, hit.lng);
-    setForm((f) => ({
-      ...f,
-      latitude: hit.lat,
-      longitude: hit.lng,
-      postalCode: (!keepText && hit.pincode) || f.postalCode
-    }));
-    setShowResults(false);
-    setQuery(hit.label);
-    void reverseFill(hit.lat, hit.lng);
+  function showSearched(place: Place) {
+    flyToAndPin(place.lat, place.lng);
+    // Drop the earlier pin, or saving now would use a spot that is no longer on the map.
+    setForm((f) => ({ ...f, latitude: null, longitude: null }));
+    setUnconfirmed(place);
   }
 
   function useMyLocation() {
@@ -216,64 +189,16 @@ export function AddressPicker({ initial, onChange }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* Search */}
-      <div className="relative">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void runSearch();
-                }
-              }}
-              placeholder="Search address, area or landmark"
-              className="pl-9"
-            />
-          </div>
-          <Button type="button" variant="secondary" onClick={() => void runSearch()} disabled={searching}>
-            {searching ? <Loader2 className="size-4 animate-spin" /> : 'Search'}
-          </Button>
-        </div>
-        {showResults && results.length > 0 && (
-          <div className="glass absolute z-[1000] mt-1 w-full overflow-hidden rounded-md border bg-popover shadow-lg">
-            {results.map((r, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => pickResult(r)}
-                className="tap-press flex w-full items-start gap-2 px-3 py-2 text-left text-sm hover:bg-accent"
-              >
-                <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{r.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {showResults && !searching && results.length === 0 && (
-          <div className="absolute z-[1000] mt-1 w-full rounded-md border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-lg">
-            No matches.
-          </div>
-        )}
-      </div>
+      <SearchBox
+        onPick={showSearched}
+        near={() => (form.latitude != null && form.longitude != null ? { lat: form.latitude, lng: form.longitude } : undefined)}
+        onUseMyLocation={useMyLocation}
+        locating={geoLoading}
+      />
 
       {/* Map */}
       <div className="relative overflow-hidden rounded-xl border" style={{ height: 320 }}>
         <div ref={containerRef} className="h-full w-full" />
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          onClick={useMyLocation}
-          disabled={geoLoading}
-          className="tap-press absolute right-3 top-3 z-[1000] shadow"
-        >
-          {geoLoading ? <Loader2 className="size-4 animate-spin" /> : <Crosshair className="size-4" />}
-          <span className="ml-1">Use my location</span>
-        </Button>
         {reverseLoading && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-white/95 to-transparent p-2 text-center text-xs text-muted-foreground">
             Looking up address…
@@ -281,8 +206,15 @@ export function AddressPicker({ initial, onChange }: Props) {
         )}
       </div>
 
+      {unconfirmed && (
+        <Button type="button" className="h-11 w-full" onClick={() => void reverseFill(unconfirmed.lat, unconfirmed.lng, unconfirmed)}>
+          <MapPinCheck aria-hidden className="size-4" /> Yes, the pin is in the right place
+        </Button>
+      )}
       <p role="status" className="text-sm text-muted-foreground">
-        {form.latitude == null || form.longitude == null
+        {unconfirmed
+          ? 'Is the pin at your door? Confirm it, or tap the map or drag the pin to move it.'
+          : form.latitude == null || form.longitude == null
           ? 'Tap the map where you want your delivery, or search or use your location.'
           : 'Location set. Tap the map or drag the pin to correct it.'}
       </p>

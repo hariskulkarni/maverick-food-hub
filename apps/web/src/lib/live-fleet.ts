@@ -11,6 +11,7 @@
  *                location batch). Drives "signal lost".
  */
 import { computeEta } from '@/server/eta';
+import { haversineKm } from '@/lib/utils';
 
 /** Same window the auto-offline sweep uses (server/rider-heartbeat.ts). */
 export const RIDER_SIGNAL_STALE_MS = 2 * 60 * 1000;
@@ -253,4 +254,13 @@ export function formatAgo(iso: string | undefined, now: number): string {
   if (m < 60) return `${m}m ago`;
   const h = Math.floor(m / 60);
   return h < 48 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+}
+
+/** Up to `limit` riders with a live signal, nearest first, by straight-line distance. Test riders are left out. */
+export function nearestRiders(riders: FleetRider[], to: LatLng, now = Date.now(), limit = 5): { rider: FleetRider; km: number }[] {
+  return riders
+    .filter((r) => !r.isTest && !isStale(r.seenAt ?? r.at, now))
+    .map((rider) => ({ rider, km: haversineKm(rider, to) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, limit);
 }

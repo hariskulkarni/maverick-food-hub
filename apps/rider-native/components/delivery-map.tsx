@@ -6,12 +6,13 @@
  * frames the route on first paint; the rider marker then moves within it
  * without yanking the viewport around.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import MapView, { Marker } from 'react-native-maps';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, font, shadow } from '../lib/theme';
 import { mapsAvailable } from '../lib/maps';
+import type { FoundPlace } from '../lib/api-dispatch';
 
 export interface MapPoint {
   lat: number;
@@ -22,13 +23,25 @@ export function DeliveryMap({
   pickup,
   drop,
   rider,
+  found = null,
 }: {
   pickup: MapPoint | null;
   drop: MapPoint | null;
   rider: MapPoint | null;
+  /** A place the rider searched for. */
+  found?: FoundPlace | null;
 }) {
   const mapRef = useRef<MapView>(null);
-  const fixed = [pickup, drop].filter((p): p is MapPoint => p != null);
+  const fixed = [pickup, drop, found].filter((p): p is MapPoint => p != null);
+
+  // Show a searched place as soon as it is found.
+  useEffect(() => {
+    if (!found) return;
+    mapRef.current?.animateToRegion(
+      { latitude: found.lat, longitude: found.lng, latitudeDelta: 0.015, longitudeDelta: 0.015 },
+      350
+    );
+  }, [found]);
 
   // Nothing to anchor the map on — the order has no geocoded coordinates.
   if (fixed.length === 0) {
@@ -102,6 +115,13 @@ export function DeliveryMap({
             coordinate={{ latitude: rider.lat, longitude: rider.lng }}
             title="You"
             pinColor="#2563eb"
+          />
+        ) : null}
+        {found ? (
+          <Marker
+            coordinate={{ latitude: found.lat, longitude: found.lng }}
+            title={found.label}
+            pinColor="#7c3aed"
           />
         ) : null}
       </MapView>

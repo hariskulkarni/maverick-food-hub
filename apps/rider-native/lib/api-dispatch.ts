@@ -5,6 +5,7 @@
  *
  * Backed by:
  *   GET    /api/rider/heatmap
+ *   POST   /api/rider/places/resolve
  *   GET    /api/rider/shifts
  *   POST   /api/rider/shifts
  *   PATCH  /api/rider/shifts/[id]
@@ -32,6 +33,20 @@ export interface HeatmapResponse {
   /** Total open orders across all points. */
   totalOpen: number;
   generatedAt: string;
+}
+
+// ─── Place search ────────────────────────────────────────────────────────────
+
+export interface FoundPlace {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+export interface FindPlaceResponse {
+  places: FoundPlace[];
+  /** Plain words to show the rider, or null. */
+  message: string | null;
 }
 
 // ─── Shifts ──────────────────────────────────────────────────────────────────
@@ -95,6 +110,13 @@ export interface PreferencesPatch {
 export const dispatch = {
   /** Live demand heatmap — open orders grouped by pickup branch. */
   heatmap: () => apiRequest<HeatmapResponse>('/api/rider/heatmap'),
+
+  /** Find a pasted address, map link, plus code or coordinates. */
+  findPlace: (text: string, near?: { lat: number; lng: number }) =>
+    apiRequest<FindPlaceResponse>('/api/rider/places/resolve', {
+      method: 'POST',
+      body: { text, near },
+    }),
 
   /** This rider's upcoming shifts, soonest first. */
   shifts: () => apiRequest<ShiftsResponse>('/api/rider/shifts'),

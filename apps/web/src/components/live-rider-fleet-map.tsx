@@ -18,6 +18,7 @@
  *   - branch + customer + trail layers can be toggled on/off
  *   - status filter (idle / on-delivery / awaiting-pickup) hides pins
  *   - flyTo() keeps the selected rider centered as their pin moves
+ *   - the search box above the map drops a pin on a pasted place and lists the nearest riders
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -25,6 +26,9 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useSSE } from '@/hooks/use-sse';
 import { RiderPanel } from '@/components/live-tracking/rider-panel';
+import { SearchBox } from '@/components/map/search-box';
+import { FoundPlacePanel } from '@/components/map/found-place-panel';
+import type { Place } from '@/lib/geo/place';
 import { isStale, mergePolled, mergeSse, type FleetRider, type WaitingRider } from '@/lib/live-fleet';
 
 /** A rider pin. Workflow status / leg are derived server-side (lib/live-fleet.ts). */
@@ -128,6 +132,15 @@ function customerIcon() {
   });
 }
 
+function foundPlaceIcon() {
+  return L.divIcon({
+    html: `<div style="font-size:18px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#7c3aed;border:2px solid white;box-shadow:0 2px 8px rgba(0,0,0,.35)">📍</div>`,
+    className: '',
+    iconSize: [34, 34],
+    iconAnchor: [17, 17]
+  });
+}
+
 function animateMarker(marker: L.Marker, target: { lat: number; lng: number }, ms = 600) {
   const start = marker.getLatLng();
   const t0 = performance.now();
@@ -228,6 +241,18 @@ export function LiveRiderFleetMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Searched place: a temporary labelled pin
+  const [found, setFound] = useState<Place | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !found) return;
+    const m = L.marker([found.lat, found.lng], { icon: foundPlaceIcon(), zIndexOffset: 1000 })
+      .bindTooltip(escapeHtml(found.label), { direction: 'top', offset: [0, -14], permanent: true })
+      .addTo(map);
+    map.flyTo([found.lat, found.lng], Math.max(map.getZoom(), 15), { duration: 0.6 });
+    return () => { m.remove(); };
+  }, [found]);
 
   // Branches layer
   useEffect(() => {
@@ -462,32 +487,33 @@ export function LiveRiderFleetMap({
   useEffect(() => { setPanelTrailOn(visibleLayers.trails); }, [visibleLayers.trails]);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
-      <div ref={containerRef} className="h-full w-full" />
-      <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-medium shadow">
-          <span className="relative inline-flex">
-            <span className="size-2 rounded-full bg-success" />
-            <span className="absolute inset-0 size-2 rounded-full bg-success pulse-soft" />
-          </span>
-          {count} {count === 1 ? 'rider' : 'riders'} live
+    <div className="space-y-3">
+      <SearchBox onPick={setFound} onClear={() => setFound(null)} near={() => mapRef.current?.getCenter()} />
+      <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
+        <div ref={containerRef} className="h-full w-full" />
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-medium shadow">
+            <span className="relative inline-flex">
+              <span className="size-2 rounded-full bg-success" />
+              <span className="absolute inset-0 size-2 rounded-full bg-success pulse-soft" />
+            </span>
+            {count} {count === 1 ? 'rider' : 'riders'} live
+          </div>
+          <div className="flex items-center gap-2">
+            {pollError && (
+              <div className="rounded-full bg-warning/95 text-warning-foreground px-2.5 py-1 text-[11px] font-medium shadow">
+                Reconnecting…
+              </div>
+            )}
+            {lastUpdateAt && (
+              <div className="rounded-full bg-white/95 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground shadow">
+                Updated <UpdatedAgo at={lastUpdateAt} />
+              </div>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {pollError && (
-            <div className="rounded-full bg-warning/95 text-warning-foreground px-2.5 py-1 text-[11px] font-medium shadow">
-              Reconnecting…
-            </div>
-          )}
-          {lastUpdateAt && (
-            <div className="rounded-full bg-white/95 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground shadow">
-              Updated <UpdatedAgo at={lastUpdateAt} />
-            </div>
-          )}
-        </div>
-      </div>
-      {count === 0 && (
-        <div className="absolute inset-0 grid place-items-center bg-card/60 backdrop-blur-sm pointer-events-none">
-          <div className="text-center">
+        {count === 0 && (
+          <div role="status" className="absolute inset-x-3 bottom-6 z-[400] mx-auto max-w-sm rounded-lg bg-white/95 px-3 py-2 text-center shadow pointer-events-none">
             {pollUrl && !polledOnce ? (
               <>
                 <div className="text-sm font-medium text-muted-foreground">Loading live riders…</div>
@@ -496,47 +522,48 @@ export function LiveRiderFleetMap({
             ) : pollError ? (
               <>
                 <div className="text-sm font-medium text-muted-foreground">Can't reach the live feed</div>
-                <div className="text-xs text-muted-foreground mt-1">Retrying automatically — positions will reappear shortly.</div>
+                <div className="text-xs text-muted-foreground mt-1">Trying again. Riders will come back on the map shortly.</div>
               </>
             ) : (
               <>
-                <div className="text-sm font-medium text-muted-foreground">Waiting for riders to go online…</div>
-                <div className="text-xs text-muted-foreground mt-1">Pins appear in real-time as the app reports GPS.</div>
+                <div className="text-sm font-medium text-muted-foreground">No riders on the map right now</div>
+                <div className="text-xs text-muted-foreground mt-1">They appear here as soon as their app sends a location.</div>
               </>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {selectedPos && (
-        <RiderPanel
-          rider={{
-            riderId: selectedPos.riderId,
-            name: selectedPos.name ?? 'Rider',
-            lat: selectedPos.lat,
-            lng: selectedPos.lng,
-            at: selectedPos.at,
-            seenAt: selectedPos.seenAt,
-            stale: selectedPos.stale,
-            status: selectedPos.status,
-            orderId: selectedPos.orderId
-          }}
-          isSuperAdmin={isSuperAdmin}
-          trailVisible={panelTrailOn}
-          onToggleTrail={(next) => setPanelTrailOn(next)}
-          onClose={() => { setSelectedId(null); setTrailPings([]); }}
-          onPings={(pings) => setTrailPings(pings)}
+        {selectedPos && (
+          <RiderPanel
+            rider={{
+              riderId: selectedPos.riderId,
+              name: selectedPos.name ?? 'Rider',
+              lat: selectedPos.lat,
+              lng: selectedPos.lng,
+              at: selectedPos.at,
+              seenAt: selectedPos.seenAt,
+              stale: selectedPos.stale,
+              status: selectedPos.status,
+              orderId: selectedPos.orderId
+            }}
+            isSuperAdmin={isSuperAdmin}
+            trailVisible={panelTrailOn}
+            onToggleTrail={(next) => setPanelTrailOn(next)}
+            onClose={() => { setSelectedId(null); setTrailPings([]); }}
+            onPings={(pings) => setTrailPings(pings)}
+          />
+        )}
+
+        {/* When the user toggles trail from the panel, swap visibility. Note: the
+            panel only flips its local switch; we also have to drive `visibleLayers.trails`
+            for the polyline render effect. We piggyback on panelTrailOn to gate. */}
+        <TrailGate
+          active={panelTrailOn && Boolean(selectedId) && trailPings.length >= 2}
+          map={mapRef}
+          pings={trailPings}
         />
-      )}
-
-      {/* When the user toggles trail from the panel, swap visibility. Note: the
-          panel only flips its local switch; we also have to drive `visibleLayers.trails`
-          for the polyline render effect. We piggyback on panelTrailOn to gate. */}
-      <TrailGate
-        active={panelTrailOn && Boolean(selectedId) && trailPings.length >= 2}
-        map={mapRef}
-        pings={trailPings}
-      />
+      </div>
+      {found && <FoundPlacePanel place={found} riders={Array.from(positions.current.values())} onSelectRider={setSelectedId} />}
     </div>
   );
 }

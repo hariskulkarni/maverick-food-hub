@@ -3,7 +3,7 @@ title: Track riders live on the map
 summary: See every rider currently working one of your orders on a live map, with your branch and the customer's drop point.
 audience: RESTAURANT_ADMIN
 appArea: admin.riders
-tags: live tracking, map, rider location, eta, delivery
+tags: live tracking, map, search, paste address, nearest rider, rider location, eta, delivery
 related: restaurant-dedicated-riders, restaurant-order-statuses, restaurant-delivery-zones
 language: en
 ---
@@ -30,6 +30,20 @@ Before pickup, a rider is shown heading to your branch. After pickup, they are s
 1. Open **Live tracking** from the sidebar.
 2. Click a rider pin to see their ETA, recent trail and contact details.
 3. Use this alongside **Admin > Orders**, which shows each order's status and the rider who picked it up.
+
+## Find a place on the map
+
+Use the **Find a place** box above the map. Paste or type any of these:
+
+- An address, even one copied from a chat. Leave the PIN code in, it helps.
+- A Google Maps or Apple Maps link, including short share links.
+- Coordinates, such as 12.9352, 77.6245, or a plus code with its town.
+
+Pasting searches at once. For typed text, press Enter or **Search**. If several places match, choose one from the list.
+
+A purple pin marks the place. Below the map you see up to five online riders nearest to it, measured in a straight line, and buttons to **Copy coordinates**, **Copy maps link**, **Open in Google Maps** or get **Directions**. Clear the box to remove the pin.
+
+If the box says the match is not the exact spot, it found only the area or a similar address. Check it before you send anyone there.
 
 ## Group restaurants
 

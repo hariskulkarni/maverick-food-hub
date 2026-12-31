@@ -39,6 +39,8 @@ import { api, ApiError, type Assignment, type FailReason } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useRiderLocation } from '../../lib/use-rider-location';
 import { DeliveryMap } from '../../components/delivery-map';
+import { PlaceSearch } from '../../components/place-search';
+import type { FoundPlace } from '../../lib/api-dispatch';
 import { SuccessCelebration } from '../../components/success-celebration';
 import { CollectOnlineCard } from '../../components/collect-online-card';
 import { haversineKm, estimateEtaMinutes } from '../../lib/geo';
@@ -293,6 +295,7 @@ export default function DeliveryScreen() {
   // "Customer unreachable" note sheet.
   const [unreachOpen, setUnreachOpen] = useState(false);
   const [unreachNote, setUnreachNote] = useState('');
+  const [foundPlace, setFoundPlace] = useState<FoundPlace | null>(null);
   const [unreachError, setUnreachError] = useState<string | null>(null);
   // "Can't complete this delivery" sheet.
   const [failOpen, setFailOpen] = useState(false);
@@ -660,7 +663,8 @@ export default function DeliveryScreen() {
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <PlaceSearch place={foundPlace} onPlace={setFoundPlace} rider={riderPos} />
           <DeliveryMap
             pickup={
               o.branch?.latitude != null && o.branch?.longitude != null
@@ -673,6 +677,7 @@ export default function DeliveryScreen() {
                 : null
             }
             rider={riderPos}
+            found={foundPlace}
           />
           {etaInfo ? (
             <View style={styles.etaBanner}>
@@ -708,7 +713,7 @@ export default function DeliveryScreen() {
               onPress={() => navigateTo(waypoint)}
               disabled={!canNavigate({ ...waypoint.coords, label: waypoint.address })}
               accessibilityRole="button"
-              accessibilityHint="Opens Google Maps with driving directions"
+              accessibilityHint="Opens Google Maps with directions"
             >
               <Ionicons name="navigate" size={18} color={colors.primary} />
               <Text style={styles.navBtnText}>

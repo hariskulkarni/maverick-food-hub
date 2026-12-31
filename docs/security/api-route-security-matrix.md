@@ -56,7 +56,8 @@ All admin routes are tenant-gated. Most check `auth()` + `role === 'ADMIN'` (or 
 | Route group | Method(s) | Public/Private | Required role | Tenant-scoped? | Rate limit | Validation | Notes (member paths) |
 |---|---|---|---|---|---|---|---|
 | Active restaurant switch | POST | Private | ADMIN/KITCHEN | Yes (validates membership before writing cookie) | No | Yes | `admin/active-restaurant` |
-| Address tools | GET | Private | ADMIN | Yes | No | partial | `admin/addresses/reverse`, `admin/addresses/search` |
+| Address tools | GET | Private | ADMIN | Yes | No | partial | `admin/addresses/reverse` |
+| Place search | POST | Public | none | n/a | Yes (guest 20/min per IP; signed-in 30/min per user, 90/min per IP) | Yes | `geo/resolve`: pasted address, map link or coordinates to a place. Phone numbers and labelled names are removed before any outside search |
 | Branches & pause | GET/POST/PATCH | Private | ADMIN | Yes | No | Yes | `admin/branches`, `admin/branch/[id]/pause`, `admin/branch/[id]/unpause`, `admin/settings/branch/[id]` |
 | Menu CRUD | GET/POST/PATCH/DELETE | Private | ADMIN (KITCHEN read on some) | Yes (via `requireOwnedItem`/`resolveBranchScope`) | No | Yes | `admin/menu/categories`(+`[id]`,`/schedule`,`/toggle`), `admin/menu/items`(+`[id]`, `/schedule`, `/variants`(+`[variantId]`), `/modifier-groups`(+`[groupId]`,`/options`(+`[optionId]`)), `/bulk`) |
 | Menu import/export | GET/POST | Private | ADMIN | Yes (`resolveBranchScope`) | No | file-parse | `admin/menu/export`, `admin/menu/template`, `admin/menu/import`, `admin/menu/import/apply` |
@@ -104,6 +105,7 @@ All `/api/rider/*` handlers import `auth()` from `server/rider-auth.ts` and chec
 | Pool / batches | GET/POST | Private | RIDER | Self | No | Yes | `rider/pool`, `rider/pool/[orderId]/claim`, `rider/batch-invitations`(+`[id]/accept`,`/decline`) |
 | Presence / location | POST | Private | RIDER | Self | No | Yes | `rider/heartbeat`, `rider/online`, `rider/location`, `rider/push-token`, `rider/trip-share` |
 | Earnings / payouts / incentives | GET | Private | RIDER | Self | No | n/a | `rider/earnings`, `rider/payouts`, `rider/incentives`, `rider/surge`, `rider/tier`, `rider/referrals`, `rider/reports/statement`, `rider/cod`, `rider/heatmap` |
+| Place search | POST | Private | RIDER | n/a | Yes (30/min per rider, 90/min per IP) | Yes | `rider/places/resolve`: same search as `geo/resolve` |
 | Profile / KYC | GET/POST/PATCH | Private | RIDER | Self | No | Yes | `rider/profile`(+`/preview-verify`), `rider/me`, `rider/avatar`, `rider/preferences`, `rider/kyc`(+`[id]`,`/reverify`), `rider/emergency-contacts`(+`[id]`) |
 | Shifts / training | GET/POST | Private | RIDER | Self | No | Yes | `rider/shifts`(+`[id]`), `rider/training`(+`[id]`) |
 | Messages / feedback / support / SOS / incidents | GET/POST | Private | RIDER | Self | No | Yes | `rider/messages`(+`[id]`), `rider/feedback`, `rider/support`(+`[id]`), `rider/sos`(+`[id]/resolve`), `rider/incidents` |
@@ -117,7 +119,7 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 | Route group | Method(s) | Public/Private | Required role | Tenant-scoped? | Rate limit | Validation | Notes (member paths) |
 |---|---|---|---|---|---|---|---|
 | Profile | GET | Private | Any signed-in (`me` not role-gated) | Self | No | n/a | `customer/me`, `customer/me/[slug]` — page enforces CUSTOMER; route allows any signed-in user to read own profile |
-| Addresses | GET/POST/PATCH/DELETE | Private | signed-in | Self (`userId`) | No | Yes | `customer/addresses`(+`[id]`,`/default`), `customer/addresses/reverse`, `/search` |
+| Addresses | GET/POST/PATCH/DELETE | Private | signed-in | Self (`userId`) | No | Yes | `customer/addresses`(+`[id]`,`/default`), `customer/addresses/reverse` |
 | Orders/feedback/reorder | GET/POST/PATCH | Private | signed-in (owner check) | Self (`customerId`) | No | Yes | `customer/orders/[id]/feedback`, `customer/recent-orders`, `customer/reorder/[orderId]`, `customer/feedback/pending` |
 | Rewards / offers / bonus | GET/POST | Private | signed-in | Self | No | Yes | `customer/rewards`, `customer/offers/eligible`, `customer/offers/apply-code`, `customer/signup-bonus`(+`/preview`), `customer/challenges` |
 | Favorites / sessions | GET/POST/DELETE | Private | signed-in | Self | No | Yes | `customer/favorites/items`, `/restaurants`, `customer/sessions/[id]`, `customer/sessions/terminate-others` |

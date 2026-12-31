@@ -6,33 +6,42 @@
  *  - POLYGON: draw a polygon; vertices are editable by dragging. Emits [lng,lat][].
  *  - CIRCLE:  draw a circle (centre + drag radius); editable. Emits centre + radiusKm.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-draw/dist/leaflet.draw.css';
 import { Button } from '@/components/ui/button';
+import { SearchBox } from '@/components/map/search-box';
+import type { Place } from '@/lib/geo/place';
+import { zoneContains, type ZoneArea } from '@/server/delivery/geo-util';
 import { Eraser, Hexagon, Circle as CircleIcon } from 'lucide-react';
 
 export type LngLat = [number, number];
 export interface CircleValue { lat: number; lng: number; radiusKm: number }
+/** A zone of this branch, for telling whether a searched place is inside it. */
+export interface NamedZone extends ZoneArea { id: string; name: string; isActive: boolean }
 
 interface Props {
   mode: 'POLYGON' | 'CIRCLE';
   polygon: LngLat[] | null;
   circle: CircleValue | null;
   branchPoint: { lat: number; lng: number } | null;
+  /** Every zone of the branch, the one being drawn included. */
+  zones: NamedZone[];
   onPolygon: (ring: LngLat[] | null) => void;
   onCircle: (c: CircleValue | null) => void;
 }
 
 const FALLBACK = { lat: 16.3067, lng: 80.4365 };
 
-export function ZoneMapEditor({ mode, polygon, circle, branchPoint, onPolygon, onCircle }: Props) {
+export function ZoneMapEditor({ mode, polygon, circle, branchPoint, zones, onPolygon, onCircle }: Props) {
   const elRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const groupRef = useRef<L.FeatureGroup | null>(null);
   const cbRef = useRef({ onPolygon, onCircle });
   cbRef.current = { onPolygon, onCircle };
+  const pinRef = useRef<L.CircleMarker | null>(null);
+  const [found, setFound] = useState<Place | null>(null);
   const drawRef = useRef<{ start: () => void; clear: () => void }>({ start: () => {}, clear: () => {} });
 
   useEffect(() => {
@@ -128,8 +137,33 @@ export function ZoneMapEditor({ mode, polygon, circle, branchPoint, onPolygon, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
+  function showPlace(place: Place | null) {
+    pinRef.current?.remove();
+    pinRef.current = null;
+    setFound(place);
+    const map = mapRef.current;
+    if (!map || !place) return;
+    pinRef.current = L.circleMarker([place.lat, place.lng], {
+      radius: 8, color: '#fff', weight: 2, fillColor: '#7c3aed', fillOpacity: 1, interactive: false,
+    }).addTo(map);
+    map.setView([place.lat, place.lng], Math.max(map.getZoom(), 14));
+  }
+
   return (
     <div className="space-y-2">
+      <SearchBox label="Check an address" onPick={showPlace} onClear={() => showPlace(null)} near={() => branchPoint ?? undefined} />
+      {found && (
+        <ul aria-label="Is this place inside each zone?" className="divide-y rounded-md border px-3 text-sm">
+          {zones.map((z) => (
+            <li key={z.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0 truncate">{z.name}{!z.isActive && ' (switched off)'}</span>
+              <span className={zoneContains(z, found) ? 'shrink-0 font-medium text-success' : 'shrink-0 text-muted-foreground'}>
+                {z.type === 'PINCODE' && !found.pincode ? 'PIN code not known' : zoneContains(z, found) ? 'Inside' : 'Outside'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className="h-11 min-w-11" onClick={() => drawRef.current.start()}>
           {mode === 'POLYGON' ? <Hexagon className="size-4" /> : <CircleIcon className="size-4" />}

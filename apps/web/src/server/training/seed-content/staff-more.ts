@@ -89,8 +89,8 @@ The map pin decides how far away a customer is, so it must sit on your kitchen.
 
 1. In the setup guide, open the branch step.
 2. Fill in the address.
-3. Press **Open Google Maps** and find your restaurant.
-4. Copy the location, paste it into the box and press **Use these**.
+3. Paste your address, a Google Maps link or coordinates into **Find your entrance**.
+4. Press **Check this spot in Google Maps** to make sure it is your kitchen.
 
 ## Opening hours
 
@@ -402,6 +402,10 @@ A zone is an area you deliver to, with its own charge and minimum order. Once yo
 
 **Distance tiers** add an extra amount for distance, on top of the bracket.
 
+## Check an address
+
+Paste an address or a map link into **Check an address** above the zone map. It shows whether the place is inside each zone.
+
 ## When zones overlap
 
 The zone with the lower priority number wins. An address outside every zone uses the **Default zone (fallback)**. If you have no default zone, that address is refused.`,
@@ -443,6 +447,10 @@ Open **Live tracking** during service. The map shows riders and the orders they 
 - **Awaiting pickup**: riders on their way to you, or an order offered to a rider who has not accepted yet.
 - **On delivery**: riders who have the food and are going to the customer.
 - **Signal lost**: riders whose phone has sent nothing for more than 2 minutes.
+
+## Find a place
+
+Paste an address, a map link or coordinates into **Find a place** above the map. You see the place, the nearest online riders, and buttons to copy or open it in Google Maps.
 
 ## What to do
 

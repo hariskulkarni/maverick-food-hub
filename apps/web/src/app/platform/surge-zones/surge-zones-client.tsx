@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { SearchBox } from '@/components/map/search-box';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
@@ -244,6 +245,11 @@ function ZoneDialog({ row, onClose, onSaved }: {
               <Input value={form.label} onChange={(e) => set('label', e.target.value)} placeholder="Busy area" />
             </div>
           </div>
+          <SearchBox
+            label="Find the centre"
+            showMapLink
+            onPick={(p) => setForm((f) => ({ ...f, centerLat: String(p.lat), centerLng: String(p.lng) }))}
+          />
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Center latitude</Label>

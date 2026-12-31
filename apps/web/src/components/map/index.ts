@@ -14,4 +14,4 @@ export { useTileLayer } from './use-tile-layer';
 export type { UseTileLayerOptions, UseTileLayerResult } from './use-tile-layer';
 
 export { SearchBox } from './search-box';
-export type { SearchBoxProps, SearchPick } from './search-box';
+export type { SearchBoxProps } from './search-box';

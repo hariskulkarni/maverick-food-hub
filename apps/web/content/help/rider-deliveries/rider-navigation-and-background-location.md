@@ -12,7 +12,9 @@ language: en
 - **Orders** tab: each order card has **Navigate to pickup in Google Maps**, so you can check the route before you claim.
 - Delivery screen: the button shows **Navigate to pickup in Google Maps** until you tap **I've picked up the order**, then **Navigate to customer in Google Maps**. It also appears on a **New request** before you accept, so you can preview the pickup.
 
-The button opens driving directions in the Google Maps app on your phone. If Google Maps isn't installed, Android opens another maps app and iPhone opens Apple Maps; as a last resort the directions open in your browser. When the address has no map pin, the address text is searched instead.
+The button opens directions in the Google Maps app on your phone. On Android, recent app versions ask for two-wheeler directions. If Google Maps isn't installed, Android opens another maps app and iPhone opens Apple Maps; as a last resort the directions open in your browser. When the address has no map pin, the address text is searched instead.
+
+If someone sends you a location in a chat, copy it and paste it in the search box above the map. Then tap **Navigate**. See [Use the Demand Map](help:rider-demand-map).
 
 ## Tracking keeps running while you use Google Maps
 
