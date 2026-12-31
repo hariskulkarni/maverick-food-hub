@@ -92,7 +92,7 @@ export function BrandDetailClient({
 
       <Tabs defaultValue="cuisines">
         <TabsList>
-          <TabsTrigger value="cuisines">Cuisines ({initialCuisines.length})</TabsTrigger>
+          <TabsTrigger value="cuisines">Restaurants ({initialCuisines.length})</TabsTrigger>
           <TabsTrigger value="reports">Reports</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
@@ -132,7 +132,7 @@ function CuisinesTab({
   const [working, setWorking] = useState<string | null>(null);
 
   async function unassign(restaurantId: string) {
-    if (!confirm('Remove this cuisine from the brand?')) return;
+    if (!confirm('Remove this restaurant from the brand?')) return;
     setWorking(restaurantId);
     try {
       const r = await fetch(`/api/platform/brands/${brandId}/restaurants/${restaurantId}`, { method: 'DELETE' });
@@ -156,13 +156,13 @@ function CuisinesTab({
       });
       if (r.status === 409) {
         const j = await r.json();
-        if (j.error === 'ALREADY_ASSIGNED' && confirm('Some restaurants are already assigned to another brand. Re-parent them?')) {
+        if (j.error === 'ALREADY_ASSIGNED' && confirm('Some restaurants are already in another brand. Move them to this brand?')) {
           return assignPicked(true);
         }
         return toast.error(j.message ?? 'Conflict');
       }
       if (!r.ok) throw new Error(await r.text());
-      toast.success(`Assigned ${picked.size} cuisine${picked.size === 1 ? '' : 's'}`);
+      toast.success(`Assigned ${picked.size} restaurant${picked.size === 1 ? '' : 's'}`);
       setPicked(new Set());
       setPickerOpen(false);
       onChanged();
@@ -174,7 +174,7 @@ function CuisinesTab({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Cuisines grouped under this brand. Each keeps its own menu, branches and operations.</p>
+        <p className="text-sm text-muted-foreground">Restaurants grouped under this brand. Each keeps its own menu, branches and operations.</p>
         <Button size="sm" onClick={() => setPickerOpen(true)} disabled={unassigned.length === 0}>
           <Plus className="size-4" /> Assign more
         </Button>
@@ -184,7 +184,7 @@ function CuisinesTab({
         <CardContent className="p-0">
           {cuisines.length === 0 ? (
             <div className="p-10 text-center text-sm text-muted-foreground">
-              No cuisines assigned yet. Use <strong>Assign more</strong> to add one.
+              No restaurants assigned yet. Use <strong>Assign more</strong> to add one.
             </div>
           ) : (
             <ul className="divide-y text-sm">
@@ -220,7 +220,7 @@ function CuisinesTab({
         <Dialog open onOpenChange={(v) => !v && setPickerOpen(false)}>
           <DialogContent className="max-w-xl">
             <DialogHeader>
-              <DialogTitle>Assign cuisines</DialogTitle>
+              <DialogTitle>Assign restaurants</DialogTitle>
               <DialogDescription>Pick from solo (unassigned) restaurants. Only ACTIVE ones are listed.</DialogDescription>
             </DialogHeader>
             <div className="max-h-[400px] overflow-y-auto -mx-6 px-6">
@@ -271,7 +271,7 @@ const PRESETS = [
 ] as const;
 const LEVELS = [
   { key: 'brand',   label: 'Brand-level' },
-  { key: 'cuisine', label: 'Cuisine' },
+  { key: 'cuisine', label: 'Restaurant' },
   { key: 'branch',  label: 'Branch' },
   { key: 'item',    label: 'Item' }
 ] as const;
@@ -455,7 +455,7 @@ function SettingsTab({
   }
 
   async function deactivate() {
-    if (!confirm('Deactivate this brand? Cuisines stay assigned but the brand is marked SUSPENDED.')) return;
+    if (!confirm('Deactivate this brand? Its restaurants stay assigned but the brand is marked SUSPENDED.')) return;
     setDeactivating(true);
     try {
       const r = await fetch(`/api/platform/brands/${brand.id}`, { method: 'DELETE' });

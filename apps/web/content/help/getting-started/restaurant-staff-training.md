@@ -16,7 +16,7 @@ Modules are written and published by Flavrly. Kitchen staff see kitchen modules 
 
 ## Your library
 
-The **Library** tab lists modules under **Required** and **Optional**, with the time each takes and a status: **Not started**, **In progress**, **Quiz pending**, **Certified**, **Re-certify** or **Overdue**. Required modules have a due date (usually 14 days); after that they show as **Overdue**. If some modules have a Hindi version, switch with **English** / **हिन्दी**.
+The **Library** tab lists modules under **Required** and **Optional**, with the time each takes and a status: **Not started**, **In progress**, **Quiz pending**, **Certified**, **Re-certify** or **Overdue**. Required modules have a due date (usually 14 days); after that they show as **Overdue**. If modules are available in another language, language buttons appear. Choose yours.
 
 ## Take a module
 

@@ -11,7 +11,7 @@ language: en
 
 Go to **Profile > Training & Certification**, or tap the training banner on **Home** if you have modules pending.
 
-The **Training** screen shows how many modules you hold a certificate for and lists them under **REQUIRED** and **OPTIONAL**, each with a status: **Not started**, **In progress**, **Quiz pending**, **Certified**, **Re-certify** or **Overdue**. Required modules are due within about 7 days. Switch between **English** and **हिन्दी** where a Hindi version exists.
+The **Training** screen shows how many modules you hold a certificate for and lists them under **REQUIRED** and **OPTIONAL**, each with a status: **Not started**, **In progress**, **Quiz pending**, **Certified**, **Re-certify** or **Overdue**. Required modules are due within about 7 days. If a module is available in more than one language, choose yours with the language buttons.
 
 Required modules include **Road safety and your helmet**, **Food hygiene in transit**, **Customer handover etiquette**, **Cash on delivery and payments** and **Using the Flavrly rider app**.
 

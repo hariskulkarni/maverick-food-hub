@@ -442,7 +442,7 @@ export default function ProfileScreen() {
                     </View>
                     <View style={[styles.kycBadge, { backgroundColor: c.bg }]}>
                       <Text style={[styles.kycBadgeText, { color: c.fg }]}>
-                        {d.status}
+                        {d.status === 'PENDING' ? 'Pending review' : prettyType(d.status)}
                       </Text>
                     </View>
                     {canView ? (

@@ -31,5 +31,6 @@ export function inIndia({ lat, lng }: LatLng): boolean {
 
 /** Google's free universal links: no key and no billing. https://developers.google.com/maps/documentation/urls/get-started */
 export const googleMapsUrl = (p: LatLng) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+export const googleStreetViewUrl = (p: LatLng) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`;
 export const googleDirectionsUrl = (p: LatLng) =>
   `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=two-wheeler`;

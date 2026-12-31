@@ -31,7 +31,7 @@ export default function RefundsPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
               There is no cancel button in the app or on the website. To cancel, contact support
-              as soon as possible with your order number.
+              as soon as possible with your order code.
             </li>
             <li>
               <span className="font-medium text-foreground">Before the restaurant accepts</span> —
@@ -98,7 +98,7 @@ export default function RefundsPage() {
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
               Contact support as soon as possible — ideally within 24 hours of delivery — with
-              your order number.
+              your order code.
             </li>
             <li>
               Tell us what went wrong. Photos of incorrect or damaged items help us resolve

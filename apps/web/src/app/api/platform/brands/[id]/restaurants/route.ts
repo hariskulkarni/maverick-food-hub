@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return Response.json(
         {
           error: 'ALREADY_ASSIGNED',
-          message: 'Some restaurants are already in a different brand. Pass force=true to move them.',
+          message: 'Some restaurants are already in a different brand. Confirm that you want to move them.',
           conflicts: conflict.map((c) => ({ id: c.id, name: c.name, brandId: c.brandId }))
         },
         { status: 409 }

@@ -67,7 +67,7 @@ type Draft = {
 const TYPE_HINTS: Record<ChallengeType, string> = {
   ORDER_COUNT:     'Customer completes N delivered orders within the window.',
   SPEND_THRESHOLD: 'Customer spends ≥ ₹X within the window.',
-  CUISINE_VARIETY: 'Customer orders from N distinct cuisines.',
+  CUISINE_VARIETY: 'Customer orders from N different restaurants.',
   WEEKEND_STREAK:  'Customer places ≥1 order on N consecutive weekends.',
   FIRST_N_ORDERS:  "Applies to a customer's first N orders, lifetime."
 };
@@ -75,7 +75,7 @@ const TYPE_HINTS: Record<ChallengeType, string> = {
 const TARGET_LABEL: Record<ChallengeType, string> = {
   ORDER_COUNT:     'Orders',
   SPEND_THRESHOLD: 'Amount (₹)',
-  CUISINE_VARIETY: 'Distinct cuisines',
+  CUISINE_VARIETY: 'Different restaurants',
   WEEKEND_STREAK:  'Weekends in a row',
   FIRST_N_ORDERS:  'Orders'
 };
@@ -546,7 +546,7 @@ function typeShort(t: ChallengeType): string {
   switch (t) {
     case 'ORDER_COUNT':     return 'Order count';
     case 'SPEND_THRESHOLD': return 'Spend threshold';
-    case 'CUISINE_VARIETY': return 'Cuisine variety';
+    case 'CUISINE_VARIETY': return 'Different restaurants';
     case 'WEEKEND_STREAK':  return 'Weekend streak';
     case 'FIRST_N_ORDERS':  return 'First N orders';
   }

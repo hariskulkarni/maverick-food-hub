@@ -45,14 +45,14 @@ export function RiderShiftsClient({ initial }: { initial: ShiftRow[] }) {
     try {
       const r = await fetch('/api/platform/jobs/rider-shift-missed/run', { method: 'POST' });
       if (!r.ok) {
-        toast.error(`Sweep failed: ${await r.text()}`);
+        toast.error(`Could not check for missed shifts: ${await r.text()}`);
         return;
       }
       const j = await r.json();
       toast.success(j.flipped > 0 ? `${j.flipped} no-show shift${j.flipped === 1 ? '' : 's'} marked MISSED` : 'No overdue shifts found');
       router.refresh();
     } catch {
-      toast.error('Sweep failed');
+      toast.error('Could not check for missed shifts');
     } finally {
       setSweeping(false);
     }

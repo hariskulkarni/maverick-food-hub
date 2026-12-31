@@ -59,6 +59,7 @@ describe('nearest riders', () => {
     expect(html).toContain('1.1 km');
     expect(html).toContain('https://www.google.com/maps/search/?api=1&amp;query=12.9,77.6');
     expect(html).toContain('travelmode=two-wheeler');
+    expect(html).toContain('https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=12.9,77.6');
   });
 });
 

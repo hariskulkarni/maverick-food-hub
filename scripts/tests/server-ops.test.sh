@@ -51,6 +51,34 @@ ops customers-remove 35; is "customers: passes the number, keeps the exit code" 
 is "customers: no numbers in the log" "$(grep -c '[0-9]' <<<"$OUT")" 0
 is "node-22: a failed download changes nothing" "$(HOME="$T/home" PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/server-ops.sh" node-22 2>&1 | grep -c 'Nothing was changed')" 1
 
+echo "== maps"
+mkdir -p "$APP/scripts/maps"
+echo 'echo "roads $*" >> "$T/roads"; [ ! -f "$T/no-$1" ]' > "$APP/scripts/maps/roads-server.sh"
+stub sudo '[ ! -f "$T/no-sudo" ] || exit 1; shift; exec "$@"'
+stub free 'echo Mem'
+stub pm2 'echo "$*" >> "$T/pm2"'
+roads() { : > "$T/roads"; : > "$T/pm2"; ops "$@" <<<data; }
+uses() { grep -c '^VALHALLA_URL=http://127.0.0.1:8002$' "$APP/apps/web/.env"; }
+sum="$(printf 'a%.0s' $(seq 64))"
+chmod 600 "$APP/apps/web/.env"; before="$(cat "$APP/apps/web/.env")"
+same() { [ "$(cat "$APP/apps/web/.env")" = "$before" ] && echo yes || echo no; }
+roads maps-check; is "check: reads only, no setting names" "$RC:$(names):$(grep -cE 'install|uninstall' "$T/roads"):$(grep -c '' "$T/pm2"):$(same)" 0:0:0:0:yes
+roads maps-install-roads 'x;y'; is "install: a bad checksum is refused" "$RC:$(grep -c '' "$T/roads")" 1:0
+touch "$T/no-check"; roads maps-install-roads "$sum"; is "install: too little room changes nothing" "$RC:$(grep -c install "$T/roads"):$(same)" 1:0:yes; rm "$T/no-check"
+touch "$T/no-sudo"; roads maps-install-roads "$sum"; is "install: no sudo changes nothing" "$RC:$(grep -c '' "$T/roads"):$(same)" 3:0:yes; rm "$T/no-sudo"
+touch "$T/no-install"; roads maps-install-roads "$sum"; is "install: an engine that does not answer leaves the site alone" "$RC:$(grep -c '' "$T/pm2"):$(same)" 1:0:yes; rm "$T/no-install"
+curl_ok="$(cat "$T/bin/curl")"; stub curl 'exit 1'
+roads maps-install-roads "$sum"; is "install: an unhealthy site gets its old settings back" "$RC:$(grep -c restart "$T/pm2"):$(same)" 1:2:yes
+printf '%s\n' "$curl_ok" > "$T/bin/curl"
+roads maps-install-roads "$sum"; is "install: the site uses it, one restart" "$RC:$(uses):$(grep -c restart "$T/pm2"):$(names)" 0:1:1:0
+# shellcheck disable=SC2012
+is "install: .env stays private, other settings stay" "$(ls -l "$APP/apps/web/.env" | cut -c1-10):$(grep -c '^OTP_DEMO_MODE=' "$APP/apps/web/.env")" "-rw-------:1"
+roads maps-install-roads "$sum"; is "refresh: no restart" "$RC:$(uses):$(grep -c '' "$T/pm2")" 0:1:0
+stub curl 'exit 1'; roads maps-remove; is "remove: stops when the site is not healthy" "$RC:$(uses):$(grep -c uninstall "$T/roads")" 1:1:0
+printf '%s\n' "$curl_ok" > "$T/bin/curl"
+roads maps-remove; is "remove: setting and engine gone" "$RC:$(uses):$(grep -c uninstall "$T/roads"):$(same)" 0:0:1:yes
+is "nothing left in /var/tmp" "$(find /var/tmp -maxdepth 1 -name 'flavrly-roads.*' 2>/dev/null | grep -c '')" 0
+
 echo "== e-mail settings"
 printf '#!/usr/bin/env bash\n[ "$SMTP_PASS" = right-key ]\n' > "$T/bin/node"; chmod +x "$T/bin/node"
 mail() { printf 'login\n%s\n' "$1" | PATH="$T/bin:$PATH" HOME="$T/home" APP_DIR="$APP" SMTP_HOST=smtp-relay.brevo.com SMTP_FROM="${2:-noreply@flavrly.in}" bash "$REPO_ROOT/scripts/configure-email.sh" 2>&1; }

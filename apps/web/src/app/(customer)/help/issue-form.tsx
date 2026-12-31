@@ -60,7 +60,7 @@ export function IssueForm({ orderId: initialOrderId }: { orderId: string }) {
         />
       </label>
       <label className="block text-sm font-medium">
-        Order ID (optional)
+        Order code (optional)
         <input value={orderId} onChange={(e) => setOrderId(e.target.value)} className={field} />
       </label>
       {state === 'error' && (

@@ -9,7 +9,7 @@ language: en
 ---
 ## What to do straight away
 
-If your phone is lost or stolen, contact your Flavrly operations team (or raise a support ticket from another phone) and ask them to **sign you out everywhere**.
+If your phone is lost or stolen, open [flavrly.in/contact](/contact) on any other phone or computer. You do not need to sign in. Choose **Riding with us**, write your registered number, and ask Flavrly to **sign you out everywhere**.
 
 Every device that was signed in to your rider account is signed out on its next request, so nobody can use your account from the lost phone.
 

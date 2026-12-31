@@ -90,7 +90,7 @@ export function GoLiveStep({ data, refresh, goTo }: StepProps) {
   );
 }
 
-function CheckList({ title, checks, goTo }: { title: string; checks: ReadinessResult['checks']; goTo: StepProps['goTo'] }) {
+export function CheckList({ title, checks, goTo }: { title: string; checks: ReadinessResult['checks']; goTo: StepProps['goTo'] }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2 text-sm font-semibold">
@@ -109,7 +109,7 @@ function CheckList({ title, checks, goTo }: { title: string; checks: ReadinessRe
               <div className={cn('text-sm font-medium', !c.ok && c.required && 'text-destructive')}>{c.label}</div>
               <div className="text-xs text-muted-foreground">{c.detail}</div>
             </div>
-            {!c.ok && <Button size="sm" variant="outline" onClick={() => goTo(c.step)}>Fix in {stepDef(c.step).title.split(' ')[0]}</Button>}
+            {!c.ok && <Button size="sm" variant="outline" className="h-auto min-h-9 max-w-[45%] whitespace-normal py-1.5" onClick={() => goTo(c.step)}>Fix in {stepDef(c.step).title}</Button>}
           </li>
         ))}
       </ul>

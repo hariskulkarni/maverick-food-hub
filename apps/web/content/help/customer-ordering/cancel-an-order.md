@@ -1,6 +1,6 @@
 ---
 title: Cancel or change an order
-summary: There is no cancel button — contact support with your order number. Before the restaurant accepts, we can cancel it for you; after that it's case by case.
+summary: There is no cancel button — contact support with your order code. Before the restaurant accepts, we can cancel it for you; after that it's case by case.
 audience: CUSTOMER
 appArea: customer.ordering
 tags: cancel, change, order, refund

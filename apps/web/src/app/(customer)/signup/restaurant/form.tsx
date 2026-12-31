@@ -364,16 +364,16 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
   const gmapsQuery = encodeURIComponent(`${data.line1} ${data.city} ${data.postalCode}`);
   return (
     <div className="space-y-5 reveal-stagger">
-      <Field label="Branch name" required error={errors.branchName} hint="Usually the area name, e.g. HSR Layout.">
-        <Input value={data.branchName} onChange={(e) => update('branchName', e.target.value)} placeholder="HSR Layout, Indiranagar, Connaught Place…" />
+      <Field label="Branch name" required error={errors.branchName} hint="Usually the area name, e.g. Brodipet.">
+        <Input value={data.branchName} onChange={(e) => update('branchName', e.target.value)} placeholder="Brodipet, Arundelpet, Lakshmipuram…" />
       </Field>
       <Field label="Address line" required error={errors.line1} hint="Building, street and area — what you'd tell a rider.">
-        <Input value={data.line1} onChange={(e) => update('line1', e.target.value)} placeholder="22, 7th Main Road, Sector 6" />
+        <Input value={data.line1} onChange={(e) => update('line1', e.target.value)} placeholder="12, 4th Lane, Brodipet" />
       </Field>
       <div className="grid gap-4 md:grid-cols-3">
-        <Field label="City" required error={errors.city}><Input value={data.city} onChange={(e) => update('city', e.target.value)} placeholder="Bengaluru" /></Field>
-        <Field label="State"><Input value={data.state} onChange={(e) => update('state', e.target.value)} placeholder="Karnataka" /></Field>
-        <Field label="PIN code" required error={errors.postalCode} hint="6 digits, e.g. 560102"><Input inputMode="numeric" maxLength={6} value={data.postalCode} onChange={(e) => update('postalCode', e.target.value)} placeholder="560102" /></Field>
+        <Field label="City" required error={errors.city}><Input value={data.city} onChange={(e) => update('city', e.target.value)} placeholder="Guntur" /></Field>
+        <Field label="State"><Input value={data.state} onChange={(e) => update('state', e.target.value)} placeholder="Andhra Pradesh" /></Field>
+        <Field label="PIN code" required error={errors.postalCode} hint="6 digits, e.g. 522002"><Input inputMode="numeric" maxLength={6} value={data.postalCode} onChange={(e) => update('postalCode', e.target.value)} placeholder="522002" /></Field>
       </div>
       <SearchBox
         label="Find your kitchen"
@@ -606,7 +606,7 @@ function stepErrors(step: number, d: FormData): Errors {
     put('contactPhone', validateIndianPhone(d.contactPhone, { required: true }));
   }
   if (step === 2) {
-    put('branchName', d.branchName.trim().length >= 2 ? null : 'Name this branch, e.g. HSR Layout.');
+    put('branchName', d.branchName.trim().length >= 2 ? null : 'Name this branch, e.g. Brodipet.');
     put('line1', d.line1.trim().length >= 2 ? null : 'Enter the street address.');
     put('city', d.city.trim() ? null : 'City is required.');
     put('postalCode', validatePinCode(d.postalCode));

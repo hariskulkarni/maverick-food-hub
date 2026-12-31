@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { byTravelTime, etaRangeText, groupByCell, headingOf, kmText, largestRing, remainingLine, ringAreaKm2 } from '@/lib/geo/map-math';
+import { byTravelTime, etaRangeText, groupByCell, headingOf, kmText, largestRing, readViewHash, remainingLine, ringAreaKm2, viewHash } from '@/lib/geo/map-math';
 
 const p = (lat: number, lng: number) => ({ lat, lng });
 
@@ -10,6 +10,12 @@ it('arrival time is a range, wider for an estimate', () => {
 });
 
 it('distance text', () => expect([kmText(0.42), kmText(2.34)]).toEqual(['420 m', '2.3 km']));
+
+it('a link to a map view comes back the same, and anything else is ignored', () => {
+  expect(viewHash(15, p(16.30671, -80.4365))).toBe('#map=15/16.30671/-80.43650');
+  expect(readViewHash('#map=15/16.30671/-80.43650')).toEqual({ zoom: 15, lat: 16.30671, lng: -80.4365 });
+  for (const bad of ['', '#top', '#map=15/16.3', '#map=99/16.3/80.4', '#map=15/95/80.4', '#map=15/16.3/80.4<b>']) expect(readViewHash(bad)).toBeNull();
+});
 
 describe('remainingLine', () => {
   const line = [p(16.3, 80.4), p(16.3, 80.41), p(16.31, 80.41)];

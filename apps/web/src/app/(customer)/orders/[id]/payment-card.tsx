@@ -27,7 +27,7 @@ const STATE: Record<OrderPaymentState, { text: string; tone: string }> = {
 function refundProgress(r: RefundView): { title: string; detail: string } {
   const wallet = r.destination === 'WALLET';
   if (r.status === 'FAILED') {
-    return { title: 'Refund needs attention', detail: 'This refund didn’t go through. Please contact support with your order number.' };
+    return { title: 'Refund needs attention', detail: 'This refund didn’t go through. Please contact support with your order code.' };
   }
   if (r.status === 'PENDING') {
     return {

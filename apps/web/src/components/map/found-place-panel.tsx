@@ -1,12 +1,12 @@
 'use client';
 /** What a live map shows for a picked place or a waiting order: who gets there soonest, and ways to copy, share or open it. */
 import { useEffect, useState } from 'react';
-import { Copy, ExternalLink, Navigation, Share2 } from 'lucide-react';
+import { Copy, ExternalLink, Navigation, PersonStanding, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { fetchLeg, type Leg } from '@/lib/geo/fetch-leg';
 import { byTravelTime, kmText } from '@/lib/geo/map-math';
-import { googleDirectionsUrl, googleMapsUrl, type Place } from '@/lib/geo/place';
+import { googleDirectionsUrl, googleMapsUrl, googleStreetViewUrl, type Place } from '@/lib/geo/place';
 import { nearestRiders, type FleetRider } from '@/lib/live-fleet';
 
 export function FoundPlacePanel({ place, riders, onSelectRider, freeOnly = false, emptyText, action }: {
@@ -74,6 +74,9 @@ export function FoundPlacePanel({ place, riders, onSelectRider, freeOnly = false
         </Button>
         <Button asChild variant="outline" className="h-11">
           <a href={googleMapsUrl(place)} target="_blank" rel="noreferrer"><ExternalLink aria-hidden className="size-4" /> Open in Google Maps</a>
+        </Button>
+        <Button asChild variant="outline" className="h-11">
+          <a href={googleStreetViewUrl(place)} target="_blank" rel="noreferrer"><PersonStanding aria-hidden className="size-4" /> Open Street View</a>
         </Button>
         <Button asChild variant="outline" className="h-11">
           <a href={googleDirectionsUrl(place)} target="_blank" rel="noreferrer"><Navigation aria-hidden className="size-4" /> Directions</a>

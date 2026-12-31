@@ -249,7 +249,7 @@ export function CategorySchedulePanel({ categoryId, initial, onClose }: Props) {
       )}
 
       <div className="rounded-md border bg-muted/30 p-3 text-[11px] text-muted-foreground">
-        <strong>Audit trail:</strong> every schedule change writes a `menu.category.schedule.update` entry with before/after snapshot to the admin audit log.
+        <strong>Change history:</strong> every schedule change is listed on the Activity page, with the times before and after.
       </div>
 
       <div className="flex items-center justify-end gap-2 border-t pt-3">

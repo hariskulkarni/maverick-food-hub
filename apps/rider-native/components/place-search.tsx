@@ -92,7 +92,7 @@ export function PlaceSearch({
           autoCorrect={false}
           maxLength={2000}
         />
-        {text ? (
+        {text || place ? (
           <Pressable
             style={styles.iconBtn}
             onPress={() => {
@@ -120,6 +120,8 @@ export function PlaceSearch({
         </Pressable>
       </View>
 
+      {!text && !place ? <Text style={styles.message}>Or press and hold a point on the map.</Text> : null}
+
       {message ? (
         <Text style={styles.message} accessibilityLiveRegion="polite">
           {message}
@@ -140,7 +142,7 @@ export function PlaceSearch({
 
       {place ? (
         <View style={styles.card}>
-          <Text style={styles.label}>{place.label}</Text>
+          <Text style={styles.label} selectable>{place.label}</Text>
           {rider ? (
             <Text style={styles.message}>{haversineKm(rider, place).toFixed(1)} km from you in a straight line</Text>
           ) : null}

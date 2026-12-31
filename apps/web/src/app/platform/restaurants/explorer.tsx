@@ -37,6 +37,12 @@ import {
 
 const STATUSES = ['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'] as const;
 
+/** The count is missing when the server's answer cannot be read. */
+export function deleteWithOrdersWarning(count?: number): string {
+  const orders = count == null ? 'This restaurant has orders.' : count === 1 ? 'This restaurant has 1 order.' : `This restaurant has ${count} orders.`;
+  return `${orders} Permanently deleting it erases its order and payment history too.\n\nProceed anyway?`;
+}
+
 export function RestaurantsExplorer({ initial, cuisines, filters, canManage, canRequest }: { canManage: boolean; canRequest: boolean; initial: any[]; cuisines: string[]; filters: { status: string; q: string; cuisine: string } }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -356,7 +362,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
     let res = await fetch(`/api/platform/restaurants/${id}`, { method: 'DELETE' });
     if (res.status === 409) {
       const info = await res.json().catch(() => ({} as any));
-      if (!window.confirm(`This restaurant has ${info.orderCount ?? 'existing'} order(s). Permanently deleting erases that order + payment history too.\n\nProceed anyway?`)) return;
+      if (!window.confirm(deleteWithOrdersWarning(info.orderCount))) return;
       res = await fetch(`/api/platform/restaurants/${id}?force=1`, { method: 'DELETE' });
     }
     if (!res.ok) return toast.error('Delete failed: ' + (await res.text()));

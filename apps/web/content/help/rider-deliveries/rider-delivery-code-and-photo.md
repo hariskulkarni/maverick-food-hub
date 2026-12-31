@@ -17,11 +17,11 @@ At the **Hand over** step, you must enter the customer's **delivery code** befor
 2. Ask the customer for their delivery code and type it in the box.
 3. Tap **Confirm delivery**.
 
-The code is digits only, and you need to enter at least 4 digits. If you accidentally paste spaces or other characters, the app removes them.
+The code always has 4 digits. If you accidentally paste spaces or other characters, the app removes them.
 
 ### If the code is rejected
 
-- **"Enter the 4-digit code the customer gives you."** or **"Enter at least 4 digits."**: the code is too short.
+- **"Enter the 4-digit code the customer gives you."** or **"Enter at least 4 digits."**: you typed fewer than 4 digits. Enter all 4.
 - **"That code is incorrect. Ask the customer to read it again"**, with the number of tries left: the digits don't match. Check them with the customer before you try again. You have 5 tries for each order.
 - **"Too many incorrect codes. Contact Flavrly support to complete this delivery."**: you have used every try. Stay with the order and contact support from **Profile > Messages** or **Help & Support**.
 - **"No delivery code is set for this order. Contact support."**: the order can't be confirmed with a code. Contact support from **Help & Support**.

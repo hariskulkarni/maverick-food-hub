@@ -289,7 +289,7 @@ function estimatedReward(c: ChallengeRow): string {
   }
 }
 
-function friendlyProgress(c: ChallengeRow): string {
+export function friendlyProgress(c: Pick<ChallengeRow, 'type' | 'target' | 'progress'>): string {
   const v = c.progress.value;
   switch (c.type) {
     case 'ORDER_COUNT':
@@ -298,7 +298,7 @@ function friendlyProgress(c: ChallengeRow): string {
     case 'SPEND_THRESHOLD':
       return `${money(v)} of ${money(c.target)} spent`;
     case 'CUISINE_VARIETY':
-      return `${v} of ${c.target} cuisines tried`;
+      return `${v} of ${c.target} restaurant${c.target === 1 ? '' : 's'} tried`;
     case 'WEEKEND_STREAK':
       return `${v} of ${c.target} weekend${c.target === 1 ? '' : 's'} in a row`;
   }

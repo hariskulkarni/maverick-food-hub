@@ -161,7 +161,7 @@ export function Dashboard({ firstName, children }: { firstName: string | null; c
       <div className="grid gap-3 sm:grid-cols-2">
         <QuickLink href="/rider/earnings" icon={Wallet} title="Earnings & payouts" body="See every run and request a withdrawal." />
         <QuickLink href="/rider/shifts" icon={CalendarClock} title="My shifts" body="Book and cancel work slots." />
-        <QuickLink href="/rider/help" icon={LifeBuoy} title="Help center" body="Answers for riders, in English and Hindi." />
+        <QuickLink href="/rider/help" icon={LifeBuoy} title="Help center" body="Answers to common rider questions." />
         <QuickLink href="/rider/kyc" icon={ShieldAlert} title="Documents" body="Upload KYC documents and track verification." />
       </div>
 

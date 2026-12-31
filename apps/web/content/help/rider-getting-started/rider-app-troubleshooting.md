@@ -27,7 +27,7 @@ You can always open the **Orders** tab and pull down to see the orders you can c
 ## Location problems
 
 - **Location is off**: tap **Open settings** and turn on location for the app.
-- **Background location not allowed** or **Tracking pauses in the background**: open the settings from the message and choose **Allow all the time** on Android or **Always** on iPhone.
+- **Background location not allowed** or **Tracking pauses in the background**: open the settings from the message and choose **Allow all the time**.
 
 See [Navigate with Google Maps and keep tracking on](help:rider-navigation-and-background-location).
 

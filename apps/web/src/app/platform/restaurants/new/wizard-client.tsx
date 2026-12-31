@@ -1266,7 +1266,7 @@ function DineInConfig({ state, dispatch }: { state: DineInState; dispatch: React
                   onChange={(e) => dispatch({ type: 'dineIn', patch: { discountPct: Number(e.target.value) } })} />
               </div>
               <div>
-                <Label>Hold (min)</Label>
+                <Label>Booking length (min)</Label>
                 <Input type="number" step="15" min={15} max={600} value={state.durationMin}
                   onChange={(e) => dispatch({ type: 'dineIn', patch: { durationMin: Number(e.target.value) } })} />
               </div>

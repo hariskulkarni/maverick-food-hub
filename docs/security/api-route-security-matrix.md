@@ -107,6 +107,7 @@ All `/api/rider/*` handlers import `auth()` from `server/rider-auth.ts` and chec
 | Presence / location | POST | Private | RIDER | Self | No | Yes | `rider/heartbeat`, `rider/online`, `rider/location`, `rider/push-token`, `rider/trip-share` |
 | Earnings / payouts / incentives | GET | Private | RIDER | Self | No | n/a | `rider/earnings`, `rider/payouts`, `rider/incentives`, `rider/surge`, `rider/tier`, `rider/referrals`, `rider/reports/statement`, `rider/cod`, `rider/heatmap` |
 | Place search | POST | Private | RIDER | n/a | Yes (30/min per rider, 90/min per IP) | Yes | `rider/places/resolve`: same search as `geo/resolve` |
+| Address of a marked point | POST | Private | RIDER | n/a | Yes (10/min per rider, 30/min per IP) | Yes | `rider/places/address`: the point goes to the address service without who asked. Nothing is stored |
 | Route to the next stop / stop order | POST | Private | RIDER | Self (RiderProfile) | Yes (30 and 20/min per rider) | Yes | `rider/route`: the server picks the stop of the rider's own assignment, 404 for anybody else's. `rider/stops`: own accepted orders |
 | Profile / KYC | GET/POST/PATCH | Private | RIDER | Self | No | Yes | `rider/profile`(+`/preview-verify`), `rider/me`, `rider/avatar`, `rider/preferences`, `rider/kyc`(+`[id]`,`/reverify`), `rider/emergency-contacts`(+`[id]`) |
 | Shifts / training | GET/POST | Private | RIDER | Self | No | Yes | `rider/shifts`(+`[id]`), `rider/training`(+`[id]`) |

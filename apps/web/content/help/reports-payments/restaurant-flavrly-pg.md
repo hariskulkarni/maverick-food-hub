@@ -11,7 +11,7 @@ language: en
 
 Flavrly PG is an experiment. Customers pay by UPI straight into your bank account. An order reaches your kitchen only after the payment is found on your bank statement.
 
-> Flavrly PG is not certified by a bank. Use it only for small amounts, and only if you accept the risk. A limit per day applies. For normal online payments, [connect Razorpay](help:restaurant-razorpay-setup).
+> Flavrly PG is not certified by a bank. Use it only for small amounts, and only if you accept the risk. You can take at most 20 payments a day, and one order can be at most ₹5,000. Flavrly can set lower limits for you. For normal online payments, [connect Razorpay](help:restaurant-razorpay-setup).
 
 ## Ask for it
 

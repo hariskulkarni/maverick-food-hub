@@ -17,7 +17,7 @@ Refunds can be issued for orders that were delivered with a problem, could not b
 - The food arrived spilled, spoiled or clearly unsafe.
 - You were charged incorrectly.
 
-Refunds can be full or partial. To ask for one, [report a problem with your order](help:customer-report-a-problem) or contact support with your order number.
+Refunds can be full or partial. To ask for one, [report a problem with your order](help:customer-report-a-problem) or contact support with your order code.
 
 ## Which refunds are automatic
 
@@ -26,7 +26,7 @@ Refunds can be full or partial. To ask for one, [report a problem with your orde
 
 You don't need to ask for these. If a refund can't be sent automatically, our support team takes over.
 
-Every other refund is reviewed by a person. Our support team reviews each case, with the restaurant where needed, and issues the refund if you are entitled to one. If a paid order was cancelled and you haven't heard from us, contact support with your order number.
+Every other refund is reviewed by a person. Our support team reviews each case, with the restaurant where needed, and issues the refund if you are entitled to one. If a paid order was cancelled and you haven't heard from us, contact support with your order code.
 
 ## Follow your refund
 

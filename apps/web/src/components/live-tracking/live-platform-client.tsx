@@ -9,7 +9,7 @@
  * Filters:
  *   - Status: All / Idle / Awaiting pickup / On delivery / Signal lost
  *   - Branch: dropdown narrows to a single branch (server-page passes list)
- *   - Visible layers: 🍽️ branches, 🏠 customers, breadcrumb trails
+ *   - Visible layers: 🍽️ branches, 🏠 customers, breadcrumb trails, delivery zones
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -22,6 +22,7 @@ import {
   LiveRiderFleetMap,
   type RiderPosition,
   type BranchPin,
+  type ZonePin,
   type CustomerPin,
   type StatusFilter,
   type VisibleLayers
@@ -33,6 +34,8 @@ interface Props {
   /** Server snapshot (server/live-fleet.ts): real fix times, leg + destination per rider. */
   initial: RiderPosition[];
   branches: BranchPin[];
+  /** Active delivery zones of these branches (server/live-fleet.ts). */
+  zones: ZonePin[];
   customers: CustomerPin[];
   /** Online riders with no GPS fix to plot yet (server/live-fleet.ts). */
   waiting?: WaitingRider[];
@@ -61,7 +64,7 @@ const STATUS_TABS: { id: StatusFilter; label: string }[] = [
   { id: 'SIGNAL_LOST', label: 'Signal lost' }
 ];
 
-export function LivePlatformClient({ initial, branches, customers: initialCustomers, waiting: initialWaiting = [], waitingOrders, canAssign, isSuperAdmin = true, channel = 'platform:riders', showBranchFilter = true, pollUrl, renderedAt }: Props) {
+export function LivePlatformClient({ initial, branches, zones, customers: initialCustomers, waiting: initialWaiting = [], waitingOrders, canAssign, isSuperAdmin = true, channel = 'platform:riders', showBranchFilter = true, pollUrl, renderedAt }: Props) {
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [branchId, setBranchId] = useState<string>('');
   const [layers, setLayers] = useState<VisibleLayers>({ branches: true, customers: false, trails: false });
@@ -89,6 +92,8 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
     () => (branchId ? branches.filter((b) => b.id === branchId) : branches),
     [branches, branchId]
   );
+
+  const filteredZones = useMemo(() => (branchId ? zones.filter((z) => z.branchId === branchId) : zones), [zones, branchId]);
 
   const stats = useMemo(
     () => withWaitingRiders(computeFleetStats(positions, now), waiting, now),
@@ -182,6 +187,13 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
           active={Boolean(layers.heat)}
           onChange={(v) => setLayers((l) => ({ ...l, heat: v }))}
         />
+        {zones.length > 0 && (
+          <LayerToggle
+            label="Delivery zones"
+            active={Boolean(layers.zones)}
+            onChange={(v) => setLayers((l) => ({ ...l, zones: v }))}
+          />
+        )}
       </div>
 
       <Card className="overflow-hidden">
@@ -191,6 +203,7 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
             initial={initial}
             height="640px"
             branches={filteredBranches}
+            zones={filteredZones}
             customers={customers}
             statusFilter={status}
             visibleLayers={layers}

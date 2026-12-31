@@ -16,6 +16,7 @@ import dynamic from 'next/dynamic';
 export type {
   RiderPosition,
   BranchPin,
+  ZonePin,
   CustomerPin,
   StatusFilter,
   VisibleLayers

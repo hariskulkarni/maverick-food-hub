@@ -15,6 +15,7 @@ import {
   OFF_ROUTE_FIXES,
   spokenText,
   stepText,
+  USABLE_FIX_M,
   whatToSay,
   type GuideLang,
   type Said,
@@ -25,7 +26,7 @@ import type { RouteStep } from '../lib/route';
 import { getTrainingLang, readCache, writeCache } from '../lib/training-cache';
 import type { useRiderRoute } from '../lib/use-rider-route';
 import { DeliveryMap } from './delivery-map';
-import { GoogleMapsButton } from './route-card';
+import { AtStopNote, GoogleMapsButton } from './route-card';
 
 const PREFS_KEY = 'guide_prefs';
 
@@ -69,7 +70,7 @@ export function GuidanceView({
   target: NavTarget;
 }) {
   useKeepAwake();
-  const { progress, eta, rider, track, destination, failed, setGuiding } = route;
+  const { progress, eta, rider, track, destination, failed, atStopM, setGuiding } = route;
   const [prefs, setPrefs] = useState<GuidePrefs | null>(null);
   const said = useRef<{ track: Track; last: Said } | null>(null);
 
@@ -126,7 +127,10 @@ export function GuidanceView({
           </Text>
         </View>
       </View>
-      {lost ? (
+      {atStopM != null ? <AtStopNote metres={atStopM} /> : null}
+      {rider && (rider.accuracy ?? 0) > USABLE_FIX_M ? (
+        <Text style={styles.warning}>Weak GPS signal. Directions may be late.</Text>
+      ) : lost ? (
         <Text style={styles.warning}>
           {failed ? 'You are off the route and there is no new one yet. Use Google Maps if you are not sure.' : 'You are off the route. Finding a new one…'}
         </Text>
@@ -164,6 +168,7 @@ export function GuidanceView({
           <Text style={styles.eta} numberOfLines={2}>
             {eta ? `${distanceText(eta.km * 1000)} · ${eta.min} min` : ''}
           </Text>
+          {rider?.speedKph != null ? <Text style={styles.speed}>{Math.round(rider.speedKph)} km/h</Text> : null}
           <Pressable style={styles.stop} onPress={() => setGuiding(false)} accessibilityRole="button">
             <Text style={styles.stopText}>Close</Text>
           </Pressable>
@@ -209,6 +214,7 @@ const styles = StyleSheet.create({
   bottom: { gap: spacing.sm, padding: spacing.md },
   bottomRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   eta: { flex: 1, fontSize: font.size.lg, fontWeight: font.weight.bold, color: colors.text },
+  speed: { fontSize: font.size.lg, color: colors.text },
   stop: {
     minHeight: 52,
     minWidth: 96,

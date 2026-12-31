@@ -65,3 +65,19 @@ export function tileCount([w, s, e, n]: Bounds, min: number, max: number): numbe
   for (let z = min; z <= max; z++) total += (x(e, z) - x(w, z) + 1) * (y(s, z) - y(n, z) + 1);
   return total;
 }
+
+const PLUS = '23456789CFGHJMPQRVWX';
+
+/** The full plus code of a place, about 14 m across. Spec: https://github.com/google/open-location-code */
+export function plusCode({ lat, lng }: LatLng): string {
+  // In steps of 1/8000 degree, first rounded so that a value on an edge does not fall into the cell before it.
+  let y = Math.floor(Math.round((lat + 90) * 8e6) / 1000);
+  let x = Math.floor(Math.round((lng + 180) * 8e6) / 1000);
+  let code = '';
+  for (let i = 0; i < 5; i++) {
+    code = PLUS[y % 20] + PLUS[x % 20] + code;
+    y = Math.floor(y / 20);
+    x = Math.floor(x / 20);
+  }
+  return `${code.slice(0, 8)}+${code.slice(8)}`;
+}

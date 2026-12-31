@@ -75,7 +75,7 @@ type TabKey = 'active' | 'upcoming' | 'expired' | 'all';
 export const TYPE_LABEL: Record<ChallengeType, string> = {
   ORDER_COUNT: 'Order count',
   SPEND_THRESHOLD: 'Spend threshold',
-  CUISINE_VARIETY: 'Cuisine variety',
+  CUISINE_VARIETY: 'Different restaurants',
   WEEKEND_STREAK: 'Weekend streak',
   FIRST_N_ORDERS: 'First N orders'
 };
@@ -422,7 +422,7 @@ export function targetSummary(c: Challenge): string {
   switch (c.type) {
     case 'ORDER_COUNT':     return `${c.target} delivered orders`;
     case 'SPEND_THRESHOLD': return `${money(c.target)} spent`;
-    case 'CUISINE_VARIETY': return `${c.target} distinct cuisines`;
+    case 'CUISINE_VARIETY': return `${c.target} different restaurants`;
     case 'WEEKEND_STREAK':  return `${c.target} consecutive weekends`;
     case 'FIRST_N_ORDERS':  return `First ${c.target} orders`;
   }

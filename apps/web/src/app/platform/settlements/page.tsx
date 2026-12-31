@@ -107,7 +107,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
             <div className="overflow-x-auto">
               <table className="w-full text-xs whitespace-nowrap">
                 <thead className="bg-muted/40 border-b"><tr>
-                  {['Order ID','Date','Status','Pay','Collected by','Construct','Subtotal','Pack','Delivery','Promo','Bonus','GST','Refunds','Net (A)','Comm.','Pay fee','GST/fee','TCS','TDS','Deduct (C)','Paid by Flavrly (D)','Restaurant has (F)','Settlement (E)']
+                  {['Order code','Date','Status','Pay','Collected by','Discount type','Subtotal','Pack','Delivery','Promo','Bonus','GST','Refunds','Net (A)','Comm.','Pay fee','GST/fee','TCS','TDS','Deduct (C)','Paid by Flavrly (D)','Restaurant has (F)','Settlement (E)']
                     .map((h, i) => <Th key={h} align={i >= 6 ? 'right' : 'left'}>{h}</Th>)}
                 </tr></thead>
                 <tbody className="divide-y">
@@ -135,7 +135,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
               <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 border-b"><tr>
-                  <Th>Construct</Th><Th align="right">Orders</Th><Th align="right">Subtotal</Th><Th align="right">Discount</Th><Th align="right">Eff. %</Th>
+                  <Th>Discount type</Th><Th align="right">Orders</Th><Th align="right">Subtotal</Th><Th align="right">Discount</Th><Th align="right">Eff. %</Th>
                 </tr></thead>
                 <tbody className="divide-y">
                   {report.discountsSummary.map((d) => (
