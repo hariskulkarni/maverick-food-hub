@@ -24,7 +24,7 @@ import {
   IdCard, Car, ShieldCheck, FileSpreadsheet, CreditCard, ExternalLink, ArrowUpDown, BadgeCheck
 } from 'lucide-react';
 
-type DocType = 'AADHAAR' | 'DL' | 'INSURANCE' | 'RC' | 'PAN';
+type DocType = 'AADHAAR' | 'DRIVING_LICENSE' | 'VEHICLE_INSURANCE' | 'VEHICLE_RC' | 'PAN_CARD';
 type DocStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
 
 type KycDoc = {
@@ -58,28 +58,28 @@ const STATUS_CHIPS: Array<{ value: string; label: string }> = [
 const TYPE_OPTIONS: Array<{ value: DocType | ''; label: string }> = [
   { value: '', label: 'All types' },
   { value: 'AADHAAR', label: 'Aadhaar' },
-  { value: 'DL', label: 'Driving licence' },
-  { value: 'INSURANCE', label: 'Insurance' },
-  { value: 'RC', label: 'RC' },
-  { value: 'PAN', label: 'PAN' }
+  { value: 'DRIVING_LICENSE', label: 'Driving licence' },
+  { value: 'VEHICLE_INSURANCE', label: 'Insurance' },
+  { value: 'VEHICLE_RC', label: 'RC' },
+  { value: 'PAN_CARD', label: 'PAN' }
 ];
 
 const TYPE_ICON: Record<DocType, typeof IdCard> = {
   AADHAAR: IdCard,
-  DL: Car,
-  INSURANCE: ShieldCheck,
-  RC: FileSpreadsheet,
-  PAN: CreditCard
+  DRIVING_LICENSE: Car,
+  VEHICLE_INSURANCE: ShieldCheck,
+  VEHICLE_RC: FileSpreadsheet,
+  PAN_CARD: CreditCard
 };
 
 function maskNumber(type: DocType, last4: string | null): string {
   if (!last4) return '—';
   switch (type) {
     case 'AADHAAR':   return `XXXX XXXX ${last4}`;
-    case 'PAN':       return `XXXXX${last4}`;
-    case 'DL':        return `XX-XX-XXXX-${last4}`;
-    case 'RC':        return `XX XX XXXX ${last4}`;
-    case 'INSURANCE': return `••••${last4}`;
+    case 'PAN_CARD':       return `XXXXX${last4}`;
+    case 'DRIVING_LICENSE':        return `XX-XX-XXXX-${last4}`;
+    case 'VEHICLE_RC':        return `XX XX XXXX ${last4}`;
+    case 'VEHICLE_INSURANCE': return `••••${last4}`;
     default:          return `••••${last4}`;
   }
 }
@@ -115,14 +115,14 @@ export function KycQueueClient({ filters }: { filters: Filters }) {
 
   const load = useCallback(async () => {
     const sp = new URLSearchParams();
-    sp.set('limit', '100');
+    sp.set('take', '100');
     if (status) sp.set('status', status);
     if (type)   sp.set('type', type);
-    if (q.trim()) sp.set('q', q.trim());
+    if (q.trim()) sp.set('search', q.trim());
     const r = await fetch(`/api/platform/kyc?${sp.toString()}`, { cache: 'no-store' });
     if (r.ok) {
       const j = await r.json();
-      setDocs(j.documents ?? []);
+      setDocs((j.documents ?? []).map((d: any) => ({ ...d, rider: { id: d.rider.id, name: d.rider.user.name, phone: d.rider.user.phone } })));
       setCounts(j.counts ?? { PENDING: 0, APPROVED: 0, REJECTED: 0, EXPIRED: 0 });
     }
     setLoading(false);
@@ -354,7 +354,7 @@ function ReviewDrawer({ doc, onClose, onChanged }: { doc: KycDoc; onClose: () =>
     const r = await fetch(`/api/platform/kyc/${doc.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ...(rejectionReason ? { rejectionReason } : {}) })
+      body: JSON.stringify({ action: action === 'expire' ? 'mark-expired' : action, ...(rejectionReason ? { rejectionReason } : {}) })
     });
     setBusy(null);
     if (!r.ok) return toast.error('Failed: ' + (await r.text()));
@@ -537,5 +537,5 @@ function Cell({ label, value, mono = false }: { label: string; value: React.Reac
 }
 
 function labelForType(t: DocType): string {
-  return ({ AADHAAR: 'Aadhaar', DL: 'Driving licence', INSURANCE: 'Insurance', RC: 'RC', PAN: 'PAN' } as Record<DocType, string>)[t] ?? t;
+  return ({ AADHAAR: 'Aadhaar', DRIVING_LICENSE: 'Driving licence', VEHICLE_INSURANCE: 'Insurance', VEHICLE_RC: 'RC', PAN_CARD: 'PAN' } as Record<DocType, string>)[t] ?? t;
 }

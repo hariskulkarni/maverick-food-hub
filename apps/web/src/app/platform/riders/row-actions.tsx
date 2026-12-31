@@ -19,7 +19,8 @@ export function PlatformRiderActions({ id }: { id: string }) {
         router.refresh();
       }}><Check className="size-4" /> Approve</Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
-        const reason = prompt('Reason?') ?? undefined;
+        const reason = prompt('Reason?');
+        if (reason === null) return; // Cancel
         setBusy(true);
         const r = await fetch(`/api/platform/rider-applications/${id}/reject`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason })

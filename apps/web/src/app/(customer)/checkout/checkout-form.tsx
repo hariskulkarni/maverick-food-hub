@@ -569,6 +569,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 {pricing.discountAmount > 0 && <Row label="Discount" value={'−' + exactMoney(pricing.discountAmount)} />}
                 {pricing.walletApplied > 0 && <Row label="Wallet" value={'−' + exactMoney(pricing.walletApplied)} />}
                 {pricing.loyaltyApplied > 0 && <Row label="Loyalty" value={'−' + exactMoney(pricing.loyaltyApplied)} />}
+                {pricing.signupBonusApplied > 0 && <Row label="Signup bonus" value={'−' + exactMoney(pricing.signupBonusApplied)} />}
                 <Row label={`Tax (${pricing.taxRatePct ?? ''}%)`} value={exactMoney(pricing.taxAmount)} />
                 {pricing.packagingFee > 0 && (
                   <Row label="Restaurant Packaging" value={exactMoney(pricing.packagingFee)} />

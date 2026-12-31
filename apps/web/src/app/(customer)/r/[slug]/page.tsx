@@ -96,6 +96,15 @@ const dishNotServed = (dish: { availabilities?: ScheduleRow[] }, now: Date): str
   return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
 };
 
+/** A dish's sizes and add-ons, as its card needs them. */
+const choicesOf = (m: any): Pick<MenuItemForCard, 'variants' | 'modifierGroups'> => ({
+  variants: (m.variants ?? []).map((v: any) => ({ id: v.id, name: v.name, price: Number(v.price), isDefault: v.isDefault, isAvailable: v.isAvailable })),
+  modifierGroups: (m.modifierGroups ?? []).map((g: any) => ({
+    id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, required: g.required,
+    options: (g.options ?? []).map((o: any) => ({ id: o.id, name: o.name, priceDelta: Number(o.priceDelta), isDefault: o.isDefault, isAvailable: o.isAvailable })),
+  })),
+});
+
 export default async function RestaurantPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const {
@@ -381,9 +390,6 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
               far beyond the viewport, clipping the description and Add button. */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 reveal-stagger">
             {topSellers.slice(0, cms.topSellers.limit).map((t: any) => {
-              // Map the topSeller shape to MenuItemForCard. happyHourLabel
-              // and variants/modifierGroups default to empty since
-              // topSellers come from a denormalised query.
               const hh = priceForItem(
                 { id: t.id, categoryId: t.categoryId, price: Number(t.price) },
                 happyHourRules,
@@ -402,8 +408,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                 prepTimeMin: t.prepTimeMin ?? 20,
                 isAuthed,
                 isFavorited: favItemSet.has(t.id),
-                variants: [],
-                modifierGroups: [],
+                ...choicesOf(t),
                 notServed: dishNotServed(t, now),
               };
               return <MenuItemCard key={t.id} item={item} branchId={branch.id} />;
@@ -521,15 +526,6 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                       happyHourRules,
                       now,
                     );
-                    const variants = (m.variants ?? []).map((v: any) => ({
-                      id: v.id, name: v.name, price: Number(v.price), isDefault: v.isDefault, isAvailable: v.isAvailable,
-                    }));
-                    const modifierGroups = (m.modifierGroups ?? []).map((g: any) => ({
-                      id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, required: g.required,
-                      options: (g.options ?? []).map((o: any) => ({
-                        id: o.id, name: o.name, priceDelta: Number(o.priceDelta), isDefault: o.isDefault, isAvailable: o.isAvailable,
-                      })),
-                    }));
                     return {
                       ...m,
                       price: hh.effectivePrice,
@@ -538,8 +534,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                       isAvailable: status.available && m.isAvailable,
                       isAuthed,
                       isFavorited: favItemSet.has(m.id),
-                      variants,
-                      modifierGroups,
+                      ...choicesOf(m),
                       notServed: dishNotServed(m, now),
                     };
                   }),
