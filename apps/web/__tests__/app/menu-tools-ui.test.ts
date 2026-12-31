@@ -17,6 +17,7 @@ vi.mock('@/components/ui/select', () => {
   };
 });
 
+import { AddonsDialog } from '@/app/admin/menu/addons-dialog';
 import { CategoriesEditor } from '@/app/admin/menu/categories-editor';
 import { ChangeList } from '@/app/admin/menu/change-list';
 import { ImportFlow } from '@/app/admin/menu/import-flow';
@@ -34,7 +35,7 @@ it('"New item" starts in the category being viewed', () => {
 });
 
 it('import is offered, except while Novaryq is the menu master', () => {
-  for (const text of ['Upload a menu', 'Download the menu', 'Add many photos', 'Copy to other outlets', 'History and undo', '> Import<', 'aria-label="Duplicate Samosa"']) expect(manager()).toContain(text);
+  for (const text of ['Upload a menu', 'Download the menu', 'Add many photos', 'Add-ons for many dishes', 'Copy to other outlets', 'History and undo', '> Import<', 'aria-label="Duplicate Samosa"']) expect(manager()).toContain(text);
   const novaryq = manager({ novaryq: { lockedIds: [], manageUrl: null, allowPriceOverride: false } });
   expect(novaryq).not.toContain('Upload a menu');
   expect(novaryq).not.toContain('> Import<');
@@ -65,4 +66,12 @@ describe('list of changes', () => {
     for (const text of ['Problems (1)', 'Changed (1)', 'Unchanged (1)', 'Row 4', '₹20.00', '₹25.00', 'Changed again since', 'role="status"']) expect(html).toContain(text);
     expect(html).not.toContain('Dal'); // only counted until asked for
   });
+});
+
+it('the add-ons window opens with the chosen dishes ticked, whole categories first', () => {
+  const html = render(AddonsDialog, { branchId: 'b1', categories, items, initialItemIds: ['i1'], onClose: () => {} });
+  expect(html).toContain('aria-label="All dishes in Starters"');
+  expect(html).toContain('1 of 1');
+  expect(html).not.toContain('All dishes in Mains'); // no dishes, nothing to tick
+  expect(html).toContain('Give the group a name.');
 });

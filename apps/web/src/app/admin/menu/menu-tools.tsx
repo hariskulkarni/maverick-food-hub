@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Copy, Download, FileSpreadsheet, History, ImagePlus, Loader2, Upload } from 'lucide-react';
+import { ArrowLeft, Copy, Download, FileSpreadsheet, History, ImagePlus, ListPlus, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,15 +9,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Switch } from '@/components/ui/switch';
 import { reportApiError } from '@/lib/api-error';
 import type { Entry } from '@/server/menu-history';
+import { AddonsDialog } from './addons-dialog';
 import { send } from './bulk-dialogs';
 import { ChangeList, Checks } from './change-list';
 import { ImportFlow } from './import-flow';
 import { PhotosDialog } from './photos-dialog';
 
 type Category = { id: string; name: string };
-export type Tool = { name: 'download' | 'import' | 'photos' | 'copy' | 'history'; categoryId?: string };
+export type Tool = { name: 'download' | 'import' | 'addons' | 'photos' | 'copy' | 'history'; categoryId?: string; itemIds?: string[] };
 const BUTTONS: [Tool['name'], string, typeof Copy][] = [
-  ['import', 'Upload a menu', Upload], ['download', 'Download the menu', Download], ['photos', 'Add many photos', ImagePlus], ['copy', 'Copy to other outlets', Copy], ['history', 'History and undo', History],
+  ['import', 'Upload a menu', Upload], ['download', 'Download the menu', Download], ['addons', 'Add-ons for many dishes', ListPlus], ['photos', 'Add many photos', ImagePlus], ['copy', 'Copy to other outlets', Copy], ['history', 'History and undo', History],
 ];
 
 const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
@@ -49,6 +50,7 @@ export function MenuTools({ branchId, categories, items, canImport, open, onOpen
           </DialogContent>
         </Dialog>
       )}
+      {open?.name === 'addons' && <AddonsDialog {...props} items={items} initialItemIds={open.itemIds} />}
       {open?.name === 'photos' && <PhotosDialog {...props} items={items} />}
       {open?.name === 'copy' && <CopyDialog {...props} />}
       {open?.name === 'history' && <HistoryDialog branchId={branchId} onClose={close} />}

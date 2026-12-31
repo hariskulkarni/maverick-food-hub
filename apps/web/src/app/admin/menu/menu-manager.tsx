@@ -101,6 +101,9 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
               <Upload className="size-4" /> Import
             </Button>
           )}
+          <Button variant="outline" onClick={() => setTool({ name: 'addons', itemIds: items.filter((i) => i.categoryId === inCategory).map((i) => i.id) })}>
+            <Plus className="size-4" /> Add-ons
+          </Button>
           <Button onClick={() => setEditing(newItem(branchId, inCategory))}>
             <Plus className="size-4" /> New item
           </Button>
@@ -125,6 +128,7 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
           hiddenSelected={hiddenSelected}
           selected={selected}
           onEdit={() => setBulkEditing(true)}
+          onAddons={() => setTool({ name: 'addons', itemIds: [...selected] })}
           onSelectAll={() => setSelected((prev) => new Set([...prev, ...shown.map((i) => i.id)]))}
           onSelectNone={() => setSelected(new Set())}
           onApplied={() => setSelected(new Set())}
@@ -254,10 +258,10 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
 }
 
 function BulkActionBar({
-  shownCount, hiddenSelected, selected, onEdit, onSelectAll, onSelectNone, onApplied
+  shownCount, hiddenSelected, selected, onEdit, onAddons, onSelectAll, onSelectNone, onApplied
 }: {
   shownCount: number; hiddenSelected: number; selected: Set<string>;
-  onEdit: () => void; onSelectAll: () => void; onSelectNone: () => void; onApplied: () => void;
+  onEdit: () => void; onAddons: () => void; onSelectAll: () => void; onSelectNone: () => void; onApplied: () => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -338,6 +342,7 @@ function BulkActionBar({
           <span className="text-xs text-muted-foreground ml-1">{count} item{count === 1 ? '' : 's'} selected{hiddenSelected > 0 && ` (${hiddenSelected} not shown below)`}</span>
           <div className="mx-1 h-5 w-px bg-border" />
           <Button size="sm" disabled={busy} onClick={onEdit}><Pencil className="size-4" /> Edit selected</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={onAddons}><Plus className="size-4" /> Add-ons</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => apply({ isAvailable: true })}>Make available</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => apply({ isAvailable: false })}>Make hidden</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => apply({ isPopular: true })}>Mark popular</Button>
