@@ -39,7 +39,7 @@ const STATUS: Record<Tab, Record<string, [string, Tone]>> = {
   },
 };
 const ATTENTION_FILTERS: { payments: Record<RzpPaymentFilter, string>; refunds: Record<RzpRefundFilter, string>; disputes: object; settlements: object } = {
-  payments: { EXTRA: 'Extra payments to send back', WRONG_AMOUNT: 'Wrong amount taken' },
+  payments: { EXTRA: 'Extra payments to send back', WRONG_AMOUNT: 'Wrong amount taken', CASH_TOO: 'Paid in cash and online' },
   refunds: { OWED: 'Failed and still owed' },
   disputes: {},
   settlements: {},
@@ -152,6 +152,11 @@ export function AttentionSummary({ data, scope, show }: { data: RzpAttention; sc
       n: data.amountMismatches, title: 'Wrong amount taken',
       detail: `Razorpay took money that does not match the order, so the order is not paid. Open the payment in the Razorpay Dashboard and refund it there${scope === 'platform' ? ', then press Recheck' : ''}.`,
       go: () => show('payments', 'WRONG_AMOUNT'),
+    },
+    {
+      n: data.paidCashToo, title: 'Paid in cash and online',
+      detail: 'The rider took cash and the customer also paid online. Ask the rider and the customer, then return one of the two payments.',
+      go: () => show('payments', 'CASH_TOO'),
     },
     {
       n: data.deadLetteredEvents, title: 'Razorpay messages not processed',

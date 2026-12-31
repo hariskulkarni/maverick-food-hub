@@ -156,7 +156,7 @@ describe('console', () => {
     expect(html(rows[0].cells.status)).toContain('Sent, waiting for confirmation');
   });
   it('flags dead-lettered events, and says when all is clear', () => {
-    const clear = { openDisputes: 0, nextDisputeDeadline: null, failedRefunds: 0, extraCaptures: 0, amountMismatches: 0, deadLetteredEvents: 0 };
+    const clear = { openDisputes: 0, nextDisputeDeadline: null, failedRefunds: 0, extraCaptures: 0, amountMismatches: 0, paidCashToo: 0, deadLetteredEvents: 0 };
     const show = () => {};
     expect(renderToStaticMarkup(h(AttentionSummary, { data: clear, scope: 'admin', show }))).toContain('Nothing needs your attention');
     const dead = renderToStaticMarkup(h(AttentionSummary, { data: { ...clear, deadLetteredEvents: 2 }, scope: 'platform', show }));

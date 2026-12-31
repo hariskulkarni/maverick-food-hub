@@ -18,7 +18,7 @@ import { resolveRazorpayForNew, resolveRazorpayForPayment, type RazorpayOwner } 
 import { CLOSED_STATUSES, PAYABLE_STATUSES, reconcileRazorpayPayment } from './razorpay-reconcile';
 
 const LINK_MS = 20 * 60_000; // Razorpay's minimum life is 15 minutes
-const OPENING_MS = 20_000;
+export const OPENING_MS = 20_000;
 
 const Link = z.object({ id: z.string().startsWith('plink_'), short_url: z.string().startsWith('https://'), amount: z.number().int() });
 const LinkData = z.object({ shortUrl: z.string(), expireAt: z.number() });

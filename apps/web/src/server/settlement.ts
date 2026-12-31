@@ -20,10 +20,13 @@
  * Refunds scale the whole order down, whatever its status: a refund of x% of what the customer paid removes x%
  * of A, C and D. F falls only by what the restaurant's own gateway sent back.
  *
+ * A cash order that was also paid online holds the same money twice (paidTwice). Giving back up to that much is not a
+ * refund of the order. Once the online payment is back, the order settles as a plain cash order.
+ *
  * When the gateway's real fee and tax are stored they replace the estimated payment fee and its GST.
  */
 import { prisma } from './db';
-import { moneyNeverArrived } from '@/lib/checkout-helpers';
+import { moneyNeverArrived, paidTwice } from '@/lib/checkout-helpers';
 import { OrderStatus, type Prisma } from '@prisma/client';
 import { commissionBase, commissionOn, DEFAULT_TCS_PCT, DEFAULT_TDS_PCT, GST_ON_FEE_PCT, type SettlementTaxes } from '@/lib/platform-fees';
 import { istDayKey } from '@/lib/ist';
@@ -67,6 +70,8 @@ export interface OrderLike {
   cashPending?: boolean;
   /** The money went straight to the restaurant (direct UPI, its own gateway keys, or cash). */
   directToMerchant?: boolean;
+  /** Cash the restaurant's side kept for an order that was partly paid online. */
+  cashToMerchant?: number;
   /** A gateway captured the money but whose keys collected it was not recorded: hold the payout until someone checks. */
   ownerUnknown?: boolean;
   /** Fee and tax reported by the gateway, in rupees. The fee includes the tax. */
@@ -170,7 +175,7 @@ export function computeSettlementLine(o: OrderLike, cfg: SettlementConfig): Sett
   const govtCharges = r2(gstOnFee + tcs + tds);
   const netDeductions = r2(feeSubtotal + gstOnFee + tcs + tds);
   const netAdditions = r2((platformDiscount + bonus) * keep);
-  const collectedByMerchant = direct ? r2(Math.max(0, fullValue - platformTenders - num(o.refunded?.toOriginal))) : deposit;
+  const collectedByMerchant = r2((direct ? Math.max(0, fullValue - platformTenders - num(o.refunded?.toOriginal)) : deposit) + num(o.cashToMerchant));
   const due = r2(netOrderValue - netDeductions + netAdditions - collectedByMerchant);
   const payoutHeld = o.ownerUnknown || o.cashPending ? Math.max(0, due) : 0;
   const payout = r2(due - payoutHeld);
@@ -224,12 +229,12 @@ export function collectionOf(
 export const SETTLEMENT_ORDER_SELECT = {
   id: true, code: true, status: true, placedAt: true, deliveredAt: true, paymentMethod: true, fulfillmentType: true,
   subtotal: true, packagingFee: true, deliveryFee: true, discountAmount: true, signupBonusApplied: true,
-  walletApplied: true, loyaltyApplied: true, reservationDepositApplied: true, taxAmount: true,
+  walletApplied: true, loyaltyApplied: true, reservationDepositApplied: true, taxAmount: true, total: true,
   offerRedemptions: { select: { amountOff: true, offer: { select: { name: true, restaurantId: true } } } },
   couponRedemption: { select: { amountOff: true, coupon: { select: { branchId: true } } } },
   payments: {
     select: {
-      method: true, providerName: true, status: true, credentialOwnerId: true, extraCapturedAt: true, gatewayFeePaise: true, gatewayTaxPaise: true,
+      method: true, amount: true, providerName: true, status: true, credentialOwnerId: true, extraCapturedAt: true, gatewayFeePaise: true, gatewayTaxPaise: true,
     },
   },
   refunds: {
@@ -240,10 +245,27 @@ export const SETTLEMENT_ORDER_SELECT = {
       pgRecord: { select: { allocationKind: true } },
     },
   },
-  codCollection: { select: { status: true, rider: { select: { riderType: true } } } },
+  codCollection: { select: { status: true, amountCollected: true, rider: { select: { riderType: true } } } },
 } satisfies Prisma.OrderSelect;
 
 type SettlementOrder = Prisma.OrderGetPayload<{ select: typeof SETTLEMENT_ORDER_SELECT }>;
+
+/** Refunds that count against the order, and who holds its money. */
+function moneyOf(o: SettlementOrder, back: number, toOriginal: number): Partial<OrderLike> {
+  const twice = paidTwice(o);
+  if (!twice) return { refunded: { total: back, toOriginal }, ...collectionOf(o.payments, o.paymentMethod === 'COD' ? o.codCollection : undefined) };
+  const total = r2(Math.max(0, back - twice));
+  const cash = collectionOf([], o.codCollection);
+  const online = o.payments.filter((p) => (p.status === 'CAPTURED' || p.status === 'REFUNDED') && !p.extraCapturedAt).reduce((s, p) => s + num(p.amount), 0);
+  if (toOriginal >= online) return { refunded: { total, toOriginal: r2(Math.max(0, toOriginal - twice)) }, ...cash };
+  // Both are still held, at least in part: the cash pays for whatever already went back.
+  const byCash = r2(Math.min(num(o.codCollection?.amountCollected), num(o.total)) - Math.max(0, twice - back));
+  return {
+    refunded: { total, toOriginal },
+    ...collectionOf(o.payments),
+    ...(byCash > 0 && (cash.directToMerchant ? { cashToMerchant: byCash } : { cashPending: cash.cashPending })),
+  };
+}
 
 /** The settlement line of a stored order. Every report takes its commission from here. */
 export function settlementLineOf(o: SettlementOrder, cfg: SettlementConfig): SettlementLine {
@@ -268,8 +290,7 @@ export function settlementLineOf(o: SettlementOrder, cfg: SettlementConfig): Set
       discountAmount: num(o.discountAmount), platformDiscount, signupBonusApplied: num(o.signupBonusApplied),
       walletApplied: num(o.walletApplied), loyaltyApplied: num(o.loyaltyApplied),
       reservationDepositApplied: num(o.reservationDepositApplied), taxAmount: num(o.taxAmount),
-      refunded: { total: total(refunds), toOriginal: total(refunds.filter((r) => r.destination === 'ORIGINAL_PAYMENT')) },
-      ...collectionOf(o.payments, o.paymentMethod === 'COD' ? o.codCollection : undefined),
+      ...moneyOf(o, total(refunds), total(refunds.filter((r) => r.destination === 'ORIGINAL_PAYMENT'))),
     },
     cfg,
   );
