@@ -194,6 +194,8 @@ export interface AssignmentOrder {
    * already settled online; the rider collects nothing.
    */
   paymentMethod: 'COD' | 'PHONEPE' | 'RAZORPAY' | 'WALLET';
+  /** Nothing to collect: paid online, at checkout or later at the door. */
+  paidOnline: boolean;
   deliveryOtp: string | null; // customer's hand-over code, checked by /deliver
   placedAt: string;
   items: { id: string; quantity: number }[];

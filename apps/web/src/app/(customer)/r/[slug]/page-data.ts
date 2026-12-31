@@ -199,14 +199,6 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
       },
       orderBy: { _sum: { quantity: 'desc' } },
       take: 4
-    }).then(async (rows) => {
-      const items = await prisma.menuItem.findMany({
-        where: { id: { in: rows.map((r) => r.menuItemId!).filter(Boolean) } },
-        include: { availabilities: true }
-      });
-      return rows
-        .map((r) => ({ ...items.find((i) => i.id === r.menuItemId)!, soldCount: r._sum.quantity ?? 0 }))
-        .filter((x) => x?.id);
     })
   ]);
   const categories = categoryRows.map((c) => ({ ...cleanRow(c), menuItems: c.menuItems.map(cleanRow) }));
@@ -214,7 +206,12 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
     ...cleanRow(c),
     items: c.items.map((i) => ({ ...i, menuItem: cleanRow(i.menuItem) }))
   }));
-  const topSellers = topSellerRows.map(cleanRow);
+  // Taken from the menu: with sizes and add-ons, and never a dish that is sold out or taken off.
+  const onMenu = new Map(categories.flatMap((c) => c.menuItems).map((m) => [m.id, m]));
+  const topSellers = topSellerRows.flatMap((r) => {
+    const dish = onMenu.get(r.menuItemId!);
+    return dish ? [{ ...dish, soldCount: r._sum.quantity ?? 0 }] : [];
+  });
 
   // Auth + favorites
   const session = await auth();

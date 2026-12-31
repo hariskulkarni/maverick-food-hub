@@ -24,6 +24,8 @@ export async function GET() {
           currency: true,
           customerNotes: true,
           paymentMethod: true,
+          // A cash order the customer has paid online after all: nothing to collect.
+          payments: { where: { status: 'CAPTURED' }, select: { id: true }, take: 1 },
           deliveryOtp: true,
           placedAt: true,
           items: { select: { id: true, name: true, quantity: true } },
@@ -60,22 +62,23 @@ export async function GET() {
   // it FROM the customer, so it is only exposed on demo deployments (where the
   // app shows a "DEMO MODE" hint for walkthroughs).
   const demo = isDemoMode();
-  const out = list.map((a) => ({
+  const out = list.map(({ order: { payments, ...order }, ...a }) => ({
     ...a,
     order: {
-      ...a.order,
-      deliveryOtp: demo ? a.order.deliveryOtp : null,
+      ...order,
+      paidOnline: order.paymentMethod !== 'COD' || payments.length > 0,
+      deliveryOtp: demo ? order.deliveryOtp : null,
       // Never the real number — name + masked hint only (masked calling).
-      customer: a.order.customer
-        ? { id: a.order.customer.id, name: staffCustomerName(a.order), maskedPhone: maskPhone(a.order.customer.phone) }
+      customer: order.customer
+        ? { id: order.customer.id, name: staffCustomerName(order), maskedPhone: maskPhone(order.customer.phone) }
         : null,
-      branch: a.order.branch
+      branch: order.branch
         ? {
-            ...a.order.branch,
-            restaurantId: a.order.branch.restaurant?.id ?? null,
-            restaurantName: a.order.branch.restaurant?.name ?? null
+            ...order.branch,
+            restaurantId: order.branch.restaurant?.id ?? null,
+            restaurantName: order.branch.restaurant?.name ?? null
           }
-        : a.order.branch
+        : order.branch
     }
   }));
   return Response.json(out);

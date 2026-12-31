@@ -212,7 +212,8 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
     setBusy(action);
     const body: any = { notes: notes || undefined };
     const n = Number(amount);
-    if (!Number.isNaN(n) && amount !== '') body.amount = n;
+    // Waiving is giving the money up: the filled-in amount due was not collected.
+    if (action !== 'waive' && !Number.isNaN(n) && amount !== '') body.amount = n;
 
     const r = await fetch(`/api/platform/cod/${row.id}/${action}`, {
       method: 'POST',
