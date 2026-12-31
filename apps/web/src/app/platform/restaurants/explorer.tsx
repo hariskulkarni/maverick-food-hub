@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
+import { DetailDrawer, DrawerSection, PanelLoadError, panelLoadError } from '@/components/admin/detail-drawer';
 import { QrCard } from '@/components/qr-card';
 import { AddStaffDialog } from './[id]/add-staff-dialog';
 import { BranchFssai } from './[id]/branch-fssai';
@@ -37,7 +37,7 @@ import {
 
 const STATUSES = ['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'] as const;
 
-export function RestaurantsExplorer({ initial, cuisines, filters }: { initial: any[]; cuisines: string[]; filters: { status: string; q: string; cuisine: string } }) {
+export function RestaurantsExplorer({ initial, cuisines, filters, canManage, canRequest }: { canManage: boolean; canRequest: boolean; initial: any[]; cuisines: string[]; filters: { status: string; q: string; cuisine: string } }) {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(filters.q);
@@ -188,7 +188,7 @@ export function RestaurantsExplorer({ initial, cuisines, filters }: { initial: a
         </div>
       )}
 
-      {activeId && <RestaurantDrawer id={activeId} emailUnconfirmed={!!initial.find((x) => x.id === activeId)?.ownerEmailUnconfirmed} onClose={() => setActiveId(null)} onChanged={() => router.refresh()} />}
+      {activeId && <RestaurantDrawer canManage={canManage} canRequest={canRequest} id={activeId} emailUnconfirmed={!!initial.find((x) => x.id === activeId)?.ownerEmailUnconfirmed} onClose={() => setActiveId(null)} onChanged={() => router.refresh()} />}
     </>
   );
 }
@@ -266,18 +266,17 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
   );
 }
 
-function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: string; emailUnconfirmed: boolean; onClose: () => void; onChanged: () => void }) {
+function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose, onChanged }: { /** May change the restaurant. */ canManage: boolean; /** May ask for a suspend or archive, which a super admin then approves. */ canRequest: boolean; id: string; emailUnconfirmed: boolean; onClose: () => void; onChanged: () => void }) {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [commission, setCommission] = useState(15);
   const [saving, setSaving] = useState(false);
   const [eligibleParents, setEligibleParents] = useState<{ id: string; name: string }[]>([]);
   const [parentSel, setParentSel] = useState<string>('');
   const [savingParent, setSavingParent] = useState(false);
   // ── Identity (name / tagline / cuisine / slug) — super-admin-only edits.
-  // The drawer mounts under /platform which already requires SUPER_ADMIN, so
-  // the section is unconditionally rendered here (no client-side role gate
-  // needed). The PATCH endpoint enforces SUPER_ADMIN server-side as well.
+  // Shown only with canManage; the PATCH endpoint enforces SUPER_ADMIN as well.
   const [ident, setIdent] = useState({ name: '', tagline: '', cuisine: '', slug: '' });
   const [identInit, setIdentInit] = useState({ name: '', tagline: '', cuisine: '', slug: '' });
   const [savingIdent, setSavingIdent] = useState(false);
@@ -298,16 +297,18 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
       };
       setIdent(seed);
       setIdentInit(seed);
-    }
+      setLoadError(null);
+    } else setLoadError(await panelLoadError(r));
     setLoading(false);
   }, [id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
+    if (!canManage) return;
     fetch('/api/platform/restaurants/groups', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => j && setEligibleParents(j.eligibleParents))
       .catch(() => {});
-  }, []);
+  }, [canManage]);
 
   async function saveParent(parentId: string | null) {
     setSavingParent(true);
@@ -411,6 +412,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
     onChanged();
   }
 
+  if (!data && loadError) return <PanelLoadError message={loadError} onClose={onClose} />;
   if (loading || !data) {
     return (
       <DetailDrawer open onOpenChange={(v) => !v && onClose()} title="Loading…">
@@ -435,7 +437,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
       }
     >
       {/* Identity — super-admin-only edits for name / tagline / cuisine / slug. */}
-      <DrawerSection title="Restaurant identity" action={<Pencil className="size-3.5 text-muted-foreground" />}>
+      {canManage && <DrawerSection title="Restaurant identity" action={<Pencil className="size-3.5 text-muted-foreground" />}>
         <div className="p-4 space-y-3">
           <label className="block text-xs font-medium">
             <span className="text-muted-foreground">Outlet name</span>
@@ -521,21 +523,22 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
             </Button>
           </div>
         </div>
-      </DrawerSection>
+      </DrawerSection>}
 
       {/* Lifecycle actions */}
-      <DrawerSection title="Lifecycle">
+      {(canManage || canRequest) && <DrawerSection title="Lifecycle">
         <div className="p-4 flex flex-wrap gap-2">
+          {!canManage && <p className="w-full text-xs text-muted-foreground">Suspend and Archive are sent to a super admin for approval. Nothing changes until they approve.</p>}
           {emailUnconfirmed && r.status === 'PENDING' && <div className="w-full"><EmailUnconfirmed /></div>}
           {r.deletedAt ? (
             <>
               <div className="w-full text-xs text-destructive flex items-center gap-2"><AlertTriangle className="size-3.5" /> Archived — hidden from customers. Restore it, or permanently delete.</div>
-              <Button size="sm" onClick={restoreRestaurant}><RotateCcw className="size-4" /> Restore</Button>
-              <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/5" onClick={permanentlyDelete}><Trash2 className="size-4" /> Permanently delete</Button>
+              {canManage && <Button size="sm" onClick={restoreRestaurant}><RotateCcw className="size-4" /> Restore</Button>}
+              {canManage && <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/5" onClick={permanentlyDelete}><Trash2 className="size-4" /> Permanently delete</Button>}
             </>
           ) : (
             <>
-              {r.status === 'PENDING' && (
+              {canManage && r.status === 'PENDING' && (
                 <>
                   <Button size="sm" onClick={() => lifecycle('approve')}><Check className="size-4" /> Approve</Button>
                   <Button size="sm" variant="outline" onClick={() => { const reason = prompt('Reason for rejection?'); if (reason) lifecycle('reject', { reason }); }}><X className="size-4" /> Reject</Button>
@@ -544,7 +547,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
               {r.status === 'ACTIVE' && (
                 <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/5" onClick={() => lifecycle('suspend')}><Pause className="size-4" /> Suspend</Button>
               )}
-              {r.status === 'SUSPENDED' && (
+              {canManage && r.status === 'SUSPENDED' && (
                 <Button size="sm" onClick={() => lifecycle('approve')}><Play className="size-4" /> Reactivate</Button>
               )}
               {r.status === 'REJECTED' && r.rejectedReason && (
@@ -554,7 +557,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
             </>
           )}
         </div>
-      </DrawerSection>
+      </DrawerSection>}
 
       <DrawerSection title="Storefront URL">
         <div className="p-4">
@@ -581,7 +584,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
         </div>
       </DrawerSection>
 
-      <DrawerSection title="Commission" action={<Badge>{commission}%</Badge>}>
+      {canManage && <DrawerSection title="Commission" action={<Badge>{commission}%</Badge>}>
         <div className="p-4 space-y-3">
           <input type="range" min={0} max={30} step={0.5} value={commission} onChange={(e) => setCommission(Number(e.target.value))} className="w-full accent-[hsl(var(--primary))]" />
           <div className="flex items-center justify-between text-xs text-muted-foreground"><span>0%</span><span>30%</span></div>
@@ -590,9 +593,9 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
             <Save className="size-3.5" /> {saving ? 'Saving…' : 'Save commission'}
           </Button>
         </div>
-      </DrawerSection>
+      </DrawerSection>}
 
-      <DrawerSection title="Group / parent" action={r.children.length > 0 ? <Badge>Parent · {r.children.length}</Badge> : r.parent ? <Badge variant="muted">Child</Badge> : <Badge variant="muted">Standalone</Badge>}>
+      {canManage && <DrawerSection title="Group / parent" action={r.children.length > 0 ? <Badge>Parent · {r.children.length}</Badge> : r.parent ? <Badge variant="muted">Child</Badge> : <Badge variant="muted">Standalone</Badge>}>
         <div className="p-4 space-y-3 text-sm">
           {r.children.length > 0 ? (
             <>
@@ -630,12 +633,12 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
             </>
           )}
         </div>
-      </DrawerSection>
+      </DrawerSection>}
 
-      <DrawerSection title="Owner & team" action={<AddStaffDialog restaurantId={r.id} onAdded={() => { void load(); onChanged(); }} />}>
+      <DrawerSection title="Owner & team" action={canManage && <AddStaffDialog restaurantId={r.id} onAdded={() => { void load(); onChanged(); }} />}>
         <div className="p-4 space-y-2 text-sm">
           <div className="flex flex-wrap items-center gap-2"><Users className="size-4 text-muted-foreground" /><strong>{r.owner.name}</strong> · <span className="text-muted-foreground break-all">{r.owner.email}</span>
-            <a href={`/platform/users?open=${r.owner.id}`} className="inline-flex min-h-11 items-center text-xs text-primary underline">Manage sign-in</a>
+            {canManage && <a href={`/platform/users?open=${r.owner.id}`} className="inline-flex min-h-11 items-center text-xs text-primary underline">Manage sign-in</a>}
           </div>
           {r.members.length > 0 && (
             <ul className="text-xs text-muted-foreground divide-y">
@@ -643,7 +646,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
                 <li key={m.user.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
                   <span className="break-all">{m.user.name ?? m.user.email} ({m.user.role})</span>
                   {/* Super-admin recovery (password, authenticator, unlock, role…) lives on the user drawer. */}
-                  <a href={`/platform/users?open=${m.user.id}`} className="inline-flex min-h-11 items-center text-primary underline">Manage sign-in</a>
+                  {canManage && <a href={`/platform/users?open=${m.user.id}`} className="inline-flex min-h-11 items-center text-primary underline">Manage sign-in</a>}
                 </li>
               ))}
             </ul>
@@ -660,7 +663,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, onClose, onChanged }: { id: st
                 <div className="font-medium truncate">{b.name}</div>
                 <div className="text-[11px] text-muted-foreground truncate">{b.line1}, {b.city} {b.postalCode}</div>
                 <div className="text-[10px] text-muted-foreground">Service radius {b.serviceRadiusKm}km · Tax {b.taxRatePct}% · {b.isActive ? 'Active' : 'Paused'}</div>
-                <BranchFssai restaurantId={r.id} branch={b} onSaved={() => { void load(); onChanged(); }} />
+                {canManage && <BranchFssai restaurantId={r.id} branch={b} onSaved={() => { void load(); onChanged(); }} />}
               </div>
               <div className="text-right text-xs text-muted-foreground tabular-nums">
                 <div>{b._count.menuItems} dishes</div>

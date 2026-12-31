@@ -31,7 +31,8 @@ vi.mock('@/server/realtime', () => ({ publish: () => {} }));
 vi.mock('@/server/platform-settings', () => ({
   getRiderKycGate: async () => true,
   getRiderMaxActiveOrders: async () => 2,
-  getRiderEarningsGoals: async () => ({ daily: 1500, weekly: 9000 })
+  getRiderEarningsGoals: async () => ({ daily: 1500, weekly: 9000 }),
+  getRiderRainMode: async () => false
 }));
 
 import { prisma } from '@/server/db';
@@ -94,14 +95,14 @@ describe('P0-1 / P0-2 / P0-4: deliver', () => {
     expect(p.currentLoad).toBe(0);
   });
 
-  it('never pays for a cancelled order', async () => {
+  it('never pays a delivery for a cancelled order, only the cancellation share (half the base by default)', async () => {
     const { user, profile, order, a } = await pickedUpDelivery(60);
     await transitionOrder(order.id, OrderStatus.CANCELLED_BY_ADMIN);
     asRider(user.id);
     const r = await callDeliver(a.id);
     expect(r.status).toBe(409);
     const p = await prisma.riderProfile.findUniqueOrThrow({ where: { id: profile.id } });
-    expect(Number(p.totalEarnings)).toBe(0);
+    expect(Number(p.totalEarnings)).toBe(15);
     expect(p.currentLoad).toBe(0); // released by the cancellation
     expect((await prisma.codCollection.findUniqueOrThrow({ where: { orderId: order.id } })).status).toBe('WAIVED');
   });

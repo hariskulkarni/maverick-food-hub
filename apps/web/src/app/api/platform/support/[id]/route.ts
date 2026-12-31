@@ -7,7 +7,7 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
 import { SUPPORT_TICKET_FIELDS } from '@/server/platform-rows';
 import { audit } from '@/server/audit';
@@ -22,7 +22,7 @@ const Body = z.object({
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('ops:write');
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;

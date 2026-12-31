@@ -13,7 +13,7 @@ export const metadata = { title: 'Platform · Orders' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; payment?: string; restaurantId?: string; period?: string }> }) {
-  await requireCapability('ops:read');
+  const { user } = await requireCapability('ops:read');
   const sp = await searchParams;
   const status = sp.status === 'CANCELLED' ? sp.status : enumParam(OrderStatus, sp.status) ?? '';
   const payment = enumParam(PaymentMethod, sp.payment) ?? '';
@@ -94,6 +94,7 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
       </div>
 
       <OrdersExplorer
+        canManage={user.role === 'SUPER_ADMIN'}
         initial={JSON.parse(JSON.stringify(orders))}
         restaurants={restaurants}
         filters={{ status, payment, restaurantId, q, period }}

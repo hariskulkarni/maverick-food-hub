@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { getEffectivePayoutRule } from '@/server/payouts';
 import { requireCapability } from '@/server/tenancy';
 import { formatIst } from '@/lib/ist';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,8 +12,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function PayoutRulesPage() {
   await requireCapability('finance:read');
-  const [rule, history, stats] = await Promise.all([
-    prisma.deliveryPayoutRule.findFirst({ where: { isActive: true }, orderBy: { effectiveFrom: 'desc' } }),
+  const [{ platformRule: rule }, history, stats] = await Promise.all([
+    getEffectivePayoutRule(),
     prisma.deliveryPayoutRule.findMany({ orderBy: { effectiveFrom: 'desc' }, take: 20 }),
     prisma.riderAssignment.aggregate({
       where: { status: 'DELIVERED', deliveredAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
@@ -21,6 +22,13 @@ export default async function PayoutRulesPage() {
       _sum: { earningsAmt: true }
     })
   ]);
+
+  const now = new Date();
+  const statusOf = (h: (typeof history)[number]) => {
+    if (h.id === rule?.id) return <Badge variant="success">Active</Badge>;
+    if (!h.isActive || (h.effectiveTo && h.effectiveTo <= now)) return <Badge variant="muted">Retired</Badge>;
+    return h.effectiveFrom > now ? <Badge variant="warning">Scheduled</Badge> : <Badge variant="muted">Paused</Badge>;
+  };
 
   const avg = Number(stats._avg.earningsAmt ?? 0);
   const sum = Number(stats._sum.earningsAmt ?? 0);
@@ -32,7 +40,8 @@ export default async function PayoutRulesPage() {
           <h1 className="display text-3xl font-semibold flex items-center gap-2"><Coins className="size-7 text-primary" /> Rider payout rules</h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
             Configure how riders get paid per delivery. The active rule applies to every order claimed from the pool;
-            past deliveries keep what they earned at claim time.
+            orders already taken keep the rule they were taken under. Waiting, minutes on the road and milestones are added
+            at delivery.
           </p>
         </div>
         <div className="flex gap-3">
@@ -63,7 +72,7 @@ export default async function PayoutRulesPage() {
                 <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">No history yet.</td></tr>
               )}
               {history.map((h) => (
-                <tr key={h.id} className={h.isActive ? 'bg-success/5' : ''}>
+                <tr key={h.id} className={h.id === rule?.id ? 'bg-success/5' : ''}>
                   <td className="px-4 py-3">
                     <div className="font-medium">{h.name}</div>
                     {h.notes && <div className="text-[11px] text-muted-foreground line-clamp-1">{h.notes}</div>}
@@ -76,13 +85,11 @@ export default async function PayoutRulesPage() {
                     {Number(h.weekendBonus) > 0 && ` · Wknd ₹${Number(h.weekendBonus).toFixed(0)}`}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {formatIst(new Date(h.effectiveFrom), { dateStyle: 'medium' })}
-                    {h.effectiveTo && <> — {formatIst(new Date(h.effectiveTo), { dateStyle: 'medium' })}</>}
+                    {formatIst(new Date(h.effectiveFrom), { dateStyle: 'medium', timeStyle: 'short' })}
+                    {h.effectiveTo && <> — {formatIst(new Date(h.effectiveTo), { dateStyle: 'medium', timeStyle: 'short' })}</>}
                   </td>
                   <td className="px-4 py-3">
-                    {h.isActive
-                      ? <Badge variant="success">Active</Badge>
-                      : <Badge variant="muted">Retired</Badge>}
+                    {statusOf(h)}
                   </td>
                 </tr>
               ))}

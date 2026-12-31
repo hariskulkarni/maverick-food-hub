@@ -112,6 +112,8 @@ export function PayoutRuleEditor({ current }: { current: any }) {
 
   function set<K extends keyof RuleData>(k: K, v: RuleData[K]) { setData((p) => ({ ...p, [k]: v })); }
 
+  const scheduled = !!data.effectiveFrom && istInputToDate(data.effectiveFrom) > new Date();
+
   async function save() {
     setBusy(true);
     try {
@@ -125,7 +127,7 @@ export function PayoutRuleEditor({ current }: { current: any }) {
         })
       });
       if (!r.ok) return toast.error('Save failed: ' + (await r.text()));
-      toast.success('Saved — future deliveries use this rule.');
+      toast.success(scheduled ? 'Saved — the rule starts at the time you set.' : 'Saved — orders taken from now on use this rule.');
       router.refresh();
     } finally { setBusy(false); }
   }
@@ -178,9 +180,9 @@ export function PayoutRuleEditor({ current }: { current: any }) {
             <NumField label="Base ₹ per delivery" value={data.baseAmount} setValue={(v) => set('baseAmount', v)} prefix="₹" />
             <NumField label="First km included" value={data.firstKmIncluded} setValue={(v) => set('firstKmIncluded', v)} suffix="km" hint="Per-km pay starts after this." />
             <NumField label="₹ per km (after first)" value={data.perKmAmount} setValue={(v) => set('perKmAmount', v)} prefix="₹" />
-            <NumField label="Long-distance threshold" value={data.longDistanceThresholdKm} setValue={(v) => set('longDistanceThresholdKm', v)} suffix="km" hint="Beyond this, the bonus rate kicks in." />
-            <NumField label="Long-distance bonus ₹/km" value={data.longDistanceBonusPerKm} setValue={(v) => set('longDistanceBonusPerKm', v)} prefix="₹" />
-            <NumField label="Per-active-minute pay" value={data.perMinuteAmount} setValue={(v) => set('perMinuteAmount', v)} prefix="₹" hint="Pickup-to-drop duration × ₹/min." />
+            <NumField label="Long-distance threshold" value={data.longDistanceThresholdKm} setValue={(v) => set('longDistanceThresholdKm', v)} suffix="km" hint="Beyond this, the bonus is added." />
+            <NumField label="Long-distance bonus ₹/km" value={data.longDistanceBonusPerKm} setValue={(v) => set('longDistanceBonusPerKm', v)} prefix="₹" hint="On top of the normal ₹ per km." />
+            <NumField label="Per-active-minute pay" value={data.perMinuteAmount} setValue={(v) => set('perMinuteAmount', v)} prefix="₹" hint="Pickup to drop, up to 3 hours. Added at delivery." />
           </div>
         </Section>
 
@@ -222,7 +224,7 @@ export function PayoutRuleEditor({ current }: { current: any }) {
         <Section id="conditions" icon={CloudRain} title="Conditions" subtitle="Rain surge, cash handling, share of order value."
           open={open.conditions} toggle={() => setOpen({ ...open, conditions: !open.conditions })}>
           <div className="grid gap-3 md:grid-cols-3">
-            <NumField label="Rain bonus (manual surge)" value={data.rainBonus} setValue={(v) => set('rainBonus', v)} prefix="₹" hint="Apply by toggling Rain Mode in dispatch." />
+            <NumField label="Rain bonus" value={data.rainBonus} setValue={(v) => set('rainBonus', v)} prefix="₹" hint="Paid while Rain mode is on in Rider settings." />
             <NumField label="COD handling fee" value={data.codHandlingFee} setValue={(v) => set('codHandlingFee', v)} prefix="₹" hint="Paid extra when payment method is Cash." />
             <NumField label="Order-value share %" value={data.orderValueSharePct} setValue={(v) => set('orderValueSharePct', v)} suffix="%" hint="% of order subtotal added to rider pay." />
           </div>
@@ -249,7 +251,7 @@ export function PayoutRuleEditor({ current }: { current: any }) {
             <div className="rounded-lg border bg-muted/20 p-4 space-y-3 md:col-span-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-primary">Rating bonus</div>
               <div className="grid grid-cols-2 gap-3">
-                <NumField label="Min average rating" value={data.ratingBonusThreshold} setValue={(v) => set('ratingBonusThreshold', v)} hint="0 = disabled. Use 4.5 for premium tier." />
+                <NumField label="Min average rating" value={data.ratingBonusThreshold} setValue={(v) => set('ratingBonusThreshold', v)} hint="0 = disabled. Needs at least one customer rating." />
                 <NumField label="Bonus per delivery"  value={data.ratingBonusAmount} setValue={(v) => set('ratingBonusAmount', v)} prefix="₹" />
               </div>
             </div>
@@ -260,14 +262,14 @@ export function PayoutRuleEditor({ current }: { current: any }) {
         <Section id="wait" icon={Timer} title="Wait time & cancellation" subtitle="Pay riders for time spent waiting or short trips that cancel post-pickup."
           open={open.wait} toggle={() => setOpen({ ...open, wait: !open.wait })}>
           <div className="grid gap-3 md:grid-cols-3">
-            <NumField label="Wait-time pay starts after" value={data.waitTimeStartMin} setValue={(v) => set('waitTimeStartMin', v)} suffix="min" />
+            <NumField label="Wait-time pay starts after" value={data.waitTimeStartMin} setValue={(v) => set('waitTimeStartMin', v)} suffix="min" hint="Counted from arrival by GPS, up to 3 hours." />
             <NumField label="₹ per minute waiting"        value={data.waitTimePerMin}   setValue={(v) => set('waitTimePerMin', v)}   prefix="₹" />
-            <NumField label="Cancellation pay (% of base)" value={data.cancellationPayPct} setValue={(v) => set('cancellationPayPct', v)} suffix="%" hint="Paid if customer cancels after rider picked up." />
+            <NumField label="Cancellation pay (% of base)" value={data.cancellationPayPct} setValue={(v) => set('cancellationPayPct', v)} suffix="%" hint="Paid if the order is cancelled after pickup. A failed delivery is not paid." />
           </div>
         </Section>
 
         {/* Caps */}
-        <Section id="caps" icon={Gauge} title="Floor & ceiling" subtitle="Minimum guarantee per trip and an upper cap (fraud guard)."
+        <Section id="caps" icon={Gauge} title="Floor & ceiling" subtitle="Minimum guarantee per trip and an upper cap (fraud guard). Milestones are paid on top."
           open={open.caps} toggle={() => setOpen({ ...open, caps: !open.caps })}>
           <div className="grid gap-3 md:grid-cols-2">
             <NumField label="Minimum per delivery" value={data.minimumPerDelivery} setValue={(v) => set('minimumPerDelivery', v)} prefix="₹" hint="0 = no floor." />
@@ -277,10 +279,14 @@ export function PayoutRuleEditor({ current }: { current: any }) {
 
         <div className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground">
-            <strong>Heads up:</strong> Saving deactivates the previous rule and starts the new one. Past deliveries keep the payout that was active at claim time.
+            <strong>Heads up:</strong> {data.effectiveTo
+              ? 'This rule runs until it expires. Then the rule before it applies again.'
+              : scheduled
+                ? 'The current rule stays until this one starts.'
+                : 'Saving replaces the current rule at once.'} Any rule already scheduled to start while this one runs is dropped. Orders already taken keep their rule.
           </p>
           <Button onClick={save} disabled={busy || !data.name.trim()}>
-            <Save className="size-4" /> {busy ? 'Saving…' : 'Save as new active rule'}
+            <Save className="size-4" /> {busy ? 'Saving…' : scheduled ? 'Schedule this rule' : 'Save as new active rule'}
           </Button>
         </div>
       </div>

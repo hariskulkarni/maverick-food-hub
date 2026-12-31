@@ -1,11 +1,11 @@
 /**
  * POST /api/platform/escalations/[id]/acknowledge
- * Marks an OrderEscalation as ACKNOWLEDGED. SUPER_ADMIN only.
+ * Marks an OrderEscalation as ACKNOWLEDGED. Needs ops:write.
  * Optional ?note=... captured in the audit entry.
  */
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
 import { clientIp } from '@/server/http/client-ip';
@@ -13,7 +13,7 @@ import { clientIp } from '@/server/http/client-ip';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('ops:write');
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;

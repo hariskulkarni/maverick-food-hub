@@ -1,14 +1,14 @@
 import { NextRequest } from 'next/server';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 
 /**
- * Super-admin: returns the rider's most recent GPS pings, newest first.
+ * Needs ops:read: returns the rider's most recent GPS pings, newest first.
  * Used by the live tracking side panel to draw a breadcrumb trail.
  *   limit defaults to 50, capped at 500.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('ops:read');
   if (gate instanceof Response) return gate;
   const { id: riderId } = await params;
   const url = new URL(req.url);

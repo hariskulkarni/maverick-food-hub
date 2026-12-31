@@ -1,16 +1,16 @@
 import { NextRequest } from 'next/server';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
 
 /**
- * Super-admin: fetch the rider's currently-in-flight assignment, expanded
+ * Needs ops:read: fetch the rider's currently-in-flight assignment, expanded
  * with the order, customer, branch+restaurant, and delivery address so the
  * Live Tracking side panel can render a full picture in one fetch.
  *
  * Returns `null` if the rider is idle (no PENDING/ACCEPTED/PICKED_UP work).
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('ops:read');
   if (gate instanceof Response) return gate;
   const { id: riderId } = await params;
 

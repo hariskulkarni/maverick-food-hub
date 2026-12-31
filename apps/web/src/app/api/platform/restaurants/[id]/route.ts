@@ -1,14 +1,14 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi, requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { log } from '@/server/log';
 import { requestMeta } from '@/server/http/client-ip';
 import { revalidateRestaurantSurfaces } from '@/server/revalidate';
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('ops:read');
   if (gate instanceof Response) return gate;
   const { id } = await params;
   const r = await prisma.restaurant.findUnique({

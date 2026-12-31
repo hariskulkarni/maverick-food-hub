@@ -8,6 +8,7 @@
 
 import { OrderStatus, PaymentMethod, PaymentStatus, AssignmentStatus, FulfillmentType, Prisma, OrderEventSource } from '@prisma/client';
 import { releaseAssignmentOnOrderClose } from './rider-assignment-release';
+import { addDeliveryExtras } from './rider-trip-pay';
 import { markCodCollectedOnDelivery } from './rider-cod';
 import { prisma } from './db';
 import { publish } from './realtime';
@@ -963,9 +964,10 @@ export async function transitionOrder(
       // assignment's earnings (without any tip) and mark COD cash as collected.
       const a = await tx.riderAssignment.findUnique({ where: { orderId } });
       if (a && RIDER_ACTIVE_ASSIGNMENT.includes(a.status)) {
+        const deliveredAt = new Date();
         const flipped = await tx.riderAssignment.updateMany({
           where: { id: a.id, status: a.status },
-          data: { status: AssignmentStatus.DELIVERED, deliveredAt: new Date() }
+          data: { status: AssignmentStatus.DELIVERED, deliveredAt }
         });
         if (flipped.count === 1) {
           await tx.riderProfile.update({
@@ -975,6 +977,8 @@ export async function transitionOrder(
               totalEarnings: { increment: a.earningsAmt.minus(a.tipAmt) } // an old tip was never charged to the customer
             }
           });
+          const extra = await addDeliveryExtras(tx, a, deliveredAt);
+          if (extra > 0) await tx.riderProfile.update({ where: { id: a.riderId }, data: { totalEarnings: { increment: extra } } });
           await tx.riderProfile.updateMany({
             where: { id: a.riderId, currentLoad: { gt: 0 } },
             data: { currentLoad: { decrement: 1 } }

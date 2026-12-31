@@ -129,8 +129,8 @@ describe('computeFromRule + override', () => {
   it('max payout caps a long-distance trip', () => {
     const ctx = ctxFor({ distanceKm: 12, subtotal: 200 });
     const platform = computeFromRule(platformRule, ctx);
-    // Platform: base 30 + 11 km billable × ₹5 (no long-distance bonus in fixture) = ₹50
-    expect(platform.payout).toBe(50);
+    // Platform: base 30 + 11 km billable × ₹5 (no long-distance bonus in fixture) = ₹85
+    expect(platform.payout).toBe(85);
     // A ₹40 ceiling should clamp the same trip
     const override = computeFromRule(mergeRule(platformRule, { maxPayout: 40 }), ctx);
     expect(override.payout).toBe(40);

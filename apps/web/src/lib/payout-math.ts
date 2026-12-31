@@ -18,8 +18,8 @@ export interface CalcContext {
   waitMinutes?: number;
   /**
    * Active surge multiplier covering the delivery (e.g. 1.5 = +50%). 1 or less
-   * means no surge. Applied to the core delivery components (base + distance +
-   * per-minute) as a surge bonus line.
+   * means no surge. Applied to the core delivery components (base + distance)
+   * as a surge bonus line.
    */
   surgeMultiplier?: number;
   /**
@@ -76,8 +76,7 @@ export function computeFromRule(rule: any, ctx: CalcContext): CalcBreakdown {
   const km = Math.max(0, ctx.distanceKm);
   const beyondFirst = Math.max(0, km - firstKm);
   const longDistanceKm = Math.max(0, km - ldThr);
-  const baseDistanceKm = beyondFirst - longDistanceKm;
-  const perKmAmount       = +(perKm  * Math.max(0, baseDistanceKm)).toFixed(2);
+  const perKmAmount       = +(perKm  * beyondFirst).toFixed(2);
   const longDistanceAmount = +(ldPerKm * longDistanceKm).toFixed(2);
   const perMinuteAmount    = +(perMin * (ctx.activeMinutes ?? 0)).toFixed(2);
 
@@ -108,9 +107,9 @@ export function computeFromRule(rule: any, ctx: CalcContext): CalcBreakdown {
   // Daily / weekly milestones (only apply on the trip that hits the threshold)
   const dailyTh = num(r.dailyTripBonusThreshold, 0);
   const weeklyTh = num(r.weeklyTripBonusThreshold, 0);
-  const dailyMilestoneBonus = (dailyTh > 0 && (ctx.riderTripsTodayBeforeThis ?? 0) + 1 === dailyTh)
+  const dailyMilestoneBonus = (dailyTh > 0 && ctx.riderTripsTodayBeforeThis === dailyTh - 1)
     ? num(r.dailyTripBonusAmount, 0) : 0;
-  const weeklyMilestoneBonus = (weeklyTh > 0 && (ctx.riderTripsThisWeekBeforeThis ?? 0) + 1 === weeklyTh)
+  const weeklyMilestoneBonus = (weeklyTh > 0 && ctx.riderTripsThisWeekBeforeThis === weeklyTh - 1)
     ? num(r.weeklyTripBonusAmount, 0) : 0;
 
   // Wait time
@@ -126,27 +125,29 @@ export function computeFromRule(rule: any, ctx: CalcContext): CalcBreakdown {
     cancellationAdj = -((100 - pct) / 100) * base;
   }
 
-  // Surge: a multiplier (>1) on the *core delivery effort* (base + distance +
-  // per-minute) gives a surge uplift. The rider's tier surge-share bonus then
+  // Surge: a multiplier (>1) on the *core delivery effort* (base + distance)
+  // gives a surge uplift. Minutes are only known at delivery, after the surge
+  // was fixed at claim time, so they are paid flat. The rider's tier surge-share bonus then
   // scales that uplift so higher tiers keep more of it. No surge → no bonus,
   // and the tier share is irrelevant. We clamp the multiplier at 1 so a
   // misconfigured <1 zone can never dock pay.
   const surgeMultiplier = Math.max(1, ctx.surgeMultiplier ?? 1);
   const tierShare = Math.max(0, ctx.tierSurgeShareBonus ?? 0);
-  const surgeCore = base + perKmAmount + longDistanceAmount + perMinuteAmount;
+  const surgeCore = base + perKmAmount + longDistanceAmount;
   const surgeUplift = surgeCore * (surgeMultiplier - 1);
   const surgeBonus = +(surgeUplift * (1 + tierShare)).toFixed(2);
 
   const subtotal =
     base + perKmAmount + longDistanceAmount + perMinuteAmount +
     peakBonus + lateNightBonus + weekendBonus + rainBonus + codFee + orderShare +
-    ratingBonus + dailyMilestoneBonus + weeklyMilestoneBonus + waitTimeAmount + cancellationAdj +
+    ratingBonus + waitTimeAmount + cancellationAdj +
     surgeBonus;
 
   const minP = num(r.minimumPerDelivery, 0);
   const maxP = num(r.maxPerDelivery, 0);
   const floored = minP > 0 ? Math.max(subtotal, minP) : subtotal;
-  const payout = maxP > 0 ? Math.min(floored, maxP) : floored;
+  // Milestones are one-off bonuses for a day's or week's work, so the per-trip limits do not swallow them.
+  const payout = (maxP > 0 ? Math.min(floored, maxP) : floored) + dailyMilestoneBonus + weeklyMilestoneBonus;
 
   return {
     baseAmount: base,
@@ -172,4 +173,26 @@ export function computeFromRule(rule: any, ctx: CalcContext): CalcBreakdown {
     applied: { floor: minP, ceiling: maxP },
     payout: +payout.toFixed(2)
   };
+}
+
+/** Longest wait or ride counted for per-minute pay, so an order closed hours late cannot run up pay. */
+export const MAX_PAID_MINUTES = 180;
+
+/**
+ * What a trip earns on top of the amount fixed when the rider took it (`claimed`, without tips): waiting,
+ * minutes on the road and milestones, which are only known at delivery. Never negative.
+ */
+export function deliveryExtras(rule: any, ctx: CalcContext, claimed: number): number {
+  const minutes = (m?: number) => Math.min(MAX_PAID_MINUTES, Math.max(0, m ?? 0));
+  const atClaim = computeFromRule(rule, { ...ctx, activeMinutes: 0, waitMinutes: 0, riderTripsTodayBeforeThis: undefined, riderTripsThisWeekBeforeThis: undefined });
+  const full = computeFromRule(rule, { ...ctx, activeMinutes: minutes(ctx.activeMinutes), waitMinutes: minutes(ctx.waitMinutes) });
+  const milestones = full.dailyMilestoneBonus + full.weeklyMilestoneBonus;
+  const cap = full.applied.ceiling;
+  const room = cap > 0 ? Math.max(0, cap - claimed) : Infinity;
+  return +(Math.min(Math.max(0, full.payout - milestones - atClaim.payout), room) + milestones).toFixed(2);
+}
+
+/** Pay for a trip cancelled after pickup: a share of the base amount. */
+export function cancelledTripPay(rule: any): number {
+  return +((Number(rule?.baseAmount ?? 30) * Number(rule?.cancellationPayPct ?? 50)) / 100).toFixed(2);
 }

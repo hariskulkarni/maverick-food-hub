@@ -8,6 +8,7 @@ import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { computeBasePayout } from '@/server/payouts';
 import { filterOrdersForRider, resolveDedicatedGroup } from '@/server/rider-sourcing';
+import { inPreferredZone, onBreak } from '@/server/rider-preferences';
 import { RiderType, FulfillmentType } from '@prisma/client';
 import { releasedPreReadyOrderIds, PRE_READY_STATUSES } from '@/server/dispatch/jit';
 
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest) {
       id: true,
       approvedAt: true,
       offersPaused: true,
+      preferences: { select: { breakMode: true, breakUntil: true, preferredZones: true } },
       riderType: true,
       dedicatedRestaurantId: true,
       user: { select: { isTestAccount: true } },
@@ -31,7 +33,7 @@ export async function GET(req: NextRequest) {
   // Location-integrity: a rider whose offers are paused (flagged for fraud
   // review, auto-pause setting on) sees an empty pool — they cannot claim
   // anyway (checkRiderEligibility), so don't surface orders they can't take.
-  if (profile.offersPaused) return Response.json([]);
+  if (profile.offersPaused || onBreak(profile.preferences)) return Response.json([]);
   const isTestAccount = profile.user.isTestAccount;
 
   // Widen a DEDICATED rider's eligibility to their whole group (parent +
@@ -68,7 +70,11 @@ export async function GET(req: NextRequest) {
     orderBy: { readyAt: 'asc' },
     take: 60
   });
-  const orders = filterOrdersForRider(groupProfile, candidates).slice(0, 30);
+  const favoured = (o: (typeof candidates)[number]) =>
+    inPreferredZone(profile.preferences?.preferredZones, [o.branch.name, o.branch.line1, o.branch.city, o.branch.postalCode, o.address?.city, o.address?.postalCode]);
+  const orders = filterOrdersForRider(groupProfile, candidates)
+    .sort((a, b) => Number(favoured(b)) - Number(favoured(a))) // stable: oldest first within each half
+    .slice(0, 30);
   const dedicatedIds = groupProfile.dedicatedGroupRestaurantIds ?? [];
 
   const out = await Promise.all(orders.map(async (o) => {

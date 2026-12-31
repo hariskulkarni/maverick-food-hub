@@ -9,9 +9,10 @@
  *   - lunch peak / dinner peak / late-night / weekend bonuses
  *   - COD handling fee (cash orders)
  *   - rider-share of order subtotal (%)
- *   - rain bonus (when activeRain=true)
- *   - performance milestones (computed at end-of-day or by the bonus job)
- *   - cancellation pay (% of base)
+ *   - rain bonus (while Rain mode is on)
+ *   - rating bonus (once the rider has a real rating)
+ *   - waiting, minutes on the road and milestones: added at delivery (rider-trip-pay.ts)
+ *   - cancellation pay (% of base) when an order is cancelled after pickup (rider-trip-pay.ts)
  *   - min / max caps
  *
  * ── Rider-specific overrides ────────────────────────────────────────────────
@@ -28,6 +29,8 @@ import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
 import { tierSurgeShareBonus } from './rider-growth';
 import { computeFromRule } from '@/lib/payout-math';
+import { getRiderRainMode } from './platform-settings';
+import type { Prisma } from '@prisma/client';
 
 /**
  * Highest active surge multiplier whose circle covers `point` right now. A zone
@@ -69,12 +72,8 @@ export async function resolveTierSurgeShareBonus(riderId?: string | null): Promi
 }
 
 interface ComputeOpts {
-  /** Force the rain bonus on. Optional toggle in the dispatcher. */
+  /** Rain bonus on or off. Default: the platform's Rain mode switch (Rider settings). */
   rainActive?: boolean;
-  /** Active minutes for per-minute pay. Optional; default 0. */
-  activeMinutes?: number;
-  /** Wait minutes at pickup. Optional; default 0. */
-  waitMinutes?: number;
   /** If set, merge this rider's active payout override on top of the platform default. */
   riderId?: string;
 }
@@ -87,15 +86,16 @@ interface ComputeOpts {
  * `source: 'rider'` means at least one override field was applied. `'platform'`
  * means the platform default is in effect verbatim.
  */
-export async function getEffectivePayoutRule(riderId?: string | null) {
-  const now = new Date();
-  const platformRule = await prisma.deliveryPayoutRule.findFirst({
-    where: { isActive: true, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] },
+export async function getEffectivePayoutRule(riderId?: string | null, now = new Date(), db: Prisma.TransactionClient = prisma) {
+  // The newest rule that has started wins, so a scheduled rule waits for its start and a rule with an end
+  // date hands back to the one before it. A replaced rule keeps its dates, so `now` may be in the past.
+  const platformRule = await db.deliveryPayoutRule.findFirst({
+    where: { effectiveFrom: { lte: now }, OR: [{ effectiveTo: { gt: now } }, { isActive: true, effectiveTo: null }] },
     orderBy: { effectiveFrom: 'desc' }
   });
   let override: any = null;
   if (riderId) {
-    override = await prisma.riderPayoutOverride.findFirst({
+    override = await db.riderPayoutOverride.findFirst({
       where: {
         riderId,
         isActive: true,
@@ -147,9 +147,11 @@ export async function computeBasePayout(orderId: string, opts: ComputeOpts = {})
   // tier share comes from the claiming rider. Both fall back to neutral (1 / 0)
   // when unavailable, so legacy callers without a riderId behave exactly as
   // before.
-  const [surgeMultiplier, riderTierShare] = await Promise.all([
+  const [surgeMultiplier, riderTierShare, rainMode, riderRating] = await Promise.all([
     resolveSurgeMultiplier(order.address ? { lat: order.address.latitude, lng: order.address.longitude } : null),
-    resolveTierSurgeShareBonus(opts.riderId)
+    resolveTierSurgeShareBonus(opts.riderId),
+    opts.rainActive ?? getRiderRainMode(),
+    earnedRating(opts.riderId)
   ]);
 
   return computeFromRule(rule, {
@@ -157,15 +159,24 @@ export async function computeBasePayout(orderId: string, opts: ComputeOpts = {})
     placedAt: new Date(),
     subtotal: Number(order.subtotal ?? 0),
     paymentMethod: order.paymentMethod,
-    rainActive: opts.rainActive ?? false,
-    activeMinutes: opts.activeMinutes ?? 0,
-    waitMinutes: opts.waitMinutes ?? 0,
+    rainActive: rainMode,
+    riderRating,
     surgeMultiplier,
     tierSurgeShareBonus: riderTierShare
   });
 }
 
-function distanceFor(order: { branch: { latitude: number | null; longitude: number | null }; address: { latitude: number | null; longitude: number | null } | null }): number {
+/** The rider's average rating; undefined until a customer has rated them (new profiles start at 5.0). */
+async function earnedRating(riderId?: string): Promise<number | undefined> {
+  if (!riderId) return undefined;
+  const p = await prisma.riderProfile.findUnique({
+    where: { id: riderId },
+    select: { rating: true, assignments: { where: { customerRating: { not: null } }, select: { id: true }, take: 1 } }
+  });
+  return p?.assignments.length ? Number(p.rating) : undefined;
+}
+
+export function distanceFor(order: { branch: { latitude: number | null; longitude: number | null }; address: { latitude: number | null; longitude: number | null } | null }): number {
   if (order.branch.latitude == null || order.branch.longitude == null) return 0;
   if (!order.address || order.address.latitude == null || order.address.longitude == null) return 0;
   return haversineKm(

@@ -20,7 +20,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
-import { computeFromRule, mergeRule } from '@/server/payouts';
+import { computeFromRule, getEffectivePayoutRule, mergeRule } from '@/server/payouts';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Money = z.number().min(0).max(100_000).nullish();
@@ -59,10 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const data = parsed;
 
   // Anchor: the active platform rule. Override is purely additive on top.
-  const platformRule = await prisma.deliveryPayoutRule.findFirst({
-    where: { isActive: true, OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }] },
-    orderBy: { effectiveFrom: 'desc' }
-  });
+  const { platformRule } = await getEffectivePayoutRule();
 
   const overrideRule = mergeRule(platformRule, data.draft);
 

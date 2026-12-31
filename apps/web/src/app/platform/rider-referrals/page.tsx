@@ -1,5 +1,6 @@
 import { prisma } from '@/server/db';
 import { requireCapability } from '@/server/tenancy';
+import { can } from '@/server/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
 import { Gift, Users, CheckCircle2 } from 'lucide-react';
@@ -9,7 +10,7 @@ export const metadata = { title: 'Platform · Rider referrals' };
 export const dynamic = 'force-dynamic';
 
 export default async function RiderReferralsPage() {
-  await requireCapability('riders:read');
+  const { user } = await requireCapability('riders:read');
   const [referrals, rewardedAgg] = await Promise.all([
     prisma.riderReferral.findMany({
       orderBy: { createdAt: 'desc' },
@@ -51,7 +52,7 @@ export default async function RiderReferralsPage() {
         <Stat icon={Gift}         label="Bonus paid out"   value={money(rewardedTotal)}  tone="warning" />
       </div>
 
-      <RiderReferralsClient rows={rows} />
+      <RiderReferralsClient rows={rows} canPay={can(user.role, 'finance:write')} />
     </div>
   );
 }

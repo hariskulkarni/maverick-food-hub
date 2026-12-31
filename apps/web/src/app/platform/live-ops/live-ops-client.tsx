@@ -13,7 +13,8 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
+import { DetailDrawer, DrawerSection, PanelLoadError, panelLoadError } from '@/components/admin/detail-drawer';
+import { reportApiError } from '@/lib/api-error';
 import Link from 'next/link';
 import {
   AlertTriangle, Clock, Bike, Phone, Wallet, RefreshCw, ArrowUpRight, Loader2, Check,
@@ -85,7 +86,8 @@ export function LiveOpsClient({ initial }: { initial: Escalation[] }) {
   const scan = useCallback(async () => {
     setScanning(true);
     try {
-      await fetch('/api/platform/escalations/scan', { method: 'POST', cache: 'no-store' });
+      const res = await fetch('/api/platform/escalations/scan', { method: 'POST', cache: 'no-store' });
+      if (!res.ok) { await reportApiError(res, 'Scan failed'); return; }
       setLastScan(new Date());
       router.refresh();
     } finally {
@@ -97,14 +99,13 @@ export function LiveOpsClient({ initial }: { initial: Escalation[] }) {
     setPendingId(id);
     try {
       const res = await fetch(`/api/platform/escalations/${id}/${kind}`, { method: 'POST', cache: 'no-store' });
-      if (res.ok) {
-        if (kind === 'resolve') {
-          setItems((curr) => curr.filter((x) => x.id !== id));
-        } else {
-          setItems((curr) => curr.map((x) => x.id === id ? { ...x, status: 'ACKNOWLEDGED' } : x));
-        }
-        router.refresh();
+      if (!res.ok) { await reportApiError(res, 'Not saved'); return; }
+      if (kind === 'resolve') {
+        setItems((curr) => curr.filter((x) => x.id !== id));
+      } else {
+        setItems((curr) => curr.map((x) => x.id === id ? { ...x, status: 'ACKNOWLEDGED' } : x));
       }
+      router.refresh();
     } finally {
       setPendingId(null);
     }
@@ -264,14 +265,16 @@ function AlertCard({
 function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
     fetch(`/api/platform/orders/${id}`, { cache: 'no-store' })
-      .then((r) => r.ok ? r.json() : null)
+      .then(async (r) => (r.ok ? r.json() : void setLoadError(await panelLoadError(r))))
       .then((d) => { setData(d); setLoading(false); });
   }, [id]);
 
+  if (!data && loadError) return <PanelLoadError message={loadError} onClose={onClose} />;
   if (loading || !data) {
     return (
       <DetailDrawer open onOpenChange={(v) => !v && onClose()} title="Loading…">

@@ -19,6 +19,7 @@ vi.mock('@/server/order-benefits', async () => ({
   takeBackEarnedPoints: h.takeBack,
 }));
 vi.mock('@/server/signup-bonus', () => ({ restoreSignupBonusForOrder: vi.fn(async () => {}), commitSignupBonusForOrder: vi.fn(async () => {}) }));
+vi.mock('@/server/rider-trip-pay', () => ({ addDeliveryExtras: vi.fn(async () => 0), payCancelledTrip: vi.fn() }));
 vi.mock('@/server/challenges', () => ({ refreshChallengeProgressForOrder: vi.fn(async () => {}) }));
 vi.mock('@/server/push/milestones', () => ({ pushOrderMilestone: vi.fn(async () => {}) }));
 

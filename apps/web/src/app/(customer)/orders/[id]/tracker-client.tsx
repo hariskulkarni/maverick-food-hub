@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText, Download } from 'lucide-react';
 import { brand } from '@/lib/brand';
 import DeliveryMap from './delivery-map';
-import { ReorderButton } from './reorder-button';
+import { ReorderButton } from '../reorder-button';
 import { FeedbackDialog, type FeedbackLite } from '../feedback-dialog';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -386,7 +386,7 @@ export function OrderTrackerClient({
               <CardContent className="p-5">
                 <h3 className="font-semibold mb-2 flex items-center gap-2"><Sparkles className="size-4 text-primary" /> Loved it?</h3>
                 <p className="text-sm text-muted-foreground mb-3">Rebuild this cart in one tap — same items, same restaurant.</p>
-                <ReorderButton orderId={order.id} />
+                <ReorderButton orderId={order.id} className="w-full tap-press" />
               </CardContent>
             </Card>
           )}

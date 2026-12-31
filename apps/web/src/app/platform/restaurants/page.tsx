@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { requireCapability } from '@/server/tenancy';
+import { can, canRequestApproval } from '@/server/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { restaurantFssaiBlocker } from '@/server/food-license';
@@ -11,7 +12,7 @@ export const metadata = { title: 'Platform · Restaurants' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformRestaurantsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; cuisine?: string }> }) {
-  await requireCapability('restaurants:read');
+  const { user } = await requireCapability('restaurants:read');
   const sp = await searchParams;
   const status = (sp.status || '').toUpperCase();
   const q = sp.q ?? '';
@@ -71,9 +72,11 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
           <h1 className="display text-3xl font-semibold">Restaurants</h1>
           <p className="text-sm text-muted-foreground mt-1">Approve, suspend, and inspect every restaurant on the platform.</p>
         </div>
-        <Link href="/platform/restaurants/new">
-          <Button><Plus className="size-4" /> New restaurant</Button>
-        </Link>
+        {can(user.role, 'restaurants:write') && (
+          <Link href="/platform/restaurants/new">
+            <Button><Plus className="size-4" /> New restaurant</Button>
+          </Link>
+        )}
       </header>
 
       <div className="grid gap-4 md:grid-cols-5">
@@ -109,6 +112,8 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
         initial={JSON.parse(JSON.stringify(withFssai))}
         cuisines={cuisines.map((c) => c.cuisine!).filter(Boolean)}
         filters={{ status, q, cuisine }}
+        canManage={can(user.role, 'restaurants:write')}
+        canRequest={canRequestApproval(user.role, 'restaurants:write')}
       />
     </div>
   );

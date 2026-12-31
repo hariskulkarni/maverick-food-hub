@@ -1,5 +1,5 @@
 /**
- * Rider support ticket — single-ticket operations (super-admin only).
+ * Rider support ticket — single-ticket operations.
  *   GET   — fetch the ticket with its full message thread.
  *   POST  — append a support reply (fromRider: false, authorName: 'Support').
  *           Optionally also update the ticket status in the same call.
@@ -9,7 +9,7 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { requireSuperAdminApi } from '@/server/api-auth';
+import { requireCapabilityApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { serializeTicket } from '../_serializers';
@@ -31,7 +31,7 @@ async function loadTicket(id: string) {
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('riders:read');
   if (gate instanceof Response) return gate;
   const { id } = await params;
   const ticket = await loadTicket(id);
@@ -45,7 +45,7 @@ const ReplyBody = z.object({
 });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('riders:write');
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 const PatchBody = z.object({ status: z.enum(TICKET_STATUSES) });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const gate = await requireSuperAdminApi();
+  const gate = await requireCapabilityApi('riders:write');
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;

@@ -30,5 +30,6 @@ If you don't respond before the timer runs out, the offer is declined automatica
 ## Good to know
 
 - The same order can be offered to more than one rider. The first rider to accept gets it, and the offer disappears for everyone else. If the order was already taken, accepting won't work.
+- You decide how many orders you carry on one trip in **Profile > Delivery Preferences > Max batch size**. With 1 you get no batch offers.
 - An accepted batch order becomes one of your active deliveries. Each one has its own steps and its own delivery code. See [Complete a delivery step by step](help:rider-delivery-steps).
 - The Home tab's **CURRENT DELIVERY** card shows one delivery at a time. Finish it to see the next one.

@@ -18,6 +18,7 @@ vi.mock('@/server/platform-settings', () => ({
   getRiderKycGate: async () => true,
   getRiderMaxActiveOrders: async () => 3,
   getRiderEarningsGoals: async () => ({ daily: 1500, weekly: 9000 }),
+  getRiderRainMode: async () => false
 }));
 
 import { prisma } from '@/server/db';

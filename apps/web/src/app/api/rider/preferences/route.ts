@@ -11,7 +11,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
-import { saveRiderPreferences } from '@/server/rider-preferences';
+import { onBreak, saveRiderPreferences } from '@/server/rider-preferences';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,8 +32,8 @@ function serialize(p: {
     maxBatchSize: p.maxBatchSize,
     notifyRadiusKm: p.notifyRadiusKm,
     preferredZones: p.preferredZones,
-    breakMode: p.breakMode,
-    breakUntil: p.breakUntil ? p.breakUntil.toISOString() : null,
+    breakMode: onBreak(p), // a break that ran out reads as over
+    breakUntil: onBreak(p) && p.breakUntil ? p.breakUntil.toISOString() : null,
     emergencyPhone: p.emergencyPhone ?? null,
     preferredLanguage: p.preferredLanguage ?? 'en',
     updatedAt: p.updatedAt.toISOString(),

@@ -21,6 +21,8 @@ module.exports = ({ config }) => {
   }
   return {
     ...config,
+    // lib/maps.ts reads this: opening a Google map without a key closes the app.
+    extra: { ...config.extra, androidMapsKey: !!key },
     android: {
       ...config.android,
       ...(googleServicesFile ? { googleServicesFile } : {}),
