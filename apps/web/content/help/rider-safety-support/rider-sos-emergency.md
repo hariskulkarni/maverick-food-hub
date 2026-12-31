@@ -22,7 +22,7 @@ Texting your contacts needs SMS to be set up on Flavrly's side. If it isn't, or 
 
 ## How to trigger SOS
 
-1. Open the **Safety Centre**: **Home > Safety** (Quick actions) or **Profile > Safety Centre**.
+1. Open the **Safety Centre**: **Home > Safety** (Quick actions) or **Profile > Safety Centre**. From app version 1.1.1 there is also an **SOS** button on the delivery screen.
 2. Tap the red **SOS — Emergency** button.
 3. Tap **Trigger SOS** to confirm.
 

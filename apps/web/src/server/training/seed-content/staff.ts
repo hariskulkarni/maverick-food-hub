@@ -693,8 +693,12 @@ Cards in **Ready** never change colour. Look at them yourself, so that no food i
 
 KOT means kitchen order ticket.
 
-1. Press **KOT** on the card. The ticket opens in a new tab with the print window.
-2. Choose your printer and print.
+Press **KOT** on the card.
+
+- If your manager saved a receipt printer, the ticket prints on it at once.
+- If the saved printer is an AirPrint or installed printer, or no printer is saved, the print window opens. Choose your printer and print.
+
+Your manager adds printers in **Admin > Printers**. Kitchen staff can print on them but cannot change them.
 
 You can print a ticket again at any time. The ticket always shows the order code, the dishes, quantities, sizes, extras and notes on a dish. Your manager chooses the paper, the text size, the copies and the other details.
 
@@ -702,7 +706,9 @@ If an order was cancelled, its ticket says **CANCELLED** at the top. Do not cook
 
 ## Print automatically
 
-**Auto-print here** at the top of the board opens the print window for you. It works only on the device where you set it, and it starts **Off**.
+If a saved printer prints by itself, the board says so at the top and names the printer. You have nothing to set. Keep the board open.
+
+If no saved printer does this, use **Auto-print here** at the top of the board. It works only on the device where you set it, and it starts **Off**.
 
 1. Use the one device next to the printer.
 2. Set **Auto-print here** to **New orders** or **Accepted orders**.
@@ -713,9 +719,13 @@ If an order was cancelled, its ticket says **CANCELLED** at the top. Do not cook
 
 Each order prints once. Orders that are already on the board are not printed.
 
-Leave auto-print **Off** on every other device. If two devices have it on, each one prints, and the kitchen may cook the same order twice.
+Leave **Auto-print here** off on every other device. If two devices have it on, each one prints, and the kitchen may cook the same order twice.
 
-The browser asks before each print, unless the computer runs Chrome in kiosk printing mode. If a ticket does not open, a message names the order. Press **KOT** on that card.`
+When the print window is used, the browser asks before each print, unless the computer runs Chrome in kiosk printing mode.
+
+## If a ticket does not print
+
+Read the message on the screen. It names the problem, such as **Out of paper** or a printer that is not connected. Tap **Print another way** to open the ticket in the print window, or press **KOT** on the card again.`
       },
       {
         kind: 'CHECKLIST',
@@ -726,7 +736,7 @@ The browser asks before each print, unless the computer runs Chrome in kiosk pri
           'Red "Sound is off" bar tapped, if it was there',
           'Button says Sound on, and the device volume is up',
           'Badge says Live',
-          'Auto-print here set on one device only, next to the printer',
+          'Printer on, with paper. Without a saved printer: Auto-print here set on one device only',
           'Sold out page checked, and dishes back in stock switched on',
           'New orders accepted quickly, not only acknowledged',
           'Customer note read on every order',
@@ -978,6 +988,15 @@ Name each photo after its dish, press **Add many photos**, check the matches, an
 ### Copy to other outlets
 
 Copy some categories or the whole menu to other outlets where you are an admin. You choose whether prices and availability are copied, and you see every change first.
+
+### Give many dishes the same add-ons
+
+1. Choose a category and press **Add-ons** beside **New item**, or press **Add-ons for many dishes** in Menu tools.
+2. Type a group name, how many a customer may choose, and the add-ons with their prices. You can also start from a group you already use.
+3. Tick whole categories or single dishes.
+4. Check the preview and save.
+
+If a dish already has a group with the same name, you choose to update it, replace it or leave it. **Remove** takes a group off many dishes. A dish you add to the category later does not get the add-ons by itself.
 
 ### Undo a mistake
 
