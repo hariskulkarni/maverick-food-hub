@@ -884,12 +884,21 @@ Your kitchen can do the same on the **Sold out** page of the kitchen board. It i
 
 ### Bulk actions
 
-Tick items to select them, or use **Select all**. Then use:
+Tap a category at the top of the **Items** tab to see only its items. Tick items to select them, or use **Select all** to select everything shown. Then use:
 
+- **Edit selected** - move the items to another category, change prices by an amount or a percentage, mark veg or non-veg, or change spicy level and prep time. You see every old and new price before you save. If a dish has sizes, raising or lowering prices changes the sizes too. Add-on prices stay the same.
 - **Make available** / **Make hidden**
 - **Mark popular** / **Unmark popular**
 - **Mark recommended** / **Unmark recommended**
 - **Delete selected**
+
+To edit a whole category in one go, open the **Categories** tab, then **More actions**, then **Select and edit all items**.
+
+### Add many items at once
+
+1. Press **Add many** and choose the category, or choose **New category**.
+2. Type a name and a price for each item, and choose **Veg** or **Non-veg**. You can also copy rows from a spreadsheet and paste them into a name box.
+3. Press the **Add items** button. If a name is already on your menu, nothing is saved and that row is marked, so you can fix it.
 
 ### Deleting items
 

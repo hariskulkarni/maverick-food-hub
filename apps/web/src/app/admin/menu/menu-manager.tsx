@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import { ImageUploader } from '@/components/image-uploader';
 import { Badge } from '@/components/ui/badge';
 import { CategorySchedulePanel } from './category-schedule-panel';
 import { VariantModifierEditor } from './variant-modifier-editor';
+import { BulkAddDialog, BulkEditDialog } from './bulk-dialogs';
 import { reportApiError } from '@/lib/api-error';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -37,6 +39,11 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
   const [editing, setEditing] = useState<any | null>(null);
   const lockedIds = useMemo(() => new Set(novaryq?.lockedIds ?? []), [novaryq]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [tab, setTab] = useState('items');
+  const [inCategory, setInCategory] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [addingTo, setAddingTo] = useState<{ categoryId?: string } | null>(null);
+  const [bulkEditing, setBulkEditing] = useState(false);
 
   // Drop stale selections if the list changes (e.g. after refresh removes some).
   useEffect(() => {
@@ -48,7 +55,18 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
     });
   }, [items]);
 
-  const allIds = useMemo(() => items.map((i) => i.id), [items]);
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((i) => (!inCategory || i.categoryId === inCategory) && (!q || i.name.toLowerCase().includes(q)));
+  }, [items, inCategory, search]);
+  const hiddenSelected = selected.size - shown.filter((i) => selected.has(i.id)).length;
+
+  function openCategory(id: string, selectAll: boolean) {
+    setInCategory(id);
+    setSearch('');
+    setSelected(new Set(selectAll ? items.filter((i) => i.categoryId === id).map((i) => i.id) : []));
+    setTab('items');
+  }
 
   function toggleOne(id: string, on: boolean) {
     setSelected((prev) => {
@@ -59,22 +77,42 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
   }
 
   return (
-    <Tabs defaultValue="items">
+    <Tabs value={tab} onValueChange={setTab}>
       <TabsList>
         <TabsTrigger value="items">Items ({items.length})</TabsTrigger>
         <TabsTrigger value="categories">Categories ({categories.length})</TabsTrigger>
       </TabsList>
       <TabsContent value="items">
-        <div className="flex justify-end mb-3">
-          <Button onClick={() => setEditing({ branchId, isAvailable: true, isVeg: true, prepTimeMin: 20, price: 0 })}>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Input className="basis-full sm:min-w-[180px] sm:flex-1" type="search" aria-label="Search items" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Button variant="outline" onClick={() => setAddingTo({ categoryId: inCategory ?? undefined })}>
+            <Plus className="size-4" /> Add many
+          </Button>
+          <Button onClick={() => setEditing({ branchId, categoryId: inCategory ?? undefined, isAvailable: true, isVeg: true, prepTimeMin: 20, price: 0 })}>
             <Plus className="size-4" /> New item
           </Button>
         </div>
 
+        <div role="group" aria-label="Show category" className="mb-3 flex gap-2 overflow-x-auto pb-1">
+          {[{ id: null, name: 'All' }, ...categories].map((c) => (
+            <button
+              key={c.id ?? 'all'}
+              type="button"
+              aria-pressed={inCategory === c.id}
+              onClick={() => setInCategory(c.id)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${inCategory === c.id ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent'}`}
+            >
+              {c.name} ({c.id ? items.filter((i) => i.categoryId === c.id).length : items.length})
+            </button>
+          ))}
+        </div>
+
         <BulkActionBar
-          allIds={allIds}
+          shownCount={shown.length}
+          hiddenSelected={hiddenSelected}
           selected={selected}
-          onSelectAll={() => setSelected(new Set(allIds))}
+          onEdit={() => setBulkEditing(true)}
+          onSelectAll={() => setSelected((prev) => new Set([...prev, ...shown.map((i) => i.id)]))}
           onSelectNone={() => setSelected(new Set())}
           onApplied={() => setSelected(new Set())}
         />
@@ -82,7 +120,8 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
         {/* grid-cols-1 (= minmax(0,1fr)): an implicit auto column grew to the
             row's min-content and pushed the actions off a 390px screen. */}
         <div className="grid grid-cols-1 gap-2">
-          {items.map((it) => {
+          {shown.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No items here yet.</p>}
+          {shown.map((it) => {
             const cat = categories.find((c) => c.id === it.categoryId);
             const isSel = selected.has(it.id);
             const checkboxId = `menu-item-select-${it.id}`;
@@ -157,7 +196,7 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
                   {/* Actions live OUTSIDE the label so clicking the switch
                       / edit pencil / delete trash can't toggle the row. */}
                   <div className="flex items-center gap-1 shrink-0">
-                    <ToggleAvailability id={it.id} initial={it.isAvailable} locked={lockedIds.has(it.id)} />
+                    <ToggleAvailability key={String(it.isAvailable)} id={it.id} initial={it.isAvailable} locked={lockedIds.has(it.id)} />
                     <Button size="icon" variant="ghost" onClick={() => setEditing(it)} title="Edit"><Pencil className="size-4" /></Button>
                     <DeleteItem id={it.id} name={it.name} />
                   </div>
@@ -174,19 +213,36 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
             novaryq={editing.id && lockedIds.has(editing.id) ? { manageUrl: novaryq?.manageUrl ?? null, allowPriceOverride: !!novaryq?.allowPriceOverride } : null}
           />
         )}
+        {bulkEditing && (
+          <BulkEditDialog
+            items={items.filter((i) => selected.has(i.id))}
+            categories={categories}
+            onClose={() => setBulkEditing(false)}
+            onSaved={() => { setBulkEditing(false); setSelected(new Set()); }}
+          />
+        )}
+        {addingTo && (
+          <BulkAddDialog
+            branchId={branchId}
+            categories={categories}
+            initialCategoryId={addingTo.categoryId}
+            onClose={() => setAddingTo(null)}
+            onSaved={(id) => { setAddingTo(null); openCategory(id, false); }}
+          />
+        )}
       </TabsContent>
       <TabsContent value="categories">
-        <CategoriesEditor branchId={branchId} categories={categories} />
+        <CategoriesEditor branchId={branchId} categories={categories} onEditItems={(id) => openCategory(id, true)} onAddItems={(id) => { openCategory(id, false); setAddingTo({ categoryId: id }); }} />
       </TabsContent>
     </Tabs>
   );
 }
 
 function BulkActionBar({
-  allIds, selected, onSelectAll, onSelectNone, onApplied
+  shownCount, hiddenSelected, selected, onEdit, onSelectAll, onSelectNone, onApplied
 }: {
-  allIds: string[]; selected: Set<string>;
-  onSelectAll: () => void; onSelectNone: () => void; onApplied: () => void;
+  shownCount: number; hiddenSelected: number; selected: Set<string>;
+  onEdit: () => void; onSelectAll: () => void; onSelectNone: () => void; onApplied: () => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -260,12 +316,13 @@ function BulkActionBar({
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2">
-      <Button size="sm" variant="ghost" onClick={onSelectAll} disabled={allIds.length === 0}>Select all</Button>
+      <Button size="sm" variant="ghost" onClick={onSelectAll} disabled={shownCount === 0}>Select all ({shownCount})</Button>
       <Button size="sm" variant="ghost" onClick={onSelectNone} disabled={count === 0}>Select none</Button>
       {count > 0 && (
         <>
-          <span className="text-xs text-muted-foreground ml-1">{count} item{count === 1 ? '' : 's'} selected</span>
+          <span className="text-xs text-muted-foreground ml-1">{count} item{count === 1 ? '' : 's'} selected{hiddenSelected > 0 && ` (${hiddenSelected} not shown below)`}</span>
           <div className="mx-1 h-5 w-px bg-border" />
+          <Button size="sm" disabled={busy} onClick={onEdit}><Pencil className="size-4" /> Edit selected</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => apply({ isAvailable: true })}>Make available</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => apply({ isAvailable: false })}>Make hidden</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => apply({ isPopular: true })}>Mark popular</Button>
@@ -634,7 +691,7 @@ function ScheduleSection({ itemId }: { itemId: string }) {
   );
 }
 
-function CategoriesEditor({ branchId, categories }: { branchId: string; categories: any[] }) {
+function CategoriesEditor({ branchId, categories, onEditItems, onAddItems }: { branchId: string; categories: any[]; onEditItems: (categoryId: string) => void; onAddItems: (categoryId: string) => void }) {
   const router = useRouter();
   const [name, setName] = useState('');
   return (
@@ -654,14 +711,14 @@ function CategoriesEditor({ branchId, categories }: { branchId: string; categori
       </form>
       <ul className="grid gap-2">
         {categories.map((c) => (
-          <CategoryRow key={c.id} category={c} />
+          <CategoryRow key={c.id} category={c} onEditItems={() => onEditItems(c.id)} onAddItems={() => onAddItems(c.id)} />
         ))}
       </ul>
     </div>
   );
 }
 
-function CategoryRow({ category }: { category: any }) {
+function CategoryRow({ category, onEditItems, onAddItems }: { category: any; onEditItems: () => void; onAddItems: () => void }) {
   const router = useRouter();
   const [active, setActive] = useState(!!category.isActive);
   const [busy, setBusy] = useState(false);
@@ -693,7 +750,7 @@ function CategoryRow({ category }: { category: any }) {
   }
 
   return (
-    <li className="tap-press card-lift rounded-lg border bg-card overflow-hidden">
+    <li className={cn('tap-press card-lift rounded-lg border bg-card', menuOpen && 'relative z-20')}>
       <div className="p-3 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex-1 min-w-[160px] flex items-center gap-2.5">
           <span className="font-medium truncate">{category.name}</span>
@@ -720,6 +777,8 @@ function CategoryRow({ category }: { category: any }) {
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border bg-popover p-1 shadow-md">
+                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" onClick={onAddItems}>Add many items here</button>
+                <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" onClick={onEditItems}>Select and edit all items</button>
                 <button
                   type="button"
                   className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent"

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
@@ -8,16 +9,44 @@ import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { novaryqItemLock } from '@/server/novaryq/menu-master';
+import { changedPrice } from '@/lib/bulk-price';
+import { notFound } from '../../_tenant';
+
+const MAX_PRICE = 99_999_999.99; // Decimal(10,2)
+const roundTo = z.literal([1, 5, 10]).optional();
+const Price = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('set'), value: z.number().min(0).max(MAX_PRICE), roundTo }).strict(),
+  z.object({ mode: z.literal('add'), value: z.number().min(-MAX_PRICE).max(MAX_PRICE), roundTo }).strict(),
+  z.object({ mode: z.literal('percent'), value: z.number().min(-100).max(1000), roundTo }).strict()
+]);
 
 const Body = z.object({
-  ids: z.array(z.string().min(1)).min(1),
+  ids: z.array(z.string().min(1)).min(1).max(2000).transform((ids) => [...new Set(ids)]),
   patch: z.object({
     isAvailable: z.boolean().optional(),
     isPopular: z.boolean().optional(),
-    isRecommended: z.boolean().optional()
+    isRecommended: z.boolean().optional(),
+    categoryId: z.string().min(1).optional(),
+    isVeg: z.boolean().optional(),
+    spicyLevel: z.number().int().min(0).max(3).optional(),
+    prepTimeMin: z.number().int().min(1).max(180).optional(),
+    price: Price.optional()
   }).strict().refine((p) => Object.keys(p).length > 0, { message: 'patch must have at least one field' }),
   reason: z.string().optional().nullable()
 });
+
+type PriceRow = { id: string; item: { id: string; name: string }; before: number; after: number };
+
+/** Writes the new prices in one statement. The rows are already locked and belong to the caller. */
+function writePrices(tx: Prisma.TransactionClient, table: 'MenuItem' | 'MenuItemVariant', rows: PriceRow[]) {
+  return tx.$executeRaw`
+    UPDATE ${Prisma.raw(`"${table}"`)} t
+    SET "price" = v.price, "updatedAt" = now() AT TIME ZONE 'UTC'
+    FROM unnest(${rows.map((r) => r.id)}::text[], ${rows.map((r) => r.after.toFixed(2))}::text[]::numeric[]) AS v(id, price)
+    WHERE t."id" = v.id`;
+}
+
+const priceById = (rows: PriceRow[], key: 'before' | 'after') => Object.fromEntries(rows.map((r) => [r.id, r[key]]));
 
 export async function POST(req: NextRequest) {
   const gate = await requireRestaurantAdminApi();
@@ -39,44 +68,90 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // "POS: Novaryq": availability of linked items is owned by Novaryq.
-  if (patch.isAvailable !== undefined) {
-    const lock = await novaryqItemLock(restaurant.id, ids, { isAvailable: patch.isAvailable });
+  const { price, ...fields } = patch;
+
+  // "POS: Novaryq": price and availability of linked items are owned by Novaryq.
+  if (patch.isAvailable !== undefined || price) {
+    const lock = await novaryqItemLock(restaurant.id, ids, {
+      isAvailable: patch.isAvailable,
+      price: price && ((current) => changedPrice(current, price))
+    });
     if (lock) return lock;
   }
 
-  // Snapshot the before-state of isAvailable so we can determine how many rows
-  // actually flipped. updateMany doesn't tell us this on its own.
-  let flipCount = 0;
-  let firstBranchId: string | null = null;
-  let firstBranchName: string | null = null;
-  if (patch.isAvailable !== undefined) {
-    const beforeRows = await prisma.menuItem.findMany({
+  const result = await prisma.$transaction(async (tx) => {
+    // Lock first, read after: a second change waits here and then starts from the first one's prices.
+    await tx.$queryRaw`SELECT "id" FROM "MenuItem" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`;
+    if (price) await tx.$queryRaw`SELECT "id" FROM "MenuItemVariant" WHERE "menuItemId" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`;
+    const items = await tx.menuItem.findMany({
       where: { id: { in: ids }, branch: { restaurantId: restaurant.id } },
-      select: { id: true, isAvailable: true, branch: { select: { id: true, name: true } } }
+      select: {
+        id: true, name: true, price: true, isAvailable: true, branchId: true,
+        branch: { select: { id: true, name: true } },
+        variants: { select: { id: true, price: true } }
+      }
     });
-    flipCount = beforeRows.filter((r) => r.isAvailable !== patch.isAvailable).length;
-    if (beforeRows[0]?.branch) {
-      firstBranchId = beforeRows[0].branch.id;
-      firstBranchName = beforeRows[0].branch.name ?? null;
-    }
-  }
 
-  const result = await prisma.menuItem.updateMany({
-    where: { id: { in: ids }, branch: { restaurantId: restaurant.id } },
-    data: patch
-  });
+    if (patch.categoryId !== undefined) {
+      const category = await tx.category.findFirst({
+        where: { id: patch.categoryId, branch: { restaurantId: restaurant.id } },
+        select: { branchId: true }
+      });
+      if (!category || items.some((i) => i.branchId !== category.branchId)) return notFound('Category');
+    }
+
+    let itemPrices: PriceRow[] = [];
+    let sizePrices: PriceRow[] = [];
+    if (price) {
+      const row = (r: { id: string; price: Prisma.Decimal }, item: PriceRow['item']): PriceRow =>
+        ({ id: r.id, item, before: Number(r.price), after: changedPrice(Number(r.price), price) });
+      itemPrices = items.map((i) => row(i, i));
+      // A size replaces the base price, so relative changes must reach it; 'set' is for the base price only.
+      if (price.mode !== 'set') sizePrices = items.flatMap((i) => i.variants.map((v) => row(v, i)));
+      const all = [...itemPrices, ...sizePrices];
+      const below = all.filter((r) => r.after < 0);
+      const bad = below.length > 0 ? below : all.filter((r) => r.after > MAX_PRICE);
+      if (bad.length > 0) {
+        const names = [...new Set(bad.map((r) => r.item))].map((i) => i.name);
+        const more = names.length > 3 ? ` and ${names.length - 3} more` : '';
+        return Response.json(
+          { error: `The new price would be ${below.length > 0 ? 'below ₹0' : 'too high'} for ${names.slice(0, 3).join(', ')}${more}. Nothing was changed.`, reason: 'bad_price' },
+          { status: 400 }
+        );
+      }
+      itemPrices = itemPrices.filter((r) => r.after !== r.before);
+      sizePrices = sizePrices.filter((r) => r.after !== r.before);
+      if (itemPrices.length > 0) await writePrices(tx, 'MenuItem', itemPrices);
+      if (sizePrices.length > 0) await writePrices(tx, 'MenuItemVariant', sizePrices);
+    }
+
+    if (Object.keys(fields).length > 0) {
+      await tx.menuItem.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: fields });
+    }
+    return { items, itemPrices, sizePrices };
+  }, { timeout: 15_000 });
+  if (result instanceof Response) return result;
+  const { items, itemPrices, sizePrices } = result;
 
   await audit('menu.bulk_toggle', {
     actorId: session.user.id,
     restaurantId: restaurant.id,
-    after: { count: result.count, patch }
+    ...(price ? { before: { prices: priceById(itemPrices, 'before'), sizePrices: priceById(sizePrices, 'before') } } : {}),
+    after: {
+      count: items.length,
+      patch,
+      ...(price ? { prices: priceById(itemPrices, 'after'), sizePrices: priceById(sizePrices, 'after') } : {})
+    }
   });
+
+  // How many rows actually flipped, from the state read before the write.
+  const flipCount = patch.isAvailable === undefined ? 0 : items.filter((i) => i.isAvailable !== patch.isAvailable).length;
+  const firstBranch = items[0]?.branch;
 
   // Alert hook — only when isAvailable was part of the patch AND at least one
   // row actually flipped. Synthetic entityId keeps each bulk op debounce-distinct.
   if (patch.isAvailable !== undefined && flipCount > 0) {
-    const entityId = `bulk:${firstBranchId ?? restaurant.id}:${Date.now()}`;
+    const entityId = `bulk:${firstBranch?.id ?? restaurant.id}:${Date.now()}`;
     sendMenuToggleAlert({
       restaurantId: restaurant.id,
       kind: 'bulk',
@@ -84,7 +159,7 @@ export async function POST(req: NextRequest) {
       entityId,
       entityName: 'Bulk update',
       restaurantName: restaurant.name,
-      branchName: firstBranchName,
+      branchName: firstBranch?.name ?? null,
       actorName: session.user.name ?? session.user.email ?? null,
       actorEmail: session.user.email ?? null,
       actorRole: session.user.role,
@@ -96,7 +171,7 @@ export async function POST(req: NextRequest) {
     }).catch((e) => log.error({ err: (e as Error).message }, 'sendMenuToggleAlert(bulk) failed'));
   }
 
-  return Response.json({ count: result.count });
+  return Response.json({ count: items.length, sizes: sizePrices.length });
 }
 
 /**
