@@ -23,6 +23,7 @@ import { isWithinRefundWindow, REFUND_WINDOW_DAYS } from './payments/phonepe-eve
 import { toMerchantId } from './payments/phonepe-api';
 import { OrderStatus, RefundDestination } from '@prisma/client';
 import { nanoid } from 'nanoid';
+import { paidTwice } from '@/lib/checkout-helpers';
 import { requestPgRefund, PgRefundError, walletRefundAllowed } from './pg/refunds';
 import { decimalToPaise } from './pg/money';
 import { RefundError } from './refund-error';
@@ -113,7 +114,7 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
 
   const order = await prisma.order.findUnique({
     where: { id: input.orderId },
-    include: { payments: true, refunds: true }
+    include: { payments: true, refunds: true, codCollection: true }
   });
   if (!order) throw new RefundError('Order not found.', 404);
 
@@ -142,7 +143,9 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
   const cashNeverPaid =
     order.paymentMethod === 'COD' && order.status !== 'DELIVERED' && !order.deliveredAt && !order.payments.some((p) => p.status === 'CAPTURED' || p.status === 'REFUNDED');
   const received = cashNeverPaid ? 0 : razorpayReceived(order);
-  const refundBase = Math.min(Number(order.total), received ?? Infinity) + walletPart;
+  // Cash and online both kept: the customer can get both back.
+  const twice = paidTwice(order);
+  const refundBase = Math.min(Number(order.total), received ?? Infinity) + walletPart + twice;
   // A FAILED refund returned no money, and refunds of a duplicate payment are not this order's money.
   const countedRefunds = order.refunds.filter(
     (r) => r.status !== 'FAILED' && !isOutsideOrder(order.payments.find((p) => p.id === r.paymentId))
@@ -364,7 +367,9 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
   // Settle to REFUNDED only when the refund is actually COMPLETED and full. A
   // PENDING gateway refund parks at REFUND_INITIATED until the webhook confirms.
   const settleToRefunded = fullRefund && result.status === 'COMPLETED';
-  try {
+  // Money paid twice went back; the order itself is still paid and stays as it is.
+  const onlyExtra = twice > 0 && alreadyRefunded + amount <= twice + 0.005;
+  if (!onlyExtra) try {
     const alreadyInFunnel: OrderStatus[] = [OrderStatus.REFUND_PENDING, OrderStatus.REFUND_INITIATED];
     if (!alreadyInFunnel.includes(order.status)) {
       await transitionOrder(order.id, OrderStatus.REFUND_PENDING, { actorId: input.actorId ?? undefined, note: input.reason ?? undefined });

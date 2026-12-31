@@ -22,7 +22,10 @@ vi.mock('@/server/payments/phonepe-api', async (original) => ({ ...(await origin
 
 import { prisma } from '@/server/db';
 import { saveRazorpayKeys } from '@/server/payments/razorpay-creds';
+import { reconcilePhonePeRefund } from '@/server/payments/reconcile';
 import { razorpayAttention } from '@/server/razorpay/read';
+import { refundOrder } from '@/server/refunds';
+import { SETTLEMENT_ORDER_SELECT, settlementLineOf } from '@/server/settlement';
 import { runRazorpaySweep } from '@/server/jobs/razorpay-sweep';
 import { codCashInHand, ensureCodCollection } from '@/server/rider-cod';
 import { GET as doorStatus, POST as doorPay } from '@/app/api/rider/assignments/[id]/collect-online/route';
@@ -317,5 +320,85 @@ describe('PhonePe page (it cannot be closed, it ends by itself)', () => {
     expect(await d.inHand()).toBe(300);
     expect((await d.online())[0]!.status).toBe('CAPTURED');
     expect(alerts().map((m) => m.to)).toContain(d.owner);
+  });
+});
+
+describe('giving one of the two payments back', () => {
+  /** Delivered for cash, then the online payment arrived as well. */
+  async function paidBoth() {
+    const d = await door();
+    rzp.fail(LINK, 'drop', 50);
+    await d.deliver();
+    await d.readIt();
+    await d.deliver();
+    rzp.recover();
+    await d.hook(rzp.payLink(d.link));
+    const customer = (await prisma.order.findUniqueOrThrow({ where: { id: d.orderId } })).customerId;
+    const loyalty = await prisma.loyaltyAccount.upsert({ where: { userId: customer }, update: { pointsBalance: 30 }, create: { userId: customer, pointsBalance: 30 } });
+    await prisma.loyaltyTransaction.deleteMany({ where: { orderId: d.orderId } });
+    await prisma.loyaltyTransaction.create({ data: { accountId: loyalty.id, orderId: d.orderId, type: 'EARN', points: 30 } });
+    return {
+      ...d,
+      give: (amount: number, destination: 'ORIGINAL_PAYMENT' | 'WALLET' = 'ORIGINAL_PAYMENT') => refundOrder({ orderId: d.orderId, amount, destination, actorId: null } as never),
+      points: async () => (await prisma.loyaltyAccount.findUniqueOrThrow({ where: { id: loyalty.id } })).pointsBalance,
+      line: async () => settlementLineOf(await prisma.order.findUniqueOrThrow({ where: { id: d.orderId }, select: SETTLEMENT_ORDER_SELECT }), { commissionPct: 15, paymentFeePct: 2 }),
+    };
+  }
+
+  it('online back: the order stays delivered, keeps its points and settles as cash; more than that is a refund', async () => {
+    const d = await paidBoth();
+    const plain = await door({ page: false });
+    await plain.deliver();
+    const cashLine = settlementLineOf(await prisma.order.findUniqueOrThrow({ where: { id: plain.orderId }, select: SETTLEMENT_ORDER_SELECT }), { commissionPct: 15, paymentFeePct: 2 });
+
+    await d.give(100);
+    expect(await d.status()).toBe('DELIVERED');
+    await d.give(200);
+    await runRazorpaySweep();
+    expect((await d.online())[0]!.status).toBe('REFUNDED');
+    expect(await d.status()).toBe('DELIVERED');
+    expect(await d.points()).toBe(30);
+    expect(await d.inHand(), 'the rider still owes the cash').toBe(300);
+    const { payout, payoutHeld, collectedByMerchant, refunded } = await d.line();
+    expect({ payout, payoutHeld, collectedByMerchant, refunded }).toEqual({
+      payout: cashLine.payout, payoutHeld: cashLine.payoutHeld, collectedByMerchant: cashLine.collectedByMerchant, refunded: 0,
+    });
+
+    await expect(d.give(301, 'WALLET')).rejects.toThrow(/300\.00 left/);
+    await d.give(300, 'WALLET'); // now the order itself is refunded
+    expect(await d.status()).toBe('REFUNDED');
+    expect(await d.points()).toBe(0);
+    await expect(d.give(1, 'WALLET')).rejects.toThrow(/REFUNDED/);
+  });
+
+  it('one online payment is never returned twice, also when two people press at once', async () => {
+    const d = await paidBoth();
+    const rs = await Promise.allSettled([d.give(300), d.give(300)]);
+    expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await d.status()).toBe('DELIVERED');
+  });
+
+  it('cash handed back and waived: a refund of the online payment is a refund of the order', async () => {
+    const d = await paidBoth();
+    await prisma.codCollection.update({ where: { orderId: d.orderId }, data: { status: 'WAIVED' } });
+    await d.give(300);
+    expect(await d.status()).toBe('REFUNDED');
+    expect(await d.points()).toBe(0);
+    await expect(d.give(1, 'WALLET')).rejects.toThrow(/REFUNDED/);
+  });
+
+  it('PhonePe: returning the online payment leaves the order delivered, a normal one is refunded', async () => {
+    const run = async (cash: number) => {
+      const d = await door({ page: false });
+      await d.deliver();
+      await prisma.codCollection.update({ where: { orderId: d.orderId }, data: { amountCollected: cash } });
+      const p = await prisma.payment.create({ data: { orderId: d.orderId, method: 'PHONEPE', status: 'CAPTURED', amount: 300, providerName: 'phonepe', providerRef: `${d.orderId}-1` } });
+      const r = await prisma.refund.create({ data: { orderId: d.orderId, paymentId: p.id, amount: 300, destination: 'ORIGINAL_PAYMENT', status: 'PENDING', providerRef: `rf-${d.orderId}` } });
+      await reconcilePhonePeRefund(r.id, { statusOverride: { state: 'COMPLETED' } });
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: p.id } })).status).toBe('REFUNDED');
+      return d.status();
+    };
+    expect(await run(300)).toBe('DELIVERED');
+    expect(await run(0)).toBe('REFUNDED');
   });
 });

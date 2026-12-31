@@ -87,7 +87,8 @@ export function orderPaymentState(order: {
   // An online payment row outranks the order's method: cash orders can be paid online at the door.
   const online = (order.payments ?? []).filter((p) => p.method === 'RAZORPAY' || p.method === 'PHONEPE');
   if (online.some((p) => p.status === 'CAPTURED')) return 'PAID';
-  if (online.some((p) => p.status === 'REFUNDED')) return 'REFUNDED';
+  // A delivered cash order whose online payment went back was paid in cash; a real full refund moves the status on.
+  if (online.some((p) => p.status === 'REFUNDED')) return order.paymentMethod === 'COD' && order.status === 'DELIVERED' ? 'CASH' : 'REFUNDED';
   if (order.paymentMethod === 'COD') return 'CASH';
   if (order.paymentMethod === 'WALLET') return 'WALLET';
   if (online.some((p) => p.status === 'AUTHORIZED')) return 'CONFIRMING';
@@ -114,6 +115,25 @@ export const PAYMENT_STATE_LABEL: Record<OrderPaymentState, string> = {
   CASH: 'Cash',
   WALLET: 'Wallet and rewards',
 };
+
+/**
+ * How much a cash order was paid twice, in rupees: the rider's cash was kept and an online payment arrived too.
+ * Giving back up to this much returns extra money and leaves the order as it is. Waived cash went back to the customer.
+ */
+export function paidTwice(order: {
+  paymentMethod: string;
+  total: unknown;
+  payments: { providerName: string | null; status: string; amount: unknown; extraCapturedAt?: unknown }[];
+  codCollection?: { status: string; amountCollected: unknown } | null;
+}): number {
+  const cod = order.codCollection;
+  if (order.paymentMethod !== 'COD' || !cod || cod.status === 'WAIVED') return 0;
+  const cash = Number(cod.amountCollected ?? 0);
+  const online = order.payments
+    .filter((p) => (p.providerName === 'razorpay' || p.providerName === 'phonepe') && (p.status === 'CAPTURED' || p.status === 'REFUNDED') && !p.extraCapturedAt)
+    .reduce((s, p) => s + Number(p.amount), 0);
+  return Math.max(0, Math.round(Math.min(cash, online, cash + online - Number(order.total)) * 100) / 100);
+}
 
 export type MoneyBack = 'REFUNDING' | 'REFUND_SENT' | 'NOT_REFUNDED';
 

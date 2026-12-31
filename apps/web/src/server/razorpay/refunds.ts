@@ -12,6 +12,7 @@ import { OrderStatus, PaymentStatus, Prisma, RefundDestination, RefundStatus, ty
 import { z } from 'zod';
 import { prisma } from '../db';
 import { log } from '../log';
+import { paidTwice } from '@/lib/checkout-helpers';
 import { transitionOrder } from '../orders';
 import { giveBackWalletAndPoints, walletRestoredForOrder } from '../order-benefits';
 import { decimalToPaise, paiseToInrString } from '../pg/money';
@@ -74,18 +75,22 @@ export async function lockOrder(tx: Tx, orderId: string): Promise<void> {
 export async function orderPot(db: Tx, orderId: string) {
   const order = await db.order.findUniqueOrThrow({
     where: { id: orderId },
-    include: { payments: true, refunds: { include: { payment: true } } },
+    include: { payments: true, codCollection: true, refunds: { include: { payment: true } } },
   });
   const wallet = (await walletRestoredForOrder(db, orderId)) ? 0 : decimalToPaise(order.walletApplied);
   const total = decimalToPaise(order.total);
   const received = razorpayReceived(order);
-  const base = (received === null ? total : Math.min(total, Math.round(received * 100))) + wallet;
+  const twice = decimalToPaise(paidTwice(order).toFixed(2));
+  const base = (received === null ? total : Math.min(total, Math.round(received * 100))) + wallet + twice;
   const counted = order.refunds.filter((r) => !isOutsideOrder(r.payment));
   const sum = (s: RefundStatus[]) => counted.filter((r) => s.includes(r.status)).reduce((n, r) => n + decimalToPaise(r.amount), 0);
+  const given = sum([RefundStatus.PENDING, RefundStatus.COMPLETED]);
   return {
     order,
     base,
-    left: base - sum([RefundStatus.PENDING, RefundStatus.COMPLETED]),
+    left: base - given,
+    /** Only money paid twice went back so far: the order itself is not refunded. */
+    onlyExtra: twice > 0 && given <= twice,
     done: !order.refunds.some((r) => r.status === RefundStatus.PENDING) && sum([RefundStatus.COMPLETED]) >= base,
   };
 }
@@ -94,7 +99,8 @@ export async function orderPot(db: Tx, orderId: string) {
 async function advanceOrder(paymentId: string, actorId?: string | null): Promise<void> {
   try {
     const payment = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
-    const { order, base, done } = await orderPot(prisma, payment.orderId);
+    const { order, base, done, onlyExtra } = await orderPot(prisma, payment.orderId);
+    if (onlyExtra) return;
     const inFunnel = order.status === OrderStatus.REFUND_PENDING || order.status === OrderStatus.REFUND_INITIATED;
     // Refunding an extra payment says nothing about an order that is otherwise live or still owed its own refund.
     if (isOutsideOrder(payment) && ((!inFunnel && !order.status.startsWith('CANCELLED')) || (base > 0 && !done))) return;

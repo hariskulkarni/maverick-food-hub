@@ -26,6 +26,7 @@
  * bookkeeping we must not run on a failure the customer is about to retry past.
  */
 
+import { paidTwice } from '@/lib/checkout-helpers';
 import { prisma } from '../db';
 import { log } from '../log';
 import { maybeAutoAccept, transitionOrder } from '../orders';
@@ -329,7 +330,13 @@ export async function reconcilePhonePeRefund(
     where: { id: refundRowId },
     include: {
       payment: { select: { id: true, status: true, amount: true } },
-      order: { select: { id: true, status: true, total: true, branch: { select: { restaurantId: true } } } },
+      order: {
+        select: {
+          id: true, status: true, total: true, paymentMethod: true, branch: { select: { restaurantId: true } },
+          payments: { select: { providerName: true, status: true, amount: true, extraCapturedAt: true } },
+          codCollection: { select: { status: true, amountCollected: true } },
+        },
+      },
     },
   });
   if (!refund) throw new Error(`Refund ${refundRowId} not found`);
@@ -398,9 +405,14 @@ export async function reconcilePhonePeRefund(
       .update({ where: { id: refund.payment.id }, data: { status: PaymentStatus.REFUNDED } })
       .catch(() => {});
   }
-  await transitionOrder(refund.orderId, full ? OrderStatus.REFUNDED : OrderStatus.REFUND_INITIATED, {
-    note: 'PhonePe refund settled',
-  }).catch((e) => log.error({ err: (e as Error).message, orderId: refund.orderId }, 'phonepe: refund status advance failed'));
+  // Money paid twice (cash and online) does not refund the order when it goes back.
+  const twice = paidTwice(refund.order);
+  if (!twice || refunded > twice + 0.005) {
+    const done = refunded >= Number(refund.order.total) + twice - 0.005;
+    await transitionOrder(refund.orderId, done ? OrderStatus.REFUNDED : OrderStatus.REFUND_INITIATED, {
+      note: 'PhonePe refund settled',
+    }).catch((e) => log.error({ err: (e as Error).message, orderId: refund.orderId }, 'phonepe: refund status advance failed'));
+  }
 
   log.info({ refundId: refund.id, orderId: refund.orderId, full }, 'phonepe refund settled');
   return { status: RefundStatus.COMPLETED, settled: true };

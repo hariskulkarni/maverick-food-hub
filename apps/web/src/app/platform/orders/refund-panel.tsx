@@ -4,6 +4,7 @@ import { CreditCard, Loader2, Undo2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { BusyButton, StatusBadge } from '@/components/razorpay/parts';
 import { Input } from '@/components/ui/input';
+import { paidTwice } from '@/lib/checkout-helpers';
 import { money } from '@/lib/utils';
 
 const REFUNDABLE = ['DELIVERED', 'DELIVERY_FAILED', 'CANCELLED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUND_PENDING', 'REFUND_INITIATED'];
@@ -15,7 +16,8 @@ interface RefundableOrder {
   total: number | string;
   walletApplied?: number | string;
   paymentMethod: string;
-  payments?: { id?: string; status: string; providerName: string | null; credentialOwnerId?: string | null; extraCapturedAt?: string | null; gatewayPaymentId?: string | null; providerRef?: string | null }[];
+  codCollection?: { status: string; amountCollected: number | string | null } | null;
+  payments?: { id?: string; status: string; amount?: number | string; providerName: string | null; credentialOwnerId?: string | null; extraCapturedAt?: string | null; gatewayPaymentId?: string | null; providerRef?: string | null }[];
   refunds?: { amount: number | string; status: string; paymentId?: string | null }[];
 }
 
@@ -74,10 +76,13 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
   const holder = collectedBy(order);
   // A wallet order has a total of 0. Its money is still out only while the order was never cancelled: cancelling gives it back.
   const paid = holder === 'WALLET' && ['DELIVERED', 'DELIVERY_FAILED'].includes(order.status) ? Number(order.walletApplied ?? 0) : Number(order.total);
-  const remaining = Math.max(0, Math.round((paid - alreadyRefunded) * 100) / 100);
+  // Cash and online both kept: both can go back, and the one paid too much is suggested first.
+  const twice = paidTwice({ ...order, payments: (order.payments ?? []).map((p) => ({ ...p, amount: p.amount ?? 0 })) });
+  const remaining = Math.max(0, Math.round((paid + twice - alreadyRefunded) * 100) / 100);
+  const extraLeft = Math.round((twice - alreadyRefunded) * 100) / 100;
   const manual = !!order.payments?.some((p) => p.status === 'CAPTURED' && p.providerName === 'youpi');
 
-  const [amount, setAmount] = useState<number>(remaining);
+  const [amount, setAmount] = useState<number>(extraLeft > 0 ? extraLeft : remaining);
   const accepted = destinations(order);
   // The original payment method is what /refunds promises. The wallet is preselected only for cash and wallet orders.
   const [destination, setDestination] = useState<Destination | null>(() => {
@@ -114,7 +119,7 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
         return;
       }
       setResult({ status: j.status, text: resultText(j.status, destination, rupees(amount), j.note) });
-      if (j.status !== 'FAILED') setAmount(Math.max(0, Math.round((remaining - amount) * 100) / 100));
+      if (j.status !== 'FAILED') setAmount(twice ? 0 : Math.max(0, Math.round((remaining - amount) * 100) / 100)); // never offer the second payment by itself
       setReason('');
       onDone();
     } catch {
