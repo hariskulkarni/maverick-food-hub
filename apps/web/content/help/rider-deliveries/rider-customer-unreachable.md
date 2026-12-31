@@ -36,7 +36,7 @@ If support has not solved it and you can't finish the order, see [When you can't
 
 ## If something goes wrong
 
-- **"You're offline — support was NOT alerted"**: your note is kept. Tap **Alert support** again when you have signal, or call rider support.
+- **"You're offline — support was NOT alerted"**: your note is kept. Tap **Alert support** again when you have signal. You can also write to support from **Profile > Messages** then.
 - **"Tap "I've reached the customer" first…"**: go back, tap **I've reached the customer**, then report again.
 - You can also message support from **Profile > Messages** or raise an **Order issue** ticket in **Help & Support** at any time.
 

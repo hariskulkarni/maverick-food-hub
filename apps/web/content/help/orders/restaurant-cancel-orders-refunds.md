@@ -16,7 +16,7 @@ language: en
 
 ![An order that is ready, with the Cancel order button](/tutorials/help-orders-ready.webp)
 
-> **Reject** on **Admin > Orders** works at once and does not ask again. The kitchen screen asks you to confirm. You cannot bring a cancelled order back.
+> **Reject** asks you to confirm, on **Admin > Orders** and on the kitchen screen. You cannot bring a cancelled order back.
 
 ## What happens to the money
 
@@ -43,7 +43,7 @@ To avoid this:
 
 ## Refund for part of an order
 
-You cannot send a part refund from the restaurant admin. If a dish was missing or wrong, contact Flavrly support with the order ID.
+You cannot send a part refund from the restaurant admin. If a dish was missing or wrong, contact Flavrly support with the order code.
 
 ## Good to know
 

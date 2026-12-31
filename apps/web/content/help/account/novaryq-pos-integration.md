@@ -1,6 +1,6 @@
 ---
 title: Connect your Novaryq POS
-summary: Send every Flavrly order to your Novaryq POS kitchen, follow kitchen progress back on Flavrly, and keep sold-out (86'd) items in sync. Set up under Admin > POS integration.
+summary: Send every Flavrly order to your Novaryq POS kitchen, follow kitchen progress back on Flavrly, and keep sold-out items in sync. Set up under Admin > POS integration.
 audience: RESTAURANT_ADMIN
 appArea: admin.integrations
 tags: novaryq, pos, integration, kitchen ticket, kot, 86, sold out, sync, webhook
@@ -13,7 +13,7 @@ When your restaurant uses **Novaryq POS**, Flavrly can work with it directly:
 
 - **Orders go to your POS.** Every Flavrly order that is received (cash on delivery, or paid online) appears in Novaryq as an order and kitchen ticket, at Flavrly's prices, marked as prepaid or cash to collect. An order is never sent twice.
 - **Kitchen progress comes back.** When the kitchen marks the order in prep or ready in Novaryq, the Flavrly order moves too. If an order is cancelled on Flavrly, it is cancelled in Novaryq.
-- **Sold-out items stay in sync.** Marking an item out of stock (86) in Novaryq makes it unavailable on Flavrly within seconds.
+- **Sold-out items stay in sync.** Marking an item sold out in Novaryq makes it unavailable on Flavrly within seconds.
 
 Flavrly orders never wait for the POS. If Novaryq is down, orders still come in on Flavrly and are sent to the POS when it is back.
 

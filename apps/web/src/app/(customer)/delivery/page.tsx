@@ -84,7 +84,7 @@ export default function DeliveryPolicyPage() {
               If the rider can&apos;t reach you or deliver after reasonable attempts, the order may be marked as not delivered.
             </li>
             <li>
-              If your order never arrived, or items were missing, wrong or damaged,{' '}<a href="/help" className="text-primary underline">report a problem</a>{' '}with your order number.
+              If your order never arrived, or items were missing, wrong or damaged,{' '}<a href="/help" className="text-primary underline">report a problem</a>{' '}with your order code.
             </li>
             <li>
               Refunds are covered by our{' '}<a href="/refunds" className="text-primary underline">Refund &amp; Cancellation Policy</a>. A refund may not apply if the address was wrong or you were unreachable.

@@ -39,7 +39,7 @@ If your account manages more than one restaurant, the restaurant name at the top
 
 ## Good to know
 
-- Most dashboard cards use your primary branch – the oldest active branch, or your oldest branch if all are paused. Pausing orders doesn't hide a branch. Only a restaurant with no branch at all sees the **No branch yet** notice, with links to **Manage branches** and **Open settings**.
+- The numbers cover all your branches. Cards about one branch use your oldest active branch, or your oldest branch if none is active. Pausing orders doesn't hide a branch. Only a restaurant with no branch at all sees the **No branch yet** notice, with links to **Manage branches** and **Open settings**.
 - While your restaurant is new, a **Get your restaurant live** card links to the [setup guide](help:restaurant-setup-guide).
 - For guides on any page, open the [help center](help:restaurant-help-center).
 - See [Accept and manage orders](help:restaurant-accept-orders) to start working with orders.

@@ -28,7 +28,7 @@ export function BulkEnsureButton() {
         );
         router.refresh();
       } catch (e: any) {
-        toast.error('Sweep failed', { description: String(e?.message || e).slice(0, 200) });
+        toast.error('Could not create the missing QR codes', { description: String(e?.message || e).slice(0, 200) });
       }
     });
   }

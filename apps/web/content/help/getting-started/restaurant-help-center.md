@@ -26,9 +26,9 @@ At the end of each article, answer **Was this article helpful?** with **Yes** or
 
 ## Contact support
 
-If an article doesn't answer your question, use **Still need help?** > **Contact support** on the help center or any article. Describe what you need, add an **Order ID** if it's about an order, and tap **Send**. This opens a ticket with the Flavrly support team, with the article you were reading attached, and they will get back to you.
+If an article doesn't answer your question, use **Still need help?** > **Contact support** on the help center or any article. Describe what you need, add an **Order code** if it's about an order, and tap **Send**. This opens a ticket with the Flavrly support team, with the article you were reading attached, and they will get back to you.
 
 ## Good to know
 
-- Some articles have a Hindi version. Tap **हिंदी में पढ़ें** (or **Read in English**) on the article.
+- Some articles are also available in another language. The article then has a button to switch.
 - Customers have their own help pages at [/faq](/faq).

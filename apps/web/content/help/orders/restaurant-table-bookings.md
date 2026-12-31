@@ -30,7 +30,7 @@ The deposit and discount are fixed when the customer books. A later change does 
 
 Tap the pencil to edit a table. Tap the power button to deactivate a table, and tap it again to bring it back. Tables cannot be deleted.
 
-> Check every field before you save an edited table.
+> Saving changes the name, seats, sort order and **Active** switch together. Check all four before you save.
 
 ## Handle a booking
 
@@ -56,5 +56,5 @@ A booking with no deposit, or with "pay at the restaurant", arrives already **Co
 - Customers must sign in and have a verified phone number to book.
 - The party must fit the table. The same table cannot be booked twice for overlapping times.
 - Dine-in orders have no delivery fee and no packaging fee.
-- Reservations and tables work on your first branch.
+- Reservations and tables work on your oldest branch only, the one you added first.
 - If the page says reservations are off, turn on **Dine-in reservations** in [Order flow settings](help:restaurant-order-flow-settings).

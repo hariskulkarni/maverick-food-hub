@@ -60,7 +60,7 @@ export default async function PlatformBrandsPage() {
       <header>
         <h1 className="display text-3xl font-semibold">Brands</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Umbrella entities that group multiple cuisine-restaurants under a single hospitality client.
+          A brand groups several restaurants that belong to one client.
         </p>
       </header>
 

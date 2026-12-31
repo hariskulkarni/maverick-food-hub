@@ -55,7 +55,7 @@ The alarm stops when the order is accepted on that screen, or when someone taps 
 - **Copies**: 1, 2 or 3.
 - **Line at the top** and **Line at the bottom**: your own text, up to 60 letters each.
 
-The order number, dishes, quantities, options and notes on a dish always print. Tap **Test print** to print a sample.
+The order code, dishes, quantities, options and notes on a dish always print. Tap **Test print** to print a sample.
 
 ## Print tickets automatically
 

@@ -595,7 +595,7 @@ The extra is a share of the surge part only, not of your whole pay.
 
 **AVAILABLE TO WITHDRAW** is your total earnings, less money already withdrawn or requested, less the cash you still hold from cash orders.
 
-Cash from customers is not your pay. Hand it in at your branch. The held amount becomes free after the team has recorded it. You cannot mark it as handed in yourself.
+Cash from customers is not your pay. Hand it to the Flavrly team, or to your restaurant if you are a dedicated rider. The held amount becomes free after Flavrly has recorded it. You cannot mark it as handed in yourself.
 
 ![The amount you can withdraw is at the top of Payouts](https://flavrly.in/tutorials/rider-b-withdraw.webp)
 
@@ -625,7 +625,7 @@ The Flavrly team makes each transfer, so the money does not come at once. If som
 
 **AVAILABLE TO WITHDRAW** का मतलब है आपकी कुल कमाई, उसमें से निकाला हुआ या मांगा हुआ पैसा घटाकर, और कैश ऑर्डर का जो कैश अभी आपके पास है उसे घटाकर।
 
-ग्राहकों से मिला कैश आपकी कमाई नहीं है। उसे अपनी ब्रांच में जमा करें। टीम के दर्ज करने के बाद रुकी हुई रकम खुल जाती है। आप खुद इसे जमा हुआ नहीं दिखा सकते।
+ग्राहकों से मिला कैश आपकी कमाई नहीं है। उसे Flavrly टीम को दें, या डेडिकेटेड राइडर हों तो अपने रेस्टोरेंट को। Flavrly के दर्ज करने के बाद रुकी हुई रकम खुल जाती है। आप खुद इसे जमा हुआ नहीं दिखा सकते।
 
 ![Payouts में सबसे ऊपर वह रकम है जो आप निकाल सकते हैं](https://flavrly.in/tutorials/rider-b-withdraw.webp)
 
@@ -1350,7 +1350,7 @@ Messages are read by people, so an answer can take time. Never wait for a chat a
         title: 'Lost, stolen or new phone',
         body: `## Your phone is lost or stolen
 
-1. Tell the Flavrly team or your restaurant at once. Ask Flavrly to sign you out everywhere.
+1. Open flavrly.in/contact on any other phone and choose **Riding with us**. You do not need to sign in. Write your registered number and ask Flavrly to sign you out everywhere.
 2. If you were on a delivery, say so and give the order code if you know it.
 3. Ask your mobile company to block the SIM and give you a new one with the same number. Your sign-in code goes to that number.
 4. Install the app on another phone from flavrly.in/rider-app and sign in.
@@ -1375,7 +1375,7 @@ Your earnings, shifts and documents are in your account, not on the phone. You d
             title: 'खोया, चोरी हुआ या नया फ़ोन',
             body: `## फ़ोन खो गया या चोरी हो गया
 
-1. तुरंत Flavrly टीम या अपने रेस्टोरेंट को बताएं। Flavrly से कहें कि आपको हर जगह से साइन आउट कर दे।
+1. किसी भी दूसरे फ़ोन पर flavrly.in/contact खोलें और **Riding with us** चुनें। साइन इन करने की ज़रूरत नहीं है। अपना रजिस्टर्ड नंबर लिखें और Flavrly से कहें कि आपको हर जगह से साइन आउट कर दे।
 2. अगर आप डिलीवरी पर थे, तो यह बताएं और ऑर्डर कोड याद हो तो वह भी दें।
 3. मोबाइल कंपनी से सिम बंद करवाएं और उसी नंबर की नई सिम लें। साइन-इन कोड उसी नंबर पर आता है।
 4. दूसरे फ़ोन पर flavrly.in/rider-app से ऐप इंस्टॉल करें और साइन इन करें।

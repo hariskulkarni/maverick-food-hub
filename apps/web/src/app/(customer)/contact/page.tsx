@@ -139,7 +139,7 @@ export default function ContactPage() {
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             Send your complaint with the form above and choose &ldquo;Complaint&rdquo;. For an order,{' '}
-            <Link href="/help" className="text-primary underline">report a problem</Link> and add the order number.
+            <Link href="/help" className="text-primary underline">report a problem</Link> and add the order code.
           </li>
           <li>
             You see a ticket number on the screen at once. This confirms that we have your complaint. Keep the number.

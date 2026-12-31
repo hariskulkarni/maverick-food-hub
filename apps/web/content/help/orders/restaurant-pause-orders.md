@@ -39,6 +39,6 @@ Tap **Resume**. You will see "Pause ended". Timed pauses also end on their own w
 
 ## Good to know
 
-- The pause applies to your primary branch (your first active branch). To stop another branch, turn off its **Accepting orders** switch in **Settings > Branches**.
+- **Pause orders** pauses one branch. If you have several branches, use the **Accepting orders** switch of each branch in **Settings > Branches** instead, so you know which one you stop.
 - If only a few dishes are unavailable, hide those items instead of pausing everything. See [Item availability](help:menu-item-availability).
 - You can also switch **Accepting orders** on or off in **Settings > Branches**. See [Branch settings](help:restaurant-branch-settings).

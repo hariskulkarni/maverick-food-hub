@@ -109,7 +109,7 @@ export function CrossSellClient({
         <EmptyState
           icon={Layers}
           title="No cross-sell pairs yet"
-          description='Suggest desserts on a biryani PDP, or add a Coke when someone has a burger in cart. Pick a parent item, choose what to suggest, and decide whether to surface it on the product page, the cart, or both.'
+          description='Suggest desserts on a biryani page, or add a Coke when someone has a burger in cart. Pick a parent item, choose what to suggest, and decide whether to surface it on the product page, the cart, or both.'
           action={
             <Button onClick={() => setComposerOpen(true)}>
               <Plus className="size-4" /> Get started
@@ -252,7 +252,7 @@ function Composer({
       return;
     }
     if (surfaces.length === 0) {
-      toast.error('Pick at least one surface (PDP or Cart)');
+      toast.error('Pick at least one place: product page or cart');
       return;
     }
     setBusy(true);
@@ -322,7 +322,7 @@ function Composer({
                 ))}
               </SelectContent>
             </Select>
-            <div className="text-[11px] text-muted-foreground mt-1">Which section this appears in on the PDP.</div>
+            <div className="text-[11px] text-muted-foreground mt-1">Which section of the product page this appears in.</div>
           </div>
           <div>
             <Label>Surfaces</Label>
@@ -445,7 +445,7 @@ function CrossSellRow({ row, suggested }: { row: CrossSell; suggested: MenuItem 
         </div>
       </div>
       <div className="flex items-center gap-1.5">
-        {surfaces.includes('pdp') && <Badge variant="secondary" className="text-[10px]">PDP</Badge>}
+        {surfaces.includes('pdp') && <Badge variant="secondary" className="text-[10px]">Product page</Badge>}
         {surfaces.includes('cart') && <Badge variant="secondary" className="text-[10px]">Cart</Badge>}
       </div>
       <div className="flex items-center gap-1.5">

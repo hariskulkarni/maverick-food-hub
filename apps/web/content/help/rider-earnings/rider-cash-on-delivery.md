@@ -21,7 +21,17 @@ On a COD order, when you reach the customer step, the card **Customer wants to p
 4. Close the page. The app shows **Confirming payment…** while it checks with the payment provider.
 5. When it's confirmed, you'll see **Paid digitally — ₹amount. Don't collect any cash for this order.**
 
-The amount is always the order total. You can't change it. If payment isn't confirmed within about 4 minutes, you'll see **Still not confirmed. Collect cash instead, or try again.** Tap **Try digital payment again**, or take cash.
+The amount is always the order total. You can't change it. If you see **Online payment is not available for this restaurant right now.**, take cash.
+
+## If the payment isn't confirmed
+
+After about 4 minutes without an answer, the app shows **Still not confirmed**. The payment can still arrive later, so check before you take cash:
+
+1. Ask the customer to open their UPI or bank app and see if the money has left their account.
+2. **The money has left**: do not take cash. Tap **Try digital payment again**. If the payment has arrived, the app tells you the order is already paid. If it still isn't confirmed, message support from **Profile > Messages** and wait for the answer.
+3. **The money has not left**: you can take cash. Ask the customer not to pay on that payment page any more. Then enter the delivery code and tap **Confirm delivery** straight away.
+
+If a customer paid both in cash and online, raise a **Payment** ticket in **Help & Support** with the order code. The Flavrly team checks it and returns one of the two payments. This does not happen by itself.
 
 Either way, you still finish with the customer's delivery code. See [Delivery code and proof photo](help:rider-delivery-code-and-photo).
 
@@ -29,7 +39,7 @@ Either way, you still finish with the customer's delivery code. See [Delivery co
 
 Open **Earnings > PAYMENTS > Cash in Hand**.
 
-- **CASH TO DEPOSIT**: cash you've collected (in full or in part) that hasn't been reconciled yet. Hand it over at your branch.
+- **CASH TO DEPOSIT**: cash you've collected (in full or in part) that hasn't been reconciled yet. Fleet riders hand it to the Flavrly team. If you don't know where, ask in a **Payment** ticket. Dedicated riders hand it to their own restaurant.
 - COD orders are grouped as **Still to collect**, **Cash in hand — deposit soon**, **Needs attention** and **Settled**.
 - Each row shows the order code, the time, the amount and a status: **To collect**, **Collected**, **Partial**, **Deposit pending**, **Mismatch**, **Reconciled** or **Waived**. If you collected a different amount than expected, the row also shows *Expected ₹…*.
 

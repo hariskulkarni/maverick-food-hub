@@ -411,7 +411,7 @@ export function defaultDiscoveryConfig(): DiscoveryConfig {
       enabled: true,
       tagline: '',
       blurb:
-        'A two-sided food marketplace — customers order, restaurants cook, our riders deliver. Built and operated from Andhra Pradesh, India.',
+        'Order food from restaurants near you. Restaurants cook it and our riders deliver it. Built and operated from Andhra Pradesh, India.',
       columns: [
         {
           title: 'Company',
