@@ -165,7 +165,7 @@ export function SearchBox({
             role="listbox"
             aria-label="Matching places"
             hidden={!open}
-            className="absolute inset-x-0 top-full z-[1000] mt-1 max-h-72 overflow-auto rounded-md border bg-popover py-1 text-sm shadow-lg"
+            className="absolute inset-x-0 top-full z-[1100] mt-1 max-h-72 overflow-auto rounded-md border bg-popover py-1 text-sm shadow-lg"
           >
             {places.map((p, i) => (
               <li
