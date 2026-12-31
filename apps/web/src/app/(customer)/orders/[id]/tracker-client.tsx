@@ -395,7 +395,9 @@ export function OrderTrackerClient({
             </Card>
           )}
 
-          {!isDelivered && !isTerminal && <PushToggle />}
+          {!isDelivered && !isTerminal && (
+            <PushToggle description={order.fulfillmentType === 'DELIVERY' ? undefined : 'Get push alerts when your order is confirmed, being prepared and ready.'} />
+          )}
 
           {isDelivered && (
             <Card className="card-lift">
