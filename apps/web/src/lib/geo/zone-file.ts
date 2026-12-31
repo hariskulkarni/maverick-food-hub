@@ -1,7 +1,8 @@
 /**
  * Delivery zones to and from map files: GeoJSON both ways, KML (Google My Maps) in.
- * Only names and areas travel in a file, never fees. Browser only for KML (DOMParser).
+ * Only names and areas travel in a file, never fees.
  */
+import { SaxesParser } from 'saxes';
 import type { ZoneArea } from '@/server/delivery/geo-util';
 import { ringAreaKm2 } from './map-math';
 import { inIndia } from './place';
@@ -103,25 +104,38 @@ function areasInGeoJson(text: string): { areas: RawArea[]; others: number } {
   return { areas, others };
 }
 
+interface Mark { name?: string; polygons: { outer: number[][][]; holes: number[][][] }[] }
+
 function areasInKml(text: string): { areas: RawArea[]; others: number } {
-  const damaged = 'This file is damaged or is not a KML file.';
+  const damaged = () => { throw new Error('This file is damaged or is not a KML file.'); };
+  const marks: Mark[] = [];
+  const open: string[] = [];
+  let words = '';
+  const parser = new SaxesParser({ xmlns: true });
+  parser.on('error', damaged);
   // Map programs never write one, and it can make a small file grow without limit.
-  if (/<!DOCTYPE/i.test(text)) throw new Error(damaged);
-  const doc = new DOMParser().parseFromString(text, 'text/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error(damaged);
-  const all = (el: Document | Element, tag: string) => Array.from(el.getElementsByTagNameNS('*', tag));
-  const areas: RawArea[] = [];
-  let others = 0;
-  for (const mark of all(doc, 'Placemark')) {
-    const polygons = all(mark, 'Polygon');
-    if (!polygons.length) others++;
-    for (const polygon of polygons) {
-      const rings = [...all(polygon, 'outerBoundaryIs'), ...all(polygon, 'innerBoundaryIs')].map((edge) =>
-        (all(edge, 'coordinates')[0]?.textContent ?? '').trim().split(/\s+/).map((p) => p.split(',').map(Number)));
-      areas.push({ name: all(mark, 'name')[0]?.textContent, rings });
-    }
-  }
-  return { areas, others };
+  parser.on('doctype', damaged);
+  parser.on('opentag', ({ local }) => {
+    open.push(local);
+    words = '';
+    if (local === 'Placemark') marks.push({ polygons: [] });
+    else if (local === 'Polygon') marks.at(-1)?.polygons.push({ outer: [], holes: [] });
+  });
+  parser.on('text', (t) => { words += t; });
+  parser.on('cdata', (t) => { words += t; });
+  parser.on('closetag', () => {
+    const tag = open.pop();
+    const mark = open.includes('Placemark') ? marks.at(-1) : undefined;
+    if (tag === 'name' && mark) mark.name ??= words;
+    const polygon = tag === 'coordinates' && open.includes('Polygon') ? mark?.polygons.at(-1) : undefined;
+    polygon?.[open.includes('innerBoundaryIs') ? 'holes' : 'outer'].push(words.trim().split(/\s+/).map((c) => c.split(',').map(Number)));
+    words = '';
+  });
+  parser.write(text).close();
+  return {
+    areas: marks.flatMap((m) => m.polygons.map(({ outer, holes }) => ({ name: m.name, rings: [...outer, ...holes] }))),
+    others: marks.filter((m) => !m.polygons.length).length,
+  };
 }
 
 /** Reads a GeoJSON or KML file. Throws an Error to show as it is when nothing in it can be read. */

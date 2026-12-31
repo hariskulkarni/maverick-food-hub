@@ -1,6 +1,5 @@
 /** Zones out of a file somebody else made: only clean areas in India get through, and what is left out is said. */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SaxesParser } from 'saxes';
+import { describe, expect, it } from 'vitest';
 import { MAX_ZONE_POINTS, readZoneFile, zonesToGeoJson } from '@/lib/geo/zone-file';
 
 type Pt = [number, number];
@@ -56,30 +55,6 @@ describe('GeoJSON checks', () => {
 });
 
 describe('KML', () => {
-  /** Just enough of the browser's DOMParser, on a real XML parser. */
-  class El {
-    kids: (El | string)[] = [];
-    constructor(readonly tag: string) {}
-    get textContent(): string { return this.kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); }
-    getElementsByTagNameNS(_: string, tag: string): El[] { return this.kids.flatMap((k) => (typeof k === 'string' ? [] : [...(k.tag === tag ? [k] : []), ...k.getElementsByTagNameNS(_, tag)])); }
-    getElementsByTagName(tag: string) { return this.getElementsByTagNameNS('*', tag); }
-  }
-  beforeAll(() => vi.stubGlobal('DOMParser', class {
-    parseFromString(text: string) {
-      const stack = [new El('')];
-      const top = () => stack[stack.length - 1]!;
-      const parser = new SaxesParser({ xmlns: true });
-      parser.on('error', () => top().kids.push(new El('parsererror')));
-      parser.on('opentag', (t) => { const el = new El(t.local); top().kids.push(el); stack.push(el); });
-      parser.on('closetag', () => { stack.pop(); });
-      parser.on('text', (t) => { top().kids.push(t); });
-      parser.on('cdata', (t) => { top().kids.push(t); });
-      parser.write(text).close();
-      return stack[0];
-    }
-  }));
-  afterAll(() => vi.unstubAllGlobals());
-
   const kml = (inner: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>My map</name><Folder>${inner}</Folder></Document></kml>`;
   const ring = (points: Pt[]) => `<LinearRing><tessellate>1</tessellate><coordinates>\n${[...points, points[0]!].map((p) => `      ${p.join(',')},0`).join('\n')}\n</coordinates></LinearRing>`;
   const area = (name: string, extra = '') => `<Placemark><name>${name}</name><Polygon><outerBoundaryIs>${ring(square)}</outerBoundaryIs>${extra}</Polygon></Placemark>`;
