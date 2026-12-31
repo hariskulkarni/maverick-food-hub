@@ -525,6 +525,11 @@
   }
 }
 
+/* Telugu letters reach far below and above the line: tight Latin line heights cut them.
+   !important: line heights are set by utility classes on each element. */
+html:lang(te) :is(h1, h2, h3, .display, .leading-none, .leading-tight, .leading-snug) { line-height: 1.4 !important; }
+html:lang(te) .truncate { line-height: 1.5; }
+
 /* Print: KOT + invoice friendly */
 @media print {
   .no-print { display: none !important; }

@@ -13,6 +13,7 @@ export async function register() {
     const { envProblems } = await import('./server/env-check');
     const problems = envProblems();
     if (problems.length) throw new Error(`Refusing to start: ${problems.join('; ')}`);
+    await import('./i18n/server');
     try {
       const { startObservability } = await import('./server/observability/boot');
       startObservability();
