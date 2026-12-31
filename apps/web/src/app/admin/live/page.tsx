@@ -54,6 +54,7 @@ export default async function AdminLivePage() {
       </header>
 
       <LivePlatformClient
+        renderedAt={Date.now()}
         initial={snapshot.riders}
         branches={branchPins}
         customers={snapshot.customers}

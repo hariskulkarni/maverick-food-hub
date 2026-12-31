@@ -1,6 +1,6 @@
 /**
  * PATCH /api/admin/reservations/[id]
- *   body: { action: 'confirm' | 'seat' | 'complete' | 'noshow' | 'cancel', reason?, ref? }
+ *   body: { action: 'confirm' | 'deposit' | 'seat' | 'complete' | 'noshow' | 'cancel', reason?, ref? }
  *
  * Delegates lifecycle transitions to src/server/reservations.ts. The
  * reservation must belong to the signed-in admin's primary branch. ADMIN only.
@@ -10,8 +10,10 @@ import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
+import { audit } from '@/server/audit';
 import {
   confirmReservation,
+  markDepositReceived,
   markReservationSeated,
   markReservationCompleted,
   markReservationNoShow,
@@ -22,7 +24,7 @@ import { primaryBranchForCurrentRestaurant, serialize } from '../_helpers';
 export const dynamic = 'force-dynamic';
 
 const Body = z.object({
-  action: z.enum(['confirm', 'seat', 'complete', 'noshow', 'cancel']),
+  action: z.enum(['confirm', 'deposit', 'seat', 'complete', 'noshow', 'cancel']),
   reason: z.string().max(500).optional(),
   ref: z.string().max(120).optional()
 });
@@ -45,7 +47,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     let updated;
     switch (action) {
       case 'confirm':
-        updated = await confirmReservation(id, ref ?? 'admin-confirmed');
+        updated = await confirmReservation(id);
+        break;
+      case 'deposit':
+        updated = await markDepositReceived(id, ref);
+        await audit('reservation.deposit_received', {
+          actorId: session.user.id, restaurantId: branch.restaurantId, entityType: 'Reservation', entityId: id,
+          before: { depositPaid: false }, after: { depositPaid: true, depositAmount: Number(updated.depositAmount) }
+        });
         break;
       case 'seat':
         updated = await markReservationSeated(id);

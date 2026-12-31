@@ -1,20 +1,23 @@
 /** The price preview of a cart. It mirrors placeOrder, so the total shown is the total charged. */
 import { prisma } from '@/server/db';
 import { pricing, type OfferReward } from '@/server/pricing';
-import { firstOrderUsed, loadAndApplyOffers, loadOfferByCode } from '@/server/offers';
+import { firstOrderUsed, loadAndApplyOffers, loadOfferByCode, NOT_ORDERED } from '@/server/offers';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
 import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from '@/server/checkout-rules';
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
 import { previewSignupBonusForUser } from '@/server/signup-bonus';
-import { isFirstOrderCoupon, isLegacyCouponUsable } from '@/server/coupons';
+import { isDishAvailableNow } from '@/server/category-availability';
+import { FIRST_ORDER_COUPON, isFirstOrderCoupon, isLegacyCouponUsable, ordersNeeded } from '@/server/coupons';
 
 export interface QuoteInput {
   branchId: string;
   items: { menuItemId?: string; comboId?: string; quantity: number; selectedVariantId?: string | null; selectedModifierOptionIds?: string[] }[];
   fulfillmentType?: 'DELIVERY' | 'PICKUP' | 'DINE_IN';
   couponCode?: string;
+  /** With no code entered: use the best coupon the restaurant marked to apply by itself, and return its code as `autoCoupon`. */
+  autoCoupon?: boolean;
   walletApply?: number;
   loyaltyApply?: number;
   /** Whose offers and signup bonus count. Null for a visitor. */
@@ -25,6 +28,41 @@ export interface QuoteInput {
   phoneOrder?: boolean;
   /** The phone order this cart will replace. */
   exceptOrderId?: string;
+}
+
+type CouponAmounts = { flatOff: unknown; percentOff: number | null; minOrderAmount: unknown; maxDiscount: unknown };
+const couponInput = (c: CouponAmounts) => ({
+  flatOff: c.flatOff ? Number(c.flatOff) : null,
+  percentOff: c.percentOff,
+  minOrderAmount: c.minOrderAmount ? Number(c.minOrderAmount) : null,
+  maxDiscount: c.maxDiscount ? Number(c.maxDiscount) : null
+});
+
+/**
+ * The restaurant's own coupon with a "First order only" or "After N orders" rule that is worth most to this customer.
+ * Only a code is chosen here: the browser sends it with the order, and placeOrder checks it like a typed one.
+ */
+async function bestAutoCoupon(customerId: string, restaurantId: string, subtotal: number): Promise<string | null> {
+  const marked = await prisma.coupon.findMany({
+    where: {
+      isActive: true,
+      branch: { restaurantId },
+      OR: [{ description: { startsWith: FIRST_ORDER_COUPON } }, { description: { startsWith: '[AFTER:' } }]
+    },
+    include: { branch: { select: { restaurantId: true } }, _count: { select: { redemptions: { where: { userId: customerId } } } } },
+    orderBy: { createdAt: 'asc' }
+  });
+  const usable = marked.filter((c) => isLegacyCouponUsable(c, { restaurantId }) && c._count.redemptions < c.perUserLimit);
+  if (!usable.length) return null;
+  const ordered = await prisma.order.count({ where: { customerId, source: 'ONLINE', status: { notIn: NOT_ORDERED } } });
+  const isFirst = usable.some(isFirstOrderCoupon) && !(await firstOrderUsed(prisma, customerId));
+  let best: { code: string; off: number } | null = null;
+  for (const c of usable) {
+    if (isFirstOrderCoupon(c) ? !isFirst : ordered < (ordersNeeded(c) ?? Infinity)) continue;
+    const off = pricing({ lines: [{ unitPrice: subtotal, quantity: 1 }], taxRatePct: 0, baseDeliveryFee: 0, perKmDeliveryFee: 0, coupon: couponInput(c) }).discountAmount;
+    if (off > (best?.off ?? 0)) best = { code: c.code, off };
+  }
+  return best?.code ?? null;
 }
 
 /** `error`: a line cannot be ordered, so there is no total to show. */
@@ -49,6 +87,7 @@ export async function quoteCart(body: QuoteInput) {
         where: { id: it.menuItemId, branchId: body.branchId },
         include: {
           category: true,
+          availabilities: true,
           variants: { orderBy: { sortOrder: 'asc' } },
           modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } }
         }
@@ -57,6 +96,8 @@ export async function quoteCart(body: QuoteInput) {
         // placeOrder refuses this line; a preview that silently drops it would show a wrong total.
         return { error: m ? `Item not available: ${m.name}` : 'An item in your cart is no longer on this menu.' };
       }
+      // Staff see this next to the price instead (see price() in phone-orders).
+      if (!body.phoneOrder && !isDishAvailableNow(m.availabilities, hhNow).available) return { error: `${m.name} is not served right now.` };
       {
         let selections;
         try {
@@ -97,11 +138,17 @@ export async function quoteCart(body: QuoteInput) {
     }
   }
 
+  const autoCoupon = body.autoCoupon && !body.couponCode && customerId && !body.phoneOrder
+    ? await bestAutoCoupon(customerId, branch.restaurantId, clampTwo(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0)))
+    : null;
+  // From here on a chosen coupon is a typed one, because that is how placeOrder will receive it.
+  const couponCode = body.couponCode || autoCoupon;
+
   // Legacy coupon path (kept for backward compatibility with /admin/coupons).
   let coupon = null as null | { flatOff?: number | null; percentOff?: number | null; minOrderAmount?: number | null; maxDiscount?: number | null };
-  if (body.couponCode) {
+  if (couponCode) {
     const c = await prisma.coupon.findUnique({
-      where: { code: body.couponCode },
+      where: { code: couponCode },
       include: { branch: { select: { restaurantId: true } } }
     });
     // Same eligibility as placeOrder(): restaurant scope, start/end date, usage limit.
@@ -109,12 +156,7 @@ export async function quoteCart(body: QuoteInput) {
       c && isLegacyCouponUsable(c, { restaurantId: branch.restaurantId }) &&
       !(isFirstOrderCoupon(c) && (body.phoneOrder || (customerId && (await firstOrderUsed(prisma, customerId)))))
     ) {
-      coupon = {
-        flatOff: c.flatOff ? Number(c.flatOff) : null,
-        percentOff: c.percentOff,
-        minOrderAmount: c.minOrderAmount ? Number(c.minOrderAmount) : null,
-        maxDiscount: c.maxDiscount ? Number(c.maxDiscount) : null
-      };
+      coupon = couponInput(c);
     }
   }
 
@@ -138,7 +180,7 @@ export async function quoteCart(body: QuoteInput) {
     };
     try {
       const auto = (await loadAndApplyOffers(offerCtx, { autoOnly: true })).winners;
-      const typed = body.couponCode ? (await loadOfferByCode(body.couponCode, offerCtx))?.winner ?? null : null;
+      const typed = couponCode ? (await loadOfferByCode(couponCode, offerCtx))?.winner ?? null : null;
       ({ offers, coupon } = chooseDiscounts({ subtotal: offerSubtotal, auto, typed, coupon }));
     } catch {
       /* offer resolution is best-effort for the preview — never blocks a quote */
@@ -194,5 +236,5 @@ export async function quoteCart(body: QuoteInput) {
     loyaltyApplied: body.loyaltyApply,
     signupBonusApplied: bonusApplied
   });
-  return { ...r, taxRatePct: branch.taxRatePct, zone, zoneBlock };
+  return { ...r, taxRatePct: branch.taxRatePct, zone, zoneBlock, autoCoupon };
 }

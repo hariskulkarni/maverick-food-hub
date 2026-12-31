@@ -105,6 +105,15 @@ export function isCategoryAvailableNow(category: CategoryLite, now: Date = new D
   };
 }
 
+/**
+ * A dish's own schedule, by the same rules. The dish editor saves a 0–0 row for a day that is off, and promises
+ * that all days off means "no schedule": such a dish, like one never scheduled, follows its category.
+ */
+export function isDishAvailableNow(schedule: ScheduleRow[] | undefined, now: Date = new Date()): AvailabilityResult {
+  const open = (schedule ?? []).filter((r) => r.endMin > r.startMin);
+  return isCategoryAvailableNow({ id: '', isActive: true, scheduleEnabled: open.length > 0, availabilities: open }, now);
+}
+
 /** Sugar over the resolver — returns just the boolean. */
 export function categoryOpenNow(category: CategoryLite, now: Date = new Date()): boolean {
   return isCategoryAvailableNow(category, now).available;

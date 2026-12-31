@@ -51,6 +51,7 @@ export default async function KitchenPage() {
         restaurants={scope.restaurants}
         initialSettings={await loadKitchenSettings(prisma, scope.branchIds)}
         initial={JSON.parse(JSON.stringify(decorated))}
+        renderedAt={Date.now()}
       />
       <StaffOrderAlerts />
     </div>

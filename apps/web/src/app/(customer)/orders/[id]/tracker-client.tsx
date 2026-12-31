@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
-import { cn, fmtDate, STATUS_LABELS, STATUS_PROGRESSION } from '@/lib/utils';
+import { cn, customerStatusLabel, fmtDate, orderSteps } from '@/lib/utils';
 import { useSSE } from '@/hooks/use-sse';
 import { toast } from 'sonner';
 import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText, Download } from 'lucide-react';
@@ -149,7 +149,9 @@ export function OrderTrackerClient({
 
   const liveEta = onTheWay && eta?.etaMin != null ? { ...eta, minutes: eta.etaMin, estimate: eta.routeSource !== 'road' } : null;
 
-  const idx = STATUS_PROGRESSION.indexOf(order.status as any);
+  const steps = orderSteps(order.fulfillmentType);
+  const label = (status: string) => customerStatusLabel(status, order.fulfillmentType);
+  const idx = steps.indexOf(order.status);
   const isTerminal = /^(CANCELLED|REFUND)/.test(order.status);
   const isDelivered = order.status === 'DELIVERED';
   // REFUND_PENDING without a refund is our own queue for review. A refund label would suggest one.
@@ -176,7 +178,7 @@ export function OrderTrackerClient({
         <div>
           <h1 className="display text-xl md:text-2xl lg:text-3xl font-semibold flex items-center gap-2 md:gap-3 flex-wrap">
             <span>Order <span className="font-mono">{order.code}</span></span>
-            <OrderStatusBadge status={underReview ? events.at(-1)?.status ?? order.status : order.status} />
+            <OrderStatusBadge status={underReview ? events.at(-1)?.status ?? order.status : order.status} fulfillmentType={order.fulfillmentType} />
           </h1>
           <p className="text-sm text-muted-foreground">Placed {fmtDate(order.placedAt)}</p>
           {isTerminal && order.cancelReason && <p className="mt-1 text-sm">Why it was cancelled: {order.cancelReason}</p>}
@@ -232,16 +234,16 @@ export function OrderTrackerClient({
             )}
             {/* Read out only when the time or the news changes, never every minute. */}
             <p role="status" className="sr-only">{prep?.announce}</p>
-            <Stepper progression={STATUS_PROGRESSION as readonly string[]} idx={idx} />
+            <Stepper progression={steps} idx={idx} label={label} />
             <div className="mt-5 flex items-center justify-between text-sm">
               <p className="text-muted-foreground">
                 {idx < 0 && (canPayNow(order) ? 'Starts once your payment is confirmed.' : 'Waiting for confirmation…')}
                 {idx >= 0 && !isDelivered && (
                   <>
-                    Currently: <span className="font-medium text-foreground">{STATUS_LABELS[order.status]}</span>
+                    Currently: <span className="font-medium text-foreground">{label(order.status)}</span>
                   </>
                 )}
-                {isDelivered && <span className="text-success font-medium inline-flex items-center gap-1.5"><Sparkles className="size-4" /> Delivered — hope you enjoy your meal!</span>}
+                {isDelivered && <span className="text-success font-medium inline-flex items-center gap-1.5"><Sparkles className="size-4" /> {label('DELIVERED')} — hope you enjoy your meal!</span>}
               </p>
               {etaMins != null && (
                 <div className="text-xs text-muted-foreground inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 font-medium">
@@ -261,7 +263,7 @@ export function OrderTrackerClient({
               <CheckCircle2 className="size-7" />
             </div>
             <div className="flex-1">
-              <div className="display text-xl font-semibold">Delivered. Enjoy! 🎉</div>
+              <div className="display text-xl font-semibold">{label('DELIVERED')}. Enjoy! 🎉</div>
               <div className="text-sm text-muted-foreground">{order.fulfillmentType === 'DELIVERY' ? 'Your order arrived at the door.' : 'Your order is complete.'}</div>
             </div>
           </CardContent>
@@ -345,7 +347,7 @@ export function OrderTrackerClient({
               {Number(order.packagingFee ?? 0) > 0 && (
                 <Row label="Restaurant Packaging" value={exactMoney(Number(order.packagingFee))} />
               )}
-              <Row label="Delivery" value={exactMoney(Number(order.deliveryFee))} />
+              {(order.fulfillmentType === 'DELIVERY' || Number(order.deliveryFee) > 0) && <Row label="Delivery" value={exactMoney(Number(order.deliveryFee))} />}
               <div className="flex justify-between border-t pt-2 mt-2 text-base font-semibold">
                 <span>Total</span><span className="text-primary">{exactMoney(Number(order.total))}</span>
               </div>
@@ -378,7 +380,7 @@ export function OrderTrackerClient({
             </Card>
           )}
 
-          {order.deliveryOtp && !isDelivered && !isTerminal && !order.deliveryOtpVerified && (
+          {order.deliveryOtp && !isUnpaid(order.status) && !isDelivered && !isTerminal && !order.deliveryOtpVerified && (
             <DeliveryOtpCard otp={order.deliveryOtp} status={order.status} />
           )}
 
@@ -393,7 +395,9 @@ export function OrderTrackerClient({
             </Card>
           )}
 
-          {!isDelivered && !isTerminal && <PushToggle />}
+          {!isDelivered && !isTerminal && (
+            <PushToggle description={order.fulfillmentType === 'DELIVERY' ? undefined : 'Get push alerts when your order is confirmed, being prepared and ready.'} />
+          )}
 
           {isDelivered && (
             <Card className="card-lift">
@@ -420,7 +424,7 @@ export function OrderTrackerClient({
                   <li key={i} className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
                       <span className="size-1.5 rounded-full bg-primary" />
-                      {STATUS_LABELS[e.status as keyof typeof STATUS_LABELS] ?? e.status}
+                      {label(e.status)}
                     </span>
                     <span className="text-muted-foreground text-xs font-mono">{new Date(e.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: IST_TIME_ZONE })}</span>
                   </li>
@@ -438,7 +442,7 @@ export function OrderTrackerClient({
                 <CardContent className="p-3 flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-sm">
                     <span className="size-2 rounded-full bg-primary" />
-                    {STATUS_LABELS[e.status as keyof typeof STATUS_LABELS] ?? e.status}
+                    {label(e.status)}
                   </span>
                   <span className="text-muted-foreground text-xs font-mono">
                     {new Date(e.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: IST_TIME_ZONE })}
@@ -529,7 +533,7 @@ function FeedbackCta({ hasFeedback, windowClosed, onOpen }: { hasFeedback: boole
 
 const ICONS: any = { RECEIVED: CheckCircle2, ACCEPTED: CheckCircle2, PREPARING: ChefHat, READY: Package, OUT_FOR_DELIVERY: Bike, DELIVERED: CheckCircle2 };
 
-function Stepper({ progression, idx }: { progression: readonly string[]; idx: number }) {
+function Stepper({ progression, idx, label }: { progression: readonly string[]; idx: number; label: (status: string) => string }) {
   const pct = idx < 0 ? 0 : (idx / (progression.length - 1)) * 100;
   return (
     <div className="relative">
@@ -557,13 +561,13 @@ function Stepper({ progression, idx }: { progression: readonly string[]; idx: nu
                 i <= idx ? 'font-semibold' : 'text-muted-foreground'
               }`}
             >
-              {STATUS_LABELS[s as keyof typeof STATUS_LABELS]}
+              {label(s)}
             </span>
           </li>
         ))}
       </ol>
 
-      {/* md+: original horizontal 5-up stepper. */}
+      {/* md+: horizontal stepper, one column per step. */}
       <div className="hidden md:block relative">
         <div className="absolute left-5 right-5 top-5 h-1 rounded-full bg-muted overflow-hidden">
           <div
@@ -571,13 +575,13 @@ function Stepper({ progression, idx }: { progression: readonly string[]; idx: nu
             style={{ width: `${pct}%`, backgroundSize: '200% 100%' }}
           />
         </div>
-        <div className="relative grid grid-cols-5 gap-2">
+        <div className="relative grid gap-2" style={{ gridTemplateColumns: `repeat(${progression.length}, minmax(0, 1fr))` }}>
           {progression.map((s, i) => (
             <Step
               key={s}
               done={i <= idx}
               active={i === idx}
-              label={STATUS_LABELS[s as keyof typeof STATUS_LABELS]}
+              label={label(s)}
               icon={ICONS[s]}
             />
           ))}

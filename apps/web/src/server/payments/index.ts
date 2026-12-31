@@ -134,28 +134,28 @@ export interface PaymentProvider {
 /**
  * Which gateway is configured for a restaurant, without building the adapter.
  *
- * Order of preference when a tenant has connected both: PhonePe first. It is
- * the India-first rail (UPI intent + QR, lower MDR on UPI) and a restaurant that
- * has gone to the trouble of onboarding a PhonePe merchant account has signalled
- * that intent. A tenant on Razorpay only is unaffected.
+ * When both are connected, Razorpay is used. PhonePe still wins when Razorpay
+ * cannot take a payment now, or when the restaurant has its own PhonePe and only
+ * its parent's Razorpay: its money must not move to another account.
+ * This picks for NEW payments; an existing one is checked and refunded where it was made.
  */
 export async function resolveGatewayKey(restaurantId?: string | null): Promise<GatewayKey | null> {
   if (restaurantId) {
     // Inherited lookups so a child outlet in a restaurant group routes through
     // the parent brand's gateway without being connected individually.
+    const pp = await getConfigInherited(restaurantId, 'PHONEPE').catch(() => null);
+    const phonePe = pp?.config.clientId && pp.config.clientSecret ? pp : null;
     try {
-      const pp = (await getConfigInherited(restaurantId, 'PHONEPE'))?.config;
-      if (pp?.clientId && pp?.clientSecret) return 'PHONEPE';
-    } catch {
-      /* fall through */
-    }
-    try {
-      const rp = (await getConfigInherited(restaurantId, 'RAZORPAY'))?.config;
-      if (rp?.keyId && rp?.keySecret) return 'RAZORPAY';
+      const rp = await getConfigInherited(restaurantId, 'RAZORPAY');
+      if (rp?.config.keyId && rp.config.keySecret) {
+        if (!phonePe) return 'RAZORPAY';
+        return (rp.inherited && !phonePe.inherited) || !(await resolveRazorpayForNew(restaurantId)) ? 'PHONEPE' : 'RAZORPAY';
+      }
     } catch {
       // This restaurant has Razorpay keys that cannot be used. Its money must not move to the platform account.
-      return null;
+      return phonePe ? 'PHONEPE' : null;
     }
+    if (phonePe) return 'PHONEPE';
   }
   const which = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
   if (which && restaurantId && !(await mayUsePlatformGateway(restaurantId))) return null;
@@ -174,7 +174,7 @@ export async function checkoutGateway(restaurantId: string): Promise<GatewayKey 
  * Resolve the payment provider for the given restaurant.
  *
  * Priority:
- *   1. Per-restaurant `IntegrationCredential` (PhonePe, then Razorpay).
+ *   1. Per-restaurant `IntegrationCredential` (see resolveGatewayKey).
  *   2. Env-configured gateway (PAYMENT_PROVIDER).
  *   3. Mock (auto-confirms, dev only).
  */

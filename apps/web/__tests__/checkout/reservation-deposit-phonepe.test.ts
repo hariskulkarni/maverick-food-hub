@@ -3,12 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Customer audit P1-11: a PhonePe reservation deposit is confirmed by the Order Status API
 // (no browser signature), never treated as a mock, and only for the exact deposit amount.
 const h = vi.hoisted(() => ({
+  phonePe: null as object | null,
   provider: { name: 'phonepe', verifyPayment: vi.fn() } as { name: string; verifyPayment: ReturnType<typeof vi.fn> },
   confirm: vi.fn(),
   reservation: null as any,
 }));
 vi.mock('@/server/auth', () => ({ auth: async () => ({ user: { id: 'c1', role: 'CUSTOMER' } }) }));
-vi.mock('@/server/payments', () => ({ paymentProvider: async () => h.provider }));
+vi.mock('@/server/payments', () => ({ paymentProvider: async () => (h.phonePe ? { name: 'razorpay' } : h.provider) }));
+vi.mock('@/server/payments/phonepe', () => ({ resolvePhonePeConfig: async () => h.phonePe, phonepeProvider: () => h.provider }));
 vi.mock('@/server/reservations', () => ({ confirmReservation: (...a: unknown[]) => h.confirm(...a) }));
 vi.mock('@/app/api/r/[slug]/reservations/_helpers', () => ({ serializeReservation: (r: unknown) => r }));
 vi.mock('@/server/db', () => ({
@@ -22,6 +24,7 @@ const post = (body: unknown = {}) =>
 
 beforeEach(() => {
   h.confirm.mockReset();
+  h.phonePe = null;
   h.provider.name = 'phonepe';
   h.provider.verifyPayment.mockReset();
   h.reservation = { id: 'res1', customerId: 'c1', status: 'PENDING', depositPaid: false, depositProviderOrderId: 'RES-ABC', depositAmount: 200, branch: { restaurantId: 'r1' } };
@@ -33,6 +36,12 @@ describe('confirm-deposit with PhonePe', () => {
     const res = await post();
     expect(res.status).toBe(200);
     expect(h.provider.verifyPayment).toHaveBeenCalledWith({ merchantOrderId: 'RES-ABC' });
+    expect(h.confirm).toHaveBeenCalledWith('res1', 'T1', { paid: true });
+  });
+  it('an open PhonePe deposit is still checked at PhonePe after new payments moved to Razorpay', async () => {
+    h.phonePe = {};
+    h.provider.verifyPayment.mockResolvedValue({ ok: true, status: 'CAPTURED', amount: 200, providerPaymentId: 'T1' });
+    expect((await post()).status).toBe(200);
     expect(h.confirm).toHaveBeenCalledWith('res1', 'T1', { paid: true });
   });
   it('still pending -> 202, not confirmed', async () => {

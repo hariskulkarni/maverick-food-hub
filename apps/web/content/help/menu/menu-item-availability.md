@@ -39,7 +39,7 @@ To take a whole category off the menu, use the category's **Enabled / Disabled**
 ## Good to know
 
 - Checkout checks availability again on the server, so a customer cannot order an item that was hidden after they opened your page.
-- The **Availability schedule** inside a dish does not block orders today. To limit hours, use a [category schedule](help:menu-categories).
+- The **Availability schedule** inside a dish limits when it can be ordered, in India time. Outside those hours the menu shows it without the **Add** button. With every day off, the dish has no schedule of its own. To limit a whole category, use a [category schedule](help:menu-categories).
 - A combo cannot be ordered while any item inside it is unavailable.
 - Hiding is better than deleting for temporary stock-outs: hidden items keep their photo, price, sizes and add-ons.
 - If you need to stop all orders for a while (not only some items), pause the branch from the Orders page. See [Pause incoming orders](help:restaurant-pause-orders).

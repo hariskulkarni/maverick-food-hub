@@ -35,7 +35,7 @@ Available reports:
 
 ## Group restaurants
 
-If your restaurant heads a group and group report sharing is enabled, the sales chart is rolled up across the group and a **By restaurant (30 days)** table appears. If sharing is off, a note explains that you're seeing only this restaurant's numbers. Downloaded reports always cover every restaurant in the group.
+If your restaurant heads a group and group report sharing is enabled, the sales chart is rolled up across the group and a **By restaurant (30 days)** table appears. If sharing is off, a note explains that you're seeing only this restaurant's numbers. Downloaded reports cover the same restaurants as the page. The line above the date range names them.
 
 ## Good to know
 

@@ -126,4 +126,14 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const STATUS_PROGRESSION = ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
+/** Collected at the counter or eaten there: no rider steps. */
+const COUNTER_PROGRESSION = STATUS_PROGRESSION.filter((s) => s !== 'OUT_FOR_DELIVERY');
+export const orderSteps = (fulfillmentType?: string | null): readonly string[] =>
+  !fulfillmentType || fulfillmentType === 'DELIVERY' ? STATUS_PROGRESSION : COUNTER_PROGRESSION;
+/** What the customer reads for a status: a pickup order is collected, not delivered. */
+export const customerStatusLabel = (status: string, fulfillmentType?: string | null): string =>
+  status === 'DELIVERED' && fulfillmentType === 'PICKUP' ? 'Collected'
+  : status === 'DELIVERED' && fulfillmentType === 'DINE_IN' ? 'Served'
+  : status === 'READY' && fulfillmentType === 'DINE_IN' ? 'Ready'
+  : STATUS_LABELS[status] ?? status;
 export type ActiveStatus = (typeof STATUS_PROGRESSION)[number];

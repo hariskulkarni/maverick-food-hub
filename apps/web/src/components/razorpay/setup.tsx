@@ -300,7 +300,7 @@ function StatusCard({ status: s, busy, reload, goTo, gatewaysHref }: { status: R
     : 'Razorpay is not connected yet';
   const gateway =
     s.activeGateway === 'PHONEPE'
-      ? s.connection === 'CONNECTED' ? 'PhonePe. When both are connected, PhonePe is used and Razorpay waits.' : 'PhonePe'
+      ? s.connection === 'CONNECTED' ? 'PhonePe. Razorpay is connected but not used for new payments.' : 'PhonePe'
       : s.activeGateway === 'RAZORPAY' ? 'Razorpay' : 'None. Customers cannot pay online.';
   const facts: [string, React.ReactNode][] = [
     ['Mode', s.mode === 'live' ? <StatusBadge key="m" tone="success">Live: real money</StatusBadge> : s.mode === 'test' ? <StatusBadge key="m" tone="warning">Test: no real money</StatusBadge> : 'Not set'],

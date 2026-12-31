@@ -106,8 +106,8 @@ describe('setup', () => {
     expect(html).toContain('Ask Bowl Group to fix this');
     expect(html).not.toContain('Disconnect Razorpay');
   });
-  it('says PhonePe is used when both are connected', () => {
-    expect(view({ ...ready, activeGateway: 'PHONEPE' })).toContain('PhonePe is used and Razorpay waits');
+  it('says so when Razorpay is connected but PhonePe takes the payments', () => {
+    expect(view({ ...ready, activeGateway: 'PHONEPE' })).toContain('Razorpay is connected but not used for new payments');
   });
   it('offers a fix step for blockers the restaurant can clear, and another way out for the rest', () => {
     expect(BLOCKER_STEP.KEYS_FAILED).toBe('test');

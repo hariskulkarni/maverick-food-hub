@@ -53,7 +53,8 @@ export function KitchenBoard({
   multi = false,
   restaurants = [],
   initialSettings,
-  initial
+  initial,
+  renderedAt
 }: {
   branchId: string;
   channel?: string;
@@ -63,13 +64,15 @@ export function KitchenBoard({
   /** Kitchen & KOT settings of each branch's restaurant, by branch id. */
   initialSettings: Record<string, KitchenSettings>;
   initial: any[];
+  /** Server time of this render: the browser's first draw must use the same clock, or React error #418 follows. */
+  renderedAt: number;
 }) {
   const [orders, setOrders] = useState<any[]>(initial);
   const [settings, setSettings] = useState(initialSettings);
   // How the screen looks follows the selected restaurant; each order follows its own.
   const own = settings[branchId] ?? STANDARD;
   const settingsFor = (o?: { branchId?: string }) => settings[o?.branchId ?? ''] ?? own;
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(renderedAt);
   // Orders nobody has accepted yet ring from the start, so a reload cannot silence them.
   const [unacked, setUnacked] = useState<Set<string>>(() => new Set(initial.filter((o: any) => o.status === 'RECEIVED').map((o: any) => o.id)));
   // Per-restaurant filter for the consolidated (umbrella) kitchen console.
@@ -106,7 +109,7 @@ export function KitchenBoard({
   // full order list from /api/kitchen/orders. The badge in the header turns
   // amber if the snapshot is older than 30s, which is the operator's hint
   // that real-time may be silently broken (sleep, nginx, network).
-  const [lastSyncAt, setLastSyncAt] = useState<number>(Date.now());
+  const [lastSyncAt, setLastSyncAt] = useState<number>(renderedAt);
   const [refreshing, setRefreshing] = useState(false);
   // Suppresses the chime-on-new-order when the snapshot refresh introduces
   // an order that was already known to the server (e.g. tab returning from

@@ -64,6 +64,8 @@ export function AdminMessagesClient({
   const [conversations, setConversations] = useState<Conversation[]>(initialConversations);
   const [riders] = useState<Rider[]>(initialRiders);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** Rider picked under New who has not been written to yet. */
+  const [newRider, setNewRider] = useState<Rider | null>(null);
   const [thread, setThread] = useState<Conversation | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadError, setThreadError] = useState<string | null>(null);
@@ -139,27 +141,20 @@ export function AdminMessagesClient({
 
   async function send() {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!text || sending || (!activeId && !newRider)) return;
     setSending(true);
     try {
-      const convoId = activeId;
-      let res: Response;
-      if (convoId) {
-        res = await fetch(`/api/admin/messages/${convoId}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ body: text }),
-        });
-      } else {
-        // Shouldn't happen — composer is only shown with an active thread.
-        throw new Error('No conversation selected');
-      }
+      // The first message to a rider also creates the conversation.
+      const res = await fetch(newRider ? '/api/admin/messages' : `/api/admin/messages/${activeId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ riderId: newRider?.id, body: text }),
+      });
       if (!res.ok) throw new Error(await res.text());
       const { conversation } = (await res.json()) as { conversation: Conversation };
       setThread(conversation);
-      setConversations((prev) =>
-        prev.map((c) => (c.id === conversation.id ? { ...conversation } : c))
-      );
+      setConversations((prev) => [conversation, ...prev.filter((c) => c.id !== conversation.id)]);
+      if (newRider) openConversation(conversation.id);
       setDraft('');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to send');
@@ -168,30 +163,20 @@ export function AdminMessagesClient({
     }
   }
 
-  async function startChat(rider: Rider) {
-    if (sending) return;
-    setSending(true);
-    try {
-      const res = await fetch('/api/admin/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ riderId: rider.id, body: `Hi ${rider.name ?? 'there'} 👋` }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      const { conversation } = (await res.json()) as { conversation: Conversation };
-      setConversations((prev) => {
-        const without = prev.filter((c) => c.id !== conversation.id);
-        return [conversation, ...without];
-      });
-      setPicking(false);
-      setRiderQuery('');
-      setActiveId(conversation.id);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Failed to start chat');
-    } finally {
-      setSending(false);
-    }
+  function openConversation(id: string) {
+    setNewRider(null);
+    setActiveId(id);
   }
+
+  /** Opens an empty chat. Nothing is saved or sent until staff press Send. */
+  function startChat(rider: Rider) {
+    setActiveId(null);
+    setNewRider(rider);
+    setPicking(false);
+    setRiderQuery('');
+  }
+
+  const chatRider = newRider ?? thread?.rider ?? null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
@@ -263,7 +248,8 @@ export function AdminMessagesClient({
                 {sortedConversations.map((c) => (
                   <li key={c.id}>
                     <button
-                      onClick={() => setActiveId(c.id)}
+                      onClick={() => openConversation(c.id)}
+                      disabled={sending}
                       className={`flex w-full items-start gap-2.5 p-3 text-left transition-colors hover:bg-muted/40 ${
                         activeId === c.id ? 'bg-muted/60' : ''
                       }`}
@@ -300,7 +286,7 @@ export function AdminMessagesClient({
 
       {/* ── Right: thread + composer ────────────────────────────────────── */}
       <Card className="flex min-h-[60vh] flex-col overflow-hidden">
-        {!activeId ? (
+        {!activeId && !newRider ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <EmptyState
               icon={MessageSquare}
@@ -311,24 +297,28 @@ export function AdminMessagesClient({
         ) : (
           <>
             <div className="flex items-center gap-2.5 border-b p-3">
-              <RiderAvatar rider={thread?.rider ?? null} />
+              <RiderAvatar rider={chatRider} />
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold">
-                  {thread?.rider?.name ?? 'Rider'}
+                  {chatRider?.name ?? 'Rider'}
                 </div>
-                {thread?.rider?.phone && (
+                {chatRider?.phone && (
                   <a
-                    href={`tel:${thread.rider.phone}`}
+                    href={`tel:${chatRider.phone}`}
                     className="text-[11px] font-mono text-primary hover:underline"
                   >
-                    {thread.rider.phone}
+                    {chatRider.phone}
                   </a>
                 )}
               </div>
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto bg-muted/20 p-4">
-              {threadLoading && !thread ? (
+              {newRider ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">
+                  No messages yet. Nothing is sent until you press Send.
+                </p>
+              ) : threadLoading && !thread ? (
                 <div className="flex items-center justify-center py-10 text-muted-foreground">
                   <Loader2 className="size-5 animate-spin" />
                 </div>
@@ -336,7 +326,7 @@ export function AdminMessagesClient({
                 <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-destructive">
                   <AlertCircle className="size-6" />
                   <span>{threadError}</span>
-                  <Button size="sm" variant="outline" onClick={() => loadThread(activeId)}>
+                  <Button size="sm" variant="outline" onClick={() => activeId && loadThread(activeId)}>
                     Retry
                   </Button>
                 </div>
@@ -364,7 +354,7 @@ export function AdminMessagesClient({
                   placeholder={`Message as ${restaurantName}…`}
                   className="min-h-[44px] flex-1 resize-none"
                 />
-                <Button onClick={send} disabled={sending || !draft.trim()}>
+                <Button onClick={send} disabled={sending || !draft.trim()} aria-label="Send">
                   {sending ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (

@@ -11,6 +11,7 @@ interface Mounted { cells: Cell[]; at: number; dirty: boolean; effects: (() => v
 /** The component being rendered. */
 let now: Mounted;
 
+const same = (a?: unknown[], b?: unknown[]) => !!a && !!b && b.every((d, i) => Object.is(d, a[i]));
 const next = (init: () => Cell): Cell => (now.cells[now.at++] ??= init()) as Cell;
 
 export const hooks = {
@@ -24,9 +25,15 @@ export const hooks = {
       if (!Object.is(value, cell.value)) { cell.value = value; mine.dirty = true; }
     }];
   },
+  useMemo(make: () => unknown, deps?: unknown[]) {
+    const cell = next(() => ({}));
+    if (!same(cell.deps, deps)) { cell.deps = deps ?? []; cell.value = make(); }
+    return cell.value;
+  },
+  useCallback: (fn: unknown, deps?: unknown[]): unknown => hooks.useMemo(() => fn, deps),
   useEffect(run: () => void | (() => void), deps?: unknown[]) {
     const cell = next(() => ({}));
-    if (cell.deps && deps && deps.every((d, i) => Object.is(d, cell.deps![i]))) return;
+    if (same(cell.deps, deps)) return;
     cell.deps = deps ?? [];
     now.effects.push(() => { cell.cleanup?.(); cell.cleanup = run(); });
   }

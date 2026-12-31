@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
-import { CalendarClock, Check, Armchair, CircleCheck, UserX, X } from 'lucide-react';
+import { CalendarClock, Check, Armchair, IndianRupee, CircleCheck, UserX, X } from 'lucide-react';
 import { HelpButton } from '@/components/help/help-button';
 
 type Status = 'PENDING' | 'CONFIRMED' | 'SEATED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
@@ -59,7 +59,7 @@ export function ReservationsClient({
     [filter, initial]
   );
 
-  async function act(r: Reservation, action: 'confirm' | 'seat' | 'complete' | 'noshow' | 'cancel') {
+  async function act(r: Reservation, action: 'confirm' | 'deposit' | 'seat' | 'complete' | 'noshow' | 'cancel') {
     let reason: string | undefined;
     if (action === 'cancel') {
       const deposit = r.depositPaid && r.depositAmount > 0
@@ -69,6 +69,7 @@ export function ReservationsClient({
       if (typed === null) return; // closed the box: keep the reservation
       reason = typed.trim() || undefined;
     }
+    if (action === 'deposit' && !window.confirm(`Have you received the ₹${r.depositAmount} deposit for ${r.code}? It will be taken off the guest's dine-in bill.`)) return;
     setBusyId(r.id);
     try {
       const res = await fetch(`/api/admin/reservations/${r.id}`, {
@@ -146,6 +147,9 @@ export function ReservationsClient({
                 <div className="flex flex-wrap gap-1">
                   {(r.status === 'PENDING') && (
                     <Action onClick={() => act(r, 'confirm')} busy={busyId === r.id} icon={Check}>Confirm</Action>
+                  )}
+                  {!r.depositPaid && r.depositAmount > 0 && ['PENDING', 'CONFIRMED', 'SEATED'].includes(r.status) && (
+                    <Action onClick={() => act(r, 'deposit')} busy={busyId === r.id} icon={IndianRupee}>Deposit received</Action>
                   )}
                   {(r.status === 'PENDING' || r.status === 'CONFIRMED') && (
                     <Action onClick={() => act(r, 'seat')} busy={busyId === r.id} icon={Armchair}>Seat</Action>

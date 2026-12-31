@@ -74,6 +74,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const [addressId, setAddressId] = useState<string>(addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? '');
   const [coupon, setCoupon] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  /** The customer took the automatic coupon off. */
+  const [autoDeclined, setAutoDeclined] = useState(false);
   const [walletApply, setWalletApply] = useState(false);
   const [loyaltyApply, setLoyaltyApply] = useState(false);
   // The online choice submits the tenant's actual gateway as the PaymentMethod,
@@ -178,6 +180,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
             selectedModifierOptionIds: l.selectedModifierOptionIds ?? undefined
           })),
           couponCode: appliedCoupon || undefined,
+          autoCoupon: !autoDeclined,
           walletApply: walletApply ? Math.min(walletBalance, 500) : 0,
           loyaltyApply: loyaltyApply ? Math.min(loyaltyPoints, LOYALTY_MAX_REDEEM_PER_ORDER) : 0
         })
@@ -194,7 +197,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       if (!cancelled) { setPricing(null); setQuoteError('We could not price your cart. Check your connection and try again.'); }
     });
     return () => { cancelled = true; };
-  }, [lines, addressId, appliedCoupon, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType]);
+  }, [lines, addressId, appliedCoupon, autoDeclined, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType]);
 
   // Re-check the qualifying freebie whenever the subtotal changes. Public
   // endpoint, resolved by restaurant slug — reuses the core selection engine.
@@ -279,7 +282,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
           selectedVariantId: l.selectedVariantId ?? undefined,
           selectedModifierOptionIds: l.selectedModifierOptionIds ?? undefined
         })),
-        couponCode: appliedCoupon || undefined,
+        couponCode: appliedCoupon || pricing?.autoCoupon || undefined,
         paymentMethod: method,
         paymentRail: viaYoupi ? 'youpi' : undefined,
         customerNotes: notes,
@@ -459,6 +462,12 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
             {/* "Applied" reflects the TOTAL discount (legacy coupon + new offer
                 engine), since codes like TEST99 live in the Offer engine and
                 never set the legacy couponApplied flag. */}
+            {pricing?.autoCoupon && pricing.couponApplied && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <p className="text-success">✓ Code {pricing.autoCoupon} added for you. You save {exactMoney(pricing.discountAmount)}</p>
+                <Button size="sm" variant="ghost" onClick={() => setAutoDeclined(true)}>Remove</Button>
+              </div>
+            )}
             {appliedCoupon && pricing && pricing.discountAmount > 0 && (
               <p className="mt-2 text-sm text-success">✓ Discount applied — you saved {exactMoney(pricing.discountAmount)}</p>
             )}

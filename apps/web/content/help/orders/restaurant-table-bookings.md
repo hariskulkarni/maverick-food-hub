@@ -36,7 +36,8 @@ Tap the pencil to edit a table. Tap the power button to deactivate a table, and 
 
 Open **Admin > Reservations**. Use the filters **All**, **Pending**, **Confirmed**, **Seated**, **Completed**, **Cancelled** and **No-show**.
 
-- **Confirm** accepts a pending booking. It also marks the deposit as paid, so tap it only after you have the money.
+- **Confirm** accepts a pending booking. It does not change the deposit.
+- **Deposit received** records a deposit you took yourself, for example in cash. Tap it only after you have the money.
 - **Seat** when the guests sit down.
 - **Complete** when they leave.
 - **No-show** when nobody comes.

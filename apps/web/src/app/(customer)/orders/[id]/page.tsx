@@ -5,7 +5,7 @@ import { findFeedbackByOrder, FEEDBACK_WINDOW_MS } from '@/server/feedback';
 import { resolveGoogleReviewUrl } from '@/server/reviews/acquisition';
 import { OrderTrackerClient } from './tracker-client';
 import { moneyBack, refundBankRef, sentAgain } from '@/lib/checkout-helpers';
-import { CUSTOMER_ORDER_INCLUDE } from '@/server/customer-order-view';
+import { CUSTOMER_ORDER_INCLUDE, withoutUnpaidCodes } from '@/server/customer-order-view';
 
 export const metadata = { title: 'Order' };
 
@@ -46,7 +46,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   return (
     <OrderTrackerClient
-      order={JSON.parse(JSON.stringify(o))}
+      order={JSON.parse(JSON.stringify(withoutUnpaidCodes(o)))}
       // providerData stays on the server; only the bank reference goes to the browser.
       refunds={refunds.filter((r) => !sentAgain(r, refunds)).map((r) => ({
         id: r.id,

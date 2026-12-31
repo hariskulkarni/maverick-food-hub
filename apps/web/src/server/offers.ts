@@ -111,7 +111,7 @@ export async function couponCodeExistsElsewhere(code: string, customerId: string
 // ── First order ───────────────────────────────────────────────────────────
 
 /** Orders that never happened: they do not make the next one a second order. */
-const NOT_ORDERED: OrderStatus[] = ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'];
+export const NOT_ORDERED: OrderStatus[] = ['CANCELLED', 'PAYMENT_FAILED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'];
 
 /** Keyed: without the server's secret nobody can find the phone by hashing every number. A new secret forgets old phones. */
 export function orderedPhoneHash(phone: string): string {

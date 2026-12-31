@@ -17,18 +17,20 @@ const PRESETS = [
 
 const REASONS = ['Too busy', 'Out of stock', 'Equipment issue', 'Closing early', 'Other'];
 
-export function PauseControl({ branchId, initial, notOpen = null }: {
+export function PauseControl({ branchId, initial, notOpen = null, renderedAt }: {
   branchId: string;
   initial: Status;
   /** Why customers find it closed although it is not paused (outside opening hours, switched off). */
   notOpen?: string | null;
+  /** Server time of this render: the browser's first draw must use the same clock, or React error #418 follows. */
+  renderedAt: number;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>(initial);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState<string>(REASONS[0]);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(renderedAt);
 
   // Tick once per second so the "X min left" pill stays fresh.
   useEffect(() => {

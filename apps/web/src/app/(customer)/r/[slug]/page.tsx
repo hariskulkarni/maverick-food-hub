@@ -17,7 +17,7 @@ import { HeartButton } from '@/components/heart-button';
 import { money } from '@/lib/utils';
 import { COMBO_IMAGES, FOOD_FALLBACK } from '@/lib/food-images';
 import { MapPin, ShieldCheck, Star, Flame } from 'lucide-react';
-import { isCategoryAvailableNow, formatNextOpenLabel } from '@/server/category-availability';
+import { isCategoryAvailableNow, isDishAvailableNow, formatNextOpenLabel, type ScheduleRow } from '@/server/category-availability';
 import { OfferCards } from './offer-cards';
 import { priceForItem, priceForCombo } from '@/server/happy-hours';
 import { HappyHourBanner } from './happy-hour-banner';
@@ -89,6 +89,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
   };
 }
+
+/** Set while a dish is outside its own schedule. */
+const dishNotServed = (dish: { availabilities?: ScheduleRow[] }, now: Date): string | null => {
+  const status = isDishAvailableNow(dish.availabilities, now);
+  return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
+};
 
 export default async function RestaurantPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -398,6 +404,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                 isFavorited: favItemSet.has(t.id),
                 variants: [],
                 modifierGroups: [],
+                notServed: dishNotServed(t, now),
               };
               return <MenuItemCard key={t.id} item={item} branchId={branch.id} />;
             })}
@@ -533,6 +540,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                       isFavorited: favItemSet.has(m.id),
                       variants,
                       modifierGroups,
+                      notServed: dishNotServed(m, now),
                     };
                   }),
                 };

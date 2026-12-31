@@ -121,7 +121,7 @@ export function RiderSupportClient({ initial }: { initial: Ticket[] }) {
                           {t.messageCount}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{relTime(t.lastActivityAt)}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground" suppressHydrationWarning>{relTime(t.lastActivityAt)}</td>
                       <td className="px-4 py-3 text-right">
                         <Button
                           size="sm"

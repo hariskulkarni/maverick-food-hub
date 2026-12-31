@@ -111,6 +111,46 @@ export async function resolveGroupContext(restaurantId: string): Promise<GroupCo
   };
 }
 
+export interface GroupReport {
+  /** True when we should render the group rollup UI (real group + sharing on). */
+  rollup: boolean;
+  /** True when the active restaurant is a real group parent (children exist). */
+  isGroup: boolean;
+  /** True when rollup is *available* but switched off via groupShareReports. */
+  rollupAvailableButOff: boolean;
+  ctx: GroupContext;
+  /** Branch ids the headline metrics should span (group branches, or ALL of this restaurant's branches). */
+  branchIds: string[];
+}
+
+/**
+ * Decide the reporting scope for the active restaurant. Without a rollup the
+ * scope is EVERY branch of this restaurant (not just its primary — P1-9); when
+ * we roll up we span every group branch instead.
+ */
+export async function resolveGroupReport(restaurantId: string): Promise<GroupReport> {
+  const ctx = await resolveGroupContext(restaurantId);
+  let shareReports = false;
+  if (ctx.isGroup) {
+    const root = await prisma.restaurant.findUnique({
+      where: { id: ctx.rootId },
+      select: { groupShareReports: true },
+    });
+    shareReports = !!root?.groupShareReports;
+  }
+  const rollup = ctx.isGroup && shareReports;
+  const ownBranchIds = rollup
+    ? []
+    : (await prisma.branch.findMany({ where: { restaurantId }, select: { id: true } })).map((b) => b.id);
+  return {
+    rollup,
+    isGroup: ctx.isGroup,
+    rollupAvailableButOff: ctx.isGroup && !shareReports,
+    ctx,
+    branchIds: rollup ? ctx.branchIds : ownBranchIds,
+  };
+}
+
 /**
  * Authorize the caller to act on `targetRestaurantId` within the group rooted at
  * the caller's active restaurant. The parent owner (active = a group root) may

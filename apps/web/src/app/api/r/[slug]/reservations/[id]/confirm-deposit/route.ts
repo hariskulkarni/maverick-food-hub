@@ -19,6 +19,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Role, ReservationStatus } from '@prisma/client';
 import { paymentProvider } from '@/server/payments';
+import { phonepeProvider, resolvePhonePeConfig } from '@/server/payments/phonepe';
 import { confirmReservation } from '@/server/reservations';
 import { serializeReservation } from '../../_helpers';
 
@@ -73,7 +74,9 @@ export async function POST(
     );
   }
 
-  const provider = await paymentProvider(reservation.branch.restaurantId);
+  // Only PhonePe opens deposits online, so an open one is asked about there even if new payments now use Razorpay.
+  const phonePe = reservation.depositProviderOrderId ? await resolvePhonePeConfig(reservation.branch.restaurantId) : null;
+  const provider = phonePe ? phonepeProvider(phonePe) : await paymentProvider(reservation.branch.restaurantId);
 
   // Mock provider: confirm directly (no real gateway). Decided by provider name,
   // not by any client-supplied flag.

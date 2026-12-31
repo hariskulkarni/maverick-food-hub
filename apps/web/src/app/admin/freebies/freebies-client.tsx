@@ -112,7 +112,8 @@ export function FreebiesClient({
           <DialogTrigger asChild>
             <Button onClick={openNew} disabled={menuItems.length === 0}><Plus className="size-4" /> Add freebie</Button>
           </DialogTrigger>
-          <FreebieDialog editing={editing} menuItems={menuItems} onDone={() => { setOpen(false); router.refresh(); }} />
+          {/* Mounted per opening: the form copies its row into state once. */}
+          {open && <FreebieDialog editing={editing} menuItems={menuItems} onDone={() => { setOpen(false); router.refresh(); }} />}
         </Dialog>
       </header>
 

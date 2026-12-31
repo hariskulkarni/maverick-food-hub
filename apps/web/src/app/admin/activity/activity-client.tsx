@@ -153,7 +153,7 @@ export default function ActivityClient({ rows }: { rows: ActivityRow[] }) {
                     <div className="flex-1 min-w-0">
                       <div className="text-sm">
                         {summarise(r)}{' '}
-                        <span className="text-muted-foreground">({r.actorRole ?? 'ADMIN'}, {relativeTime(r.createdAt)})</span>
+                        <span className="text-muted-foreground" suppressHydrationWarning>({r.actorRole ?? 'ADMIN'}, {relativeTime(r.createdAt)})</span>
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                         <Badge variant="secondary" className="font-mono text-[10px]">{r.action}</Badge>

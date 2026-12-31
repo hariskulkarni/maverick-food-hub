@@ -49,6 +49,8 @@ interface Props {
    *  to the SSE stream — keeps every online rider's pin fresh even if an SSE
    *  frame is dropped. */
   pollUrl?: string;
+  /** Server time of this render: the browser's first draw must use the same clock, or React error #418 follows. */
+  renderedAt: number;
 }
 
 const STATUS_TABS: { id: StatusFilter; label: string }[] = [
@@ -59,7 +61,7 @@ const STATUS_TABS: { id: StatusFilter; label: string }[] = [
   { id: 'SIGNAL_LOST', label: 'Signal lost' }
 ];
 
-export function LivePlatformClient({ initial, branches, customers: initialCustomers, waiting: initialWaiting = [], waitingOrders, canAssign, isSuperAdmin = true, channel = 'platform:riders', showBranchFilter = true, pollUrl }: Props) {
+export function LivePlatformClient({ initial, branches, customers: initialCustomers, waiting: initialWaiting = [], waitingOrders, canAssign, isSuperAdmin = true, channel = 'platform:riders', showBranchFilter = true, pollUrl, renderedAt }: Props) {
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [branchId, setBranchId] = useState<string>('');
   const [layers, setLayers] = useState<VisibleLayers>({ branches: true, customers: false, trails: false });
@@ -67,7 +69,7 @@ export function LivePlatformClient({ initial, branches, customers: initialCustom
   const [customers, setCustomers] = useState<CustomerPin[]>(initialCustomers);
   const [waiting, setWaiting] = useState<WaitingRider[]>(initialWaiting);
   // Clock for time-based stats ("signal lost", ETA) between data updates.
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(renderedAt);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 5_000);
     return () => clearInterval(t);

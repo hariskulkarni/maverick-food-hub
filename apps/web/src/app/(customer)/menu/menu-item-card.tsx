@@ -37,6 +37,8 @@ export interface MenuItemForCard {
   variants?: ModalVariant[];
   /** Add-on groups. When present (or variants present), tapping "Add" opens the customize modal. */
   modifierGroups?: ModalGroup[];
+  /** Set while the dish is outside its own schedule: shown instead of the Add button. */
+  notServed?: string | null;
 }
 
 export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branchId: string }) {
@@ -170,7 +172,9 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
               display:block + w-100% + max-w-100% on the row and its
               direct child, so the button always spans the card width. */}
           <div className="mic-add-row">
-            {customizable ? (
+            {item.notServed ? (
+              <p className="py-2 text-center text-sm font-medium text-muted-foreground">{item.notServed}</p>
+            ) : customizable ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -284,7 +288,9 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
 
           {/* Button — exactly w-full of the 80/112-px column. The "+ Add"
               text uses text-[11px] on phones so it never overflows. */}
-          {customizable ? (
+          {item.notServed ? (
+            <p className="text-center text-xs font-medium text-muted-foreground">{item.notServed}</p>
+          ) : customizable ? (
             <Button
               size="sm"
               variant="outline"

@@ -60,7 +60,7 @@ export function Counter({
 
   return (
     <span ref={ref} className={className}>
-      {value.toLocaleString()}
+      {value.toLocaleString('en-IN')}
       {suffix}
     </span>
   );

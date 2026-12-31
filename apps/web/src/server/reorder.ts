@@ -1,7 +1,7 @@
 /** Rebuilds a past order as cart lines at today's prices. */
 import { prisma } from './db';
 import { clampTwo } from '@/lib/utils';
-import { isCategoryAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
 import { loadRulesForRestaurant, priceForCombo, priceForItem } from './happy-hours';
 import { MenuSelectionError, resolveLineSelections } from './menu-selections';
 import type { CartLine } from '@/app/(customer)/cart-context';
@@ -38,6 +38,7 @@ export async function buildReorder(orderId: string, customerId: string): Promise
           menuItem: {
             include: {
               category: { include: { availabilities: true } },
+              availabilities: true,
               variants: { orderBy: { sortOrder: 'asc' } },
               modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } }
             }
@@ -63,7 +64,7 @@ export async function buildReorder(orderId: string, customerId: string): Promise
       lines.push({ ...same, kind: 'combo', refId: c.id, name: c.name, unitPrice: effectivePrice, imageUrl: c.imageUrl });
       continue;
     }
-    if (m && m.isAvailable && isCategoryAvailableNow(m.category).available) {
+    if (m && m.isAvailable && isCategoryAvailableNow(m.category).available && isDishAvailableNow(m.availabilities).available) {
       const variant = m.variants.find((v) => v.name === it.selectedVariantName);
       const optionIds = optionIdsFromSummary(it.modifiersSummary, m.modifierGroups.flatMap((g) => g.options));
       const sizeKnown = variant ? true : !it.selectedVariantName && m.variants.length === 0;

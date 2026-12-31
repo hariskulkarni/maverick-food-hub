@@ -15,9 +15,8 @@ language: en
 
 1. Open **Messages** and tap **New**.
 2. Use **Search riders…** to find the rider. A **Dedicated** badge marks your own riders.
-3. Tap the rider.
-
-> Tapping a rider sends a short greeting at once. Tap only the rider you want to write to.
+3. Tap the rider. An empty chat opens.
+4. Type your message and tap the send button. Nothing is sent before that.
 
 ## Reply to a rider
 

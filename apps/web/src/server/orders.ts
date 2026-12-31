@@ -19,7 +19,7 @@ import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './paym
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
-import { isCategoryAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
 import { log } from './log';
 import { brand } from '@/lib/brand';
 import { assertFirstOrder, firstOrderUsed, loadAndApplyOffers, loadOfferByCode, lockCustomer, recordRedemption, type OfferCartLine } from './offers';
@@ -250,6 +250,7 @@ export async function placeOrder(input: PlaceOrderInput) {
         where: { id: it.menuItemId, branchId: input.branchId },
         include: {
           category: { include: { availabilities: true } },
+          availabilities: true,
           variants: { orderBy: { sortOrder: 'asc' } },
           modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } }
         }
@@ -275,6 +276,7 @@ export async function placeOrder(input: PlaceOrderInput) {
             : `category "${m.category.name}" has no active schedule`;
         throw new CheckoutRejectedError(`Cannot order ${m.name}: ${reason}`);
       }
+      if (!isDishAvailableNow(m.availabilities).available) throw new CheckoutRejectedError(`${m.name} is not served right now.`);
       // Variant + modifier resolution. Server-authoritative: the chosen variant
       // price REPLACES the base, and modifier deltas ADD on top. Validation of
       // min/max/required + availability happens here — we never trust client

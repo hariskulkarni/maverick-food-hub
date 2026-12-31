@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isCategoryAvailableNow,
+  isDishAvailableNow,
   categoryOpenNow,
   formatNextOpenLabel,
   partitionByAvailability,
@@ -199,5 +200,19 @@ describe('partitionByAvailability', () => {
     expect(offHours.map((c) => c.id)).toEqual(['lunch']);
     expect(disabled.map((c) => c.id)).toEqual(['disabled']);
     expect(results.size).toBe(4);
+  });
+});
+
+describe('isDishAvailableNow', () => {
+  const off = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, startMin: 0, endMin: 0 }));
+  const wednesdayLunch = off.map((d) => (d.dayOfWeek === 3 ? { ...d, startMin: 11 * 60, endMin: 15 * 60 } : d));
+
+  it('serves a dish only inside its saved hours, in India time', () => {
+    expect(isDishAvailableNow(wednesdayLunch, wed_12pm).available).toBe(true);
+    expect(isDishAvailableNow(wednesdayLunch, wed_10am).available).toBe(false);
+    expect(isDishAvailableNow(wednesdayLunch, fri_3pm).available).toBe(false);
+  });
+  it('a dish without a schedule, or with every day off, is always served', () => {
+    for (const rows of [undefined, [], off]) expect(isDishAvailableNow(rows, wed_8am).available).toBe(true);
   });
 });

@@ -102,7 +102,7 @@ export function RiderSosClient({ initial }: { initial: SosRow[] }) {
                       {r.rider.phone}
                     </span>
                   )}
-                  <span>Triggered {relTime(r.triggeredAt)}</span>
+                  <span suppressHydrationWarning>Triggered {relTime(r.triggeredAt)}</span>
                   {r.lat != null && r.lng != null && (
                     <span className="flex items-center gap-1">
                       <MapPin className="size-3" />

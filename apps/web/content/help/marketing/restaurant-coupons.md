@@ -45,6 +45,6 @@ The discount is capped so it never exceeds the cart subtotal.
 
 - Coupons marked **Expired** in the list are past their end date.
 - A coupon with a future **Valid from** date is refused at checkout until that date – you can create it ahead of a promotion.
-- Of the **Auto-apply rule** choices only **First order only** has an effect today: it limits the code to first orders. A coupon is never added on top of an offer.
+- **Auto-apply rule**: a coupon set to **First order only** or **After N orders** is added at checkout by itself for a signed-in customer it fits. If several fit, the one worth most is used. The customer sees the code and can remove it, and a code they type is used instead. **First order only** also limits a typed code to first orders. **On birthday** and **Custom** have no effect today. A coupon is never added on top of an offer.
 - For automatic discounts, first-order deals, buy-one-get-one and scheduled promotions, use [Offers](help:restaurant-offers) instead – offers have their own eligibility rules and can apply without a code.
 - To print codes on receipts or posters and track redemptions, use [Coupon campaigns](help:restaurant-coupon-campaigns).

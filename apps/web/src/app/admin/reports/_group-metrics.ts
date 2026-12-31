@@ -10,7 +10,7 @@
  * All Decimal totals are converted to Number here before they leave the server.
  */
 import { prisma } from '@/server/db';
-import { resolveGroupContext, type GroupContext } from '@/server/group-scope';
+import type { GroupContext } from '@/server/group-scope';
 import { OrderStatus } from '@prisma/client';
 
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
@@ -22,45 +22,7 @@ const endOfDay = (d = new Date()) => istEndOfDay(d);
 
 const PAID = REVENUE_STATUS_FILTER;
 
-export interface GroupReport {
-  /** True when we should render the group rollup UI (real group + sharing on). */
-  rollup: boolean;
-  /** True when the active restaurant is a real group parent (children exist). */
-  isGroup: boolean;
-  /** True when rollup is *available* but switched off via groupShareReports. */
-  rollupAvailableButOff: boolean;
-  ctx: GroupContext;
-  /** Branch ids the headline metrics should span (group branches, or ALL of this restaurant's branches). */
-  branchIds: string[];
-}
-
-/**
- * Decide the reporting scope for the active restaurant. Without a rollup the
- * scope is EVERY branch of this restaurant (not just its primary — P1-9); when
- * we roll up we span every group branch instead.
- */
-export async function resolveGroupReport(restaurantId: string): Promise<GroupReport> {
-  const ctx = await resolveGroupContext(restaurantId);
-  let shareReports = false;
-  if (ctx.isGroup) {
-    const root = await prisma.restaurant.findUnique({
-      where: { id: ctx.rootId },
-      select: { groupShareReports: true },
-    });
-    shareReports = !!root?.groupShareReports;
-  }
-  const rollup = ctx.isGroup && shareReports;
-  const ownBranchIds = rollup
-    ? []
-    : (await prisma.branch.findMany({ where: { restaurantId }, select: { id: true } })).map((b) => b.id);
-  return {
-    rollup,
-    isGroup: ctx.isGroup,
-    rollupAvailableButOff: ctx.isGroup && !shareReports,
-    ctx,
-    branchIds: rollup ? ctx.branchIds : ownBranchIds,
-  };
-}
+export { resolveGroupReport, type GroupReport } from '@/server/group-scope';
 
 export interface ChildBreakdownRow {
   restaurantId: string;

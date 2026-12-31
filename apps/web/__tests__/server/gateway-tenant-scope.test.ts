@@ -10,7 +10,7 @@ vi.mock('@/server/cache', () => ({
   keys: { integrationConfig: (r: string, p: string) => `${r}:${p}` },
 }));
 
-import { checkoutGateway, paymentProvider } from '@/server/payments';
+import { checkoutGateway, paymentProvider, resolveGatewayKey } from '@/server/payments';
 
 const parents: Record<string, string | null> = { group: null, outlet: 'group', outsider: null, 'outsider-branch': 'outsider' };
 
@@ -32,6 +32,33 @@ describe('gateway tenant scope', () => {
   it("an outlet uses its own group's gateway", async () => {
     expect(await checkoutGateway('outlet')).toBe('RAZORPAY');
     expect((await paymentProvider('outlet')).credentialOwnerId).toBe('group');
+  });
+  describe('PhonePe and Razorpay both connected', () => {
+    const rzpKeys = { keyId: 'rzp_live_FAKE', keySecret: 'fake', webhookSecret: 'fake' };
+    const connect = (rows: Record<string, object>) =>
+      db.prisma.integrationCredential.findUnique.mockImplementation(async ({ where }: { where: { restaurantId_provider: { restaurantId: string; provider: string } } }) => {
+        const c = rows[`${where.restaurantId_provider.restaurantId}:${where.restaurantId_provider.provider}`];
+        return c ? { status: 'CONNECTED', configEncrypted: JSON.stringify(c) } : null;
+      });
+    const phonePe = { clientId: 'A', clientSecret: 'B' };
+
+    it('uses Razorpay', async () => {
+      connect({ 'group:PHONEPE': phonePe, 'group:RAZORPAY': rzpKeys });
+      expect(await checkoutGateway('group')).toBe('RAZORPAY');
+      expect((await paymentProvider('outlet')).name).toBe('razorpay');
+    });
+    it('keeps PhonePe while Razorpay cannot take payments', async () => {
+      connect({ 'group:PHONEPE': phonePe, 'group:RAZORPAY': { ...rzpKeys, webhookSecret: '' } });
+      expect(await checkoutGateway('group')).toBe('PHONEPE');
+    });
+    it("keeps an outlet's own PhonePe over its parent's Razorpay", async () => {
+      connect({ 'outlet:PHONEPE': phonePe, 'group:RAZORPAY': rzpKeys });
+      expect(await resolveGatewayKey('outlet')).toBe('PHONEPE');
+    });
+    it('PhonePe alone is used as before', async () => {
+      connect({ 'group:PHONEPE': phonePe });
+      expect(await checkoutGateway('outlet')).toBe('PHONEPE');
+    });
   });
   it.each(['outsider', 'outsider-branch'])('%s has no online payment until it connects its own', async (id) => {
     expect(await checkoutGateway(id)).toBeNull();

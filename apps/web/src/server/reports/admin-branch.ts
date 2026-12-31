@@ -5,8 +5,8 @@
  */
 
 import { prisma } from '../db';
-import { requireRestaurant, requireTenantAdmin } from '../tenancy';
-import { resolveGroupContext } from '../group-scope';
+import { accessibleOrderScope, requireRestaurant, requireTenantAdmin } from '../tenancy';
+import { resolveGroupReport } from '../group-scope';
 import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 
 export async function requireAdminBranch() {
@@ -19,24 +19,20 @@ export async function requireAdminBranch() {
 }
 
 /**
- * Report scope = every branch the active restaurant's GROUP owns (parent +
- * children), matching the group rollup the Reports page charts already show.
- * For a solo restaurant this is just its own branches. Exports were previously
- * scoped to a single (oldest) branch, so multi-branch/group tenants saw CSV/XLSX
- * totals diverge from the on-screen charts — this aligns them.
+ * What the Reports page shows AND what every download contains, so the two cannot
+ * differ: all outlets of the active restaurant, or of its group when it is the
+ * parent and group report sharing is on.
  * Throws a 401/403/404 Response unless the caller ADMINs the active restaurant.
  */
 export async function requireAdminReportScope() {
   // Reports + exports carry revenue and customer PII → tenant ADMIN only (P1-4).
   const restaurant = await requireTenantAdmin();
-  const group = await resolveGroupContext(restaurant.id);
-  let branchIds = group.branchIds;
-  if (!branchIds || branchIds.length === 0) {
-    const branches = await prisma.branch.findMany({
-      where: { restaurantId: restaurant.id },
-      select: { id: true }
-    });
-    branchIds = branches.map((b) => b.id);
-  }
-  return { restaurant, branchIds };
+  const report = await resolveGroupReport(restaurant.id);
+  if (!report.rollup) return { restaurant, report, branchIds: report.branchIds };
+  // A parent ADMIN who holds only a KITCHEN grant on a child is not its admin: leave that child out.
+  const admin = await accessibleOrderScope({ adminOnly: true });
+  const restaurants = report.ctx.restaurants.filter((r) => admin?.restaurantIds.includes(r.id));
+  const branchIds = report.branchIds.filter((id) => admin?.branchIds.includes(id));
+  const ctx = { ...report.ctx, restaurants, restaurantIds: restaurants.map((r) => r.id), branchIds };
+  return { restaurant, report: { ...report, ctx, branchIds }, branchIds };
 }
