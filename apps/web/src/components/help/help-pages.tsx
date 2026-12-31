@@ -5,6 +5,7 @@
 import { notFound } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { audiencesForRole, parseLanguage } from '@/server/help/audience';
+import { requestLocale } from '@/i18n/request-locale';
 import { getArticle, listCategories } from '@/server/help/articles';
 import { HelpHome } from './help-home';
 import { HelpArticleView } from './help-article-view';
@@ -24,7 +25,7 @@ export async function HelpIndexPage({
   showContact?: boolean;
 }) {
   const session = await auth();
-  const language = parseLanguage(lang);
+  const language = parseLanguage(lang ?? (await requestLocale()));
   const categories = await listCategories(audiencesForRole(session?.user?.role), language);
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
@@ -52,7 +53,7 @@ export async function HelpArticlePage({
   const session = await auth();
   const role = session?.user?.role ?? null;
   const article = /^[a-z0-9-]{1,80}$/.test(slug)
-    ? await getArticle(slug, audiencesForRole(role), parseLanguage(lang), { countView: role !== 'SUPER_ADMIN' })
+    ? await getArticle(slug, audiencesForRole(role), parseLanguage(lang ?? (await requestLocale())), { countView: role !== 'SUPER_ADMIN' })
     : null;
   if (!article) notFound();
   return (

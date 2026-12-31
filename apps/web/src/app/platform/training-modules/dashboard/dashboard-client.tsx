@@ -158,7 +158,7 @@ export function TrainingDashboardClient({
                   <FragmentRow key={l.userId}>
                     <tr className="cursor-pointer hover:bg-muted/30" onClick={() => setOpen(open === l.userId ? null : l.userId)}>
                       <td className="px-4 py-3">
-                        <div className="font-medium">{l.name}</div>
+                        <div className="font-medium" translate="no">{l.name}</div>
                         <div className="text-[11px] text-muted-foreground">{[l.phone, l.restaurant].filter(Boolean).join(' · ')}</div>
                       </td>
                       <td className="px-4 py-3 text-xs">{AUDIENCE_LABEL[l.audience]}</td>

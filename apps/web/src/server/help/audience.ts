@@ -28,6 +28,6 @@ export function audiencesForRole(role: string | null | undefined): HelpAudience[
 }
 
 export function parseLanguage(v: string | null | undefined): HelpLanguage {
-  return v === 'hi' ? 'hi' : 'en';
+  return v === 'hi' || v === 'te' ? v : 'en';
 }
 

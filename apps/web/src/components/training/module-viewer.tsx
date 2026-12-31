@@ -17,7 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { reportApiError } from '@/lib/api-error';
 import { LessonContent, type LessonView } from './lesson-content';
-import { useTrainingLang, type TrainingLang } from './use-training-lang';
+import { TRAINING_LANGS, useTrainingLang, type TrainingLang } from './use-training-lang';
 
 export interface ViewerModule {
   id: string;
@@ -213,14 +213,14 @@ export function ModuleViewer({
         </Link>
         <div className="ml-auto flex items-center gap-1">
           {!preview && mod.languages.length > 1 &&
-            (['en', 'hi'] as TrainingLang[]).filter((l) => mod.languages.includes(l)).map((l) => (
+            (Object.keys(TRAINING_LANGS) as TrainingLang[]).filter((l) => mod.languages.includes(l)).map((l) => (
               <button
                 key={l}
                 type="button"
                 onClick={() => setLang(l)}
                 className={cn('rounded-full border px-3 py-1 text-xs font-medium', lang === l ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground')}
               >
-                {l === 'en' ? 'English' : 'हिन्दी'}
+                {TRAINING_LANGS[l]}
               </button>
             ))}
         </div>

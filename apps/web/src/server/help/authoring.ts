@@ -7,7 +7,7 @@
  * history is never rewritten. The search vector is refreshed after each write.
  */
 import { z } from 'zod';
-import type { HelpArticle, Prisma } from '@prisma/client';
+import type { HelpArticle, HelpLanguage, Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { refreshSearchVector } from './search';
@@ -28,7 +28,7 @@ const audienceEnum = z.enum(['RESTAURANT_ADMIN', 'KITCHEN', 'RIDER', 'CUSTOMER',
 
 export const ArticleInput = z.object({
   slug,
-  language: z.enum(['en', 'hi']).default('en'),
+  language: z.enum(['en', 'hi', 'te']).default('en'),
   title: z.string().trim().min(3).max(200),
   summary: z.string().trim().min(3).max(300),
   body: z.string().trim().min(1).max(50_000),
@@ -77,9 +77,9 @@ function snapshot(a: HelpArticle, actor: Actor, note: string): Prisma.HelpArticl
 
 export class HelpConflictError extends Error {}
 
-async function assertSlugFree(slugValue: string, language: string, exceptId?: string) {
+async function assertSlugFree(slugValue: string, language: HelpLanguage, exceptId?: string) {
   const clash = await prisma.helpArticle.findFirst({
-    where: { slug: slugValue, language: language as 'en' | 'hi', ...(exceptId ? { NOT: { id: exceptId } } : {}) },
+    where: { slug: slugValue, language, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
     select: { id: true },
   });
   if (clash) throw new HelpConflictError(`An article with slug "${slugValue}" (${language}) already exists.`);

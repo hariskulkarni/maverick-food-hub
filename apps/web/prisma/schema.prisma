@@ -4821,6 +4821,7 @@ enum HelpAudience {
 enum HelpLanguage {
   en
   hi
+  te
 }
 
 enum HelpArticleStatus {
