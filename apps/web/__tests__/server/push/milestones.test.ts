@@ -35,6 +35,15 @@ describe('pushOrderMilestone', () => {
     }
   );
 
+  it('the accepted message says when the food is ready, in India time', async () => {
+    h.prisma.webPushSubscription.count.mockResolvedValue(1);
+    const readyAt = new Date('2026-12-28T14:15:00Z');
+    await pushOrderMilestone({ orderId: 'o1', code: 'FL-1', customerId: 'u1', status: 'ACCEPTED', readyAt });
+    await pushOrderMilestone({ orderId: 'o1', code: 'FL-1', customerId: 'u1', status: 'DELIVERED', readyAt });
+    expect(h.sendWebPush.mock.calls[0][1].body).toMatch(/Food ready around 7:45\spm\./);
+    expect(h.sendWebPush.mock.calls[1][1].body).not.toContain('ready');
+  });
+
   it('a cancellation promises no refund; a refund that was sent has its own notice', async () => {
     h.prisma.webPushSubscription.count.mockResolvedValue(1);
     for (const status of ['CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUNDED']) {

@@ -52,4 +52,11 @@ describe('stageEtaMinutes', () => {
     expect(at('ACCEPTED', 1, { scheduledFor: '2026-12-29T12:00:00Z' })).toBeNull();
     expect(at('DELIVERED', 1)).toBeNull();
   });
+  it('is never earlier than the food, and only for deliveries', () => {
+    const ready = (m: number) => ({ estimatedReadyAt: new Date(now + m * 60_000).toISOString() });
+    expect(at('PREPARING', 20, ready(40))).toBe(57);
+    expect(at('PREPARING', 1, ready(-1))).toBeNull(); // the kitchen is late: no invented time
+    expect(at('READY', 1, ready(-5))).toBe(16);
+    expect(at('PREPARING', 1, { ...ready(10), fulfillmentType: 'PICKUP' })).toBeNull();
+  });
 });

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
-import { fmtDate, STATUS_LABELS, STATUS_PROGRESSION } from '@/lib/utils';
+import { cn, fmtDate, STATUS_LABELS, STATUS_PROGRESSION } from '@/lib/utils';
 import { useSSE } from '@/hooks/use-sse';
 import { toast } from 'sonner';
 import { CheckCircle2, Clock, ChefHat, Package, Bike, MapPin, Phone, MessageCircle, Sparkles, Copy, KeyRound, ShieldCheck, Star, MessageSquarePlus, Lock, MessageSquareText, Download } from 'lucide-react';
@@ -18,6 +18,8 @@ import { isUnpaid } from '@/lib/kot';
 import { usePayNow } from '../use-pay-now';
 import { PaymentCard, type RefundView } from './payment-card';
 import { stageEtaMinutes } from './stage-eta';
+import { PrepTimer } from '@/components/orders/prep-time';
+import { isCooking, prepMessage } from '@/lib/prep-time';
 import { PushToggle } from '@/components/push/push-toggle';
 import { CallRiderButton } from '@/components/rider/call-rider-button';
 import { IST_TIME_ZONE } from '@/lib/ist';
@@ -77,7 +79,7 @@ export function OrderTrackerClient({
   useSSE(`order:${order.id}`, {
     onMessage: (evt: any) => {
       if (evt.kind === 'status') {
-        setOrder((o: any) => ({ ...o, status: evt.status, statusEvents: [...(o.statusEvents ?? []), { status: evt.status, createdAt: evt.at }] }));
+        setOrder((o: any) => ({ ...o, status: evt.status, estimatedReadyAt: evt.estimatedReadyAt ?? o.estimatedReadyAt, statusEvents: [...(o.statusEvents ?? []), { status: evt.status, createdAt: evt.at }] }));
         // Payment and refund details are not in the event, so load them.
         if (/^(PAYMENT|RECEIVED|CANCELLED|REFUND)/.test(evt.status)) router.refresh();
         // Push-style toast on RIDER_REACHED_CUSTOMER — fires once per order.
@@ -86,6 +88,7 @@ export function OrderTrackerClient({
           toast.success('Your rider is at the door — please head out with your OTP.');
         }
       }
+      if (evt.kind === 'eta' && evt.readyAt) setOrder((o: any) => ({ ...o, estimatedReadyAt: evt.readyAt }));
       if (evt.kind === 'location') {
         const pos = { lat: evt.lat, lng: evt.lng };
         setRiderPos(pos);
@@ -100,6 +103,13 @@ export function OrderTrackerClient({
       }
     }
   });
+
+  // A phone that was locked may have missed live events, such as a new ready time.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') router.refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [router]);
 
   // Trigger celebration on DELIVERED transition
   useEffect(() => {
@@ -151,8 +161,10 @@ export function OrderTrackerClient({
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
-  }, []);
+    // Restarted when the kitchen sets a time, so an old clock never misjudges it.
+  }, [order.status, order.estimatedReadyAt]);
   const etaMins = now == null ? null : stageEtaMinutes(order, now);
+  const prep = now == null ? null : prepMessage(order, now);
 
   return (
     <div className="container py-8 max-w-4xl">
@@ -206,6 +218,18 @@ export function OrderTrackerClient({
       {!isTerminal && (
         <Card className="mb-6 overflow-hidden">
           <CardContent className="p-6">
+            {prep && (
+              <div className={cn('mb-5 flex items-start gap-3 rounded-xl border p-4', prep.late ? 'border-warning/40 bg-warning/10' : 'border-primary/30 bg-primary/5')}>
+                {prep.late ? <Clock className="mt-0.5 size-5 shrink-0" aria-hidden /> : <ChefHat className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />}
+                <div className="min-w-0">
+                  <p className="font-semibold">{prep.title}</p>
+                  {!prep.late && isCooking(order) && order.estimatedReadyAt && <PrepTimer readyAt={order.estimatedReadyAt} onDone={() => setNow(Date.now())} />}
+                  <p className="text-sm text-muted-foreground">{prep.detail}</p>
+                </div>
+              </div>
+            )}
+            {/* Read out only when the time or the news changes, never every minute. */}
+            <p role="status" className="sr-only">{prep?.announce}</p>
             <Stepper progression={STATUS_PROGRESSION as readonly string[]} idx={idx} />
             <div className="mt-5 flex items-center justify-between text-sm">
               <p className="text-muted-foreground">
@@ -219,7 +243,7 @@ export function OrderTrackerClient({
               </p>
               {etaMins != null && (
                 <div className="text-xs text-muted-foreground inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 font-medium">
-                  <Clock className="size-3" /> ETA ~{etaMins} min
+                  <Clock className="size-3" /> Delivery in ~{etaMins} min
                 </div>
               )}
             </div>

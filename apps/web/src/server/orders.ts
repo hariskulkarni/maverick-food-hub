@@ -46,6 +46,8 @@ import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
 import { debitWalletForOrder, redeemPointsForOrder, releaseOrderBenefitsOnCancel, takeBackEarnedPoints } from './order-benefits';
+import { predictPrepMinutes } from './dispatch/prep';
+import { cookingStartsAt, prepChoice } from '@/lib/prep-time';
 import { enqueueNovaryqCancel, enqueueNovaryqComplete, enqueueNovaryqPush } from './novaryq/push';
 
 // State machine. Cancellation is allowed from any pre-delivery state into the
@@ -864,6 +866,8 @@ export async function transitionOrder(
     eventSource?: OrderEventSource;
     /** Rider deliver route runs incentives itself (to show unlocked bonuses). */
     skipRiderIncentives?: boolean;
+    /** Minutes the kitchen chose for the food. Used only by the step that starts cooking; default: the prediction. */
+    prepMinutes?: number;
     /** Restaurant finishing or cancelling a delivery itself: refuse if a rider has the order. */
     noActiveRider?: boolean;
   } = {}
@@ -910,6 +914,15 @@ export async function transitionOrder(
     case 'CANCELLED_BY_RESTAURANT':
     case 'CANCELLED_BY_ADMIN':
       stamp.cancelledAt = new Date(); break;
+  }
+  if (next === cookingStartsAt(order)) {
+    // Never blocks the step: without a prediction the customer just sees no time.
+    const minutes = opts.prepMinutes ?? (await predictPrepMinutes(orderId).then((p) => prepChoice(p.minutes)).catch((e) => {
+      log.error({ err: (e as Error).message, orderId }, 'prep time prediction failed');
+      return null;
+    }));
+    const startedAt = stamp.acceptedAt ?? stamp.preparingAt;
+    if (minutes && startedAt) stamp.estimatedReadyAt = new Date(startedAt.getTime() + minutes * 60_000);
   }
 
   // If THIS transition is what flips a rider's assignment to DELIVERED, capture
@@ -1015,7 +1028,7 @@ export async function transitionOrder(
   }
 
   if (releasedRiderId) publish(`rider:${releasedRiderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
-  publish(`order:${orderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+  publish(`order:${orderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString(), estimatedReadyAt: updated.estimatedReadyAt });
   publish(`branch:${order.branchId}:orders`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
   // Mirror the status change to the group channel for the parent's unified board.
   const transRootId = order.branch.restaurant?.parentId ?? order.branch.restaurantId;
@@ -1112,7 +1125,7 @@ export async function transitionOrder(
     }).catch((e) => log.error({ err: (e as Error).message, orderId, next }, 'order status sms failed'));
   }
   if (order.customer?.id) {
-    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next });
+    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, readyAt: updated.estimatedReadyAt });
     if (next === OrderStatus.DELIVERED) {
       await requestFeedbackOnDelivered({
         orderId,

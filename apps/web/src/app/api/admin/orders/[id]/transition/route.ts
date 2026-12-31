@@ -6,13 +6,14 @@ import { transitionOrder, OrderTransitionError } from '@/server/orders';
 import { prisma } from '@/server/db';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { sourceForRole } from '@/server/dispatch/events';
+import { PREP_MAX_MIN } from '@/lib/prep-time';
 import { requireOwnedOrder, orderScopeWhere } from '../../_helpers';
 import { staffTransitionError, afterRestaurantCancel, mustHaveNoRider } from '../../_staff-transition';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const Body = z.object({ status: z.nativeEnum(OrderStatus), note: z.string().max(500).optional() });
+const Body = z.object({ status: z.nativeEnum(OrderStatus), note: z.string().max(500).optional(), prepMinutes: z.number().int().min(5).max(PREP_MAX_MIN).optional() });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     let o = await transitionOrder(id, body.status, {
       actorId: session?.user.id,
       note: body.note,
+      prepMinutes: body.prepMinutes,
       // The rights above were decided on this status and on no rider having the order.
       ...(body.status === OrderStatus.CANCELLED_BY_RESTAURANT && !wasAlready ? { from: order.status } : {}),
       ...(mustHaveNoRider(order, body.status) ? { from: order.status, noActiveRider: true } : {}),
@@ -52,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       if (refund !== 'NONE') o = await prisma.order.findUniqueOrThrow({ where: { id } });
     }
     // DTO only — never the raw row (the idempotent path carries the customer relation).
-    return Response.json({ id: o.id, code: o.code, status: o.status, refund });
+    return Response.json({ id: o.id, code: o.code, status: o.status, refund, estimatedReadyAt: o.estimatedReadyAt });
   } catch (e) {
     if (e instanceof OrderTransitionError) {
       return Response.json(

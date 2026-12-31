@@ -628,12 +628,20 @@ Your manager chooses the sound, its volume and how often it repeats. They can al
         title: 'Moving an order along',
         body: `## One step at a time
 
-1. In **New**, check that you can make every dish. Then press **Accept order**.
+1. In **New**, check that you can make every dish. Look at **Food ready in**. The minutes are filled in for you. Change them if you need more or less time. Then press **Accept order**.
 2. In **Accepted**, press **Start preparing** when cooking begins.
 3. In **Preparing**, press **Food ready** when the order is fully packed. For a delivery order, a rider can now take it.
 4. In **Ready**, hand the order over. Press **Mark collected** for pickup or **Mark served — complete** for dine-in.
 
 A delivery order leaves the board when the rider takes the food. **Delivered by our staff** is only for orders that your own staff took to the customer.
+
+### The customer sees your time
+
+After you accept, the customer sees a live timer and when the food should be ready. The card shows the same time, for example **Ready by 7:45 pm**.
+
+- Need longer? Press **+5 min** or **+10 min** on the card. The customer sees the new time at once.
+- If the time passes, the customer reads that the food is taking a little longer than expected.
+- For a scheduled order, you choose the minutes when you press **Start preparing**.
 
 ### If you cannot make an order
 
@@ -675,7 +683,8 @@ Cards in **Ready** never change colour. Look at them yourself, so that no food i
 
 1. Work on red cards first, then yellow ones.
 2. Accept a late **New** order at once, or reject it if you cannot make it.
-3. If an order will be very late, tell your manager so they can call the customer.`
+3. If an order needs more time, press **+5 min** or **+10 min** so the customer knows.
+4. If an order will be very late, tell your manager so they can call the customer.`
       },
       {
         kind: 'TEXT',

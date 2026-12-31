@@ -17,6 +17,7 @@ let movement: any[] = [];
 let debounceRow: any;
 let openEsc: any;
 let activeAssignments: any[] = [];
+let riders: any[] = [];
 
 vi.mock('@/server/dispatch/settings', () => ({ getJitConfig: async () => jit }));
 vi.mock('@/server/dispatch/prep', () => ({ predictPrepMinutes: async () => prediction }));
@@ -33,7 +34,7 @@ vi.mock('@/server/db', () => ({
       update: async (a: any) => rec('planUpdate', a),
     },
     order: { findUnique: async () => orderRow, findMany: async () => [] },
-    riderProfile: { findMany: async () => [] },
+    riderProfile: { findMany: async () => riders },
     riderAssignment: { findUnique: async () => null, findMany: async () => activeAssignments },
     alertDebounce: { findUnique: async () => debounceRow, upsert: async (a: any) => rec('debounce', a) },
     orderEscalation: { findFirst: async () => openEsc, create: async (a: any) => rec('escalation', a.data) },
@@ -59,6 +60,7 @@ beforeEach(() => {
   debounceRow = null;
   openEsc = null;
   activeAssignments = [];
+  riders = [];
 });
 
 describe('JIT sweep + release', () => {
@@ -99,6 +101,23 @@ describe('plan on accept', () => {
     await planDispatchOnAccept('o1');
     expect(calls.planCreate[0].jit).toBe(true);
     expect(calls.planUpdateMany[0].data.releaseReason).toBe('no_rider_in_range');
+  });
+  it('times the rider by the minutes the kitchen chose, else by the exact prediction', async () => {
+    jit.enabled = true;
+    orderRow.customer = { isTestAccount: false };
+    orderRow.placedAt = orderRow.acceptedAt; // the 45-minute promise leaves room to wait
+    orderRow.branch.latitude = 18.5;
+    orderRow.branch.longitude = 73.8;
+    riders = [{ currentLat: 18.5, currentLng: 73.8 }];
+    const releaseMin = async (kitchenMin: number) => {
+      delete calls.planCreate;
+      orderRow.estimatedReadyAt = new Date(orderRow.acceptedAt.getTime() + kitchenMin * MIN);
+      await planDispatchOnAccept('o1');
+      return (calls.planCreate[0].releaseAt.getTime() - orderRow.acceptedAt.getTime()) / MIN;
+    };
+    expect(await releaseMin(20)).toBe(15); // 18 predicted, shown as 20: untouched, so 18 − 3 buffer
+    expect(await releaseMin(30)).toBe(27);
+    expect(calls.planCreate[0].predictedPrepMin).toBe(18); // the accuracy report still measures the prediction
   });
   it('skips PICKUP orders, scheduled orders keep the READY flow, existing plans are kept', async () => {
     orderRow.fulfillmentType = 'PICKUP';

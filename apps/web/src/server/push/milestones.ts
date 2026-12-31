@@ -1,5 +1,6 @@
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
+import { clockTime } from '@/lib/prep-time';
 import { sendWebPush } from './webpush';
 
 const COPY: Record<string, { title: string; body: (code: string) => string }> = {
@@ -27,6 +28,8 @@ export async function pushOrderMilestone(a: {
   code: string;
   customerId: string;
   status: string;
+  /** When the kitchen expects the food to be ready. */
+  readyAt?: Date | null;
 }): Promise<void> {
   const copy = COPY[a.status];
   if (!copy) return;
@@ -35,7 +38,7 @@ export async function pushOrderMilestone(a: {
     if (subs === 0) return;
     await sendWebPush(a.customerId, {
       title: copy.title,
-      body: copy.body(a.code),
+      body: copy.body(a.code) + (a.status === 'ACCEPTED' && a.readyAt ? ` Food ready around ${clockTime(a.readyAt)}.` : ''),
       url: `/orders/${a.orderId}`,
       // Own tag, so a refund notice does not replace the cancellation notice.
       tag: a.status.startsWith('REFUND') ? `refund-${a.orderId}` : `order-${a.orderId}`
