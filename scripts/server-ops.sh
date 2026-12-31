@@ -21,6 +21,10 @@
 #   bash scripts/server-ops.sh tutorials-update    # backup, then bring them up to date; keeps what was edited in the console
 #   bash scripts/server-ops.sh cleanup-stale-orders-dryrun  # list stuck orders >7d (no change)
 #   bash scripts/server-ops.sh cleanup-stale-orders-apply   # cancel stuck orders >7d
+#   bash scripts/server-ops.sh maps-check        # read-only: free memory and disk, what is installed, is there room for the road engine
+#   bash scripts/server-ops.sh maps-status       # read-only: does the road engine run and answer, does the site use it
+#   ... server-ops.sh maps-install-roads SHA256 < flavrly-roads.tar   # install or refresh the road engine; the site uses it only once it answers
+#   bash scripts/server-ops.sh maps-remove       # the site goes back to estimates, then the road engine is removed
 #
 # Never prints secret values: env checks report only whether a name is set, and the names themselves
 # only when run at a terminal on the server (not in the GitHub log).
@@ -231,8 +235,76 @@ set_flag() {
   curl -fsS --max-time 10 http://127.0.0.1:3000/api/health && echo
 }
 
+MAPS_ROADS="$APP_DIR/scripts/maps/roads-server.sh"
+ROADS_URL=http://127.0.0.1:8002
+
+# Writes one line of .env (removes it when $2 is empty) and restarts the site. The old .env comes back when the site is
+# not healthy. Prints nothing before that is done: a lost connection would stop it halfway at the first line.
+change_env() {
+  local key="$1" val="$2" f="$WEB_DIR/.env" bak
+  bak="$f.bak-$(date +%Y%m%d-%H%M%S)"
+  cp -p "$f" "$bak" && cp -p "$f" "$f.new" || return 1
+  { grep -vE "^$key=" "$bak" || true; [ -z "$val" ] || printf '%s=%s\n' "$key" "$val"; } > "$f.new" || return 1
+  mv "$f.new" "$f"
+  if pm2 restart "$PM2_APP" >/dev/null && healthy; then return 0; fi
+  cp -p "$bak" "$f"
+  pm2 restart "$PM2_APP" >/dev/null || true
+  if healthy; then echo "ERROR: the site was not healthy with the new setting. The old settings are back and it is healthy."
+  else echo "ERROR: the site is not healthy, also not with its old settings. See: pm2 logs $PM2_APP"; fi
+  return 1
+}
+
+maps_status() {
+  local rc=0
+  bash "$MAPS_ROADS" status || rc=$?
+  if [ -n "$(env_val_public VALHALLA_URL)" ]; then echo "the site asks the road engine"; else echo "the site uses estimates"; fi
+  return "$rc"
+}
+
+maps_check() {
+  echo "== memory (MB)"; free -m
+  echo "== disk"; df -h /opt | tail -1
+  echo "== installed"; maps_status || true
+  echo "== room for the road engine"; bash "$MAPS_ROADS" check
+}
+
+maps_sudo() { sudo -n true 2>/dev/null || { echo "ERROR: the deploy user has no passwordless sudo. Nothing was changed."; exit 3; }; }
+
+maps_install_roads() {
+  local dir rc=0
+  [[ "$1" =~ ^[0-9a-f]{64}$ ]] || { echo "ERROR: give the checksum of the bundle. Nothing was changed."; exit 1; }
+  maps_sudo
+  bash "$MAPS_ROADS" check || exit 1
+  dir="$(mktemp -d -p /var/tmp flavrly-roads.XXXXXX)"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$dir'" EXIT
+  cat > "$dir/flavrly-roads.tar"
+  echo "$1  flavrly-roads.tar" > "$dir/flavrly-roads.tar.sha256"
+  # Into a file, so that a lost connection cannot stop it halfway.
+  # shellcheck disable=SC2024  # the log is ours, not root's
+  sudo -n bash "$MAPS_ROADS" install "$dir" > "$dir/log" 2>&1 </dev/null || rc=$?
+  if [ "$rc" = 0 ] && [ "$(env_val_public VALHALLA_URL)" != "$ROADS_URL" ]; then
+    change_env VALHALLA_URL "$ROADS_URL" || rc=1
+  fi
+  hide < "$dir/log"
+  [ "$rc" = 0 ] || { echo "ERROR: not finished, see above."; exit "$rc"; }
+  maps_status
+}
+
+maps_remove() {
+  maps_sudo
+  # First the site, then the engine.
+  if [ -n "$(env_val_public VALHALLA_URL)" ]; then change_env VALHALLA_URL "" || exit 1; fi
+  sudo -n bash "$MAPS_ROADS" uninstall
+  maps_status
+}
+
 load_node || true
 case "${1:-}" in
+  maps-check) maps_check 2>&1 | hide ;;
+  maps-status) maps_status 2>&1 | hide ;;
+  maps-install-roads) maps_install_roads "${2:-}" ;;
+  maps-remove) maps_remove ;;
   status) load_node || true; status ;;
   install-cron) install_cron ;;
   backup-now) bash "$APP_DIR/deploy/backup.sh" 2>&1 | hide ;;
@@ -254,5 +326,5 @@ case "${1:-}" in
   cleanup-stale-orders-dryrun) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply)  load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply-paid) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply --include-paid) 2>&1 | mask | hide_codes ;;
-  *) sed -n '2,25p' "$0"; exit 1 ;;
+  *) sed -n '2,29p' "$0"; exit 1 ;;
 esac
