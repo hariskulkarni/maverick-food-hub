@@ -34,7 +34,19 @@ A variant's price **replaces** the item's base price – it is the full price fo
 
 An option's price is **added** to the selected size (or base) price.
 
+## Give many dishes the same add-ons
+
+1. In **Storefront CMS > Menu**, choose **Add-ons for many dishes** in the **Menu tools** box. You can also view one category, or tick dishes in the list, and choose **Add-ons** there.
+2. Under **Start from**, choose **A new group**, or a group you already use.
+3. Enter the **Group name**, set **Must choose**, **Choose at least** and **Choose at most**, and add each add-on with its extra price. You can paste two columns from a spreadsheet: name and price.
+4. Under **Which dishes?**, tick a category for all its dishes, or open it and tick dishes one by one. **Show** can limit the list to veg or non-veg dishes.
+5. If some dishes already have a group of this name, choose whether to update it, make it exactly the same, or leave it.
+6. Choose **See what will change**, check the list, and save.
+
+To take a group off many dishes, choose **Remove** at the top of the same window. You can undo both in **History and undo**.
+
 ## Good to know
 
+- A dish you add to a category later does not get its add-ons by itself. Use the window again, or duplicate a dish that has them.
 - Prices are always recalculated on the server at checkout, and selections that break your Min/Max rules are rejected.
-- To add or change sizes and add-ons of many dishes at once, use the sheets of the menu file. See [Menu tools](help:menu-bulk-import-export).
+- To add or change sizes and add-ons of many dishes at once, you can also use the sheets of the menu file. See [Menu tools](help:menu-bulk-import-export).

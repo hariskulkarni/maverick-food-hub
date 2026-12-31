@@ -11,6 +11,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: h.
 vi.mock('@/server/alerts', () => ({ sendMenuToggleAlert: async () => {} }));
 
 import { NextRequest } from 'next/server';
+import { GET as addonList, POST as addons } from '@/app/api/admin/menu/addons/route';
 import { PATCH as patchCategory } from '@/app/api/admin/menu/categories/[id]/route';
 import { POST as merge } from '@/app/api/admin/menu/categories/[id]/merge/route';
 import { GET as copyTargets, POST as copy } from '@/app/api/admin/menu/copy/route';
@@ -271,4 +272,63 @@ it('while Novaryq is the menu master: no import, no rename of a linked category,
   await undoLatest();
   expect(Number((await dish(samosa)).price)).toBe(150);
   expect((await dish(samosa)).spicyLevel).toBe(0);
+});
+
+describe('add-ons for many dishes', () => {
+  const cheese = { name: 'Extras', required: false, minSelect: 0, maxSelect: 2, options: [{ name: 'Extra cheese', priceDelta: 40, isDefault: false }, { name: 'raita', priceDelta: 35, isDefault: false }] };
+  const save = (extra: object = {}, status = 200) => addons(post({ branchId, action: 'save', group: cheese, same: 'update', itemIds: [tikka, samosa], ...extra })).then((r) => json(r, status));
+  const groups = (menuItemId: string) => prisma.modifierGroup.findMany({ where: { menuItemId }, orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } });
+  const list = async (id: string) => (await groups(id)).map((g) => `${g.name} ${g.maxSelect}: ${g.options.map((o) => `${o.name} ${Number(o.priceDelta)}`).join(', ')}`);
+
+  it('previews without saving, then adds, matches by name, keeps ids, and undoes in one step', async () => {
+    const [before] = await groups(tikka);
+    const { entries } = await save({ preview: true });
+    expect(entries.map((e: { name: string }) => e.name).sort()).toEqual(['Paneer Tikka', 'Samosa']);
+    expect(await list(samosa)).toEqual([]);
+
+    expect(await save()).toEqual({ count: 2 });
+    expect(await list(samosa)).toEqual(['Extras 2: Extra cheese 40, raita 35']);
+    const [after] = await groups(tikka);
+    expect(after!.id).toBe(before!.id);
+    expect(after!.options.map((o) => [o.name, Number(o.priceDelta)])).toEqual([['raita', 35], ['Extra cheese', 40]]);
+    expect(after!.options[0]!.id).toBe(before!.options[0]!.id);
+    expect(await save()).toEqual({ count: 0 }); // the same again changes nothing
+
+    await undoLatest();
+    expect(await list(samosa)).toEqual([]);
+    expect(await list(tikka)).toEqual(['Extras 1: Raita 30']);
+  });
+
+  it('update keeps other options, replace removes them, skip leaves the dish alone', async () => {
+    const group = { ...cheese, options: [cheese.options[0]!] };
+    await save({ group, same: 'skip' });
+    expect([await list(tikka), await list(samosa)]).toEqual([['Extras 1: Raita 30'], ['Extras 2: Extra cheese 40']]);
+    await save({ group });
+    expect(await list(tikka)).toEqual(['Extras 2: Raita 30, Extra cheese 40']);
+    await save({ group, same: 'replace' });
+    expect(await list(tikka)).toEqual(['Extras 2: Extra cheese 40']);
+  });
+
+  it('removes a group by name from the chosen dishes only, and lists what is in use', async () => {
+    await save();
+    const { groups: known } = await json(await addonList(get(`branchId=${branchId}`)));
+    expect(known.flatMap((g: { itemIds: string[] }) => g.itemIds).sort()).toEqual([tikka, samosa].sort());
+    expect(await json(await addons(post({ branchId, action: 'remove', name: 'EXTRAS', itemIds: [samosa] })))).toEqual({ count: 1 });
+    expect([(await groups(samosa)).length, (await groups(tikka)).length]).toEqual([0, 1]);
+  });
+
+  it('refuses rules no customer could meet, and dishes of anyone else', async () => {
+    for (const bad of [{ minSelect: 3, maxSelect: 2 }, { minSelect: 3, maxSelect: 5 }, { options: [cheese.options[0], { ...cheese.options[0], name: 'EXTRA CHEESE' }] }, { options: [] }, { maxSelect: 1, options: cheese.options.map((o) => ({ ...o, isDefault: true })) }]) {
+      await save({ group: { ...cheese, ...bad } }, 400);
+    }
+    const other = await makeAccount();
+    const cat = await category('Theirs', 1, other.branch.id);
+    const theirs = await item(cat, 'Theirs', {}, other.branch.id);
+    await save({ itemIds: [samosa, theirs] }, 404);
+    await save({ itemIds: [samosa, theirs], preview: true }, 404);
+    await save({ branchId: other.branch.id, itemIds: [theirs] }, 404);
+    expect([(await groups(samosa)).length, (await groups(theirs)).length]).toEqual([0, 0]);
+    h.session = { user: { id: acc.customer.id, role: 'KITCHEN' } };
+    await save({}, 403);
+  });
 });

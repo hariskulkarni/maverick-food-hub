@@ -1,4 +1,4 @@
-/** Copying and merging parts of a menu. Each plans on a copy of the menu rows; menu-history.ts writes and undoes them. */
+/** Copying, merging and changing the add-ons of parts of a menu. Each plans on a copy of the menu rows; menu-history.ts writes and undoes them. */
 import { categoriesOf, childrenOf, cloneMenu, newId, setRow, type Menu, type Row, type Table } from './menu-history';
 import { uniqueSlug } from './menu-io';
 
@@ -140,3 +140,71 @@ export function planMerge(menu: Menu, fromId: string, toId: string, sameName: 'k
   return { next, same };
 }
 
+
+export interface AddonGroup {
+  name: string;
+  required: boolean;
+  minSelect: number;
+  maxSelect: number;
+  options: { name: string; priceDelta: number; isDefault: boolean }[];
+}
+/** What to do with a dish that already has a group of this name: update it and keep its other options, make it exactly the same, or leave it. */
+export type SameGroup = 'update' | 'replace' | 'skip';
+
+/** Gives every chosen dish one add-on group. Groups and options are matched by name, so their ids (which carts hold) stay. */
+export function planAddons(menu: Menu, itemIds: string[], group: AddonGroup, same: SameGroup): Menu {
+  const next = cloneMenu(menu);
+  const { options, ...settings } = group;
+  for (const menuItemId of itemIds) {
+    const groups = childrenOf(menu, 'group', menuItemId);
+    const there = named(groups, group.name);
+    if (there && same === 'skip') continue;
+    const groupId = there?.id ?? newId();
+    if (there) setRow(next, 'group', groupId, settings);
+    else next.group.set(groupId, { id: groupId, menuItemId, ...settings, sortOrder: groups.length ? lastOrder(groups) + 1 : 0 });
+    const old = there ? childrenOf(menu, 'option', groupId) : [];
+    const kept = new Set<string>();
+    let sortOrder = old.length ? lastOrder(old) : -1;
+    options.forEach((o, i) => {
+      const match = named(old, o.name);
+      if (match) kept.add(match.id);
+      const place = same === 'replace' || !there ? i : match ? Number(match.sortOrder) : ++sortOrder;
+      if (match) setRow(next, 'option', match.id, { ...o, sortOrder: place });
+      else { const id = newId(); next.option.set(id, { id, modifierGroupId: groupId, ...o, isAvailable: true, sortOrder: place }); }
+    });
+    for (const o of old) {
+      if (kept.has(o.id)) continue;
+      if (same === 'replace') next.option.delete(o.id);
+      // Its own ticks could make more than the new limit allows.
+      else if (o.isDefault) setRow(next, 'option', o.id, { isDefault: false });
+    }
+  }
+  return next;
+}
+
+/** Takes every add-on group of this name off the chosen dishes. */
+export function planAddonRemoval(menu: Menu, itemIds: string[], name: string): Menu {
+  const next = cloneMenu(menu);
+  for (const id of itemIds) for (const g of childrenOf(menu, 'group', id)) {
+    if (lower(g.name) !== lower(name)) continue;
+    for (const o of childrenOf(menu, 'option', g.id)) next.option.delete(o.id);
+    next.group.delete(g.id);
+  }
+  return next;
+}
+
+/** The different add-on groups of a menu, the most used first, with the dishes that have each. */
+export function listAddons(menu: Menu): (AddonGroup & { itemIds: string[] })[] {
+  const found = new Map<string, AddonGroup & { itemIds: string[] }>();
+  for (const dish of menu.item.values()) for (const g of childrenOf(menu, 'group', dish.id)) {
+    const group: AddonGroup = {
+      name: String(g.name), required: !!g.required, minSelect: Number(g.minSelect), maxSelect: Number(g.maxSelect),
+      options: childrenOf(menu, 'option', g.id).map((o) => ({ name: String(o.name), priceDelta: Number(o.priceDelta), isDefault: !!o.isDefault })),
+    };
+    const key = JSON.stringify(group).toLowerCase();
+    const seen = found.get(key);
+    if (!seen) found.set(key, { ...group, itemIds: [dish.id] });
+    else if (!seen.itemIds.includes(dish.id)) seen.itemIds.push(dish.id);
+  }
+  return [...found.values()].sort((a, b) => b.itemIds.length - a.itemIds.length || a.name.localeCompare(b.name));
+}
