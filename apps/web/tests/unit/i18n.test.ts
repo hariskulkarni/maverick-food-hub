@@ -16,6 +16,9 @@ const te = new Translator({
   'It is {0} automatic.': 'ఇది ఆటోమేటిక్ కాదు.',
   'Out for delivery': 'డెలివరీకి బయలుదేరింది',
   '{0} off': '{0} డిస్కౌంట్',
+  '{0} {1} found': '{0} {0|డిష్|డిష్‌లు} దొరికాయి',
+  'See all': 'అన్నీ చూడండి',
+  'Test {0}': '{0} టెస్ట్ చేయండి',
   Water: 'నీళ్లు',
 });
 const html = (e: ReactElement) => renderToStaticMarkup(e);
@@ -50,6 +53,15 @@ describe('JSX in Telugu', () => {
     expect(html(jsxs('p', { children: ['It is ', jsx('b', { children: 'not' }), ' automatic.'] }))).toBe('<p>ఇది ఆటోమేటిక్ కాదు.</p>');
   });
 
+  it('finds a sentence however JSX cuts it', () => {
+    on();
+    expect(html(jsxs('p', { children: [12, ' ', 'dishes', ' found'] }))).toBe('<p>12 డిష్‌లు దొరికాయి</p>');
+    expect(html(jsxs('p', { children: ['See', ' ', 'all'] }))).toBe('<p>అన్నీ చూడండి</p>');
+    expect(html(jsxs('p', { children: ['Pay ', 'five', ' ', 'now'] }))).toBe('<p>ఇప్పుడు five చెల్లించండి</p>');
+    expect(html(jsxs('p', { children: ['Pay ', 5, ' later'] }))).toBe('<p>Pay 5 later</p>');
+    expect(html(jsx('p', { children: 'OUT_FOR_DELIVERY' }))).toBe('<p>డెలివరీకి బయలుదేరింది</p>');
+  });
+
   it('never prints an English plural ending after Telugu', () => {
     on();
     expect(html(jsxs('p', { children: [1, ' item', ''] }))).toBe('<p>1 ఐటమ్</p>');
@@ -64,6 +76,7 @@ describe('JSX in Telugu', () => {
     expect(t('Order Ravi is late')).toBe('ఆర్డర్ Ravi: late');
     expect(t('20% off')).toBe('20% డిస్కౌంట్');
     expect(t('Weekend 20% off')).toBe('Weekend 20% off');
+    expect(t('Order Test Caller is late')).toBe('ఆర్డర్ Test Caller: late');
   });
 
   it('translates what is shown, never what is sent or compared', () => {

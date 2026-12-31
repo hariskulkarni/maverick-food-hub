@@ -32,7 +32,7 @@ const SKIP = [
 const TEXT_PROP = /^(label|title|subtitle|text|message|error|description|desc|hint|help|helper|note|body|heading|header|placeholder|caption|tooltip|cta|copy|summary|detail|details|question|answer|q|a|reason|empty|emptyText|name|badge|tagline|eyebrow|blurb|short|long|sub|lead|warning|success|action|alt|when|what|why|how|steps?|tips?|items?|points?|bullets?|lines?|confirmLabel|cancelLabel|buttonLabel|unit|suffix|prefix|doing|aria-.*|accessibility(Label|Hint)|.*(Label|Text|Title|Message|Hint|Copy|Description|Note))$/;
 const DATA_PROP = /^(className|.*ClassName|class|style|id|key|href|src|type|variant|size|role|method|name|value|defaultValue|htmlFor|target|rel|autoComplete|inputMode|pattern|accept|tone|color|icon|status|code|kind|mode|slug|path|url|pathname|data-.*|event|action|sort|field|column|d|viewBox|fill|stroke|fontFamily|testID|translate)$/;
 const DATA_CALL = /^(cn|clsx|cva|twMerge|fetch|require|import|includes|startsWith|endsWith|indexOf|split|join|replace|replaceAll|match|test|get|set|has|delete|append|getItem|setItem|querySelector|querySelectorAll|getElementById|addEventListener|removeEventListener|createElement|setAttribute|getAttribute|debug|log|info|warn|audit|writeAudit|logError|toLocaleString|toLocaleDateString|toLocaleTimeString|DateTimeFormat|NumberFormat|useState_|z|enum|literal|$queryRaw|raw|push_|createHash|update|track|emit|publish|RegExp|localFont)$/;
-const TEXT_NAME = /fallback|label|text|copy|title|message|hint|error|reason|desc|note|help|name|status|state|tab|step|faq|heading|option|filter/i;
+const TEXT_NAME = /fallback|label|text|copy|title|message|hint|error|reason|desc|note|help|name|status|state|tab|step|faq|heading|option|filter|^sub$/i;
 
 const human = (s: string) => {
   const words = s.replace(/\{\d+\}/g, ' ').trim();
@@ -118,7 +118,7 @@ export function readFile(file: string, source: string, server: boolean): Found[]
 
   /** `word`: a literal that fills a slot, such as "on" or "pickup". */
   type Where = 'element' | 'text' | 'word' | 'maybe' | 'no';
-  const accept = (where: Where) => (where === 'element' || where === 'word' ? inElement : where === 'no' || (server && where !== 'text') ? () => false : human);
+  const accept = (where: Where) => (where === 'element' || where === 'word' ? inElement : where === 'no' || (server && where !== 'text') ? () => false : where === 'text' ? (k: string) => human(k) || /^\{0\} [a-z]{3,}( [a-z]+)*$/.test(k) : human);
 
   const visit = (n: ts.Node, where: Where): void => {
     if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n) || ts.isRegularExpressionLiteral(n)) return;

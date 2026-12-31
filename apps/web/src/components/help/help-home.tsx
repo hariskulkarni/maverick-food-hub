@@ -122,7 +122,7 @@ export function HelpHome({
           {categories.map((c) => (
             <section key={c.slug} id={c.slug} className="scroll-mt-24 rounded-xl border bg-card p-4">
               <h2 className="display text-base font-semibold">{c.title}</h2>
-              {c.description && <p className="mt-0.5 text-xs text-muted-foreground" translate="no">{c.description}</p>}
+              {c.description && <p className="mt-0.5 text-xs text-muted-foreground">{c.description}</p>}
               <ul className="mt-3 space-y-1">
                 {c.articles.map((a) => (
                   <li key={a.slug}>

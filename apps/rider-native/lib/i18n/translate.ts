@@ -13,7 +13,7 @@ interface Pattern {
   /** Place of the first text part, and that text trimmed: how a list of children finds the pattern. */
   at: number;
   re: RegExp;
-  /** Only one fixed word. */
+  /** Only one fixed word, and nothing like ":" beside it. */
   single: boolean;
 }
 
@@ -36,7 +36,6 @@ function parseOut(te: string): Out[] {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const blank = (v: unknown): v is string => typeof v === 'string' && v !== '' && !v.trim();
 
 /** "OUT_FOR_DELIVERY", "pickup": a status or a lower-cased label inside a sentence, as the label reads on its own. */
 const asLabel = (v: string) => {
@@ -77,7 +76,7 @@ export class Translator {
         out: parseOut(te),
         at,
         re: new RegExp(`^${parts.map((p) => (typeof p === 'string' ? escape(p) : '(.*?)')).join('')}$`, 's'),
-        single: (key.replace(/\{\d+\}/g, ' ').match(/[A-Za-z]+/g) ?? []).length <= 1,
+        single: /^[^A-Za-z,:·(]*[A-Za-z]*[^A-Za-z,:·(]*$/.test(key.replace(/\{\d+\}/g, ' ')),
       };
       const first = (parts[at] as string).trim();
       this.byText.set(first, [...(this.byText.get(first) ?? []), pattern].sort((a, b) => b.parts.length - a.parts.length));
@@ -94,7 +93,7 @@ export class Translator {
     const known = this.memo.get(source);
     if (known !== undefined) return known;
     const s = source.trim();
-    const hit = this.exact.get(s) ?? this.match(s);
+    const hit = this.exact.get(s) ?? (s.includes('_') ? this.exact.get(asLabel(s)) : undefined) ?? this.match(s);
     const result = hit === undefined ? source : source.replace(s, () => hit);
     if (this.memo.size > 5000) this.memo.clear();
     this.memo.set(source, result);
@@ -113,8 +112,9 @@ export class Translator {
       if (!m) continue;
       const values = new Map<number, string>();
       p.parts.filter((x) => typeof x === 'number').forEach((slot, i) => values.set(slot, m[i + 1] ?? ''));
-      // "{0} off" also fits an offer someone named "Weekend 20% off": with one fixed word, take only short values.
-      if (p.single && [...values.values()].some((v) => /\S\s+\S/.test(v) && this.slot(v) === v)) continue;
+      // "{0} off" also fits an offer named "Weekend 20% off", and "Test {0}" a person: with one fixed word, take only
+      // numbers, codes and app words.
+      if (p.single && [...values.values()].some((v) => !/^(\S*\d\S*|[a-z]{0,2})$/.test(v) && this.slot(v) === v)) continue;
       return p.out
         .map((o) => {
           const v = typeof o === 'string' ? '' : (values.get(o.slot) ?? '');
@@ -129,24 +129,17 @@ export class Translator {
   children(children: unknown): unknown {
     if (typeof children === 'string') return this.text(children);
     if (!Array.isArray(children)) return children;
-    // {' '} is its own child: join it to the text beside it, as the key has it.
-    const list: unknown[] = [];
-    for (const c of children) {
-      const prev = list[list.length - 1];
-      if (typeof c === 'string' && typeof prev === 'string' && (blank(c) || blank(prev))) list[list.length - 1] = prev + c;
-      else list.push(c);
-    }
     let changed = false;
     const out: unknown[] = [];
-    for (let i = 0; i < list.length; ) {
-      const hit = this.window(list, i);
+    for (let i = 0; i < children.length; ) {
+      const hit = this.window(children, i);
       if (hit) {
         out.push(...hit.out);
-        i += hit.length;
+        i = hit.end;
         changed = true;
         continue;
       }
-      const c = list[i++];
+      const c: unknown = children[i++];
       const t = typeof c === 'string' ? this.text(c) : c;
       changed ||= t !== c;
       out.push(t);
@@ -157,34 +150,52 @@ export class Translator {
   /** A pattern that covers list[start …]: its texts must be there exactly, its slots take one child each. */
   private window(list: unknown[], start: number) {
     for (let at = 0; at < 3 && start + at < list.length; at++) {
-      const c = list[start + at];
-      if (typeof c !== 'string') continue;
-      for (const { parts, out, at: want } of this.byText.get(c.trim()) ?? []) {
-        if (want !== at || start + parts.length > list.length) continue;
-        const last = parts.length - 1;
-        const fits = parts.every((p, i) => {
-          if (typeof p === 'number') return true;
-          let v = list[start + i];
-          if (typeof v !== 'string') return false;
-          if (i === 0) v = (v as string).trimStart();
-          if (i === last) v = (v as string).trimEnd();
-          return v === p;
-        });
-        if (!fits) continue;
-        const values = new Map<number, unknown>();
-        parts.forEach((p, i) => typeof p === 'number' && values.set(p, list[start + i]));
-        const head = list[start];
-        const tail = list[start + last];
-        const lead = typeof parts[0] === 'string' ? /^\s*/.exec(head as string)![0] : '';
-        const trail = typeof parts[last] === 'string' ? /\s*$/.exec(tail as string)![0] : '';
-        const filled = out.map((o) => {
-          const v = typeof o === 'string' ? undefined : values.get(o.slot);
-          return fill(o, typeof v === 'string' ? this.slot(v) : v);
-        });
-        return { out: [...(lead ? [lead] : []), ...filled, ...(trail ? [trail] : [])], length: parts.length };
+      // One text can be several children: "Pay{' '}now" is three.
+      let text = '';
+      for (let i = start + at; i < Math.min(list.length, start + at + 4) && typeof list[i] === 'string'; i++) {
+        text += list[i] as string;
+        const whole = at === 0 && i > start ? this.exact.get(text.trim()) : undefined;
+        if (whole !== undefined) return { out: [text.replace(text.trim(), () => whole)], end: i + 1 };
+        for (const p of this.byText.get(text.trim()) ?? []) {
+          const hit = p.at === at && this.fit(p, list, start);
+          if (hit) return hit;
+        }
       }
     }
     return undefined;
+  }
+
+  private fit({ parts, out }: Pattern, list: unknown[], start: number) {
+    const values = new Map<number, unknown>();
+    let lead = '';
+    let trail = '';
+    let i = start;
+    for (const [n, part] of parts.entries()) {
+      if (i >= list.length) return undefined;
+      if (typeof part === 'number') {
+        values.set(part, list[i++]);
+        continue;
+      }
+      let text = '';
+      for (;;) {
+        const c = list[i];
+        if (typeof c !== 'string') return undefined;
+        text += c;
+        i++;
+        const from = n === 0 ? text.trimStart() : text;
+        if ((n === parts.length - 1 ? from.trimEnd() : from) === part) {
+          if (n === 0) lead = text.slice(0, text.length - from.length);
+          if (n === parts.length - 1) trail = /\s*$/.exec(from)![0];
+          break;
+        }
+        if (!part.startsWith(from) && from.trim()) return undefined;
+      }
+    }
+    const filled = out.map((o) => {
+      const v = typeof o === 'string' ? undefined : values.get(o.slot);
+      return fill(o, typeof v === 'string' ? this.slot(v) : v);
+    });
+    return { out: [...(lead ? [lead] : []), ...filled, ...(trail ? [trail] : [])], end: i };
   }
 
   /** The props of one JSX element. The same object comes back when nothing changed. */
