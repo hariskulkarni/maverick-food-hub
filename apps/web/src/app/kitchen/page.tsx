@@ -1,5 +1,6 @@
 import { prisma } from '@/server/db';
 import { KITCHEN_BOARD_INCLUDE, KITCHEN_STATUSES, loadKitchenSettings, withComboBreakdown } from '@/server/staff-orders';
+import { withPrepSuggestion } from '@/server/dispatch/prep';
 import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
 import { StaffOrderAlerts } from '@/components/push/staff-order-alerts';
 import { KitchenBoard } from './kitchen-board';
@@ -36,7 +37,7 @@ export default async function KitchenPage() {
 
   // Pre-compute a `comboBreakdown` per OrderItem so the client component can
   // stay dumb — no client-side prisma fetches, no combo definition lookups.
-  const decorated = orders.map((o) => ({
+  const decorated = (await withPrepSuggestion(orders)).map((o) => ({
     ...withComboBreakdown(o),
     _label: scope.labelByBranchId[o.branchId] ?? null,
   }));

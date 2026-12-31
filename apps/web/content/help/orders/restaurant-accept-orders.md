@@ -19,8 +19,8 @@ When a new order arrives you get a short chime, a browser notification (if you a
 
 ![The Orders page with a new order and the Accept and Reject buttons](/tutorials/help-orders-new.webp)
 
-1. **Order Received** orders show **Accept** and **Reject**. Reject cancels the order at once, without asking again.
-2. On an Accepted order, tap **Start preparing**.
+1. **Order Received** orders show **Accept** and **Reject**. Reject cancels the order at once, without asking again. Check **Food ready in** before you accept, and change the minutes if you need to. The customer sees this time.
+2. On an Accepted order, tap **Start preparing**. If you need longer, tap **+5 min** or **+10 min**. The customer sees the new time at once.
 3. On a Preparing order, tap **Food ready — call rider** (delivery orders) or **Food ready** (pickup and dine-in orders).
 4. For delivery orders, the card then shows "Waiting for a rider to pick this up" until a rider claims it, and then the rider's name. The rider completes the order at hand-over. If your own staff deliver it, tap **Delivered by our staff** instead; this works only while no rider has the order.
 5. For pickup orders, tap **Mark collected** when the customer collects the food. For dine-in orders, tap **Mark served — complete** once it is served. The order then moves to Delivered (completed).

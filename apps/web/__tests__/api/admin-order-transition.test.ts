@@ -91,6 +91,18 @@ describe('staff transition allow-list', () => {
   });
 });
 
+describe('minutes chosen on accept', () => {
+  const accept = (prepMinutes: unknown) =>
+    POST({ json: async () => ({ status: 'ACCEPTED', prepMinutes }) } as any, { params: Promise.resolve({ id: 'o1' }) });
+  it('passes them on, and refuses anything out of range', async () => {
+    expect((await accept(25)).status).toBe(200);
+    expect(h.transitionOrder).toHaveBeenLastCalledWith('o1', 'ACCEPTED', expect.objectContaining({ prepMinutes: 25 }));
+    h.transitionOrder.mockClear();
+    for (const bad of [0, -5, 121, 12.5, '20', null]) expect((await accept(bad)).status).toBe(400);
+    expect(h.transitionOrder).not.toHaveBeenCalled();
+  });
+});
+
 describe('restaurant cancellation', () => {
   it('refunds a paid order and reports the new status', async () => {
     h.refund.mockResolvedValue('STARTED');

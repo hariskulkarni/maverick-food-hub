@@ -1,5 +1,6 @@
 import { prisma } from '@/server/db';
 import { loadAdminBoardOrders } from '@/server/staff-orders';
+import { withPrepSuggestion } from '@/server/dispatch/prep';
 import { auth } from '@/server/auth';
 import { forbidden } from '@/server/api-auth';
 import { requireRestaurant, accessibleOrderScope } from '@/server/tenancy';
@@ -31,7 +32,7 @@ export async function GET() {
   if (!scope) return new Response('No restaurant for this user', { status: 404 });
 
   // Same shape as the SSR page: active orders + latest 100, no full User rows.
-  const orders = await loadAdminBoardOrders(prisma, scope.branchIds);
+  const orders = await withPrepSuggestion(await loadAdminBoardOrders(prisma, scope.branchIds));
   const annotated = orders.map((o) => ({
     ...o,
     _label: scope.labelByBranchId[o.branchId] ?? null

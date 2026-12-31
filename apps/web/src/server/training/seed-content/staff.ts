@@ -628,12 +628,20 @@ Your manager chooses the sound, its volume and how often it repeats. They can al
         title: 'Moving an order along',
         body: `## One step at a time
 
-1. In **New**, check that you can make every dish. Then press **Accept order**.
+1. In **New**, check that you can make every dish. Look at **Food ready in**. The minutes are filled in for you. Change them if you need more or less time. Then press **Accept order**.
 2. In **Accepted**, press **Start preparing** when cooking begins.
 3. In **Preparing**, press **Food ready** when the order is fully packed. For a delivery order, a rider can now take it.
 4. In **Ready**, hand the order over. Press **Mark collected** for pickup or **Mark served — complete** for dine-in.
 
 A delivery order leaves the board when the rider takes the food. **Delivered by our staff** is only for orders that your own staff took to the customer.
+
+### The customer sees your time
+
+After you accept, the customer sees a live timer and when the food should be ready. The card shows the same time, for example **Ready by 7:45 pm**.
+
+- Need longer? Press **+5 min** or **+10 min** on the card. The customer sees the new time at once.
+- If the time passes, the customer reads that the food is taking a little longer than expected.
+- For a scheduled order, you choose the minutes when you press **Start preparing**.
 
 ### If you cannot make an order
 
@@ -675,7 +683,8 @@ Cards in **Ready** never change colour. Look at them yourself, so that no food i
 
 1. Work on red cards first, then yellow ones.
 2. Accept a late **New** order at once, or reject it if you cannot make it.
-3. If an order will be very late, tell your manager so they can call the customer.`
+3. If an order needs more time, press **+5 min** or **+10 min** so the customer knows.
+4. If an order will be very late, tell your manager so they can call the customer.`
       },
       {
         kind: 'TEXT',
@@ -884,12 +893,21 @@ Your kitchen can do the same on the **Sold out** page of the kitchen board. It i
 
 ### Bulk actions
 
-Tick items to select them, or use **Select all**. Then use:
+Tap a category at the top of the **Items** tab to see only its items. Tick items to select them, or use **Select all** to select everything shown. Then use:
 
+- **Edit selected** - move the items to another category, change prices by an amount or a percentage, mark veg or non-veg, or change spicy level and prep time. You see every old and new price before you save. If a dish has sizes, raising or lowering prices changes the sizes too. Add-on prices stay the same.
 - **Make available** / **Make hidden**
 - **Mark popular** / **Unmark popular**
 - **Mark recommended** / **Unmark recommended**
 - **Delete selected**
+
+To edit a whole category in one go, open the **Categories** tab, then **More actions**, then **Select and edit all items**.
+
+### Add many items at once
+
+1. Press **Add many** and choose the category, or choose **New category**.
+2. Type a name and a price for each item, and choose **Veg** or **Non-veg**. You can also copy rows from a spreadsheet and paste them into a name box.
+3. Press the **Add items** button. If a name is already on your menu, nothing is saved and that row is marked, so you can fix it.
 
 ### Deleting items
 

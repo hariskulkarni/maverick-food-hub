@@ -8,6 +8,7 @@ import { ChefHat, Package, Clock, Printer, BellRing, BellOff, RefreshCw, Wifi, W
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { OrderCard } from './order-card';
+import { PrepExtend, PrepMinutes } from '@/components/orders/prep-time';
 import { useKitchenSound } from '@/hooks/use-kitchen-sound';
 import { useAutoPrint, type AutoPrint } from '@/hooks/use-auto-print';
 import { SoundToggle } from '@/components/sound-toggle';
@@ -355,9 +356,12 @@ export function KitchenBoard({
     setUnacked(new Set());
   }
 
+  // Minutes chosen on a card before cooking starts; an untouched card uses the suggested ones.
+  const [prepMin, setPrepMin] = useState<Record<string, number>>({});
+
   async function transition(id: string, next: string, note?: string) {
     handledHereRef.current.set(id, next);
-    const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note }) });
+    const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note, prepMinutes: prepMin[id] }) });
     if (!r.ok) {
       handledHereRef.current.delete(id);
       const err = await r.json().catch(() => null) as { error?: string } | null;
@@ -365,8 +369,8 @@ export function KitchenBoard({
       return;
     }
     // P2-17: apply the result locally so the card moves now, not on the next SSE/poll.
-    const res = await r.json().catch(() => null) as { status?: string; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
-    if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status } : o)));
+    const res = await r.json().catch(() => null) as { status?: string; estimatedReadyAt?: string | null; refund?: 'NONE' | 'STARTED' | 'REVIEW' } | null;
+    if (res?.status) setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: res.status, estimatedReadyAt: res.estimatedReadyAt } : o)));
     setUnacked((prev) => new Set([...prev].filter((x) => x !== id)));
     if (res?.refund === 'STARTED') toast.success('Order rejected. The customer’s refund has started.');
     if (res?.refund === 'REVIEW') toast.warning('Order rejected. Flavrly will review the customer’s refund. No money has been sent back yet.');
@@ -464,6 +468,8 @@ export function KitchenBoard({
                     accent={accent}
                     accentBorder={showRestaurantFilter}
                   >
+                    <PrepMinutes order={o} value={prepMin[o.id]} onChange={(m) => setPrepMin((p) => ({ ...p, [o.id]: m }))} />
+                    <PrepExtend order={o} now={now} onSaved={(estimatedReadyAt) => setOrders((prev) => prev.map((x) => (x.id === o.id ? { ...x, estimatedReadyAt } : x)))} />
                     {o.status === 'RECEIVED' && (
                       <>
                         <Button size="sm" onClick={() => transition(o.id, 'ACCEPTED')}>Accept order</Button>

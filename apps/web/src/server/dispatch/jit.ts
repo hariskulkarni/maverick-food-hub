@@ -21,6 +21,7 @@ import { FulfillmentType, OrderEventSource, OrderEventType, OrderStatus, RiderDi
 import { prisma } from '../db';
 import { publish } from '../realtime';
 import { haversineKm } from '@/lib/utils';
+import { prepChoice } from '@/lib/prep-time';
 import { getJitConfig, type DispatchJitConfig } from './settings';
 import { predictPrepMinutes } from './prep';
 import { recordOrderEvent, safeWarn } from './events';
@@ -137,6 +138,7 @@ const orderForJit = {
   fulfillmentType: true,
   placedAt: true,
   acceptedAt: true,
+  estimatedReadyAt: true,
   estimatedDeliveryAt: true,
   scheduledFor: true,
   branchId: true,
@@ -152,10 +154,12 @@ async function evaluate(order: OrderForJit, predictedPrepMin: number, acceptedAt
   const pickup = b.latitude != null && b.longitude != null ? { lat: b.latitude, lng: b.longitude } : null;
   const drop = order.address?.latitude != null && order.address?.longitude != null ? { lat: order.address.latitude, lng: order.address.longitude } : null;
   const nearest = pickup ? await nearestIdleRiderKm(pickup, b.restaurant, cfg.rangeKm, now, order.customer.isTestAccount) : null;
+  // Minutes the kitchen chose or added beat the prediction. Left alone, the order keeps the exact prediction.
+  const kitchenMin = order.estimatedReadyAt ? (order.estimatedReadyAt.getTime() - acceptedAt.getTime()) / MIN : null;
   return decideJitRelease({
     now,
     acceptedAt,
-    predictedPrepMin,
+    predictedPrepMin: kitchenMin != null && kitchenMin !== prepChoice(predictedPrepMin) ? kitchenMin : predictedPrepMin,
     nearestRiderKm: nearest,
     deliveryKm: pickup && drop ? haversineKm(pickup, drop) : null,
     promisedAt: promisedAtFor(order, cfg.promiseSlaMin),

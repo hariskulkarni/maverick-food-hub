@@ -96,6 +96,19 @@ export function slugify(s: string): string {
   return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'item';
 }
 
+/** A slug for `name` that is not in `used` (base, base-2, base-3, …); adds it to `used`. */
+export function uniqueSlug(name: string, used: Set<string>): string {
+  const base = slugify(name);
+  let candidate = base;
+  let n = 1;
+  while (used.has(candidate)) {
+    n += 1;
+    candidate = `${base}-${n}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
 /**
  * Extract the printable text of a cell, even when ExcelJS gives us back a
  * formula, hyperlink, or rich-text object instead of a primitive. Without
@@ -354,17 +367,6 @@ export async function applyMenuImport(branchId: string, rows: MenuRow[]): Promis
     // and mint a unique one (base, base-2, base-3, …) for every new record.
     const usedItemSlugs = new Set<string>(existingItems.map((i) => i.slug));
     const usedCatSlugs = new Set<string>(existingCats.map((c) => c.slug));
-    const uniqueSlug = (name: string, used: Set<string>): string => {
-      const base = slugify(name);
-      let candidate = base;
-      let n = 1;
-      while (used.has(candidate)) {
-        n += 1;
-        candidate = `${base}-${n}`;
-      }
-      used.add(candidate);
-      return candidate;
-    };
 
     type ItemData = { name: string; description: string | null; price: number; isVeg: boolean; spicyLevel: number; prepTimeMin: number; isAvailable: boolean };
     const pendingCreates = new Map<string, ItemData & { branchId: string; categoryId: string; slug: string }>();

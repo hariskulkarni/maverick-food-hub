@@ -24,11 +24,11 @@ export async function menuMasterState(restaurantId: string): Promise<MenuMasterS
 const managed = (fields: string[], manageUrl: string | null, error: string) =>
   Response.json({ error, code: 'novaryq/managed', fields, manageUrl }, { status: 409 });
 
-/** 409 when the patch would CHANGE a Novaryq-owned field of a linked item; null otherwise. */
+/** 409 when the patch would CHANGE a Novaryq-owned field of a linked item; null otherwise. `price` may be worked out from the current price. */
 export async function novaryqItemLock(
   restaurantId: string,
   itemIds: string[],
-  patch: { name?: string; price?: number; isAvailable?: boolean },
+  patch: { name?: string; price?: number | ((current: number) => number); isAvailable?: boolean },
 ): Promise<Response | null> {
   const st = await menuMasterState(restaurantId);
   if (!st.on) return null;
@@ -38,8 +38,9 @@ export async function novaryqItemLock(
   });
   const fields = new Set<string>();
   for (const { menuItem: m } of links) {
+    const price = typeof patch.price === 'function' ? patch.price(Number(m.price)) : patch.price;
     if (patch.name !== undefined && patch.name !== m.name) fields.add('name');
-    if (patch.price !== undefined && !st.allowPriceOverride && Number(patch.price) !== Number(m.price)) fields.add('price');
+    if (price !== undefined && !st.allowPriceOverride && Number(price) !== Number(m.price)) fields.add('price');
     if (patch.isAvailable !== undefined && patch.isAvailable !== m.isAvailable) fields.add('isAvailable');
   }
   if (fields.size === 0) return null;

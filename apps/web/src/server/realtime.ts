@@ -38,7 +38,8 @@ bus.setMaxListeners(0);
 global.__bus = bus;
 
 export type RealtimeEvent =
-  | { kind: 'status'; orderId: string; status: string; at: string }
+  | { kind: 'status'; orderId: string; status: string; at: string; estimatedReadyAt?: Date | null }
+  // The kitchen moved the ready time (customer order page + staff boards)
   | { kind: 'eta'; orderId: string; readyAt?: string; deliveryAt?: string }
   | { kind: 'location'; orderId: string; lat: number; lng: number; at: string }
   | { kind: 'assigned'; orderId: string; riderId: string }
