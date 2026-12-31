@@ -56,7 +56,7 @@ function toSummary(r: SummaryRow): ArticleSummaryDto {
 }
 
 function visibleWhere(audiences: HelpAudience[], language: HelpLanguage): Prisma.HelpArticleWhereInput {
-  return { status: 'PUBLISHED', language: { in: readable(language) }, audience: { hasSome: audiences } };
+  return { status: 'PUBLISHED', language: language === 'te' ? { in: readable(language) } : language, audience: { hasSome: audiences } };
 }
 
 /** A Telugu reader gets the English article where there is no Telugu one yet. */
