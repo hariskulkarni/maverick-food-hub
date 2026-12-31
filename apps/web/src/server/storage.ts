@@ -97,6 +97,16 @@ async function assertDiskSpace(dir: string): Promise<void> {
   if (st && st.bavail * st.bsize < MIN_FREE_BYTES) throw new Error('Upload refused: less than 1 GB of free disk space.');
 }
 
+/**
+ * Delete one private file inside `folder`. False = it is still there.
+ * shortcut: local disk only (what production uses); add a delete to the S3 driver before setting STORAGE_DRIVER=s3.
+ */
+export async function removePrivateFile(ref: string, folder: string): Promise<boolean> {
+  const key = privateKey(ref);
+  if (process.env.STORAGE_DRIVER === 's3' || !key || !key.startsWith(`${folder}/`)) return false;
+  return fs.unlink(path.join(privateUploadsRoot(), key)).then(() => true, (e: NodeJS.ErrnoException) => e.code === 'ENOENT');
+}
+
 class LocalStorage implements StorageDriver {
   async put(file: { name: string; type: string; data: Buffer }, opts: { folder?: string } = {}) {
     const key = buildKey(`x${sniffExt(file.data)}`, opts.folder);

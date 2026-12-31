@@ -143,7 +143,7 @@ export function CustomerPhoneFlow({
           <FlaskConical className="size-5 shrink-0 text-warning-foreground dark:text-warning" aria-hidden="true" />
           <div className="text-sm">
             Test account — your code is{' '}
-            <span className="font-mono text-base font-bold tracking-[0.2em] text-foreground">{devCode}</span>
+            <span data-bug-mask className="font-mono text-base font-bold tracking-[0.2em] text-foreground">{devCode}</span>
           </div>
         </div>
       )}

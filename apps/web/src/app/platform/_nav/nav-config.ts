@@ -17,7 +17,7 @@ export type PlatformNavIcon =
   | 'sos' | 'incidents' | 'riderSupport' | 'messages'
   | 'settlements' | 'cod' | 'gateways' | 'pg' | 'pgAdmin'
   | 'users' | 'testAccounts' | 'support' | 'help' | 'bonus' | 'challenges'
-  | 'iam' | 'approvals' | 'security' | 'auditLog' | 'health' | 'observability' | 'pos';
+  | 'iam' | 'approvals' | 'security' | 'auditLog' | 'health' | 'observability' | 'bugs' | 'pos';
 
 export interface PlatformNavItem {
   href: string;
@@ -134,6 +134,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { href: '/platform/audit-log', label: 'Audit log', icon: 'auditLog', keywords: ['history', 'activity'] },
       { href: '/platform/system-health', label: 'System health', icon: 'health', keywords: ['status', 'uptime', 'jobs', 'cron'] },
       { href: '/platform/observability', label: 'Observability', icon: 'observability', keywords: ['logs', 'alerts', 'errors', 'monitoring'] },
+      { href: '/platform/bugs', label: 'Bug reports', icon: 'bugs', keywords: ['report a bug', 'screenshot', 'problem', 'claude'] },
     ],
   },
 ];

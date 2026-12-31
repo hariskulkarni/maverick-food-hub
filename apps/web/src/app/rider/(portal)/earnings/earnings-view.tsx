@@ -244,6 +244,7 @@ function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>>
               <div>
                 <Label htmlFor="po-upi">UPI ID</Label>
                 <input
+                  data-bug-mask
                   id="po-upi"
                   className={cn(inputCls, 'mt-1')}
                   value={upiId}

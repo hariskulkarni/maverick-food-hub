@@ -15,6 +15,7 @@ import { codCashInHand } from './rider-cod';
 import { computeAvailableBalance } from './rider-payments';
 import { activeAssignmentCount } from './rider-eligibility';
 import { revokeAllSessions } from './platform-user-admin';
+import { eraseBugReports } from './bug-reports';
 import { log } from './log';
 
 /**
@@ -76,6 +77,7 @@ export async function deleteRiderAccount(riderId: string): Promise<DeleteRiderRe
 
   await prisma.$transaction(async (tx) => {
     await tx.riderKycDocument.deleteMany({ where: { id: { in: removed } } });
+    await eraseBugReports(tx, rider.userId);
     await tx.riderEmergencyContact.deleteMany({ where: { riderId } });
     await tx.riderPreferences.deleteMany({ where: { riderId } });
     await tx.riderHeartbeat.deleteMany({ where: { riderId } });

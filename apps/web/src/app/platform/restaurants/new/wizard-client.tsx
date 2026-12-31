@@ -979,7 +979,7 @@ function StaffStep({ rows, dispatch, issues }: { rows: StaffRow[]; dispatch: Rea
 function PasswordField({ value, onRegenerate }: { value: string; onRegenerate: () => void }) {
   return (
     <div className="flex items-center gap-2">
-      <Input value={value} readOnly className="font-mono text-sm" />
+      <Input data-bug-mask value={value} readOnly className="font-mono text-sm" />
       <Button
         variant="outline"
         size="sm"
@@ -1392,7 +1392,7 @@ function CredentialRow({ role, email, password }: { role: string; email: string;
     <div className="rounded-md border p-3 grid grid-cols-1 md:grid-cols-[100px_1fr_1fr_auto] gap-2 items-center">
       <Badge variant={role === 'ADMIN' ? 'default' : 'muted'} className="w-fit">{role}</Badge>
       <div className="text-sm font-medium truncate">{email}</div>
-      <div className="text-sm font-mono">{password}</div>
+      <div data-bug-mask className="text-sm font-mono">{password}</div>
       <Button variant="outline" size="sm" type="button" onClick={() => {
         navigator.clipboard?.writeText(`${email} / ${password}`).then(() => toast.success('Copied'));
       }}><Copy className="size-3.5" /> Copy</Button>

@@ -291,7 +291,7 @@ function Address({ url }: { url: string }) {
     <div className="space-y-3">
       <Labelled label="Address of this printer">{(id) => (
         <div className="flex gap-2">
-          <Input id={id} readOnly value={url} onFocus={(e) => e.target.select()} className="h-11 min-w-0 font-mono text-xs" />
+          <Input id={id} data-bug-mask readOnly value={url} onFocus={(e) => e.target.select()} className="h-11 min-w-0 font-mono text-xs" />
           <Button type="button" variant="outline" className="h-11 shrink-0" onClick={copy}><Copy aria-hidden /> Copy</Button>
         </div>
       )}</Labelled>

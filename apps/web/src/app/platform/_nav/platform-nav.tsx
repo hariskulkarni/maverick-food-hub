@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  AlertTriangle, Activity, Award, BadgeCheck, BarChart3, BookOpen, Building2, CalendarClock, ChevronDown,
+  AlertTriangle, Activity, Award, BadgeCheck, BarChart3, BookOpen, Bug, Building2, CalendarClock, ChevronDown,
   ClipboardCheck, Coins, CreditCard, FileSpreadsheet, Flame, Gauge, Gift, GraduationCap, Headphones, History,
   Landmark, Layers, LayoutDashboard, LayoutTemplate, LifeBuoy, ListOrdered, MessageSquare, MessagesSquare,
   QrCode, Radar, Radio, Receipt, Search, Shield, ShieldAlert, ShieldCheck, Siren, SlidersHorizontal, Smartphone,
@@ -23,7 +23,7 @@ const ICONS: Record<PlatformNavIcon, LucideIcon> = {
   settlements: Banknote, cod: Coins, gateways: Landmark, pg: CreditCard, pgAdmin: Gauge,
   users: Users, testAccounts: FlaskConical, support: LifeBuoy, help: BookOpen, bonus: Gift, challenges: Trophy,
   iam: ShieldCheck, approvals: ClipboardCheck, security: Shield, auditLog: History, health: Activity,
-  observability: Radar, pos: Plug,
+  observability: Radar, bugs: Bug, pos: Plug,
 };
 
 const STORAGE_KEY = 'flavrly.platformNav.open';

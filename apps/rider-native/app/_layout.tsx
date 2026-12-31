@@ -7,6 +7,7 @@
  * white screen whenever a screen throws while rendering, so an unexpected crash
  * becomes a calm, branded "try again" screen rather than a dead app.
  */
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -24,8 +25,10 @@ import { AuthProvider, useAuth } from '../lib/auth';
 // task exists when the OS relaunches the app in the background to deliver GPS.
 import '../lib/background-location';
 import '../lib/crash-reporter'; // uncaught JS errors / crashes → observability beacon
+import { logError } from '../lib/bug-log';
 import { colors, spacing, radius, font } from '../lib/theme';
 import { useAppUpdate } from '../lib/app-update';
+import { BugReport } from '../components/bug-report';
 import { UpdateBanner, UpdateRequiredScreen } from '../components/update-prompt';
 
 /**
@@ -34,6 +37,7 @@ import { UpdateBanner, UpdateRequiredScreen } from '../components/update-prompt'
  * one-off render glitch) without the rider having to force-quit the app.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => logError(error?.message ?? 'Unknown error', error?.stack), [error]);
   return (
     <View style={styles.errRoot}>
       <View style={styles.errIcon}>
@@ -55,6 +59,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         <Ionicons name="refresh" size={18} color={colors.white} />
         <Text style={styles.errBtnText}>Try again</Text>
       </Pressable>
+      <BugReport />
     </View>
   );
 }
@@ -98,6 +103,7 @@ export default function RootLayout() {
       <AuthProvider>
         <StatusBar style="dark" />
         <RootNavigator />
+        <BugReport />
       </AuthProvider>
     </SafeAreaProvider>
   );

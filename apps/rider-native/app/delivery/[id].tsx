@@ -35,6 +35,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { useNoBugPicture } from '../../lib/bug-log';
 import { api, ApiError, type Assignment, type FailReason } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useRiderLocation } from '../../lib/use-rider-location';
@@ -284,6 +285,7 @@ export default function DeliveryScreen() {
   const [acting, setActing] = useState(false);
   const [delivered, setDelivered] = useState(false);
   const [otp, setOtp] = useState('');
+  useNoBugPicture(otp.length > 0);
   const [otpError, setOtpError] = useState<string | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);

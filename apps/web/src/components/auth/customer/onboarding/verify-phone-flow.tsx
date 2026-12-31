@@ -283,7 +283,7 @@ export function VerifyPhoneFlow({
           <div className="flex items-center gap-3 rounded-xl border border-dashed border-warning/60 bg-warning/10 p-3.5" role="status">
             <FlaskConical className="size-5 shrink-0 text-warning-foreground dark:text-warning" aria-hidden="true" />
             <div className="text-sm">
-              Test code: <span className="font-mono text-base font-bold tracking-[0.2em] text-foreground">{devCode}</span>
+              Test code: <span data-bug-mask className="font-mono text-base font-bold tracking-[0.2em] text-foreground">{devCode}</span>
             </div>
           </div>
         )}

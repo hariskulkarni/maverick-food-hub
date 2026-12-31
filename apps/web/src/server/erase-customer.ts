@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { eraseBugReports } from './bug-reports';
 import { ACCOUNT_DELETED_REASON, orderedPhoneHash, rememberOrderedPhone } from './offers';
 
 /**
@@ -23,6 +24,7 @@ export async function eraseCustomer(tx: Prisma.TransactionClient, userId: string
     for (const r of rewards) await tx.challengeReward.update({ where: { id: r.id }, data: { phoneSnapshot: orderedPhoneHash(r.phoneSnapshot!) } });
   }
   await tx.phoneOrder.updateMany({ where: { order: { customerId: userId } }, data: { callerName: 'Deleted account' } });
+  await eraseBugReports(tx, userId);
   await tx.address.deleteMany({ where: { userId } });
   await tx.webPushSubscription.deleteMany({ where: { userId } });
   await tx.userSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'account_deleted' } });

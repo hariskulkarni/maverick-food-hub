@@ -90,7 +90,7 @@ function PasswordControl({ user, onChange }: { user: AccountUser; onChange: () =
         <div className="rounded-md border border-warning/40 bg-warning/5 p-3 space-y-2" role="status">
           <div className="text-xs text-muted-foreground">Temporary password — shown once. Share it with the user over a trusted channel.</div>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="font-mono text-base tracking-wider break-all">{temp}</code>
+            <code data-bug-mask className="font-mono text-base tracking-wider break-all">{temp}</code>
             <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(temp); toast.success('Copied'); }}>
               <Copy className="size-3.5" /> Copy
             </Button>

@@ -170,7 +170,7 @@ export function LoginForm() {
                   className={`mt-2 rounded-lg p-2 text-xs ${testAccount ? 'border border-dashed border-amber-400 bg-amber-50 text-amber-900' : 'bg-muted'}`}
                 >
                   {testAccount ? 'Test account — your code is ' : 'Demo mode — your code is '}
-                  <span className="font-mono font-semibold">{devCode}</span>
+                  <span data-bug-mask className="font-mono font-semibold">{devCode}</span>
                 </p>
               )}
             </div>

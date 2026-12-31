@@ -98,7 +98,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
             />
             {devCode && (
               <p className="mt-2 rounded-lg bg-muted p-2 text-xs">
-                Demo mode — your code is <span className="font-mono font-semibold">{devCode}</span>
+                Demo mode — your code is <span data-bug-mask className="font-mono font-semibold">{devCode}</span>
               </p>
             )}
           </div>

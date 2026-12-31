@@ -203,11 +203,11 @@ export function SecurityClient({ initial }: { initial: InitialState }) {
             <div className="space-y-3">
               <div className="flex justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={enrol.qrDataUrl} alt="TOTP QR code" width={240} height={240} className="rounded-md border" />
+                <img data-bug-mask src={enrol.qrDataUrl} alt="TOTP QR code" width={240} height={240} className="rounded-md border" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Or enter manually</Label>
-                <div className="font-mono text-xs break-all bg-muted/40 rounded p-2 select-all">{enrol.secret}</div>
+                <div data-bug-mask className="font-mono text-xs break-all bg-muted/40 rounded p-2 select-all">{enrol.secret}</div>
               </div>
               <div>
                 <Label htmlFor="enrolToken">6-digit code</Label>

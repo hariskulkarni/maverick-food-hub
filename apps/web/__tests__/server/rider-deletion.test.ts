@@ -11,6 +11,7 @@ vi.mock('@/server/db', () => {
     riderKycDocument: { deleteMany: async ({ where }: any) => { m.writes.docs = where.id.in; } },
     riderEmergencyContact: del('contacts'), riderPreferences: del('prefs'), riderHeartbeat: del('hb'), riderApplication: del('app'),
     riderProfile: { update: async () => {} },
+    bugReport: { findMany: async () => [] },
     user: { update: async ({ data }: any) => { m.writes.user = data; } },
   };
   return {

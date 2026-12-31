@@ -28,6 +28,7 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import { useNoBugPicture } from '../lib/bug-log';
 import { api, ApiError, type KycDoc, type KycGating, type KycRequirement, type KycResponse } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
@@ -96,6 +97,7 @@ function extFor(mime: string): string {
 }
 
 export default function KycScreen() {
+  useNoBugPicture(true);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);

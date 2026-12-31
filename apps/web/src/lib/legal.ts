@@ -28,4 +28,4 @@ export function legalLines(l: LegalIdentity = legal): { label: string; value: st
 }
 
 /** The date shown on the terms, privacy and refund pages. Change it when their meaning changes. */
-export const POLICIES_UPDATED = '28 December 2026';
+export const POLICIES_UPDATED = '31 December 2026';

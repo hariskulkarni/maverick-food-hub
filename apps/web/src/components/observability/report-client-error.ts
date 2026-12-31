@@ -3,6 +3,8 @@
  * Throttled per page load (≤ 10 reports, identical messages once) and uses
  * navigator.sendBeacon so it survives page unloads. Never throws.
  */
+import { logError } from '@/lib/bug-log';
+
 const MAX_PER_PAGE = 10;
 let sent = 0;
 const seen = new Set<string>();
@@ -12,9 +14,11 @@ export function reportClientError(
   opts: { type?: 'error' | 'unhandledrejection' | 'boundary'; componentStack?: string | null } = {},
 ): void {
   try {
-    if (typeof window === 'undefined' || sent >= MAX_PER_PAGE) return;
+    if (typeof window === 'undefined') return;
     const e = err as { message?: string; stack?: string; digest?: string } | null;
     const message = String(e?.message ?? (typeof err === 'string' ? err : 'Unknown error')).slice(0, 2000);
+    if (message) logError(message, e?.stack, e?.digest);
+    if (sent >= MAX_PER_PAGE) return;
     const key = `${opts.type ?? 'error'}|${message}`;
     if (!message || seen.has(key)) return;
     seen.add(key);

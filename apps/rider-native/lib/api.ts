@@ -14,6 +14,7 @@
  */
 
 import type { DeviceContext } from './device-context';
+import { logRequest } from './bug-log';
 import { filePart } from './file-part';
 
 /**
@@ -63,6 +64,7 @@ async function request<T = unknown>(path: string, opts: RequestOptions = {}): Pr
     });
   } catch {
     // Network-level failure (no connectivity, server unreachable).
+    logRequest(opts.method ?? 'GET', path, 0);
     throw new ApiError('Network error — check your connection.', 0, null);
   }
 
@@ -77,6 +79,7 @@ async function request<T = unknown>(path: string, opts: RequestOptions = {}): Pr
   }
 
   if (!res.ok) {
+    logRequest(opts.method ?? 'GET', path, res.status, res.headers.get('x-request-id'));
     let msg: string;
     const looksLikeHtml =
       typeof body === 'string' && /^\s*<(?:!doctype|html)/i.test(body);
