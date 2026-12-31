@@ -69,6 +69,8 @@ export interface RazorpayCheckoutArgs {
   name: string;
   prefill?: { name?: string; email?: string; contact?: string };
   callbackUrl?: string;
+  /** Phone order: the payment proof is checked with the secret of the link, not with a sign-in. */
+  payToken?: string;
   /** Test Mode screen: who checks the payment proof instead of the order API. True when the payment is confirmed. */
   confirm?: (r: { paymentId: string; signature: string }) => Promise<boolean>;
 }
@@ -81,11 +83,11 @@ interface SuccessResponse {
 
 async function verify(args: RazorpayCheckoutArgs, resp: SuccessResponse): Promise<RazorpayOutcome> {
   try {
-    const request = args.confirm ? args.confirm({ paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature }) : fetch('/api/payments/verify', {
+    const request = args.confirm ? args.confirm({ paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature }) : fetch(args.payToken ? '/api/pay/verify' : '/api/payments/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        orderId: args.orderId,
+        ...(args.payToken ? { t: args.payToken } : { orderId: args.orderId }),
         providerOrderId: resp.razorpay_order_id ?? args.providerOrderId,
         providerPaymentId: resp.razorpay_payment_id,
         signature: resp.razorpay_signature,

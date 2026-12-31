@@ -20,7 +20,7 @@ async function duePayments(): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "Payment"
     WHERE "providerName" = 'razorpay' AND "status" IN ('PENDING', 'AUTHORIZED', 'FAILED') AND "extraCapturedAt" IS NULL
-      AND ("gatewayLinkId" IS NOT NULL OR "providerRef" LIKE 'order\\_%')
+      AND ("gatewayLinkId" IS NOT NULL OR "providerData"->>'link' = 'true' OR "providerRef" LIKE 'order\\_%')
       AND "createdAt" > timezone('utc', now()) - interval '7 days'
       AND "updatedAt" < timezone('utc', now()) - CASE
         WHEN "createdAt" > timezone('utc', now()) - interval '1 hour' THEN interval '50 seconds'

@@ -67,6 +67,16 @@ describe('production without DEMO_MODE', () => {
     expect(await sendOtp({ phone: PHONE })).toEqual({ ok: true });
   });
 
+  it('MSG91 WhatsApp, which carries phone order links only, changes nothing for login codes', async () => {
+    vi.stubEnv('NOTIFIER_WHATSAPP', 'msg91');
+    vi.stubEnv('OTP_CHANNEL', '');
+    h.sms.mockResolvedValue({ ok: true });
+    const otp = await load(); // demo flags are on: a real login code provider would refuse to start here
+    expect(otp.realOtpDeliveryConfigured()).toBe(false);
+    expect(await otp.sendOtp({ phone: PHONE })).toEqual({ ok: true });
+    expect(h.sms).toHaveBeenCalledTimes(1);
+  });
+
   it('demo mode cannot be switched on; with DEMO_MODE=true it can', async () => {
     await expect((await load()).setOtpMode('demo')).rejects.toThrow(/demo/i);
     vi.stubEnv('DEMO_MODE', 'true');

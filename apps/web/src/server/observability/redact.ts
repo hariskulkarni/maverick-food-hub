@@ -21,6 +21,8 @@ const RULES: Array<[RegExp, string]> = [
     /((?:pass(?:word)?|passwd|secret|token|api[_-]?key|apikey|auth|authorization|otp|pin|signature|x-internal-secret|client[_-]?secret|cookie|session)["']?\s*[:=]\s*["']?)([^"'\s,;&}]+)/gi,
     '$1[REDACTED]',
   ],
+  // Payment link of a phone order: /pay?t=…
+  [/\bt=[A-Za-z0-9_-]{24,}/g, 't=[REDACTED]'],
   // URLs with userinfo (scheme://user:pass@host)
   [/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi, '$1[REDACTED]@'],
   // E-mail

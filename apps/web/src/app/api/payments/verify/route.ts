@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
@@ -7,10 +6,9 @@ import { PaymentStatus } from '@prisma/client';
 import { log } from '@/server/log';
 import { rateLimit } from '@/server/http/rate-limit';
 import { auth } from '@/server/auth';
-import { reconcileRazorpayPayment, releaseOrderAfterCapture } from '@/server/payments/reconcile';
-import { razorpayKeySecrets, resolveRazorpayForPayment } from '@/server/payments/razorpay-creds';
+import { releaseOrderAfterCapture } from '@/server/payments/reconcile';
+import { confirmRazorpayCheckout } from '@/server/payments/razorpay-order-state';
 import { toPaisa } from '@/server/payments/phonepe-api';
-import { secretMatches } from '@/server/http/secret-compare';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
@@ -47,17 +45,10 @@ export async function POST(req: NextRequest) {
   if (payment.providerName === 'youpi') {
     return Response.json({ ok: false, error: 'This payment is verified by bank reconciliation.' }, { status: 409 });
   }
-  // Razorpay: the signature shows the browser is not inventing this, but only Razorpay's own answer, asked
-  // with the account that opened the session, says whether the money arrived.
   if (payment.providerName === 'razorpay') {
-    const ownerId = payment.credentialOwnerId ?? (await resolveRazorpayForPayment(payment))?.ownerId;
-    const secrets = ownerId ? await razorpayKeySecrets(ownerId) : [];
-    const signed = secrets.some((s) =>
-      secretMatches(data.signature, crypto.createHmac('sha256', s).update(`${data.providerOrderId}|${data.providerPaymentId}`).digest('hex')),
-    );
-    if (secrets.length && !signed) return Response.json({ ok: false, error: 'Payment could not be verified.' }, { status: 400 });
-    const { state } = await reconcileRazorpayPayment(payment.id, 'checkout');
-    if (state === 'CAPTURED') return Response.json({ ok: true });
+    const outcome = await confirmRazorpayCheckout(payment, data);
+    if (outcome === 'BAD_SIGNATURE') return Response.json({ ok: false, error: 'Payment could not be verified.' }, { status: 400 });
+    if (outcome === 'CAPTURED') return Response.json({ ok: true });
     return Response.json({ ok: false, pending: true, error: 'Your payment is still being confirmed.' }, { status: 202 });
   }
   const provider = await paymentProvider(orderRow.branch?.restaurantId);

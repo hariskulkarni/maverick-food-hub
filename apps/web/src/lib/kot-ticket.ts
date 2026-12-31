@@ -22,6 +22,8 @@ export interface KotTicket {
   restaurantName: string;
   branchName: string;
   fulfillmentType: string;
+  /** PHONE: a caller's order that staff typed in. */
+  source?: string;
   tableName?: string | null;
   scheduledFor?: Date | null;
   customerName?: string | null;
@@ -86,6 +88,7 @@ export function renderKotHtml(t: KotTicket, s: TicketSettings, opts: { print?: b
   }).join('');
 
   const service = [
+    t.source === 'PHONE' ? 'Phone' : null,
     show.orderType ? FULFILLMENT_LABEL[t.fulfillmentType] ?? t.fulfillmentType : null,
     show.table && t.tableName ? `Table ${t.tableName}` : null,
     show.promisedTime && t.scheduledFor ? `Scheduled ${formatIst(t.scheduledFor, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : null,

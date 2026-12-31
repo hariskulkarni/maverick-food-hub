@@ -10,19 +10,20 @@
  *            bracket) or MIN_ORDER_NOT_MET.
  */
 import { routeDistance } from '../geo/routing';
-import { matchZone, computeZoneDelivery, branchHasActiveZones } from './zones';
+import { matchZone, computeZoneDelivery, branchHasActiveZones, smallestDeliverablePaise } from './zones';
 
 export type DeliveryTerms =
   | { kind: 'legacy' }
   | { kind: 'zone'; feeRupees: number; minOrderPaise: number; etaMinutes: number; distanceKm: number }
-  | { kind: 'reject'; reason: 'ZONE_UNAVAILABLE' | 'MIN_ORDER_NOT_MET'; message: string; minOrderPaise?: number };
+  | { kind: 'reject'; reason: 'ZONE_UNAVAILABLE' | 'MIN_ORDER_NOT_MET'; message: string; minOrderPaise?: number; feeRupees?: number; etaMinutes?: number };
 
 export async function resolveDeliveryTerms(args: {
   branch: { id: string; latitude: number | null; longitude: number | null };
   address: { latitude: number | null; longitude: number | null; postalCode?: string | null };
-  subtotalPaise: number;
+  /** null: no dishes yet, so the terms of the smallest order that is delivered there. */
+  subtotalPaise: number | null;
 }): Promise<DeliveryTerms> {
-  const { branch, address, subtotalPaise } = args;
+  const { branch, address } = args;
   let distanceKm = 0;
   if (branch.latitude != null && branch.longitude != null && address.latitude != null && address.longitude != null) {
     ({ distanceKm } = await routeDistance(
@@ -45,6 +46,7 @@ export async function resolveDeliveryTerms(args: {
     }
     return { kind: 'legacy' };
   }
+  const subtotalPaise = args.subtotalPaise ?? smallestDeliverablePaise(zone);
   const z = computeZoneDelivery(zone, subtotalPaise, distanceKm);
   if (!z.available) {
     return { kind: 'reject', reason: 'ZONE_UNAVAILABLE', message: 'ZONE_UNAVAILABLE: we do not deliver to this address right now' };
@@ -54,8 +56,10 @@ export async function resolveDeliveryTerms(args: {
       kind: 'reject',
       reason: 'MIN_ORDER_NOT_MET',
       minOrderPaise: z.minOrderPaise,
+      feeRupees: z.feePaise / 100,
+      etaMinutes: z.etaMinutes,
       message: `MIN_ORDER_NOT_MET: minimum order for this area is ₹${(z.minOrderPaise / 100).toFixed(2)}`
     };
   }
-  return { kind: 'zone', feeRupees: z.feePaise / 100, minOrderPaise: z.minOrderPaise, etaMinutes: z.etaMinutes, distanceKm };
+  return { kind: 'zone', feeRupees: z.feePaise / 100, minOrderPaise: args.subtotalPaise === null ? subtotalPaise : z.minOrderPaise, etaMinutes: z.etaMinutes, distanceKm };
 }

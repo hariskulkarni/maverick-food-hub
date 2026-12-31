@@ -1,3 +1,6 @@
+import Link from 'next/link';
+import { PhoneCall } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { prisma } from '@/server/db';
 import { loadAdminBoardOrders } from '@/server/staff-orders';
 import { withPrepSuggestion } from '@/server/dispatch/prep';
@@ -52,7 +55,8 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
       <div className="flex items-center gap-3">
         <LogoMark className="h-9 w-9 shrink-0" />
         <h1 className="display text-2xl font-semibold text-gradient-brand">Orders</h1>
-        <HelpButton appArea="admin.orders" className="ml-auto" />
+        <Button asChild className="ml-auto h-11"><Link href="/admin/phone-orders"><PhoneCall aria-hidden /> Phone order</Link></Button>
+        <HelpButton appArea="admin.orders" />
       </div>
       <PauseControl
         branchId={primaryBranchId}

@@ -25,6 +25,31 @@ If you use 2Factor or the Fast2SMS DLT route instead of MSG91, put that provider
 message id in the same env variable. A restaurant's own MSG91, 2Factor or Fast2SMS DLT account is used
 only for what a single template can carry, so its other messages use the platform account.
 
+The payment link of a phone order can also go out on WhatsApp by itself. Register this template, in MSG91 or in
+Meta's WhatsApp Manager, exactly as written:
+
+| Field | Value |
+|---|---|
+| Name | `phone_order_pay` |
+| Category | Utility |
+| Language | English (`en`) |
+| Body | Your {{1}} order {{2}} is ready to pay. The total is Rs {{3}}. Please pay by {{4}} so the kitchen can start cooking. We never ask for your PIN or OTP. |
+| Body samples | {{1}} `Spice Garden`, {{2}} `ORD-AB12CD`, {{3}} `450`, {{4}} `7:45 pm` |
+| Button | Visit website, dynamic URL, text `Pay now` |
+| Button URL | `https://flavrly.in/pay?t={{1}}` |
+| Button sample | `https://flavrly.in/pay?t=SampleOnlySampleOnlySampleOnly12` |
+
+The button address must be this site's own address followed by `/pay?t={{1}}`. Leave MSG91's click tracking off: it would
+put another company's address in front of the payment link.
+
+After Meta approves it, put its name in `WHATSAPP_TEMPLATE_PHONE_ORDER_PAY` and set one of these:
+
+- MSG91: `NOTIFIER_WHATSAPP=msg91`, `MSG91_AUTH_KEY` and `MSG91_WHATSAPP_NUMBER` (the connected number with country code).
+- Meta directly: `NOTIFIER_WHATSAPP=meta`, the `META_WHATSAPP_*` settings, and `META_WHATSAPP_TEMPLATE_LANG=en`.
+
+Until then staff send the link from their own phone. With `NOTIFIER_WHATSAPP=msg91` nothing else goes out on WhatsApp: login
+codes stay where they are.
+
 Text changed in code must be registered again. The code source is
 `apps/web/src/server/notifications/sms-templates.ts`; a test fails when this table differs from it.
 
@@ -36,6 +61,7 @@ Text changed in code must be registered again. The code source is
 | `order.placed` | Order placed, bank payment still being checked | Flavrly: Order ##VAR1## is awaiting payment verification. Please do not pay again while confirmation is pending. | `SMS_TEMPLATE_ORDER_AWAITING_PAYMENT` |
 | `order.feedback_request` | After delivery | Flavrly: How was order ##VAR1##? Leave quick feedback: ##VAR2## | `SMS_TEMPLATE_ORDER_FEEDBACK` |
 | `order.*` | Every other order status change | Flavrly: Order ##VAR1## - ##VAR2##. | `SMS_TEMPLATE_ORDER_STATUS` |
+| `phone-order.pay` | To a caller, link to pay for a phone order | ##VAR1##: your order ##VAR2## is ready to pay, Rs ##VAR3##. Pay by ##VAR4##: ##VAR5## We never ask for your PIN or OTP. | `SMS_TEMPLATE_PHONE_ORDER_PAY` |
 | `staff.order_unaccepted` | To the restaurant, order still not accepted | Flavrly: Order ##VAR1## at ##VAR2## is still waiting. Please accept or reject it in your orders screen now. | `SMS_TEMPLATE_STAFF_ORDER_UNACCEPTED` |
 | `restaurant.approved` | To the owner, application approved | Flavrly: ##VAR1## is approved. Sign in to finish setup: ##VAR2## | `SMS_TEMPLATE_RESTAURANT_APPROVED` |
 | `restaurant.rejected` | To the owner, application not approved | Flavrly: Your application for ##VAR1## was not approved. Sign in to see the reason: ##VAR2## | `SMS_TEMPLATE_RESTAURANT_REJECTED` |

@@ -30,3 +30,12 @@ export async function findUserByEmail(raw: string) {
   const [row] = await prisma.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE lower(email) = ${email} ORDER BY "createdAt" LIMIT 1`;
   return row ? prisma.user.findUnique({ where: { id: row.id } }) : null;
 }
+
+/**
+ * True once: the first time its owner signs in to an account that staff made for a phone order.
+ * That sign-in is the person's sign-up, so it gets what a new customer gets.
+ */
+export async function claimPhoneOrderAccount(userId: string): Promise<boolean> {
+  const { count } = await prisma.user.updateMany({ where: { id: userId, createdByPhoneOrder: true }, data: { createdByPhoneOrder: false } });
+  return count === 1;
+}

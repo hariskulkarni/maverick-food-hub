@@ -79,6 +79,8 @@ export type AuditAction =
   | 'signup_bonus.granted' | 'signup_bonus.refused'
   | 'signup_bonus.consumed' | 'signup_bonus.restored' | 'signup_bonus.revoked'
   // Post-delivery feedback
+  | 'phone_order.caller_lookup' | 'phone_order.create' | 'phone_order.update' | 'phone_order.send' | 'phone_order.extend'
+  | 'phone_order.cancel' | 'phone_order.not_mine'
   | 'order.feedback.submitted' | 'order.feedback.edited'
   | 'feedback.moderate' | 'feedback.reply'
   // Other

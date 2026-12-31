@@ -29,7 +29,7 @@ import { verifyWidgetAccessToken } from './msg91-widget';
 import { phoneOtpRoleAllowed } from './phone-otp-policy';
 import { customerEmailUnproven, linkGoogleToPhoneAccount } from './customer-phone';
 import { toIndianMobileE164 } from './phone';
-import { findUserByEmail, findUserByPhone, normalizeEmail } from './user-lookup';
+import { claimPhoneOrderAccount, findUserByEmail, findUserByPhone, normalizeEmail } from './user-lookup';
 import { unprovenSignupPath } from './auth/email-confirmation';
 import { alertSuperAdminSignIn } from './auth/signin-alert';
 import { passwordMatches } from './auth/password';
@@ -101,7 +101,7 @@ export const authConfig: NextAuthConfig = {
           await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'phone_otp_staff_blocked', role: existing.role, provider: 'phone-otp' } }).catch(() => {});
           return null;
         }
-        if (!existing && !allowCustomerSelfSignup()) {
+        if ((!existing || existing.createdByPhoneOrder) && !allowCustomerSelfSignup()) {
           // Locked-down mode: an unregistered phone cannot create an account by
           // logging in. (Even though the OTP was valid.) They must be onboarded
           // first. Audit so admins can see attempts.
@@ -113,7 +113,7 @@ export const authConfig: NextAuthConfig = {
         if (existing && !existing.phoneVerifiedAt) {
           await prisma.user.update({ where: { id: existing.id }, data: { phoneVerifiedAt: new Date() } });
         }
-        if (!existing) {
+        if (!existing || (existing.createdByPhoneOrder && (await claimPhoneOrderAccount(existing.id)))) {
           // First-time OTP verification = signup. Phone is known here (and is
           // the canonical anti-abuse key), so phone-based dedup works. IP isn't
           // surfaced through next-auth's authorize() — admins can opt-out of
@@ -155,7 +155,7 @@ export const authConfig: NextAuthConfig = {
           await audit('auth.login.failed', { ...meta, actorId: existing.id, entityType: 'User', entityId: existing.id, after: { reason: 'phone_otp_staff_blocked', role: existing.role, provider: 'msg91-widget' } }).catch(() => {});
           return null;
         }
-        if (!existing && !allowCustomerSelfSignup()) {
+        if ((!existing || existing.createdByPhoneOrder) && !allowCustomerSelfSignup()) {
           await audit('auth.login.unregistered', { ...meta, entityType: 'User', after: { phone, provider: 'msg91-widget' } }).catch(() => {});
           return null;
         }
@@ -163,7 +163,7 @@ export const authConfig: NextAuthConfig = {
         if (existing && !existing.phoneVerifiedAt) {
           await prisma.user.update({ where: { id: existing.id }, data: { phoneVerifiedAt: new Date() } });
         }
-        if (!existing) {
+        if (!existing || (existing.createdByPhoneOrder && (await claimPhoneOrderAccount(existing.id)))) {
           try {
             const { grantSignupBonus } = await import('./signup-bonus');
             await grantSignupBonus(user.id, { phone });
