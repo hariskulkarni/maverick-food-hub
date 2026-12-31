@@ -3,7 +3,7 @@ title: Set up delivery zones and fees
 summary: Draw delivery areas as a polygon, a circle or a list of pincodes, and set fees by order value and distance, minimum order and ETA per zone.
 audience: RESTAURANT_ADMIN
 appArea: admin.delivery-zones
-tags: delivery zones, delivery fee, pincode, radius, polygon, minimum order, eta
+tags: delivery zones, check address, delivery fee, pincode, radius, polygon, minimum order, eta
 related: restaurant-delivery-packing-charges, restaurant-branch-settings, restaurant-dedicated-riders, restaurant-live-tracking
 language: en
 ---
@@ -25,6 +25,12 @@ Zone types:
 - **Polygon (draw on map)** – tap **Draw polygon**, click each corner, then click the first point to close. Drag the handles to adjust.
 - **Circle (radius)** – tap **Draw circle**, click the centre and drag out the radius.
 - **Pincodes** – type pincodes and tap **Add**.
+
+## Check whether an address is inside a zone
+
+While you add or edit a polygon or circle zone, use **Check an address** above the map. Paste an address, a map link or coordinates. The map moves there, marks the place, and lists every zone of the branch with **Inside** or **Outside**. This does not change the zone.
+
+A pincode zone shows **PIN code not known** when the place you searched has no PIN code.
 
 ## Zone options
 

@@ -5,7 +5,7 @@
  * branches with open orders, so a rider can pre-position toward demand instead
  * of waiting cold. Pull-to-refresh; clean empty state when the pool is quiet.
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,10 +16,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
-import { dispatch, type HeatmapPoint, type DemandIntensity } from '../lib/api-dispatch';
+import { dispatch, type HeatmapPoint, type DemandIntensity, type FoundPlace } from '../lib/api-dispatch';
 import { ApiError } from '../lib/api';
+import { PlaceSearch } from '../components/place-search';
 import { DemandHeatmap } from '../components/demand-heatmap';
 import { ScreenHeader } from '../components/screen-header';
 
@@ -64,6 +66,21 @@ export default function HeatmapScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [found, setFound] = useState<FoundPlace | null>(null);
+  const [rider, setRider] = useState<{ lat: number; lng: number } | null>(null);
+
+  // The last known position is enough to centre the map; never asks for permission here.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { granted } = await Location.getForegroundPermissionsAsync();
+      const last = granted ? await Location.getLastKnownPositionAsync() : null;
+      if (last && !cancelled) setRider({ lat: last.coords.latitude, lng: last.coords.longitude });
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -106,6 +123,7 @@ export default function HeatmapScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -126,8 +144,11 @@ export default function HeatmapScreen() {
 
           {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
 
+          <View style={styles.searchWrap}>
+            <PlaceSearch place={found} onPlace={setFound} rider={rider} />
+          </View>
           <View style={styles.mapWrap}>
-            <DemandHeatmap points={points} />
+            <DemandHeatmap key={rider ? 'located' : 'default'} points={points} rider={rider} found={found} />
           </View>
 
           {points.length === 0 ? (
@@ -183,8 +204,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 
+  searchWrap: { marginTop: spacing.md },
   mapWrap: {
-    marginTop: spacing.md,
     height: 320,
   },
 

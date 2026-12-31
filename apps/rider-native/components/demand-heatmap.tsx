@@ -9,17 +9,20 @@
  * Uses react-native-maps (Google Maps on Android) — same import/setup as
  * components/delivery-map.tsx.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import MapView, { Marker, Circle } from 'react-native-maps';
 import { View, Text, StyleSheet } from 'react-native';
 import { colors, radius, spacing, font, shadow } from '../lib/theme';
 import { mapsAvailable } from '../lib/maps';
-import type { HeatmapPoint, DemandIntensity } from '../lib/api-dispatch';
+import type { HeatmapPoint, DemandIntensity, FoundPlace } from '../lib/api-dispatch';
 
 export interface HeatmapRider {
   lat: number;
   lng: number;
 }
+
+/** Guntur, the same starting point as the web maps. */
+const DEFAULT_CENTRE = { lat: 16.3067, lng: 80.4365 };
 
 /** Per-intensity visual treatment — fill colour, stroke, and circle radius (m). */
 const INTENSITY_STYLE: Record<
@@ -52,41 +55,43 @@ const INTENSITY_STYLE: Record<
 export function DemandHeatmap({
   points,
   rider,
+  found = null,
 }: {
   points: HeatmapPoint[];
   rider?: HeatmapRider | null;
+  /** A place the rider searched for. */
+  found?: FoundPlace | null;
 }) {
   const mapRef = useRef<MapView>(null);
 
-  // Nothing to plot — no open orders anywhere.
-  if (points.length === 0) {
-    return (
-      <View style={styles.placeholder}>
-        <Text style={styles.placeholderText}>
-          No open orders on the map right now. Check back in a few minutes.
-        </Text>
-      </View>
+  // Show a searched place as soon as it is found.
+  useEffect(() => {
+    if (!found) return;
+    mapRef.current?.animateToRegion(
+      { latitude: found.lat, longitude: found.lng, latitudeDelta: 0.015, longitudeDelta: 0.015 },
+      350
     );
-  }
+  }, [found]);
 
   if (!mapsAvailable) {
     return (
       <View style={styles.placeholder}>
         <Text style={styles.placeholderText}>
-          The map is not available in this version. The busy areas are listed on this screen.
+          The map is not available in this version. Busy areas are listed on this screen, and Navigate still works for a place you search.
         </Text>
       </View>
     );
   }
 
-  // Centre on the busiest hotspot (points arrive sorted busiest-first); fall
-  // back to the rider's own location only if, somehow, the first point is bad.
+  // Centre on the busiest hotspot (points arrive sorted busiest-first), else on
+  // the rider, else on the town where most riders work.
   const anchor =
     points[0] && Number.isFinite(points[0].lat) && Number.isFinite(points[0].lng)
       ? { lat: points[0].lat, lng: points[0].lng }
-      : rider ?? { lat: points[0].lat, lng: points[0].lng };
+      : rider ?? DEFAULT_CENTRE;
 
   const all = [...points.map((p) => ({ lat: p.lat, lng: p.lng })), ...(rider ? [rider] : [])];
+  if (all.length === 0) all.push(anchor);
   const lats = all.map((p) => p.lat);
   const lngs = all.map((p) => p.lng);
   const latSpan = Math.max(...lats) - Math.min(...lats);
@@ -127,6 +132,13 @@ export function DemandHeatmap({
             coordinate={{ latitude: rider.lat, longitude: rider.lng }}
             title="You"
             pinColor="#2563eb"
+          />
+        ) : null}
+        {found ? (
+          <Marker
+            coordinate={{ latitude: found.lat, longitude: found.lng }}
+            title={found.label}
+            pinColor="#7c3aed"
           />
         ) : null}
       </MapView>

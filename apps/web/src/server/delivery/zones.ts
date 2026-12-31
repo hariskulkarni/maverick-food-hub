@@ -1,6 +1,6 @@
 import type { DeliveryZone } from "@prisma/client";
 import { prisma } from "../db";
-import { haversineKm, pointInPolygon } from "./geo-util";
+import { zoneContains } from "./geo-util";
 
 /**
  * Delivery zone matching and fee engine.
@@ -29,35 +29,6 @@ export interface ZoneDelivery {
 /** Fallback ETA when a zone has no etaMinutes: 20 min base + 4 min per km. */
 export const DEFAULT_ETA_BASE_MINUTES = 20;
 export const DEFAULT_ETA_PER_KM_MINUTES = 4;
-
-function zoneContains(zone: DeliveryZone, loc: DeliveryLoc): boolean {
-  switch (zone.type) {
-    case "POLYGON": {
-      const ring = parseRing(zone.polygon);
-      return ring ? pointInPolygon(loc.lng, loc.lat, ring) : false;
-    }
-    case "CIRCLE":
-      if (zone.centerLat == null || zone.centerLng == null || zone.radiusKm == null) return false;
-      return (
-        haversineKm({ lat: loc.lat, lng: loc.lng }, { lat: zone.centerLat, lng: zone.centerLng }) <=
-        zone.radiusKm
-      );
-    case "PINCODE":
-      return !!loc.pincode && zone.pincodes.includes(loc.pincode);
-    default:
-      return false;
-  }
-}
-
-function parseRing(v: unknown): [number, number][] | null {
-  if (!Array.isArray(v)) return null;
-  const ring: [number, number][] = [];
-  for (const p of v) {
-    if (!Array.isArray(p) || typeof p[0] !== "number" || typeof p[1] !== "number") return null;
-    ring.push([p[0], p[1]]);
-  }
-  return ring;
-}
 
 /** First active zone (priority asc) containing the location, else the first active default zone, else null. */
 export async function matchZone(branchId: string, loc: DeliveryLoc): Promise<DeliveryZone | null> {

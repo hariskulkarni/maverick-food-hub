@@ -143,6 +143,7 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
               restaurantId={restaurantId}
               branchId={branchId}
               branchPoint={branch.lat != null && branch.lng != null ? { lat: branch.lat, lng: branch.lng } : null}
+              zones={zones ?? []}
               editing={editing}
               onDone={() => { setOpen(false); void load(); }}
             />

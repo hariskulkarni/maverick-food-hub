@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/server/auth', () => ({ auth: async () => h.session }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock('node:dns/promises', () => ({ lookup: h.lookup, default: { lookup: h.lookup } }));
-vi.mock('@/server/geocoding', () => ({ searchAddresses: async () => [], reverseGeocode: async () => ({}) }));
+vi.mock('@/server/geocoding', () => ({ reverseGeocode: async () => ({}) }));
 vi.mock('@/server/integrations', () => ({ testConfig: h.testConfig, testAndSave: h.testConfig, getConfig: async () => null, disconnect: async () => {} }));
 vi.mock('@/server/alerts', () => ({ sendIntegrationAlert: async () => {}, maskCredentials: (c: any) => c }));
 vi.mock('@/server/exports', () => ({ invoicePdf: async () => Buffer.from('pdf') }));
@@ -45,7 +45,6 @@ beforeEach(() => {
 
 describe('signed out is 401, not a crash', () => {
   it.each([
-    ['addresses/search', async () => (await import('@/app/api/admin/addresses/search/route')).GET(req())],
     ['addresses/reverse', async () => (await import('@/app/api/admin/addresses/reverse/route')).GET(req())],
     ['challenges', async () => (await import('@/app/api/admin/challenges/route')).GET(req())],
     ['challenges/[id]', async () => (await import('@/app/api/admin/challenges/[id]/route')).PATCH(req(), ctx({ id: 'c' }))],

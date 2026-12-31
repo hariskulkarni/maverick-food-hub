@@ -1,26 +1,13 @@
 /**
- * Nominatim wrapper for the customer address picker.
+ * Nominatim (OpenStreetMap) lookups, and the queue every free geocoder goes through.
  *
- * The OSM Nominatim usage policy caps anonymous traffic at 1 request/second.
- * To honour that across concurrent callers we serialise every outbound call
- * through a module-scoped promise chain — each request waits for the previous
- * one to settle plus a 1-second cooldown. This holds only if these helpers are
- * ALWAYS called from the server (route handlers / server actions); never call
- * them directly from the browser.
+ * The usage policy allows 1 request a second, no type-ahead search, and asks for
+ * an identifying User-Agent and caching. Each provider has its own queue, one
+ * call a second; every call has a time limit, so one that hangs cannot hold up
+ * the rest. Call these from the server only.
  */
-
-interface SearchResult {
-  lat: number;
-  lng: number;
-  displayName: string;
-  address: {
-    line1: string;
-    city: string;
-    state: string;
-    postalCode: string;
-    country: string;
-  };
-}
+import { brand } from '@/lib/brand';
+import type { LatLng, Place } from '@/lib/geo/place';
 
 interface ReverseResult {
   line1: string;
@@ -30,23 +17,35 @@ interface ReverseResult {
   country: string;
 }
 
-const UA = 'RestaurantManager/0.1 (contact: https://flavrly.in)';
+const UA = `${brand.name}/1.0 (+${brand.url})`;
 const MIN_GAP_MS = 1000;
+const TIMEOUT_MS = 4000;
+const MAX_WAITING = 8;
 
-let queueTail: Promise<unknown> = Promise.resolve();
-let lastDispatchedAt = 0;
+interface Lane { tail: Promise<unknown>; lastAt: number; waiting: number }
+const lanes: Record<'nominatim' | 'photon', Lane> = {
+  nominatim: { tail: Promise.resolve(), lastAt: 0, waiting: 0 },
+  photon: { tail: Promise.resolve(), lastAt: 0, waiting: 0 }
+};
 
-/** Queue `task` so it runs at least `MIN_GAP_MS` after the previous queued task. */
-export function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const run = queueTail.then(async () => {
-    const now = Date.now();
-    const wait = Math.max(0, lastDispatchedAt + MIN_GAP_MS - now);
+/** GET JSON from a geocoder in its turn. Throws when it is busy, slow, down or refuses. */
+export async function geocoderJson<T>(provider: keyof typeof lanes, url: string): Promise<T> {
+  const lane = lanes[provider];
+  if (lane.waiting >= MAX_WAITING) throw new Error(`${provider}: too many searches waiting`);
+  lane.waiting += 1;
+  const run = lane.tail.then(async () => {
+    const wait = lane.lastAt + MIN_GAP_MS - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    lastDispatchedAt = Date.now();
-    return task();
+    lane.lastAt = Date.now();
+    const res = await fetch(url, {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    if (!res.ok) throw new Error(`${provider}: HTTP ${res.status}`);
+    return (await res.json()) as T;
   });
-  // Keep the chain alive even if a task rejects.
-  queueTail = run.catch(() => undefined);
+  // Keep the queue moving when a call fails.
+  lane.tail = run.catch(() => undefined).then(() => { lane.waiting -= 1; });
   return run;
 }
 
@@ -77,52 +76,28 @@ function pickLine1(a: NominatimAddress, fallback: string): string {
   return fallback.split(',').slice(0, 2).join(',').trim();
 }
 
-export async function searchAddresses(q: string, countryCode = 'in'): Promise<SearchResult[]> {
-  const query = q.trim();
-  if (!query) return [];
-  const url =
-    `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1` +
-    `&countrycodes=${encodeURIComponent(countryCode)}` +
-    `&q=${encodeURIComponent(query)}&limit=5`;
-
-  return enqueue(async () => {
-    const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
-    if (!res.ok) return [];
-    const rows = (await res.json()) as Array<{
-      lat: string;
-      lon: string;
-      display_name: string;
-      address?: NominatimAddress;
-    }>;
-    return rows.map((r) => {
-      const a = r.address ?? {};
-      return {
-        lat: parseFloat(r.lat),
-        lng: parseFloat(r.lon),
-        displayName: r.display_name,
-        address: {
-          line1: pickLine1(a, r.display_name),
-          city: pickCity(a),
-          state: a.state || a.state_district || '',
-          postalCode: a.postcode || '',
-          country: (a.country_code || countryCode).toUpperCase()
-        }
-      } satisfies SearchResult;
-    });
-  });
+/** Address search inside India. Throws when Nominatim cannot answer; [] means it found nothing. */
+export async function searchAddresses(query: string, near?: LatLng): Promise<Place[]> {
+  const params = new URLSearchParams({ format: 'json', addressdetails: '1', countrycodes: 'in', limit: '5', 'accept-language': 'en', q: query });
+  if (near) params.set('viewbox', [near.lng - 0.5, near.lat + 0.5, near.lng + 0.5, near.lat - 0.5].join(','));
+  const rows = await geocoderJson<{ lat: string; lon: string; display_name: string; address?: NominatimAddress }[]>(
+    'nominatim',
+    `https://nominatim.openstreetmap.org/search?${params}`
+  );
+  return rows.map((r) => ({
+    lat: parseFloat(r.lat),
+    lng: parseFloat(r.lon),
+    label: r.display_name,
+    ...(r.address?.postcode ? { pincode: r.address.postcode } : {})
+  }));
 }
 
 export async function reverseGeocode(lat: number, lng: number): Promise<ReverseResult> {
   const url =
     `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1` +
     `&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lng))}`;
-
-  return enqueue(async () => {
-    const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
-    if (!res.ok) {
-      return { line1: '', city: '', state: '', postalCode: '', country: 'IN' };
-    }
-    const data = (await res.json()) as { display_name?: string; address?: NominatimAddress };
+  try {
+    const data = await geocoderJson<{ display_name?: string; address?: NominatimAddress }>('nominatim', url);
     const a = data.address ?? {};
     return {
       line1: pickLine1(a, data.display_name ?? ''),
@@ -131,5 +106,8 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseR
       postalCode: a.postcode || '',
       country: (a.country_code || 'in').toUpperCase()
     };
-  });
+  } catch {
+    // The pin still counts; the person types the address.
+    return { line1: '', city: '', state: '', postalCode: '', country: 'IN' };
+  }
 }

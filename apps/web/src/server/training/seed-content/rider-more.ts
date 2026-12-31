@@ -992,7 +992,11 @@ Open **Home**, then **Demand Map**. It shows restaurants where ready orders are 
 - **Medium**: 3 to 5.
 - **Low**: 1 or 2.
 
-Pull the screen down to refresh it. The map shows what is open now. Another rider can claim those orders before you arrive.`,
+Pull the screen down to refresh it. The map shows what is open now. Another rider can claim those orders before you arrive.
+
+## Find a place someone sent you
+
+Copy the address or map link. Paste it into the box above the map, check the pin, and tap **Navigate**. The same box is on the delivery screen. Stop riding before you use it.`,
         translations: {
           hi: {
             title: 'दूसरा ऑर्डर और डिमांड मैप',
@@ -1024,7 +1028,11 @@ Pull the screen down to refresh it. The map shows what is open now. Another ride
 - **Medium**: 3 से 5।
 - **Low**: 1 या 2।
 
-ताज़ा जानकारी के लिए स्क्रीन को नीचे खींचें। मैप अभी के खुले ऑर्डर दिखाता है। आपके पहुंचने से पहले कोई और राइडर उन्हें क्लेम कर सकता है।`,
+ताज़ा जानकारी के लिए स्क्रीन को नीचे खींचें। मैप अभी के खुले ऑर्डर दिखाता है। आपके पहुंचने से पहले कोई और राइडर उन्हें क्लेम कर सकता है।
+
+## किसी की भेजी हुई जगह ढूंढें
+
+पता या मैप लिंक कॉपी करें। उसे मैप के ऊपर वाले बॉक्स में पेस्ट करें, पिन जांचें और **Navigate** दबाएं। यही बॉक्स डिलीवरी स्क्रीन पर भी है। इसे इस्तेमाल करने से पहले गाड़ी रोक लें।`,
           },
         },
       },
