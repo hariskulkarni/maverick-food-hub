@@ -51,8 +51,13 @@ export function parseRetryAfterMs(header: string | null, body: unknown): number 
   return typeof sec === 'number' && Number.isFinite(sec) && sec >= 0 ? sec * 1000 : null;
 }
 
-/** Origin the admin pasted, without a trailing slash or `/api/v1`. */
+/** Novaryq's own addresses. `www.` answers with a redirect, which signed requests never follow. */
+const NOVARYQ_SITE = /^(?:https:\/\/)?(?:www\.)?((?:app\.|api\.)?novaryq\.(?:in|com))(?:[/?#].*)?$/i;
+
+/** Origin the admin pasted, without a trailing slash or `/api/v1`. Any page of Novaryq's own site gives its origin. */
 export function normalizeBaseUrl(raw: string): string {
+  const site = NOVARYQ_SITE.exec(raw.trim());
+  if (site) return `https://${site[1].toLowerCase()}`;
   return raw.trim().replace(/\/+$/, '').replace(/\/api\/v1$/, '');
 }
 
@@ -100,7 +105,7 @@ export async function vetBaseUrl(
   try {
     url = new URL(normalizeBaseUrl(raw));
   } catch {
-    return refuse('Enter a valid Novaryq URL, e.g. https://app.novaryq.com');
+    return refuse('Enter a valid Novaryq URL, e.g. https://novaryq.in');
   }
   if (url.username || url.password) return refuse('The Novaryq URL must not contain credentials.');
   if (insecureAllowed()) return url.protocol === 'https:' || url.protocol === 'http:' ? { ok: true } : refuse('Use an http(s) URL.');
