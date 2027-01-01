@@ -159,4 +159,10 @@ describe('storefront-cms config', () => {
     expect(v['--sf-btn-radius']).toBe('4px');
     expect(v['--sf-font-heading']).toContain('Playfair');
   });
+
+  it('a saved "stretch" shows the whole picture instead', () => {
+    const c = parseStorefrontConfig({ hero: { imageFit: 'fill' }, branding: { logoDisplay: { fit: 'fill' } } });
+    expect([c.hero.imageFit, c.branding.logoDisplay.fit]).toEqual(['contain', 'contain']);
+    expect(parseStorefrontConfig({ hero: { imageFit: 'nonsense' } }).hero.imageFit).toBe('cover');
+  });
 });

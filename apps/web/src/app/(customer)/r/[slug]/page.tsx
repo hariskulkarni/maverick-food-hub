@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { MenuClient } from '../../menu/menu-client';
 import { MenuItemCard, type MenuItemForCard } from '../../menu/menu-item-card';
 import { ComboAddButton } from '../../combos/combo-add-button';
-import { StorefrontHeroCarousel } from '@/components/storefront/hero-carousel';
+import { HeroBackdrop, StorefrontHeroCarousel } from '@/components/storefront/hero-carousel';
 import { StorefrontAnnouncementBar } from '@/components/storefront/announcement-bar';
 import { AboutSection, ContentBlocks, StorefrontFooter } from '@/components/storefront/storefront-sections';
 import { parseStorefrontConfig } from '@/server/storefront-cms';
@@ -246,6 +246,7 @@ export default async function RestaurantPage({ params, searchParams }: {
               on-brand gradient placeholder instead of the browser's broken-image
               glyph. The dead-link case happens most often with the local-
               storage driver when uploads were made on a different host. */}
+          <HeroBackdrop src={heroImage} fit={cms.hero.imageFit} />
           <ImageWithFallback src={heroImage} alt={restaurant.name} fill priority sizes={heroSizes(cms.hero.height)} className={`${HERO_FIT_CLASS[cms.hero.imageFit]} ${HERO_POSITION_CLASS[cms.hero.imagePosition]}`} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
           <div className="absolute top-4 right-4 z-10">
@@ -260,7 +261,7 @@ export default async function RestaurantPage({ params, searchParams }: {
           {restaurant.logoUrl && (() => {
             // Storefront CMS: how the logo fills its badge. Defaults to
             // `contain` so a transparent brand mark (the common case) isn't
-            // cropped — admins can switch to cover/stretch/native via the
+            // cropped — admins can switch to cover/native via the
             // CMS Logo display panel.
             const d = cms.branding.logoDisplay;
             return (

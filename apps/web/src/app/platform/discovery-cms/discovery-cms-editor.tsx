@@ -394,7 +394,6 @@ function CarouselTab({ cfg, patch, setCfg }: { cfg: DiscoveryConfig; patch: Patc
                 >
                   <option value="contain">Contain (whole image, may letterbox)</option>
                   <option value="cover">Cover (fill, may crop)</option>
-                  <option value="fill">Fill (stretch to exact size)</option>
                   <option value="none">None (original size)</option>
                 </select>
               </Field>
