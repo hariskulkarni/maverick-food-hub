@@ -12,8 +12,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatIst } from '@/lib/ist';
 import { reportApiError } from '@/lib/api-error';
-import { networkLabel } from '@/lib/rider-device';
-import type { RiderInsightsDTO } from '@/server/rider-insights/service';
+import { deviceReason, networkLabel, signalState } from '@/lib/rider-device';
+import { splitAtGaps } from '@/lib/rider-replay';
+import { DeviceFacts, ReasonLine } from '@/components/live-tracking/device-status';
+import { t } from '@/i18n/t';
+import type { OrderMark, RiderInsightsDTO } from '@/server/rider-insights/service';
 
 const InsightsMap = dynamic(() => import('./insights-map'), {
   ssr: false,
@@ -32,7 +35,16 @@ interface PathData {
     maxGapSec: number; gapCount: number; startedAt: string | null; endedAt: string | null;
   };
   points: PathPoint[];
+  gaps: [number, number][];
+  marks: OrderMark[];
 }
+
+const MARK: Record<OrderMark['kind'], [string, string]> = {
+  ACCEPTED: ['👍', 'Accepted'],
+  PICKED_UP: ['🛍️', 'Picked up'],
+  DELIVERED: ['✅', 'Delivered'],
+};
+const SPEEDS = [1, 2, 4];
 
 const EVENT_LABEL: Record<string, string> = {
   ONLINE: 'Went online',
@@ -104,7 +116,8 @@ export function InsightsClient({ riderId }: { riderId: string }) {
     );
   }
 
-  const { rider, status, device } = data;
+  const { rider, status, device, health } = data;
+  const reason = deviceReason(health, signalState(status.lastSeenAt, Date.now(), status.isOnline));
   const stats = range === 'today' ? data.stats.today : data.stats.week;
 
   return (
@@ -118,6 +131,11 @@ export function InsightsClient({ riderId }: { riderId: string }) {
           <p className="text-sm text-muted-foreground">
             <span className="font-mono">{rider.phone}</span> · {rider.vehicleType} {rider.vehicleNumber ?? ''}
             {rider.branch ? ` · ${rider.branch}` : ''}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {rider.agreement
+              ? <><span>Rider agreement accepted</span>{' · '}<span>version {rider.agreement.version}</span>{' · '}<span>{ist(rider.agreement.at)}</span></>
+              : 'Rider agreement not accepted yet'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -155,14 +173,8 @@ export function InsightsClient({ riderId }: { riderId: string }) {
           <Card>
             <CardContent className="space-y-2 p-4 text-sm">
               <div className="flex items-center gap-2 font-medium"><Smartphone className="size-4 text-primary" /> Device</div>
-              {device ? (
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                  <Field label="Model" value={device.model} />
-                  <Field label="OS" value={[device.osName, device.osVersion].filter(Boolean).join(' ') || null} />
-                  <Field label="App" value={device.appVersion ? `${device.appVersion}${device.appBuild ? ` (${device.appBuild})` : ''}` : null} />
-                  <Field label="Reported" value={ago(device.capturedAt)} />
-                </dl>
-              ) : (
+              {reason && <ReasonLine reason={reason} />}
+              {health ? <DeviceFacts device={health} now={Date.now()} /> : (
                 <p className="text-xs text-muted-foreground">No device info yet. It is reported by the updated rider app while the rider is online.</p>
               )}
             </CardContent>
@@ -176,7 +188,7 @@ export function InsightsClient({ riderId }: { riderId: string }) {
                     {device.networkType === 'WIFI' ? <Wifi className="size-3" /> : device.networkType === 'NONE' ? <WifiOff className="size-3" /> : <Signal className="size-3" />}
                     {networkLabel(device.networkType, device.cellularGeneration)}
                   </Badge>
-                  <Badge variant={device.batteryLevel != null && device.batteryLevel <= 15 && !device.charging ? 'destructive' : 'muted'} className="gap-1">
+                  <Badge variant={device.batteryLevel != null && device.batteryLevel <= 20 && !device.charging ? 'destructive' : 'muted'} className="gap-1">
                     {device.charging ? <BatteryCharging className="size-3" /> : <Battery className="size-3" />}
                     {device.batteryLevel != null ? `${device.batteryLevel}%` : 'Battery —'}
                     {device.charging ? ' · charging' : ''}
@@ -273,6 +285,7 @@ function PathPanel({ riderId, deliveries }: { riderId: string; deliveries: Rider
   const [busy, setBusy] = useState(false);
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   async function open(key: string, url: string) {
@@ -302,15 +315,24 @@ function PathPanel({ riderId, deliveries }: { riderId: string; deliveries: Rider
   useEffect(() => {
     if (!playing) return;
     const step = Math.max(1, Math.round(points.length / 300));
-    timer.current = setInterval(() => setIdx((i) => Math.min(points.length - 1, i + step)), 80);
+    timer.current = setInterval(() => setIdx((i) => Math.min(points.length - 1, i + step)), 160 / speed);
     return () => { if (timer.current) clearInterval(timer.current); };
-  }, [playing, points.length]);
+  }, [playing, points.length, speed]);
   useEffect(() => {
     if (playing && idx >= points.length - 1) setPlaying(false);
   }, [playing, idx, points.length]);
 
-  const line = useMemo(() => points.map((p) => ({ lat: p.lat, lng: p.lng })), [points]);
+  const line = useMemo(() => splitAtGaps(points, path?.gaps ?? []), [points, path]);
+  // An order event sits where the rider was at the first point after it.
+  const marks = useMemo(() => (points.length ? path?.marks ?? [] : []).map((m) => {
+    const at = points.findIndex((p) => p.t >= m.t);
+    const index = at < 0 ? points.length - 1 : at;
+    const [emoji, label] = MARK[m.kind];
+    return { ...points[index]!, index, emoji, label: `${t(label)} · ${m.orderCode} · ${istTime(m.t)}` };
+  }), [points, path]);
   const cur = points[idx] ?? null;
+  // The next known point is on the far side of a silence.
+  const gap = cur && path?.gaps.find(([from, to]) => from >= cur.t && from < (points[idx + 1]?.t ?? 0) && to > cur.t);
 
   return (
     <Card>
@@ -322,8 +344,9 @@ function PathPanel({ riderId, deliveries }: { riderId: string; deliveries: Rider
 
         {path && (
           <div className="space-y-2">
-            <InsightsMap path={line} cursor={cur ? { lat: cur.lat, lng: cur.lng } : null} pickup={path.pickup} drop={path.drop} height={340} />
+            <InsightsMap path={line} marks={marks} cursor={cur ? { lat: cur.lat, lng: cur.lng } : null} pickup={path.pickup} drop={path.drop} height={340} />
             {points.length > 1 ? (
+              <>
               <div className="flex items-center gap-3">
                 <Button
                   variant="outline"
@@ -341,12 +364,33 @@ function PathPanel({ riderId, deliveries }: { riderId: string; deliveries: Rider
                   onChange={(e) => { setPlaying(false); setIdx(Number(e.target.value)); }}
                   className="h-2 w-full min-w-0 flex-1 accent-primary"
                   aria-label="Playback position"
+                  aria-valuetext={cur ? istTime(cur.t) : undefined}
                 />
+                <label className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  Speed
+                  <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="h-11 rounded-md border bg-card px-2 text-foreground">
+                    {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
+                  </select>
+                </label>
                 <div className="w-24 shrink-0 text-right text-xs tabular-nums">
                   {cur ? istTime(cur.t) : ''}
                   {cur?.speedKph != null && <div className="text-muted-foreground">{Math.round(cur.speedKph)} km/h</div>}
                 </div>
               </div>
+              {gap && <p className="text-xs font-medium text-warning">No signal for {duration(gap[1] - gap[0])} from here</p>}
+              {marks.length > 0 && (
+                <ul aria-label="Order events" className="flex flex-wrap gap-1.5">
+                  {marks.map((m) => (
+                    <li key={m.label}>
+                      <button type="button" className="min-h-11 rounded-full border px-3 text-xs hover:bg-accent" onClick={() => { setPlaying(false); setIdx(m.index); }}>
+                        <span aria-hidden>{m.emoji}</span> {m.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-[11px] text-muted-foreground">Dashed grey line: no signal, so the way between is not known.</p>
+              </>
             ) : (
               <p className="text-sm text-muted-foreground">No GPS points recorded for this {path.kind === 'delivery' ? 'delivery' : 'period'}.</p>
             )}
@@ -434,15 +478,6 @@ function eventDot(type: string): string {
     case 'AUTO_OFFLINE': return 'bg-destructive';
     default: return 'bg-muted-foreground';
   }
-}
-
-function Field({ label, value }: { label: string; value: string | null }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="truncate font-medium">{value ?? '—'}</dd>
-    </>
-  );
 }
 
 function Mini({ label, value, hint }: { label: string; value: string; hint?: string }) {

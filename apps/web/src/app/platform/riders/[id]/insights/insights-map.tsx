@@ -8,12 +8,16 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { addBasemap, type Basemap } from '@/components/map/basemap';
+import { t } from '@/i18n/t';
 import { StyleToggle } from '@/components/map/style-toggle';
 
 export interface LatLng { lat: number; lng: number }
 
 export interface InsightsMapProps {
-  path?: LatLng[];
+  /** Parts of the way with a signal. Between them the way is not known: drawn dashed. */
+  path?: LatLng[][];
+  /** Order events on the way. */
+  marks?: (LatLng & { emoji: string; label: string })[];
   cursor?: LatLng | null;
   pickup?: LatLng | null;
   drop?: LatLng | null;
@@ -33,7 +37,7 @@ function pin(emoji: string, bg: string, size = 30) {
   });
 }
 
-export default function InsightsMap({ path, cursor, pickup, drop, rider, height = 320 }: InsightsMapProps) {
+export default function InsightsMap({ path, marks, cursor, pickup, drop, rider, height = 320 }: InsightsMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -43,7 +47,7 @@ export default function InsightsMap({ path, cursor, pickup, drop, rider, height 
   // Create the map once.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const start = rider ?? pickup ?? path?.[0] ?? DEFAULT_CENTER;
+    const start = rider ?? pickup ?? path?.[0]?.[0] ?? DEFAULT_CENTER;
     // No scroll-wheel zoom: the map sits in a long page that scrolls (buttons + pinch still zoom).
     const map = L.map(containerRef.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([start.lat, start.lng], 14);
     mapRef.current = map;
@@ -67,22 +71,27 @@ export default function InsightsMap({ path, cursor, pickup, drop, rider, height 
     group.clearLayers();
     cursorRef.current = null;
     const bounds: L.LatLngExpression[] = [];
-    if (path && path.length > 1) {
-      const ll = path.map((p) => [p.lat, p.lng] as [number, number]);
-      L.polyline(ll, { color: '#2563eb', weight: 4, opacity: 0.85 }).addTo(group);
-      L.circleMarker(ll[0], { radius: 5, color: '#16a34a', fillColor: '#16a34a', fillOpacity: 1 }).bindTooltip('Start').addTo(group);
-      L.circleMarker(ll[ll.length - 1], { radius: 5, color: '#dc2626', fillColor: '#dc2626', fillOpacity: 1 }).bindTooltip('End').addTo(group);
+    const ll = (path ?? []).flat().map((p) => [p.lat, p.lng] as [number, number]);
+    if (ll.length > 1) {
+      path!.forEach((part, i) => {
+        L.polyline(part, { color: '#2563eb', weight: 4, opacity: 0.85 }).addTo(group);
+        const before = path![i - 1]?.at(-1);
+        if (before && part[0]) L.polyline([before, part[0]], { color: '#6b7280', weight: 3, dashArray: '2 8' }).bindTooltip(t('No signal')).addTo(group);
+      });
+      L.circleMarker(ll[0], { radius: 5, color: '#16a34a', fillColor: '#16a34a', fillOpacity: 1 }).bindTooltip(t('Start')).addTo(group);
+      L.circleMarker(ll[ll.length - 1], { radius: 5, color: '#dc2626', fillColor: '#dc2626', fillOpacity: 1 }).bindTooltip(t('End')).addTo(group);
+      for (const m of marks ?? []) L.marker(m, { icon: pin(m.emoji, '#fff', 24), alt: m.label }).bindTooltip(Object.assign(document.createElement('span'), { textContent: m.label })).addTo(group);
       bounds.push(...ll);
     }
-    if (pickup) { L.marker([pickup.lat, pickup.lng], { icon: pin('🍽️', '#fff7ed') }).bindTooltip('Pickup').addTo(group); bounds.push([pickup.lat, pickup.lng]); }
-    if (drop) { L.marker([drop.lat, drop.lng], { icon: pin('🏠', '#eff6ff') }).bindTooltip('Drop').addTo(group); bounds.push([drop.lat, drop.lng]); }
-    if (rider && !(path && path.length > 1)) {
-      L.marker([rider.lat, rider.lng], { icon: pin('🛵', '#16a34a', 34) }).bindTooltip('Last known location').addTo(group);
+    if (pickup) { L.marker([pickup.lat, pickup.lng], { icon: pin('🍽️', '#fff7ed') }).bindTooltip(t('Pickup')).addTo(group); bounds.push([pickup.lat, pickup.lng]); }
+    if (drop) { L.marker([drop.lat, drop.lng], { icon: pin('🏠', '#eff6ff') }).bindTooltip(t('Drop')).addTo(group); bounds.push([drop.lat, drop.lng]); }
+    if (rider && ll.length < 2) {
+      L.marker([rider.lat, rider.lng], { icon: pin('🛵', '#16a34a', 34) }).bindTooltip(t('Last known location')).addTo(group);
       bounds.push([rider.lat, rider.lng]);
     }
     if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds), { padding: [24, 24], maxZoom: 17 });
     else if (bounds.length === 1) map.setView(bounds[0], 15);
-  }, [path, pickup, drop, rider]);
+  }, [path, marks, pickup, drop, rider]);
 
   // Playback cursor moves without redrawing the path.
   useEffect(() => {

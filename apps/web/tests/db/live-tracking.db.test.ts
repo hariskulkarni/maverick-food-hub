@@ -27,6 +27,7 @@ import { runHeartbeatSweep } from '@/server/rider-heartbeat';
 import { loadFleetSnapshot } from '@/server/live-fleet';
 import { computeFleetStats } from '@/lib/live-fleet';
 import { loadDeviceRows } from '@/server/rider-insights/devices';
+import { GET as exportDevices } from '@/app/api/platform/riders/devices/export/route';
 import { GET as lastKnown } from '@/app/api/platform/riders/last-known/route';
 import { GET as orderLocation } from '@/app/api/orders/[id]/location/route';
 import { approveAllKyc, makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
@@ -166,6 +167,20 @@ describe('phone status is for platform staff only', () => {
     const seenByCustomer = await (await orderLocation(new Request('http://t/x') as any, { params: Promise.resolve({ id: order.id }) })).json();
     expect(seenByCustomer).toEqual({ rider: { lat: 18.52, lng: 73.85 } });
     expect(JSON.stringify([restaurant, seenByCustomer])).not.toMatch(/Secretphone|accuracy|device|battery|permission|queued/i);
+  });
+});
+
+describe('the phone status export', () => {
+  it('is for staff who may see riders, and is logged', async () => {
+    const { profile } = await onlineRider();
+    session = { user: { id: 'x', role: 'ADMIN' } };
+    expect((await exportDevices()).status).toBe(403);
+    const staff = await prisma.user.create({ data: { role: 'SUPER_ADMIN', name: 'Staff' } });
+    session = { user: { id: staff.id, role: 'SUPER_ADMIN' } };
+    const res = await exportDevices();
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    expect(await res.text()).toContain(profile.id);
+    expect(await prisma.auditLog.count({ where: { actorId: staff.id, action: 'rider.insights.export' } })).toBe(1);
   });
 });
 

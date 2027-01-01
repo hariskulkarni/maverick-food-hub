@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { RATING_COUNT, earnedRating, isActiveRider } from '@/server/active-rider';
 import { ratingText } from '@/lib/rider-rating-text';
 import { prisma } from '@/server/db';
@@ -58,6 +59,7 @@ export default async function PlatformRidersPage() {
       <header>
         <h1 className="display text-3xl font-semibold">Riders</h1>
         <p className="text-sm text-muted-foreground mt-1">Platform-wide pool. Any approved rider can claim any READY order.</p>
+        <Link href="/platform/riders/devices" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">Phone status of riders</Link>
       </header>
 
       <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">

@@ -111,6 +111,11 @@ export function reconstructPath(raw: PathPoint[]): PathSummary {
   };
 }
 
+/** Silences longer than GAP_MS, as [last point before, first point after]. */
+export function signalGaps(points: { t: number }[]): [number, number][] {
+  return points.slice(1).flatMap((p, i) => (p.t - points[i]!.t > GAP_MS ? [[points[i]!.t, p.t] as [number, number]] : []));
+}
+
 /** Average speed over moving time, km/h (0 when the rider never moved). */
 export function avgSpeedKph(distanceM: number, movingMs: number): number {
   if (movingMs <= 0) return 0;

@@ -23,7 +23,7 @@ import { POST as heartbeat } from '@/app/api/rider/heartbeat/route';
 import { POST as location } from '@/app/api/rider/location/route';
 import { runHeartbeatSweep } from '@/server/rider-heartbeat';
 import { runTripSummaries } from '@/server/rider-insights/trips';
-import { getRiderInsights, getDeliveryPath } from '@/server/rider-insights/service';
+import { getRiderInsights, getDeliveryPath, getShiftPath } from '@/server/rider-insights/service';
 import { runRiderInsightsRetention } from '@/server/rider-insights/retention';
 import { approveAllKyc, makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
 
@@ -149,6 +149,10 @@ describe('paths and stats', () => {
     const path = await getDeliveryPath(profile.id, a.id);
     expect(path?.points).toHaveLength(11);
     expect(path?.pickup).toMatchObject({ lat: 18.52, lng: 73.85 });
+    expect(path?.gaps).toEqual([]);
+    expect(path?.marks.map((m) => m.kind)).toEqual(['ACCEPTED', 'PICKED_UP', 'DELIVERED']);
+    const shift = await getShiftPath(profile.id, new Date(start + 60_000), new Date());
+    expect(shift.marks).toEqual([{ t: start + 5 * 60_000, kind: 'PICKED_UP', orderCode: order.code }, { t: delivered.getTime(), kind: 'DELIVERED', orderCode: order.code }]);
     expect(await getDeliveryPath('someone-else', a.id)).toBeNull();
 
     const ins = await getRiderInsights(profile.id);

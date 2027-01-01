@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { batteryLevel, deviceReason, helpRank, signalState, sortRiders, type DeviceHealth } from '@/lib/rider-device';
+import { splitAtGaps } from '@/lib/rider-replay';
+import { signalGaps } from '@/server/rider-insights/path';
 import type { FleetRider } from '@/lib/live-fleet';
 
 vi.mock('leaflet', () => ({ default: {} }));
@@ -99,4 +101,14 @@ it('a saved map view with anything odd falls back to the default', async () => {
   for (const bad of ['{', '5', '[]', '{"status":"X","branchId":"gone","layers":{"trails":"yes"},"sort":"z"}']) expect(readView(bad, ['b1'])).toEqual(fallback);
   expect(readView('{"status":"IDLE","branchId":"b1","layers":{"trails":true},"sort":"name"}', ['b1']))
     .toEqual({ status: 'IDLE', branchId: 'b1', layers: { ...fallback.layers, trails: true }, sort: 'name' });
+});
+
+it('the replay breaks the way at each silence, also when points were thinned out', () => {
+  const p = (min: number) => ({ lat: 17, lng: 78, t: min * 60_000 });
+  const all = [p(0), p(1), p(2), p(7), p(8), p(20)];
+  const gaps = signalGaps(all);
+  expect(gaps).toEqual([[120_000, 420_000], [480_000, 1_200_000]]);
+  expect(splitAtGaps(all, gaps).map((part) => part.length)).toEqual([3, 2, 1]);
+  expect(splitAtGaps([p(0), p(8), p(20)], gaps).map((part) => part.length)).toEqual([1, 1, 1]);
+  expect(splitAtGaps([], gaps)).toEqual([]);
 });
