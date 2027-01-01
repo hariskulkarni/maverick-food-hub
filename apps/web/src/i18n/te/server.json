@@ -6,6 +6,7 @@
  "A combo in your cart is no longer available.": "మీ కార్ట్‌లోని ఒక కాంబో ఇప్పుడు అందుబాటులో లేదు.",
  "A delivery is available to claim.": "తీసుకోవడానికి ఒక డెలివరీ ఉంది.",
  "A description is required.": "ఏం జరిగిందో రాయాలి.",
+ "A message can have at most 4000 characters.": "ఒక మెసేజ్‌లో గరిష్ఠంగా 4000 అక్షరాలు ఉండవచ్చు.",
  "A restaurant cancelled paid order {0}, and its automatic refund was not confirmed.\nReason: {1}\nLook in the payment gateway's dashboard first: if no refund is there, a super admin can send it from the order.": "చెల్లించిన ఆర్డర్ {0} ను రెస్టారెంట్ రద్దు చేసింది, దాని ఆటోమేటిక్ రీఫండ్ కన్ఫర్మ్ కాలేదు.\nకారణం: {1}\nముందు పేమెంట్ గేట్‌వే డాష్‌బోర్డ్‌లో చూడండి: అక్కడ రీఫండ్ లేకపోతే, సూపర్ అడ్మిన్ ఆర్డర్ నుంచి పంపవచ్చు.",
  "A rider": "ఒక రైడర్",
  "A rider filed an incident report. Open it and follow up.": "ఒక రైడర్ ఘటన రిపోర్ట్ ఇచ్చారు. దాన్ని తెరిచి చర్య తీసుకోండి.",

@@ -9,12 +9,12 @@ import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
-import { primaryBranchForCurrentRestaurant, serializeTable } from './_helpers';
+import { primaryBranchForCurrentRestaurant, serializeTable, tableNameTaken } from './_helpers';
 
 export const dynamic = 'force-dynamic';
 
 const CreateBody = z.object({
-  name: z.string().min(1).max(60),
+  name: z.string().trim().min(1).max(60),
   capacity: z.number().int().min(1).max(100),
   sortOrder: z.number().int().min(0).max(9999).optional(),
   isActive: z.boolean().optional()
@@ -40,6 +40,9 @@ export async function POST(req: NextRequest) {
   const input = await parseJsonBody(req, CreateBody);
   if (!input.ok) return input.response;
   const data = input.data;
+
+  const taken = await tableNameTaken(branch.id, data.name);
+  if (taken) return taken;
 
   const created = await prisma.restaurantTable.create({
     data: {

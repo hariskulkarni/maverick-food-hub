@@ -6,17 +6,17 @@
  * Query params:
  *   from?   ISO timestamp — start of window (inclusive)
  *   to?     ISO timestamp — end of window (exclusive)
- *   lowOnly boolean ("1"/"true") — restrict to feedback with any rating ≤ 2
+ *   lowOnly boolean ("1"/"true") — restrict to feedback with a food or overall rating ≤ 2
  *
  * Every row is projected through `visibleForRole(_, 'ADMIN')` before
  * returning — the delivery rating is stripped, only food-related issue tags
- * survive. Sort is newest-first, capped at 100 rows.
+ * survive. Sort is newest-first, capped at 100 rows; the summary covers the whole range.
  */
 import { NextRequest } from 'next/server';
 import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { moderationFields } from '@/server/reviews/moderation';
-import { loadRestaurantFeedback, visibleForRole, summariseRatings } from '@/server/feedback';
+import { loadRestaurantFeedback, visibleForRole } from '@/server/feedback';
 import { badFilter } from '@/server/http/bad-filter';
 
 export async function GET(req: NextRequest) {
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   const lowRaw = sp.get('lowOnly');
   const lowOnly = lowRaw === '1' || lowRaw === 'true';
 
-  const { rows } = await loadRestaurantFeedback(restaurant.id, { from, to, lowOnly });
+  const { rows, summary } = await loadRestaurantFeedback(restaurant.id, { from, to, lowOnly });
   const limited = rows.slice(0, 100);
 
   // Project each row through the ADMIN visibility rules, but keep the order
@@ -49,6 +49,6 @@ export async function GET(req: NextRequest) {
 
   return Response.json({
     rows: projected,
-    summary: summariseRatings(limited)
+    summary
   });
 }
