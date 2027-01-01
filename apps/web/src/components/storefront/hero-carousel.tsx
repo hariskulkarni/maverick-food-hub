@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { HeartButton } from '@/components/heart-button';
-import { imageSrcSet } from '@/lib/image-loader';
+import imageLoader, { imageSrcSet } from '@/lib/image-loader';
 import { useNearSlides, usePlayback, useVideoGate, type Playback } from '@/components/use-playback';
 import { PauseMotionButton, PlayVideoButton } from '@/components/playback-buttons';
 import {
@@ -76,7 +76,7 @@ function HeroSlideVideo({ s, active, mediaCls, alt, playback }: { s: HeroCarouse
   const stillPoster = s.poster || s.src || undefined;
   // Never use a mismatched image as the <video> poster — that flashed a wrong
   // frame before the video decoded. Explicit poster only; else black backdrop.
-  const videoPoster = s.poster || undefined;
+  const videoPoster = s.poster ? imageLoader({ src: s.poster, width: 750 }) : undefined; // a phone's width: `poster` takes one file, no srcset
   const info = heroVideoInfo(s.videoSrc || '');
   const { run, waits } = useVideoGate(playback, active, s.videoAutoplay ?? true, info.kind === 'file' ? info.fileUrl : undefined);
   const autoplay = run && playback.visible;

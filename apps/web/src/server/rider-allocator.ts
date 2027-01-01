@@ -12,7 +12,7 @@ import { EST_MIN_PER_KM } from './geo/plan';
 import { AssignmentStatus, OrderEventSource, OrderStatus, Prisma, RiderType } from '@prisma/client';
 import { publish } from './realtime';
 import { riderCanClaimOrder, resolveDedicatedGroup } from './rider-sourcing';
-import { checkRiderEligibility } from './rider-eligibility';
+import { checkRiderEligibility, type IneligibleCode } from './rider-eligibility';
 import { computeBasePayout } from './payouts';
 import { ensureCodCollection } from './rider-cod';
 import { recordOrderEvent } from './dispatch/events';
@@ -62,6 +62,14 @@ export class RiderAssignError extends Error {
     this.name = 'RiderAssignError';
   }
 }
+
+/** checkRiderEligibility speaks to the rider. Here restaurant staff read it. */
+const STAFF_MESSAGE: Partial<Record<IneligibleCode, string>> = {
+  on_break: 'This rider is on a break. Choose another rider.',
+  kyc_incomplete: 'This rider’s documents are missing or have expired. Choose another rider.',
+  at_capacity: 'This rider already has as many deliveries as allowed. Choose another rider.',
+  cod_limit: 'This rider already holds too much cash from orders. Choose another rider.',
+};
 
 export async function suggestRiders(orderId: string, scorer: RiderScorer = defaultScorer): Promise<RiderScore[]> {
   const order = await prisma.order.findUniqueOrThrow({
@@ -236,7 +244,7 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
   if (prevActive && prev.riderId === riderId) return prev; // already theirs
 
   const eligible = await checkRiderEligibility(riderId, order, { requireOnline: true, ignoreFleetFallbackWindow: true });
-  if (!eligible.ok) throw new RiderAssignError(eligible.message, eligible.status, eligible.code);
+  if (!eligible.ok) throw new RiderAssignError(STAFF_MESSAGE[eligible.code] ?? eligible.message, eligible.status, eligible.code);
 
   const payout = await computeBasePayout(orderId, { riderId });
   // Riders who chose auto-accept skip the "accept it" step.

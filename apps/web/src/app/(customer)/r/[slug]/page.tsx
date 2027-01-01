@@ -399,6 +399,8 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                 isVeg: t.isVeg ?? true,
                 spicyLevel: t.spicyLevel ?? 0,
                 prepTimeMin: t.prepTimeMin ?? 20,
+                isPopular: t.isPopular,
+                isRecommended: t.isRecommended,
                 isAuthed,
                 isFavorited: favItemSet.has(t.id),
                 ...choicesOf(t, happyHourRules, now),

@@ -118,7 +118,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
   // is what caused the hero to flash a wrong image for a frame before the video
   // decoded. Only an explicit poster is used; otherwise the video shows its own
   // first frame over a black backdrop.
-  const videoPoster = s.poster || undefined;
+  const videoPoster = s.poster ? imageLoader({ src: s.poster, width: 750 }) : undefined; // a phone's width: `poster` takes one file, no srcset
   const info = videoInfo(isVideo ? (s.videoSrc as string) : '');
   const { run, waits } = useVideoGate(playback, isActive, s.videoAutoplay ?? true, info.kind === 'file' ? info.fileUrl : undefined);
   const autoplay = run && playback.visible;

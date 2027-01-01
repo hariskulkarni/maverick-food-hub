@@ -322,8 +322,7 @@ export function ReserveClient(props: ReserveClientProps) {
                   : `${money(success.depositAmount)} deposit due on arrival`}
               </div>
               <p className="text-xs text-muted-foreground">
-                Your deposit is redeemable on your dine-in bill — it&apos;s applied automatically when you
-                order at the table.{success.discountPct > 0 && <> You&apos;ll also get <strong>{success.discountPct}% off your dine-in bill</strong>.</>}
+                Show this booking when you pay at the restaurant. The staff take your deposit off the bill.{success.discountPct > 0 && <> They also take <strong>{success.discountPct}% off your dine-in bill</strong>.</>}
               </p>
             </div>
           )}
@@ -471,7 +470,7 @@ export function ReserveClient(props: ReserveClientProps) {
                   {discountPct > 0 && (
                     <div className="flex items-center gap-1.5 text-success">
                       <BadgePercent className="size-4" />
-                      <span>{discountPct}% off your dine-in bill — and your deposit is redeemable on it.</span>
+                      <span>{discountPct}% off your dine-in bill. Show your booking when you pay: the staff take the discount and your deposit off.</span>
                     </div>
                   )}
                   <p className="text-[11px] text-muted-foreground">Held for {defaultDurationMin} minutes from your slot.</p>

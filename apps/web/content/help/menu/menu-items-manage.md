@@ -25,7 +25,7 @@ The item dialog has:
 - **Price (₹)** and **Prep time (min)** – between 1 and 180 minutes.
 - **Category** and **Spicy level** (Mild or one to three chillies).
 - **Veg or non-veg**. Egg counts as non-veg. When the name says meat, fish or egg, Non-veg is chosen for you, and you are asked before it is saved as veg.
-- Switches for **Available**, **Popular** and **Recommended**.
+- Switches for **Available**, **Popular** and **Recommended**. Customers see a small **Popular** or **Recommended** mark beside the price.
 
 To change an item later, tap the pencil (**Edit**) on its row, make changes and tap **Save changes**. Sizes and add-ons are added from the same dialog once the item exists – see [Sizes, variants and add-ons](help:menu-variants-add-ons).
 

@@ -51,7 +51,7 @@ export interface BranchOpenStatus {
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function fmtTime(min: number): string {
-  const h = Math.floor(min / 60);
+  const h = Math.floor(min / 60) % 24; // 1440 is midnight
   const m = min % 60;
   const ampm = h < 12 ? 'AM' : 'PM';
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
