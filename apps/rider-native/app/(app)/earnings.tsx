@@ -26,6 +26,7 @@ import { ProgressRing } from '../../components/progress-ring';
 import { SurgeBanner } from '../../components/surge-banner';
 import { exportEarningsStatement } from '../../lib/export-statement';
 import { IST, istDayKey } from '../../lib/ist';
+import { rupees } from '../../lib/money';
 
 /** Compact navigation tile into a payments sub-screen. */
 function PayTile({
@@ -58,10 +59,6 @@ function PayTile({
 const FALLBACK_DAILY_GOAL = 1500;
 const FALLBACK_WEEKLY_GOAL = 9000;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
-}
 
 function fmtWhen(iso: string | null): string {
   if (!iso) return '';

@@ -29,7 +29,7 @@ export function useMaskedCall(assignmentId: string | null, onFallback?: () => vo
       Alert.alert('Call placed', `${r.message}. Answer the incoming call to talk to the customer.`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) {
-        Alert.alert("You're offline", 'The call was not placed. Check your connection and try again.');
+        Alert.alert('No answer from Flavrly', 'If your phone does not ring within a minute, check your connection and try again.');
         return;
       }
       const code =

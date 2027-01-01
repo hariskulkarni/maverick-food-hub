@@ -47,9 +47,10 @@ async function loadStyle(name: StyleName): Promise<StyleSpecification | null> {
 }
 
 /** Null until a style is there: the first time, that needs a connection. */
-export function useMapStyle(): StyleSpecification | null {
-  // The app itself has no dark theme, so the map follows the time of day.
-  const [name] = useState<StyleName>(() => (isNight(Date.now()) ? 'dark' : 'liberty'));
+export function useMapStyle(night?: boolean): StyleSpecification | null {
+  // The app itself has no dark theme, so the map follows the time of day unless the rider chose.
+  const [byClock] = useState(() => isNight(Date.now()));
+  const name: StyleName = (night ?? byClock) ? 'dark' : 'liberty';
   const [style, setStyle] = useState<StyleSpecification | null>(null);
 
   useEffect(() => {

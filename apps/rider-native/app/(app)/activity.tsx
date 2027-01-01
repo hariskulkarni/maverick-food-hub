@@ -29,6 +29,7 @@ import {
 import { colors, spacing, radius, font } from '../../lib/theme';
 import { orderHold } from '../../lib/order-hold';
 import { IST } from '../../lib/ist';
+import { rupees } from '../../lib/money';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -41,10 +42,6 @@ interface FeedItem {
   amount: number | null;
   icon: IconName;
   iconColor: string;
-}
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
 }
 
 function fmtWhen(iso: string | null): string {

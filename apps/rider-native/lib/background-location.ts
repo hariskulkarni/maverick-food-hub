@@ -2,7 +2,8 @@
  * Background location tracking while the rider is ONLINE.
  *
  * Two modes, one expo-task-manager task (Location.startLocationUpdatesAsync):
- *   - online (idle): a low-power fix about every 30 s, posted untagged, so an
+ *   - online (idle): a low-power fix about every 30 s (50 s on a low battery),
+ *     sent once a minute while the rider stands still, posted untagged, so an
  *     online rider whose phone is locked or who is in another app stays on the
  *     fleet map and is not flipped offline by the server's 2-minute auto-offline
  *     sweep (every accepted location refreshes RiderHeartbeat.lastSeenAt).
@@ -18,7 +19,7 @@
  * the app falls back to foreground-only tracking.
  *
  *   Android: a foreground service with a persistent notification
- *            ("Flavrly is sharing your location for an active delivery").
+ *            in the language of the app.
  *   iOS:     UIBackgroundModes=location + the blue status-bar indicator.
  *
  * The task runs outside React (possibly in a fresh JS runtime after the OS
@@ -41,6 +42,8 @@ import * as SecureStore from 'expo-secure-store';
 import { File, Paths } from 'expo-file-system';
 import { API_BASE, getAuthToken } from './api';
 import { readDeviceContext } from './device-context';
+import { getLang, t } from './i18n';
+import { savesBattery, standsStill } from './tracking-core';
 
 export const DELIVERY_LOCATION_TASK = 'flavrly-delivery-location';
 
@@ -73,11 +76,14 @@ const ONLINE_OPTIONS: Location.LocationTaskOptions = {
   // Android
   foregroundService: {
     notificationTitle: "You're online",
-    notificationBody: 'Flavrly is sharing your location so you can receive orders. Go offline to stop.',
+    notificationBody: 'Flavrly is sharing your location while you are online, also between orders. Go offline to stop.',
     notificationColor: '#f23e5c',
     killServiceOnDestroy: false,
   },
 };
+
+/** Online, idle and the battery is low. One lost message still keeps the rider inside the 2-minute window. */
+const LOW_BATTERY_MS = 50_000;
 
 /**
  * Battery-sensible settings for an active delivery. High accuracy (GPS) is
@@ -96,7 +102,7 @@ const TRACKING_OPTIONS: Location.LocationTaskOptions = {
   // Android
   foregroundService: {
     notificationTitle: 'Delivery in progress',
-    notificationBody: 'Flavrly is sharing your location for an active delivery.',
+    notificationBody: 'Flavrly is sharing your location for this delivery. While you are online it also shares it between orders.',
     notificationColor: '#f23e5c',
     killServiceOnDestroy: false,
   },
@@ -121,9 +127,11 @@ interface TrackingState {
   online: boolean;
   orderId: string | null;
   queue: QueuedPoint[];
+  /** The newest position the server received, and when. */
+  lastSent: { lat: number; lng: number; at: number } | null;
 }
 
-const EMPTY_STATE: TrackingState = { online: false, orderId: null, queue: [] };
+const EMPTY_STATE: TrackingState = { online: false, orderId: null, queue: [], lastSent: null };
 
 // ─── Persistent state (serialised through one promise chain) ────────────────
 
@@ -144,6 +152,7 @@ async function readState(): Promise<TrackingState> {
       online: typeof parsed.online === 'boolean' ? parsed.online : !!orderId,
       orderId,
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
+      lastSent: parsed.lastSent ?? null,
     };
   } catch {
     return { ...EMPTY_STATE };
@@ -224,7 +233,7 @@ async function flushQueue(): Promise<void> {
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           // sentAt lets the server correct for a wrong phone clock.
           // device: on-duty device context (lib/device-context.ts) — this task only runs while online.
-          body: JSON.stringify({ points: batch, sentAt: Date.now(), device: await readDeviceContext().catch(() => undefined) }),
+          body: JSON.stringify({ points: batch, sentAt: Date.now(), device: await readDeviceContext(queue.length).catch(() => undefined) }),
         });
       } catch {
         return; // offline — retry on the next fix
@@ -239,12 +248,16 @@ async function flushQueue(): Promise<void> {
 
       // 2xx, or a 4xx the server will never accept → drop the batch.
       const sent = new Set(batch.map(pointKey));
-      await mutateState((s) => ({ ...s, queue: s.queue.filter((p) => !sent.has(pointKey(p))) }));
+      const newest = batch[batch.length - 1];
+      await mutateState((s) => ({
+        ...s,
+        queue: s.queue.filter((p) => !sent.has(pointKey(p))),
+        lastSent: res.ok ? { lat: newest.lat, lng: newest.lng, at: Date.now() } : s.lastSent,
+      }));
 
       if (res.ok) {
         const body = (await res.json().catch(() => null)) as { orderActive?: boolean } | null;
         const state = await readState();
-        const newest = batch[batch.length - 1];
         if (body?.orderActive === false && state.orderId && newest.orderId === state.orderId) {
           // Delivered, cancelled, closed by support or reassigned. Stop tagging
           // points with that order; keep tracking if the rider is still online
@@ -295,6 +308,9 @@ TaskManager.defineTask(DELIVERY_LOCATION_TASK, async ({ data, error }) => {
           ...(orderId ? { orderId } : {}),
         };
       });
+    // Saves battery: a waiting rider who has not moved sends less often. A fake position is always reported.
+    const nothingNew = !orderId && state.queue.length === 0 && !points.some((p) => p.mocked);
+    if (nothingNew && standsStill(state.lastSent, points, Date.now())) return;
     if (points.length) await mutateState((s) => ({ ...s, queue: appendCapped(s.queue, points) }));
     await flushQueue();
   } catch {
@@ -305,7 +321,8 @@ TaskManager.defineTask(DELIVERY_LOCATION_TASK, async ({ data, error }) => {
 // ─── Control API (used by the app) ──────────────────────────────────────────
 
 let bgActive = false;
-let runningMode: 'online' | 'delivery' | null = null;
+/** The settings the updates run with: mode, pace and the language of the notification. */
+let running: string | null = null;
 
 /** True while the background task is streaming — foreground hooks then stay quiet. */
 export function isBackgroundTrackingActive(): boolean {
@@ -321,7 +338,7 @@ async function stopUpdates(): Promise<void> {
     // Task not registered / module unavailable — nothing to stop.
   }
   bgActive = false;
-  runningMode = null;
+  running = null;
 }
 
 export async function hasBackgroundPermission(): Promise<boolean> {
@@ -358,18 +375,25 @@ export async function setTrackingTarget(target: { online: boolean; orderId: stri
       return false;
     }
     await mutateState((s) => ({ ...s, online: target.online || !!target.orderId, orderId: target.orderId }));
+    const device = mode === 'online' ? await readDeviceContext().catch(() => undefined) : undefined;
+    const low = savesBattery(device?.battery, device?.charging);
+    const wanted = `${mode}:${low}:${getLang()}`;
     const started = await Location.hasStartedLocationUpdatesAsync(DELIVERY_LOCATION_TASK);
-    if (started && runningMode !== mode) {
-      // Switch settings (idle ⇄ delivery): restart the updates with the new options.
+    if (started && running !== wanted) {
+      // Switch settings (idle ⇄ delivery, low battery): restart the updates with the new options.
       await Location.stopLocationUpdatesAsync(DELIVERY_LOCATION_TASK);
     }
-    if (!started || runningMode !== mode) {
-      await Location.startLocationUpdatesAsync(
-        DELIVERY_LOCATION_TASK,
-        mode === 'delivery' ? TRACKING_OPTIONS : ONLINE_OPTIONS
-      );
+    if (!started || running !== wanted) {
+      if (!(await readState()).online) return false; // went offline meanwhile
+      const options = mode === 'delivery' ? TRACKING_OPTIONS : ONLINE_OPTIONS;
+      const note = options.foregroundService!;
+      await Location.startLocationUpdatesAsync(DELIVERY_LOCATION_TASK, {
+        ...options,
+        ...(low ? { timeInterval: LOW_BATTERY_MS } : {}),
+        foregroundService: { ...note, notificationTitle: t(note.notificationTitle), notificationBody: t(note.notificationBody) },
+      });
     }
-    runningMode = mode;
+    running = wanted;
     bgActive = true;
     return true;
   } catch {
@@ -377,6 +401,15 @@ export async function setTrackingTarget(target: { online: boolean; orderId: stri
     return false;
   }
 }
+
+/** Positions waiting on the phone, and when the background task last reached the server. */
+export async function sendingStatus(): Promise<{ queued: number; lastSentAt: number | null }> {
+  const s = await readState();
+  return { queued: s.queue.length, lastSentAt: s.lastSent?.at ?? null };
+}
+
+/** Send what is waiting now. */
+export const sendWaiting = () => flushQueue();
 
 /** Track an accepted delivery (implies online). */
 export function startDeliveryTracking(orderId: string): Promise<boolean> {
@@ -390,7 +423,7 @@ export function startOnlineTracking(): Promise<boolean> {
 
 /** Stop all background tracking (going offline, sign-out). `clearQueue` also discards unsent points. */
 export async function stopAllTracking(opts: { clearQueue?: boolean } = {}): Promise<void> {
-  await mutateState((s) => ({ online: false, orderId: null, queue: opts.clearQueue ? [] : s.queue })).catch(() => {});
+  await mutateState((s) => (opts.clearQueue ? EMPTY_STATE : { ...s, online: false, orderId: null })).catch(() => {});
   await stopUpdates();
   // Try to deliver whatever was still queued (no-op if a flush is running).
   if (!opts.clearQueue) void flushQueue().catch(() => {});

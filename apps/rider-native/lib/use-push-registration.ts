@@ -16,24 +16,56 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { router } from 'expo-router';
 import { api } from './api';
+import { t, useLang } from './i18n';
+import { pushTarget } from './push-target';
 import { reportNativeError } from './crash-reporter';
 
 // `storeClient` === running inside the Expo Go app.
 const IS_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
+/** Opens the screen that a tapped message is about. */
+async function openPush(data: Record<string, unknown> | undefined) {
+  const target = pushTarget(data?.kind);
+  if (!target) return;
+  if (target !== 'assigned') return router.navigate(target);
+  const list = await api.assignments().catch(() => []);
+  const mine = list.find((a) => a.orderId === data?.orderId);
+  if (mine) router.push({ pathname: '/delivery/[id]', params: { id: mine.id } });
+  else router.navigate('/');
+}
+
 export function usePushRegistration(enabled: boolean) {
+  // Another language: register again, so the server writes the next pushes in it.
+  const lang = useLang();
   useEffect(() => {
     // Expo Go can't do remote push — silently skip; this lights up in a real build.
     if (!enabled || IS_EXPO_GO) return;
 
     let cancelled = false;
+    let tapped: { remove: () => void } | undefined;
 
     (async () => {
       try {
         // Dynamic import: Expo Go never evaluates the native module because we
         // returned above before reaching this line.
         const Notifications = await import('expo-notifications');
+
+        if (cancelled) return;
+
+        // A tap on a message, also the one that started the app. Each opens once.
+        let opened = '';
+        const open = (r: { notification: { request: { identifier: string; content: { data?: Record<string, unknown> } } } }) => {
+          const { identifier, content } = r.notification.request;
+          Notifications.clearLastNotificationResponse();
+          if (identifier === opened) return;
+          opened = identifier;
+          void openPush(content.data);
+        };
+        tapped = Notifications.addNotificationResponseReceivedListener(open);
+        const first = Notifications.getLastNotificationResponse();
+        if (first) open(first);
 
         // Foreground handler — show the banner, play the sound, set the badge.
         // This is what makes pings register even when the app is open.
@@ -55,7 +87,7 @@ export function usePushRegistration(enabled: boolean) {
         //   - 'messages' at HIGH importance → admin/super-admin chat pings.
         if (Platform.OS === 'android') {
           await Notifications.setNotificationChannelAsync('orders', {
-            name: 'New Orders',
+            name: t('New Orders'),
             importance: Notifications.AndroidImportance.MAX,
             vibrationPattern: [0, 250, 250, 250],
             lightColor: '#FF6B35',
@@ -63,7 +95,7 @@ export function usePushRegistration(enabled: boolean) {
             bypassDnd: false,
           });
           await Notifications.setNotificationChannelAsync('messages', {
-            name: 'Messages',
+            name: t('Messages'),
             importance: Notifications.AndroidImportance.HIGH,
             sound: 'default',
           });
@@ -81,7 +113,7 @@ export function usePushRegistration(enabled: boolean) {
           projectId: Constants.expoConfig?.extra?.eas?.projectId,
         });
         if (cancelled) return;
-        await api.registerPushToken(tokenResponse.data);
+        await api.registerPushToken(tokenResponse.data, lang);
       } catch (e) {
         // Never block the app on push, but do report it: a build without its
         // Firebase file fails exactly here and riders would silently get no orders.
@@ -91,6 +123,7 @@ export function usePushRegistration(enabled: boolean) {
 
     return () => {
       cancelled = true;
+      tapped?.remove();
     };
-  }, [enabled]);
+  }, [enabled, lang]);
 }

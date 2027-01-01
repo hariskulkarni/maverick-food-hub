@@ -23,6 +23,7 @@ import {
   Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { rupees } from '../lib/money';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { useOrderSound } from '../lib/use-order-sound';
 
@@ -44,11 +45,6 @@ interface Props {
 }
 
 const AUTO_DISMISS_MS = 20_000;
-
-function rupees(value: number | string): string {
-  const n = typeof value === 'number' ? value : Number.parseFloat(value);
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
-}
 
 export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props) {
   const slide = useRef(new Animated.Value(0)).current;
