@@ -619,7 +619,8 @@ export const PROVIDERS: Record<ProviderKey, ProviderDef> = {
 export const PROVIDER_LIST: ProviderDef[] = [
   PhonePe,
   Razorpay,
-  TwoFactor, Msg91, Fast2Sms, TextLocal, TwilioSMS,
+  // 2Factor and MSG91 are left out: login codes and DLT texts go out from the platform account, never that of a restaurant.
+  Fast2Sms, TextLocal, TwilioSMS,
   TwilioWhatsApp,
   MetaWhatsApp,
   ZohoSmtp, BrevoSmtp, SMTP,

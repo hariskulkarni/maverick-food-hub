@@ -4,7 +4,7 @@ import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { formatIst } from '@/lib/ist';
 
-// SLA target end-to-end (placedAt → deliveredAt) in minutes.
+// SLA target end-to-end in minutes, from placing the order, or from the time the customer chose for a later order.
 // 45 min is the platform-wide default; can be made per-restaurant later.
 const SLA_MIN = 45;
 
@@ -22,6 +22,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
     select: {
       code: true,
       placedAt: true,
+      scheduledFor: true,
       deliveredAt: true,
       branch: { select: { restaurant: { select: { name: true } } } }
     }
@@ -30,7 +31,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const rows: unknown[][] = [];
   for (const o of orders) {
     if (!o.deliveredAt) continue;
-    const actualMin = Math.round((o.deliveredAt.getTime() - o.placedAt.getTime()) / 60000);
+    const actualMin = Math.round((o.deliveredAt.getTime() - (o.scheduledFor ?? o.placedAt).getTime()) / 60000);
     if (actualMin <= SLA_MIN) continue;
     rows.push([
       o.code,

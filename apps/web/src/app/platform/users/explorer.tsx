@@ -14,6 +14,7 @@ import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { Search, RefreshCw, Phone, Mail, MapPin, Wallet, Sparkles, Bell, ShoppingBag, ArrowUpRight, Plus, Minus, X, Loader2, ShieldOff, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { AccountControls } from './account-controls';
+import { reportApiError } from '@/lib/api-error';
 
 type Role = 'CUSTOMER' | 'ADMIN' | 'KITCHEN' | 'RIDER' | 'SUPER_ADMIN' | 'ADMIN_ASSIST' | 'DEVELOPER' | 'QA' | 'GUEST';
 const ROLES: Array<Role | 'ALL'> = ['ALL', 'CUSTOMER', 'RIDER', 'ADMIN', 'KITCHEN', 'SUPER_ADMIN', 'ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST'];
@@ -189,7 +190,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const load = useCallback(async () => {
     setLoading(true);
     const r = await fetch(`/api/platform/users/${id}`, { cache: 'no-store' });
-    if (r.ok) setData(await r.json());
+    if (r.ok) setData(await r.json()); else { await reportApiError(r, 'Could not load this user'); onClose(); }
     setLoading(false);
   }, [id]);
 

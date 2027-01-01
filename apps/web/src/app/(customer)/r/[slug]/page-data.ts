@@ -114,7 +114,7 @@ export async function movedOrNotFound(slug: string, rest = ''): Promise<never> {
   notFound();
 }
 
-export async function loadRestaurantPageData(slug: string): Promise<RestaurantPageData> {
+export async function loadRestaurantPageData(slug: string, query = ''): Promise<RestaurantPageData> {
   // Include the umbrella brand (slug + name) so we can render the "Part of …"
   // ribbon without a second round-trip. `brand` is nullable — most restaurants
   // are solo and have no brandId set.
@@ -122,7 +122,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
     where: { slug },
     include: { brand: { select: { slug: true, name: true } } }
   } as any) as any;
-  if (!found) return movedOrNotFound(slug);
+  if (!found) return movedOrNotFound(slug, query);
   if (found.status !== 'ACTIVE') return notFound();
   const restaurant = cleanRow(found);
   const cms = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);

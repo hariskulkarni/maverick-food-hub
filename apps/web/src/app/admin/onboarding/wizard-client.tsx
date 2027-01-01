@@ -104,7 +104,9 @@ export function OnboardingWizard({ data, initialStep }: { data: OnboardingData; 
     void fetch('/api/admin/onboarding', {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ step, draft }),
-    }).catch(() => {});
+    }).then((r) => r.ok, () => false).then((ok) => {
+      if (!ok) toast.error('Your draft was not saved. Do not close this page before you continue.', { id: 'draft' });
+    });
   }, [step]);
 
   const setState = useCallback(async (state: 'done' | 'skipped') => {

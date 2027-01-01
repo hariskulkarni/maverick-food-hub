@@ -67,7 +67,7 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
     // Avg fulfillment time over the matching window for delivered orders
     prisma.order.findMany({
       where: { ...where, status: 'DELIVERED', placedAt: { not: undefined }, deliveredAt: { not: null } },
-      select: { placedAt: true, deliveredAt: true },
+      select: { placedAt: true, scheduledFor: true, deliveredAt: true },
       take: 500
     })
   ]);
@@ -78,7 +78,7 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
   const matchingGmv = Number(paidAgg._sum.total ?? 0);
   const avgOrderValue = paidAgg._count > 0 ? Math.round(matchingGmv / paidAgg._count) : 0;
   const avgFulfillMin = slaAgg.length === 0 ? 0
-    : Math.round(slaAgg.reduce((s, o) => s + ((+o.deliveredAt!) - (+o.placedAt)) / 60_000, 0) / slaAgg.length);
+    : Math.round(slaAgg.reduce((s, o) => s + ((+o.deliveredAt!) - (+(o.scheduledFor ?? o.placedAt))) / 60_000, 0) / slaAgg.length);
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">

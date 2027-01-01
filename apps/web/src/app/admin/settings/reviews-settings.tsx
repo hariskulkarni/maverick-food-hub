@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { Save, KeyRound, Star, Sparkles, Check, Unlink, Search, RefreshCw } from 'lucide-react';
+import { reportApiError } from '@/lib/api-error';
 
 type Status = 'CONNECTED' | 'DISCONNECTED' | 'FAILED';
 interface Part { status: Status; summary: Record<string, any> | null }
@@ -39,7 +40,7 @@ export function ReviewsSettings({ restaurantId }: { restaurantId?: string } = {}
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/reviews/config${qs}`, { cache: 'no-store' });
-    if (r.ok) setCfg(await r.json());
+    if (r.ok) setCfg(await r.json()); else await reportApiError(r, 'Could not load these settings');
   }, [qs]);
   useEffect(() => { load(); }, [load]);
 

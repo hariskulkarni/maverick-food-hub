@@ -65,13 +65,13 @@ export function PaymentsStep({ data, complete }: StepProps) {
 }
 
 export function NotificationsStep({ data, complete, goTo }: StepProps) {
-  const sms = pick(data.integrations, ['TWOFACTOR', 'MSG91', 'FAST2SMS', 'TEXTLOCAL', 'TWILIO_SMS']);
+  const sms = pick(data.integrations, ['FAST2SMS', 'TEXTLOCAL', 'TWILIO_SMS']);
   const wa = pick(data.integrations, ['META_WHATSAPP', 'TWILIO_WHATSAPP']);
   const email = pick(data.integrations, ['SMTP', 'ZOHO_SMTP', 'BREVO_SMTP']);
   const groups = [
-    { title: 'SMS', icon: Smartphone, items: sms, use: 'Order confirmations and delivery OTPs.' },
-    { title: 'WhatsApp', icon: MessageCircle, items: wa, use: 'Rich order updates customers actually read. Needs approved message templates from Meta.' },
-    { title: 'Email', icon: Mail, items: email, use: 'Receipts and your own payout / licence reminders.' },
+    { title: 'SMS', icon: Smartphone, items: sms, use: 'Order updates and delivery codes for customers.' },
+    { title: 'WhatsApp', icon: MessageCircle, items: wa, use: 'Review requests to customers and review alerts to your team. Needs approved message templates from Meta.' },
+    { title: 'Email', icon: Mail, items: email, use: 'Licence reminders, review alerts and review summaries for your team.' },
   ];
   const r = data.restaurant;
   return (
@@ -79,7 +79,7 @@ export function NotificationsStep({ data, complete, goTo }: StepProps) {
       title="Notification channels"
       intro="Choose how customers and your team hear about orders. You can use Flavrly's shared senders or connect your own accounts for branded messages."
       why="Customers who get a confirmation and an 'out for delivery' message cancel less and call you less. Your own contact details receive kitchen alerts and reminders."
-      example={<>Customer gets an SMS “Spice Garden accepted order #A1B2 — arriving by 8:40 pm”, a WhatsApp when the rider picks up, and an email receipt. Your team gets a reminder once your FSSAI licence is within 30 days of expiry.</>}
+      example={<>Customers get an SMS when they place an order, when its status changes, and with the delivery code for the rider. Your team gets a reminder once your FSSAI licence is within 30 days of expiry.</>}
     >
       <div className="rounded-xl border p-4 text-sm">
         <div className="font-medium">Where we reach you</div>
