@@ -109,6 +109,7 @@ const STATUS_META: Record<
 
 const HOLD_META = {
   unreachable: { label: 'Customer unreachable', bg: '#fdf0e0', fg: colors.warning },
+  locked: { label: 'Delivery code locked', bg: colors.dangerSoft, fg: colors.danger },
   closed: { label: 'Closed by support', bg: colors.dangerSoft, fg: colors.danger },
 } as const;
 

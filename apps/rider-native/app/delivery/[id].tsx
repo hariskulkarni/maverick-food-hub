@@ -12,6 +12,7 @@
  *   PICKED_UP, has [reached-customer]         → at_customer
  *   PICKED_UP, order CUSTOMER_UNREACHABLE     → unreachable (support alerted;
  *                                               hand-over with code still allowed)
+ *   PICKED_UP, order DELIVERY_OTP_FAILED      → locked (too many wrong codes)
  *   PICKED_UP, order closed by support        → closed
  *   DELIVERED                                 → delivered
  *
@@ -63,6 +64,7 @@ type Step =
   | 'to_customer'
   | 'at_customer'
   | 'unreachable'
+  | 'locked'
   | 'closed'
   | 'delivered';
 
@@ -92,6 +94,7 @@ function milestoneIndex(step: Step): number {
       return 2;
     case 'at_customer':
     case 'unreachable':
+    case 'locked':
     case 'closed':
       return 3;
     case 'delivered':
@@ -132,7 +135,7 @@ function nextWaypoint(a: Assignment, step: Step): Waypoint | null {
         : null,
     };
   }
-  if (step === 'to_customer' || step === 'at_customer' || step === 'unreachable') {
+  if (step === 'to_customer' || step === 'at_customer' || step === 'unreachable' || step === 'locked') {
     const ad = o.address;
     return {
       label: 'customer',
@@ -290,6 +293,8 @@ export default function DeliveryScreen() {
   const [otp, setOtp] = useState('');
   useNoBugPicture(otp.length > 0);
   const [otpError, setOtpError] = useState<string | null>(null);
+  // The server refused the code for good, also when the order itself could not take the locked state.
+  const [codeLocked, setCodeLocked] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   // "Customer unreachable" note sheet.
@@ -442,7 +447,8 @@ export default function DeliveryScreen() {
       } else if (e instanceof ApiError && (e.status === 409 || e.status === 429)) {
         // 409: order no longer deliverable (cancelled / closed). 429: too many
         // wrong codes — both carry rider-facing copy from the server.
-        const body = e.body as { message?: string } | null;
+        const body = e.body as { message?: string; reason?: string } | null;
+        if (body?.reason === 'too-many-attempts') setCodeLocked(true);
         setOtpError(body && typeof body.message === 'string' && body.message ? body.message : e.message);
         if (e.status === 409) await load();
       } else if (e instanceof ApiError && e.status === 400) {
@@ -644,7 +650,8 @@ export default function DeliveryScreen() {
     );
   }
 
-  const step = deriveStep(assignment);
+  const derived = deriveStep(assignment);
+  const step = codeLocked && (derived === 'at_customer' || derived === 'unreachable') ? 'locked' : derived;
   const idx = milestoneIndex(step);
   const o = assignment.order;
   const itemCount = o.items.reduce((s, it) => s + (it.quantity ?? 1), 0);
@@ -757,6 +764,19 @@ export default function DeliveryScreen() {
             </View>
           ) : null}
 
+          {step === 'locked' ? (
+            <View style={styles.holdCard}>
+              <View style={styles.holdHead}>
+                <Ionicons name="lock-closed" size={20} color={colors.danger} />
+                <Text style={styles.holdTitle}>Too many wrong codes</Text>
+              </View>
+              <Text style={styles.holdBody}>
+                The code box is locked for this delivery. Keep the order with you and contact Flavrly support:
+                they can finish it for you.
+              </Text>
+            </View>
+          ) : null}
+
           {step === 'closed' ? (
             <View style={styles.holdCard}>
               <View style={styles.holdHead}>
@@ -851,7 +871,8 @@ export default function DeliveryScreen() {
           step === 'at_restaurant' ||
           step === 'to_customer' ||
           step === 'at_customer' ||
-          step === 'unreachable' ? (
+          step === 'unreachable' ||
+          step === 'locked' ? (
             <Pressable
               style={styles.unreachBtn}
               onPress={() => {
@@ -902,6 +923,8 @@ export default function DeliveryScreen() {
               acting={acting}
               onPress={confirmDelivery}
             />
+          ) : step === 'locked' ? (
+            <ActionButton label="Contact support" acting={false} onPress={() => router.push('/support')} />
           ) : step === 'closed' ? (
             <ActionButton label="Back to home" acting={false} onPress={() => router.replace('/')} />
           ) : null}
