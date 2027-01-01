@@ -35,6 +35,8 @@ const ISSUE_PATTERNS: Record<Issue, RegExp> = {
 };
 const POS = /\b(great|good|amazing|awesome|delicious|tasty|loved?|excellent|best|fresh|perfect|yummy|nice|fantastic|superb)\b/i;
 const NEG = /\b(bad|worst|terrible|awful|cold|bland|stale|disgusting|horrible|poor|tasteless|soggy|oily|raw|burnt|disappoint\w*)\b/i;
+/** Words that are a complaint even in a good review. */
+const COMPLAINT = /\b(late|delay(ed)?|slow|too (long|little|much)|rude|impolite|spill(ed|t)?|leak(ed|ing)?|overpriced|expensive|costly|pricey|tiny|lukewarm|not hot)\b/i;
 const GENERIC = new Set(['combo', 'special', 'meal', 'plate', 'bowl', 'thali', 'platter', 'box', 'large', 'small', 'regular', 'full', 'half', 'pack', 'family']);
 
 type Sentiment = 'positive' | 'neutral' | 'negative';
@@ -73,7 +75,9 @@ export type Analysis = { sentiment: Sentiment; issues: Issue[]; dishes: Array<{ 
 export function analyzeKeywords(text: string | null, rating: number, keys: Map<string, string>, staffNames: string[] = []): Analysis {
   const t = (text ?? '').trim();
   const sentiment: Sentiment = rating >= 4 ? 'positive' : rating <= 2 ? 'negative' : sentenceSentiment(t, rating);
-  const issues = t ? ISSUES.filter((i) => ISSUE_PATTERNS[i].test(t)) : [];
+  // Praise ("lovely staff") is no issue, and waiting for a table is not a late delivery.
+  const complaints = t.split(/(?<=[.!?\n])\s+/).filter((s) => NEG.test(s) || COMPLAINT.test(s) || sentenceSentiment(s, rating) !== 'positive');
+  const issues = t ? ISSUES.filter((i) => complaints.some((s) => ISSUE_PATTERNS[i].test(s) && !(i === 'late' && /\btable\b/i.test(s)))) : [];
   const dishes = new Map<string, Sentiment>();
   if (t) {
     const sentences = t.split(/(?<=[.!?\n])\s+/);
