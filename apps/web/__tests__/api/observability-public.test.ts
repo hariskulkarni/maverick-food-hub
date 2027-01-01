@@ -9,11 +9,15 @@ const h = vi.hoisted(() => ({
   gate: vi.fn(),
   queryRaw: vi.fn(),
   alerts: vi.fn(),
+  attention: vi.fn(),
   recordError: vi.fn(),
 }));
 vi.mock('@/server/observability/access', () => ({ requireObservabilityApi: h.gate }));
 vi.mock('@/server/db', () => ({ prisma: { $queryRaw: h.queryRaw, obsAlert: { findMany: h.alerts } } }));
 vi.mock('@/server/observability/store', () => ({ recordError: h.recordError, appRelease: () => 'abc123' }));
+
+vi.mock('@/server/observability/route-helpers', async (original) => ({ ...(await original<object>()), memo: (_key: string, _ttl: number, fn: () => unknown) => fn() }));
+vi.mock('@/server/observability/attention', () => ({ needsAttention: h.attention }));
 
 import { GET as health } from '@/app/api/health/route';
 import { POST as beacon } from '@/app/api/telemetry/client-error/route';
@@ -27,6 +31,7 @@ const beaconReq = (body: unknown, ip = '1.2.3.4') => {
 beforeEach(() => {
   vi.clearAllMocks();
   resetBeaconLimits();
+  h.attention.mockResolvedValue('critical_alert');
   h.queryRaw.mockResolvedValue([{ '?column?': 1 }]);
   h.alerts.mockResolvedValue([{ severity: 'CRITICAL', title: 'Disk low', ruleKey: 'disk_low', firstFiredAt: new Date() }]);
 });
@@ -40,11 +45,20 @@ describe('/api/health', () => {
     expect(Object.keys(body).sort()).toEqual(['ok', 'status', 'time']);
     expect(body.status).toBe('degraded');
   });
+  it('a warning alone is not degraded; an attention check that fails is', async () => {
+    h.gate.mockResolvedValue(null);
+    h.alerts.mockResolvedValue([{ severity: 'WARNING', title: 'x', ruleKey: 'mock_notifier', firstFiredAt: new Date() }]);
+    h.attention.mockResolvedValue(null);
+    expect((await (await health()).json()).status).toBe('ok');
+    h.attention.mockRejectedValue(new Error('db'));
+    expect((await (await health()).json()).status).toBe('degraded');
+  });
   it('super-admin with 2FA additionally gets detail', async () => {
     await new Promise((r) => setTimeout(r, 0));
     h.gate.mockResolvedValue({ userId: 'sa', email: null, name: null });
     const body = await (await health()).json();
     expect(body.detail.alerts[0].title).toBe('Disk low');
+    expect(body.detail.attention).toBe('critical_alert');
     expect(body.detail.release).toBe('abc123');
   });
 });

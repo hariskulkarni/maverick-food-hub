@@ -14,6 +14,7 @@ const quiet: AlertSignals = {
   disk: { freePct: 60, freeGB: 50, path: '.' },
   backup: { status: 'ok', ageHours: 5 },
   mockInProduction: [],
+  codesByWidget: false,
   brokenReleases: [],
   probesDown: [],
   sos: { open: 0, oldestMin: null },
@@ -65,6 +66,8 @@ describe('alert rules', () => {
     expect(keys({ ...quiet, backup: { status: 'never', ageHours: null } })).toEqual(['backup:CRITICAL']);
     expect(keys({ ...quiet, backup: null })).toEqual([]);
     expect(keys({ ...quiet, mockInProduction: ['SMS'] })).toEqual(['mock_notifier:CRITICAL']);
+    expect(keys({ ...quiet, mockInProduction: ['SMS'], codesByWidget: true })).toEqual(['mock_notifier:WARNING']);
+    expect(keys({ ...quiet, mockInProduction: ['EMAIL', 'WHATSAPP'] })).toEqual(['mock_notifier:WARNING']);
     expect(keys({ ...quiet, probesDown: [{ target: 'db', label: 'PostgreSQL', detail: 'x' }] })).toEqual(['probe_down:db:CRITICAL']);
     expect(keys({ ...quiet, sos: { open: 1, oldestMin: 5 } })).toEqual(['sos_open:CRITICAL']);
     expect(keys({ ...quiet, sos: { open: 1, oldestMin: 0 } })).toEqual([]);
