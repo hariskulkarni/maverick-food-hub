@@ -254,7 +254,7 @@ export function RuleEditor({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0">
+      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 md:p-0 md:pb-0">
         <div className="p-6 pb-2">
           <DialogHeader>
             <DialogTitle>{isNew ? 'New Happy Hour rule' : `Edit ${rule.name}`}</DialogTitle>

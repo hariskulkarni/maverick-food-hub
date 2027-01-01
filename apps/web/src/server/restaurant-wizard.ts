@@ -6,7 +6,7 @@
  * slug-validation / password-generation behaviour is the part most likely to
  * regress, so it's worth testing pure.
  */
-import { slugifyName } from './brands';
+import { restaurantAddress, slugifyName } from './brands';
 
 /**
  * Slugs that must never be allowed as a Restaurant slug — they will eventually
@@ -20,8 +20,7 @@ export const RESERVED_RESTAURANT_SLUGS = new Set<string>([
 
 /** Returns the normalised slug, or null if invalid / reserved. */
 export function normaliseRestaurantSlug(raw: string | null | undefined, fallbackName?: string): string | null {
-  const base = (raw && raw.trim()) || (fallbackName ? slugifyName(fallbackName) : '');
-  const slug = slugifyName(base);
+  const slug = restaurantAddress(raw?.trim() || fallbackName || '');
   if (!slug || slug.length < 2) return null;
   if (RESERVED_RESTAURANT_SLUGS.has(slug)) return null;
   return slug;

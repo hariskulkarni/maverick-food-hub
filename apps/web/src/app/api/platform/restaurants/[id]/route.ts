@@ -103,13 +103,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
  *
  * Empty-string is treated as "clear this optional field" for tagline/cuisine.
  */
-const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+const SLUG_RE = /^[a-z0-9]{2,64}$/;
 
 const PatchBody = z.object({
   name:           z.string().trim().min(1, 'Name required').max(120).optional(),
   tagline:        z.string().trim().max(240).nullable().optional(),
   cuisine:        z.string().trim().max(60).nullable().optional(),
-  slug:           z.string().trim().toLowerCase().regex(SLUG_RE, 'Slug must be lowercase letters, digits and dashes (2–64 chars, no leading/trailing dash)').optional(),
+  slug:           z.string().trim().toLowerCase().regex(SLUG_RE, 'The web address may have only small letters and digits, 2 to 64, without hyphens.').optional(),
   commissionPct:  z.number().min(0).max(50).optional(),
   rejectedReason: z.string().nullable().optional(),
 });

@@ -146,7 +146,7 @@ async function uniqueRestaurantSlug(base: string): Promise<string> {
   while (n < 1000) {
     const hit = await prisma.restaurant.findUnique({ where: { slug } });
     if (!hit) return slug;
-    slug = `${base}-${n++}`;
+    slug = `${base}${n++}`;
   }
   throw new Error('Could not find a free slug');
 }

@@ -331,6 +331,7 @@
  "That file is not a valid APK.": "ఆ ఫైల్ సరైన APK కాదు.",
  "That table was just booked for an overlapping time — pick another slot or table": "ఆ టేబుల్‌ను ఆ సమయానికి ఇప్పుడే వేరొకరు బుక్ చేశారు. మరో టైమ్ లేదా టేబుల్ ఎంచుకోండి",
  "That's already your verified number.": "ఆ నంబర్ ఇప్పటికే వెరిఫై అయింది.",
+ "The web address may have only small letters and digits, 2 to 64, without hyphens.": "వెబ్ అడ్రస్‌లో చిన్న అక్షరాలు, అంకెలు మాత్రమే ఉండాలి: 2 నుంచి 64 వరకు, హైఫన్లు లేకుండా.",
  "The FSSAI issue date cannot be after the expiry date.": "FSSAI జారీ తేదీ గడువు తేదీ తర్వాత ఉండకూడదు.",
  "The SMTP host could not be found. Check the spelling.": "SMTP సర్వర్ కనబడలేదు. స్పెల్లింగ్ చెక్ చేయండి.",
  "The SMTP host must be a public mail server.": "SMTP సర్వర్ పబ్లిక్ మెయిల్ సర్వర్ అయి ఉండాలి.",

@@ -112,7 +112,7 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
           <EmptyState
             icon={MapPinned}
             title="No delivery zones yet"
-            description="Add a polygon, circle or pincode zone to start accepting delivery orders for this branch."
+            description="Without zones, delivery uses the radius and fees in branch settings. Add a polygon, circle or pincode zone for exact areas and fees."
           />
         </CardContent></Card>
       ) : (

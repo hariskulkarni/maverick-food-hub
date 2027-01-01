@@ -35,7 +35,7 @@ import { evaluateReadiness, type ReadinessResult } from '@/lib/onboarding/readin
 import { validateIndianPhone, validatePinCode } from '@/lib/onboarding/validators';
 import { fssaiBlocker } from '@/server/food-license';
 import { RESERVED_RESTAURANT_SLUGS, generateTempPassword, isValidLatLng } from '@/server/restaurant-wizard';
-import { slugifyName } from '@/server/brands';
+import { restaurantAddress, slugifyName } from '@/server/brands';
 import { toIndianMobileE164 } from '@/server/phone';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -158,7 +158,7 @@ function reducer(state: WizardState, action: Action): WizardState {
       const patch = { ...action.patch };
       // Auto-derive slug from name unless the user explicitly typed in the slug field.
       if (patch.name !== undefined && !state.identity.slugManuallyEdited) {
-        (patch as Partial<IdentityState>).slug = slugifyName(patch.name);
+        (patch as Partial<IdentityState>).slug = restaurantAddress(patch.name);
       }
       return { ...state, identity: { ...state.identity, ...patch } };
     }
@@ -260,7 +260,7 @@ function initialState(defaults: Defaults): WizardState {
 function validateIdentity(s: IdentityState): string[] {
   const issues: string[] = [];
   if (!s.name.trim() || s.name.trim().length < 2) issues.push('Restaurant name is required.');
-  const slug = slugifyName(s.slug || s.name);
+  const slug = restaurantAddress(s.slug || s.name);
   if (!slug || slug.length < 2) issues.push('Slug is invalid.');
   if (RESERVED_RESTAURANT_SLUGS.has(slug)) issues.push(`Slug "${slug}" is reserved — pick another.`);
   if (s.commissionPct < 0 || s.commissionPct > 100) issues.push('Commission % must be 0–100.');
@@ -644,8 +644,8 @@ function IdentityStep({ state, dispatch, issues }: { state: IdentityState; dispa
         <Label htmlFor="wiz-slug">Slug *</Label>
         <Input id="wiz-slug"
           value={state.slug}
-          onChange={(e) => dispatch({ type: 'identity', patch: { slug: slugifyName(e.target.value), slugManuallyEdited: true } })}
-          placeholder="olive-bistro"
+          onChange={(e) => dispatch({ type: 'identity', patch: { slug: restaurantAddress(e.target.value), slugManuallyEdited: true } })}
+          placeholder="olivebistro"
         />
         <p className="text-[11px] text-muted-foreground mt-1">URL-safe. Reserved words ({Array.from(RESERVED_RESTAURANT_SLUGS).join(', ')}) are blocked.</p>
       </div>

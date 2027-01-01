@@ -11,7 +11,7 @@
  * inherit the same 404 behaviour.
  */
 import { publishedRatingWhere } from '@/server/reviews/published';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { bannersForSlug } from '@/lib/storefront-banners';
@@ -107,6 +107,13 @@ export const dishNotServed = (dish: any, now: Date, category?: any): string | nu
   return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
 };
 
+/** An address that lost its hyphens still opens from old links and printed QR codes. */
+export async function movedOrNotFound(slug: string, rest = ''): Promise<never> {
+  const plain = slug.replace(/-/g, '');
+  if (plain !== slug && (await prisma.restaurant.count({ where: { slug: plain, status: 'ACTIVE' } }))) redirect(`/r/${plain}${rest}`);
+  notFound();
+}
+
 export async function loadRestaurantPageData(slug: string): Promise<RestaurantPageData> {
   // Include the umbrella brand (slug + name) so we can render the "Part of …"
   // ribbon without a second round-trip. `brand` is nullable — most restaurants
@@ -115,7 +122,8 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
     where: { slug },
     include: { brand: { select: { slug: true, name: true } } }
   } as any) as any;
-  if (!found || found.status !== 'ACTIVE') return notFound();
+  if (!found) return movedOrNotFound(slug);
+  if (found.status !== 'ACTIVE') return notFound();
   const restaurant = cleanRow(found);
   const cms = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);
   restaurant.tagline = cms.branding.tagline || restaurant.tagline;
