@@ -5,6 +5,7 @@
 import { istStartOfDay, istDayKey, istHour, lastIstDayKeys } from '@/lib/ist';
 import { ACTIVE_RIDER, ONLINE_RIDER, RATING_COUNT, earnedRating } from './active-rider';
 import { prisma } from './db';
+import { EXISTING_ACCOUNT } from './erase-customer';
 import { PLATFORM_RESTAURANT_ID } from './2fa';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
@@ -15,7 +16,7 @@ export async function platformKpis() {
   const [restaurants, pending, customers, riders, online, orders30, gmv30Agg, todayOrders, todayGmvAgg] = await Promise.all([
     prisma.restaurant.count({ where: { id: { not: PLATFORM_RESTAURANT_ID } } }),
     prisma.restaurant.count({ where: { status: 'PENDING' } }),
-    prisma.user.count({ where: { role: 'CUSTOMER' } }),
+    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER' } }),
     prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.riderProfile.count({ where: ONLINE_RIDER }),
     prisma.order.count({ where: { placedAt: { gte: since30 }, status: REVENUE_STATUS_FILTER } }),

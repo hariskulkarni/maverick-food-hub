@@ -5,12 +5,22 @@ import { NextRequest } from 'next/server';
 const session = { user: { id: 'sa', role: 'SUPER_ADMIN', name: 'Super' } };
 vi.mock('@/server/auth', () => ({ auth: async () => session }));
 vi.mock('@/server/tenancy', async (real) => ({ ...(await real<object>()), requireSuperAdmin: async () => session.user, requireCapability: async () => session }));
+vi.mock('next/navigation', async (real) => ({ ...(await real<object>()), useRouter: () => ({}), useSearchParams: () => new URLSearchParams(), usePathname: () => '/' }));
 vi.mock('@/server/revalidate', () => ({ revalidateRestaurantSurfaces: vi.fn() }));
 vi.mock('@/server/api-auth', async (real) => ({ ...(await real<object>()), requireSuperAdminApi: async () => session, requireCapabilityApi: async () => session }));
 
 import { GET as cancellations } from '@/app/api/platform/reports/cancellations/route';
 import { POST as restore } from '@/app/api/platform/restaurants/[id]/restore/route';
-import { PATCH as editRestaurant } from '@/app/api/platform/restaurants/[id]/route';
+import { DELETE as deleteRestaurant, PATCH as editRestaurant } from '@/app/api/platform/restaurants/[id]/route';
+import { POST as archive } from '@/app/api/platform/restaurants/[id]/archive/route';
+import { POST as suspend } from '@/app/api/platform/restaurants/[id]/suspend/route';
+import { POST as approve } from '@/app/api/platform/restaurants/[id]/approve/route';
+import { POST as reject } from '@/app/api/platform/restaurants/[id]/reject/route';
+import { PATCH as editTicket } from '@/app/api/platform/support/[id]/route';
+import { GET as kycList } from '@/app/api/platform/kyc/route';
+import { POST as newZone } from '@/app/api/platform/surge-zones/route';
+import { approveRequest } from '@/server/approvals';
+import { eraseCustomer } from '@/server/erase-customer';
 import { POST as newBrand } from '@/app/api/platform/brands/route';
 import { DELETE as suspendBrand, PATCH as editBrand } from '@/app/api/platform/brands/[id]/route';
 import { POST as acknowledge } from '@/app/api/platform/escalations/[id]/acknowledge/route';
@@ -28,6 +38,7 @@ import { PATCH as editModule } from '@/app/api/platform/training-modules/[id]/ro
 import { PUT as saveBonus } from '@/app/api/platform/signup-bonus/route';
 import { PATCH as editTeam } from '@/app/api/platform/iam/users/[id]/route';
 import { makeAccount, prisma, uid } from './fixtures';
+import { makeRider } from './rider-fixtures';
 
 it('the cancellations report keeps an order that was refunded afterwards, and leaves out a refund without a cancellation', async () => {
   const acc = await makeAccount();
@@ -175,4 +186,63 @@ it('a new role ends the open session, so the person signs in again with it', asy
   const open = await prisma.userSession.create({ data: { userId: user.id } });
   expect((await editTeam(send({ role: 'ADMIN_ASSIST' }), at(user.id))).status).toBe(200);
   expect((await prisma.userSession.findUniqueOrThrow({ where: { id: open.id } })).revokedAt).not.toBeNull();
+});
+
+it('the record of the platform settings is no restaurant: nothing may change, archive or delete it', async () => {
+  if (!(await prisma.restaurant.count({ where: { id: PLATFORM_RESTAURANT_ID } }))) {
+    const { restaurant } = await makeAccount();
+    await prisma.restaurant.create({ data: { id: PLATFORM_RESTAURANT_ID, name: 'Platform (internal)', slug: PLATFORM_RESTAURANT_ID, ownerUserId: restaurant.ownerUserId, status: 'SUSPENDED' } as never });
+  }
+  const row = () => prisma.restaurant.findUniqueOrThrow({ where: { id: PLATFORM_RESTAURANT_ID } });
+  const before = await row();
+  const calls = { PATCH: editRestaurant, DELETE: deleteRestaurant, archive, suspend, approve, restore, reject };
+  for (const [name, call] of Object.entries(calls)) {
+    expect((await call(send({ name: 'Changed', reason: 'A reason that is long enough' }), at(PLATFORM_RESTAURANT_ID))).status, name).toBe(404);
+    expect(await row(), name).toEqual(before);
+  }
+  // A request from before this rule is not carried out either.
+  for (const action of ['restaurant.suspend', 'restaurant.archive']) {
+    const old = await prisma.approvalRequest.create({ data: { action, capability: 'restaurants:write', resourceType: 'Restaurant', resourceId: PLATFORM_RESTAURANT_ID, payload: { restaurantId: PLATFORM_RESTAURANT_ID }, summary: 'x', requestedById: before.ownerUserId } });
+    expect(await approveRequest(old.id, { id: before.ownerUserId })).toMatchObject({ ok: false });
+    expect(await row()).toEqual(before);
+  }
+});
+
+it('a reopened ticket loses its resolved time', async () => {
+  const { customer } = await makeAccount();
+  const ticket = await prisma.supportTicket.create({ data: { customerId: customer.id, type: 'OTHER', message: 'x' } });
+  const set = async (status: string) => { expect((await editTicket(send({ status }), at(ticket.id))).status).toBe(200); return (await prisma.supportTicket.findUniqueOrThrow({ where: { id: ticket.id } })).resolvedAt; };
+  expect(await set('RESOLVED')).not.toBeNull();
+  expect(await set('OPEN')).toBeNull();
+  await set('CLOSED');
+  expect(await set('IN_PROGRESS')).toBeNull();
+});
+
+it('a removed customer account is not counted as a customer', async () => {
+  const box = (html: string, label: string) => Number(new RegExp(`>${label}</[^>]+>(?:<[^>]+>)*([\\d,]+)<`).exec(html)![1].replace(/,/g, ''));
+  const count = async () => [(await platformKpis()).customers, box(renderToStaticMarkup(await UsersPage({ searchParams: Promise.resolve({}) })), 'Customers')];
+  const before = await count();
+  const { customer } = await makeAccount();
+  expect(await count()).toEqual(before.map((n) => n + 1));
+  await prisma.$transaction((tx) => eraseCustomer(tx, customer.id));
+  expect(await count()).toEqual(before);
+});
+
+it('the document boxes count 30 days, and those that expire soon', async () => {
+  vi.stubEnv('NEXTAUTH_SECRET', 'test-secret');
+  const counts = async () => (await (await kycList(new NextRequest('http://x/r'))).json()).counts;
+  const before = await counts();
+  const { profile } = await makeRider();
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000);
+  const doc = (type: string, status: string, reviewedAt: Date, expiresOn: Date | null = null) => prisma.riderKycDocument.create({ data: { riderId: profile.id, type, status, reviewedAt, expiresOn, fileUrl: 'x' } as never });
+  await doc('DRIVING_LICENSE', 'APPROVED', day(-1), day(10));
+  await doc('PAN_CARD', 'APPROVED', day(-60), day(90));
+  await doc('AADHAAR', 'REJECTED', day(-60));
+  expect(await counts()).toEqual({ ...before, APPROVED: before.APPROVED + 1, EXPIRING_30D: before.EXPIRING_30D + 1 });
+});
+
+it('a busy area needs a place, not 0, 0', async () => {
+  const zone = { name: `Zone ${uid()}`, centerLat: 17.4, centerLng: 78.4, radiusKm: 2, multiplier: 1.5 };
+  expect((await newZone(send({ ...zone, centerLat: 0, centerLng: 0 }))).status).toBe(400);
+  expect((await newZone(send(zone))).status).toBeLessThan(300);
 });

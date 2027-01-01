@@ -54,6 +54,7 @@ import { POST as newIncentive } from '@/app/api/platform/rider-incentives/route'
 import { PATCH as editIncentive } from '@/app/api/platform/rider-incentives/[id]/route';
 import { PUT as payOverride } from '@/app/api/platform/riders/[id]/payout-override/route';
 import { POST as reachCustomer } from '@/app/api/rider/assignments/[id]/reach-customer/route';
+import { PATCH as moveShift } from '@/app/api/rider/shifts/[id]/route';
 import { POST as bookShift } from '@/app/api/rider/shifts/route';
 import { POST as refer } from '@/app/api/rider/referrals/route';
 import { addDaysToKey, istInputValue, istTodayKey } from '@/lib/ist';
@@ -270,6 +271,19 @@ describe('rider requests', () => {
     expect(await book(`${Number(now.slice(0, 4)) + 1}-02-31`)).toBe(400);
     expect(await book(addDaysToKey(istTodayKey(), 31))).toBe(400);
     expect(await book(addDaysToKey(istTodayKey(), 30))).toBe(201);
+  });
+
+  it('a shift starts at most 60 minutes early', async () => {
+    const { user, profile } = await makeRider();
+    asRider(user.id);
+    const start = async (inMinutes: number) => {
+      const [date, startTime] = istInputValue(new Date(Date.now() + inMinutes * 60_000)).split('T');
+      const shift = await prisma.riderShift.create({ data: { riderId: profile.id, date: new Date(date!), startTime: startTime!, endTime: '23:59' } });
+      return (await moveShift(req({ status: 'STARTED' }), at(shift.id)))!.status;
+    };
+    expect(await start(3 * 1440)).toBe(409);
+    expect(await start(65)).toBe(409);
+    expect(await start(55)).toBe(200);
   });
 
   it('"at the customer" needs the pickup first; a referral needs a real mobile number', async () => {

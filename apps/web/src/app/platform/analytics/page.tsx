@@ -81,7 +81,7 @@ export default async function PlatformAnalyticsPage() {
       </div>
 
       <Card><CardContent className="p-5">
-        <h3 className="font-semibold mb-3">Rider leaderboard</h3>
+        <h3 className="font-semibold mb-3">Rider leaderboard (all time)</h3>
         <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-muted-foreground">

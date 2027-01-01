@@ -140,7 +140,7 @@ export function RestaurantsExplorer({ initial, cuisines, filters, canOpen, canMa
               <option value="">All cuisines</option>
               {cuisines.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <Button
+            {canManage && <Button
               variant={reorderMode ? 'default' : 'outline'}
               size="sm"
               onClick={() => {
@@ -159,7 +159,7 @@ export function RestaurantsExplorer({ initial, cuisines, filters, canOpen, canMa
               title={filtersActive ? 'Clear filters to reorder' : 'Drag cards to reorder outlets'}
             >
               <ArrowUpDown className="size-4" /> {reorderMode ? 'Done' : 'Reorder'}
-            </Button>
+            </Button>}
             <Button variant="outline" size="sm" onClick={() => router.refresh()} disabled={reorderMode} aria-label="Refresh"><RefreshCw className="size-4" /></Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">

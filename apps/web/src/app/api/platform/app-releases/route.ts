@@ -15,7 +15,7 @@ import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { audit } from '@/server/audit';
-import { RIDER_APP, activateRelease, toAdminDto, verifyUploadToken } from '@/server/app-releases';
+import { RIDER_APP, activateRelease, toAdminDto, toAdminDtos, verifyUploadToken } from '@/server/app-releases';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -59,7 +59,7 @@ export async function GET() {
     orderBy: [{ platform: 'asc' }, { channel: 'asc' }, { versionCode: 'desc' }],
     take: 200,
   });
-  return Response.json({ releases: rows.map(toAdminDto) });
+  return Response.json({ releases: await toAdminDtos(rows) });
 }
 
 export async function POST(req: NextRequest) {
