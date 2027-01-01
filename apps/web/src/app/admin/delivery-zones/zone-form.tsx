@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { reportApiError } from '@/lib/api-error';
+import { validatePinCode } from '@/lib/onboarding/validators';
 import { toast } from 'sonner';
 import { Plus, Trash2, X } from 'lucide-react';
 import type { CircleValue, LngLat } from './zone-map-editor';
@@ -85,6 +86,8 @@ export function ZoneForm({
   function addPin() {
     const parts = pinDraft.split(/[\s,]+/).map((p) => p.trim()).filter(Boolean);
     if (!parts.length) return;
+    const bad = parts.map(validatePinCode).find(Boolean);
+    if (bad) { toast.error(bad); return; }
     setPincodes((prev) => Array.from(new Set([...prev, ...parts])));
     setPinDraft('');
   }
@@ -226,6 +229,9 @@ export function ZoneForm({
           <span className="text-sm">Default zone (fallback)</span>
           <Switch checked={isDefault} onCheckedChange={setIsDefault} />
         </label>
+        {isDefault && (
+          <p role="alert" className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm sm:col-span-2">Every address outside your other zones will be accepted at this zone&apos;s charge, however far away it is.</p>
+        )}
       </div>
 
       <section className="space-y-2">
@@ -275,7 +281,7 @@ export function ZoneForm({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold">Distance tiers</h3>
-            <p className="text-xs text-muted-foreground">Delivery charge by distance from the branch (₹, up to the km given).</p>
+            <p className="text-xs text-muted-foreground">Added to the bracket charge, by distance from the branch (₹, up to the km given).</p>
           </div>
           <Button type="button" variant="outline" className="h-11"
             onClick={() => setTiers((r) => [...r, { uptoKm: '', charge: '' }])}>

@@ -275,7 +275,6 @@ export function StorefrontHeroCarousel({
             initial={favInitial}
             requireAuth={!isAuthed}
             variant="glass"
-            label={favInitial ? 'Remove restaurant from favorites' : 'Add restaurant to favorites'}
           />
         </div>
 

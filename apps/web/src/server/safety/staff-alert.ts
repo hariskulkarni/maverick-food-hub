@@ -8,6 +8,7 @@
  */
 import { Role } from '@prisma/client';
 import { prisma } from '../db';
+import { kitchenBranches, kitchenKey } from '../kitchen-branches';
 import { log } from '../log';
 import { ROLE_CAPABILITIES } from '../permissions';
 import { sendWebPush, type PushPayload } from '../push/webpush';
@@ -34,12 +35,15 @@ export async function branchStaffUserIds(branchId: string): Promise<string[]> {
   const branch = await prisma.branch.findUnique({
     where: { id: branchId },
     select: {
-      restaurant: { select: { ownerUserId: true, members: { select: { userId: true } } } },
+      restaurant: { select: { id: true, ownerUserId: true, members: { select: { userId: true } } } },
       members: { select: { userId: true } },
     },
   });
   if (!branch) return [];
-  return [...new Set([branch.restaurant.ownerUserId, ...branch.restaurant.members.map((u) => u.userId), ...branch.members.map((u) => u.userId)])];
+  const team = branch.restaurant.members.map((u) => u.userId);
+  const limits = await kitchenBranches(team, [branch.restaurant.id]);
+  const here = team.filter((id) => limits.get(kitchenKey(id, branch.restaurant.id))?.includes(branchId) ?? true);
+  return [...new Set([branch.restaurant.ownerUserId, ...here, ...branch.members.map((u) => u.userId)])];
 }
 
 /** Push to all platform staff. Never throws; do not await it in a request, a push service can be slow. */

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { quoteCart } from '@/server/checkout-quote';
+import { rateLimit } from '@/server/http/rate-limit';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
@@ -28,6 +29,11 @@ export async function POST(req: NextRequest) {
   const { addressId, ...body } = parsed;
   const customerId = session?.user?.id ?? null;
   const address = addressId && customerId ? await prisma.address.findFirst({ where: { id: addressId, userId: customerId } }) : null;
+  if (body.couponCode) {
+    // As in apply-code: stops guessing codes.
+    const rl = await rateLimit(req, { name: 'quote-coupon', limit: 20, windowMs: 60_000, ...(customerId ? { key: customerId, ignoreIp: true } : {}) });
+    if (!rl.ok) return rl.response;
+  }
   const quote = await quoteCart({ ...body, customerId, address });
   return 'error' in quote ? Response.json(quote, { status: 400 }) : Response.json(quote);
 }

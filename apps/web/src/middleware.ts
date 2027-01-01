@@ -334,6 +334,8 @@ export async function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const path = url.pathname;
 
+  // Postgres refuses a zero byte, so an id or filter with one could only end as a server error.
+  if (/%00/.test(path + url.search)) return new NextResponse('Bad request', { status: 400 });
   // One address for customers: sign-in and cart are kept per host. Only page visits move;
   // API calls (payment returns, webhooks) and anything that sends data stay where they arrived.
   if (normalizeHost(req.headers.get('host')) === `www.${PUBLIC_HOST}` && (req.method === 'GET' || req.method === 'HEAD') && !path.startsWith('/api/')) {

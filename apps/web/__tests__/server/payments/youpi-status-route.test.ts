@@ -29,6 +29,7 @@ beforeEach(() => {
     id: 'o1',
     code: 'ORD-1',
     customerId: 'cust1',
+    branchId: 'b1',
     branch: { restaurantId: 'r1' },
     status: 'PAYMENT_PENDING',
     payments: [{ status: 'PENDING' }],
@@ -54,7 +55,7 @@ describe('GET /api/payments/youpi/status tenant scoping', () => {
     h.auth.mockResolvedValue({ user: { id: 'adm1', role: 'ADMIN' } });
     h.canAccess.mockResolvedValue(false);
     expect((await call()).status).toBe(404);
-    expect(h.canAccess).toHaveBeenCalledWith('adm1', 'r1');
+    expect(h.canAccess).toHaveBeenCalledWith('adm1', 'r1', 'b1');
   });
 
   it('admin who DOES manage it -> 200', async () => {

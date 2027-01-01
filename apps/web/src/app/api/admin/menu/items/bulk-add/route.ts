@@ -6,7 +6,7 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { menuAction } from '@/server/menu-history';
 import { uniqueSlug } from '@/server/menu-io';
-import { parseOrJsonError } from '@/server/zod-helpers';
+import { parseOrJsonError, priceField } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, categoryInBranch, notFound } from '../../_tenant';
 
 const Body = z.object({
@@ -14,7 +14,7 @@ const Body = z.object({
   categoryId: z.string().min(1),
   items: z.array(z.object({
     name: z.string().trim().min(1).max(120),
-    price: z.number().nonnegative().max(99_999_999.99), // Decimal(10,2)
+    price: priceField,
     isVeg: z.boolean(),
     description: z.string().trim().max(500).optional().nullable()
   }).strict()).min(1).max(100)

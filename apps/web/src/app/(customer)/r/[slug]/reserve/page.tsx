@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { MAX_DAYS_AHEAD } from '@/server/reservations';
 import { resolveGatewayKey } from '@/server/payments';
 import { Role } from '@prisma/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -98,6 +99,7 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
         depositAmount={Number(restaurant.reservationDeposit)}
         discountPct={restaurant.reservationDiscountPct}
         defaultDurationMin={restaurant.reservationDurationMin}
+        maxDaysAhead={MAX_DAYS_AHEAD}
       />
     </div>
   );

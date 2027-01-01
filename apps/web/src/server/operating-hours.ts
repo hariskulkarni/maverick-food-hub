@@ -50,7 +50,7 @@ export interface BranchOpenStatus {
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-function fmtTime(min: number): string {
+export function fmtTime(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
   const ampm = h < 12 ? 'AM' : 'PM';
@@ -177,6 +177,16 @@ export function isBranchOpenAt(rows: OperatingHoursRow[], now: Date): BranchOpen
     label: 'Closed',
     reason: 'no-hours-set',
   };
+}
+
+/** True when the branch stays open from `start` to `end`. Days that touch at midnight (a close of 23:59 or 24:00) count as one. */
+export function isOpenThroughout(rows: OperatingHoursRow[], start: Date, end: Date): boolean {
+  for (let at = start; ; ) {
+    const status = isBranchOpenAt(rows, at);
+    if (!status.isOpen) return false;
+    if (!status.nextChangeAt || status.nextChangeAt >= end) return true;
+    at = new Date(status.nextChangeAt.getTime() + 60_000);
+  }
 }
 
 /**

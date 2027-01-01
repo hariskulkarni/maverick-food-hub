@@ -72,7 +72,7 @@ export default async function SettingsPage() {
         }
         integrations={
           <section className="space-y-3">
-            <SectionHeader icon={Plug} title="Integrations" subtitle="Connect payments, messaging, and storage providers with a wizard. Secrets stay encrypted in the database." />
+            <SectionHeader icon={Plug} title="Integrations" subtitle="Connect payment and messaging providers with a wizard. Secrets stay encrypted in the database." />
             <IntegrationsSection />
           </section>
         }

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import { Save, Image as ImageIcon } from 'lucide-react';
@@ -17,6 +16,7 @@ import {
 } from '@/server/storefront-cms';
 
 const SELECT_CLS = 'w-full rounded-md border border-input bg-background px-3 h-10 text-sm focus:outline-none focus:border-primary';
+import { Field } from './field';
 
 interface Restaurant {
   id: string;
@@ -118,13 +118,15 @@ export function BrandingForm({ restaurant, initialConfig }: { restaurant: Restau
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:border-primary"
             placeholder="Tell customers what makes your kitchen special"
           />
+          <p className="text-[11px] text-muted-foreground">Shown at the bottom of your restaurant page, unless you wrote a footer text in the storefront editor.</p>
         </Field>
         <Field label="Contact email">
           <Input type="email" value={f.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} placeholder="hello@yourplace.com" />
+          <p className="text-[11px] text-muted-foreground">Customers do not see this address.</p>
         </Field>
         <Field label="Contact phone">
           <Input value={f.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} placeholder="+91…" />
-          <p className="text-[11px] text-muted-foreground">Brand-wide support number shown to customers on your storefront. (Each branch also has its own phone under Branches.)</p>
+          <p className="text-[11px] text-muted-foreground">Order alerts can go to this number. Customers do not see it. (Each branch also has its own phone under Branches.)</p>
         </Field>
         <div className="md:col-span-2 grid gap-4 md:grid-cols-[180px_1fr]">
           <ImageUploader
@@ -199,15 +201,6 @@ export function BrandingForm({ restaurant, initialConfig }: { restaurant: Restau
           <Save className="size-4" /> {busy ? 'Saving…' : 'Save branding'}
         </Button>
       </div>
-    </div>
-  );
-}
-
-function Field({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`space-y-1.5 ${className}`}>
-      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
-      {children}
     </div>
   );
 }

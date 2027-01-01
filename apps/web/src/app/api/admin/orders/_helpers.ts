@@ -35,8 +35,9 @@ export function orderScopeWhere(id: string, scopeRestaurantId: string | null) {
 }
 
 async function orderAccess(orderId: string, userId: string) {
-  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { branch: { select: { restaurantId: true } } } });
-  return order ? (await accessibleSet(userId)).get(order.branch.restaurantId) ?? null : null;
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { branchId: true, branch: { select: { restaurantId: true } } } });
+  const access = order && (await accessibleSet(userId)).get(order.branch.restaurantId);
+  return access && (access.branchIds?.includes(order.branchId) ?? true) ? access : null;
 }
 
 /** Confirm `orderId` is visible to the caller; returns the scope or a 404. */

@@ -3,6 +3,7 @@
  * the real tables (src/server/onboarding.ts) and this module decides which
  * checks pass. Required checks block "Go live"; recommended ones only warn.
  */
+import { hasMapPosition } from '@/lib/geo/place';
 import type { OnboardingStepKey } from './steps';
 import { validateFssai, validateGstin, validateIndianPhone, validatePinCode } from './validators';
 
@@ -81,7 +82,7 @@ export function evaluateReadiness(s: ReadinessSnapshot, now: Date = new Date()):
   });
 
   // ── Branch address ──
-  const badAddress = b.filter((x) => !x.line1.trim() || !x.city.trim() || validatePinCode(x.postalCode) || x.latitude == null || x.longitude == null);
+  const badAddress = b.filter((x) => !x.line1.trim() || !x.city.trim() || validatePinCode(x.postalCode) || !hasMapPosition(x));
   add({
     key: 'branch', label: 'At least one active branch with address and map pin', required: true, step: 'branches',
     ok: !noBranch && badAddress.length === 0,
@@ -131,7 +132,7 @@ export function evaluateReadiness(s: ReadinessSnapshot, now: Date = new Date()):
   });
 
   // ── Delivery ──
-  const noDelivery = b.filter((x) => x.activeZones === 0 && !(x.latitude != null && x.longitude != null && x.serviceRadiusKm > 0));
+  const noDelivery = b.filter((x) => x.activeZones === 0 && !(hasMapPosition(x) && x.serviceRadiusKm > 0));
   const zoned = b.filter((x) => x.activeZones > 0).length;
   add({
     key: 'delivery', label: 'Delivery area set', required: true, step: 'delivery',

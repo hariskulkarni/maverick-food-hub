@@ -54,7 +54,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
           reset it.
         </p>
         <Button asChild size="lg" className="w-full">
-          <Link href="/login">Go to sign in</Link>
+          <Link href="/login?role=staff">Go to sign in</Link>
         </Button>
       </div>
     );

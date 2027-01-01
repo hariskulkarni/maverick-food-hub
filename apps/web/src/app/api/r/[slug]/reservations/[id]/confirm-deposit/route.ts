@@ -62,6 +62,16 @@ export async function POST(
     return Response.json({ reservation: serializeReservation(withTable) }, { status });
   };
 
+  const confirmPaid = async (ref: string) => {
+    try {
+      await confirmReservation(id, ref, { paid: true });
+    } catch (e) {
+      return Response.json({ error: (e as Error).message }, { status: 409 });
+    }
+    void pushNewBookingToStaff(id);
+    return respond(200);
+  };
+
   // Idempotent: already paid → just return the current state.
   if (reservation.depositPaid) return respond(200);
 
@@ -82,9 +92,7 @@ export async function POST(
   // Mock provider: confirm directly (no real gateway). Decided by provider name,
   // not by any client-supplied flag.
   if (provider.name === 'mock') {
-    await confirmReservation(id, 'mock', { paid: true });
-    void pushNewBookingToStaff(id);
-    return respond(200);
+    return confirmPaid('mock');
   }
 
   if (!reservation.depositProviderOrderId) {
@@ -99,9 +107,7 @@ export async function POST(
       if (typeof v.amount === 'number' && Math.round(v.amount * 100) !== Math.round(Number(reservation.depositAmount) * 100)) {
         return Response.json({ error: 'Deposit amount mismatch. Please contact the restaurant.' }, { status: 409 });
       }
-      await confirmReservation(id, v.providerPaymentId ?? reservation.depositProviderOrderId, { paid: true });
-      void pushNewBookingToStaff(id);
-      return respond(200);
+      return confirmPaid(v.providerPaymentId ?? reservation.depositProviderOrderId);
     }
     if (v.status === 'PENDING' || v.status === 'UNKNOWN' || !v.status) {
       return Response.json({ pending: true, error: 'Your deposit payment is still being confirmed.' }, { status: 202 });

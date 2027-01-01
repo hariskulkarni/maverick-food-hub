@@ -10,7 +10,7 @@
  *
  *   Validation:
  *     - name required
- *     - price >= 0
+ *     - price > 0
  *     - at least 2 items
  *     - live warning when any selected menuItem.isAvailable === false
  */
@@ -48,6 +48,12 @@ export type ComboDraft = {
   sortOrder: number;
   items: { menuItemId: string; quantity: number }[];
 };
+
+/** A combo in past orders is only switched off. */
+export function comboDeletedToast(mode: 'hard' | 'soft') {
+  if (mode === 'hard') toast.success('Combo deleted');
+  else toast.success('Combo switched off', { description: 'It is part of past orders, so it stays in your list but customers no longer see it.' });
+}
 
 function slugify(s: string) {
   return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -110,8 +116,8 @@ export function ComboEditor({
       toast.error('Name is required');
       return;
     }
-    if (form.price < 0) {
-      toast.error('Price cannot be negative');
+    if (!(form.price > 0)) {
+      toast.error('Enter a price above ₹0.');
       return;
     }
     if (form.items.length < 2) {
@@ -123,7 +129,7 @@ export function ComboEditor({
       const body = {
         branchId: form.branchId,
         name: form.name.trim(),
-        slug: form.slug.trim() || slugify(form.name),
+        slug: form.slug.trim(), // empty: the server makes one
         description: form.description.trim() || null,
         price: form.price,
         imageUrl: form.imageUrl,
@@ -159,7 +165,7 @@ export function ComboEditor({
         await reportApiError(r, 'Could not delete combo');
         return;
       }
-      toast.success('Combo deleted');
+      comboDeletedToast((await r.json()).mode);
       onSaved();
     } finally {
       setBusy(false);

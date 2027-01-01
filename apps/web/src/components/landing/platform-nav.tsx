@@ -114,7 +114,7 @@ function MarketingNav({
         <LanguageSwitch />
         {/* Desktop sign-in pill — always visible. */}
         <Link
-          href={isAuthed ? accountHref(role) : '/login?role=staff'}
+          href={isAuthed ? accountHref(role) : '/login'}
           className="hidden md:inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 shadow-sm"
         >
           {isAuthed ? (userName?.split(' ')[0] ?? 'Account') : 'Sign in'}
@@ -124,7 +124,7 @@ function MarketingNav({
             relies on its own inline prompts. */}
         {showMobileAuth && !isAuthed && (
           <Link
-            href="/login?role=staff"
+            href="/login"
             className="md:hidden inline-flex h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 shadow-sm"
           >
             Sign in
@@ -183,6 +183,9 @@ function MarketingMobileSheet({ isAuthed, role }: { isAuthed: boolean; role?: st
             </Link>
             <Link href="/faq" className={linkClass} onClick={close}>
               Help &amp; FAQ
+            </Link>
+            <Link href="/contact" className={linkClass} onClick={close}>
+              Contact &amp; policies
             </Link>
           </nav>
 
@@ -334,6 +337,9 @@ function TenantMobileSheet({ isAuthed, role, pathname }: { isAuthed: boolean; ro
                 My account
               </Link>
             )}
+            <Link href="/contact" className={linkClass} onClick={close}>
+              Contact &amp; policies
+            </Link>
           </nav>
 
           {!isAuthed && (

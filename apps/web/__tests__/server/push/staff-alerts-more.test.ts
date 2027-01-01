@@ -22,7 +22,8 @@ vi.mock('@/server/db', () => ({
   prisma: {
     user: { findMany: h.ops },
     notificationLog: { create: async () => ({}) },
-    branch: { findUnique: async () => ({ restaurant: { ownerUserId: 'owner', members: [{ userId: 'cook' }] }, members: [{ userId: 'cook' }] }) },
+    branchUser: { findMany: async () => [] },
+    branch: { findUnique: async () => ({ restaurant: { id: 'r1', ownerUserId: 'owner', members: [{ userId: 'cook' }] }, members: [{ userId: 'cook' }] }) },
     order: { findUniqueOrThrow: async () => ({ code: 'FL-1', branchId: 'b1', branch: { name: 'Main', restaurantId: 'r1' } }) },
     reservation: {
       findUniqueOrThrow: async () => ({ code: 'RSV-1', partySize: 4, reservedAt: new Date('2027-01-02T14:15:00Z'), branchId: 'b1', customerNotes: 'private note', branch: { name: 'Main', restaurantId: 'r1' } }),

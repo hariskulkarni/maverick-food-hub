@@ -8,12 +8,11 @@ import { audit } from '@/server/audit';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
 import { menuAction } from '@/server/menu-history';
-import { parseOrJsonError } from '@/server/zod-helpers';
+import { MAX_PRICE, parseOrJsonError } from '@/server/zod-helpers';
 import { novaryqItemLock } from '@/server/novaryq/menu-master';
 import { changedPrice } from '@/lib/bulk-price';
 import { notFound } from '../../_tenant';
 
-const MAX_PRICE = 99_999_999.99; // Decimal(10,2)
 const roundTo = z.literal([1, 5, 10]).optional();
 const Price = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('set'), value: z.number().min(0).max(MAX_PRICE), roundTo }).strict(),
@@ -243,10 +242,11 @@ export async function DELETE(req: NextRequest) {
   // Count cascade-side-effects BEFORE the transaction so the audit log +
   // the success toast can name what got swept up. See the single-item
   // handler for the full rationale on why we sever OrderItem (snapshotted
-  // fields preserve invoice integrity) but delete ComboItem + FreebieRule.
+  // fields preserve invoice integrity) but switch off the
+  // combos and delete ComboItem + FreebieRule.
   const [orderRefCount, comboRefCount, freebieRefCount] = await Promise.all([
     prisma.orderItem.count({ where: { menuItemId: { in: ids } } }),
-    prisma.comboItem.count({ where: { menuItemId: { in: ids } } }),
+    prisma.combo.count({ where: { items: { some: { menuItemId: { in: ids } } } } }),
     prisma.freebieRule.count({ where: { menuItemId: { in: ids } } }),
   ]);
 
@@ -266,8 +266,9 @@ export async function DELETE(req: NextRequest) {
           data: { menuItemId: null },
         });
       }
-      // 2. Drop combo memberships.
+      // 2. Switch off the combos that lose a dish, then drop the memberships.
       if (comboRefCount > 0) {
+        await tx.combo.updateMany({ where: { items: { some: { menuItemId: { in: ids } } } }, data: { isAvailable: false } });
         await tx.comboItem.deleteMany({ where: { menuItemId: { in: ids } } });
       }
       // 3. Drop freebie rules that gift any of these items.

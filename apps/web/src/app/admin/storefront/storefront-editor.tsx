@@ -10,7 +10,8 @@ import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import { ImageUploader } from '@/components/image-uploader';
 import { Image as ImageIcon, Images, Plus, Trash2, ArrowUp, ArrowDown, Save, ExternalLink, Eye, EyeOff, ChevronDown, ChevronRight, Star, Loader2, Type, Megaphone, BookOpen, Blocks, LayoutGrid, ListOrdered, Palette, Store, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
-import type { StorefrontConfig, HeroSlide, HeroTransition, MenuLayout, FontPair, ButtonRadius, CardStyle, ContentBlock, BlockType, BlockPosition, Align, LogoFit, LogoShape, HeroWidth, HeroHeight } from '@/server/storefront-cms';
+import { t } from '@/i18n/t';
+import type { StorefrontConfig, HeroSlide, HeroTransition, MenuLayout, FontPair, ButtonRadius, ContentBlock, BlockType, BlockPosition, Align, LogoFit, LogoShape, HeroWidth, HeroHeight } from '@/server/storefront-cms';
 import {
   LOGO_FITS, LOGO_SHAPES, LOGO_FIT_LABELS, LOGO_SHAPE_LABELS, LOGO_FIT_CLASS, LOGO_SHAPE_RADIUS_CLASS,
   HERO_WIDTHS, HERO_HEIGHTS, HERO_WIDTH_LABELS, HERO_HEIGHT_LABELS,
@@ -121,7 +122,19 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
     [arr[i], arr[j]] = [arr[j], arr[i]]; setHero({ slides: arr });
   };
 
+  /** What the server leaves out of the saved design because its picture or address is missing. */
+  function incomplete(): string[] {
+    return [
+      ...cfg.hero.slides.flatMap((s, i) => ((s.mediaType === 'video' ? s.videoSrc || s.src : s.src)?.trim() ? [] : [t(`Slide ${i + 1}`)])),
+      ...cfg.blocks.flatMap((b, i) =>
+        (b.type === 'image' && !b.src?.trim()) || (b.type === 'gallery' && !b.images?.some((x) => x.trim())) || (b.type === 'embed' && !b.embedUrl?.trim())
+          ? [t(`Block ${i + 1}`)] : [])
+    ];
+  }
+
   async function saveConfig() {
+    const missing = incomplete();
+    if (missing.length && !window.confirm(`${missing.join(', ')}: no picture or address yet, so it will not be saved. Save the rest?`)) return;
     setSavingCfg(true);
     try {
       const r = await fetch('/api/admin/storefront', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: cfg }) });
@@ -251,7 +264,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                 </select>
               </Field>
               <Field label="Autoplay (seconds, 0 = off)">
-                <Input type="number" min={0} max={30} value={Math.round(cfg.hero.autoplayMs / 1000)}
+                <Input type="number" aria-label="Autoplay (seconds, 0 = off)" min={0} max={30} value={Math.round(cfg.hero.autoplayMs / 1000)}
                   onChange={(e) => setHero({ autoplayMs: (Number(e.target.value) || 0) * 1000 })} className="h-9 w-[120px] max-w-full" />
               </Field>
             </div>
@@ -358,13 +371,6 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
           <div className="flex gap-2">
             {(['sharp', 'rounded', 'pill'] as ButtonRadius[]).map((r) => (
               <Choice key={r} active={cfg.theme.buttonRadius === r} onClick={() => setTheme({ buttonRadius: r })} label={r[0].toUpperCase() + r.slice(1)} />
-            ))}
-          </div>
-        </Field>
-        <Field label="Card style">
-          <div className="flex gap-2">
-            {(['flat', 'shadow', 'border'] as CardStyle[]).map((s) => (
-              <Choice key={s} active={cfg.theme.cardStyle === s} onClick={() => setTheme({ cardStyle: s })} label={s[0].toUpperCase() + s.slice(1)} />
             ))}
           </div>
         </Field>
@@ -578,11 +584,11 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
           {cfg.infoBar.etaMode !== 'fixed' ? (
             <>
               <Field label="Min minutes">
-                <Input type="number" min={1} max={240} value={cfg.infoBar.etaRangeMin}
+                <Input type="number" min={1} max={240} aria-label="Min minutes" value={cfg.infoBar.etaRangeMin}
                   onChange={(e) => setInfoBar({ etaRangeMin: Number(e.target.value) || 0 })} className="h-9 w-[110px] max-w-full" />
               </Field>
               <Field label="Max minutes">
-                <Input type="number" min={1} max={240} value={cfg.infoBar.etaRangeMax}
+                <Input type="number" min={1} max={240} aria-label="Max minutes" value={cfg.infoBar.etaRangeMax}
                   onChange={(e) => setInfoBar({ etaRangeMax: Number(e.target.value) || 0 })} className="h-9 w-[110px] max-w-full" />
               </Field>
             </>
@@ -631,7 +637,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
           </Field>
           <Field label="Max tiles shown">
             <input
-              type="number" min={1} max={12} value={cfg.topSellers.limit}
+              type="number" min={1} max={12} aria-label="Max tiles shown" value={cfg.topSellers.limit}
               onChange={(e) => setTopSellers({ limit: Number(e.target.value) || 1 })}
               className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm"
             />
@@ -678,7 +684,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
           </Field>
           <Field label="Max combo cards">
             <input
-              type="number" min={1} max={12} value={cfg.combos.limit}
+              type="number" min={1} max={12} aria-label="Max combo cards" value={cfg.combos.limit}
               onChange={(e) => setCombos({ limit: Number(e.target.value) || 1 })}
               className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm"
             />

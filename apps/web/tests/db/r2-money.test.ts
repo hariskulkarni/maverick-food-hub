@@ -25,6 +25,7 @@ import { reconcileYoupiPayment } from '@/server/payments/youpi-reconcile';
 import { runOutbox } from '@/server/pg/outbox';
 import { PgUnavailableError, placeOrder, transitionOrder } from '@/server/orders';
 import { gatewayFetch, makePendingOrder, makeSession, makeTenant, uid, type GatewayStatus, type Tenant } from './h-support';
+import { comboDishes } from './fixtures';
 
 const gw = new Map<string, GatewayStatus>();
 const calls: string[] = [];
@@ -143,7 +144,7 @@ describe('P0-2 refusals never strand a committed order', () => {
   });
 
   it('placeOrder refuses a ₹0 (wallet-covered) direct-UPI order BEFORE committing: no order, wallet untouched', async () => {
-    const combo = await prisma.combo.create({ data: { branchId: T.branchId, name: 'Thali', slug: `thali-${uid()}`, price: '300' } });
+    const combo = await prisma.combo.create({ data: { branchId: T.branchId, name: 'Thali', slug: `thali-${uid()}`, price: '300', items: await comboDishes(T.branchId) } });
     await prisma.wallet.upsert({ where: { userId: T.customerId }, update: { balance: '10000' }, create: { userId: T.customerId, balance: '10000' } });
     const before = await prisma.order.count({ where: { customerId: T.customerId } });
     const err = await placeOrder({
@@ -163,7 +164,7 @@ describe('P0-2 refusals never strand a committed order', () => {
 
   it('placeOrder refuses an online total under ₹1 BEFORE committing: no order, wallet untouched', async () => {
     await prisma.branch.update({ where: { id: T.branchId }, data: { taxRatePct: 0 } });
-    const combo = await prisma.combo.create({ data: { branchId: T.branchId, name: 'Meal', slug: `meal-${uid()}`, price: '280.50' } });
+    const combo = await prisma.combo.create({ data: { branchId: T.branchId, name: 'Meal', slug: `meal-${uid()}`, price: '280.50', items: await comboDishes(T.branchId) } });
     await prisma.wallet.upsert({ where: { userId: T.customerId }, update: { balance: '300' }, create: { userId: T.customerId, balance: '300' } });
     const before = await prisma.order.count({ where: { customerId: T.customerId } });
     await expect(placeOrder({

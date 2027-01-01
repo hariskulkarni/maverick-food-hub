@@ -24,6 +24,12 @@ it('removes customers only, keeps records, and the phone starts fresh', async ()
   const past = await customer({ addresses: { create: { line1: '2 Road', city: 'Pune', postalCode: '411001' } } });
   const done = await order(past.id, 'DELIVERED');
   await prisma.signupBonusGrant.create({ data: { userId: past.id, totalAmount: 50, perOrderCap: 50, remainingOrders: 1, phoneSnapshot: past.phone } });
+  const sent = await prisma.notificationLog.createManyAndReturn({ data: [{ userId: past.id }, { userId: null }].map((w) => ({ ...w, channel: 'SMS', to: past.phone!, template: 'X', body: 'Hi Asha', status: 'SENT' })) as never });
+  await prisma.otpToken.create({ data: { phone: past.phone!, purpose: 'LOGIN', codeHash: id, expiresAt: new Date(Date.now() + 60_000) } as never });
+  await prisma.otpAttempt.create({ data: { phone: past.phone! } });
+  const locked = await customer();
+  await order(locked.id, 'DELIVERED');
+  await prisma.otpAttempt.create({ data: { phone: locked.phone!, lockedUntil: new Date(Date.now() + 600_000) } });
   const cooking = await customer();
   await order(cooking.id, 'RECEIVED');
   const refund = await customer();
@@ -46,6 +52,12 @@ it('removes customers only, keeps records, and the phone starts fresh', async ()
   expect(await prisma.address.count({ where: { userId: past.id } })).toBe(0);
   expect((await prisma.order.findUniqueOrThrow({ where: { id: done.id } })).customerId).toBe(past.id);
   expect((await prisma.signupBonusGrant.findUniqueOrThrow({ where: { userId: past.id } })).phoneSnapshot).toBeNull();
+  const logs = await prisma.notificationLog.findMany({ where: { id: { in: sent.map((x) => x.id) } } });
+  expect(logs.map((x) => [x.userId, x.to, x.body])).toEqual([[null, '', ''], [null, '', '']]);
+  expect(await prisma.otpToken.count({ where: { phone: past.phone! } })).toBe(0);
+  expect(await prisma.otpToken.findFirstOrThrow({ where: { codeHash: id } })).toMatchObject({ phone: '', consumedAt: expect.any(Date) });
+  // A sign-in lock that is still running is not lifted by deleting the account.
+  expect([await prisma.otpAttempt.count({ where: { phone: past.phone! } }), await prisma.otpAttempt.count({ where: { phone: locked.phone! } })]).toEqual([0, 1]);
   for (const u of [cooking, refund, booked, rich, member, rider]) expect((await get(u))?.phone).toBe(u.phone);
 
   const again = await customer({ phone: past.phone });

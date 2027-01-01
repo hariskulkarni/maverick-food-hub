@@ -6,6 +6,8 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 
+const h = vi.hoisted(() => ({ dishes: [] as { name: string; slug: string }[] }));
+
 vi.mock('@/server/api-auth', () => ({ requireRestaurantAdminApi: async () => ({ user: { id: 'u1', role: 'ADMIN' } }) }));
 vi.mock('@/app/api/admin/menu/_tenant', () => ({
   callerRestaurantId: async () => 'A',
@@ -16,6 +18,7 @@ vi.mock('@/app/api/admin/menu/_tenant', () => ({
 vi.mock('@/server/db', () => ({
   prisma: {
     menuItem: {
+      findMany: async () => h.dishes,
       create: async () => {
         const e: any = new Error('Unique constraint failed on the fields: (`branchId`,`slug`)');
         e.code = 'P2002';
@@ -36,5 +39,10 @@ describe('POST /api/admin/menu/items duplicate name', () => {
     expect(r.status).toBe(409);
     const j = await r.json();
     expect(j.error).toMatch(/already/i);
+  });
+
+  it('sees the same name written with other capitals or spaces', async () => {
+    h.dishes = [{ name: ' paneer  TIKKA', slug: 'x' }];
+    expect((await POST(req(body))).status).toBe(409);
   });
 });

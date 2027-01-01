@@ -32,6 +32,16 @@ it('shown to a super admin', async () => {
   expect(mine((await searchArticles('zebrafish', { audiences: ALL_AUDIENCES, language: 'en' })).hits)).toEqual([...slugs].sort());
 });
 
+it('links a reader cannot open become plain text', async () => {
+  const body = '[mine](help:zf-loose) [theirs](help:zf-platform) [team](/admin/team) [board](/kitchen)\n\n- [console](/platform)';
+  await prisma.helpArticle.update({ where: { slug_language: { slug: 'zf-orders', language: 'en' } }, data: { body } });
+  const links = async (role: string) =>
+    JSON.stringify((await getArticle('zf-orders', audiencesForRole(role), 'en'))!.blocks).match(/"href":"[^"]+/g)!.map((h) => h.slice(8));
+  expect(await links('KITCHEN')).toEqual(['help:zf-loose', '/kitchen']);
+  expect(await links('ADMIN')).toEqual(['help:zf-loose', '/admin/team', '/kitchen']);
+  expect(await links('SUPER_ADMIN')).toHaveLength(5);
+});
+
 it('the offers strip filter is a valid query', async () => {
   await expect(prisma.offer.findMany({ where: { AND: [{ OR: [{ restaurantId: null }, { restaurant: { status: 'ACTIVE' } }] }] }, take: 1 })).resolves.toBeDefined();
 });
