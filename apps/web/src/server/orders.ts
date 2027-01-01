@@ -1152,7 +1152,7 @@ export async function transitionOrder(
     }).catch((e) => log.error({ err: (e as Error).message, orderId, next }, 'order status sms failed'));
   }
   if (order.customer?.id && !quiet) {
-    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, readyAt: updated.estimatedReadyAt });
+    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, fulfillmentType: order.fulfillmentType, readyAt: updated.estimatedReadyAt });
     if (next === OrderStatus.DELIVERED) {
       await requestFeedbackOnDelivered({
         orderId,
