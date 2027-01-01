@@ -1,9 +1,13 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Printer, Download, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { BrandMark } from '@/components/brand-mark';
+import { LOGO_PNG } from '@/lib/brand-logo-png';
+import { LOGO } from '@/lib/brand-print';
 import { cn } from '@/lib/utils';
 
 type Format = 'tent' | 'insert';
@@ -74,13 +78,16 @@ async function renderPng(format: Format, p: Props): Promise<string> {
   ctx.font = `400 ${4.4 * u}px system-ui, sans-serif`;
   for (const l of wrap(ctx, KIT_COPY.body, 80 * u)) { ctx.fillText(l, W / 2, y); y += 6 * u; }
   const qr = await loadImg(p.qr.png);
-  const q = 62 * u;
+  const q = 56 * u;
   y += 3 * u;
   ctx.drawImage(qr, (W - q) / 2, y, q, q);
-  y += q + 9 * u;
+  y += q + 7 * u;
   ctx.font = `400 ${3.6 * u}px system-ui, sans-serif`;
   ctx.fillStyle = '#555555';
-  for (const l of wrap(ctx, KIT_COPY.footer, 80 * u)) { ctx.fillText(l, W / 2, y); y += 5 * u; }
+  for (const l of wrap(ctx, KIT_COPY.footer, 88 * u)) { ctx.fillText(l, W / 2, y); y += 5 * u; }
+  const brandLogo = await loadImg(`data:image/png;base64,${LOGO_PNG}`);
+  const bh = 5 * u, bw = (bh * LOGO.width) / LOGO.height;
+  ctx.drawImage(brandLogo, (W - bw) / 2, y - 2 * u, bw, bh);
   return c.toDataURL('image/png');
 }
 
@@ -106,7 +113,7 @@ export function KitClient(p: Props) {
 
   return (
     <div className="mx-auto w-full max-w-4xl">
-      <style>{`@media print { @page { size: ${w}mm ${h}mm; margin: 0; } body * { visibility: hidden; } #review-kit-sheet, #review-kit-sheet * { visibility: visible; } #review-kit-sheet { position: fixed; inset: 0; margin: 0; border: 0; box-shadow: none; } }`}</style>
+      <style>{`@media print { @page { size: ${w}mm ${h}mm; margin: 0; } html, body { height: ${h}mm; overflow: hidden; } body * { visibility: hidden; } #review-kit-sheet, #review-kit-sheet * { visibility: visible; } #review-kit-sheet { position: fixed; inset: 0; margin: 0; border: 0; box-shadow: none; } }`}</style>
       <div className="print:hidden space-y-4">
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" asChild><Link href="/admin/settings"><ArrowLeft className="size-4" /> Back</Link></Button>
@@ -141,7 +148,7 @@ export function KitClient(p: Props) {
           <div className="flex flex-col items-center">
             {p.restaurant.logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.restaurant.logoUrl} alt="" className="mb-2 size-14 rounded-lg object-cover" />
+              <img src={imageLoader({ src: p.restaurant.logoUrl, width: 384 })} alt="" className="mb-2 size-14 rounded-lg object-cover" />
             )}
             <div className="text-xs uppercase tracking-[0.25em] text-zinc-500" translate="no">{p.restaurant.name}</div>
             <div className={cn('mt-3 font-bold leading-tight', format === 'tent' ? 'text-3xl' : 'text-xl')}>{KIT_COPY.title}</div>
@@ -152,6 +159,7 @@ export function KitClient(p: Props) {
           <div>
             <p className="text-xs text-zinc-600">{KIT_COPY.footer}</p>
             <p className="mt-1 break-all text-[9px] text-zinc-400">{p.qr.url}</p>
+            <BrandMark className="mt-2 text-sm text-black" />
           </div>
         </div>
       </div>

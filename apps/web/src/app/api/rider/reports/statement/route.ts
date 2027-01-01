@@ -51,6 +51,9 @@ export async function GET(req: NextRequest) {
 
   return deliverReport({
     format,
+    from,
+    to,
+    owner: session.user.name ?? 'Rider',
     headers: ['orderCode', 'deliveredAt', 'base', 'bonus', 'total', 'codCollected'],
     rows,
     basename: 'rider-statement'

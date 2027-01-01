@@ -64,10 +64,10 @@ describe('what the printer gets', () => {
 
   it('writes the bill with every amount and escapes names', () => {
     const html = renderBillHtml({
-      title: 'Tax invoice', seller: ['GSTIN: X'], lines: [['Food subtotal', 1250], ['Discount', -50]], total: 1200, restaurantName: 'A & <b>', code: 'FL-1', placedAt: new Date(NOW),
+      title: 'Tax invoice', seller: ['GSTIN: X'], lines: [['Food subtotal', 1250], ['Discount', -50]], total: 1200, restaurantName: 'A & <b>', branchName: 'Main', service: 'Pickup', code: 'FL-1', placedAt: new Date(NOW),
       customer: 'Guest', address: null, payment: 'COD · Unpaid', items: [{ name: 'Dal', quantity: 2, amount: 1250 }],
     }, '58', 2, false);
-    for (const part of ['A &amp; &lt;b&gt;', '2 × Dal', '₹1,250.00', '-₹50.00', '₹1,200.00', 'max-width:176px']) expect(html).toContain(part);
+    for (const part of ['A &amp; &lt;b&gt;', '2 × Dal', '₹1,250.00', '-₹50.00', '₹1,200.00', 'max-width:176px', 'aria-label="Flavrly"', 'flavrly.in', 'Main', 'Pickup']) expect(html).toContain(part);
     expect(html.match(/<section class="copy">/g)).toHaveLength(2);
     expect(html).not.toContain('<script');
   });

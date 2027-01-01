@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { PrintButtonClient } from './print-button';
 import { brand } from '@/lib/brand';
+import { BRAND_SITE } from '@/lib/brand-print';
+import { BrandMark } from '@/components/brand-mark';
 import { qrPngDataUrl } from '@/server/qr-image';
 
 export const dynamic = 'force-dynamic';
@@ -66,6 +68,8 @@ export default async function QrPosterPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="min-h-dvh bg-background">
+      {/* Print the poster alone, without the admin menu around it. */}
+      <style>{'@media print { @page { size: A4; margin: 0; } html, body { height: 297mm; overflow: hidden; } body * { visibility: hidden; } #qr-poster, #qr-poster * { visibility: visible; } #qr-poster { position: fixed; inset: 0; } }'}</style>
       {/* Screen-only toolbar */}
       <div className="print:hidden border-b bg-card">
         <div className="max-w-4xl mx-auto px-6 py-3 flex items-center gap-3">
@@ -79,7 +83,7 @@ export default async function QrPosterPage({ params }: { params: Promise<{ id: s
       </div>
 
       {/* A4 poster — 210 × 297mm. Centered, print:scale-100 */}
-      <div className="mx-auto print:m-0 print:max-w-none max-w-[210mm] bg-white text-black border print:border-0 mt-6 print:mt-0 shadow-sm print:shadow-none"
+      <div id="qr-poster" className="mx-auto print:m-0 print:max-w-none max-w-[210mm] bg-white text-black border print:border-0 mt-6 print:mt-0 shadow-sm print:shadow-none"
            style={{ width: '210mm', minHeight: '297mm' }}>
         <div className="h-full flex flex-col items-center justify-between p-12 text-center">
           {/* Top: brand + campaign name */}
@@ -120,6 +124,9 @@ export default async function QrPosterPage({ params }: { params: Promise<{ id: s
                 {campaign.expiresAt ? <> through {fmtDate(campaign.expiresAt, { dateStyle: 'medium' })}</> : ' onwards'}.
               </div>
               <div className="mt-1">Terms & conditions apply. Cannot be combined with other offers.</div>
+            </div>
+            <div className="mt-6 flex items-center justify-center gap-2 text-sm text-zinc-700">
+              <BrandMark className="text-xl text-black" /> · {BRAND_SITE}
             </div>
           </div>
         </div>

@@ -8,7 +8,7 @@ import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 export const dynamic = 'force-dynamic';
 
 export const GET = reportRoute(async (req: NextRequest) => {
-  const { branchIds } = await requireAdminReportScope();
+  const { branchIds, owner } = await requireAdminReportScope();
   const { from, to, format } = parseRange(new URL(req.url));
 
   const orders = await prisma.order.findMany({
@@ -38,6 +38,9 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
+    owner,
     headers: ['date', 'orders', 'netSales', 'tax', 'deliveryFee', 'grossSales'],
     rows,
     basename: 'daily-sales'

@@ -75,6 +75,10 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
     return () => obs.disconnect();
   }, [filtered]);
 
+  const photos = useMemo(
+    () => filtered.flatMap((c) => c.items).flatMap((i) => (i.imageUrl ? [{ id: i.id, name: i.name, src: i.imageUrl }] : [])),
+    [filtered]
+  );
   const totalDishes = filtered.reduce((s, c) => s + c.items.length, 0);
 
   return (
@@ -179,7 +183,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
               )}
               {cat.items.length > 0 && (
                 <div className={`${itemGridClass} ${unavailable ? 'opacity-60 pointer-events-none select-none' : ''}`}>
-                  {cat.items.map((item) => <MenuItemCard key={item.id} item={item} branchId={branchId} />)}
+                  {cat.items.map((item) => <MenuItemCard key={item.id} item={item} branchId={branchId} photos={photos} />)}
                 </div>
               )}
             </section>

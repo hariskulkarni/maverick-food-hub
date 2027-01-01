@@ -46,6 +46,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
     headers: ['code', 'restaurant', 'placedAtIst', 'deliveredAtIst', 'slaMin', 'actualMin'],
     rows,
     basename: 'delayed-orders'

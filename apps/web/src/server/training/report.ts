@@ -242,25 +242,30 @@ export function stateLabel(s: ReportCellState): string {
 }
 
 /** One row per learner × assigned module. */
-export function reportToCsv(report: TrainingReport): string {
-  const header = [
+export function reportTable(report: TrainingReport): { headers: string[]; rows: unknown[][] } {
+  const headers = [
     'Learner', 'Phone', 'Audience', 'Restaurant', 'Module', 'Module audience', 'Required', 'Current version',
     'Status', 'Overdue', 'Due date', 'Best score %', 'Attempts (current version)', 'Last certificate version', 'Last certified at',
   ];
-  const lines = [header.map(csvField).join(',')];
+  const rows: unknown[][] = [];
   for (const l of report.learners) {
     for (const m of report.modules) {
       const c = l.cells[m.id];
       if (!c || c.state === 'NOT_ASSIGNED') continue;
-      lines.push(
+      rows.push(
         [
           l.name, l.phone, l.audience, l.restaurant, m.title, m.audience,
           m.isRequired && m.audience === l.audience ? 'Yes' : 'No', m.version, stateLabel(c.state),
           c.overdue ? 'Yes' : 'No', c.dueAt?.slice(0, 10) ?? '', c.bestScorePct ?? '', c.attempts,
           c.certVersion ?? '', c.certifiedAt?.slice(0, 10) ?? '',
-        ].map(csvField).join(','),
+        ],
       );
     }
   }
-  return lines.join('\r\n') + '\r\n';
+  return { headers, rows };
+}
+
+export function reportToCsv(report: TrainingReport): string {
+  const { headers, rows } = reportTable(report);
+  return [headers, ...rows].map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
 }

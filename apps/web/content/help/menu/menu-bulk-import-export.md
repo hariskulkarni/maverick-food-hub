@@ -39,15 +39,14 @@ A simple list with one sheet, in Excel or .csv, works too.
    - **Only add new dishes**
    - **Only update dishes I have**
    - **Replace**: also switches off dishes that are not in the file, only in the categories you choose. Nothing is deleted.
-6. Check the list. It shows what is new, changed, switched off or has a problem, with old and new values. Tap a group to see only that group.
-7. Tap **Save**. Rows with a problem are left out. Tap **Download the rows to fix**, correct what the **Reason** column says, and upload that file. Dishes already saved are not added twice.
-
-If a dish with the same name is in another category, choose **Add here as well** or **Move it here**.
+6. If a row is uncertain, answer it first, under **Needs your choice**: a category or dish name that is almost one of yours, a dish that is in another category, a dish listed twice with different details, or a new dish without Veg or Non-Veg. One answer for a category counts for all its rows. Nothing can be saved while a choice is left.
+7. Check **Where the dishes go** and the list below it. It shows what is new, changed, switched off or has a problem, with the row of your file, why it matched, and old and new values. Tap a group to see only that group.
+8. Tap **Save**. Everything on the screen is saved together. Rows with a problem are left out. Tap **Download the rows to fix**, correct what the **Reason** column says, and upload that file. Dishes already saved are not added twice.
 
 ## Add many photos
 
 1. Tap **Add many photos** and choose photos or a folder. Name each photo after its dish, for example Paneer Tikka.jpg.
-2. Check the dish suggested for each photo and correct it if needed. Photos without a dish are listed first.
+2. A photo with the full name of a dish is matched for you. For a similar name we ask first: tap **Yes**, or choose the dish yourself. Photos without a dish are listed first.
 3. Tap **Save** and keep the page open. If a photo fails, tap **Try again**.
 
 Photos can be up to 8 MB each. A photo link in a spreadsheet must start with https://, and only photos kept on Flavrly or Unsplash can be shown.

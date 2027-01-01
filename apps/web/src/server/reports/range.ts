@@ -5,7 +5,8 @@
 
 import { csvResponse } from './csv';
 import { xlsxResponse } from './xlsx';
-import { istDayKey, istStartOfDay, istEndOfDay, addDaysToKey, isDayKey } from '@/lib/ist';
+import { readableHeader } from '@/lib/branded-xlsx';
+import { formatIst, istDayKey, istStartOfDay, istEndOfDay, addDaysToKey, isDayKey } from '@/lib/ist';
 
 export type ReportFormat = 'csv' | 'xlsx';
 
@@ -54,16 +55,26 @@ export function reportRoute<A extends unknown[]>(handler: (...args: A) => Promis
   };
 }
 
+/** "1 Dec 2026 to 31 Dec 2026", in IST. */
+export function periodText(from: Date, to: Date): string {
+  const day = (d: Date) => formatIst(d, { day: 'numeric', month: 'short', year: 'numeric' });
+  return day(from) === day(to) ? day(from) : `${day(from)} to ${day(to)}`;
+}
+
 export async function deliverReport(opts: {
   format: ReportFormat;
+  from: Date;
+  to: Date;
+  /** The restaurant or rider the numbers belong to; nothing for Flavrly itself. */
+  owner?: string;
   headers: string[];
   rows: unknown[][];
   basename: string;
 }): Promise<Response> {
   const ext = opts.format === 'xlsx' ? 'xlsx' : 'csv';
-  const filename = `${opts.basename}-${istDayKey()}.${ext}`;
+  const filename = `flavrly-${opts.basename}-${istDayKey()}.${ext}`;
   if (opts.format === 'xlsx') {
-    return xlsxResponse({ headers: opts.headers, rows: opts.rows, filename });
+    return xlsxResponse({ title: readableHeader(opts.basename.replace(/-/g, '_')), owner: opts.owner, period: periodText(opts.from, opts.to), headers: opts.headers, rows: opts.rows, filename });
   }
   return csvResponse({ headers: opts.headers, rows: opts.rows, filename });
 }

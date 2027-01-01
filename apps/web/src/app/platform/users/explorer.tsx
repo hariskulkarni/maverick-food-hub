@@ -1,15 +1,14 @@
 'use client';
-import { istDayKey } from '@/lib/ist';
 import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { csvLine } from '@/server/reports/csv';
+import { ExportButtons } from '@/components/export-buttons';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
-import { Search, Download, RefreshCw, Phone, Mail, MapPin, Wallet, Sparkles, Bell, ShoppingBag, ArrowUpRight, Plus, Minus, X, Loader2, ShieldOff, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Search, RefreshCw, Phone, Mail, MapPin, Wallet, Sparkles, Bell, ShoppingBag, ArrowUpRight, Plus, Minus, X, Loader2, ShieldOff, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { AccountControls } from './account-controls';
 
@@ -56,20 +55,13 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, role, period]);
 
-  function exportCsv() {
-    const head = ['ID', 'Name', 'Email', 'Phone', 'Role', 'Joined', 'Orders'];
-    const rows = initial.map((u) => [
+  const exportTable = () => ({
+    headers: ['ID', 'Name', 'Email', 'Phone', 'Role', 'Joined', 'Orders'],
+    rows: initial.map((u) => [
       u.id, u.name ?? '', u.email ?? '', u.phone ?? '', u.role,
       new Date(u.createdAt).toISOString(), u._count.orders
-    ]);
-    const csv = [head, ...rows].map(csvLine).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `users-${istDayKey()}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+    ]),
+  });
 
   return (
     <>
@@ -86,7 +78,7 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {ROLES.map((r) => (
                 <Chip key={r} active={role === r} onClick={() => setRole(r)}>
                   {r === 'ALL' ? 'All roles' : prettyRole(r)}
@@ -100,7 +92,7 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
                 </Chip>
               ))}
             </div>
-            <Button variant="outline" size="sm" onClick={exportCsv}><Download className="size-4" /> CSV</Button>
+            <ExportButtons name="users" title="Users" table={exportTable} />
             <Button variant="outline" size="sm" onClick={() => router.refresh()}><RefreshCw className="size-4" /> Refresh</Button>
           </div>
           <div className="text-xs text-muted-foreground">{initial.length} {initial.length === 1 ? 'user' : 'users'} match</div>

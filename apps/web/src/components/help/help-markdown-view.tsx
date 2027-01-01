@@ -4,6 +4,7 @@
  */
 import Link from 'next/link';
 import { Info } from 'lucide-react';
+import { tutorialSize } from '@/lib/tutorial-sizes';
 import type { Block, Inline } from '@/lib/help-markdown';
 import { splitHighlight } from '@/lib/help-markdown';
 
@@ -65,7 +66,7 @@ export function HelpMarkdownView({ blocks, basePath }: { blocks: Block[]; basePa
           }
           case 'img':
             // eslint-disable-next-line @next/next/no-img-element
-            return <img key={idx} src={b.src} alt={b.alt} loading="lazy" className="w-full max-w-2xl rounded-lg border bg-muted" />;
+            return <img key={idx} {...tutorialSize(b.src)} src={b.src} alt={b.alt} loading="lazy" className="w-full max-w-2xl rounded-lg border bg-muted" />;
           default:
             return <p key={idx}><InlineView inline={b.inline} basePath={basePath} /></p>;
         }

@@ -40,6 +40,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
     headers: ['date', 'orders', 'gmv', 'commission', 'deliveryFees', 'riderPayouts'],
     rows,
     basename: 'gmv-by-day'

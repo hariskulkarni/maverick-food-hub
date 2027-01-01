@@ -1,14 +1,15 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, Download, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { reportApiError } from '@/lib/api-error';
-import type { ApplyResult, FileColumns, ImportMode, ImportPreview, MenuFile } from '@/server/menu-io';
-import { many, Pick, send } from './bulk-dialogs';
-import { ChangeList, Checks } from './change-list';
+import type { ApplyResult, FileColumns, ImportMode, MenuFile } from '@/server/menu-io';
+import { Pick, send } from './bulk-dialogs';
+import { Checks } from './change-list';
+import { ImportReview } from './import-review';
 
 type Category = { id: string; name: string };
 type Field = { field: string; header: string };
@@ -31,15 +32,12 @@ export function ImportFlow({ branchId, categories, initialCategoryId, onSaved }:
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [mode, setMode] = useState<ImportMode>('both');
   const [replaced, setReplaced] = useState<string[]>([]);
-  const [move, setMove] = useState<number[]>([]);
-  const [agreed, setAgreed] = useState(false);
-  const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [done, setDone] = useState<ApplyResult | null>(null);
+  const [done, setDone] = useState<{ result: ApplyResult; problems: number; answers: Record<string, string> } | null>(null);
 
   const oneCategory = where !== FROM_FILE;
   const into = where === FROM_FILE ? undefined : where === NEW ? { newCategory: newName.trim() } : { categoryId: where };
   const intoName = where === NEW ? newName.trim() : categories.find((c) => c.id === where)?.name;
-  const request = { branchId, file: parsed?.file, mode, categoryIds: replaced, into, move };
+  const request = { branchId, file: parsed?.file, mode, categoryIds: replaced, into };
 
   async function read(columns?: ColumnMatch) {
     const form = new FormData();
@@ -58,71 +56,37 @@ export function ImportFlow({ branchId, categories, initialCategoryId, onSaved }:
         return;
       }
       setMatching(null);
-      setMove([]);
-      setPreview(null);
       setParsed(await r.json());
     } finally { setBusy(false); }
   }
 
-  // The preview follows every choice on its screen; an answer to an older choice is dropped.
-  const key = parsed && JSON.stringify([mode, replaced, move]);
-  useEffect(() => {
-    if (!parsed || done) return;
-    let stale = false;
-    setAgreed(false);
-    setBusy(true);
-    (async () => {
-      const r = await send(APPLY, { ...request, want: 'preview' });
-      if (stale) return;
-      setBusy(false);
-      if (!r) return;
-      if (!r.ok) { await reportApiError(r, 'Could not check it'); return; }
-      setPreview(await r.json());
-    })();
-    return () => { stale = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parsed, key]);
-
-  async function save() {
-    if (!preview) return;
-    setBusy(true);
-    try {
-      const r = await send(APPLY, { ...request, ...(mode === 'replace' ? { confirmOff: preview.off } : {}) });
-      if (!r) return;
-      if (!r.ok) { await reportApiError(r, 'Nothing was saved'); return; }
-      const result: ApplyResult = await r.json();
-      setDone(result);
-      toast.success('Import saved');
-      onSaved();
-    } finally { setBusy(false); }
-  }
-
-  async function downloadProblems() {
-    const r = await send(APPLY, { ...request, want: 'problems' });
+  async function downloadProblems(answers: Record<string, string>) {
+    const r = await send(APPLY, { ...request, answers, want: 'problems' });
     if (!r) return;
     if (!r.ok) { await reportApiError(r, 'Could not make the file'); return; }
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'rows-to-fix.xlsx';
+    a.download = 'flavrly-rows-to-fix.xlsx';
     a.click();
     URL.revokeObjectURL(url);
   }
 
-  const restart = () => { setDone(null); setParsed(null); setPreview(null); setMatching(null); setUpload(null); setText(''); setMode('both'); setReplaced([]); if (fileRef.current) fileRef.current.value = ''; };
-  const fixButton = preview && preview.problems.length > 0 && (
-    <Button type="button" variant="outline" onClick={downloadProblems}><Download className="size-4" /> Download the {preview.problems.length} {preview.problems.length === 1 ? 'row' : 'rows'} to fix</Button>
+  const restart = () => { setDone(null); setParsed(null); setMatching(null); setUpload(null); setText(''); setMode('both'); setReplaced([]); if (fileRef.current) fileRef.current.value = ''; };
+  const fixButton = (problems: number, answers: Record<string, string>) => problems > 0 && (
+    <Button type="button" variant="outline" onClick={() => downloadProblems(answers)}><Download className="size-4" /> Download the {problems} {problems === 1 ? 'row' : 'rows'} to fix</Button>
   );
 
   if (done) {
+    const { result, problems, answers } = done;
     return (
       <div className="space-y-4">
         <p role="status" className="text-sm">
-          Saved: {done.created} new, {done.updated} changed{done.switchedOff > 0 && `, ${done.switchedOff} switched off`}{done.categoriesCreated > 0 && `, ${done.categoriesCreated} new ${done.categoriesCreated === 1 ? 'category' : 'categories'}`}.
+          Saved: {result.created} new, {result.updated} changed{result.switchedOff > 0 && `, ${result.switchedOff} switched off`}{result.categoriesCreated > 0 && `, ${result.categoriesCreated} new ${result.categoriesCreated === 1 ? 'category' : 'categories'}`}.
           {' '}You can undo this in History.
         </p>
-        {fixButton && <p className="text-sm text-muted-foreground">Some rows had a problem and were not saved. Download them, fix what the Reason column says, and upload that file. Dishes already saved are not added again.</p>}
-        <div className="flex flex-wrap gap-2">{fixButton}<Button type="button" variant="outline" onClick={restart}>Import another file</Button></div>
+        {problems > 0 && <p className="text-sm text-muted-foreground">Some rows had a problem and were not saved. Download them, fix what the Reason column says, and upload that file. Dishes already saved are not added again.</p>}
+        <div className="flex flex-wrap gap-2">{fixButton(problems, answers)}<Button type="button" variant="outline" onClick={restart}>Import another file</Button></div>
       </div>
     );
   }
@@ -134,12 +98,12 @@ export function ImportFlow({ branchId, categories, initialCategoryId, onSaved }:
       ['both', 'Add new dishes and update the others'], ['add', 'Only add new dishes'], ['update', 'Only update dishes I have'],
       ...(categories.length > 0 && where !== NEW ? [['replace', 'Replace: also switch off dishes that are not in the file'] as [ImportMode, string]] : []),
     ];
-    const total = preview?.entries.length ?? 0;
+    const notRead = parsed.columns?.notRead;
     const pickCategories = mode === 'replace' && !oneCategory;
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button type="button" size="sm" variant="ghost" onClick={() => { setParsed(null); setPreview(null); }}><ArrowLeft className="size-4" /> Back</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setParsed(null)}><ArrowLeft className="size-4" /> Back</Button>
           {parsed.columns && <Button type="button" size="sm" variant="ghost" onClick={() => { setMatching({ columns: parsed.columns!, fields: parsed.fields }); setParsed(null); }}>Check the columns</Button>}
         </div>
         <Pick id="import-mode" label="What should this import do?" value={mode} onChange={(v) => setMode(v as ImportMode)} options={options} />
@@ -149,25 +113,10 @@ export function ImportFlow({ branchId, categories, initialCategoryId, onSaved }:
             <p className="text-sm text-muted-foreground">Only the categories you tick are touched. Rows for other categories are left out, and their dishes stay as they are.</p>
           </>
         )}
-        {preview?.categoryIgnored && <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">The Category column in your file is not used. Every dish goes to {preview.into}.</p>}
-        {preview && preview.elsewhere.length > 0 && <Elsewhere items={preview.elsewhere} into={preview.into!} onChange={setMove} />}
-        {preview && preview.photoHosts.length > 0 && (
-          <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">Photos from {preview.photoHosts.slice(0, 3).join(', ')} will be saved but will not show on Flavrly. Use Add many photos to upload them instead.</p>
-        )}
-        <div aria-busy={busy}>{preview ? <ChangeList entries={preview.entries} problems={preview.problems} left={preview.left} unchanged={preview.unchanged} /> : <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Checking every row…</p>}</div>
-        {preview && preview.problems.length > 0 && <p className="text-sm text-muted-foreground">Rows with a problem are not saved. You can save the good rows now and fix the others after.</p>}
-        {preview && preview.off > 0 && (
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
-            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-            <span>Yes, switch off <b>{preview.off === 1 ? '1 dish' : `${preview.off} dishes`}</b> not listed in the file. Customers will not see {preview.off === 1 ? 'it' : 'them'}. Nothing is deleted.</span>
-          </label>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" className="flex-1" onClick={save} disabled={busy || total === 0 || (preview!.off > 0 && !agreed)}>
-            {busy ? 'Please wait…' : total === 0 ? 'Nothing to save' : `Save ${total} ${total === 1 ? 'change' : 'changes'}`}
-          </Button>
-          {fixButton}
-        </div>
+        {!!notRead?.columns.length && <p className="text-sm text-muted-foreground">These columns are not used: <span translate="no">{notRead.columns.join(', ')}</span>.</p>}
+        {!!notRead?.sheets.length && <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">Only the first sheet was read. Upload these sheets as files of their own: <span translate="no">{notRead.sheets.join(', ')}</span>.</p>}
+        <ImportReview url={APPLY} body={request} actions={(preview, answers) => fixButton(preview.problems.length, answers)}
+          onDone={(result, seen) => { setDone({ result, ...seen }); onSaved(); }} />
       </div>
     );
   }
@@ -227,39 +176,13 @@ export function ImportFlow({ branchId, categories, initialCategoryId, onSaved }:
 
 type ColumnMatch = { headerRow: number; map: Record<string, number> };
 
-/** Dishes whose name is already in another category: add a second one here, or move the one there is. */
-function Elsewhere({ items, into, onChange }: { items: ImportPreview['elsewhere']; into: string; onChange: (move: number[]) => void }) {
-  const moving = items.filter((i) => i.move).map((i) => i.index);
-  return (
-    <section aria-label="Dishes in another category" className="space-y-2 rounded-lg border p-3">
-      <p className="text-sm font-medium">{many(items.length)} {items.length === 1 ? 'is' : 'are'} already in another category</p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => onChange([])}>Add all here as well</Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => onChange(items.map((i) => i.index))}>Move all here</Button>
-      </div>
-      <ul className="max-h-60 divide-y overflow-y-auto">
-        {items.map((i) => (
-          <li key={i.index} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <span className="min-w-0 break-words">{i.name} <span className="text-xs text-muted-foreground">now in {i.category}</span></span>
-            <span role="group" aria-label={`${i.name}: add to ${into} or move`} className="flex gap-1">
-              {([[false, 'Add here as well'], [true, 'Move it here']] as const).map(([m, l]) => (
-                <button key={l} type="button" aria-pressed={i.move === m} onClick={() => onChange(m ? [...moving, i.index] : moving.filter((x) => x !== i.index))}
-                  className={`min-h-9 rounded-md border px-2.5 text-xs font-medium ${i.move === m ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent'}`}>{l}</button>
-              ))}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function MatchColumns({ columns, fields, needCategory, busy, onBack, onDone }: {
   columns: FileColumns; fields: Field[]; needCategory: boolean; busy: boolean; onBack: () => void; onDone: (c: ColumnMatch) => void;
 }) {
   const [map, setMap] = useState<Record<string, number>>(columns.map);
   const [noHeader, setNoHeader] = useState(columns.headerRow === 0);
-  const needed = needCategory ? ['category', 'name'] : ['name'];
+  const needed = ['name'];
+  const noCategory = needCategory && !map.category;
   const missing = fields.filter((f) => needed.includes(f.field) && !map[f.field]);
   const options: [string, string][] = [[SKIP, 'Not in my file'], ...columns.headers.map((h): [string, string] => [String(h.index), h.text])];
   return (
@@ -276,6 +199,7 @@ function MatchColumns({ columns, fields, needCategory, busy, onBack, onDone }: {
             onChange={(v) => setMap(({ [f.field]: _, ...rest }) => (v === SKIP ? rest : { ...rest, [f.field]: Number(v) }))} options={options} />
         ))}
       </div>
+      {noCategory && <p className="text-sm text-muted-foreground">Without a category column, dishes you already have are found by their name, and we ask where the new ones go.</p>}
       {missing.length > 0 && <p role="alert" className="text-sm text-muted-foreground">Still needed: {missing.map((f) => f.header).join(', ')}.</p>}
       <Button type="button" className="w-full" disabled={busy || missing.length > 0} onClick={() => onDone({ headerRow: noHeader ? 0 : columns.headerRow || 1, map })}>{busy ? 'Reading…' : 'Continue'}</Button>
     </div>

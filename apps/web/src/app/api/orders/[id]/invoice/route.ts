@@ -18,7 +18,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   return new Response(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="bill-${order.code}.pdf"`,
+      'Content-Disposition': `attachment; filename="flavrly-invoice-${order.code}.pdf"`,
       'Cache-Control': 'private, no-store'
     }
   });

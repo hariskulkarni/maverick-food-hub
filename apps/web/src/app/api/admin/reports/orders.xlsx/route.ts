@@ -12,11 +12,11 @@ export const dynamic = 'force-dynamic';
 export const GET = reportRoute(async (req: NextRequest) => {
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
-  const { branchIds } = await requireAdminReportScope();
+  const { branchIds, owner } = await requireAdminReportScope();
   const { from, to } = parseRange(new URL(req.url));
   let buf: Buffer;
   try {
-    buf = await ordersToXlsx(branchIds, { from, to });
+    buf = await ordersToXlsx(branchIds, { from, to }, owner);
   } catch (e) {
     if (e instanceof ExportTooLargeError) return Response.json({ error: e.message, reason: 'too_large' }, { status: 413 });
     throw e;
@@ -24,7 +24,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   return new Response(new Uint8Array(buf), {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="orders-${istDayKey()}.xlsx"`,
+      'Content-Disposition': `attachment; filename="flavrly-orders-${istDayKey()}.xlsx"`,
       'Cache-Control': 'no-store',
     },
   });

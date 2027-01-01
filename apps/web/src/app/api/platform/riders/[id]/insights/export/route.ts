@@ -122,5 +122,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     after: { kind, from: from.toISOString(), to: to.toISOString(), rows: rows.length },
   }).catch(() => {});
 
-  return csvResponse({ headers, rows, filename: `rider-${id}-${kind}-${istDayKey(from)}_${istDayKey(to)}.csv` });
+  return csvResponse({ headers, rows, filename: `flavrly-rider-${id}-${kind}-${istDayKey(from)}_${istDayKey(to)}.csv` });
 }

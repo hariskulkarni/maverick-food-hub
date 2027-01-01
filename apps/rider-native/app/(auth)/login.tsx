@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xxl,
     paddingBottom: spacing.lg,
   },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   logoMark: {
     width: 40,
     height: 40,
@@ -191,7 +191,6 @@ const styles = StyleSheet.create({
     fontSize: font.size.xxl,
     fontWeight: font.weight.bold,
     color: colors.text,
-    lineHeight: 40,
   },
   subtitle: {
     marginTop: spacing.sm,

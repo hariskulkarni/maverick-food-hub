@@ -10,5 +10,5 @@ import { withBranch } from '../import/_helpers';
  */
 export async function GET(req: NextRequest) {
   const prefill = req.nextUrl.searchParams.get('prefill') === 'indian';
-  return withBranch(null, async () => xlsxResponse(await buildTemplateWorkbook(prefill), 'menu-template.xlsx'));
+  return withBranch(null, async () => xlsxResponse(await buildTemplateWorkbook(prefill), 'flavrly-menu-template.xlsx'));
 }

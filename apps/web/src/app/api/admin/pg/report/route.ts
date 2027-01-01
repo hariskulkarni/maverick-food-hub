@@ -1,5 +1,7 @@
 import { requirePgRestaurantAdmin } from '@/server/pg/admin-access';
-import { buildPgReconciliationReport, pgReconciliationCsv } from '@/server/pg/reports';
+import { buildPgReconciliationReport, pgReconciliationCsv, pgReconciliationTable } from '@/server/pg/reports';
+import { periodText } from '@/server/reports/range';
+import { xlsxResponse } from '@/server/reports/xlsx';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -7,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 93;
 
-/** Restaurant ADMIN: CSV export of this restaurant's Flavrly PG reconciliation (pg/reports.ts). */
+/** Restaurant ADMIN: CSV (or format=xlsx) export of this restaurant's Flavrly PG reconciliation (pg/reports.ts). */
 export async function GET(req: Request) {
   const gate = await requirePgRestaurantAdmin();
   if (gate instanceof Response) return gate;
@@ -22,6 +24,9 @@ export async function GET(req: Request) {
     return Response.json({ error: `Choose a period of at most ${MAX_DAYS} days.` }, { status: 400 });
   }
   const report = await buildPgReconciliationReport({ restaurantId: gate.restaurant.id, from, to });
+  if (url.searchParams.get('format') === 'xlsx') {
+    return xlsxResponse({ title: 'Flavrly PG reconciliation', owner: gate.restaurant.name, period: periodText(from, to), ...pgReconciliationTable(report), filename: `flavrly-pg-${fromS}-to-${toS}.xlsx` });
+  }
   return new Response(pgReconciliationCsv(report), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

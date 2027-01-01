@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -391,7 +392,7 @@ export function OrderTrackerClient({
 
           {isDelivered && order.assignment?.deliveryPhotoUrl && (
             <Card className="card-lift overflow-hidden">
-              <img src={order.assignment.deliveryPhotoUrl} alt="Your order at handover" className="h-40 w-full object-cover" />
+              <img src={imageLoader({ src: order.assignment.deliveryPhotoUrl, width: 1080 })} loading="lazy" alt="Your order at handover" className="h-40 w-full object-cover" />
               <p className="p-3 text-xs text-muted-foreground">Photo taken by {order.assignment.rider?.user?.name ?? 'the rider'} at handover</p>
             </Card>
           )}

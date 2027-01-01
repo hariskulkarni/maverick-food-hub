@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -374,7 +374,7 @@ export default async function HomePage() {
                       className="overflow-hidden border-border/70 card-lift shrink-0 snap-start min-w-[80%] rounded-2xl"
                     >
                       <div className="relative aspect-[16/9] bg-muted overflow-hidden">
-                        <Image
+                        <ImageWithFallback
                           src={r.coverImageUrl || r.logoUrl || FOOD_FALLBACK}
                           alt={r.name}
                           fill
@@ -432,7 +432,7 @@ export default async function HomePage() {
                     className="overflow-hidden border-border/70 card-lift h-full md:rounded-xl"
                   >
                     <div className="relative h-36 bg-muted overflow-hidden">
-                      <Image
+                      <ImageWithFallback
                         src={r.coverImageUrl || r.logoUrl || FOOD_FALLBACK}
                         alt={r.name}
                         fill

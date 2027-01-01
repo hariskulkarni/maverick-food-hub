@@ -15,7 +15,7 @@
 import { NextRequest } from 'next/server';
 import { csrfGuard } from '@/server/http/csrf';
 import { z } from 'zod';
-import { ITEM_COLUMNS, parseMenuFile, UnknownColumnsError } from '@/server/menu-io';
+import { HEADER_ROWS, ITEM_COLUMNS, parseMenuFile, UnknownColumnsError } from '@/server/menu-io';
 import { resolveBranchScope } from './_helpers';
 import { rateLimit } from '@/server/http/rate-limit';
 
@@ -28,7 +28,7 @@ const col = z.number().int().min(1).max(16_384);
 /** headerRow 0: the first row is already a dish. */
 const Columns = z.preprocess(
   (v) => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch { return null; } },
-  z.object({ headerRow: z.number().int().min(0).max(5), map: z.partialRecord(z.enum(ITEM_COLUMNS.map((c) => c.field) as [string, ...string[]]), col) })
+  z.object({ headerRow: z.number().int().min(0).max(HEADER_ROWS), map: z.partialRecord(z.enum(ITEM_COLUMNS.map((c) => c.field) as [string, ...string[]]), col) })
     .transform((c) => ({ headerRow: c.headerRow, map: c.map as Record<string, number> }))
     .optional(),
 );

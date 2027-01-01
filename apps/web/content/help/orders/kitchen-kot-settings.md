@@ -48,7 +48,7 @@ The alarm stops when the order is accepted on that screen, or when someone taps 
 ![The kitchen ticket settings with paper size, text size and what to show](/tutorials/help-kitchen-ticket.webp)
 
 - **Paper**: 58 mm roll, 80 mm roll or A4 sheet. Choose the same paper in the printer's own settings.
-- **Show on the ticket**: switch details on or off, such as the branch, the table, the time and the order notes. Customer name, customer phone and payment start off.
+- **Show on the ticket**: switch details on or off, such as the branch, the table, the time and the order notes. Customer name, customer phone and payment start off. **Flavrly logo** is small and black beside the title, so it uses hardly any paper.
 - **Options (size, extras)**: Normal, Bold or In a box.
 - **Add up identical dishes**: two lines of the same dish become one line, only when the options and notes are the same.
 - **Order of dishes**: As ordered or By menu category.

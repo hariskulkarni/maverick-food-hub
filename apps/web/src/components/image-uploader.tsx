@@ -9,6 +9,7 @@
  *
  * Accepts an existing URL via `value`, so it works as a controlled input.
  */
+import imageLoader from '@/lib/image-loader';
 import { useEffect, useRef, useState } from 'react';
 import { Upload, X, Image as ImageIcon, Loader2, AlertCircle, ExternalLink, Check } from 'lucide-react';
 import { toast } from 'sonner';
@@ -199,15 +200,14 @@ export function ImageUploader({
                   suppressHydrationWarning
                   className="absolute inset-0 h-full w-full object-cover"
                   muted
-                  loop
                   playsInline
-                  autoPlay
+                  preload="metadata"
                   onError={() => setImgLoadFailed(true)}
                 />
               ) : (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={displayUrl}
+                  src={imageLoader({ src: displayUrl, width: 828 })}
                   alt=""
                   className="absolute inset-0 h-full w-full object-cover"
                   onError={() => setImgLoadFailed(true)}

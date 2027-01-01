@@ -1,5 +1,5 @@
 'use client';
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { useState } from 'react';
 import { Plus, Minus, Flame, Clock, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { cleanText } from '@/lib/clean-text';
 import { imageFor } from '@/lib/food-images';
 import { useCart } from '../cart-context';
 import { CrossSellStrip } from './cross-sell-strip';
+import { PhotoViewer, usePhotoViewer, type DishPhoto } from './photo-viewer';
 import {
   ItemCustomizeModal,
   type ModalVariant,
@@ -41,10 +42,12 @@ export interface MenuItemForCard {
   notServed?: string | null;
 }
 
-export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branchId: string }) {
+/** `photos`: the dishes to swipe between in the large view; without it, only this dish. */
+export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard; branchId: string; photos?: DishPhoto[] }) {
   const { lines, add, setQty, remove } = useCart();
   const description = cleanText(item.description);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const viewer = usePhotoViewer();
 
   // An item is "customizable" when it has size variants and/or add-on groups.
   // Those open the selection modal instead of one-tap add, since the same item
@@ -113,13 +116,15 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
       <div className="md:hidden mic-phone">
         {/* Compact 128-px image banner; full card width by definition. */}
         <div className="relative w-full h-32 bg-muted">
-          <Image
-            src={item.imageUrl || imageFor(undefined)}
-            alt={item.name}
-            fill
-            sizes="100vw"
-            className="object-cover"
-          />
+          <PhotoButton name={item.name} onClick={item.imageUrl ? viewer.show : undefined}>
+            <ImageWithFallback
+              src={item.imageUrl || imageFor(undefined)}
+              alt={item.name}
+              fill
+              sizes="calc(100vw - 2rem)"
+              className="object-cover"
+            />
+          </PhotoButton>
           <div className="absolute top-2 right-2">
             <HeartButton
               menuItemId={item.id}
@@ -268,13 +273,15 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
         <div className="flex w-28 shrink-0 flex-col items-stretch gap-2.5">
           {/* 112×112 image (md+ only) */}
           <div className="relative h-28 w-28 overflow-hidden rounded-xl bg-muted shadow-sm">
-            <Image
-              src={item.imageUrl || imageFor(undefined)}
-              alt={item.name}
-              fill
-              sizes="112px"
-              className="object-cover transition-transform duration-500 group-hover:scale-110"
-            />
+            <PhotoButton name={item.name} onClick={item.imageUrl ? viewer.show : undefined}>
+              <ImageWithFallback
+                src={item.imageUrl || imageFor(undefined)}
+                alt={item.name}
+                fill
+                sizes="168px"
+                className="object-cover transition-transform duration-500 group-hover:scale-110"
+              />
+            </PhotoButton>
             <div className="absolute top-1 right-1">
               <HeartButton
                 menuItemId={item.id}
@@ -343,6 +350,10 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
         </div>
       )}
 
+      {viewer.open && item.imageUrl && (
+        <PhotoViewer photos={photos ?? [{ id: item.id, name: item.name, src: item.imageUrl }]} startId={item.id} opener={viewer.opener} onClose={viewer.close} />
+      )}
+
       {customizable && (
         <ItemCustomizeModal
           item={{
@@ -361,5 +372,15 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
         />
       )}
     </div>
+  );
+}
+
+/** The dish photo; a button only when the dish has a photo of its own. */
+function PhotoButton({ name, onClick, children }: { name: string; onClick?: React.MouseEventHandler<HTMLElement>; children: React.ReactNode }) {
+  if (!onClick) return <>{children}</>;
+  return (
+    <button type="button" onClick={onClick} aria-label={`View photo of ${name}`} className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+      {children}
+    </button>
   );
 }

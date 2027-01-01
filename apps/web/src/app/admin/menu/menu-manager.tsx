@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -194,7 +195,7 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
                     <div className="relative size-12 sm:size-14 shrink-0 overflow-hidden rounded-lg bg-muted border">
                       {it.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={it.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                        <img src={imageLoader({ src: it.imageUrl, width: 256 })} loading="lazy" alt="" className="absolute inset-0 h-full w-full object-cover" />
                       ) : (
                         <div className="absolute inset-0 grid place-items-center text-muted-foreground/40 text-xs">No img</div>
                       )}

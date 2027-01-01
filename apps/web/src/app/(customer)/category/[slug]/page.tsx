@@ -284,7 +284,7 @@ function RestaurantRow({ r, category }: { r: DishRestaurant; category: string })
             alt={r.itemName}
             fill
             loading="lazy"
-            sizes="96px"
+            sizes="144px"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
           <span className={`absolute left-1.5 top-1.5 grid size-4 place-items-center rounded-[3px] border bg-white ${r.isVeg ? 'border-success' : 'border-destructive'}`}>

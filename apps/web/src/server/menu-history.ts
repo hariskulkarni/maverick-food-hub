@@ -155,6 +155,9 @@ export interface Entry {
   lines: { label: string; from: string | null; to: string | null }[];
   /** Undo only: changed again after the action being undone. */
   edited?: boolean;
+  /** Import only: the row of the file, and how it found this dish. */
+  row?: number;
+  why?: 'id' | 'name' | 'only' | 'chosen' | 'new';
 }
 
 const LABELS: Record<string, string> = {

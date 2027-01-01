@@ -1,6 +1,6 @@
 /**
  * POST /api/admin/onboarding/menu-template
- *   { templateId, selections?: [{ index, include, name?, price?, category? }] }
+ *   { templateId, selections?: [{ index, include, name?, price?, category? }], want?: 'preview', answers?, check? }
  *
  * Applies a cuisine starter template (with the owner's edits) to the active
  * branch through the SAME engine as CSV import (applyMenuImport), so category
@@ -10,7 +10,8 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { audit } from '@/server/audit';
 import { log } from '@/server/log';
-import { applyMenuImport } from '@/server/menu-io';
+import { applyMenuImport, previewImport } from '@/server/menu-io';
+import { importRefusal, ReviewFields } from '@/server/menu-review';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { resolveBranchScope } from '@/app/api/admin/menu/import/_helpers';
 import { auth } from '@/server/auth';
@@ -33,6 +34,7 @@ const Body = z.object({
     }))
     .max(200)
     .optional(),
+  ...ReviewFields,
 });
 
 export async function POST(req: NextRequest) {
@@ -58,10 +60,14 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 
+  const options = { ask: true, answers: parsed.answers };
   let summary;
   try {
-    summary = await applyMenuImport(scope.branchId, rows, { actorId: scope.actorId, label: 'Added a starter menu' });
+    if (parsed.want) return Response.json({ ...(await previewImport(scope.branchId, rows, options)), branch: { id: scope.branchId, name: scope.branchName } });
+    summary = await applyMenuImport(scope.branchId, rows, { ...options, check: parsed.check, actorId: scope.actorId, label: 'Added a starter menu' });
   } catch (e) {
+    const refusal = importRefusal(e);
+    if (refusal) return refusal;
     log.error({ err: e, branchId: scope.branchId }, 'onboarding template apply failed');
     return Response.json({ error: 'Adding the template failed. Your menu is unchanged. Please retry.', reason: 'apply_failed' }, { status: 500 });
   }

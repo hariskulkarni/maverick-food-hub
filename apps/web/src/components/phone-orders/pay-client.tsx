@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Clock, Loader2, Phone, PhoneCall, ShieldCheck, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -183,7 +184,7 @@ export function PayClient() {
       <header className="flex items-center gap-3">
         {view.restaurant.logoUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={view.restaurant.logoUrl} alt="" width={56} height={56} referrerPolicy="no-referrer" className="size-14 shrink-0 rounded-xl border bg-white object-cover" />
+          <img src={imageLoader({ src: view.restaurant.logoUrl, width: 256 })} alt="" width={56} height={56} referrerPolicy="no-referrer" className="size-14 shrink-0 rounded-xl border bg-white object-cover" />
         )}
         <div className="min-w-0">
           <h1 className="break-words text-xl font-bold leading-tight" translate="no">{view.restaurant.name}</h1>

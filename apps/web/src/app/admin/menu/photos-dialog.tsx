@@ -10,7 +10,7 @@ import { matchPhoto } from '@/lib/photo-match';
 import { send } from './bulk-dialogs';
 
 type Dish = { id: string; name: string; categoryId: string; imageUrl?: string | null };
-interface Photo { key: number; file: File; preview: string; itemId: string; url?: string; error?: string }
+interface Photo { key: number; file: File; preview: string; itemId: string; guess?: Dish; url?: string; error?: string }
 const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PHOTOS = 500; // what the server takes in a day, and in one save
@@ -59,12 +59,14 @@ export function PhotosDialog({ branchId, categories, items, onClose }: { branchI
     setPhotos((p) => [...p, ...good.map((file) => {
       const preview = URL.createObjectURL(file);
       made.current.push(preview);
-      return { key: ++lastKey, file, preview, itemId: matchPhoto(file.name, items)?.id ?? '' };
+      const match = matchPhoto(file.name, items);
+      return { key: ++lastKey, file, preview, itemId: match?.sure ? match.dish.id : '', guess: match?.dish };
     })]);
   }
   const set = (key: number, change: Partial<Photo>) => setPhotos((p) => p.map((x) => (x.key === key ? { ...x, ...change } : x)));
 
   const matched = photos.filter((p) => p.itemId);
+  const guesses = photos.filter((p) => !p.itemId && p.guess);
   const twice = new Set(matched.filter((p, i) => matched.findIndex((q) => q.itemId === p.itemId) !== i).map((p) => p.itemId));
   const replacing = matched.filter((p) => items.find((i) => i.id === p.itemId)?.imageUrl).length;
   const groups = useMemo(() => categories.map((c) => ({ ...c, dishes: items.filter((i) => i.categoryId === c.id) })).filter((c) => c.dishes.length > 0), [categories, items]);
@@ -137,6 +139,9 @@ export function PhotosDialog({ branchId, categories, items, onClose }: { branchI
               <p role="status" className="text-sm">
                 <b>{matched.length}</b> matched, <b>{photos.length - matched.length}</b> without a dish.{replacing > 0 && ` ${replacing} will replace a photo you have now.`}
               </p>
+              {guesses.length > 1 && (
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setPhotos((x) => x.map((p) => (p.itemId || !p.guess ? p : { ...p, itemId: p.guess.id })))}>Yes to all {guesses.length} suggestions</Button>
+              )}
               <ul className="space-y-2">
                 {/* Unmatched ones first: they need a choice. */}
                 {[...photos.filter((p) => !p.itemId), ...matched].map((p) => (
@@ -150,6 +155,9 @@ export function PhotosDialog({ branchId, categories, items, onClose }: { branchI
                         <option value="">No dish, leave out</option>
                         {groups.map((g) => <optgroup key={g.id} label={g.name}>{g.dishes.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>)}
                       </select>
+                      {!p.itemId && p.guess && (
+                        <Button type="button" size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal text-left" disabled={busy} onClick={() => set(p.key, { itemId: p.guess!.id })}><span>Is it <span translate="no">{p.guess.name}</span>? Yes</span></Button>
+                      )}
                       {twice.has(p.itemId) && <p className="text-xs text-destructive">Two photos have this dish. Keep one.</p>}
                       {p.error && <p className="text-xs text-destructive">{p.error}</p>}
                     </div>

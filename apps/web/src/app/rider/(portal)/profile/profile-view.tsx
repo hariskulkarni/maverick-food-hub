@@ -4,6 +4,7 @@
  * /api/rider/avatar), emergency contacts (/api/rider/emergency-contacts) and
  * sign out. The phone number is the login identity, so it is read-only here.
  */
+import imageLoader from '@/lib/image-loader';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Loader2, LogOut, Phone, Plus, Star, Trash2, UserRound } from 'lucide-react';
@@ -84,7 +85,7 @@ export function ProfileView({
             <div className="relative">
               {avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatar} alt="Your profile photo" className="size-20 rounded-full object-cover" />
+                <img src={imageLoader({ src: avatar, width: 256 })} alt="Your profile photo" className="size-20 rounded-full object-cover" />
               ) : (
                 <span className="grid size-20 place-items-center rounded-full bg-primary/10 text-primary">
                   <UserRound className="size-8" />

@@ -9,7 +9,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { csvLine } from '@/server/reports/csv';
+import { ExportButtons } from '@/components/export-buttons';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,7 +20,7 @@ import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { toast } from 'sonner';
 import { money } from '@/lib/utils';
 import { formatIst, istDayKey } from '@/lib/ist';
-import { Download, ArrowUpDown, Phone, Bike, CheckCircle2, AlertTriangle, PiggyBank, Ban, Loader2 } from 'lucide-react';
+import { ArrowUpDown, Phone, Bike, CheckCircle2, AlertTriangle, PiggyBank, Ban, Loader2 } from 'lucide-react';
 
 type CodStatus = 'PENDING_COLLECTION' | 'COLLECTED' | 'PARTIAL_COLLECTED' | 'MISMATCH' | 'DEPOSIT_PENDING' | 'RECONCILED' | 'WAIVED';
 
@@ -91,9 +91,9 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
     else { setSortKey(k); setSortDir('desc'); }
   }
 
-  function exportCsv() {
-    const head = ['Order code', 'Rider', 'Phone', 'Amount due', 'Collected', 'Status', 'Created at', 'Collected at', 'Reconciled at', 'Notes'];
-    const lines = [head, ...rows.map((r) => [
+  const exportTable = () => ({
+    headers: ['Order code', 'Rider', 'Phone', 'Amount due', 'Collected', 'Status', 'Created at', 'Collected at', 'Reconciled at', 'Notes'],
+    rows: rows.map((r) => [
       r.order.code,
       r.rider.user.name ?? '',
       r.rider.user.phone ?? '',
@@ -104,15 +104,8 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
       r.collectedAt ?? '',
       r.reconciledAt ?? '',
       (r.notes ?? '').replace(/\n/g, ' ')
-    ])];
-    const csv = lines.map(csvLine).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `cod-${istDayKey()}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+    ]),
+  });
 
   const active = rows.find((r) => r.id === activeId) ?? initial.find((r) => r.id === activeId) ?? null;
 
@@ -137,7 +130,7 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={exportCsv}><Download className="size-4" /> CSV</Button>
+              <ExportButtons name="cod" title="Cash on delivery" table={exportTable} />
             </div>
           </div>
 

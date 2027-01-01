@@ -27,6 +27,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
     headers: ['method', 'count', 'amount'],
     rows: out,
     basename: 'payment-mode-split'

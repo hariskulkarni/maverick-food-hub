@@ -8,7 +8,7 @@
  * card needs to be in the React tree as an interactive element. There is NO
  * other state — clicking just navigates via Next's <Link>.
  */
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Utensils, MapPin, ArrowRight } from 'lucide-react';
@@ -47,7 +47,7 @@ export function CuisineCard({
       <div className="relative overflow-hidden rounded-2xl md:rounded-xl border bg-card card-lift h-full">
         {/* Cover image with hover-zoom. */}
         <div className="relative aspect-[16/9] md:h-52 bg-muted overflow-hidden">
-          <Image
+          <ImageWithFallback
             src={heroImage}
             alt={name}
             fill
@@ -72,7 +72,7 @@ export function CuisineCard({
 
           {logoUrl && (
             <div className="absolute bottom-3 left-3 size-12 rounded-xl overflow-hidden border-2 border-white/90 shadow-lg bg-card">
-              <Image
+              <ImageWithFallback
                 src={logoUrl}
                 alt={`${name} logo`}
                 fill

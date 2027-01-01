@@ -5,6 +5,7 @@
  * The open thread is polled every ~4s for liveness; sending is disabled while
  * a POST is in flight.
  */
+import imageLoader from '@/lib/image-loader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -412,7 +413,7 @@ function RiderAvatar({
       {rider?.avatarUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={rider.avatarUrl}
+          src={imageLoader({ src: rider.avatarUrl, width: 128 })}
           alt={rider.name ?? 'Rider'}
           className="size-9 rounded-full object-cover"
         />
