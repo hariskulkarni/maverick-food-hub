@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Leaf, Drumstick, ListFilter, Clock } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { matchesSearch, searchWords } from '@/lib/search-words';
 import { MenuItemCard, type MenuItemForCard } from './menu-item-card';
 
 interface CategoryGroup {
@@ -31,14 +32,14 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
   const jumpRef = useRef<HTMLDivElement | null>(null);
 
   const filtered = useMemo(() => {
-    const ql = q.trim().toLowerCase();
+    const words = searchWords(q);
     return data
       .map((cat) => ({
         ...cat,
         items: cat.items.filter((i) => {
           if (diet === 'veg' && !i.isVeg) return false;
           if (diet === 'nonveg' && i.isVeg) return false;
-          if (ql && !(i.name.toLowerCase().includes(ql) || (i.description || '').toLowerCase().includes(ql))) return false;
+          if (!matchesSearch(`${i.name} ${i.description ?? ''}`, words)) return false;
           return true;
         })
       }))

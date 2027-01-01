@@ -69,6 +69,7 @@ it('finds dishes by their Telugu name and by other spellings', () => {
   expect(finds('పెరుగు అన్నం', 'Curd Rice')).toBe(true);
   expect(finds('మటన్ బిర్యానీ', 'Chicken Dum Biryani')).toBe(false);
   expect(finds('paradise', 'Chicken Dum Biryani')).toBe(false);
+  expect(finds('  ', 'Chicken Dum Biryani')).toBe(true);
 });
 
 describe('sitemap', () => {
