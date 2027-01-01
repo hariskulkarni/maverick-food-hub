@@ -331,7 +331,7 @@ function splitSizes(rows: SheetRow[]): MenuFile {
     const { price, isAvailable, problems, raw, ...dish } = row;
     const key = `${row.id ?? ''}::${nameKey(row.category)}::${nameKey(row.name)}`;
     if (size === undefined && raw?.size === undefined) { items.push(row); first.set(key, dish); continue; }
-    const ofSize = (p: string) => /^(Price|Size|Available) |turned (Price|Size|Available) into/.test(p);
+    const ofSize = (p: string) => /^(Price|Size|Available) /.test(p) || /turned (Price|Size|Available) into/.test(p);
     const mine = problems?.filter(ofSize);
     const others = problems?.filter((p) => !ofSize(p));
     sizes.push({ row: row.row, itemId: row.id, category: row.category, name: row.name, size, price, isAvailable, ...(mine?.length ? { problems: mine, raw } : {}) });
