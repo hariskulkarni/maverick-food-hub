@@ -10,7 +10,7 @@ export default async function CouponsPage() {
   const branches = await prisma.branch.findMany({
     where: { restaurantId: restaurant.id },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true, isActive: true }
+    select: { id: true }
   });
   const branchIds = branches.map((b) => b.id);
   const coupons = await prisma.coupon.findMany({
@@ -22,11 +22,11 @@ export default async function CouponsPage() {
     <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
       <header>
         <h1 className="display text-3xl font-semibold">Coupons</h1>
-        <p className="text-sm text-muted-foreground mt-1">Create promo codes for {restaurant.name}. Coupons attach to a branch and apply at checkout.</p>
+        <p className="text-sm text-muted-foreground mt-1">Create promo codes for {restaurant.name}. They work at every branch.</p>
       </header>
       <CouponsClient
         coupons={JSON.parse(JSON.stringify(coupons))}
-        branches={branches}
+        restaurant={{ id: restaurant.id, name: restaurant.name }}
       />
     </div>
   );

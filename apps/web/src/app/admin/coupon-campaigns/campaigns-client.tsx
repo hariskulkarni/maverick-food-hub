@@ -132,9 +132,9 @@ export function CampaignsClient({
               <Mail className="size-6" />
             </div>
             <div className="flex-1">
-              <div className="font-semibold">No campaigns yet — try printing a 20% online code on dine-in receipts</div>
+              <div className="font-semibold">No campaigns yet — try a 20% online code for your dine-in guests</div>
               <p className="text-sm text-muted-foreground mt-1">
-                Coupon campaigns drive customers between channels. Print a code on a dine-in bill to bring them online, or email a QR after an online order so they walk in next time.
+                Give guests at the table a code for their next online order: print the poster or write the code on the bill.
               </p>
               <div className="mt-3">
                 <Button onClick={() => setEditing('new')}>

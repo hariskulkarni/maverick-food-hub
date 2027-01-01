@@ -1,6 +1,6 @@
 ---
 title: Cancel or change an order
-summary: There is no cancel button — contact support with your order code. Before the restaurant accepts, we can cancel it for you; after that it's case by case.
+summary: You can cancel an unpaid online order yourself. For any other order, contact support with your order code. Before the restaurant accepts, we can cancel it for you; after that it's case by case.
 audience: CUSTOMER
 appArea: customer.ordering
 tags: cancel, change, order, refund
@@ -9,8 +9,11 @@ language: en
 ---
 ## What it is
 
-Because food is prepared fresh to order, the window to cancel is tight. There is no cancel button in the app or on the website – cancellations go through our support team.
+Because food is prepared fresh to order, the window to cancel is tight. Only an online order that is not paid yet has a cancel button. All other cancellations go through our support team.
 
+## An order you have not paid yet
+
+Open the order and tap **Cancel this order**, below **Pay now**. Your coupon, wallet money and points come back at once. If a payment may still be on its way, we ask you to try again in a few minutes.
 ## How to cancel
 
 1. Open your order and tap **Get help**, or go to the [contact page](/contact). If your order page shows a **Support** (call) or **WhatsApp** button, that is the fastest way.

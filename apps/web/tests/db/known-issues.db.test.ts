@@ -44,7 +44,7 @@ describe('dish schedule', () => {
     const ist = Math.floor((Date.now() / 60_000 + 330) % DAY_MIN);
     const start = (ist + DAY_MIN / 2) % (DAY_MIN - 1);
     const m = await dish(week(start, start + 1));
-    expect(await quote(m.id)).toEqual({ error: `${m.name} is not served right now.` });
+    expect(await quote(m.id)).toMatchObject({ error: `${m.name} is not served right now.` });
     await expect(place(m.id)).rejects.toThrow('is not served right now');
   });
   it('accepts it inside its hours, and when every day is off', async () => {

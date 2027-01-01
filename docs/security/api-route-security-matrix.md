@@ -124,7 +124,7 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 | Profile | GET | Private | Any signed-in (`me` not role-gated) | Self | No | n/a | `customer/me`, `customer/me/[slug]` — page enforces CUSTOMER; route allows any signed-in user to read own profile |
 | Addresses | GET/POST/PATCH/DELETE | Private | signed-in | Self (`userId`) | No | Yes | `customer/addresses`(+`[id]`,`/default`), `customer/addresses/reverse` |
 | Orders/feedback/reorder | GET/POST/PATCH | Private | signed-in (owner check) | Self (`customerId`) | No | Yes | `customer/orders/[id]/feedback`, `customer/recent-orders`, `customer/reorder/[orderId]`, `customer/feedback/pending` |
-| Rewards / offers / bonus | GET/POST | Private | signed-in | Self | No | Yes | `customer/rewards`, `customer/offers/eligible`, `customer/offers/apply-code`, `customer/signup-bonus`(+`/preview`), `customer/challenges` |
+| Rewards / offers / bonus | GET/POST | Private | signed-in | Self | No | Yes | `customer/rewards`, `customer/signup-bonus`(+`/preview`), `customer/challenges` |
 | Favorites / sessions | GET/POST/DELETE | Private | signed-in | Self | No | Yes | `customer/favorites/items`, `/restaurants`, `customer/sessions/[id]`, `customer/sessions/terminate-others` |
 | Cross-sell | GET/POST | signed-in (cart read) | signed-in | Self | No | Yes | `customer/cross-sell`, `customer/cross-sell/cart` |
 | **Public reads** | GET/POST | **Public limited** | — | No | No | Yes (body) | `customer/delivery-eta` (anonymous ETA preview), `customer/happy-hours` (public promo info), `customer/location` (sets non-httpOnly location cookie — guests allowed) |
@@ -136,6 +136,7 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 | Route path | Method(s) | Public/Private | Required role | Tenant-scoped? | Rate limit | Validation | Notes |
 |---|---|---|---|---|---|---|---|
 | `/api/orders` | POST | Private | signed-in | order tied to `customerId` | No | Yes | Place order. Server re-prices from IDs; client prices never trusted. |
+| `/api/orders/[id]/cancel` | POST | Private | signed-in (owner) | Self | No | Yes | Unpaid online orders only, after the gateway confirms that nothing was paid. |
 | `/api/orders/[id]/items` | GET | Private | signed-in (owner) | Self | No | n/a | 404 unless `order.customerId == user.id`. |
 | `/api/orders/[id]/confirm-mock-payment` | POST | Private | signed-in (owner) | Self | No | n/a | Owner-only; only flips a `mock`-provider PENDING payment. Dev/test path — see follow-ups. |
 | `/api/orders/[id]/location` | GET | Private | signed-in | owner OR ADMIN/KITCHEN/RIDER | No | n/a | CUSTOMER limited to own order and the latest point (no trail); staff by active restaurant, rider by assignment (`__tests__/server/order-location-route.test.ts`). |

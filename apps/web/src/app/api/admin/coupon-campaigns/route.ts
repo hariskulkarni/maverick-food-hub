@@ -21,10 +21,12 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
+import { dateText, periodError } from '../coupons/_schema';
 
 export const dynamic = 'force-dynamic';
 
-const CampaignChannel = z.enum(['DINE_IN_TO_ONLINE', 'ONLINE_TO_DINE_IN']);
+// No dine-in order takes a code yet, so an "online to dine-in" campaign could never be redeemed.
+const CampaignChannel = z.enum(['DINE_IN_TO_ONLINE']);
 const DiscountType = z.enum(['PERCENTAGE', 'FIXED']);
 
 const Body = z.object({
@@ -46,8 +48,8 @@ const Body = z.object({
   maxUses: z.number().int().positive().nullable().optional(),
   perUserLimit: z.number().int().positive().default(1),
   distributedCount: z.number().int().nonnegative().optional(),
-  validFrom: z.string().optional().nullable(),
-  expiresAt: z.string().optional().nullable()
+  validFrom: dateText.optional().nullable(),
+  expiresAt: dateText.optional().nullable()
 });
 
 function buildOfferCode(prefix: string, discountType: string): string {
@@ -56,20 +58,6 @@ function buildOfferCode(prefix: string, discountType: string): string {
     return `${prefix}${suffix}`;
   }
   return prefix;
-}
-
-function channelToOfferType(c: 'DINE_IN_TO_ONLINE' | 'ONLINE_TO_DINE_IN'): string {
-  return c;
-}
-
-function channelScopes(c: 'DINE_IN_TO_ONLINE' | 'ONLINE_TO_DINE_IN'): {
-  issuedChannel: 'DINE_IN' | 'ONLINE';
-  redeemChannel: 'DINE_IN' | 'ONLINE';
-} {
-  if (c === 'DINE_IN_TO_ONLINE') {
-    return { issuedChannel: 'DINE_IN', redeemChannel: 'ONLINE' };
-  }
-  return { issuedChannel: 'ONLINE', redeemChannel: 'DINE_IN' };
 }
 
 export async function GET(_req: NextRequest) {
@@ -108,7 +96,7 @@ export async function POST(req: NextRequest) {
     distributedCount: raw.distributedCount == null ? 0 : Number(raw.distributedCount)
   });
   if (!parsed.success) {
-    return new Response(JSON.stringify({ error: 'Validation failed', issues: parsed.error.issues }), {
+    return new Response(JSON.stringify({ error: parsed.error.issues[0]?.message ?? 'Validation failed', issues: parsed.error.issues }), {
       status: 400,
       headers: { 'Content-Type': 'application/json' }
     });
@@ -119,7 +107,11 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Percentage discount cannot exceed 100', reason: 'percent_too_high' }, { status: 400 });
   }
 
-  const scopes = channelScopes(data.channel);
+  const validFrom = data.validFrom ? new Date(data.validFrom) : new Date();
+  const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+  const problem = periodError(validFrom, expiresAt);
+  if (problem) return Response.json({ error: problem, reason: 'bad_period' }, { status: 400 });
+
   const offerCode = buildOfferCode(data.codePrefix, data.discountType);
 
   try {
@@ -137,8 +129,8 @@ export async function POST(req: NextRequest) {
           minOrderAmount: data.minOrderAmount != null ? (data.minOrderAmount as any) : null,
           maxUses: data.maxUses ?? null,
           perUserLimit: data.perUserLimit,
-          validFrom: data.validFrom ? new Date(data.validFrom) : new Date(),
-          expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
+          validFrom,
+          expiresAt,
           distributedCount: data.distributedCount ?? 0,
           status: 'ACTIVE',
           createdById: session?.user?.id ?? null
@@ -149,17 +141,17 @@ export async function POST(req: NextRequest) {
         data: {
           name: data.name,
           description: data.description ?? null,
-          type: channelToOfferType(data.channel),
+          type: data.channel,
           code: offerCode,
           percentOff: data.discountType === 'PERCENTAGE' ? data.discountValue : null,
           flatOff: data.discountType === 'FIXED' ? (data.discountValue as any) : null,
           maxDiscount: data.maxDiscount != null ? (data.maxDiscount as any) : null,
           minOrderAmount: data.minOrderAmount != null ? (data.minOrderAmount as any) : null,
           restaurantId: r.id,
-          issuedChannel: scopes.issuedChannel,
-          redeemChannel: scopes.redeemChannel,
-          validFrom: data.validFrom ? new Date(data.validFrom) : new Date(),
-          validTo: data.expiresAt ? new Date(data.expiresAt) : null,
+          issuedChannel: 'DINE_IN',
+          redeemChannel: 'ONLINE',
+          validFrom,
+          validTo: expiresAt,
           usageLimit: data.maxUses ?? null,
           perUserLimit: data.perUserLimit,
           isActive: true,

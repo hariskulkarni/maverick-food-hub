@@ -52,7 +52,7 @@ async function quietOnlineOrders(status: 'PAYMENT_PENDING' | 'PAYMENT_FAILED', c
 }
 
 /** Razorpay cannot confirm "not paid" (unreachable, bad keys, payment in progress): leave the order alone. */
-async function mayHaveBeenPaid(orderId: string): Promise<boolean> {
+export async function mayHaveBeenPaid(orderId: string): Promise<boolean> {
   const rows = await prisma.payment.findMany({ where: { orderId, providerName: 'razorpay' }, select: { id: true } });
   try {
     for (const p of rows) if ((await reconcileRazorpayPayment(p.id, 'unpaid-sweep')).state !== 'UNPAID') return true;

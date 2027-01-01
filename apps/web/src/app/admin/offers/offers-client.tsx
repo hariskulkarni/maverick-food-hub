@@ -26,6 +26,7 @@ import {
   CalendarClock, Users, Repeat, Gift, Store, Globe
 } from 'lucide-react';
 import { money, fmtDate } from '@/lib/utils';
+import { reportApiError } from '@/lib/api-error';
 import { OfferEditor } from './offer-editor';
 
 export type OfferType =
@@ -187,7 +188,7 @@ export function OffersClient({
             <div className="flex-1">
               <div className="font-semibold">No offers yet — try Percentage discount for your first campaign</div>
               <p className="text-sm text-muted-foreground mt-1">
-                The offers engine supports 9 promotion types from flat ₹ off to "buy-X-get-Y" and dine-in ↔ online incentives. Pick a type, set a reward, and decide whether it auto-applies or needs a code.
+                The offers engine supports promotions from flat ₹ off to "buy-X-get-Y". Pick a type, set a reward, and decide whether it auto-applies or needs a code.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button onClick={() => setEditing({ type: 'PERCENTAGE' })}>
@@ -213,7 +214,7 @@ export function OffersClient({
           </div>
           <div className="w-48">
             <Select value={typeFilter} onValueChange={(v: any) => setTypeFilter(v)}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger aria-label="Offer type" className="h-9">
                 <SelectValue placeholder="All types" />
               </SelectTrigger>
               <SelectContent>
@@ -229,6 +230,7 @@ export function OffersClient({
             <Input
               className="pl-8 h-9"
               placeholder="Search by name, code, description"
+              aria-label="Search by name, code, description"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -315,7 +317,7 @@ export function OffersClient({
                           {o.usedCount}/{o.usageLimit ?? '∞'}
                         </td>
                         <td className="px-4 py-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          <ToggleActive id={o.id} initial={o.isActive} />
+                          <ToggleActive id={o.id} name={o.name} initial={o.isActive} />
                         </td>
                       </tr>
                     );
@@ -384,11 +386,12 @@ function Th({ children, align = 'left' }: { children: React.ReactNode; align?: '
   return <th className={`${alignCls} px-4 py-2.5 font-medium text-[11px] uppercase tracking-wider text-muted-foreground`}>{children}</th>;
 }
 
-function ToggleActive({ id, initial }: { id: string; initial: boolean }) {
+function ToggleActive({ id, name, initial }: { id: string; name: string; initial: boolean }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   return (
     <Switch
+      aria-label={`Active: ${name}`}
       checked={v}
       onCheckedChange={async (next) => {
         setV(!!next);
@@ -399,8 +402,7 @@ function ToggleActive({ id, initial }: { id: string; initial: boolean }) {
         });
         if (!r.ok) {
           setV(!next);
-          const { toast } = await import('sonner');
-          toast.error('Failed to update');
+          await reportApiError(r, 'Could not save offer');
           return;
         }
         router.refresh();

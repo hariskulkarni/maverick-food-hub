@@ -59,6 +59,7 @@ export interface OrderLike {
   deliveryFee: number;
   discountAmount: number;     // every coupon and offer discount
   platformDiscount?: number;  // the part of discountAmount Flavrly pays for
+  platformDelivery?: number;  // delivery fee waived by a reward of Flavrly: not in deliveryFee, paid to the restaurant
   signupBonusApplied: number; // new-customer credit, paid by Flavrly
   walletApplied?: number;
   loyaltyApplied?: number;
@@ -174,7 +175,7 @@ export function computeSettlementLine(o: OrderLike, cfg: SettlementConfig): Sett
   const tds = r2(grossOrderValue * (tdsPct / 100));
   const govtCharges = r2(gstOnFee + tcs + tds);
   const netDeductions = r2(feeSubtotal + gstOnFee + tcs + tds);
-  const netAdditions = r2((platformDiscount + bonus) * keep);
+  const netAdditions = r2((platformDiscount + bonus + num(o.platformDelivery)) * keep);
   const collectedByMerchant = r2((direct ? Math.max(0, fullValue - platformTenders - num(o.refunded?.toOriginal)) : deposit) + num(o.cashToMerchant));
   const due = r2(netOrderValue - netDeductions + netAdditions - collectedByMerchant);
   const payoutHeld = o.ownerUnknown || o.cashPending ? Math.max(0, due) : 0;
@@ -230,7 +231,7 @@ export const SETTLEMENT_ORDER_SELECT = {
   id: true, code: true, status: true, placedAt: true, deliveredAt: true, paymentMethod: true, fulfillmentType: true,
   subtotal: true, packagingFee: true, deliveryFee: true, discountAmount: true, signupBonusApplied: true,
   walletApplied: true, loyaltyApplied: true, reservationDepositApplied: true, taxAmount: true, total: true,
-  offerRedemptions: { select: { amountOff: true, offer: { select: { name: true, restaurantId: true } } } },
+  offerRedemptions: { select: { amountOff: true, breakdown: true, offer: { select: { name: true, restaurantId: true } } } },
   couponRedemption: { select: { amountOff: true, coupon: { select: { branchId: true } } } },
   payments: {
     select: {
@@ -267,19 +268,28 @@ function moneyOf(o: SettlementOrder, back: number, toOriginal: number): Partial<
   };
 }
 
-/** The settlement line of a stored order. Every report takes its commission from here. */
-export function settlementLineOf(o: SettlementOrder, cfg: SettlementConfig): SettlementLine {
-  // Same rule as razorpay/refunds.ts isOutsideOrder: giving back a duplicate or late payment does not reduce the order.
-  const refunds = o.refunds.filter((r) => {
+/**
+ * The refunds that reduce the order. Same rule as razorpay/refunds.ts isOutsideOrder: giving back a duplicate or late
+ * payment does not.
+ */
+export const orderRefunds = <R extends Pick<SettlementOrder['refunds'][number], 'payment' | 'pgRecord'>>(refunds: R[]): R[] =>
+  refunds.filter((r) => {
     const p = r.payment;
     if (p?.providerName === 'razorpay' && (p.extraCapturedAt || (p.status !== 'CAPTURED' && p.status !== 'REFUNDED'))) return false;
     return !r.pgRecord || r.pgRecord.allocationKind === 'ORDER_PAYMENT';
   });
+
+/** The settlement line of a stored order. Every report takes its commission from here. */
+export function settlementLineOf(o: SettlementOrder, cfg: SettlementConfig): SettlementLine {
+  const refunds = orderRefunds(o.refunds);
   const total = (list: { amount: unknown }[]) => r2(list.reduce((s, r) => s + num(r.amount), 0));
   // A coupon without a branch and an offer without a restaurant are platform-wide: Flavrly pays for them.
+  const waives = (r: SettlementOrder['offerRedemptions'][number]) => (r.breakdown as { type?: string } | null)?.type === 'FREE_DELIVERY';
+  const byPlatform = o.offerRedemptions.filter((r) => !r.offer.restaurantId);
+  const platformDelivery = r2(byPlatform.filter(waives).reduce((s, r) => s + num(r.amountOff), 0));
   const platformDiscount = r2(
     (o.couponRedemption && !o.couponRedemption.coupon.branchId ? num(o.couponRedemption.amountOff) : 0) +
-      o.offerRedemptions.reduce((s, r) => s + (r.offer.restaurantId ? 0 : num(r.amountOff)), 0),
+      byPlatform.filter((r) => !waives(r)).reduce((s, r) => s + num(r.amountOff), 0),
   );
   return computeSettlementLine(
     {
@@ -287,7 +297,7 @@ export function settlementLineOf(o: SettlementOrder, cfg: SettlementConfig): Set
       paymentMethod: o.paymentMethod, fulfillmentType: o.fulfillmentType,
       discountConstruct: constructOf(o),
       subtotal: num(o.subtotal), packagingFee: num(o.packagingFee), deliveryFee: num(o.deliveryFee),
-      discountAmount: num(o.discountAmount), platformDiscount, signupBonusApplied: num(o.signupBonusApplied),
+      discountAmount: num(o.discountAmount), platformDiscount, platformDelivery, signupBonusApplied: num(o.signupBonusApplied),
       walletApplied: num(o.walletApplied), loyaltyApplied: num(o.loyaltyApplied),
       reservationDepositApplied: num(o.reservationDepositApplied), taxAmount: num(o.taxAmount),
       ...moneyOf(o, total(refunds), total(refunds.filter((r) => r.destination === 'ORIGINAL_PAYMENT'))),

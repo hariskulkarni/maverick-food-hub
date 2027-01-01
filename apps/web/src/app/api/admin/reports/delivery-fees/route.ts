@@ -15,7 +15,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
     where: {
       branchId: { in: branchIds },
       placedAt: { gte: from, lte: to },
-      status: REVENUE_STATUS_FILTER
+      status: REVENUE_STATUS_FILTER,
+      fulfillmentType: 'DELIVERY'
     },
     select: { placedAt: true, deliveryFee: true }
   });

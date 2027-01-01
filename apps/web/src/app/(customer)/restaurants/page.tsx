@@ -20,6 +20,7 @@ import { parseStorefrontConfig } from '@/server/storefront-cms';
 import { cleanRow } from '@/lib/clean-text';
 import { loadRatings, type RatingSummary } from '@/server/reviews/ratings';
 import { log } from '@/server/log';
+import { publicOfferWhere } from '@/server/offers';
 import { brand } from '@/lib/brand';
 import { matchesSearch, searchWords } from '@/lib/search-words';
 import type { Metadata } from 'next';
@@ -119,7 +120,7 @@ export default async function RestaurantsListPage({
   const now = new Date();
   const offerLimit = cms.topOffers.limit;
   const pinnedOfferIds = cms.topOffers.pinnedOfferIds;
-  const offerWhere = { challengeReward: { is: null }, isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }], AND: [{ OR: [{ restaurantId: null }, { restaurant: { status: 'ACTIVE' } }] }] };
+  const offerWhere = publicOfferWhere(now);
   const [active, radiusKm, rawOffers, rawPinned, ratings] = await Promise.all([
     prisma.restaurant.findMany({
       where: { status: 'ACTIVE' },

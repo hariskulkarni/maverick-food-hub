@@ -6,7 +6,8 @@ vi.mock('@/server/auth', () => ({ auth: vi.fn(async () => ({ user: { id: 'u1', r
 vi.mock('@/server/orders', async () => {
   class PgUnavailableError extends Error {}
   class CheckoutRejectedError extends Error {}
-  return { placeOrder: h.placeOrder, PgUnavailableError, CheckoutRejectedError };
+  class TotalChangedError extends CheckoutRejectedError {}
+  return { placeOrder: h.placeOrder, PgUnavailableError, CheckoutRejectedError, TotalChangedError };
 });
 
 import { POST } from '@/app/api/orders/route';

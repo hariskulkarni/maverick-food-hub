@@ -47,38 +47,6 @@ import { istClock } from '@/lib/ist-time';
 import { toIndianMobileE164 } from './phone';
 import { FIRST_ORDER_COUPON } from './coupons';
 
-/**
- * Resolve the authoritative branch for an offer evaluation from the cart's menu
- * items. A MenuItem belongs to exactly one Branch, so the items themselves are
- * the source of truth for "which restaurant is this cart from" — far more
- * reliable than a client-supplied branchId, which can be stale, guessed, or
- * point at the wrong tenant in a multi-restaurant marketplace.
- *
- * Falls back to `fallbackBranchId` for carts with no resolvable menu items
- * (e.g. combo-only carts), and returns null if nothing resolves.
- */
-export async function resolveCartBranch(
-  menuItemIds: string[],
-  fallbackBranchId?: string | null
-): Promise<{ id: string; restaurantId: string } | null> {
-  const ids = menuItemIds.filter(Boolean);
-  if (ids.length > 0) {
-    const item = await prisma.menuItem.findFirst({
-      where: { id: { in: ids } },
-      select: { branch: { select: { id: true, restaurantId: true } } }
-    });
-    if (item?.branch) return { id: item.branch.id, restaurantId: item.branch.restaurantId };
-  }
-  if (fallbackBranchId) {
-    const b = await prisma.branch.findUnique({
-      where: { id: fallbackBranchId },
-      select: { id: true, restaurantId: true }
-    });
-    if (b) return b;
-  }
-  return null;
-}
-
 /** A challenge reward belongs to the customer who earned it; every other offer is open to all. */
 const openTo = (customerId: string | null): Prisma.OfferWhereInput => ({
   OR: [{ challengeReward: { is: null } }, ...(customerId ? [{ challengeReward: { is: { userId: customerId } } }] : [])]
@@ -93,19 +61,12 @@ export async function couponCodeExistsElsewhere(code: string, customerId: string
   const trimmed = code.trim();
   if (!trimmed) return false;
   const now = new Date();
-  const found = await (prisma as any).offer
-    .findFirst({
-      where: {
-        code: { equals: trimmed, mode: 'insensitive' },
-        isActive: true,
-        validFrom: { lte: now },
-        OR: [{ validTo: null }, { validTo: { gt: now } }],
-        AND: [openTo(customerId)]
-      },
-      select: { id: true }
-    })
-    .catch(() => null);
-  return Boolean(found);
+  const running = { code: { equals: trimmed, mode: 'insensitive' as const }, isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] };
+  const [offer, coupon] = await Promise.all([
+    prisma.offer.findFirst({ where: { ...running, AND: [openTo(customerId)] }, select: { id: true } }),
+    prisma.coupon.findFirst({ where: running, select: { id: true } })
+  ]);
+  return !!offer || !!coupon;
 }
 
 // ── First order ───────────────────────────────────────────────────────────
@@ -174,7 +135,18 @@ export interface OfferCartLine {
   quantity: number;
   /** Optional name for breakdown logs */
   name?: string;
+  /** A combo: counts for whole-menu offers, never as a dish of a buy-get offer. `menuItemId` is then "combo:<id>". */
+  isCombo?: boolean;
 }
+
+/** Offers any visitor may see: running now, of an open restaurant, and not one customer's challenge reward. */
+export const publicOfferWhere = (now: Date) => ({
+  challengeReward: { is: null },
+  isActive: true,
+  validFrom: { lte: now },
+  OR: [{ validTo: null }, { validTo: { gt: now } }],
+  AND: [{ OR: [{ restaurantId: null }, { restaurant: { status: 'ACTIVE' as const } }] }]
+});
 
 export interface OfferContext {
   cart: OfferCartLine[];
@@ -185,6 +157,8 @@ export interface OfferContext {
    *  an offer sets `fulfillmentScope`, the offer only fires for matching types.
    *  Left null on the storefront carousel preview (so promos still display). */
   fulfillmentType?: 'DELIVERY' | 'PICKUP' | 'DINE_IN' | null;
+  /** What delivery costs on this order (0 = nothing to waive): the worth of a free-delivery reward. */
+  deliveryFee?: number;
   /** Already-resolved branchId of the cart's branch (offers can scope here). */
   branchId: string | null;
   restaurantId: string | null;
@@ -315,7 +289,27 @@ function bogoMatch(line: { menuItemId: string; categoryId?: string | null }, sco
   return Boolean(line.categoryId && catIds.has(line.categoryId)); // CATEGORY
 }
 
-interface BogoUnit { menuItemId: string; price: number; categoryId?: string | null }
+interface BogoUnit { menuItemId: string; price: number; buy: boolean }
+
+/**
+ * The units that get the discount. Each group of `getQty` of them (the last group may be smaller) needs
+ * `buyQty` other units that match the buy rule; `buyOnly` counts those that cannot be discounted themselves.
+ */
+function discountedUnits(get: BogoUnit[], buyOnly: number, buyQty: number, getQty: number, priciestFirst: boolean): BogoUnit[] {
+  const both = get.filter((u) => u.buy).length;
+  /** How many units of the buy list may be given away when `count` units are discounted. */
+  const spare = (count: number) => buyOnly + both - buyQty * Math.ceil(count / getQty);
+  let count = get.length;
+  while (count > 0 && spare(count) < Math.max(0, count - (get.length - both))) count--;
+  const chosen: BogoUnit[] = [];
+  let left = spare(count);
+  for (const u of [...get].sort((a, b) => (priciestFirst ? b.price - a.price : a.price - b.price))) {
+    if (chosen.length === count) break;
+    if (u.buy && left-- <= 0) continue;
+    chosen.push(u);
+  }
+  return chosen;
+}
 
 /**
  * Full Buy-X-Get-Y resolver supporting:
@@ -324,10 +318,9 @@ interface BogoUnit { menuItemId: string; price: number; categoryId?: string | nu
  *  - get discount as PERCENT (1..100, default 100 = free), FIXED (₹ off per
  *    unit) or FIXED_PRICE (unit now costs ₹X)
  *  - getItemSelect = LOWER (cheapest qualifying get-units, the standard BOGO),
- *    HIGHER (priciest), or SAME (the get-unit's item must also be buy-eligible)
- *  - overlapping pools (buy & get target the same items, e.g. BUY 1 GET 1 on a
- *    whole category) handled via chunk allocation so a unit is never both paid
- *    and free; disjoint pools (item A → item B) handled via set counting.
+ *    HIGHER (priciest), or SAME (the discounted unit is the dish that was bought)
+ *  - every unit in the cart is used once, either as bought or as discounted, so
+ *    the two lists may overlap in any way (see `discountedUnits`).
  * Legacy single-item config { buyItemId, getItemId, getDiscountPct } still works.
  */
 function computeBogo(cfgRaw: any, cart: OfferCartLine[], maxCap: number): OfferEvalResult {
@@ -355,43 +348,22 @@ function computeBogo(cfgRaw: any, cart: OfferCartLine[], maxCap: number): OfferE
   if (buyScope === 'CATEGORY' && buyCatIds.size === 0) return no('BOGO buy category not set');
   if (getScope === 'CATEGORY' && getCatIds.size === 0) return no('BOGO get category not set');
 
-  // Expand cart into individual units.
-  const units: BogoUnit[] = [];
-  for (const l of cart) {
-    for (let i = 0; i < l.quantity; i++) units.push({ menuItemId: l.menuItemId, price: l.unitPrice, categoryId: l.categoryId });
+  // Expand the cart into single units. Only dishes count, not combos.
+  const dishes = cart.filter((l) => !l.isCombo);
+  const buys = (l: OfferCartLine) => bogoMatch(l, buyScope, buyCatIds, buyItemIds);
+  if (!dishes.some(buys)) return no(`add ${buyQty} qualifying item(s) to unlock this deal`);
+  // SAME: every dish is a deal of its own.
+  const groups = new Map<string, { get: BogoUnit[]; buyOnly: number }>();
+  for (const l of dishes) {
+    const key = select === 'SAME' ? l.menuItemId : '';
+    const g = groups.get(key) ?? { get: [], buyOnly: 0 };
+    groups.set(key, g);
+    const buy = buys(l);
+    if (bogoMatch(l, getScope, getCatIds, getItemIds)) for (let i = 0; i < l.quantity; i++) g.get.push({ menuItemId: l.menuItemId, price: l.unitPrice, buy });
+    else if (buy) g.buyOnly += l.quantity;
   }
-  const isBuy = (u: BogoUnit) => bogoMatch(u, buyScope, buyCatIds, buyItemIds);
-  const isGet = (u: BogoUnit) => bogoMatch(u, getScope, getCatIds, getItemIds);
-  const buyUnits = units.filter(isBuy);
-  let getUnits = units.filter(isGet);
-  if (buyUnits.length === 0) return no(`add ${buyQty} qualifying item(s) to unlock this deal`);
-
-  const overlap = units.some((u) => isBuy(u) && isGet(u));
-
-  // SAME: the discounted get-unit's item must also be buy-eligible.
-  if (select === 'SAME') {
-    const buyItemSet = new Set(buyUnits.map((u) => u.menuItemId));
-    getUnits = getUnits.filter((u) => buyItemSet.has(u.menuItemId));
-  }
-
-  // Decide how many get-units are discounted.
-  let discountCount: number;
-  if (overlap) {
-    // Same/overlapping pool — pay buyQty, discount getQty per chunk so a unit is
-    // never both paid and free. Sets bounded by the get-eligible pool size.
-    const chunk = buyQty + getQty;
-    const sets = Math.floor(getUnits.length / chunk);
-    discountCount = sets * getQty;
-  } else {
-    // Disjoint pools — each buyQty of buy-units unlocks getQty get-units.
-    const sets = Math.floor(buyUnits.length / buyQty);
-    discountCount = Math.min(getUnits.length, sets * getQty);
-  }
-  if (discountCount <= 0) return no(`add more qualifying items to claim the deal`);
-
-  // Select which get-units get the discount.
-  const sorted = [...getUnits].sort((a, b) => (select === 'HIGHER' ? b.price - a.price : a.price - b.price));
-  const chosen = sorted.slice(0, discountCount);
+  const chosen = [...groups.values()].flatMap((g) => discountedUnits(g.get, g.buyOnly, buyQty, getQty, select === 'HIGHER'));
+  if (chosen.length === 0) return no(`add more qualifying items to claim the deal`);
 
   const perUnit = (price: number) =>
     discType === 'PERCENT' ? price * (rawVal / 100)
@@ -404,7 +376,7 @@ function computeBogo(cfgRaw: any, cart: OfferCartLine[], maxCap: number): OfferE
   return ok(amt, affected, {
     type: 'BUY_X_GET_Y',
     buyScope, getScope, buyQty, getQty, getDiscountType: discType, getDiscountValue: rawVal, getItemSelect: select,
-    discountedUnits: chosen.length, overlap, raw
+    discountedUnits: chosen.length, raw
   });
 }
 
@@ -480,7 +452,7 @@ function evaluateReward(offer: OfferRow, ctx: OfferContext): OfferEvalResult {
       const pct = num(offer.percentOff, 0);
       if (pct <= 0) return no('offer has no percentage configured');
       const raw = subtotal * (pct / 100);
-      const amt = Math.min(raw, maxCap);
+      const amt = Math.min(raw, maxCap, subtotal);
       return ok(amt, lines.map((l) => l.menuItemId), { type: 'PERCENTAGE', percentOff: pct, scopedSubtotal: subtotal, raw, capped: amt < raw });
     }
 
@@ -491,6 +463,12 @@ function evaluateReward(offer: OfferRow, ctx: OfferContext): OfferEvalResult {
     case 'ONLINE_TO_DINE_IN': {
       // Flat-off types — the lifecycle types reuse the same shape and just gate differently.
       // Allow either flatOff or percentOff with cap so admin can pick FIRST_ORDER + 20%.
+      if (cfg.freeDelivery) {
+        // The reward of a "Free delivery" challenge: pricing() waives the fee, the food price stays.
+        if (ctx.fulfillmentType && ctx.fulfillmentType !== 'DELIVERY') return no('offer is only valid for delivery orders');
+        const fee = ctx.deliveryFee ?? 0;
+        return fee > 0 ? ok(fee, [], { type: 'FREE_DELIVERY' }) : no('delivery is already free for this order');
+      }
       const { lines, subtotal } = scopedLines(offer, ctx.cart);
       if (subtotal <= 0) return no('no eligible items in cart');
       let raw = num(offer.flatOff, 0);
@@ -513,12 +491,18 @@ function evaluateReward(offer: OfferRow, ctx: OfferContext): OfferEvalResult {
       const comboPrice = num(cfg.comboPrice, 0);
       if (items.length === 0 || comboPrice <= 0) return no('combo discount misconfigured');
 
-      const cartByItem = new Map(ctx.cart.map((l) => [l.menuItemId, l]));
+      // The same dish may be listed twice in the offer, and stand on several cart lines (sizes).
+      const needed = new Map<string, number>();
+      for (const i of items) needed.set(i.id, (needed.get(i.id) ?? 0) + Math.max(1, Math.floor(num(i.qty, 1))));
       let regularTotal = 0;
-      for (const need of items) {
-        const have = cartByItem.get(need.id);
-        if (!have || have.quantity < need.qty) return no(`combo requires ${need.qty}× of each item`);
-        regularTotal += have.unitPrice * need.qty;
+      for (const [id, qty] of needed) {
+        let left = qty;
+        for (const l of ctx.cart.filter((c) => c.menuItemId === id).sort((a, b) => a.unitPrice - b.unitPrice)) {
+          const take = Math.min(left, l.quantity);
+          regularTotal += l.unitPrice * take;
+          left -= take;
+        }
+        if (left > 0) return no(`combo requires ${qty}× of each item`);
       }
       const raw = Math.max(0, regularTotal - comboPrice);
       const amt = Math.min(raw, maxCap);
@@ -530,8 +514,10 @@ function evaluateReward(offer: OfferRow, ctx: OfferContext): OfferEvalResult {
       const itemId = String(cfg.itemId ?? '');
       const threshold = num(cfg.threshold, 0);
       if (!itemId || threshold <= 0) return no('free-item offer misconfigured');
-      if (ctx.subtotal < threshold) return no(`add ₹${threshold - ctx.subtotal} more to qualify`);
       const line = ctx.cart.find((l) => l.menuItemId === itemId);
+      // The free unit does not count toward its own threshold.
+      const paid = ctx.subtotal - (line?.unitPrice ?? 0);
+      if (paid < threshold) return no(`add ₹${clampTwo(threshold - paid)} more to qualify`);
       if (!line) return no('add the gift item to your cart to claim');
       // Discount = price of ONE unit of the gift item.
       const amt = Math.min(line.unitPrice, maxCap);
@@ -555,9 +541,7 @@ export function evaluateOffer(offer: OfferRow, ctx: OfferContext): OfferEvalResu
  * Rank a set of offers and pick the best winning combination for the cart.
  *
  * Non-stackable wins:    one offer, highest priority, then highest amountOff.
- * Stackable wins:        sum of all stackable offers whose discounts don't
- *                        target the same cart line (we keep the first that
- *                        claims a line, drop the rest). Falls back to the
+ * Stackable wins:        sum of all stackable offers. Falls back to the
  *                        best non-stackable if the bundle is worth less.
  */
 export interface PickResult {
@@ -578,19 +562,10 @@ export function pickBestOffers(offers: OfferRow[], ctx: OfferContext): PickResul
 
   const bestSingle = eligible[0];
 
-  // Build a stackable bundle (greedy by sorted order, skip if any line conflicts).
-  const claimedLines = new Set<string>();
-  const stackBundle: typeof eligible = [];
-  let stackTotal = 0;
-  for (const e of eligible) {
-    if (!e.offer.stackable) continue;
-    // Allow a stackable offer in only if it doesn't touch a previously-claimed line.
-    if (e.result.affectedItemIds.some((id) => claimedLines.has(id))) continue;
-    stackBundle.push(e);
-    e.result.affectedItemIds.forEach((id) => claimedLines.add(id));
-    stackTotal += e.result.amountOff;
-  }
-  stackTotal = clampTwo(stackTotal);
+  // All stackable offers add up, the same as a typed code on top of them (chooseDiscounts).
+  // pricing() keeps the sum within the food value.
+  const stackBundle = eligible.filter((e) => e.offer.stackable);
+  const stackTotal = clampTwo(stackBundle.reduce((s, e) => s + e.result.amountOff, 0));
 
   if (stackTotal > bestSingle.result.amountOff && stackBundle.length > 1) {
     return { winners: stackBundle, totalAmountOff: stackTotal, evaluations };
@@ -673,6 +648,7 @@ export async function loadAndApplyOffers(
     subtotal: ctx.subtotal,
     channel: ctx.channel,
     fulfillmentType: ctx.fulfillmentType ?? null,
+    deliveryFee: ctx.deliveryFee,
     branchId: ctx.branchId,
     restaurantId: ctx.restaurantId,
     customerOrderCount,
@@ -680,18 +656,14 @@ export async function loadAndApplyOffers(
     customerRedemptionsForOffer: 0, // applied per offer below
     now
   };
-  const picked = pickBestOffers(enriched as unknown as OfferRow[], evalCtx);
-
-  // Drop offers this customer has used up BEFORE picking, so a used-up best offer cannot hide the next best.
-  const usable = enriched.filter((o) => (redemptionsByOffer.get(o.id) ?? 0) < o.perUserLimit);
-  const { winners, totalAmountOff } = usable.length === enriched.length ? picked : pickBestOffers(usable as unknown as OfferRow[], evalCtx);
-
-  // Re-attach customerRedemptionsForOffer to each evaluation entry for UI.
-  const annotatedEvals = picked.evaluations.map((e) => ({
-    offer: e.offer,
-    result: e.result,
-    customerRedemptions: redemptionsByOffer.get(e.offer.id) ?? 0
-  }));
+  // Offers this customer has used up are out BEFORE picking, so a used-up best offer cannot hide the next best,
+  // and they are listed as used up.
+  const usedUp = (o: { id: string; perUserLimit: number }) => (redemptionsByOffer.get(o.id) ?? 0) >= o.perUserLimit;
+  const { winners, totalAmountOff, evaluations } = pickBestOffers(enriched.filter((o) => !usedUp(o)) as unknown as OfferRow[], evalCtx);
+  const annotatedEvals = [
+    ...evaluations,
+    ...enriched.filter(usedUp).map((offer) => ({ offer: offer as unknown as OfferRow, result: no('per-customer limit reached') }))
+  ].map((e) => ({ ...e, customerRedemptions: redemptionsByOffer.get(e.offer.id) ?? 0 }));
 
   return {
     winners,
