@@ -39,7 +39,7 @@ on:
         description: "clean-start-apply only: the number called expect in the audit log entry golive.clean.preview"
         type: string
       keep_paid_records:
-        description: "clean-start only: keep orders with real online payments, without the person's details (same choice for preview and apply)"
+        description: "clean-start only: keep orders really paid through Razorpay, without the person's details (same choice for preview and apply)"
         type: boolean
         default: false
       include_recent_paid:

@@ -5,7 +5,7 @@
  *
  *   cd /opt/restaurant-manager && bash scripts/server-ops.sh clean-start-preview
  *   bash scripts/server-ops.sh clean-start-apply 123      # 123 = "expect" from the preview; makes the backup first
- *   --keep-paid-records     orders with real online payments stay, without the person's details (give it to both)
+ *   --keep-paid-records     orders really paid through Razorpay stay, without the person's details (give it to both)
  *   --include-recent-paid   also when an active order was paid online in the last 24 hours and not refunded
  *
  * Through GitHub (public logs) only as Server ops: it shows the lines that start with "clean-start:", without numbers.

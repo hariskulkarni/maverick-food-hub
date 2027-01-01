@@ -154,6 +154,7 @@ async function files(before: number, remove: boolean) {
   return out;
 }
 
+/** keepPaidRecords: orders really paid through Razorpay stay. Other online payments go. */
 export interface CleanStartOptions { keepPaidRecords?: boolean }
 
 /** Fills the temporary tables and counts. Real money: paid online, not with the mock provider or Razorpay test keys. */
@@ -178,7 +179,7 @@ async function prepare(tx: Tx, { keepPaidRecords = false }: CleanStartOptions) {
     UNION ALL
     SELECT NULL, v."code", v."status"::text, 'table deposit', v."depositPaymentRef", v."depositAmount", 0, v."createdAt", v."createdAt", NULL
     FROM "Reservation" v WHERE v."depositPaid" AND v."depositPaymentRef" IS NOT NULL AND v."depositPaymentRef" NOT LIKE 'mock%'`;
-  await tx.$executeRawUnsafe(`CREATE TEMP TABLE kept_order ON COMMIT DROP AS SELECT DISTINCT oid FROM paid WHERE ${keepPaidRecords === true} AND oid IS NOT NULL`);
+  await tx.$executeRawUnsafe(`CREATE TEMP TABLE kept_order ON COMMIT DROP AS SELECT DISTINCT oid FROM paid WHERE ${keepPaidRecords === true} AND oid IS NOT NULL AND provider = 'razorpay'`);
 
   const finished = [...DONE, 'COMPLETED', 'NO_SHOW'];
   const [n] = await tx.$queryRaw<Record<string, number>[]>`

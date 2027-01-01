@@ -240,17 +240,18 @@ describe('clean start', () => {
     expect((await previewCleanStart()).expect).toBe(3);
   });
 
-  it('can keep the orders that were really paid, without the person', async () => {
+  it('can keep the orders really paid through Razorpay, without the person', async () => {
     await backupAt(1);
     await applyCleanStart({ expect: (await previewCleanStart()).expect, listDir, includeRecentPaid: true });
     await fill();
     const cash = await prisma.order.create({ data: { code: `CS-${uid()}`, branchId: made.Branch!.id as string, customerId: customer, status: 'DELIVERED', subtotal: 1, total: 1, paymentMethod: 'COD' } });
+    const other = await prisma.order.create({ data: { code: `CS-${uid()}`, branchId: made.Branch!.id as string, customerId: customer, status: 'DELIVERED', subtotal: 1, total: 1, paymentMethod: 'PHONEPE', payments: { create: { method: 'PHONEPE', status: 'CAPTURED', amount: 1, providerName: 'phonepe', gatewayPaymentId: `pp-${uid()}` } } } });
     const p = await previewCleanStart({ keepPaidRecords: true });
-    expect(p).toMatchObject({ orders: 1, keptOrders: 1, customers: 1, riders: 1, expect: 3 });
-    await applyCleanStart({ expect: 3, listDir, keepPaidRecords: true });
+    expect(p).toMatchObject({ orders: 2, keptOrders: 1, paidOrders: 2, customers: 1, riders: 1, expect: 4 });
+    await applyCleanStart({ expect: 4, listDir, keepPaidRecords: true });
 
     expect(await prisma.order.findMany({ select: { id: true } })).toEqual([{ id: made.Order!.id }]);
-    expect(await prisma.order.count({ where: { id: cash.id } })).toBe(0);
+    expect(await prisma.order.count({ where: { id: { in: [cash.id, other.id] } } })).toBe(0);
     for (const t of ['Payment', 'Refund', 'OrderItem', 'PgPaymentAttempt', 'PgFinancialEvent', 'PgBankTransaction']) expect(await client(t).findFirst(), t).not.toBeNull();
     expect(await prisma.user.findUnique({ where: { id: customer } })).toMatchObject({ name: 'Deleted account', phone: null, email: null });
     expect(await prisma.user.findUnique({ where: { id: rider } })).toBeNull();
