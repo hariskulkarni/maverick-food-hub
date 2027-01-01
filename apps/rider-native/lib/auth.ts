@@ -10,6 +10,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { AppState } from 'react-native';
 import { api, ApiError, setAuthToken, type Rider } from './api';
 import { saveBackgroundToken, stopDeliveryTracking } from './background-location';
+import { noteNoticeAccepted } from './device-context';
 import { clearSavedRoute } from './use-rider-route';
 import { attestDeviceIntegrity } from './integrity';
 
@@ -107,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // background token copy before the session goes away.
     await stopDeliveryTracking({ clearQueue: true }).catch(() => {});
     void clearSavedRoute();
+    noteNoticeAccepted(false); // the next rider on this phone reads the notice
     await Promise.all([
       saveBackgroundToken(null),
       SecureStore.deleteItemAsync(TOKEN_KEY),

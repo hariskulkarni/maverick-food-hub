@@ -164,6 +164,10 @@ export interface RiderMe {
   dedicatedRestaurant: { id: string; name: string } | null;
   /** Profile photo — relative to API_BASE for local storage, absolute for S3, or null. */
   avatarUrl: string | null;
+  /** 2: the server knows the phone settings in `device`. Older servers do not say. */
+  deviceFields?: number;
+  /** The rider agreement of today. Absent on older servers. */
+  agreement?: { version: string; accepted: boolean };
 }
 
 /** What POST /api/rider/online returns — the updated rider profile row. */

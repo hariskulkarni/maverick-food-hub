@@ -43,8 +43,8 @@ import { BreakModeCard } from '../../components/break-mode-card';
 import { StopList } from '../../components/stop-list';
 import { useRiderLocation } from '../../lib/use-rider-location';
 import { pickTrackedOrderId, syncDeliveryTracking } from '../../lib/delivery-tracking';
-import { hasBackgroundPermission, stopDeliveryTracking } from '../../lib/background-location';
-import { readDeviceContext } from '../../lib/device-context';
+import { hasBackgroundPermission, sendingStatus, stopDeliveryTracking } from '../../lib/background-location';
+import { noteServerFields, noticeAccepted, readDeviceContext } from '../../lib/device-context';
 import { attestDeviceIntegrity } from '../../lib/integrity';
 
 /** A square quick-action tile on the dashboard. */
@@ -181,18 +181,23 @@ function notifySetOffline() {
   );
 }
 
-/** Background-location disclosure: offered once per session when going online without it. */
+/**
+ * Location notice: offered once per session when going online without background
+ * permission, or when the notice has changed since the rider accepted it (only
+ * a server that knows the phone settings has the new notice).
+ */
 let backgroundOfferShown = false;
-async function offerBackgroundLocation() {
-  if (backgroundOfferShown) return;
+async function offerBackgroundLocation(me: RiderMe | null): Promise<boolean> {
+  if (backgroundOfferShown) return false;
   try {
-    if (await hasBackgroundPermission()) return;
-    const bg = await Location.getBackgroundPermissionsAsync();
-    if (!bg.canAskAgain) return;
+    if (await hasBackgroundPermission()) {
+      if ((me?.deviceFields ?? 0) < 2 || (await noticeAccepted())) return false;
+    } else if (!(await Location.getBackgroundPermissionsAsync()).canAskAgain) return false;
     backgroundOfferShown = true;
     router.push('/location-disclosure');
+    return true;
   } catch {
-    // Permission APIs unavailable — foreground tracking still works.
+    return false; // Permission APIs unavailable — foreground tracking still works.
   }
 }
 
@@ -238,6 +243,7 @@ export default function DashboardScreen() {
       if (onlineRef.current && !meRes.online) notifySetOffline();
       setOnline(meRes.online);
       setMe(meRes);
+      noteServerFields(meRes.deviceFields);
       setAssignments(list);
       setLastSyncedAt(Date.now());
       // Start / retarget / stop background delivery tracking to match.
@@ -273,7 +279,7 @@ export default function DashboardScreen() {
     try {
       const [gps, device] = await Promise.all([
         Location.hasServicesEnabledAsync().catch(() => true),
-        readDeviceContext().catch(() => undefined),
+        sendingStatus().then((s) => readDeviceContext(s.queued)).catch(() => undefined),
       ]);
       const res = await api.heartbeat(gps, device);
       setLastSyncedAt(Date.now());
@@ -344,8 +350,8 @@ export default function DashboardScreen() {
         // Device attestation (Play Integrity) at shift start — best-effort.
         void attestDeviceIntegrity();
         // Keep the rider live while the phone is locked / in another app.
-        const running = await syncDeliveryTracking(assignments, true);
-        if (!running) void offerBackgroundLocation();
+        await syncDeliveryTracking(assignments, true);
+        void offerBackgroundLocation(me);
       }
     } catch (e) {
       setOnline(!next); // revert on failure

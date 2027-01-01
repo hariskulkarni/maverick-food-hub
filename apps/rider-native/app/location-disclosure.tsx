@@ -16,10 +16,9 @@ import * as Location from 'expo-location';
 import { ScreenHeader } from '../components/screen-header';
 import { api } from '../lib/api';
 import { startDeliveryTracking, startOnlineTracking } from '../lib/background-location';
+import { noteNoticeAccepted } from '../lib/device-context';
+import { LOCATION_NOTICE } from '../lib/tracking-core';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
-
-/** Must match RIDER_CONSENT.location.version on the server; change both when this text changes. */
-const NOTICE_VERSION = '2026-12-29';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -49,7 +48,7 @@ export default function LocationDisclosureScreen() {
     setBusy(true);
     try {
       // Stored with version and time. Tracking still works if this one call fails; it is asked again next time.
-      await api.recordConsent('location', NOTICE_VERSION).catch(() => {});
+      await api.recordConsent('location', LOCATION_NOTICE).then(() => noteNoticeAccepted(true)).catch(() => {});
       const fg = await Location.requestForegroundPermissionsAsync();
       if (fg.status !== 'granted') {
         Alert.alert(
@@ -93,8 +92,8 @@ export default function LocationDisclosureScreen() {
           <Text style={styles.heroTitle}>Flavrly uses your location in the background while you&apos;re online</Text>
           <Text style={styles.heroBody}>
             Flavrly collects your phone&apos;s location to offer you nearby orders and to enable live order
-            tracking, even when the app is closed, in the background, or the screen is locked, but only while
-            you are online or on an active delivery. Go offline and it stops.
+            tracking, even when the app is closed, in the background, or the screen is locked. It does this while
+            you are online, also between orders, and on a delivery you accepted. Go offline and it stops.
           </Text>
         </View>
 
@@ -102,12 +101,12 @@ export default function LocationDisclosureScreen() {
           <Point
             icon="locate-outline"
             title="What we collect"
-            body="Your location about every 30 seconds while you are online and waiting for orders, and your precise GPS location and speed about every 15 seconds or 30 metres while you are on a delivery."
+            body="Your location about once or twice a minute while you are online and waiting for orders, and your precise GPS location and speed about every 15 seconds or 30 metres while you are on a delivery."
           />
           <Point
             icon="phone-portrait-outline"
             title="Device and network info"
-            body="While you are online we also send your phone model, Android/iOS version, Flavrly app version, network type (Wi-Fi or mobile data, and 4G/5G when your phone reports it) and battery level and charging status, plus the times you go online or offline or lose signal. This helps support fix tracking and connection problems. We never read your IMEI, the other apps on your phone, or your calls."
+            body="While you are online we also send your phone model, Android/iOS version, Flavrly app version, network type (Wi-Fi or mobile data, and 4G/5G when your phone reports it) and battery level and charging status, plus the times you go online or offline or lose signal. We also send the phone settings that can stop tracking: the location permission and whether it is precise, the location switch, power saver, battery limits for Flavrly, whether notifications are allowed, and how many positions are waiting on your phone. This helps support fix tracking and connection problems. Only Flavrly staff see it, not restaurants or customers. We never read your IMEI, the other apps on your phone, or your calls."
           />
           <Point
             icon="people-outline"

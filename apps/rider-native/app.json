@@ -64,8 +64,8 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Flavrly Rider uses your location to share live delivery tracking with customers and to offer you nearby orders while you're online.",
-          "locationAlwaysAndWhenInUsePermission": "During an active delivery, Flavrly Rider keeps sharing your location in the background (even while you use Google Maps or your phone is locked) so customers can track their order live and for your safety. It stops when the delivery ends, you go offline or sign out.",
-          "locationAlwaysPermission": "During an active delivery, Flavrly Rider keeps sharing your location in the background so customers can track their order live and for your safety. It stops when the delivery ends.",
+          "locationAlwaysAndWhenInUsePermission": "While you are online, also between orders, Flavrly Rider shares your location in the background (even while you use Google Maps or your phone is locked) to offer you nearby orders, so customers can track their order live, and for your safety. It stops when you go offline or sign out.",
+          "locationAlwaysPermission": "While you are online, also between orders, Flavrly Rider shares your location in the background to offer you nearby orders, so customers can track their order live, and for your safety. It stops when you go offline.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
