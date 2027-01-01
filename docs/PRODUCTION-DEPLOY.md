@@ -451,7 +451,9 @@ Fallback: set `NOTIFIER_SMS="fast2sms"` and provide `FAST2SMS_API_KEY` if you wa
    SMTP_SECURE="false"
    ```
 
-Brevo (free 300 emails/day) or a Hostinger mailbox works too. Add the provider's DNS records (SPF, DKIM) for the domain, put the SMTP login and key in the GitHub Actions secrets `SMTP_USER` and `SMTP_PASS`, and run Actions → "Configure email". It checks the login with the mail server before it changes anything.
+Brevo (free 300 emails/day) or a Hostinger mailbox works too. Add the provider's DNS records (SPF, DKIM) for the domain, put the SMTP login and key in the GitHub Actions secrets `SMTP_USER` and `SMTP_PASS`, and run Actions → "Configure email". It sends one test mail from the sender to itself and changes nothing when the mail server refuses it. With Hostinger and Zoho leave the sender empty: it must be the mailbox that signs in, not an alias.
+
+The same run can set the support, privacy and careers addresses shown on the public pages. Fill them in only once each address receives mail, then run Actions → "Deploy to VPS": they are fixed when the site is built.
 
 ---
 
