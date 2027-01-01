@@ -89,8 +89,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-/** Set while a dish is outside its own schedule. */
-const dishNotServed = (dish: { availabilities?: ScheduleRow[] }, now: Date): string | null => {
+/** Set while a dish is outside its own schedule, or has no price anywhere (checkout refuses it). */
+const dishNotServed = (dish: any, now: Date): string | null => {
+  const prices = [dish.price, ...(dish.variants ?? []).map((v: any) => v.price), ...(dish.modifierGroups ?? []).flatMap((g: any) => g.options.map((o: any) => o.priceDelta))];
+  if (!prices.some((p) => Number(p) > 0)) return 'Not available now';
   const status = isDishAvailableNow(dish.availabilities, now);
   return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
 };

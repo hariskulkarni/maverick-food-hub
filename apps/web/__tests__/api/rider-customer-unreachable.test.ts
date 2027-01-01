@@ -23,6 +23,8 @@ vi.mock('@/server/orders', () => {
     }
   };
 });
+const tell = vi.hoisted(() => vi.fn());
+vi.mock('@/server/push/staff-orders', () => ({ pushCustomerUnreachableToStaff: tell }));
 vi.mock('@/server/db', () => ({
   prisma: {
     riderProfile: { findUnique: async ({ where }: any) => (where.userId === 'u1' ? { id: 'rp1' } : { id: 'rp-other' }) },
@@ -50,6 +52,7 @@ beforeEach(() => {
   transitions.length = 0;
   escalations.length = 0;
   assignmentUpdates.length = 0;
+  tell.mockReset().mockReturnValue(new Promise(() => {})); // a hanging push must not hold up the rider
   transitionImpl = async () => ({});
 });
 
@@ -80,6 +83,7 @@ describe('POST customer-unreachable', () => {
     expect(escalations).toEqual([
       { orderId: 'o1', type: 'CUSTOMER_UNREACHABLE', severity: 'HIGH', message: 'Rider could not reach customer: Called twice, no answer' }
     ]);
+    expect(tell.mock.calls).toEqual([['o1']]);
   });
 
   it('works without a body/note and does not double-open an escalation', async () => {
@@ -96,6 +100,7 @@ describe('POST customer-unreachable', () => {
     expect(r.status).toBe(409);
     expect((await r.json()).error).toMatch(/reached the customer/);
     expect(assignmentUpdates).toHaveLength(0);
+    expect(tell).not.toHaveBeenCalled();
     expect(escalations).toHaveLength(0);
   });
 

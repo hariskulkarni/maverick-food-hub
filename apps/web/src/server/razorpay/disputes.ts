@@ -64,6 +64,7 @@ export async function saveRazorpayDispute(owner: string, entity: unknown): Promi
     ownerId: owner,
     kind: 'dispute',
     entityId: e.id,
+    waitForPush: true,
     subject: lost ? `Razorpay dispute lost: ${e.id}` : `Razorpay dispute needs an answer${deadline ? ` by ${deadline} IST` : ''}`,
     body: [
       `Dispute ${e.id} for ₹${(e.amount / 100).toFixed(2)}${order ? ` on order ${order.code}` : ` on payment ${e.payment_id}`}.`,

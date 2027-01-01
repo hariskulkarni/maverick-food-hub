@@ -174,7 +174,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
     const r = await fetch(`/api/platform/riders/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approve: true }) });
     setBusy(false);
     if (!r.ok) return toast.error('Failed');
-    toast.success('Rider approved');
+    toast.success('Rider approved. Please call or WhatsApp the rider to tell them.');
     load();
   }
 

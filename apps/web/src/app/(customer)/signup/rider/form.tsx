@@ -28,9 +28,9 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
       <Card><CardContent className="p-6 text-center">
         <h2 className="display text-2xl font-semibold">Application received.</h2>
         <p className="mt-2 text-muted-foreground">
-          We've forwarded your details to the restaurant team. You'll get an SMS at <strong>{data.phone}</strong> when you're approved. Applied before, or already a rider? Check your status or sign in at
+          We've forwarded your details to the restaurant team. To see if you are approved, check your status or sign in at
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so the login page gets its own stricter script policy */}
-          <a href="/rider/login" className="text-primary underline ml-1">/rider/login</a> with that phone number.
+          <a href="/rider/login" className="text-primary underline ml-1">/rider/login</a> with <strong>{data.phone}</strong>.
         </p>
       </CardContent></Card>
     );

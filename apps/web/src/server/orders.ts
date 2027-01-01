@@ -299,6 +299,8 @@ export async function placeOrder(input: PlaceOrderInput) {
       // size-level price; modifier add-ons are never discounted, so we add the
       // modifier delta AFTER the happy-hour resolver runs.
       const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
+      // A dish saved without a price must not go out free. Gifts have their own line (freebies).
+      if (lineBasePrice + selections.modifierDelta <= 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
       const priced = priceForItem(
         { id: m.id, categoryId: m.category.id, price: lineBasePrice },
         hhRules,
@@ -1152,7 +1154,7 @@ export async function transitionOrder(
     }).catch((e) => log.error({ err: (e as Error).message, orderId, next }, 'order status sms failed'));
   }
   if (order.customer?.id && !quiet) {
-    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, readyAt: updated.estimatedReadyAt });
+    await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, fulfillmentType: order.fulfillmentType, readyAt: updated.estimatedReadyAt });
     if (next === OrderStatus.DELIVERED) {
       await requestFeedbackOnDelivered({
         orderId,

@@ -10,6 +10,7 @@ import { categoryFromProvider } from '@/server/integration-categories';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
 import { smtpHostError } from '@/server/smtp-host';
+import { phonePeConfigFromStored, sandboxOnLiveSite } from '@/server/payments/phonepe';
 
 const Body = z.object({ config: z.record(z.string(), z.string()) });
 
@@ -54,6 +55,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ prov
     if (f.required && !(config[f.key] && config[f.key].trim())) {
       return new Response(`Missing required field: ${f.label}`, { status: 400 });
     }
+  }
+
+  const phonePe = p === 'PHONEPE' ? phonePeConfigFromStored(config) : null;
+  if (phonePe && sandboxOnLiveSite(phonePe)) {
+    return Response.json({ ok: false, error: 'This is the live site. Choose Production and use your live PhonePe credentials.' }, { status: 422 });
   }
 
   const badHost = await smtpHostError(p, config);

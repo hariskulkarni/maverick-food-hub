@@ -11,6 +11,7 @@ import { Role, TicketType } from '@prisma/client';
 import { rateLimit } from '@/server/http/rate-limit';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { userCanAccessRestaurant } from '@/server/tenancy';
+import { pushToPlatformOps } from '@/server/safety/staff-alert';
 
 const Body = z.object({
   orderId: z.string().trim().max(64).optional(),
@@ -75,5 +76,6 @@ export async function POST(req: NextRequest) {
     },
     select: { id: true, status: true, createdAt: true }
   });
+  void pushToPlatformOps({ title: 'New support ticket', body: 'Open Support to read and answer it.', url: '/platform/support', tag: `ticket-${ticket.id}` }, 'support.ticket.staff');
   return Response.json({ ticket });
 }

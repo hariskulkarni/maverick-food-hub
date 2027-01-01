@@ -15,6 +15,7 @@
  */
 import type { HelpAudience, HelpLanguage } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { readableBy, seesPlatformHelp } from './audience';
 import { log } from '@/server/log';
 import { HL_END, HL_START } from '@/lib/help-markdown';
 
@@ -80,6 +81,7 @@ async function ftsSearch(q: string, o: Required<SearchOpts>): Promise<SearchHit[
       WHERE a.status = 'PUBLISHED'
         AND a.language = ${o.language}::"HelpLanguage"
         AND a.audience && ${o.audiences}::text[]::"HelpAudience"[]
+        AND (${seesPlatformHelp(o.audiences)} OR a."appArea" IS NULL OR a."appArea" NOT LIKE 'platform.%')
         AND a."searchVector" @@ q.query
       ORDER BY rank DESC, a."viewCount" DESC
       LIMIT ${o.limit}
@@ -109,6 +111,7 @@ async function fuzzySearch(q: string, o: Required<SearchOpts>): Promise<SearchHi
       WHERE a.status = 'PUBLISHED'
         AND a.language = ${o.language}::"HelpLanguage"
         AND a.audience && ${o.audiences}::text[]::"HelpAudience"[]
+        AND (${seesPlatformHelp(o.audiences)} OR a."appArea" IS NULL OR a."appArea" NOT LIKE 'platform.%')
     ) s
     WHERE s.rank > 0.3
     ORDER BY s.rank DESC
@@ -123,7 +126,7 @@ async function basicSearch(q: string, o: Required<SearchOpts>): Promise<SearchHi
     where: {
       status: 'PUBLISHED',
       language: o.language,
-      audience: { hasSome: o.audiences },
+      ...readableBy(o.audiences),
       OR: words.flatMap((w) => [
         { title: { contains: w, mode: 'insensitive' as const } },
         { summary: { contains: w, mode: 'insensitive' as const } },

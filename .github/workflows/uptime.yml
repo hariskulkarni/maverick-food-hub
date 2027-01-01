@@ -2,13 +2,14 @@ name: Uptime
 # Asks the public site from outside the server whether it works. When it does not, one GitHub issue
 # is opened (GitHub e-mails the owner), commented on while it lasts, and closed on recovery.
 #
-# Minutes: a private repo on the free plan has 2,000 a month, shared with CI, and every run counts
-# as at least one. 17 runs a day is about 520 a month. Every 5 minutes would need 8,900.
+# The repo is public, so minutes are free. Some GitHub machines cannot reach the server at all, so
+# "down" is reported only when two runs in a row, on two machines, say so.
 on:
   schedule:
-    - cron: '17 2-18 * * *' # hourly, 07:47 to 23:47 IST
+    - cron: '4-59/15 * * * *' # every 15 minutes, day and night
   workflow_dispatch:
 permissions:
+  actions: read
   issues: write
 concurrency:
   group: uptime
@@ -34,6 +35,8 @@ jobs:
               --jq "map(select(.title == \"$1\" and .author.is_bot)) | .[0].number // empty") || return 1
             if [ "$2" = true ] && [ -z "$n" ]; then
               gh issue create --title "$1" --assignee "$OWNER" --body "$3 Checked by $RUN_URL. This issue closes itself on recovery."
+            elif [ "$2" = true ] && [ "$(date +%-M)" -ge 15 ]; then
+              echo "Issue #$n is open already; commented on about once an hour."
             elif [ "$2" = true ]; then
               gh issue comment "$n" --body "Still failing. $3 $RUN_URL"
             elif [ -n "$n" ]; then
@@ -48,14 +51,18 @@ jobs:
           done
           echo "HTTP $code"
           down=true; if [ "$code" = 200 ]; then down=false; fi
+          if [ "$down" = true ]; then
+            last=$(gh run list --workflow uptime.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion // ""') || last=""
+            if [ "$last" != failure ]; then echo "First failure. The next run decides."; exit 1; fi
+          fi
           report "Flavrly is down" "$down" "The health check answered HTTP $code (000 = no answer) three times."
-          # Up, but the nightly backup failed or is too old.
+          # Up, but the backup is bad, the jobs have stopped or a serious alert is open.
           if [ "$down" = false ]; then
             status=$(jq -r '.status // "unknown"' body.json) || status=unknown
             echo "status: $status"
             case "$status" in
-              ok) report "Flavrly backup needs attention" false "" ;;
-              degraded) report "Flavrly backup needs attention" true "The site works, but there is no recent good backup. Run Server ops, backup-status." ;;
+              ok) report "Flavrly needs attention" false "" ;;
+              degraded) report "Flavrly needs attention" true "The site works, but something behind it does not. Sign in as super admin and open Observability, Alerts." ;;
             esac
           fi
           [ "$down" = false ]

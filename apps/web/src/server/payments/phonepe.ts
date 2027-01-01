@@ -35,6 +35,7 @@ import {
 import { paymentStatusFromPhonePe, phonePeErrorMessage, toPhonePeState } from './phonepe-events';
 import { getConfigInherited } from '../integrations';
 import { brand } from '@/lib/brand';
+import { keyModeHere } from './razorpay-creds';
 
 export const PHONEPE_PROVIDER_NAME = 'phonepe';
 
@@ -73,6 +74,9 @@ export function phonePeConfigFromStored(c: Record<string, string> | null | undef
     webhookPassword: c.webhookPassword || undefined,
   };
 }
+
+/** Practice credentials on the live site: a customer could pay pretend money and the kitchen would cook the order. */
+export const sandboxOnLiveSite = (c: Pick<PhonePeConfig, 'env'>): boolean => c.env === 'SANDBOX' && keyModeHere() === 'live';
 
 /**
  * PhonePe credentials for a restaurant.

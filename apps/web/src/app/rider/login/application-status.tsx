@@ -116,8 +116,8 @@ export function ApplicationStatus({ phone }: { phone: string }) {
           <p className="text-muted-foreground">Applied on {fmtDate(result.createdAt)}</p>
           {result.status === 'PENDING' && (
             <p className="rounded-xl bg-warning/10 p-3">
-              <span className="font-semibold">Under review.</span> Our team is checking your application. You&apos;ll get an SMS when it&apos;s
-              approved — then sign in above with the same number.
+              <span className="font-semibold">Under review.</span> Our team is checking your application. Check this page again later, or
+              sign in above with the same number once it is approved.
             </p>
           )}
           {result.status === 'APPROVED' && (

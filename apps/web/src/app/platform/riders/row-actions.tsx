@@ -15,7 +15,7 @@ export function PlatformRiderActions({ id }: { id: string }) {
         const r = await fetch(`/api/platform/rider-applications/${id}/approve`, { method: 'POST' });
         setBusy(false);
         if (!r.ok) return toast.error('Failed: ' + (await r.text()));
-        toast.success('Rider approved');
+        toast.success('Rider approved. Please call or WhatsApp the rider to tell them.');
         router.refresh();
       }}><Check className="size-4" /> Approve</Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={async () => {

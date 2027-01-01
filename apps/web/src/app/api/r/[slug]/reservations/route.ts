@@ -23,6 +23,7 @@ import { log } from '@/server/log';
 import { brand } from '@/lib/brand';
 import { resolveBranchForSlug, serializeReservation } from './_helpers';
 import { phoneGateResponse } from '@/server/customer-phone';
+import { pushNewBookingToStaff } from '@/server/push/staff-orders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -129,8 +130,9 @@ export async function POST(
     return Response.json({ error: (e as Error).message }, { status: 409 });
   }
 
-  // Re-fetch the serialized reservation (with table name) for any response path.
+  // The booking is confirmed: tell the restaurant, and re-fetch it (with table name) for the answer.
   const finalize = async (status: number) => {
+    void pushNewBookingToStaff(created.id);
     const withTable = await prisma.reservation.findUniqueOrThrow({
       where: { id: created.id },
       include: { table: { select: { name: true } } },
