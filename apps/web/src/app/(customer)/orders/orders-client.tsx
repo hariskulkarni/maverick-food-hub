@@ -7,6 +7,7 @@
  */
 import Link from 'next/link';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { OrderStatusBadge } from '@/components/order-status-badge';
@@ -21,6 +22,8 @@ export interface OrderRow {
   id: string;
   code: string;
   status: string;
+  fulfillmentType: string;
+  restaurantName: string;
   placedAt: string;
   total: number | string;
   payment: string;
@@ -36,6 +39,7 @@ export function OrdersClient({ orders }: { orders: OrderRow[] }) {
     | { order: OrderRow; existing: FeedbackLite | null; readOnly: boolean }
     | null
   >(null);
+  const router = useRouter();
   const [refreshKey, setRefreshKey] = useState(0);
 
   function openFor(orderId: string) {
@@ -63,8 +67,9 @@ export function OrdersClient({ orders }: { orders: OrderRow[] }) {
                     <Link href={`/orders/${o.id}`} className="font-semibold hover:text-primary">
                       {o.code}
                     </Link>
-                    <OrderStatusBadge status={o.status} />
+                    <OrderStatusBadge status={o.status} fulfillmentType={o.fulfillmentType} />
                   </div>
+                  <div className="text-sm font-medium mt-1" translate="no">{o.restaurantName}</div>
                   <div className="text-sm text-muted-foreground mt-1">{fmtDate(o.placedAt)}</div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
@@ -100,10 +105,9 @@ export function OrdersClient({ orders }: { orders: OrderRow[] }) {
             if (!v) setDialog(null);
           }}
           onSaved={() => {
-            // Trigger a refetch of the banner; the row will pick up the new
-            // feedback on the next server render (after the user navigates or
-            // refreshes), which is fine for v1.
+            // The banner loads its own list; the rows come from the server.
             setRefreshKey((k) => k + 1);
+            router.refresh();
             setDialog(null);
           }}
         />

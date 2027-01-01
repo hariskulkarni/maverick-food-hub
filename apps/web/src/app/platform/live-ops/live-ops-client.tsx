@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DetailDrawer, DrawerSection, PanelLoadError, panelLoadError } from '@/components/admin/detail-drawer';
 import { reportApiError } from '@/lib/api-error';
+import { itemOptions } from '@/lib/kot';
 import Link from 'next/link';
 import {
   AlertTriangle, Clock, Bike, Phone, Wallet, RefreshCw, ArrowUpRight, Loader2, Check,
@@ -317,7 +318,10 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           {o.items.map((i: any) => (
             <li key={i.id} className="p-3 flex items-center gap-3">
               <span className="text-muted-foreground w-8 text-right tabular-nums">{i.quantity}×</span>
-              <span className="flex-1 truncate" translate="no">{i.name}</span>
+              <span className="min-w-0 flex-1" translate="no">
+                {i.name}
+                {itemOptions(i) && <span className="block text-xs text-muted-foreground">{itemOptions(i)}</span>}
+              </span>
               <span className="font-mono tabular-nums">₹{(Number(i.unitPrice) * i.quantity).toLocaleString('en-IN')}</span>
             </li>
           ))}

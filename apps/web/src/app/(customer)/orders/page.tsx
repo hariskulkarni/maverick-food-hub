@@ -17,6 +17,7 @@ export default async function OrdersPage() {
     where: { customerId: session.user.id },
     include: {
       items: true,
+      branch: { select: { restaurant: { select: { name: true } } } },
       payments: { select: { status: true, method: true } },
       assignment: { select: { deliveredAt: true } },
       // No staff ids or flag reason: the row goes to the browser.
@@ -37,6 +38,8 @@ export default async function OrdersPage() {
       id: o.id,
       code: o.code,
       status: o.status,
+      fulfillmentType: o.fulfillmentType,
+      restaurantName: o.branch.restaurant.name,
       placedAt: (o.placedAt as Date).toISOString(),
       total: o.total.toString(),
       payment: PAYMENT_STATE_LABEL[orderPaymentState(o)],
