@@ -99,8 +99,13 @@ const choicesOf = (m: any, rules: Parameters<typeof priceForItem>[1], now: Date)
   })),
 });
 
-export default async function RestaurantPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function RestaurantPage({ params, searchParams }: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
+  // A printed QR code carries the coupon or the table in the query.
+  const query = new URLSearchParams(Object.entries(await searchParams).flatMap(([k, v]) => [v ?? []].flat().map((x) => [k, x]))).toString();
   const {
     restaurant,
     branch,
@@ -128,7 +133,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
     openStatus,
     acceptingOrders,
     canOrderForLater,
-  } = await loadRestaurantPageData(slug);
+  } = await loadRestaurantPageData(slug, query && `?${query}`);
   const reviews = await loadPublicReviews(restaurant.id, { pageSize: 3 }).catch(() => null);
 
   // When the branch is closed we dim the menu surfaces (apply opacity-60 to

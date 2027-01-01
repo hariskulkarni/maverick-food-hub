@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/server/db';
 import { loadPublicReviews } from '@/server/reviews/public';
+import { movedOrNotFound } from '../page-data';
 import { Aggregate } from '../reviews-section';
 import { ReviewsList } from './reviews-list';
 
@@ -16,7 +17,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ReviewsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const r = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true, name: true, status: true } });
-  if (r?.status !== 'ACTIVE') notFound();
+  if (!r) return movedOrNotFound(slug, '/reviews');
+  if (r.status !== 'ACTIVE') notFound();
   const data = await loadPublicReviews(r.id, { pageSize: 10 });
   return (
     <div className="container py-8 max-w-3xl">

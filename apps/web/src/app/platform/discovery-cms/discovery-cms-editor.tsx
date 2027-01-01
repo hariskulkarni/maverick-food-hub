@@ -377,7 +377,7 @@ function CarouselTab({ cfg, patch, setCfg }: { cfg: DiscoveryConfig; patch: Patc
                   </>
                 )}
                 <Field label="Alt text" hint="Describes the slide for accessibility + SEO."><Text value={s.alt} onChange={(v) => update(i, { alt: v })} max={240} placeholder="Wok & Sizzler — wok-tossed happiness…" /></Field>
-                <Field label={(s.mediaType ?? 'image') === 'video' ? 'Video click link (optional)' : 'Image click link (optional)'} hint="Where the WHOLE banner goes when tapped, e.g. /r/wok-sizzler"><Text value={s.href} onChange={(v) => update(i, { href: v })} placeholder="/r/some-restaurant" /></Field>
+                <Field label={(s.mediaType ?? 'image') === 'video' ? 'Video click link (optional)' : 'Image click link (optional)'} hint="Where the WHOLE banner goes when tapped, e.g. /r/woksizzler"><Text value={s.href} onChange={(v) => update(i, { href: v })} placeholder="/r/some-restaurant" /></Field>
                 <Field label="Fallback gradient" hint="Tailwind from/via/to classes shown while the media loads or if it's missing."><Text value={s.fallback} onChange={(v) => update(i, { fallback: v })} placeholder="from-[#ff5a2c] via-[#ff3b30] to-[#e0286f]" /></Field>
               </div>
             </div>

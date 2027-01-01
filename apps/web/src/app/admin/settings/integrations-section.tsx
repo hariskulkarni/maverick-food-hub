@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { IntegrationWizard, type FieldDef } from './integration-wizard';
 import { CheckCircle2, AlertTriangle, CircleSlash, Settings, RefreshCw, Info, ShieldCheck } from 'lucide-react';
+import { reportApiError } from '@/lib/api-error';
 
 type Status = 'CONNECTED' | 'DISCONNECTED' | 'FAILED';
 
@@ -41,7 +42,7 @@ export function IntegrationsSection({ restaurantId, only }: { restaurantId?: str
     setLoading(true);
     setRows([]);
     const r = await fetch(`/api/admin/integrations${qs}`, { cache: 'no-store' });
-    if (r.ok) setRows(await r.json());
+    if (r.ok) setRows(await r.json()); else await reportApiError(r, 'Could not load these settings');
     setLoading(false);
   }, [qs]);
 

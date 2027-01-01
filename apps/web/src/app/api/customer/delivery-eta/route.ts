@@ -8,7 +8,7 @@
  * anonymous customers see ETA before signing in to checkout).
  *
  * The delivery-time formula composes three time blocks:
- *   prepTime   — branch-configured kitchen prep buffer (default 18 min)
+ *   prepTime   — the kitchen's own usual cooking time at this hour (18 min until it has enough orders)
  *   pickupTime — fixed ~3 min for rider handoff at the kitchen
  *   travelTime — haversine(branch→customer) ÷ rider cruise speed (25 km/h)
  *
@@ -26,6 +26,7 @@ import { clampTwo } from '@/lib/utils';
 import { radiusRefusal } from '@/server/checkout-rules';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
 import { routeDistance } from '@/server/geo/routing';
+import { choosePrediction, istHour } from '@/server/dispatch/prep';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
@@ -34,8 +35,6 @@ const Body = z.object({
   lng: z.number().gte(-180).lte(180),
 });
 
-// Conservative buffers — admins can tighten these later by exposing them on
-// the Branch model. For Phase 1 they live as constants.
 const PICKUP_BUFFER_MIN = 3;
 const DEFAULT_PREP_MIN = 18;
 
@@ -48,6 +47,7 @@ export async function POST(req: NextRequest) {
     where: { id: data.branchId },
     select: {
       id: true,
+      restaurantId: true,
       name: true,
       city: true,
       isActive: true,
@@ -82,12 +82,17 @@ export async function POST(req: NextRequest) {
   const legacy = terms.kind === 'legacy';
   const withinRadius = legacy ? !(await radiusRefusal(branch, here)) : terms.kind === 'zone';
 
-  // Travel time (rider speed) + branch-configured kitchen prep + pickup buffer.
+  // Travel time (rider speed) + kitchen prep + pickup buffer.
   const travelMin = computeEta(
     { lat: branch.latitude, lng: branch.longitude },
     { lat: data.lat, lng: data.lng },
   ) ?? 0;
-  const prepMin = DEFAULT_PREP_MIN; // hook this to branch.avgPrepTimeMin later
+  const hour = istHour(new Date());
+  const stats = await prisma.restaurantPrepStat.findMany({
+    where: { restaurantId: branch.restaurantId, hourBucket: { in: [hour, -1] } },
+    select: { hourBucket: true, samples: true, p60Min: true },
+  });
+  const prepMin = Math.round(choosePrediction(stats, hour, DEFAULT_PREP_MIN).minutes);
   const totalEtaMin = terms.kind === 'zone' ? terms.etaMinutes : Math.max(15, Math.round(travelMin + prepMin + PICKUP_BUFFER_MIN));
 
   // Without zones: base + per-km. Mirrors the pricing engine's distance billing, first km included in base.

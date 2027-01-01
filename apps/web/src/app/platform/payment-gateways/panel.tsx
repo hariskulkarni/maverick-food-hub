@@ -8,6 +8,7 @@ import {
 import { IntegrationsSection } from '../../admin/settings/integrations-section';
 import { RazorpayModes } from '@/components/razorpay/modes';
 import { CreditCard, CornerDownRight, Info } from 'lucide-react';
+import { reportApiError } from '@/lib/api-error';
 
 interface Row {
   id: string;
@@ -30,7 +31,7 @@ export function PaymentGatewaysPanel({ demo }: { demo: boolean }) {
         const { restaurants } = await r.json();
         setRestaurants(restaurants);
         if (restaurants.length > 0) setSelected(restaurants[0].id);
-      }
+      } else await reportApiError(r, 'Could not load the restaurants');
       setLoading(false);
     })();
   }, []);

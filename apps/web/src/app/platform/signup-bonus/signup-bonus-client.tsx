@@ -24,7 +24,7 @@ import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import {
   Gift, Save, ShieldAlert, Calculator, Timer, Coins, History, Sparkles,
-  AlertCircle, Smartphone, Wifi, Fingerprint
+  AlertCircle, Smartphone, Wifi
 } from 'lucide-react';
 import { money, fmtDate } from '@/lib/utils';
 import { RevokeButton } from './revoke-button';
@@ -85,7 +85,6 @@ export function SignupBonusClient({
   );
   const [phoneCheckEnabled,  setPhoneCheckEnabled]  = useState(config.phoneCheckEnabled);
   const [ipCheckEnabled,     setIpCheckEnabled]     = useState(config.ipCheckEnabled);
-  const [deviceCheckEnabled, setDeviceCheckEnabled] = useState(config.deviceCheckEnabled);
   const [validityDays,       setValidityDays]       = useState<number>(config.validityDays);
 
   // Computed "₹X × N = ₹Y total" summary; falls back to even-split when
@@ -119,7 +118,7 @@ export function SignupBonusClient({
           minOrderValue: minOrderValue === '' ? null : Number(minOrderValue),
           phoneCheckEnabled,
           ipCheckEnabled,
-          deviceCheckEnabled,
+          deviceCheckEnabled: config.deviceCheckEnabled,
           validityDays
         })
       });
@@ -300,14 +299,6 @@ export function SignupBonusClient({
               checked={ipCheckEnabled}
               onChange={setIpCheckEnabled}
             />
-            <SwitchRow
-              icon={Fingerprint}
-              label="Device fingerprint"
-              hint="Refuse if same device fingerprint matches (deferred — requires client-side fingerprinting)"
-              checked={deviceCheckEnabled}
-              onChange={setDeviceCheckEnabled}
-              disabledHint="Client-side fingerprinting not yet wired up."
-            />
           </div>
         </CardContent>
       </Card>
@@ -441,14 +432,13 @@ function NumField({
 }
 
 function SwitchRow({
-  icon: Icon, label, hint, checked, onChange, disabledHint
+  icon: Icon, label, hint, checked, onChange
 }: {
   icon: any;
   label: string;
   hint: string;
   checked: boolean;
   onChange: (v: boolean) => void;
-  disabledHint?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3">
@@ -459,9 +449,6 @@ function SwitchRow({
         <div className="min-w-0">
           <div className="font-medium text-sm">{label}</div>
           <div className="text-[11px] text-muted-foreground">{hint}</div>
-          {disabledHint && (
-            <div className="text-[10px] text-warning mt-0.5">{disabledHint}</div>
-          )}
         </div>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />

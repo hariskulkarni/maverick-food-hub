@@ -14,7 +14,6 @@ import { publishedRatingWhere } from '@/server/reviews/published';
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
-import { bannersForSlug } from '@/lib/storefront-banners';
 import { FOOD_FALLBACK } from '@/lib/food-images';
 import {
   parseStorefrontConfig,
@@ -119,7 +118,7 @@ export async function movedOrNotFound(slug: string, rest = ''): Promise<never> {
   notFound();
 }
 
-export async function loadRestaurantPageData(slug: string): Promise<RestaurantPageData> {
+export async function loadRestaurantPageData(slug: string, query = ''): Promise<RestaurantPageData> {
   // Include the umbrella brand (slug + name) so we can render the "Part of …"
   // ribbon without a second round-trip. `brand` is nullable — most restaurants
   // are solo and have no brandId set.
@@ -127,7 +126,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
     where: { slug },
     include: { brand: { select: { slug: true, name: true } } }
   } as any) as any;
-  if (!found) return movedOrNotFound(slug);
+  if (!found) return movedOrNotFound(slug, query);
   if (found.status !== 'ACTIVE') return notFound();
   const restaurant = cleanRow(found);
   const cms = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);
@@ -275,7 +274,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
             videoLoop: cms.hero.coverVideoLoop ?? true,
             videoMuted: cms.hero.coverVideoMuted ?? true,
           }]
-        : (bannersForSlug(slug) ?? []).map((src) => ({ src }));
+        : [];
   const dishCount = categories.reduce((s, c) => s + c.menuItems.length, 0);
 
   // Floating categories FAB entries — projected from the same `categories`
