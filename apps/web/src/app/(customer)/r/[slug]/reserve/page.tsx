@@ -6,7 +6,7 @@
  * the dine-in config + auth state to the booking client. The actual
  * availability check + booking happen via the /api/r/[slug]/reservations API.
  */
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
@@ -16,6 +16,8 @@ import { Role } from '@prisma/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CalendarOff, ArrowLeft } from 'lucide-react';
+import { branchChoices, customerBranches } from '@/server/customer-branch';
+import { BranchPicker } from '../../../branch-picker';
 import { movedOrNotFound } from '../page-data';
 import { ReserveClient } from './reserve-client';
 
@@ -25,8 +27,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: r?.status === 'ACTIVE' ? `Reserve a table · ${r.name}` : 'Reserve a table' };
 }
 
-export default async function ReservePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ReservePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ branch?: string; depositFor?: string }> }) {
   const { slug } = await params;
+  const { branch: wanted, depositFor } = await searchParams;
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug },
@@ -43,12 +46,16 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
   if (!restaurant) return movedOrNotFound(slug, '/reserve');
   if (restaurant.status !== 'ACTIVE') return notFound();
 
+  const usable = await customerBranches(restaurant.id);
+  if (wanted && !usable.some((b) => b.id === wanted)) redirect(`/r/${slug}/reserve${depositFor ? `?depositFor=${encodeURIComponent(depositFor)}` : ''}`);
   const branch = await prisma.branch.findFirst({
-    where: { restaurantId: restaurant.id, isActive: true },
+    where: { restaurantId: restaurant.id, isActive: true, ...(wanted ? { id: wanted } : {}) },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, city: true },
+    select: { id: true, name: true, line1: true, city: true },
   });
   if (!branch) return notFound();
+  const branches = branchChoices(usable, branch);
+  const menuHref = `/r/${slug}${branches.length ? `?branch=${branch.id}` : ''}`;
 
   const session = await auth();
   const isAuthedCustomer = Boolean(session?.user && session.user.role === Role.CUSTOMER);
@@ -68,7 +75,7 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
               order for delivery or pickup.
             </p>
             <Button asChild variant="outline" className="mt-2">
-              <Link href={`/r/${slug}`}><ArrowLeft className="size-4" /> Back to menu</Link>
+              <Link href={menuHref}><ArrowLeft className="size-4" /> Back to menu</Link>
             </Button>
           </CardContent>
         </Card>
@@ -84,7 +91,7 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
   return (
     <div className="container max-w-2xl py-8 md:py-12">
       <div className="mb-6">
-        <Link href={`/r/${slug}`} className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+        <Link href={menuHref} className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
           <ArrowLeft className="size-4" /> Back to {restaurant.name}
         </Link>
         <h1 className="display text-3xl font-semibold tracking-tight mt-2">Reserve a table</h1>
@@ -93,8 +100,12 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
         </p>
       </div>
 
+      {branches.length > 0 && <div className="mb-6"><BranchPicker branches={branches} current={branch.id} forTable /></div>}
+
       <ReserveClient
+        key={branch.id}
         slug={slug}
+        branchId={branches.length ? branch.id : null}
         restaurantName={restaurant.name}
         isAuthedCustomer={isAuthedCustomer}
         onlineDeposit={onlineDeposit}

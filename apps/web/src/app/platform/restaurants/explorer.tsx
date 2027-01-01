@@ -33,8 +33,9 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  Search, X, RefreshCw, Check, Pause, Play, ArrowUpRight, Building2, MapPin, Users, Utensils, Wallet, Plug, Save, Loader2, AlertTriangle, ExternalLink, Network, Link2Off, Pencil, GripVertical, ArrowUpDown, Archive, Trash2, RotateCcw
+  Search, X, RefreshCw, Check, Pause, Play, ArrowUpRight, Building2, MapPin, Users, Utensils, Wallet, Plug, Save, Loader2, AlertTriangle, ExternalLink, Network, Link2Off, Pencil, GripVertical, ArrowUpDown, Archive, Trash2, RotateCcw, Rocket
 } from 'lucide-react';
+import { notApproved, waitingToGoLive } from '@/lib/onboarding/approval';
 
 const STATUSES = ['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'] as const;
 
@@ -246,7 +247,7 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen?: () => void }) {
               <Image src={r.logoUrl} alt="" fill sizes="48px" className="object-cover" />
             </div>
           )}
-          <div className="absolute top-3 right-3 flex rounded-full bg-card"><StatusBadge status={r.status} /></div>
+          <div className="absolute top-3 right-3 flex rounded-full bg-card"><StatusBadge status={r.status} notLive={waitingToGoLive(r)} /></div>
         </div>
         <div className={`p-4 ${r.logoUrl ? 'pt-7' : ''}`}>
           <div className="flex items-start justify-between gap-2">
@@ -339,6 +340,11 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
     else if (d.ownerNotice) showOwnerNotice(d.ownerNotice);
     else toast.success('Done');
     load(); onChanged();
+  }
+
+  function goLive() {
+    const name = data?.restaurant?.name ?? 'this restaurant';
+    if (window.confirm(`Open "${name}" to customers now?\n\nThey can see it and order from it at once.`)) lifecycle('approve', { goLive: true });
   }
 
   function suspendRestaurant() {
@@ -447,7 +453,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
       onOpenChange={(v) => !v && onClose()}
       title={r.name}
       subtitle={r.tagline ?? `${r.cuisine ?? 'No cuisine'} · /r/${r.slug}`}
-      badge={<StatusBadge status={r.status} />}
+      badge={<StatusBadge status={r.status} notLive={waitingToGoLive(r)} />}
       width="680px"
       footer={
         <div className="flex flex-wrap items-center gap-2">
@@ -548,7 +554,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
       {(canManage || canRequest) && <DrawerSection title="Lifecycle">
         <div className="p-4 flex flex-wrap gap-2">
           {!canManage && <p className="w-full text-xs text-muted-foreground">Suspend and Archive are sent to a super admin for approval. Nothing changes until they approve.</p>}
-          {emailUnconfirmed && (r.status === 'PENDING' || r.status === 'REJECTED') && <div className="w-full"><EmailUnconfirmed /></div>}
+          {emailUnconfirmed && notApproved(r) && <div className="w-full"><EmailUnconfirmed /></div>}
           {r.deletedAt ? (
             <>
               <div className="w-full text-xs text-destructive flex items-center gap-2"><AlertTriangle className="size-3.5" /> Archived — hidden from customers.</div>
@@ -561,7 +567,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
             <>
               {canManage && data.failingChecks.length > 0 && (
                 <div className="w-full rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">
-                  <p className="font-medium">Customers can see and order from this restaurant as soon as you approve it. These checks still fail:</p>
+                  <p className="font-medium">These checks still fail. The owner cannot press Go live until they are fixed:</p>
                   <ul className="mt-1 list-disc space-y-1 pl-4">
                     {data.failingChecks.map((c: { key: string; label: string; detail: string }) => (
                       <li key={c.key}><span className="font-medium">{c.label}</span> <span className="text-muted-foreground">{c.detail}</span></li>
@@ -569,8 +575,15 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
                   </ul>
                 </div>
               )}
-              {canManage && (r.status === 'PENDING' || r.status === 'REJECTED') && (
-                <Button size="sm" onClick={() => lifecycle('approve')}><Check className="size-4" /> Approve</Button>
+              {waitingToGoLive(r) && <p className="w-full text-xs text-muted-foreground">Approved. Customers cannot see this restaurant yet. It opens when the owner presses Go live in the setup guide, or when a super admin presses it here.</p>}
+              {canManage && notApproved(r) && (
+                <>
+                  <p className="w-full text-xs text-muted-foreground">Approving opens the setup guide for the owner. Customers see the restaurant only after Go live is pressed.</p>
+                  <Button size="sm" onClick={() => lifecycle('approve')}><Check className="size-4" /> Approve</Button>
+                </>
+              )}
+              {canManage && waitingToGoLive(r) && (
+                <Button size="sm" onClick={goLive}><Rocket className="size-4" /> Go live</Button>
               )}
               {canManage && r.status === 'PENDING' && (
                   <Button size="sm" variant="outline" onClick={() => { const reason = prompt('Reason for rejection?'); if (reason) lifecycle('reject', { reason }); }}><X className="size-4" /> Reject</Button>
@@ -601,7 +614,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
             </div>
           ) : (
             <div className="rounded-lg border border-dashed bg-muted/30 p-4 text-xs text-muted-foreground">
-              URL will be generated on approval.
+              Shown here after Go live.
             </div>
           )}
         </div>
@@ -756,12 +769,12 @@ function Cell({ label, value }: { label: string; value: string }) {
 function Mini({ label, value }: { label: string; value: string }) {
   return <div className="rounded-md border bg-card p-2"><div className="text-[9px] text-muted-foreground uppercase tracking-wider">{label}</div><div className="font-medium truncate">{value}</div></div>;
 }
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status, notLive }: { status: string; /** Approved, but Go live has not been pressed. */ notLive?: boolean }) {
   const map: Record<string, string> = {
     PENDING:   'bg-warning/15 text-warning border-warning/30',
     ACTIVE:    'bg-success/15 text-success border-success/30',
     SUSPENDED: 'bg-destructive/15 text-destructive border-destructive/30',
     REJECTED:  'bg-muted text-muted-foreground'
   };
-  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${map[status] ?? 'bg-muted'}`}>{status}</span>;
+  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${map[status] ?? 'bg-muted'}`}>{notLive ? 'APPROVED, NOT LIVE' : status}</span>;
 }

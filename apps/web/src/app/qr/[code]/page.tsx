@@ -42,5 +42,5 @@ export default async function QrScanPage({ params }: { params: Promise<{ code: s
     });
     redirect(`/feedback/${token}`);
   }
-  redirect(`/r/${qr.restaurant.slug}?qr=${encodeURIComponent(qr.code)}`);
+  redirect(`/r/${qr.restaurant.slug}?qr=${encodeURIComponent(qr.code)}${qr.branchId ? `&branch=${qr.branchId}` : ''}`);
 }

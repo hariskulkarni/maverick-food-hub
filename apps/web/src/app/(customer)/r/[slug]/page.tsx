@@ -6,6 +6,7 @@ import { LOGO_FIT_CLASS, LOGO_SHAPE_RADIUS_CLASS, HERO_WIDTH_WRAP_CLASS, HERO_WI
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { BranchPicker } from '../../branch-picker';
 import { MenuClient } from '../../menu/menu-client';
 import { MenuItemCard, type MenuItemForCard } from '../../menu/menu-item-card';
 import { ComboAddButton } from '../../combos/combo-add-button';
@@ -109,6 +110,7 @@ export default async function RestaurantPage({ params, searchParams }: {
   const {
     restaurant,
     branch,
+    branches,
     cms,
     themeVars,
     heroSlides,
@@ -322,11 +324,15 @@ export default async function RestaurantPage({ params, searchParams }: {
           )}
           {(restaurant as any).dineInEnabled && (
             <Button asChild size="sm" variant="outline" className="shrink-0">
-              <Link href={`/r/${slug}/reserve`}>Reserve a table</Link>
+              <Link href={`/r/${slug}/reserve${branches.length ? `?branch=${branch.id}` : ''}`}>Reserve a table</Link>
             </Button>
           )}
         </div>
       </div>
+
+      {branches.length > 0 && (
+        <div className="container pt-4"><BranchPicker branches={branches} current={branch.id} /></div>
+      )}
 
       {/* ───────── Brand ribbon ───────── */}
       {restaurant.brand && (
@@ -507,6 +513,7 @@ export default async function RestaurantPage({ params, searchParams }: {
           <h2 className="display mt-1 text-2xl font-semibold mb-6">{dishCount === 0 ? 'Our dishes' : dishCount === 1 ? '1 dish' : `${dishCount} dishes`}</h2>
         </div>
         <MenuClient
+          key={branch.id}
           branchId={branch.id}
           showSearch={cms.layout.showSearch}
           showFilters={cms.layout.showFilters}

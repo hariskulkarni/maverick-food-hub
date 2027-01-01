@@ -5,6 +5,7 @@ import { CheckoutForm } from './checkout-form';
 import { checkoutGateway, youpiEnabledForRestaurant } from '@/server/payments';
 import { welcomeUrl } from '@/lib/onboarding';
 import { branchOrdering } from '@/server/branch-pause';
+import { customerBranches } from '@/server/customer-branch';
 import { isBranchOpenAt } from '@/server/operating-hours';
 
 export const metadata = { title: 'Checkout' };
@@ -40,7 +41,7 @@ export default async function CheckoutPage({
 
   const branchInclude = {
     hours: true,
-    restaurant: { select: { slug: true, name: true, scheduledOrdersEnabled: true, selfPickupEnabled: true, dineInEnabled: true, reservationDiscountPct: true } }
+    restaurant: { select: { status: true, slug: true, name: true, scheduledOrdersEnabled: true, selfPickupEnabled: true, dineInEnabled: true, reservationDiscountPct: true } }
   };
   // Use the branch the cart is actually ordering from (passed as ?branchId=).
   // This is what makes offers/coupons resolve to the right restaurant in the
@@ -49,10 +50,11 @@ export default async function CheckoutPage({
   // that carry no branch fall back to the first active one.
   const branch = sp.branchId
     ? await prisma.branch.findUnique({ where: { id: sp.branchId }, include: branchInclude })
-    : await prisma.branch.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'asc' }, include: branchInclude });
+    : await prisma.branch.findFirst({ where: { isActive: true, restaurant: { status: 'ACTIVE' } }, orderBy: { createdAt: 'asc' }, include: branchInclude });
   if (!branch) redirect('/restaurants');
   const ordering = await branchOrdering(branch);
   const open = isBranchOpenAt(branch.hours, new Date());
+  const manyBranches = (await customerBranches(branch.restaurantId)).length > 1;
   const addresses = await prisma.address.findMany({ where: { userId: session.user.id }, orderBy: { isDefault: 'desc' } });
   const wallet = await prisma.wallet.findUnique({ where: { userId: session.user.id } });
   const loyalty = await prisma.loyaltyAccount.findUnique({ where: { userId: session.user.id } });
@@ -85,6 +87,7 @@ export default async function CheckoutPage({
   return (
     <div className="container py-8">
       <h1 className="display text-2xl font-semibold mb-4">Checkout</h1>
+      {manyBranches && <p className="-mt-2 mb-4 text-sm text-muted-foreground">Ordering from branch: <span className="font-medium text-foreground" translate="no">{branch.name}, {branch.line1}, {branch.city}</span></p>}
       <CheckoutForm
         key={branch.id}
         branchId={branch.id}
@@ -97,7 +100,7 @@ export default async function CheckoutPage({
         youpiEnabled={youpiEnabled}
         onlineAvailable={onlineAvailable}
         merchantName={branch.restaurant.name}
-        notTakingOrders={ordering.open ? null : ordering.message}
+        notTakingOrders={branch.restaurant.status !== 'ACTIVE' ? 'This restaurant is not taking orders right now.' : ordering.open ? null : ordering.message}
         closedLabel={open.isOpen ? null : open.label}
       />
     </div>

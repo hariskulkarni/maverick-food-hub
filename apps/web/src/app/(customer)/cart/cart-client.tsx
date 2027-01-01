@@ -107,6 +107,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
         <h1 className="display text-xl md:text-2xl font-semibold mb-4">
           Your cart ({count} item{count === 1 ? '' : 's'})
         </h1>
+        {quote?.branchName && <p className="-mt-2 mb-4 text-sm text-muted-foreground">Ordering from branch: <span className="font-medium text-foreground" translate="no">{quote.branchName}</span></p>}
 
         {/* Savings celebration — confetti + splash popup + replayable chip. */}
         <CartSavingsCelebration savings={totalSavings} />

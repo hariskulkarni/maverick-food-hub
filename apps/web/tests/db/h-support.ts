@@ -59,7 +59,7 @@ export async function makeTenant(): Promise<Tenant> {
   const id = uid();
   const owner = await prisma.user.create({ data: { email: `owner-${id}@example.test`, role: 'ADMIN' } });
   const customer = await prisma.user.create({ data: { email: `cust-${id}@example.test`, role: 'CUSTOMER' } });
-  const r = await prisma.restaurant.create({ data: { slug: `h-${id}`, name: `H ${id}`, ownerUserId: owner.id } });
+  const r = await prisma.restaurant.create({ data: { slug: `h-${id}`, name: `H ${id}`, status: 'ACTIVE', ownerUserId: owner.id } });
   const b = await prisma.branch.create({
     data: { restaurantId: r.id, name: 'Main', slug: `hb-${id}`, line1: 'x', city: 'Pune', postalCode: '411001' },
   });

@@ -16,10 +16,11 @@ export function GoLiveStep({ data, refresh, goTo }: StepProps) {
   useEffect(() => setReadiness(data.readiness), [data.readiness]);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
-  const completed = !!data.progress.completedAt;
   const required = readiness.checks.filter((c) => c.required);
   const recommended = readiness.checks.filter((c) => !c.required);
   const live = data.restaurant.status === 'ACTIVE';
+  // A restaurant that is not open to customers yet always gets the button.
+  const completed = live && !!data.progress.completedAt;
 
   async function recheck() {
     setChecking(true);
@@ -40,7 +41,7 @@ export function GoLiveStep({ data, refresh, goTo }: StepProps) {
         return;
       }
       if (!r.ok) { toast.error(j.error ?? 'Could not finish setup — please retry.'); return; }
-      toast.success(live ? 'You are live! 🎉' : 'Setup complete — waiting for Flavrly approval.');
+      toast.success('You are live! 🎉');
       refresh();
     } catch {
       toast.error('Network problem — check your connection and retry.');
@@ -50,7 +51,9 @@ export function GoLiveStep({ data, refresh, goTo }: StepProps) {
   return (
     <StepFrame
       title="Readiness check & go live"
-      intro="Customers can already see your restaurant, so finish this soon. We check your real setup, not just the boxes you ticked. Required items must pass before you can press Go live; recommended ones are worth doing soon."
+      intro={live
+        ? 'Customers can already see your restaurant, so finish this soon. We check your real setup, not just the boxes you ticked. Required items must pass before you can press Go live; recommended ones are worth doing soon.'
+        : 'Customers cannot see your restaurant yet. It opens to them when you press Go live. We check your real setup, not just the boxes you ticked. Required items must pass first; recommended ones are worth doing soon.'}
       why="A customer's first order is your best chance to win a regular. These checks catch the things that cause failed first orders: no orderable dishes, closed hours, no delivery area, missing licence."
       example={<>“Menu: 0 dishes available” fails until at least one dish is priced and marked available. Fix it in the Menu step, come back, and press <b>Re-check</b>.</>}
     >
@@ -58,9 +61,9 @@ export function GoLiveStep({ data, refresh, goTo }: StepProps) {
         <div className="flex items-start gap-3 rounded-xl border border-success/40 bg-success/5 p-4">
           <PartyPopper className="size-6 shrink-0 text-success" />
           <div className="text-sm">
-            <div className="font-semibold">{live ? 'You are live and taking orders.' : 'Setup complete.'}</div>
+            <div className="font-semibold">You are live and taking orders.</div>
             <div className="text-muted-foreground">
-              {live ? 'Keep an eye on the Orders screen — new orders ring there.' : `Your restaurant is ${data.restaurant.status.toLowerCase()}; customers will see it once Flavrly approves it.`}
+              Keep an eye on the Orders screen — new orders ring there.
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button asChild size="sm"><Link href="/admin/orders">Open Orders</Link></Button>

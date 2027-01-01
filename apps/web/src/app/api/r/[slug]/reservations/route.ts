@@ -29,11 +29,11 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const branch = await resolveBranchForSlug(slug);
+  const branch = await resolveBranchForSlug(slug, req.nextUrl.searchParams.get('branchId'));
   if (!branch) return Response.json({ error: 'Restaurant not found' }, { status: 404 });
 
   const session = await auth();
@@ -55,7 +55,15 @@ export async function POST(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const branch = await resolveBranchForSlug(slug);
+  let body: Record<string, unknown> = {};
+  try {
+    body = ((await req.json()) ?? {}) as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const chosen = typeof body.branchId === 'string' ? body.branchId : null;
+  const branch = await resolveBranchForSlug(slug, chosen);
   if (!branch) return Response.json({ error: 'Restaurant not found' }, { status: 404 });
   if (!branch.dineInEnabled) {
     return Response.json({ error: 'Reservations are not available here' }, { status: 400 });
@@ -66,15 +74,8 @@ export async function POST(
     return Response.json({ error: 'Sign in to book a table' }, { status: 401 });
   }
   // A table booking needs a verified phone so the restaurant can reach the guest.
-  const phoneGate = phoneGateResponse(session, `/r/${slug}/reserve`);
+  const phoneGate = phoneGateResponse(session, `/r/${slug}/reserve${chosen ? `?branch=${encodeURIComponent(chosen)}` : ''}`);
   if (phoneGate) return phoneGate;
-
-  let body: Record<string, unknown> = {};
-  try {
-    body = ((await req.json()) ?? {}) as Record<string, unknown>;
-  } catch {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
 
   const tableId = typeof body.tableId === 'string' ? body.tableId : '';
   if (!tableId) return Response.json({ error: 'tableId is required' }, { status: 400 });
@@ -170,7 +171,7 @@ export async function POST(
       branchId: branch.branchId,
       // P1-11: PhonePe returns the browser here (not the order return route, which only knows
       // order Payments). The reserve page then asks /confirm-deposit, which verifies by status API.
-      redirectUrl: `${(brand.url || '').replace(/\/+$/, '')}/r/${encodeURIComponent(slug)}/reserve?depositFor=${encodeURIComponent(created.id)}`,
+      redirectUrl: `${(brand.url || '').replace(/\/+$/, '')}/r/${encodeURIComponent(slug)}/reserve?depositFor=${encodeURIComponent(created.id)}${chosen ? `&branch=${encodeURIComponent(chosen)}` : ''}`,
     });
     await attachDepositOrder(created.id, providerOrder.providerOrderId);
   } catch (e) {

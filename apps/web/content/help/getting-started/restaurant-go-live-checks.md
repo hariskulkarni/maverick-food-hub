@@ -1,6 +1,6 @@
 ---
 title: Pass the readiness check and go live
-summary: The last step of the setup guide runs required and recommended checks. Go live unlocks once every required check passes; customers see you once Flavrly has approved your restaurant.
+summary: The last step of the setup guide runs required and recommended checks. Go live unlocks once every required check passes; customers see your restaurant only after you press it.
 audience: RESTAURANT_ADMIN
 appArea: admin.onboarding
 tags: go live, readiness check, fssai, opening hours, delivery area, approval, launch
@@ -37,14 +37,14 @@ Each failing check has a **Fix in …** button (for example **Fix in Legal & com
 
 ## Go live
 
-Tap **Go live**. Flavrly runs the checks again, marks your setup complete and creates your storefront QR code if you don't have one yet.
+The setup guide opens once Flavrly has approved your restaurant. See [Sign up and approval](help:restaurant-signup-and-approval). Until you go live, customers cannot find your restaurant, open its page or order from it. You can open the page yourself while you are signed in.
 
-- **Already approved by Flavrly:** you'll see **You are live!** and *You are live and taking orders.* Keep the Orders screen open – new orders ring there.
-- **Not approved yet:** you'll see **Setup complete — waiting for Flavrly approval.** Customers see your restaurant once the Flavrly team approves it. See [Sign up and approval](help:restaurant-signup-and-approval).
+Tap **Go live**. Flavrly runs the checks again, opens your restaurant to customers and creates your storefront QR code if you don't have one yet. You'll see **You are live!** and *You are live and taking orders.* Keep the Orders screen open – new orders ring there.
 
 Use **Open Orders** or **View my page** to carry on.
 
 ## Good to know
 
-- Pressing **Go live** doesn't make your restaurant visible on its own – approval by the Flavrly team does. From that moment customers can see it and order, even if your setup isn't finished.
+- Approval alone does not open your restaurant. Customers see it from the moment **Go live** is pressed, by you or by the Flavrly team.
+- Was your restaurant already open to customers? Then it stays open, even if you never finished the setup guide.
 - If something changes later (for example an FSSAI licence expires), the dashboard checklist tells you which required items need attention.

@@ -28,6 +28,7 @@ import { prisma } from './db';
 import { Role } from '@prisma/client';
 import { kitchenBranches, kitchenKey } from './kitchen-branches';
 import { can, type Capability } from './permissions';
+import { notApproved } from '@/lib/onboarding/approval';
 
 export const ACTIVE_RESTAURANT_COOKIE = 'active_restaurant';
 
@@ -153,8 +154,8 @@ export async function currentRestaurant() {
  * shows only the review status). SUSPENDED stays allowed so orders already in
  * progress can be finished.
  */
-function assertApproved(r: { status: string }): void {
-  if (r.status === 'PENDING' || r.status === 'REJECTED') {
+function assertApproved(r: Parameters<typeof notApproved>[0]): void {
+  if (notApproved(r)) {
     throw tenantAuthError(403, 'Your restaurant is not approved yet. You can use this once Flavrly has approved it.');
   }
 }
@@ -260,7 +261,7 @@ export async function phoneOrderStaff(restaurantId?: string | null, doing = 'tak
     return r instanceof Response ? r : { restaurantId: r.id, userId: user.id, role: 'ADMIN' };
   }
   const entry = (await accessibleSet(user.id)).get(restaurantId);
-  if (entry?.role !== Role.ADMIN || entry.restaurant.status === 'PENDING' || entry.restaurant.status === 'REJECTED') return refused();
+  if (entry?.role !== Role.ADMIN || notApproved(entry.restaurant)) return refused();
   return { restaurantId, userId: user.id, role: 'ADMIN' };
 }
 

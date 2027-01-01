@@ -3,7 +3,7 @@
  *
  *   getOnboardingState(restaurantId)  → progress DTO + readiness (never writes)
  *   saveOnboardingStep(id, input)      → upsert step state / draft / current step
- *   goLive(id)                         → re-runs readiness; completes only if ready
+ *   goLive(id)                         → re-runs readiness; if ready, completes and opens an approved restaurant to customers
  *   dismissChecklist(id)               → hide the dashboard widget (completed only)
  *   loadReadinessSnapshot(id)          → facts the pure rules in lib/onboarding/readiness use
  */
@@ -147,7 +147,9 @@ export async function goLive(restaurantId: string): Promise<GoLiveResult> {
   const readiness = await getReadiness(restaurantId);
   if (!readiness.ready) return { ok: false, readiness };
   const row = await prisma.onboardingProgress.findUnique({ where: { restaurantId } });
-  if (row?.completedAt) return { ok: true, progress: toProgressDto(row), readiness, alreadyLive: true };
+  // Only an approved restaurant that waits for this. Never a suspended, rejected or unapproved one.
+  const opened = (await prisma.restaurant.updateMany({ where: { id: restaurantId, status: 'PENDING', approvedAt: { not: null } }, data: { status: 'ACTIVE' } })).count > 0;
+  if (row?.completedAt && !opened) return { ok: true, progress: toProgressDto(row), readiness, alreadyLive: true };
   const steps = { ...normaliseSteps(row?.steps), golive: 'done' as const };
   const saved = await prisma.onboardingProgress.upsert({
     where: { restaurantId },

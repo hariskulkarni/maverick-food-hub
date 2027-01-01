@@ -19,6 +19,7 @@ export interface CartQuote {
   code: { code: string; name: string | null; applied: boolean; offerId: string | null; amountOff: number; freeDelivery: boolean; message: string | null } | null;
   unitPrices: number[];
   offerList?: ListedOffer[];
+  branchName?: string | null;
   signedIn: boolean;
 }
 

@@ -5,6 +5,7 @@ import { prisma } from '@/server/db';
 import { can } from '@/server/permissions';
 import { accessibleSet } from '@/server/tenancy';
 import { isLiveAssignment } from '@/lib/live-fleet';
+import { notApproved } from '@/lib/onboarding/approval';
 
 /** What the live map's rider panel shows. Never the whole order row: it holds the hand-over codes. */
 const VIEW = {
@@ -48,7 +49,7 @@ export async function riderViewer(riderId: string): Promise<{ own: OwnAssignment
 
   // The role that counts is the one held in each restaurant, not the account's own.
   const restaurantIds = [...(await accessibleSet(session.user.id)).values()]
-    .filter((e) => e.role === Role.ADMIN && e.restaurant.status !== 'PENDING' && e.restaurant.status !== 'REJECTED')
+    .filter((e) => e.role === Role.ADMIN && !notApproved(e.restaurant))
     .map((e) => e.restaurant.id);
   if (restaurantIds.length === 0) return forbidden('Only a restaurant admin can do that.');
 
