@@ -50,7 +50,7 @@ export function GoLiveStep({ data, refresh, goTo }: StepProps) {
   return (
     <StepFrame
       title="Readiness check & go live"
-      intro="We check your real setup — not just the boxes you ticked. Required items must pass before you can go live; recommended ones are worth doing soon."
+      intro="Customers can already see your restaurant, so finish this soon. We check your real setup, not just the boxes you ticked. Required items must pass before you can press Go live; recommended ones are worth doing soon."
       why="A customer's first order is your best chance to win a regular. These checks catch the things that cause failed first orders: no orderable dishes, closed hours, no delivery area, missing licence."
       example={<>“Menu: 0 dishes available” fails until at least one dish is priced and marked available. Fix it in the Menu step, come back, and press <b>Re-check</b>.</>}
     >

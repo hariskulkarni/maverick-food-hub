@@ -29,6 +29,7 @@ vi.mock('@/server/reviews/feedback-request', () => ({ requestFeedbackOnDelivered
 vi.mock('@/server/rider-push', () => ({ sendOrderLostPush: async () => {}, notifyRidersOfNewOrder: async () => {}, sendBatchInvitationPush: async () => {} }));
 vi.mock('@/server/realtime', () => ({ publish: () => {} }));
 vi.mock('@/server/platform-settings', () => ({
+  getRiderReferralBonus: async () => 500,
   getRiderKycGate: async () => true,
   getRiderMaxActiveOrders: async () => 2,
   getRiderEarningsGoals: async () => ({ daily: 1500, weekly: 9000 }),

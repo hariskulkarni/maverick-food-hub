@@ -9,6 +9,7 @@ export interface RiderSettingsDto {
   dailyGoal: number;
   weeklyGoal: number;
   rainMode: boolean;
+  referralBonus: number;
   trainingShiftGate: boolean;
 }
 

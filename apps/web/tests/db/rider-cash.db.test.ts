@@ -20,6 +20,7 @@ vi.mock('@/server/platform-settings', () => ({
   getRiderMaxActiveOrders: async () => 3,
   getRiderEarningsGoals: async () => ({ daily: 1500, weekly: 9000 }),
   getRiderRainMode: async () => false,
+  getRiderReferralBonus: async () => referralBonus,
 }));
 
 import { prisma } from '@/server/db';
@@ -60,6 +61,7 @@ import { POST as refer } from '@/app/api/rider/referrals/route';
 import { addDaysToKey, istInputValue, istTodayKey } from '@/lib/ist';
 import { makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
 
+let referralBonus = 500;
 const req = (body: unknown = {}) => new Request('http://t/x', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) as any;
 const at = (id: string) => ({ params: Promise.resolve({ id }) });
 const asRider = (userId: string) => (session = { user: { id: userId, role: 'RIDER' } });
@@ -297,6 +299,15 @@ describe('rider requests', () => {
     await prisma.riderAssignment.update({ where: { id: a.id }, data: { status: AssignmentStatus.PICKED_UP } });
     expect((await reachCustomer(req(), at(a.id))).status).toBe(200);
     expect((await refer(req({ refereePhone: '0000000000' }))).status).toBe(400);
+  });
+
+  it('a new referral takes the amount set today, and an older one keeps its own', async () => {
+    const { user, profile } = await makeRider();
+    asRider(user.id);
+    const phone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+    for (referralBonus of [500, 750]) expect((await refer(req({ refereePhone: phone() }))).status).toBeLessThan(300);
+    const rows = await prisma.riderReferral.findMany({ where: { referrerId: profile.id }, orderBy: { bonusAmount: 'asc' } });
+    expect(rows.map((r) => Number(r.bonusAmount))).toEqual([500, 750]);
   });
 
   it('an open-ended break starts after an earlier timed break ran out', async () => {

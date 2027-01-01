@@ -46,5 +46,5 @@ Use **Open Orders** or **View my page** to carry on.
 
 ## Good to know
 
-- Pressing **Go live** doesn't make your restaurant visible on its own – approval by the Flavrly team does.
+- Pressing **Go live** doesn't make your restaurant visible on its own – approval by the Flavrly team does. From that moment customers can see it and order, even if your setup isn't finished.
 - If something changes later (for example an FSSAI licence expires), the dashboard checklist tells you which required items need attention.

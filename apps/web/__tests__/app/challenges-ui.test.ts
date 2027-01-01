@@ -31,6 +31,12 @@ describe('challenge list', () => {
     for (const text of ['New challenge', 'aria-label="Edit', 'aria-label="Pause']) expect(restaurant).not.toContain(text);
   });
 
+  it('a platform challenge on a restaurant page tells where it runs, and no totals', () => {
+    const html = list(false, [challenge({ counters: null })]);
+    expect(html).toContain('All restaurants');
+    for (const text of ['in progress ·', '>Issued<']) expect(html).not.toContain(text);
+  });
+
   it('an empty list offers the first challenge to a manager only', () => {
     expect(list(true, [])).toMatch(/No challenges yet[\s\S]*New challenge/);
     expect(list(false, [])).not.toContain('New challenge');

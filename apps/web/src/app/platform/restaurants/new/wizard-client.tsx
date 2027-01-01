@@ -37,6 +37,7 @@ import { fssaiBlocker } from '@/server/food-license';
 import { RESERVED_RESTAURANT_SLUGS, generateTempPassword, isValidLatLng } from '@/server/restaurant-wizard';
 import { restaurantAddress, slugifyName } from '@/server/brands';
 import { toIndianMobileE164 } from '@/server/phone';
+import { MAX_COMMISSION_PCT } from '@/lib/platform-fees';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -257,13 +258,13 @@ function initialState(defaults: Defaults): WizardState {
 
 // ─── Per-step validators ────────────────────────────────────────────────────
 
-function validateIdentity(s: IdentityState): string[] {
+export function validateIdentity(s: IdentityState): string[] {
   const issues: string[] = [];
   if (!s.name.trim() || s.name.trim().length < 2) issues.push('Restaurant name is required.');
   const slug = restaurantAddress(s.slug || s.name);
   if (!slug || slug.length < 2) issues.push('Slug is invalid.');
   if (RESERVED_RESTAURANT_SLUGS.has(slug)) issues.push(`Slug "${slug}" is reserved — pick another.`);
-  if (s.commissionPct < 0 || s.commissionPct > 100) issues.push('Commission % must be 0–100.');
+  if (!(s.commissionPct >= 0 && s.commissionPct <= MAX_COMMISSION_PCT)) issues.push(`Commission must be 0 to ${MAX_COMMISSION_PCT}%.`);
   if (s.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.contactEmail)) issues.push('Contact email is invalid (e.g. hello@olivebistro.in).');
   const phone = validateIndianPhone(s.contactPhone);
   if (phone) issues.push(`Contact phone: ${phone}`);
@@ -661,7 +662,7 @@ function IdentityStep({ state, dispatch, issues }: { state: IdentityState; dispa
           type="number"
           step="0.5"
           min={0}
-          max={100}
+          max={MAX_COMMISSION_PCT}
           value={state.commissionPct}
           onChange={(e) => dispatch({ type: 'identity', patch: { commissionPct: Number(e.target.value) } })}
         />

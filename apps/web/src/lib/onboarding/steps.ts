@@ -41,7 +41,7 @@ export const ONBOARDING_STEPS: readonly StepDef[] = [
   { key: 'payments',      title: 'Payments',                    summary: 'Review how customers pay you.',                     skippable: true },
   { key: 'notifications', title: 'Notification channels',       summary: 'SMS, WhatsApp and email for order updates.',        skippable: true },
   { key: 'storefront',    title: 'Storefront & QR',             summary: 'Preview your page and print your QR code.',         skippable: true },
-  { key: 'golive',        title: 'Readiness check & go live',   summary: 'Final checks, then open for orders.',               skippable: false },
+  { key: 'golive',        title: 'Readiness check & go live',   summary: 'Final checks. Customers can already see you.',         skippable: false },
 ];
 
 export function isStepKey(v: unknown): v is OnboardingStepKey {

@@ -43,6 +43,10 @@ While it is on, every order a rider takes pays the rain bonus set in **Rider pay
 
 The daily and weekly targets shown as progress bars on the rider app's **Earnings** tab. They are motivation only and don't change pay, incentives or payouts. The daily goal can be up to ₹1,00,000 and the weekly goal up to ₹10,00,000.
 
+## Rider referral bonus (default: ₹500, up to ₹10,000)
+
+The amount a rider is promised for each friend they refer. A change applies to new referrals. Referrals already on the list keep the amount they were made with.
+
 ## Dispatch timing (JIT invitations)
 
 Whether riders are invited before the food is ready, and the buffer, speed and range used to time it, are set on **Riders & dispatch → Dispatch insights**, next to the dispatch numbers they affect. The rider settings page links there.
