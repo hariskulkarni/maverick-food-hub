@@ -76,7 +76,7 @@ export async function makeShop(sim: NovaryqSimulator, o: ShopOpts = {}): Promise
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `nq-o-${id}@test.invalid` } });
   const customer = await prisma.user.create({ data: { role: 'CUSTOMER', email: `nq-c-${id}@test.invalid`, name: 'Asha', phone: `+9198${id.replace(/\D/g, '').padEnd(8, '0').slice(0, 8)}` } });
   const address = await prisma.address.create({ data: { userId: customer.id, line1: '12 MG Road', city: 'Pune', postalCode: '411001', latitude: 18.52, longitude: 73.86 } });
-  const r = await prisma.restaurant.create({ data: { ...(o.restaurantId ? { id: o.restaurantId } : {}), slug: `nq-${id}`, name: `NQ ${id}`, ownerUserId: owner.id, autoAcceptOrders: o.autoAccept ?? false } });
+  const r = await prisma.restaurant.create({ data: { ...(o.restaurantId ? { id: o.restaurantId } : {}), slug: `nq-${id}`, name: `NQ ${id}`, status: 'ACTIVE', ownerUserId: owner.id, autoAcceptOrders: o.autoAccept ?? false } });
   const b = await prisma.branch.create({
     data: { restaurantId: r.id, name: 'Main', slug: `nqb-${id}`, line1: 'x', city: 'Pune', postalCode: '411001', taxRatePct: o.taxRatePct ?? 5, packagingFee: (o.packagingFee ?? 10) as any },
   });

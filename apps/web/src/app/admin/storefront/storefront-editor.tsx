@@ -212,7 +212,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
             </div>
             {(cfg.hero.coverMediaType ?? 'image') === 'video' ? (
               <div className="space-y-2">
-                <ImageUploader kind="video" value={cfg.hero.coverVideoSrc} onChange={(u) => setHero({ coverVideoSrc: u || '' })} folder="banners" aspect="wide" label="Cover video (MP4/WebM · ≤ 50 MB)" />
+                <ImageUploader kind="video" value={cfg.hero.coverVideoSrc} onChange={(u) => setHero({ coverVideoSrc: u || '' })} folder="banners" aspect="wide" label="Cover video (MP4/WebM · best under 5 MB)" />
                 <Input placeholder="…or paste video URL (mp4/webm, YouTube, or Vimeo)" value={cfg.hero.coverVideoSrc ?? ''} onChange={(e) => setHero({ coverVideoSrc: e.target.value })} className="h-9" />
                 <ImageUploader value={cfg.hero.coverPoster} onChange={(u) => setHero({ coverPoster: u || '' })} folder="banners" aspect="wide" label="Poster image (shown before the video plays)" />
                 <div className="flex flex-wrap items-center gap-4 rounded-md border bg-background px-3 py-2 text-xs">
@@ -290,7 +290,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                   </div>
                   {(s.mediaType ?? 'image') === 'video' ? (
                     <div className="space-y-2">
-                      <ImageUploader kind="video" value={s.videoSrc} onChange={(u) => setSlide(i, { videoSrc: u || '' })} folder="banners" aspect="wide" label="Hero video (MP4/WebM · ≤ 50 MB)" />
+                      <ImageUploader kind="video" value={s.videoSrc} onChange={(u) => setSlide(i, { videoSrc: u || '' })} folder="banners" aspect="wide" label="Hero video (MP4/WebM · best under 5 MB)" />
                       <Input placeholder="…or paste video URL (mp4/webm, YouTube, or Vimeo)" value={s.videoSrc ?? ''} onChange={(e) => setSlide(i, { videoSrc: e.target.value })} className="h-9" />
                       <ImageUploader value={s.poster} onChange={(u) => setSlide(i, { poster: u || '' })} folder="banners" aspect="wide" label="Poster image (shown before the video plays)" />
                       <div className="flex flex-wrap items-center gap-4 rounded-md border bg-background px-3 py-2 text-xs">
@@ -786,7 +786,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                   {(itemsByCat[c.id] ?? []).map((it, idx, arr) => (
                     <div key={it.id} className="flex items-center gap-2 rounded-md border bg-card px-2.5 py-1.5">
                       <span className="text-[10px] text-muted-foreground w-4 text-right">{idx + 1}</span>
-                      <span className={`flex-1 text-sm truncate ${it.isAvailable ? '' : 'text-muted-foreground line-through'}`}>{it.name}</span>
+                      <span className={`flex-1 text-sm truncate ${it.isAvailable ? '' : 'text-muted-foreground line-through'}`} translate="no">{it.name}</span>
                       <IconBtn onClick={() => toggleFeatured(c.id, idx)}><Star className={`size-3.5 ${it.isFeatured ? 'fill-warning text-warning' : 'text-muted-foreground'}`} /></IconBtn>
                       <IconBtn onClick={() => moveItem(c.id, idx, -1)} disabled={idx === 0}><ArrowUp className="size-3.5" /></IconBtn>
                       <IconBtn onClick={() => moveItem(c.id, idx, 1)} disabled={idx === arr.length - 1}><ArrowDown className="size-3.5" /></IconBtn>

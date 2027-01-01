@@ -1,3 +1,4 @@
+import { EmailOrForm } from '@/app/(customer)/privacy/email-or-form';
 import { brand } from '@/lib/brand';
 import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalLanguageNote } from '@/components/legal-language-note';
@@ -87,10 +88,8 @@ export default function CookiesPage() {
         <section>
           <h2 className="display text-xl font-semibold">6. Contact</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            Questions about our use of cookies? Email{' '}
-            <a href={`mailto:${brand.privacyEmail}`} className="text-primary underline">
-              {brand.privacyEmail}
-            </a>
+            Questions about our use of cookies?{' '}
+            <EmailOrForm verb="Email" email={brand.privacyEmail} topic="privacy" />
             .
           </p>
         </section>

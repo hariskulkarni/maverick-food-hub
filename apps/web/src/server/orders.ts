@@ -162,8 +162,10 @@ export async function placeOrder(input: PlaceOrderInput) {
   const awaitingPayment = isOnlineMethod(input.paymentMethod);
   const branch = await prisma.branch.findUniqueOrThrow({
     where: { id: input.branchId },
-    include: { hours: true } as any,
+    include: { hours: true, restaurant: { select: { status: true } } } as any,
   } as any) as any;
+  // Not live yet, suspended or not approved: the page is hidden, so a direct call must not order either.
+  if (branch.restaurant.status !== 'ACTIVE') throw new CheckoutRejectedError('This restaurant is not taking orders right now.');
   // Paused/inactive branches reject *new* orders. In-flight orders continue
   // through transitionOrder unaffected. validate-address surfaces this earlier
   // in the funnel but a direct POST to /api/orders must still be guarded.

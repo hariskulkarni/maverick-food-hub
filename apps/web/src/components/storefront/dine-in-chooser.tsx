@@ -86,6 +86,7 @@ export function DineInChooser({
 }
 
 function ChooseView({ slug, onScan }: { slug: string; onScan: () => void }) {
+  const branch = new URLSearchParams(window.location.search).get('branch'); // the one chosen on the page behind; this opens on a tap, never on the server
   return (
     <div className="px-5 pb-6 pt-1 space-y-3">
       <h2 className="display text-xl font-bold">How would you like to dine in?</h2>
@@ -96,7 +97,7 @@ function ChooseView({ slug, onScan }: { slug: string; onScan: () => void }) {
       <div className="mt-4 space-y-2.5">
         {/* Reserve */}
         <Link
-          href={`/r/${slug}/reserve`}
+          href={`/r/${slug}/reserve${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`}
           className="group flex items-center gap-3 rounded-2xl border-2 border-primary/20 bg-primary/5 p-4 transition-all hover:border-primary hover:bg-primary/10 active:scale-[0.99]"
         >
           <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">

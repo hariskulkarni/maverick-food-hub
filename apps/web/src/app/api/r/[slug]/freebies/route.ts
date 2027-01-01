@@ -6,7 +6,7 @@
  * a "spend ₹X more" nudge toward the next-cheapest threshold the cart hasn't
  * cleared yet. No auth required: the storefront calls this as the cart total
  * changes so it can show "🎁 You've earned a free Y!". The branch is resolved
- * safely by slug — we never accept a branchId from the client.
+ * safely by slug: a `branchId` of another restaurant is a 404.
  *
  * Returns null `qualifying` when freebies are off, no rule qualifies, or every
  * qualifying rule is out of stock.
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const { slug } = await params;
 
   // Resolve branch + the restaurant's allowFreebies flag by slug.
-  const branch = await resolveBranchForSlug(slug);
+  const branch = await resolveBranchForSlug(slug, req.nextUrl.searchParams.get('branchId'));
   if (!branch) return Response.json({ error: 'Restaurant not found' }, { status: 404 });
 
   const restaurant = await prisma.restaurant.findUnique({

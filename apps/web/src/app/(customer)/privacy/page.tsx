@@ -1,3 +1,4 @@
+import { EmailOrForm } from '@/app/(customer)/privacy/email-or-form';
 import { brand } from '@/lib/brand';
 import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalIdentity } from '@/components/legal-identity';
@@ -339,15 +340,18 @@ export default function PrivacyPage() {
         <section>
           <h2 className="display text-xl font-semibold">14. Contact and complaints</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            For any privacy question or to exercise your rights, email{' '}
-            <a href={`mailto:${brand.privacyEmail}`} className="text-primary underline">
-              {brand.privacyEmail}
-            </a>
-            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'} To get a ticket number, use the form on our{' '}
-            <a href="/contact#grievance" className="text-primary underline">
-              contact page
-            </a>
-            .
+            For any privacy question or to exercise your rights,{' '}
+            <EmailOrForm email={brand.privacyEmail} topic="privacy" />
+            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'}{' '}
+            {brand.privacyEmail ? (
+              <>
+                To get a ticket number, use the form on our{' '}
+                <a href="/contact#grievance" className="text-primary underline">
+                  contact page
+                </a>
+                .
+              </>
+            ) : 'You get a ticket number at once.'}
           </p>
         </section>
       </div>

@@ -29,6 +29,8 @@ export interface FavoriteItemCard {
   id: string;
   name: string;
   price: number;
+  /** Other sizes cost more. */
+  from: boolean;
   imageUrl: string | null;
   isVeg: boolean;
   isAvailable: boolean;
@@ -165,12 +167,12 @@ export function FavoritesClient({
                   <div className="p-4 min-w-0">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <Link href={`/r/${i.restaurantSlug}`} className="font-semibold truncate hover:text-primary transition-colors block">
+                        <Link href={`/r/${i.restaurantSlug}`} className="font-semibold truncate hover:text-primary transition-colors block" translate="no">
                           {i.name}
                         </Link>
                         <div className="mt-0.5 text-xs text-muted-foreground truncate">at {i.restaurantName}</div>
                       </div>
-                      <div className="font-semibold text-sm text-primary shrink-0">{money(i.price)}</div>
+                      <div className="font-semibold text-sm text-primary shrink-0">{i.from ? <>from {money(i.price)}</> : money(i.price)}</div>
                     </div>
                   </div>
                 </CardContent>

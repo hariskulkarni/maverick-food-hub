@@ -43,4 +43,8 @@ An article or lesson without Telugu shows in English.
 
 ## Stays English
 
-Printed bills, KOTs and PDF invoices, legal pages, SMS, WhatsApp, email and push messages, order codes, brand names, dates and amounts, spoken directions in the rider app.
+Printed bills, KOTs and PDF invoices, SMS, WhatsApp, email and push messages, order codes, brand names, dates and amounts, spoken directions in the rider app.
+
+## Legal pages
+
+Terms, privacy, refunds, partner terms, pricing, cookies and delivery have a Telugu version to help reading. The English text is the one that counts, and a note on each page says so. Change the Telugu together with the English, sentence by sentence: nothing added, left out, softer or stronger.

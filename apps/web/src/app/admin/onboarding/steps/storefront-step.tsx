@@ -53,7 +53,7 @@ export function StorefrontStep({ data, complete, refresh }: StepProps) {
             <Button asChild variant="outline"><a href={`/r/${data.restaurant.slug}`} target="_blank" rel="noreferrer">Preview page <ExternalLink className="size-3.5" /></a></Button>
             <Button asChild variant="ghost"><Link href="/admin/storefront">Customise layout & banners</Link></Button>
           </div>
-          {!live && <p className="text-[11px] text-warning">Your restaurant is {data.restaurant.status.toLowerCase()} — the page becomes visible to customers once Flavrly approves it.</p>}
+          {!live && <p className="text-[11px] text-warning">Customers cannot open this page until you press Go live in the last step.</p>}
         </div>
 
         <div className="rounded-xl border p-4 space-y-3">

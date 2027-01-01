@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Upload, X, Image as ImageIcon, Loader2, AlertCircle, ExternalLink, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { safeBlobUrl, safeMediaUrl } from '@/lib/safe-media-url';
+import { BIG_VIDEO_BYTES } from '@/components/use-playback';
 
 interface Props {
   value?: string | null;
@@ -143,6 +144,18 @@ export function ImageUploader({
   const displayUrl = safeBlobUrl(localPreview) || savedUrl;
   const hasMedia = Boolean(localPreview || value);
 
+  // Asked from the saved file, so an old heavy video is pointed out too.
+  const [bigVideoMb, setBigVideoMb] = useState(0);
+  useEffect(() => {
+    setBigVideoMb(0);
+    if (kind !== 'video' || !savedUrl?.startsWith('/')) return;
+    let on = true;
+    fetch(savedUrl, { method: 'HEAD' })
+      .then((r) => { const bytes = Number(r.headers.get('content-length')); if (on && r.ok && bytes > BIG_VIDEO_BYTES) setBigVideoMb(Math.round(bytes / 1024 / 1024)); })
+      .catch(() => {});
+    return () => { on = false; };
+  }, [kind, savedUrl]);
+
   return (
     <div className={`space-y-1.5 ${className}`}>
       {label && <div className="text-xs font-medium text-muted-foreground">{label}</div>}
@@ -242,7 +255,7 @@ export function ImageUploader({
                 <ImageIcon className="size-5 text-muted-foreground" />
               </div>
               <div className="text-sm font-medium">{kind === 'video' ? 'Drop a video or click to upload' : 'Drop an image or click to upload'}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{kind === 'video' ? `MP4, WebM, MOV, OGG · max ${maxMb} MB` : `JPG, PNG, WebP, GIF, AVIF · max ${maxMb} MB`}</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">{kind === 'video' ? `MP4, WebM, MOV, OGG · best under ${BIG_VIDEO_BYTES / 1024 / 1024} MB · max ${maxMb} MB` : `JPG, PNG, WebP, GIF, AVIF · max ${maxMb} MB`}</div>
               {recommended && (
                 <div className="mt-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                   Recommended: {recommended}
@@ -268,6 +281,12 @@ export function ImageUploader({
       {error && (
         <div className="flex items-center gap-1.5 text-xs text-destructive">
           <AlertCircle className="size-3.5" /> {error}
+        </div>
+      )}
+      {bigVideoMb > 0 && (
+        <div role="status" className="flex items-start gap-1.5 rounded-md border border-warning/50 bg-warning/10 p-2 text-xs">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+          <p>{`This video is ${bigVideoMb} MB. That is heavy: it loads slowly, uses a lot of mobile data, and on phones it waits for a tap. Use a clip of about 10 seconds in 720p, under ${BIG_VIDEO_BYTES / 1024 / 1024} MB.`}</p>
         </div>
       )}
       {/* Saved-URL chip — appears as soon as the parent's `value` prop has a

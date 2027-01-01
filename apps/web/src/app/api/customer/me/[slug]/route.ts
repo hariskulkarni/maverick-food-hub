@@ -21,6 +21,7 @@
  * 401 if no session, 404 if the slug doesn't resolve to an ACTIVE restaurant.
  */
 import { auth } from '@/server/auth';
+import { hasPriceWhere } from '@/server/category-availability';
 import { prisma } from '@/server/db';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
@@ -114,7 +115,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
   const mostOrderedIds = mostOrderedRows.map((r) => r.menuItemId).filter((x): x is string => Boolean(x));
   const items = mostOrderedIds.length
     ? await prisma.menuItem.findMany({
-        where: { id: { in: mostOrderedIds } },
+        where: { id: { in: mostOrderedIds }, ...hasPriceWhere },
         select: { id: true, name: true, price: true, imageUrl: true, isVeg: true, branchId: true }
       })
     : [];

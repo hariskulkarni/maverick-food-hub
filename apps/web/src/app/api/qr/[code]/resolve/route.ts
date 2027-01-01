@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ cod
     return new Response('Not found', { status: 404 });
   }
 
-  const redirectTo = `/r/${qr.restaurant.slug}?qr=${encodeURIComponent(qr.code)}`;
+  const redirectTo = `/r/${qr.restaurant.slug}?qr=${encodeURIComponent(qr.code)}${qr.branchId ? `&branch=${qr.branchId}` : ''}`;
   return Response.json({
     restaurantSlug: qr.restaurant.slug,
     branchId: qr.branchId ?? undefined,

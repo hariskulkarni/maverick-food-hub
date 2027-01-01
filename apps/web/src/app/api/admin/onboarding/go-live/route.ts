@@ -3,17 +3,15 @@
  *
  * Re-runs every readiness check server-side (the client's view is never
  * trusted). If a required check fails → 409 with the checks so the UI can
- * point at what to fix. Otherwise marks onboarding complete, makes sure the
- * restaurant has its storefront QR, and audits.
- *
- * Customer visibility itself is still governed by Restaurant.status, which
- * only a super-admin changes (approval) — this route never touches it.
+ * point at what to fix. Otherwise marks onboarding complete, opens an approved
+ * restaurant to customers, makes sure it has its storefront QR, and audits.
  */
 import { NextRequest } from 'next/server';
 import { audit } from '@/server/audit';
 import { log } from '@/server/log';
 import { goLive } from '@/server/onboarding';
 import { onboardingAdminScope, auditMeta } from '@/server/onboarding-auth';
+import { revalidateRestaurantSurfaces } from '@/server/revalidate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,6 +28,7 @@ export async function POST(req: NextRequest) {
     );
   }
   if (!result.alreadyLive) {
+    revalidateRestaurantSurfaces(scope.restaurant.slug);
     try {
       const { ensureRestaurantQr } = await import('@/server/qr');
       await ensureRestaurantQr(scope.restaurant.id);
@@ -46,5 +45,5 @@ export async function POST(req: NextRequest) {
       ...auditMeta(req),
     });
   }
-  return Response.json({ progress: result.progress, readiness: result.readiness, alreadyLive: result.alreadyLive, status: scope.restaurant.status });
+  return Response.json({ progress: result.progress, readiness: result.readiness, alreadyLive: result.alreadyLive });
 }

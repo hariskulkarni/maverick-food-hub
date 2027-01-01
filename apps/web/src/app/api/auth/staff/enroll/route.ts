@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!rl.ok) return rl.response;
 
   let body: { email?: string; password?: string; code?: string } = {};
-  try { body = await req.json(); } catch { /* ignore */ }
+  try { body = (await req.json()) ?? {}; } catch { /* ignore */ }
   const email = normalizeEmail(body.email);
   const meta = requestMeta(req.headers);
   const password = String(body.password ?? '');

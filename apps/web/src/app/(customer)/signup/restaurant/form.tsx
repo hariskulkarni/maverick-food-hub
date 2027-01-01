@@ -573,7 +573,7 @@ function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted:
       </label>
 
       <p className="text-xs text-muted-foreground">
-        Submitting sends your restaurant for review. Customers cannot see it until it is approved. Sign in with <strong>{data.ownerEmail}</strong> to see the decision.
+        Submitting sends your restaurant for review. Customers see it once it is approved and you press Go live. Sign in with <strong>{data.ownerEmail}</strong> to see the decision.
       </p>
     </div>
   );
@@ -656,8 +656,8 @@ function SuccessScreen({ email, onEdit }: { email: string; onEdit: () => void })
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">Our team will review it, including your FSSAI licence.</p>
         <ol className="mx-auto mt-6 max-w-md list-decimal space-y-1.5 rounded-xl border bg-card p-4 pl-9 text-left text-sm">
           <li>Sign in with <span className="break-all font-medium">{email}</span> to see whether your application is under review, approved or not approved.</li>
-          <li>Once approved, customers can see your restaurant at once, and the same sign-in opens the setup guide: full menu, delivery zones, staff logins and QR code.</li>
-          <li>Finish the setup guide and go live.</li>
+          <li>Once approved, the same sign-in opens the setup guide: full menu, delivery zones, staff logins and QR code.</li>
+          <li>Finish the setup guide and press Go live. Customers see your restaurant from then on.</li>
         </ol>
         {/* Shown to everyone: the server does not say whether an address already has an account. */}
         <div className="mx-auto mt-4 max-w-md rounded-xl border border-warning/40 bg-warning/5 p-4 text-left text-sm">

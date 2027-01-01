@@ -22,8 +22,8 @@ export async function notifyOwnerOfDecision(restaurantId: string, decision: 'app
   const approved = decision === 'approved';
   const link = `${brand.url}/login?mode=admin`;
   const text = approved
-    ? `${r.name} is approved on ${brand.name}. Sign in to finish the setup guide: ${link}`
-    : `Your application for ${r.name} on ${brand.name} was not approved.${r.rejectedReason ? ` Reason: ${r.rejectedReason}` : ''} Questions: ${brand.supportEmail}`;
+    ? `${r.name} is approved on ${brand.name}. Customers see it after you finish the setup guide and press Go live. Sign in: ${link}`
+    : `Your application for ${r.name} on ${brand.name} was not approved.${r.rejectedReason ? ` Reason: ${r.rejectedReason}` : ''} Questions: ${brand.supportEmail ?? new URL('/contact', brand.url)}`;
   const common = { template: `restaurant.${decision}`, userId: r.owner.id, meta: { restaurantId } };
 
   const email = r.owner.email ?? r.contactEmail;

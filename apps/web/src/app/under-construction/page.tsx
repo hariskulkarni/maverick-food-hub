@@ -71,12 +71,14 @@ export default async function UnderConstructionPage({
           </p>
         ) : null}
 
-        <p className="mt-8 text-xs text-muted-foreground">
-          Need help with an order?{' '}
-          <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">
-            {brand.supportEmail}
-          </a>
-        </p>
+        {brand.supportEmail && (
+          <p className="mt-8 text-xs text-muted-foreground">
+            Need help with an order?{' '}
+            <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">
+              {brand.supportEmail}
+            </a>
+          </p>
+        )}
       </div>
     </main>
   );

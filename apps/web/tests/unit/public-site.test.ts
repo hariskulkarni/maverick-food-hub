@@ -2,7 +2,6 @@ import { copyFile, mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -75,9 +74,9 @@ describe('public facts', () => {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/Reshee|~35|independent (restaurants|riders)|FSSAI-verified|Insurance cover|Trusted by|PRIOR_MEAN|ratingManual/);
     }
   });
-  it('publishes security.txt with the support address and a future expiry', async () => {
+  it('publishes security.txt with a way to reach us and a future expiry', async () => {
     const text = await securityTxt().text();
-    expect(text).toMatch(/^Contact: mailto:\S+@\S+$/m);
+    expect(text).toMatch(/^Contact: (mailto:\S+@\S+|https:\/\/\S+\/contact)$/m);
     expect(new Date(text.match(/^Expires: (.+)$/m)![1]!).getTime()).toBeGreaterThan(Date.now());
   });
 });
@@ -85,13 +84,14 @@ describe('public facts', () => {
 describe('legal pages', () => {
   const render = async (name: string) => {
     const { default: Page } = await import(`../../src/app/(customer)/${name}/page.tsx`);
-    return renderToStaticMarkup(createElement(Page));
+    return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
   };
   it('render with one H1 each and no empty identity lines', async () => {
     for (const name of ['about', 'careers', 'contact', 'cookies', 'delivery', 'partner-terms', 'pricing', 'privacy', 'refunds', 'terms']) {
       const html = await render(name);
       expect(html.match(/<h1/g), name).toHaveLength(1);
-      expect(html, name).not.toMatch(/undefined|Legal name: <|\[object/);
+      expect(html, name).not.toMatch(/undefined|Legal name: <|\[object|mailto:/); // no mailbox is set in a test
+      if (name !== 'about') expect(html, name).toContain(name === 'contact' ? 'Contact form' : '/contact');
     }
   });
   it('partner terms state the rates and an example that adds up', async () => {

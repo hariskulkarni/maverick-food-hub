@@ -59,6 +59,8 @@ class DepositPending extends Error {}
 
 export interface ReserveClientProps {
   slug: string;
+  /** The chosen branch; null when the restaurant has only one to choose from. */
+  branchId: string | null;
   restaurantName: string;
   isAuthedCustomer: boolean;
   depositAmount: number;
@@ -77,7 +79,8 @@ function defaultDate(): string {
 }
 
 export function ReserveClient(props: ReserveClientProps) {
-  const { slug, restaurantName, isAuthedCustomer, depositAmount, onlineDeposit, discountPct, defaultDurationMin, maxDaysAhead } = props;
+  const { slug, branchId, restaurantName, isAuthedCustomer, depositAmount, onlineDeposit, discountPct, defaultDurationMin, maxDaysAhead } = props;
+  const branchQuery = branchId ? `?branch=${branchId}` : '';
 
   const [date, setDate] = useState<string>(defaultDate());
   const [time, setTime] = useState<string>('19:00');
@@ -132,7 +135,7 @@ export function ReserveClient(props: ReserveClientProps) {
     }
     setChecking(true);
     try {
-      const qs = new URLSearchParams({ partySize: String(partySize), reservedAt: iso });
+      const qs = new URLSearchParams({ partySize: String(partySize), reservedAt: iso, ...(branchId ? { branchId } : {}) });
       const res = await fetch(`/api/r/${slug}/reservations/availability?${qs.toString()}`);
       const data = await res.json();
       if (!res.ok) {
@@ -250,6 +253,7 @@ export function ReserveClient(props: ReserveClientProps) {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+          branchId: branchId ?? undefined,
           tableId: selectedTableId,
           partySize,
           reservedAt: iso,
@@ -334,7 +338,7 @@ export function ReserveClient(props: ReserveClientProps) {
               </Link>
             </Button>
             <Button asChild className="w-full">
-              <Link href={`/r/${slug}`}>Back to menu <ArrowRight className="size-4" /></Link>
+              <Link href={`/r/${slug}${branchQuery}`}>Back to menu <ArrowRight className="size-4" /></Link>
             </Button>
           </div>
         </CardContent>
@@ -507,7 +511,7 @@ export function ReserveClient(props: ReserveClientProps) {
                   <div className="rounded-md border bg-card p-3 text-sm">
                     <p className="text-muted-foreground">Please sign in to confirm your reservation.</p>
                     <Button asChild size="sm" className="mt-2">
-                      <Link onClick={saveDraft} href={`/login?role=customer&next=${encodeURIComponent(`/r/${slug}/reserve`)}`}>
+                      <Link onClick={saveDraft} href={`/login?role=customer&next=${encodeURIComponent(`/r/${slug}/reserve${branchQuery}`)}`}>
                         Sign in to book <ArrowRight className="size-3.5" />
                       </Link>
                     </Button>

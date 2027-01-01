@@ -51,7 +51,8 @@ export function usePlayback(ref: RefObject<Element | null>, index = 0, slidesCha
 }
 
 const PHONE = '(max-width: 767px), (pointer: coarse)';
-const BIG_VIDEO_BYTES = 5 * 1024 * 1024;
+/** Above this size a video waits for a tap on phones, and the upload box warns about it. */
+export const BIG_VIDEO_BYTES = 5 * 1024 * 1024;
 
 /** Only a file that says it is small may start by itself on a phone. */
 export const startsByItself = (phone: boolean, bytes: number | null) => !phone || (bytes !== null && bytes > 0 && bytes <= BIG_VIDEO_BYTES);

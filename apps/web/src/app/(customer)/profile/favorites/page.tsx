@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
+import { hasPriceWhere } from '@/server/category-availability';
 import { prisma } from '@/server/db';
+import { shownPrice } from '@/lib/checkout-helpers';
 import { FavoritesClient, type FavoriteRestaurantCard, type FavoriteItemCard } from './client';
 
 export const metadata = { title: 'Favorites' };
@@ -17,13 +19,14 @@ export default async function FavoritesPage() {
       orderBy: { createdAt: 'desc' }
     }),
     prisma.favoriteItem.findMany({
-      where: { userId: session.user.id },
+      where: { userId: session.user.id, menuItem: hasPriceWhere },
       include: {
         menuItem: {
           select: {
             id: true,
             name: true,
             price: true,
+            variants: { select: { price: true, isAvailable: true } },
             imageUrl: true,
             isVeg: true,
             isAvailable: true,
@@ -46,7 +49,7 @@ export default async function FavoritesPage() {
   const items: FavoriteItemCard[] = favItems.map((f) => ({
     id: f.menuItem.id,
     name: f.menuItem.name,
-    price: Number(f.menuItem.price),
+    ...shownPrice(Number(f.menuItem.price), f.menuItem.variants.map((v) => ({ price: Number(v.price), isAvailable: v.isAvailable }))),
     imageUrl: f.menuItem.imageUrl,
     isVeg: f.menuItem.isVeg,
     isAvailable: f.menuItem.isAvailable,

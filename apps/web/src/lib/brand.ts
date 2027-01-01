@@ -14,8 +14,9 @@ export const brand = {
   supportPhone: realPhone(process.env.NEXT_PUBLIC_SUPPORT_PHONE),
   /** null until NEXT_PUBLIC_SUPPORT_WHATSAPP is set to a real number — callers hide WhatsApp UI. */
   supportWhatsapp: realPhone(process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP),
-  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@flavrly.in',
-  privacyEmail: process.env.NEXT_PUBLIC_PRIVACY_EMAIL || 'privacy@flavrly.in',
-  careersEmail: process.env.NEXT_PUBLIC_CAREERS_EMAIL || 'careers@flavrly.in',
+  /** null until the mailbox is set here, which means it receives mail. Until then pages point to the contact form. */
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || null,
+  privacyEmail: process.env.NEXT_PUBLIC_PRIVACY_EMAIL?.trim() || null,
+  careersEmail: process.env.NEXT_PUBLIC_CAREERS_EMAIL?.trim() || null,
   currency: process.env.NEXT_PUBLIC_CURRENCY || 'INR'
 } as const;

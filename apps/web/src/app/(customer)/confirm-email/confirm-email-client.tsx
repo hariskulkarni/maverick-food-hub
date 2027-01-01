@@ -48,7 +48,12 @@ export function ConfirmEmailClient({ token, restaurant }: { token: string; resta
     );
   }
   if (result === 'live') {
-    return <p className="text-sm" role="alert">This restaurant is already open on {brand.name}. Please write to {brand.supportEmail}.</p>;
+    return (
+      <p className="text-sm" role="alert">
+        This restaurant is already open on {brand.name}.{' '}
+        <Link href="/contact?topic=restaurant#message" className="text-primary underline">Send us a message</Link>.
+      </p>
+    );
   }
   if (result === 'invalid') {
     return (

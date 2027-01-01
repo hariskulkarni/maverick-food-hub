@@ -38,6 +38,10 @@ export async function PATCH(req: NextRequest) {
     return Response.json({ error: 'Invalid JSON' }, { status: 400, headers: NO_STORE });
   }
   const incoming = body?.config ?? body;
+  // Anything else would be saved as the default home page, over the current one.
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming) || !Object.keys(incoming).length) {
+    return Response.json({ error: 'Nothing to save' }, { status: 400, headers: NO_STORE });
+  }
 
   const config = await saveDiscoveryConfig(incoming, session.user.id);
   await audit('platform.discovery_cms.update', {

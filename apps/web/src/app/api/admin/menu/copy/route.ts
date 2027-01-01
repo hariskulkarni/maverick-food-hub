@@ -9,13 +9,14 @@ import { accessibleSet } from '@/server/tenancy';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { notFound } from '../_tenant';
 import { withBranch } from '../import/_helpers';
+import { notApproved } from '@/lib/onboarding/approval';
 
 /**
  * Branches this person may copy a menu into: of approved restaurants they are an ADMIN of.
  * Not userCanAccessRestaurant, which also lets kitchen accounts in.
  */
 async function targetsFor(userId: string, sourceBranchId: string) {
-  const mine = [...(await accessibleSet(userId)).values()].filter((e) => e.role === 'ADMIN' && !['PENDING', 'REJECTED'].includes(e.restaurant.status));
+  const mine = [...(await accessibleSet(userId)).values()].filter((e) => e.role === 'ADMIN' && !notApproved(e.restaurant));
   return prisma.branch.findMany({
     where: { restaurantId: { in: mine.map((e) => e.restaurant.id) }, id: { not: sourceBranchId } },
     orderBy: [{ restaurant: { name: 'asc' } }, { name: 'asc' }],

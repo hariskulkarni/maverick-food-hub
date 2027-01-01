@@ -15,6 +15,7 @@ import { DemoBanner } from '@/components/demo-banner';
 import { AdminShell, type NavGroup } from '@/components/shell/admin-shell';
 import { brand } from '@/lib/brand';
 import { novaryqFlagOn } from '@/server/novaryq/config';
+import { waitingToGoLive } from '@/lib/onboarding/approval';
 
 // CRITICAL: icons are pre-rendered as JSX elements (not component
 // references) because AdminShell passes navGroups across the
@@ -82,7 +83,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </div>
     );
   }
-  if (restaurant.status !== 'ACTIVE') {
+  // An approved restaurant that is not live yet gets the console: its setup guide is where Go live is pressed.
+  if (restaurant.status !== 'ACTIVE' && !waitingToGoLive(restaurant)) {
     return (
       <div className="grid min-h-dvh place-items-center p-8 text-center">
         <div className="max-w-md space-y-3">
@@ -100,12 +102,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <div className="font-medium">What happens next</div>
               <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
                 <li>The Flavrly team reviews your application, including your FSSAI licence. This page shows the decision.</li>
-                <li>Once approved, customers can see your restaurant at once, and this page opens the setup guide: full menu, delivery zones, staff and QR code.</li>
-                <li>Pass the readiness check and press <b>Go live</b>.</li>
+                <li>Once approved, this page opens the setup guide: full menu, delivery zones, staff and QR code.</li>
+                <li>Pass the readiness check and press <b>Go live</b>. Customers see your restaurant from then on.</li>
               </ol>
             </div>
           )}
-          <p className="text-sm">Questions? Write to <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">{brand.supportEmail}</a>.</p>
+          {brand.supportEmail
+            ? <p className="text-sm">Questions? Write to <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">{brand.supportEmail}</a>.</p>
+            : <p className="text-sm">Questions? <a href="/contact?topic=restaurant#message" className="text-primary underline">Send us a message</a>.</p>}
           <LogoutButton />
         </div>
       </div>

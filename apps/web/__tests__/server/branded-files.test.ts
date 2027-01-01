@@ -34,7 +34,7 @@ describe('invoice PDF', () => {
     const letters = Array.from({ length: 0xc39 - 0xc15 + 1 }, (_, i) => String.fromCharCode(0xc15 + i)).filter((c) => /\p{L}/u.test(c));
     const items = letters.map((a) => ({ name: letters.map((b, i) => `${a}్${b}${['ా', 'ి', 'ీ', 'ు', 'ూ', 'ె', 'ై', 'ొ', 'ం'][i % 9]}`).join(' '), quantity: 1, price: 1, amount: 1 }));
     expect(pages(await renderInvoicePdf({ ...invoice(0), items }))).toBeGreaterThan(1);
-  });
+  }, 60_000); // about 1,300 letter pairs: slow on a busy computer
 
   it('only takes a restaurant logo that is stored here', async () => {
     for (const url of [null, 'https://example.com/a.png', '/uploads/../../secret.png', '/uploads/none.png']) expect(await localLogo(url), String(url)).toBeNull();

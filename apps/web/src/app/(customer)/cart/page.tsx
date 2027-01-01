@@ -8,7 +8,7 @@ export default async function CartPage() {
   // itself doesn't track which branch the customer is ordering from — we
   // default to the first active branch, matching the checkout page pattern.
   const branch = await prisma.branch.findFirst({
-    where: { isActive: true },
+    where: { isActive: true, restaurant: { status: 'ACTIVE' } },
     orderBy: { createdAt: 'asc' }
   });
   return <CartClient branchId={branch?.id ?? null} />;

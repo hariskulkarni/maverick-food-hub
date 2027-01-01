@@ -170,9 +170,11 @@ export default function PartnerTermsPage() {
         <section>
           <h2 className={h2}>10. Law and questions</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            The laws of India apply. Questions? Email{' '}
-            <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">{brand.supportEmail}</a> or use the{' '}
-            <Link href="/contact" className="text-primary underline">contact page</Link>.
+            {brand.supportEmail ? (
+              <>The laws of India apply. Questions? Email <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">{brand.supportEmail}</a> or use the <Link href="/contact" className="text-primary underline">contact page</Link>.</>
+            ) : (
+              <>The laws of India apply. Questions? Use the <Link href="/contact" className="text-primary underline">contact page</Link>.</>
+            )}
           </p>
         </section>
       </div>

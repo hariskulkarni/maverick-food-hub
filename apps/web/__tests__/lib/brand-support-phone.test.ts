@@ -19,3 +19,12 @@ describe('brand.supportPhone', () => {
     expect((await load('+91 98765 43210')).supportPhone).toBe('+91 98765 43210');
   });
 });
+
+it('shows an email address only once it is set', async () => {
+  const addresses = ['NEXT_PUBLIC_SUPPORT_EMAIL', 'NEXT_PUBLIC_PRIVACY_EMAIL', 'NEXT_PUBLIC_CAREERS_EMAIL'];
+  addresses.forEach((a) => vi.stubEnv(a, ''));
+  const none = await load('');
+  expect([none.supportEmail, none.privacyEmail, none.careersEmail]).toEqual([null, null, null]);
+  vi.stubEnv('NEXT_PUBLIC_SUPPORT_EMAIL', 'help@flavrly.test');
+  expect((await load('')).supportEmail).toBe('help@flavrly.test');
+});

@@ -16,6 +16,7 @@ import { auth } from '@/server/auth';
 import { accessibleSet } from '@/server/tenancy';
 import { Role } from '@prisma/client';
 import type { Session } from 'next-auth';
+import { notApproved } from '@/lib/onboarding/approval';
 
 type Guard<T> = T | { error: Response };
 
@@ -65,7 +66,7 @@ export async function requireOwnedOrderForAdmin(orderId: string): Promise<Guard<
   const access = await orderAccess(orderId, session.user.id);
   if (!access) return notFound();
   if (access.role !== Role.ADMIN) return { error: forbidden('Only a restaurant admin can do that.') };
-  if (access.restaurant.status === 'PENDING' || access.restaurant.status === 'REJECTED') {
+  if (notApproved(access.restaurant)) {
     return { error: forbidden('Your restaurant is not approved yet. You can use this once Flavrly has approved it.') };
   }
   return { session, restaurantId: access.restaurant.id };

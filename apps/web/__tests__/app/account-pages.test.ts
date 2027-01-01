@@ -54,7 +54,7 @@ it('bonus history: a hold takes money, a return gives it back, a delivery moves 
 });
 
 it('my account: no Add for a dish that is sold out or has sizes, and a credit shows as a credit', () => {
-  const dish = (name: string, more: object) => ({ id: name, name, price: 100, imageUrl: null, isVeg: true, branchId: 'b', timesOrdered: 1, notServed: null, hasChoices: false, ...more });
+  const dish = (name: string, more: object) => ({ id: name, name, price: 100, imageUrl: null, isVeg: true, branchId: 'b', timesOrdered: 1, from: false, notServed: null, hasChoices: false, ...more });
   const html = renderToStaticMarkup(createElement(MeClient, {
     restaurant: { id: 'r', slug: 'r', name: 'R', logoUrl: null, coverImageUrl: null, tagline: null },
     user: { id: 'u', name: 'Asha', phone: null, email: null, avatarUrl: null },

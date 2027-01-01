@@ -78,25 +78,23 @@ export type Align = 'left' | 'center' | 'right';
  * How the storefront logo fills its container.
  *   contain    — show the whole logo, leave bars where the aspect doesn't match (RECOMMENDED for brand marks).
  *   cover      — fill the box and crop overflow (best for full-bleed photographic logos).
- *   fill       — stretch to fill (distorts, almost never what you want — kept for completeness).
  *   scale-down — like contain but never up-scales a small logo above its native size.
  *   none       — render at the image's native size, top-left aligned.
  */
-export type LogoFit = 'contain' | 'cover' | 'fill' | 'scale-down' | 'none';
+export type LogoFit = 'contain' | 'cover' | 'scale-down' | 'none';
 /** Container shape behind the logo. */
 export type LogoShape = 'rounded' | 'circle' | 'square';
 export type EtaMode = 'auto' | 'range' | 'fixed';
 export type RatingMode = 'auto' | 'manual';
 export const ETA_MODES = ['auto', 'range', 'fixed'] as const;
 export const RATING_MODES = ['auto', 'manual'] as const;
-export type HeroFit = 'cover' | 'contain' | 'fill' | 'scale-down';
+export type HeroFit = 'cover' | 'contain' | 'scale-down';
 export type HeroPosition = 'center' | 'top' | 'bottom' | 'left' | 'right';
-export const HERO_FITS = ['cover', 'contain', 'fill', 'scale-down'] as const;
+export const HERO_FITS = ['cover', 'contain', 'scale-down'] as const;
 export const HERO_POSITIONS = ['center', 'top', 'bottom', 'left', 'right'] as const;
 export const HERO_FIT_LABELS: Record<HeroFit, string> = {
   cover: 'Cover (fill, may crop)',
   contain: 'Contain (whole image)',
-  fill: 'Stretch to fill',
   'scale-down': 'Scale down',
 };
 export const HERO_POSITION_LABELS: Record<HeroPosition, string> = {
@@ -400,7 +398,6 @@ export const heroSizes = (height: HeroHeight) =>
 export const HERO_FIT_CLASS: Record<HeroFit, string> = {
   cover: 'object-cover',
   contain: 'object-contain',
-  fill: 'object-fill',
   'scale-down': 'object-scale-down',
 };
 export const HERO_POSITION_CLASS: Record<HeroPosition, string> = {
@@ -414,14 +411,13 @@ export const FONT_PAIRS: FontPair[] = ['modern', 'classic', 'playful', 'editoria
 export const BUTTON_RADII: ButtonRadius[] = ['sharp', 'rounded', 'pill'];
 export const CARD_STYLES: CardStyle[] = ['flat', 'shadow', 'border'];
 export const BLOCK_TYPES: BlockType[] = ['richtext', 'image', 'cta', 'gallery', 'embed', 'spacer'];
-export const LOGO_FITS: LogoFit[] = ['contain', 'cover', 'fill', 'scale-down', 'none'];
+export const LOGO_FITS: LogoFit[] = ['contain', 'cover', 'scale-down', 'none'];
 export const LOGO_SHAPES: LogoShape[] = ['rounded', 'circle', 'square'];
 
 /** Human-readable labels for the CMS picker (single source of truth). */
 export const LOGO_FIT_LABELS: Record<LogoFit, string> = {
   contain: 'Fit (show whole logo)',
   cover: 'Fill (crop to fill)',
-  fill: 'Stretch (distort to fill)',
   'scale-down': 'Fit, never upscale',
   none: 'Native size',
 };
@@ -442,7 +438,6 @@ export const LOGO_SHAPE_RADIUS_CLASS: Record<LogoShape, string> = {
 export const LOGO_FIT_CLASS: Record<LogoFit, string> = {
   contain: 'object-contain',
   cover: 'object-cover',
-  fill: 'object-fill',
   'scale-down': 'object-scale-down',
   none: 'object-none',
 };
@@ -549,6 +544,8 @@ const bool = (v: unknown, dflt: boolean) => (typeof v === 'boolean' ? v : dflt);
 const hex = (v: unknown, dflt: string) => (HEX.test(str(v)) ? str(v) : dflt);
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], dflt: T): T =>
   (typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : dflt);
+/** 'fill' stretched pictures out of shape. Saved settings may still hold it: show the whole picture instead. */
+const unstretched = (v: unknown) => (v === 'fill' ? ('contain' as const) : undefined);
 /** A URL/path field: trimmed, length-bounded, '' when absent or an unsafe scheme. */
 const url = (v: unknown, max = 2048) => cmsUrl(str(v, max));
 
@@ -560,7 +557,7 @@ const url = (v: unknown, max = 2048) => cmsUrl(str(v, max));
 function parseLogoDisplay(raw: unknown, d: StorefrontConfig['branding']['logoDisplay']): StorefrontConfig['branding']['logoDisplay'] {
   const o = (raw && typeof raw === 'object') ? raw as Record<string, unknown> : {};
   return {
-    fit: oneOf<LogoFit>(o.fit, LOGO_FITS, d.fit),
+    fit: unstretched(o.fit) ?? oneOf<LogoFit>(o.fit, LOGO_FITS, d.fit),
     shape: oneOf<LogoShape>(o.shape, LOGO_SHAPES, d.shape),
     padding: clampInt(o.padding, 0, 24, d.padding),
     background: hex(o.background, d.background),
@@ -689,7 +686,7 @@ export function parseStorefrontConfig(raw: unknown): StorefrontConfig {
       // identically before and after the size-picker upgrade.
       width: oneOf<HeroWidth>(hero.width, HERO_WIDTHS, d.hero.width),
       height: oneOf<HeroHeight>(hero.height, HERO_HEIGHTS, d.hero.height),
-      imageFit: oneOf<HeroFit>(hero.imageFit, HERO_FITS, d.hero.imageFit),
+      imageFit: unstretched(hero.imageFit) ?? oneOf<HeroFit>(hero.imageFit, HERO_FITS, d.hero.imageFit),
       imagePosition: oneOf<HeroPosition>(hero.imagePosition, HERO_POSITIONS, d.hero.imagePosition),
       coverMediaType: hero.coverMediaType === 'video' ? 'video' : 'image',
       coverVideoSrc: url(hero.coverVideoSrc) || undefined,

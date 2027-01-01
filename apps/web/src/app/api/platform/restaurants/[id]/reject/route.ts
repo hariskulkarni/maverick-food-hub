@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!before || id === PLATFORM_RESTAURANT_ID) return new Response('Restaurant not found', { status: 404 });
   const r = await prisma.restaurant.update({
     where: { id },
-    data: { status: 'REJECTED', rejectedReason: body.reason }
+    data: { status: 'REJECTED', rejectedReason: body.reason, approvedAt: null }
   });
   await audit('restaurant.reject', {
     actorId: session?.user?.id,

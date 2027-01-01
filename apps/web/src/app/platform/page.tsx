@@ -59,7 +59,7 @@ export default async function PlatformDashboard() {
     statusMix
   ] = await Promise.all([
     prisma.restaurant.count({ where: REAL }),
-    prisma.restaurant.count({ where: { ...REAL, status: 'PENDING' } }),
+    prisma.restaurant.count({ where: { ...REAL, status: 'PENDING', approvedAt: null } }),
     prisma.restaurant.count({ where: { ...REAL, status: 'SUSPENDED' } }),
     prisma.order.count({ where: PAID }),
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, where: PAID }),

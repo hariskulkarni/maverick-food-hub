@@ -187,6 +187,20 @@ export function partitionByAvailability<T extends CategoryLite>(
   return { orderable, offHours, disabled, results };
 }
 
+/** Dishes that have a price. Customers never see the others, and checkout refuses them. The same rule as `hasPrice` in lib/dish-price.ts. */
+export const hasPriceWhere = {
+  OR: [
+    { variants: { some: { price: { gt: 0 } } } },
+    {
+      variants: { none: {} },
+      OR: [
+        { price: { gt: 0 } },
+        { modifierGroups: { some: { OR: [{ required: true }, { minSelect: { gt: 0 } }], options: { some: { priceDelta: { gt: 0 } } } } } }
+      ]
+    }
+  ]
+};
+
 /** Dishes a suggestion may add with one tap: on sale, with a price, and nothing the customer must choose first. */
 export const addsInOneTap = {
   isAvailable: true,

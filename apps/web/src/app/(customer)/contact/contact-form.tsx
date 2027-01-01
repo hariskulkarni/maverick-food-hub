@@ -6,8 +6,21 @@ import { reportApiError } from '@/lib/api-error';
 
 const fieldCls = 'mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm';
 
+/** The same topics as in /api/support/contact. */
+const TOPICS = [
+  ['order', 'Help with an order'],
+  ['refund', 'Refund or payment'],
+  ['account', 'My account'],
+  ['privacy', 'Privacy or my data'],
+  ['restaurant', 'Restaurant partnership'],
+  ['rider', 'Riding with us'],
+  ['careers', 'A job with us'],
+  ['complaint', 'Complaint'],
+  ['other', 'Something else'],
+];
+
 /** Public contact form → POST /api/support/contact (creates a support ticket). */
-export function ContactForm() {
+export function ContactForm({ topic }: { topic?: string | string[] }) {
   const [busy, setBusy] = useState(false);
   // The ticket number once sent; '' when the server gave none.
   const [sent, setSent] = useState<string | null>(null);
@@ -75,14 +88,8 @@ export function ContactForm() {
       </div>
       <div>
         <label htmlFor="contact-topic" className="text-sm font-medium">Topic</label>
-        <select id="contact-topic" name="topic" defaultValue="order" className={fieldCls}>
-          <option value="order">Help with an order</option>
-          <option value="refund">Refund or payment</option>
-          <option value="account">My account</option>
-          <option value="restaurant">Restaurant partnership</option>
-          <option value="rider">Riding with us</option>
-          <option value="complaint">Complaint</option>
-          <option value="other">Something else</option>
+        <select id="contact-topic" name="topic" defaultValue={TOPICS.some(([v]) => v === topic) ? topic : 'order'} className={fieldCls}>
+          {TOPICS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
       <div>

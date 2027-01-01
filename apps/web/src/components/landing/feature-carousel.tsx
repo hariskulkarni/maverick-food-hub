@@ -18,7 +18,7 @@ import {
  * FeatureCarousel — the auto-rotating promo banner on the discovery page.
  *
  * Supports four transitions: 'slide', 'fade', 'zoom', 'kenBurns'. Per-slide
- * image fit (contain/cover/fill/none) + focal point + overlay placement +
+ * image fit (contain/cover/none) + focal point + overlay placement +
  * scrim opacity are CMS-configurable. Carousel-level aspect ratio (2:1, 21:9,
  * 16:9, 1:1) + transition duration are also CMS-configurable.
  *
@@ -32,7 +32,7 @@ import {
 const DEFAULT_AUTOPLAY_MS = 5000;
 
 export type SlideCtaStyle = 'primary' | 'secondary' | 'outline';
-export type SlideObjectFit = 'contain' | 'cover' | 'fill' | 'none';
+export type SlideObjectFit = 'contain' | 'cover' | 'none';
 export type SlideOverlayPosition =
   | 'bottom-left' | 'bottom-center' | 'bottom-right'
   | 'center'
@@ -76,7 +76,6 @@ const ASPECT_TO_CSS: Record<CarouselAspectRatio, string> = {
 const OBJECT_FIT_CSS: Record<SlideObjectFit, string> = {
   contain: 'contain',
   cover:   'cover',
-  fill:    'fill',
   none:    'none',
 };
 
@@ -195,7 +194,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
       }}
       suppressHydrationWarning
       className={'absolute inset-0 h-full w-full ' + (kenBurns ? 'animate-kenburns' : '')}
-      style={{ objectFit: objectFit as any, objectPosition, backgroundColor: '#000' }}
+      style={{ objectFit: objectFit as any, objectPosition, backgroundColor: s.poster ? undefined : '#000' }}
       poster={videoPoster}
       autoPlay={autoplay}
       loop={s.videoLoop ?? true}

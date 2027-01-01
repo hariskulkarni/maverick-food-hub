@@ -169,3 +169,13 @@ export function refundBankRef(providerData: unknown): string | null {
   const arn = (providerData as { arn?: unknown } | null)?.arn;
   return typeof arn === 'string' && arn ? arn : null;
 }
+
+/** A dish with sizes costs what its size costs: the lowest price of the sizes on sale, `from` when others cost more. */
+export function shownPrice(ownPrice: number, sizes: { price: number; isAvailable: boolean }[] = []): { price: number; bySize: boolean; from: boolean } {
+  const priced = sizes.filter((v) => v.price > 0);
+  const onSale = priced.filter((v) => v.isAvailable);
+  const prices = (onSale.length ? onSale : priced).map((v) => v.price);
+  if (!prices.length) return { price: ownPrice, bySize: false, from: false };
+  const price = Math.min(...prices);
+  return { price, bySize: true, from: prices.some((p) => p > price) };
+}
