@@ -14,10 +14,11 @@ vi.mock('@/server/db', () => ({
   },
 }));
 
-import { POST as consent } from '@/app/api/rider/consent/route';
+import { GET as readConsent, POST as consent } from '@/app/api/rider/consent/route';
 import { POST as uploadKyc } from '@/app/api/rider/kyc/route';
 import { evaluateKycGate } from '@/server/rider-kyc-gate';
-import { RIDER_CONSENT } from '@/lib/rider-consent';
+import { RIDER_AGREEMENT, RIDER_CONSENT } from '@/lib/rider-consent';
+import { RIDER_INSIGHTS_RETENTION_DAYS } from '@/server/rider-insights/retention';
 
 const post = (body: unknown) => consent({ json: async () => body, headers: new Headers() } as any);
 beforeEach(() => { m.updates = []; m.audits = []; m.profile = { id: 'r1', userId: 'u1', kycConsentVersion: null, user: { name: 'T' } }; });
@@ -30,6 +31,25 @@ describe('rider consent', () => {
     expect((await post({ kind: 'location', version: RIDER_CONSENT.location.version })).status).toBe(200);
     expect(m.updates).toEqual([{ locationConsentVersion: RIDER_CONSENT.location.version, locationConsentAt: expect.any(Date) }]);
     expect(m.audits).toEqual(['rider.consent']);
+  });
+  it('takes the older location notice of app 1.2.1, and the agreement', async () => {
+    expect((await post({ kind: 'location', version: '2026-12-29' })).status).toBe(200);
+    expect((await post({ kind: 'agreement', version: '2026-12-29' })).status).toBe(409);
+    expect((await post({ kind: 'agreement', version: RIDER_AGREEMENT.version })).status).toBe(200);
+    expect(m.updates.at(-1)).toEqual({ agreementVersion: RIDER_AGREEMENT.version, agreementAt: expect.any(Date) });
+    m.profile.agreementVersion = RIDER_AGREEMENT.version;
+    expect((await (await readConsent()).json()).agreement).toMatchObject({ version: RIDER_AGREEMENT.version, accepted: true });
+  });
+  it('the agreement says the same in both languages, and the real number of days', () => {
+    const { en, te } = RIDER_AGREEMENT.text;
+    expect(te.sections.map((s) => s.points.length)).toEqual(en.sections.map((s) => s.points.length));
+    const d = RIDER_INSIGHTS_RETENTION_DAYS;
+    expect([d.breadcrumbs, d.statusEvents, d.spoofEvents, d.deviceSamples, d.deviceSnapshot]).toEqual([90, 90, 90, 30, 90]);
+    for (const t of [en, te]) {
+      const [trail, device] = t.sections[4]!.points;
+      expect(trail!.match(/\d+/g)).toEqual(['90']);
+      expect(device!.match(/\d+/g)).toEqual(['30', '90']);
+    }
   });
   it('refuses a document upload without it', async () => {
     const r = await uploadKyc({ headers: new Headers(), formData: async () => new FormData() } as any);

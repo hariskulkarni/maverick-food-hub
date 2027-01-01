@@ -10,9 +10,11 @@ const h = vi.hoisted(() => ({
   access: [] as { role: string; restaurant: { id: string; status: string } }[],
   jobs: [] as any[],
   pings: [] as any[],
+  audits: [] as any[],
 }));
 
 vi.mock('@/server/auth', () => ({ auth: async () => (h.user ? { user: h.user } : null) }));
+vi.mock('@/server/audit', () => ({ audit: async (action: string, o: any) => { h.audits.push([action, o.actorId, o.entityId]); } }));
 vi.mock('@/server/tenancy', () => ({ accessibleSet: async () => new Map(h.access.map((a) => [a.restaurant.id, a])) }));
 vi.mock('@/server/db', () => {
   const rank: Record<string, number> = { PENDING: 0, ACCEPTED: 1, PICKED_UP: 2 };
@@ -75,7 +77,9 @@ describe('restaurant admin', () => {
   });
 
   it('sees only points since that job was accepted, none logged for another order', async () => {
+    h.audits = [];
     expect(await ids(await pings())).toEqual(['own', 'untagged']);
+    expect(h.audits).toEqual([['rider.trail.view', 'u1', 'r1']]);
   });
 
   it('sees no points while the job is only offered', async () => {

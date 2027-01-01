@@ -56,10 +56,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       where: { riderId: id, createdAt: { gte: from, lte: to } },
       orderBy: { createdAt: 'asc' },
       take: MAX_ROWS,
-      select: { createdAt: true, lat: true, lng: true, speedKph: true, orderId: true },
+      select: { createdAt: true, lat: true, lng: true, speedKph: true, accuracyM: true, orderId: true },
     });
-    headers = ['at_utc', 'at_ist', 'lat', 'lng', 'speed_kph', 'order_id'];
-    rows = pings.map((p) => [p.createdAt, ist(p.createdAt), p.lat, p.lng, p.speedKph ?? '', p.orderId ?? '']);
+    headers = ['at_utc', 'at_ist', 'lat', 'lng', 'speed_kph', 'accuracy_m', 'order_id'];
+    rows = pings.map((p) => [p.createdAt, ist(p.createdAt), p.lat, p.lng, p.speedKph ?? '', p.accuracyM ?? '', p.orderId ?? '']);
   } else if (kind === 'deliveries') {
     const as = await prisma.riderAssignment.findMany({
       where: { riderId: id, assignedAt: { gte: from, lte: to } },

@@ -12,6 +12,7 @@
  */
 import { computeEta } from '@/server/eta';
 import { haversineKm } from '@/lib/utils';
+import type { DeviceHealth } from '@/lib/rider-device';
 
 /** Same window the auto-offline sweep uses (server/rider-heartbeat.ts). */
 export const RIDER_SIGNAL_STALE_MS = 2 * 60 * 1000;
@@ -43,6 +44,17 @@ export interface FleetRider {
   isTest?: boolean;
   /** Suspended while still holding an order: on the map until staff move the order, never counted or suggested. */
   suspended?: boolean;
+  /** Platform staff only: accuracy of the plotted fix in metres, and the phone's last status. */
+  accuracyM?: number;
+  device?: DeviceHealth | null;
+}
+
+/** Last known place of a rider who is off duty. Platform staff only. */
+export interface LastKnownRider extends LatLng {
+  riderId: string;
+  name: string;
+  /** ISO time of that GPS fix. */
+  at: string;
 }
 
 /**
@@ -59,6 +71,8 @@ export interface WaitingRider {
   /** What the app last reported about the phone's location services. */
   gpsEnabled?: boolean | null;
   isTest?: boolean;
+  /** Platform staff only. */
+  device?: DeviceHealth | null;
 }
 
 /** An accepted delivery order that no rider has yet (server/waiting-orders.ts). */
@@ -102,7 +116,7 @@ export interface RiderInput {
   currentLat: number | null;
   currentLng: number | null;
   updatedAt: Date;
-  heartbeat?: { lastSeenAt: Date | null; lastLocationAt: Date | null } | null;
+  heartbeat?: { lastSeenAt: Date | null; lastLocationAt: Date | null; lastAccuracyM?: number | null } | null;
   assignments: AssignmentInput[];
   isTest?: boolean;
   suspended?: boolean;
@@ -159,6 +173,7 @@ export function deriveRiderLive(r: RiderInput, now: number): FleetRider | null {
     dest,
     ...(r.isTest ? { isTest: true } : {}),
     ...(r.suspended ? { suspended: true } : {}),
+    ...(r.heartbeat?.lastAccuracyM != null ? { accuracyM: r.heartbeat.lastAccuracyM } : {}),
   };
 }
 
@@ -227,6 +242,7 @@ export function mergePolled(prev: FleetRider | undefined, row: FleetRider): Flee
     lng: prevNewer ? prev.lng : row.lng,
     at: prevNewer ? prev.at : row.at,
     speedKph: prevNewer ? prev.speedKph : row.speedKph,
+    accuracyM: prevNewer ? prev.accuracyM : row.accuracyM,
     seenAt,
     name: row.name ?? prev.name,
     suspended: row.suspended,
@@ -236,7 +252,7 @@ export function mergePolled(prev: FleetRider | undefined, row: FleetRider): Flee
 /** Apply an SSE `rider:position` event. Out-of-order frames never rewind the pin. */
 export function mergeSse(
   prev: FleetRider | undefined,
-  e: { riderId: string; lat: number; lng: number; at: string; speedKph?: number; name?: string },
+  e: { riderId: string; lat: number; lng: number; at: string; speedKph?: number; name?: string; accuracyM?: number },
 ): FleetRider | null {
   if (prev && new Date(e.at).getTime() < new Date(prev.at).getTime()) return null;
   return {
@@ -246,6 +262,7 @@ export function mergeSse(
     lng: e.lng,
     at: e.at,
     speedKph: e.speedKph,
+    accuracyM: e.accuracyM,
     seenAt: latestIso(prev?.seenAt, e.at),
     stale: false,
     name: e.name ?? prev?.name,

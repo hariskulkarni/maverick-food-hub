@@ -38,11 +38,12 @@ export type OwnAssignment = Prisma.RiderAssignmentGetPayload<{ select: typeof VI
  * A restaurant ADMIN may only while the rider has a live job for a restaurant they are ADMIN of, and `own`
  * is that job. A rider who is not theirs answers exactly like one who does not exist.
  */
-export async function riderViewer(riderId: string): Promise<{ own: OwnAssignment | null } | Response> {
+export async function riderViewer(riderId: string): Promise<{ own: OwnAssignment | null; userId: string; role: Role } | Response> {
   const session = await auth();
   if (!session?.user) return unauthenticated();
   const role = session.user.role;
-  if (can(role, 'ops:read')) return { own: null };
+  const who = { userId: session.user.id, role };
+  if (can(role, 'ops:read')) return { own: null, ...who };
   if (role !== Role.ADMIN && role !== Role.KITCHEN) return forbidden();
 
   // The role that counts is the one held in each restaurant, not the account's own.
@@ -62,5 +63,5 @@ export async function riderViewer(riderId: string): Promise<{ own: OwnAssignment
     select: VIEW
   });
   const own = jobs.find(isLiveAssignment);
-  return own ? { own } : Response.json({ error: 'Rider not found.', reason: 'not_found' }, { status: 404 });
+  return own ? { own, ...who } : Response.json({ error: 'Rider not found.', reason: 'not_found' }, { status: 404 });
 }

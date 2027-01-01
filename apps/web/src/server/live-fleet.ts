@@ -16,10 +16,14 @@
  * `waiting` so ops still see them (and why: GPS off / never sent a fix).
  * Pre-launch test riders are included with a "TEST" label and `isTest`, so the
  * team can watch them during testing; the fleet numbers never count them.
+ *
+ * Phone status and GPS accuracy are for platform staff: the branch scope never
+ * even reads them, so they cannot reach a restaurant's response.
  */
 import { ACTIVE_USER } from './active-rider';
 import { prisma } from './db';
 import { resolveGroupContext } from './group-scope';
+import { loadDeviceHealth } from './rider-insights/devices';
 import { staffCustomerName } from '@/lib/phone-order';
 import { deriveRiderLive, isLiveAssignment, isStale, type FleetRider, type LatLng, type WaitingRider } from '@/lib/live-fleet';
 
@@ -83,12 +87,16 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
     },
   });
 
-  const heartbeats = profiles.length
-    ? await prisma.riderHeartbeat.findMany({
-        where: { riderId: { in: profiles.map((p) => p.id) } },
-        select: { riderId: true, lastSeenAt: true, lastLocationAt: true, gpsEnabled: true },
-      })
-    : [];
+  const ids = profiles.map((p) => p.id);
+  const [heartbeats, devices] = await Promise.all([
+    ids.length
+      ? prisma.riderHeartbeat.findMany({
+          where: { riderId: { in: ids } },
+          select: { riderId: true, lastSeenAt: true, lastLocationAt: true, gpsEnabled: true, lastAccuracyM: !branchScoped },
+        })
+      : [],
+    branchScoped || !ids.length ? null : loadDeviceHealth(ids),
+  ]);
   const hbById = new Map(heartbeats.map((h) => [h.riderId, h]));
 
   const riders: FleetRider[] = [];
@@ -128,10 +136,11 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
         stale: isStale(seen, now),
         gpsEnabled: hb?.gpsEnabled ?? null,
         ...(isTest ? { isTest: true } : {}),
+        ...(devices ? { device: devices.get(p.id) ?? null } : {}),
       });
       continue;
     }
-    riders.push(live);
+    riders.push(devices ? { ...live, device: devices.get(p.id) ?? null } : live);
     for (const a of p.assignments) {
       if (!isLiveAssignment(a)) continue;
       const drop: LatLng | null =

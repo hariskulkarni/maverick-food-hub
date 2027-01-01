@@ -3,6 +3,7 @@ import type { OrderStatus } from '@prisma/client';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { currentRestaurant } from '@/server/tenancy';
+import { TRAIL_POINT } from '@/server/rider-insights/path';
 
 /** While the rider is on this order. Outside it their position is private. */
 const RIDER_ON_ORDER: OrderStatus[] = [
@@ -41,7 +42,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (role === 'CUSTOMER') return Response.json({ rider });
   if (!shown) return Response.json({ rider, trail: [] });
   const pings = await prisma.deliveryLocationPing.findMany({
-    where: { orderId: id },
+    where: { orderId: id, AND: [TRAIL_POINT] },
     orderBy: { createdAt: 'asc' },
     take: 200,
     select: { lat: true, lng: true }

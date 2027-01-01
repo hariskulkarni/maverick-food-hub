@@ -2324,6 +2324,8 @@ model RiderProfile {
   kycConsentAt           DateTime?
   locationConsentVersion String?
   locationConsentAt      DateTime?
+  agreementVersion       String?
+  agreementAt            DateTime?
   // Rider asked for the account and documents to be deleted.
   deletionRequestedAt    DateTime?
   createdAt             DateTime  @default(now())
@@ -2415,6 +2417,8 @@ model DeliveryLocationPing {
   lat       Float
   lng       Float
   speedKph  Float?
+  /// Metres, when the phone told it. Worse than 100 m stays out of trails.
+  accuracyM Float?
   createdAt DateTime @default(now())
 
   rider RiderProfile @relation(fields: [riderId], references: [id], onDelete: Cascade)
@@ -2964,6 +2968,8 @@ model RiderHeartbeat {
   riderId        String    @unique
   lastSeenAt     DateTime  @default(now())
   lastLocationAt DateTime?
+  /// Accuracy in metres of the fix at lastLocationAt, when the phone told it.
+  lastAccuracyM  Float?
   batteryLevel   Int?
   gpsEnabled     Boolean   @default(true)
   appVersion     String?
@@ -3023,6 +3029,15 @@ model RiderDeviceSnapshot {
   cellularGeneration String?
   batteryLevel       Int?
   charging           Boolean?
+  /// ALWAYS | WHILE_USING | DENIED
+  locationPermission String?
+  preciseLocation    Boolean?
+  gpsOn              Boolean?
+  powerSaver         Boolean?
+  batteryOptimised   Boolean?
+  notifications      Boolean?
+  /// Points waiting on the phone.
+  queued             Int?
   capturedAt         DateTime  @default(now())
   /// When the last RiderDeviceSample row was written (history thinning).
   historyAt          DateTime?

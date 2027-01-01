@@ -5,7 +5,7 @@
 import { prisma } from '../db';
 import { addDaysToKey, istDayKey, istStartOfDay } from '@/lib/ist';
 import { RIDER_SIGNAL_STALE_MS } from '@/lib/live-fleet';
-import { downsample, reconstructPath, type PathPoint } from './path';
+import { downsample, reconstructPath, TRAIL_POINT, type PathPoint } from './path';
 import { windowStats, type DeliveryLite, type StatusType } from './stats';
 import { loadTripPoints, storeTripSummary } from './trips';
 import { getRiderIntegrity } from '../rider-integrity/service';
@@ -88,7 +88,7 @@ export async function getRiderInsights(riderId: string, nowDate: Date = new Date
       },
     }),
     prisma.deliveryLocationPing.findMany({
-      where: { riderId, createdAt: { gte: weekStart } },
+      where: { riderId, createdAt: { gte: weekStart }, AND: [TRAIL_POINT] },
       orderBy: { createdAt: 'asc' },
       take: STATS_MAX_PINGS,
       select: { lat: true, lng: true, speedKph: true, createdAt: true },
@@ -244,7 +244,7 @@ export async function getDeliveryPath(riderId: string, assignmentId: string) {
 /** Shift path: every ping of this rider between `from` and `to` (≤ 24 h). */
 export async function getShiftPath(riderId: string, from: Date, to: Date) {
   const rows = await prisma.deliveryLocationPing.findMany({
-    where: { riderId, createdAt: { gte: from, lte: to } },
+    where: { riderId, createdAt: { gte: from, lte: to }, AND: [TRAIL_POINT] },
     orderBy: { createdAt: 'asc' },
     take: STATS_MAX_PINGS,
     select: { lat: true, lng: true, speedKph: true, createdAt: true },

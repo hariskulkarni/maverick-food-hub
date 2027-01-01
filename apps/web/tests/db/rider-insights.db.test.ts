@@ -94,7 +94,7 @@ describe('device context', () => {
     expect((await heartbeat(post({ gpsEnabled: true, device }))).status).toBe(200);
     await heartbeat(post({ gpsEnabled: true, device: { ...device, battery: 63 } })); // within 5 min, same network → no new sample
     await heartbeat(post({ gpsEnabled: true, device: { ...device, network: 'WIFI', battery: 62 } })); // network change → sample
-    await heartbeat(post({ gpsEnabled: true, device: { ...device, imei: '356938035643809', battery: 1 } })); // invalid → ignored
+    await heartbeat(post({ gpsEnabled: true, device: { ...device, battery: 101 } })); // bad value → ignored
 
     const snap = await prisma.riderDeviceSnapshot.findUniqueOrThrow({ where: { riderId: profile.id } });
     expect(snap).toMatchObject({ deviceModel: 'samsung SM-A515F', osName: 'Android', networkType: 'WIFI', cellularGeneration: null, batteryLevel: 62 });

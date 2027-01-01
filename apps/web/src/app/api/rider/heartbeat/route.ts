@@ -12,9 +12,9 @@
  * explicit rider action (POST /api/rider/online).
  *
  * Optional `device` (rider insights): model, OS, app version/build, network
- * type/generation, battery level/charging — validated strictly by
- * server/rider-insights/device.ts and stored only while the rider is online.
- * An invalid `device` is dropped without failing the heartbeat.
+ * type/generation, battery level/charging, location permission and settings —
+ * validated by server/rider-insights/device.ts (unknown fields are ignored) and
+ * stored only while the rider is online. An invalid `device` is dropped without failing the heartbeat.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';

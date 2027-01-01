@@ -26,7 +26,9 @@ import { POST as location } from '@/app/api/rider/location/route';
 import { runHeartbeatSweep } from '@/server/rider-heartbeat';
 import { loadFleetSnapshot } from '@/server/live-fleet';
 import { computeFleetStats } from '@/lib/live-fleet';
-import { approveAllKyc, makeRider } from './rider-fixtures';
+import { loadDeviceRows } from '@/server/rider-insights/devices';
+import { GET as orderLocation } from '@/app/api/orders/[id]/location/route';
+import { approveAllKyc, makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
 
 const asRider = (userId: string) => (session = { user: { id: userId, role: 'RIDER' } });
 const post = (body: unknown) =>
@@ -138,5 +140,30 @@ describe('staying online with the phone locked (background tracking)', () => {
     expect(await res.json()).toEqual({ online: false });
     // The heartbeat itself never puts the rider back online.
     expect((await prisma.riderProfile.findUniqueOrThrow({ where: { id: profile.id } })).isOnline).toBe(false);
+  });
+});
+
+describe('phone status is for platform staff only', () => {
+  it('reaches the platform map and the device page, never the restaurant or the customer', async () => {
+    const { profile } = await onlineRider();
+    const { branch } = await makeRestaurant();
+    const { order, customer } = await makeOrder(branch.id, { status: 'OUT_FOR_DELIVERY' });
+    await makeAssignment({ orderId: order.id, riderId: profile.id, status: 'PICKED_UP' });
+    const secret = { model: 'Secretphone 9', battery: 7, charging: false, locationPermission: 'WHILE_USING', gpsOn: true, queued: 3, somethingNew: 1 };
+    await heartbeat(post({ device: secret }));
+    await location(post({ lat: 18.52, lng: 73.85, accuracy: 240, recordedAt: Date.now(), sentAt: Date.now() }));
+    await new Promise((r) => setTimeout(r, 50));
+
+    const { rider } = await snapshotRider(profile.id);
+    expect(rider).toMatchObject({ accuracyM: 240, device: { model: 'Secretphone 9', battery: 7, locationPermission: 'WHILE_USING', queued: 3 } });
+    const row = (await loadDeviceRows()).find((r) => r.riderId === profile.id);
+    expect(row).toMatchObject({ state: 'live', reason: { code: 'while_using' } });
+
+    const restaurant = await loadFleetSnapshot({ branchIds: [branch.id] });
+    expect(restaurant.riders.map((r) => r.riderId)).toEqual([profile.id]);
+    session = { user: { id: customer.id, role: 'CUSTOMER' } };
+    const seenByCustomer = await (await orderLocation(new Request('http://t/x') as any, { params: Promise.resolve({ id: order.id }) })).json();
+    expect(seenByCustomer).toEqual({ rider: { lat: 18.52, lng: 73.85 } });
+    expect(JSON.stringify([restaurant, seenByCustomer])).not.toMatch(/Secretphone|accuracy|device|battery|permission|queued/i);
   });
 });

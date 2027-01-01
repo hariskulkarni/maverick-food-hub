@@ -47,6 +47,14 @@ const ctx = { params: Promise.resolve({ id: 'r1' }) };
 const req = (q = '') => new NextRequest(`http://x/api/platform/riders/r1/insights${q}`);
 const as = (role: string | null) => (m.session = role ? { user: { id: `u-${role}`, role } } : null);
 
+it('each view of a route or of the phone history is written to the audit log', async () => {
+  as('SUPER_ADMIN');
+  m.audit.mockClear();
+  await getInsights(req(), ctx);
+  await getPath(req('/path?assignmentId=a1'), ctx);
+  expect(m.audit.mock.calls.map((c: any[]) => [c[0], c[1].entityId])).toEqual([['rider.device_history.view', 'r1'], ['rider.trail.view', 'r1']]);
+});
+
 const calls = [
   ['insights', () => getInsights(req(), ctx)],
   ['path (delivery)', () => getPath(req('?assignmentId=a1'), ctx)],
