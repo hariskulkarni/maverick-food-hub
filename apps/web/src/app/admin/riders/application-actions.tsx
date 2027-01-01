@@ -25,7 +25,7 @@ export function ApplicationActions({ id, branches }: { id: string; branches: { i
         });
         setBusy(false);
         if (!r.ok) { await reportApiError(r, 'Could not approve rider'); return; }
-        toast.success('Rider approved');
+        toast.success('Rider approved. Please call or WhatsApp the rider to tell them.');
         router.refresh();
       }}>
         <Check className="size-4" /> Approve
