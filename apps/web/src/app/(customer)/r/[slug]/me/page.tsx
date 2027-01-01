@@ -17,9 +17,8 @@ import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { MeClient } from './me-client';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
-import { isCategoryAvailableNow } from '@/server/category-availability';
 import { loadRulesForRestaurant, priceForItem } from '@/server/happy-hours';
-import { dishNotServed } from '../page-data';
+import { dishHours } from '../page-data';
 
 // Customer account dashboard reads live per-user data (addresses, orders) — keep
 // it dynamic so a second device never paints a cached, stale view.
@@ -147,7 +146,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
       timesOrdered: r._sum.quantity ?? 0,
       notServed: !m.isAvailable || !m.category.isActive
         ? 'Sold out'
-        : dishNotServed(m, now) ?? (isCategoryAvailableNow(m.category).available ? null : 'Not available now'),
+        : dishHours(m, m.category, now).notServed,
       hasChoices: m.variants.length > 0 || m.modifierGroups.length > 0
     }];
   });

@@ -28,7 +28,7 @@ import {
 import {
   isCategoryAvailableNow,
   isComboOrderable,
-  isDishAvailableNow,
+  servedAtTime,
   formatNextOpenLabel
 } from '@/server/category-availability';
 import { isBranchOpenAt, type BranchOpenStatus } from '@/server/operating-hours';
@@ -98,13 +98,18 @@ export interface RestaurantPageData {
   canOrderForLater: boolean;
 }
 
-/** Set while a dish is outside its own schedule, or has no price anywhere (checkout refuses it). */
-export const dishNotServed = (dish: any, now: Date, category?: any): string | null => {
+/**
+ * `notServed`: what to show while the dish is outside its hours, or has no price anywhere (checkout refuses it).
+ * `orderLater`: it may still go in the cart, for a time when it is served.
+ */
+export const dishHours = (dish: any, category: any, now: Date, canOrderForLater = false): { notServed: string | null; orderLater: boolean } => {
   const prices = [dish.price, ...(dish.variants ?? []).map((v: any) => v.price), ...(dish.modifierGroups ?? []).flatMap((g: any) => g.options.map((o: any) => o.priceDelta))];
-  if (!prices.some((p) => Number(p) > 0)) return 'Not available now';
-  const categoryStatus = category && isCategoryAvailableNow(category, now);
-  const status = categoryStatus && !categoryStatus.available ? categoryStatus : isDishAvailableNow(dish.availabilities, now);
-  return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
+  if (!prices.some((p) => Number(p) > 0)) return { notServed: 'Not available now', orderLater: false };
+  const status = servedAtTime(dish, category, now);
+  return {
+    notServed: status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now',
+    orderLater: canOrderForLater && !status.available && !!status.nextOpensAt,
+  };
 };
 
 /** An address that lost its hyphens still opens from old links and printed QR codes. */

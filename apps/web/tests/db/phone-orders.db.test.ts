@@ -337,6 +337,23 @@ it('offers a combo in the staff menu only while it has dishes to sell', async ()
   expect(Object.fromEntries(combos.map((c) => [c.name, c.isAvailable]))).toEqual({ Thali: true, Empty: false });
 });
 
+it('the staff menu follows the time the caller wants', async () => {
+  const shop = await makeShop();
+  const dish = await prisma.menuItem.findFirstOrThrow({ where: { branchId: shop.branchId } });
+  const at = new Date(Date.now() + 2 * 86_400_000);
+  // Served all day, but only on the weekday two days from now (Indian time).
+  await prisma.menuItemAvailability.create({ data: { menuItemId: dish.id, dayOfWeek: new Date(at.getTime() + 330 * 60_000).getUTCDay(), startMin: 0, endMin: 1439 } });
+  const seen = async (when?: string) => {
+    const { categories } = await phoneMenu(shop, shop.branchId, when);
+    const d = categories.flatMap((c) => c.items).find((i) => i.id === dish.id)!;
+    return [d.isAvailable, d.notServed];
+  };
+  expect(await seen()).toEqual([false, expect.stringMatching(/^Opens at/)]);
+  expect(await seen('not a date')).toEqual([false, expect.stringMatching(/^Opens at/)]);
+  expect(await seen(at.toISOString())).toEqual([true, null]);
+  expect(await seen(new Date(at.getTime() + 86_400_000).toISOString())).toEqual([false, 'Not served at the chosen time']);
+});
+
 describe('restaurants stay apart', () => {
   it('another restaurant’s staff cannot see, change, send or cancel', async () => {
     const other = await makeShop();

@@ -13,7 +13,7 @@ You can order straight from your browser — no app download is needed. Browse r
 
 ## How to place an order
 
-1. Open a restaurant and add dishes to your cart.
+1. Open a restaurant and add dishes to your cart. A dish that is not served now says when it is served. If the restaurant takes orders for later, you can still add it and choose a time when it is served at checkout.
 2. Go to **Checkout**. If you are not signed in yet, you will be asked to sign in with your mobile number first — your cart and restaurant are kept for when you come back. See [Sign in and your account](help:customer-sign-in).
 3. Under **How would you like your order?** choose **Delivery** (to your door) or **Pickup** (collect yourself), where the restaurant offers it.
 4. For delivery, pick an address under **Deliver to**, or tap **Add one** to save a new address.
