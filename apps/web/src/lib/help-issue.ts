@@ -35,14 +35,14 @@ export function buildIssueTicket(i: IssueInput) {
 export async function submitIssue(
   input: IssueInput,
   fetchImpl: typeof fetch = fetch
-): Promise<{ ok: true; ticketId: string } | { ok: false }> {
+): Promise<{ ok: true; ticketId: string } | { ok: false; error?: string }> {
   try {
     const res = await fetchImpl('/api/support/tickets', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(buildIssueTicket(input))
     });
-    if (!res.ok) return { ok: false };
+    if (!res.ok) return { ok: false, error: (await res.json().catch(() => null))?.error };
     const j = await res.json();
     return { ok: true, ticketId: j.ticket.id };
   } catch {

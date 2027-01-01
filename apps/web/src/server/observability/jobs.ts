@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { redactText } from './redact';
+import { jobNameFromPath } from './routes';
 
 export interface JobSchedule {
   job: string;
@@ -41,6 +42,8 @@ export const DEFAULT_CRON_TEXT = `
 * * * * * curl https://x/api/platform/jobs/obs-alerts/run
 * * * * * curl https://x/api/platform/jobs/unaccepted-orders
 * * * * * curl https://x/api/platform/jobs/branch-pause-sweep
+* * * * * curl https://x/api/platform/rider-heartbeat/sweep
+* * * * * curl https://x/api/platform/escalations/scan
 30 3 * * * curl https://x/api/platform/jobs/obs-retention/run
 * * * * * curl https://x/api/platform/jobs/dispatch-jit/run
 */2 * * * * curl https://x/api/platform/jobs/rider-stationary/run
@@ -88,10 +91,10 @@ export function parseCronFile(text: string): JobSchedule[] {
       lastComment = line.replace(/^#\s*/, '');
       continue;
     }
-    const m = /\/api\/platform\/jobs\/([a-z0-9-]+)/.exec(line);
-    if (!m) continue;
+    const job = jobNameFromPath(/\/api\/platform\/[a-z0-9/-]+/.exec(line)?.[0] ?? '');
+    if (!job) continue;
     const cron = line.split(/\s+/).slice(0, 5).join(' ');
-    out.push({ job: m[1], cron, periodMin: cronPeriodMinutes(cron), description: lastComment.slice(0, 160) });
+    out.push({ job, cron, periodMin: cronPeriodMinutes(cron), description: lastComment.slice(0, 160) });
     lastComment = '';
   }
   return out;

@@ -132,6 +132,7 @@ export function SessionsClient({ sessions }: { sessions: SessionRow[] }) {
                       size="sm"
                       onClick={() => terminate(s.id)}
                       disabled={busyId === s.id}
+                      aria-label="Sign this device out"
                       className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive gap-1.5"
                     >
                       <LogOut className="size-4" />

@@ -5,6 +5,7 @@
  * has < 3 days left it is slid forward once per page load via the existing
  * refresh endpoint (wrapped by /api/rider/web/session/refresh).
  */
+import { PageSlot } from '@/components/page-slot';
 import imageLoader from '@/lib/image-loader';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -137,7 +138,7 @@ export function PortalShell({
             })}
           </ul>
         </nav>
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1"><PageSlot>{children}</PageSlot></main>
       </div>
 
       <nav aria-label="Rider portal" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">

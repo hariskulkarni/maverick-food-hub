@@ -32,7 +32,10 @@ export function NewAddressForm({ next }: { next: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...picked, isDefault })
       });
-      if (!r.ok) return toast.error('Failed to save');
+      if (!r.ok) {
+        const data = (await r.json().catch(() => null)) as { message?: string } | null;
+        return toast.error(data?.message || 'Failed to save');
+      }
       toast.success('Address saved');
       router.push(next);
     } catch {

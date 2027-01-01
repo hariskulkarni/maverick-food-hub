@@ -23,8 +23,8 @@ const WEBHOOK_PATHS = new Set([
 ]);
 // Novaryq POS posts per restaurant (signature-verified with that restaurant's secret).
 const RAZORPAY_WEBHOOK = /^\/api\/payments\/rzp\/webhook\/[A-Za-z0-9_-]{1,64}$/;
-/** Razorpay's page posts the customer's browser back here. The routes trust nothing in it and use no cookie. */
-const RAZORPAY_CALLBACKS = ['/api/payments/rzp/callback', '/api/pay/return'];
+/** The gateway's page posts the customer's browser back here. The routes trust nothing in it and use no cookie. */
+const GATEWAY_CALLBACKS = ['/api/payments/rzp/callback', '/api/pay/return', '/api/payments/phonepe/return'];
 const NOVARYQ_WEBHOOK = /^\/api\/integrations\/novaryq\/webhook\/[A-Za-z0-9_-]{1,64}$/;
 export function isWebhookPath(path: string): boolean {
   const p = path.replace(/\/+$/, '');
@@ -41,7 +41,7 @@ export function csrfGuard(req: NextRequest, path: string): NextResponse | null {
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return null;
   const authz = req.headers.get('authorization');
   if (authz && authz.startsWith('Bearer ')) return null;
-  if (path.startsWith('/api/auth') || isWebhookPath(path) || RAZORPAY_CALLBACKS.includes(path)) return null;
+  if (path.startsWith('/api/auth') || isWebhookPath(path) || GATEWAY_CALLBACKS.includes(path)) return null;
   if (req.headers.get('sec-fetch-site')?.toLowerCase() === 'cross-site') return blocked();
   const origin = req.headers.get('origin');
   if (!origin) return null;

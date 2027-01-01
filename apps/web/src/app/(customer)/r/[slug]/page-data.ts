@@ -28,6 +28,7 @@ import {
 import {
   isCategoryAvailableNow,
   isComboOrderable,
+  isDishAvailableNow,
   formatNextOpenLabel
 } from '@/server/category-availability';
 import { isBranchOpenAt, type BranchOpenStatus } from '@/server/operating-hours';
@@ -96,6 +97,15 @@ export interface RestaurantPageData {
   acceptingOrders: boolean;
   canOrderForLater: boolean;
 }
+
+/** Set while a dish is outside its own schedule, or has no price anywhere (checkout refuses it). */
+export const dishNotServed = (dish: any, now: Date, category?: any): string | null => {
+  const prices = [dish.price, ...(dish.variants ?? []).map((v: any) => v.price), ...(dish.modifierGroups ?? []).flatMap((g: any) => g.options.map((o: any) => o.priceDelta))];
+  if (!prices.some((p) => Number(p) > 0)) return 'Not available now';
+  const categoryStatus = category && isCategoryAvailableNow(category, now);
+  const status = categoryStatus && !categoryStatus.available ? categoryStatus : isDishAvailableNow(dish.availabilities, now);
+  return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
+};
 
 export async function loadRestaurantPageData(slug: string): Promise<RestaurantPageData> {
   // Include the umbrella brand (slug + name) so we can render the "Part of …"

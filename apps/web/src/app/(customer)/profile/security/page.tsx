@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/server/auth';
+import { prisma } from '@/server/db';
 import { listSessions } from '@/server/sessions';
 import { Card, CardContent } from '@/components/ui/card';
 import { ShieldCheck, ArrowLeft } from 'lucide-react';
@@ -18,7 +19,10 @@ export default async function SecurityPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/login?next=/profile/security');
 
-  const raw = await listSessions(session.user.id);
+  const [raw, me] = await Promise.all([
+    listSessions(session.user.id),
+    prisma.user.findUnique({ where: { id: session.user.id }, select: { passwordHash: true } }),
+  ]);
 
   // Convert Date objects to strings before handing off to the client component.
   const sessions: SessionRow[] = raw.map((s) => ({
@@ -61,7 +65,8 @@ export default async function SecurityPage() {
 
       <SessionsClient sessions={sessions} />
 
-      <ChangePassword />
+      {/* Customers sign in with a code and have no password to change. */}
+      {me?.passwordHash && <ChangePassword />}
 
       {/* Right to erasure (DPDP Act) — self-serve account + data deletion. */}
       <DeleteAccount />

@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   },
   rules: vi.fn(),
   session: { user: { id: 'u1' } } as null | { user: { id: string } },
-  offers: { loadAndApplyOffers: vi.fn(), loadOfferByCode: vi.fn() },
+  offers: { loadAndApplyOffers: vi.fn(), loadOfferByCode: vi.fn(), couponCodeExistsElsewhere: vi.fn() },
   bonus: vi.fn()
 }));
 vi.mock('@/server/db', () => ({ prisma: h.prisma }));
@@ -187,4 +187,15 @@ describe('quote agrees with placeOrder (P1-7) and scopes lookups (P2-15)', () =>
     expect(j.signupBonusApplied).toBe(25);
     expect(j.total).toBe(275);
   });
+});
+
+it('coupon codes cannot be guessed without limit, and a quote without a code is not limited', async () => {
+  h.session = { user: { id: 'guesser' } };
+  h.terms.mockResolvedValue({ kind: 'legacy' });
+  const codes: number[] = [];
+  for (let i = 0; i < 61; i++) codes.push((await call({ ...body, couponCode: `C${i}` })).status);
+  expect(codes.slice(0, 60)).not.toContain(429);
+  expect(codes[60]).toBe(429);
+  expect((await call(body)).status).toBe(200);
+  h.session = { user: { id: 'u1' } };
 });

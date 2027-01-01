@@ -38,7 +38,7 @@ export function ForgotPasswordClient() {
         <p className="text-sm">If an account exists for that email, we&apos;ve sent a reset link.</p>
         <p className="text-xs text-muted-foreground">The link is valid for 30 minutes and can be used once.</p>
         <Button asChild variant="outline" size="lg" className="w-full">
-          <Link href="/login">Back to sign in</Link>
+          <Link href="/login?role=staff">Back to sign in</Link>
         </Button>
       </div>
     );
@@ -67,7 +67,7 @@ export function ForgotPasswordClient() {
       <Button className="w-full" size="lg" disabled={busy} type="submit">
         {busy ? 'Sending…' : 'Send reset link'}
       </Button>
-      <Link href="/login" className="flex min-h-11 items-center justify-center text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/login?role=staff" className="flex min-h-11 items-center justify-center text-sm text-muted-foreground hover:text-foreground">
         ← Back to sign in
       </Link>
     </form>

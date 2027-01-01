@@ -1,3 +1,4 @@
+import { PageSlot } from '@/components/page-slot';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { cookies } from 'next/headers';
@@ -42,18 +43,15 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: brand.name, statusBarStyle: 'default' },
   icons: { icon: '/icon.svg', apple: '/icon-180.png' },
+  // No title or description here or under twitter: Next then uses those of the page being shared.
   openGraph: {
     type: 'website',
     siteName: brand.name,
-    title: brand.name,
-    description: brand.tagline,
     url: 'https://flavrly.in',
     locale: 'en_IN'
   },
   twitter: {
-    card: 'summary_large_image',
-    title: brand.name,
-    description: brand.tagline
+    card: 'summary_large_image'
   }
 };
 
@@ -91,7 +89,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             bottom nav, iOS safe-area).
           */}
           <div className="flex-1 w-full">
-            {children}
+            <PageSlot>{children}</PageSlot>
           </div>
           <BuiltCredit />
           <Toaster position="top-right" richColors closeButton />

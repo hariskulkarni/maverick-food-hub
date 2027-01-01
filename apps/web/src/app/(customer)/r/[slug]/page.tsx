@@ -17,7 +17,7 @@ import { HeartButton } from '@/components/heart-button';
 import { money } from '@/lib/utils';
 import { COMBO_IMAGES, FOOD_FALLBACK } from '@/lib/food-images';
 import { MapPin, ShieldCheck, Star, Flame } from 'lucide-react';
-import { isCategoryAvailableNow, isDishAvailableNow, formatNextOpenLabel, type ScheduleRow } from '@/server/category-availability';
+import { isCategoryAvailableNow, formatNextOpenLabel, type ScheduleRow } from '@/server/category-availability';
 import { OfferCards } from './offer-cards';
 import { priceForItem, priceForCombo } from '@/server/happy-hours';
 import { HappyHourBanner } from './happy-hour-banner';
@@ -30,7 +30,7 @@ import { FoodLicenseFooter } from './food-license-footer';
 import { JsonLd } from '@/components/seo/json-ld';
 import { brand } from '@/lib/brand';
 import { cleanText } from '@/lib/clean-text';
-import { loadRestaurantPageData } from './page-data';
+import { dishNotServed, loadRestaurantPageData } from './page-data';
 import { ReviewsSection } from './reviews-section';
 import { loadPublicReviews } from '@/server/reviews/public';
 
@@ -89,15 +89,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
   };
 }
-
-/** Set while a dish is outside its own schedule, or has no price anywhere (checkout refuses it). */
-const dishNotServed = (dish: any, now: Date, category?: any): string | null => {
-  const prices = [dish.price, ...(dish.variants ?? []).map((v: any) => v.price), ...(dish.modifierGroups ?? []).flatMap((g: any) => g.options.map((o: any) => o.priceDelta))];
-  if (!prices.some((p) => Number(p) > 0)) return 'Not available now';
-  const categoryStatus = category && isCategoryAvailableNow(category, now);
-  const status = categoryStatus && !categoryStatus.available ? categoryStatus : isDishAvailableNow(dish.availabilities, now);
-  return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
-};
 
 /** A dish's sizes (at the price of this moment) and add-ons, as its card needs them. */
 const choicesOf = (m: any, rules: Parameters<typeof priceForItem>[1], now: Date): Pick<MenuItemForCard, 'variants' | 'modifierGroups'> => ({

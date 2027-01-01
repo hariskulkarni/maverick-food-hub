@@ -133,8 +133,14 @@ export function classifyPath(pathname: string): RouteKind | null {
   return 'PAGE';
 }
 
+/** Scheduled every minute like the jobs, at an address of their own. */
+const OTHER_JOBS: Record<string, string> = {
+  '/api/platform/rider-heartbeat/sweep': 'rider-heartbeat',
+  '/api/platform/escalations/scan': 'escalations-scan',
+};
+
 /** Job runner routes: /api/platform/jobs/<name>/run, or without /run for the newer ones. */
 export function jobNameFromPath(pathname: string): string | null {
   const m = /^\/api\/platform\/jobs\/([a-z0-9-]+)(?:\/run)?\/?$/.exec(pathname);
-  return m ? m[1] : null;
+  return m ? m[1] : OTHER_JOBS[pathname.replace(/\/$/, '')] ?? null;
 }

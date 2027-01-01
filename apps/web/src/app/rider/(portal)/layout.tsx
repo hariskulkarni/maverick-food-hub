@@ -10,7 +10,7 @@ import { PortalShell } from '../_components/portal-shell';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Rider portal · Flavrly',
+  title: 'Rider portal',
   robots: { index: false, follow: false },
 };
 

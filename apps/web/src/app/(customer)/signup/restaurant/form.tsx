@@ -341,6 +341,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
           value={data.logoUrl}
           onChange={(url) => update('logoUrl', url ?? '')}
           uploadUrl={SIGNUP_UPLOAD_URL}
+          maxMb={5}
           folder="signup/logos"
           aspect="square"
           label="Logo"
@@ -350,6 +351,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
           value={data.coverImageUrl}
           onChange={(url) => update('coverImageUrl', url ?? '')}
           uploadUrl={SIGNUP_UPLOAD_URL}
+          maxMb={5}
           folder="signup/covers"
           aspect="wide"
           label="Cover image"
@@ -419,7 +421,7 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
         {errors.hours && <p className="text-[11px] text-destructive mb-2">{errors.hours}</p>}
         <div className="space-y-2">
           {data.hours.map((h) => (
-            <div key={h.dayOfWeek} className="flex items-center gap-3 text-sm">
+            <div key={h.dayOfWeek} className="flex flex-wrap items-center gap-3 text-sm">
               <div className="w-12 font-medium">{DAY_NAMES[h.dayOfWeek]}</div>
               <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                 <Switch checked={!h.closed} onCheckedChange={(v) => updateDay(h.dayOfWeek, { closed: !v })} />
@@ -469,6 +471,7 @@ function StepMenu({ data, update, errors }: { data: FormData; update: <K extends
                 value={m.imageUrl}
                 onChange={(url) => patchItem(i, { imageUrl: url ?? '' })}
                 uploadUrl={SIGNUP_UPLOAD_URL}
+                maxMb={5}
           folder="signup/menu-items"
                 aspect="square"
                 label={`Photo ${i + 1}`}
