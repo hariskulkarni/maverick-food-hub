@@ -58,12 +58,12 @@ export function EditProfile({
         </div>
         {!editing ? (
           <dl className="grid gap-2 text-sm sm:grid-cols-3">
-            <div className="min-w-0"><dt className="text-xs text-muted-foreground">Name</dt><dd className="truncate">{name || '—'}</dd></div>
-            <div className="min-w-0"><dt className="text-xs text-muted-foreground">Email</dt><dd className="break-all">{email || '—'}</dd></div>
+            <div className="min-w-0"><dt className="text-xs text-muted-foreground">Name</dt><dd className="truncate" translate="no">{name || '—'}</dd></div>
+            <div className="min-w-0"><dt className="text-xs text-muted-foreground">Email</dt><dd className="break-all" translate="no">{email || '—'}</dd></div>
             <div className="min-w-0">
               <dt className="text-xs text-muted-foreground">Phone</dt>
               <dd className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{phone || '—'}</span>
+                <span className="truncate" translate="no">{phone || '—'}</span>
                 {phone && phoneVerified && <BadgeCheck className="size-4 shrink-0 text-success" aria-label="Verified" />}
               </dd>
             </div>
@@ -77,7 +77,7 @@ export function EditProfile({
             {email && (
               <div className="text-sm">
                 <p className="font-medium">Email</p>
-                <p className="break-all">{email}</p>
+                <p className="break-all" translate="no">{email}</p>
                 <p className="text-xs text-muted-foreground">This comes from Google sign-in and can&apos;t be changed here.</p>
                 {/* Without a verified phone, the email is the only way back into the account. */}
                 {phoneVerified && (

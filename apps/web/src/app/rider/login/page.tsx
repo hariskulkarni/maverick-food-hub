@@ -15,7 +15,7 @@ import { LoginForm } from './login-form';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Rider sign in · Flavrly',
+  title: 'Rider sign in',
   description: 'Sign in to the Flavrly rider portal to see earnings, request payouts, upload documents, book shifts and take training.',
   robots: { index: false, follow: true },
 };

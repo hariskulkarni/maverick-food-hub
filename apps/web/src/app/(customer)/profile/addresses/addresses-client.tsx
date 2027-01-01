@@ -212,6 +212,7 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
             <div className="max-h-[70vh] overflow-y-auto pr-1">
               <AddressPicker
                 landmark
+                hideLabel
                 initial={
                   editing
                     ? {
@@ -316,20 +317,20 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold">{chipLabel(a)}</span>
+                      <span className="font-semibold" translate={a.labelType && a.labelType !== 'OTHER' ? undefined : 'no'}>{chipLabel(a)}</span>
                       {a.isDefault && <Badge variant="success">Default</Badge>}
                       {!hasPin(a) && <Badge variant="warning">Not on the map yet</Badge>}
                     </div>
-                    <div className="mt-1 text-sm text-muted-foreground">
+                    <div className="mt-1 text-sm text-muted-foreground" translate="no">
                       {a.line1}
                       {a.line2 ? `, ${a.line2}` : ''}
                     </div>
-                    <div className="text-sm text-muted-foreground">
+                    <div className="text-sm text-muted-foreground" translate="no">
                       {a.city}
                       {a.state ? `, ${a.state}` : ''} {a.postalCode}
                     </div>
                     {(a.floor || a.landmark) && (
-                      <div className="mt-1 text-sm text-muted-foreground">
+                      <div className="mt-1 text-sm text-muted-foreground" translate="no">
                         {[a.floor, a.landmark].filter(Boolean).join(' · ')}
                       </div>
                     )}

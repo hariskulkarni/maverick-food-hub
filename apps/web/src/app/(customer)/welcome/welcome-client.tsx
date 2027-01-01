@@ -5,7 +5,7 @@
  *   welcome  → "Continue with Google" (primary) or mobile OTP
  *   phone    → mandatory: add an Indian mobile …
  *   verify   → … and prove it by OTP (confetti on success)
- *   about    → optional: first name + favourite cuisines (skippable)
+ *   about    → optional: first name (skippable)
  *   address  → optional: first delivery address with the map picker (skippable)
  *   done     → "You're in!" celebration, then on to `next`
  *
@@ -18,8 +18,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import {
-  ArrowLeft, ArrowRight, Beef, CakeSlice, Coffee, CookingPot, Flame, Loader2, MapPin, PartyPopper, Pizza, Salad,
-  Sandwich, Soup, Sparkles, UtensilsCrossed, type LucideIcon,
+  ArrowLeft, ArrowRight, CakeSlice, Coffee, Loader2, MapPin, PartyPopper, Pizza, Soup, Sparkles, type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -32,7 +31,7 @@ import { ConfettiBurst } from '@/components/auth/customer/onboarding/confetti-bu
 import { VerifyPhoneFlow, type VerifyPhase } from '@/components/auth/customer/onboarding/verify-phone-flow';
 import { msg91Enabled } from '@/lib/msg91-otp';
 import {
-  CUISINES, MAX_CUISINES, NAME_MAX, ONBOARDING_STEPS, toggleCuisine, validateDisplayName, welcomeUrl, type OnboardingStep,
+  NAME_MAX, ONBOARDING_STEPS, validateDisplayName, welcomeUrl, type OnboardingStep,
 } from '@/lib/onboarding';
 import type { PickedAddress } from '@/components/address-picker';
 import { cn } from '@/lib/utils';
@@ -43,29 +42,16 @@ const AddressPicker = dynamic(() => import('@/components/address-picker').then((
   loading: () => <div className="h-72 w-full animate-pulse rounded-2xl bg-muted" aria-label="Loading map" />,
 });
 
-const CUISINE_ICON: Record<string, LucideIcon> = {
-  Biryani: CookingPot,
-  'North Indian': Flame,
-  'South Indian': Soup,
-  Chinese: UtensilsCrossed,
-  Pizza: Pizza,
-  Burgers: Beef,
-  'Street Food': Sandwich,
-  Desserts: CakeSlice,
-  Healthy: Salad,
-  'Café & Bakes': Coffee,
-};
-
 const COPY: Record<OnboardingStep, { title: string; subtitle: string }> = {
   welcome: { title: 'Hungry? Let’s get you in.', subtitle: 'Join in under a minute — order from restaurants on Flavrly, tracked live to your door.' },
   phone: { title: 'Add your mobile number', subtitle: 'Riders and restaurants use it to reach you about your order. We never share it for marketing.' },
   verify: { title: 'Check your messages', subtitle: 'Type or paste the code we just sent.' },
-  about: { title: 'What should we call you?', subtitle: 'Tell us your name and the food you love — we’ll put your favourites first.' },
+  about: { title: 'What should we call you?', subtitle: 'Tell us your first name, or skip this.' },
   address: { title: 'Where do we deliver?', subtitle: 'Save your first address now, or add it at checkout.' },
   done: { title: 'You’re in!', subtitle: 'Your table is set. Let’s find something delicious.' },
 };
 
-export type WelcomeUser = { name: string | null; favoriteCuisines: string[]; addressCount: number; onboarded: boolean };
+export type WelcomeUser = { name: string | null; addressCount: number; onboarded: boolean };
 
 export function WelcomeClient({
   initialStep,
@@ -314,7 +300,6 @@ function AnonymousPhoneStep({ next, selfSignupOpen, onPhase }: { next: string; s
 function AboutStep({ user, onSaved, onDone }: { user: WelcomeUser; onSaved: (name: string) => void; onDone: () => void }) {
   const [name, setName] = useState(user.name ?? '');
   const [touched, setTouched] = useState(false);
-  const [cuisines, setCuisines] = useState<string[]>(user.favoriteCuisines);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nameError = touched ? validateDisplayName(name) : null;
@@ -322,17 +307,18 @@ function AboutStep({ user, onSaved, onDone }: { user: WelcomeUser; onSaved: (nam
   async function save() {
     setTouched(true);
     if (validateDisplayName(name)) return;
+    if (!name.trim()) return onDone();
     setBusy(true);
     setError(null);
     try {
       const r = await fetch('/api/customer/onboarding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(name.trim() ? { name: name.trim() } : {}), favoriteCuisines: cuisines }),
+        body: JSON.stringify({ name: name.trim() }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not save that. Please try again.');
-      if (name.trim()) onSaved(name.trim());
+      onSaved(name.trim());
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -341,7 +327,6 @@ function AboutStep({ user, onSaved, onDone }: { user: WelcomeUser; onSaved: (nam
     }
   }
 
-  const atMax = cuisines.length >= MAX_CUISINES;
   return (
     <form noValidate className="space-y-6" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <div className="space-y-2">
@@ -362,38 +347,6 @@ function AboutStep({ user, onSaved, onDone }: { user: WelcomeUser; onSaved: (nam
           {nameError ?? ''}
         </p>
       </div>
-
-      <fieldset>
-        <legend className="text-sm font-semibold">
-          Favourite cuisines <span className="font-normal text-muted-foreground">(pick up to {MAX_CUISINES})</span>
-        </legend>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {CUISINES.map((c) => {
-            const on = cuisines.includes(c);
-            const Icon = CUISINE_ICON[c] ?? UtensilsCrossed;
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={on}
-                disabled={!on && atMax}
-                onClick={() => setCuisines((s) => toggleCuisine(s, c))}
-                className={cn(
-                  'tap-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-3.5 text-sm font-semibold transition-colors duration-200',
-                  'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-45',
-                  on ? 'border-primary bg-primary text-primary-foreground shadow-md shadow-primary/25' : 'border-border bg-background hover:border-primary/50',
-                )}
-              >
-                <Icon className={cn('size-4', on && 'pop-in')} aria-hidden="true" />
-                {c}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
-          {cuisines.length ? `${cuisines.length} picked${atMax ? ' — that’s the max, great taste!' : ''}` : 'Tap to pick — or skip.'}
-        </p>
-      </fieldset>
 
       {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{error}</p>}
       <div className="flex flex-col gap-2">

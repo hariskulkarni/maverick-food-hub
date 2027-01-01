@@ -20,6 +20,8 @@ describe('cron schedules', () => {
     const compiled = parseCronFile(DEFAULT_CRON_TEXT).map((j) => `${j.job} ${j.cron}`).sort();
     expect(compiled).toEqual(fromFile);
     expect(fromFile).toContain('obs-alerts * * * * *');
+    // Every address the file calls is a job we watch.
+    expect(fromFile).toHaveLength(file.split('\n').filter((l) => !l.startsWith('#') && l.includes('/api/')).length);
   });
 });
 

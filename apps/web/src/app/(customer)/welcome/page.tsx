@@ -32,7 +32,7 @@ export default async function WelcomePage({
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, phoneVerifiedAt: true, onboardedAt: true, favoriteCuisines: true, _count: { select: { addresses: true } } },
+    select: { name: true, phoneVerifiedAt: true, onboardedAt: true, _count: { select: { addresses: true } } },
   });
   if (!user) redirect('/login');
 
@@ -52,7 +52,6 @@ export default async function WelcomePage({
       selfSignupOpen={selfSignupOpen}
       user={{
         name: user.name,
-        favoriteCuisines: user.favoriteCuisines,
         addressCount: user._count.addresses,
         onboarded: !!user.onboardedAt,
       }}

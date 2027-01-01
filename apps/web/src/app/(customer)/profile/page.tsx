@@ -21,13 +21,12 @@ export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/login?next=/profile');
 
-  const [user, wallet, loyalty, addresses, recentOrders, referrals, signupGrant] = await Promise.all([
+  const [user, wallet, loyalty, addresses, recentOrders, signupGrant] = await Promise.all([
     prisma.user.findUnique({ where: { id: session.user.id }, select: { id: true, name: true, phone: true, phoneVerifiedAt: true, email: true, role: true } }),
     prisma.wallet.findUnique({ where: { userId: session.user.id } }),
     prisma.loyaltyAccount.findUnique({ where: { userId: session.user.id } }),
     prisma.address.findMany({ where: { userId: session.user.id }, orderBy: { isDefault: 'desc' } }),
     prisma.order.findMany({ where: { customerId: session.user.id }, orderBy: { placedAt: 'desc' }, take: 5 }),
-    prisma.referral.findMany({ where: { referrerId: session.user.id } }),
     (prisma as any).signupBonusGrant.findUnique({ where: { userId: session.user.id } })
   ]);
 
@@ -59,8 +58,8 @@ export default async function ProfilePage() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-sm text-muted-foreground">Hello,</div>
-              <div className="display text-lg md:text-xl font-semibold truncate">{user?.name ?? user?.phone}</div>
-              <div className="text-sm text-muted-foreground mt-1 truncate">{user?.phone}</div>
+              <div className="display text-lg md:text-xl font-semibold truncate" translate="no">{user?.name ?? user?.phone}</div>
+              <div className="text-sm text-muted-foreground mt-1 truncate" translate="no">{user?.phone}</div>
             </div>
             <div className="hidden md:grid mt-4 grid-cols-2 gap-3">
               <Stat label="Wallet" value={money(Number(wallet?.balance ?? 0))} />
@@ -90,7 +89,6 @@ export default async function ProfilePage() {
               { href: '/profile/rewards', label: 'Rewards' },
               { href: '/profile/reviews', label: 'My reviews' },
               ...(bonus && !bonus.revoked ? [{ href: '/profile/signup-bonus', label: 'Signup Bonus' }] : []),
-              { href: '/profile/referrals', label: 'Referrals' },
               { href: '/profile/security', label: 'Security & sessions' }
             ].map((t) => (
               <Link
@@ -143,7 +141,7 @@ export default async function ProfilePage() {
                 {addresses.slice(0, 3).map((a) => (
                   <li key={a.id} className="rounded-lg border p-3">
                     <div className="font-medium text-sm">{a.label}</div>
-                    <div className="text-sm text-muted-foreground">{a.line1}, {a.city} {a.postalCode}</div>
+                    <div className="text-sm text-muted-foreground" translate="no">{a.line1}, {a.city} {a.postalCode}</div>
                   </li>
                 ))}
               </ul>

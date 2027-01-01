@@ -1,3 +1,4 @@
+import { PageSlot } from '@/components/page-slot';
 import { istTodayKey } from '@/lib/ist';
 import { headers } from 'next/headers';
 import { auth } from '@/server/auth';
@@ -64,7 +65,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
           <PortalTopBar />
         </header>
-        <main className="flex-1 w-full max-w-full overflow-x-hidden">{children}</main>
+        <main className="flex-1 w-full max-w-full overflow-x-hidden"><PageSlot>{children}</PageSlot></main>
         <CookieConsent />
       </div>
     );
@@ -97,7 +98,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
             - Belt-and-braces: width clamp on <main> too so a sticky child can
               never escape its bounds.
         */}
-        <main className="flex-1 pb-[88px] md:pb-0 w-full max-w-full overflow-x-hidden">{children}</main>
+        <main className="flex-1 pb-[88px] md:pb-0 w-full max-w-full overflow-x-hidden"><PageSlot>{children}</PageSlot></main>
 
         {/* Mobile-only chrome — both components self-hide on routes that
             shouldn't carry the nav (admin, kitchen, rider, platform, login,

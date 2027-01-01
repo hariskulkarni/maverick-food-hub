@@ -187,3 +187,14 @@ describe('quote agrees with placeOrder (P1-7) and scopes lookups (P2-15)', () =>
     expect(j.total).toBe(275);
   });
 });
+
+it('coupon codes cannot be guessed without limit, and a quote without a code is not limited', async () => {
+  h.session = { user: { id: 'guesser' } };
+  h.terms.mockResolvedValue({ kind: 'legacy' });
+  const codes: number[] = [];
+  for (let i = 0; i < 21; i++) codes.push((await call({ ...body, couponCode: `C${i}` })).status);
+  expect(codes.slice(0, 20)).not.toContain(429);
+  expect(codes[20]).toBe(429);
+  expect((await call(body)).status).toBe(200);
+  h.session = { user: { id: 'u1' } };
+});

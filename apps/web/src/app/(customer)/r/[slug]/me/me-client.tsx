@@ -65,6 +65,10 @@ interface MostOrderedProp {
   isVeg: boolean;
   branchId: string;
   timesOrdered: number;
+  /** Why it cannot be ordered now. */
+  notServed: string | null;
+  /** Has sizes or add-ons, which are picked on the restaurant page. */
+  hasChoices: boolean;
 }
 
 interface RecentOrderProp {
@@ -138,8 +142,8 @@ export function MeClient(props: MeClientProps) {
             loyaltyPoints={loyalty.pointsBalance}
             ordersFromHereCount={ordersFromHereCount}
           />
-          <RecentOrdersCard orders={recentOrders} slug={restaurant.slug} />
-          <MostOrderedCard items={mostOrdered} />
+          <RecentOrdersCard orders={recentOrders} />
+          <MostOrderedCard items={mostOrdered} slug={restaurant.slug} />
           <AddressesCard addresses={addresses} />
         </div>
 
@@ -239,7 +243,7 @@ function KpiTile({ icon, label, value, accent }: { icon: React.ReactNode; label:
 // ─────────────────────────────────────────────────────────────────────────────
 //  Most ordered — top 4 dishes from this restaurant with quick-add.
 // ─────────────────────────────────────────────────────────────────────────────
-function MostOrderedCard({ items }: { items: MostOrderedProp[] }) {
+function MostOrderedCard({ items, slug }: { items: MostOrderedProp[]; slug: string }) {
   const { add } = useCart();
   if (items.length === 0) {
     return (
@@ -292,6 +296,13 @@ function MostOrderedCard({ items }: { items: MostOrderedProp[] }) {
                   <span className="truncate">Ordered {it.timesOrdered}×</span>
                 </div>
                 <div className="flex items-center justify-end pt-1">
+                  {it.notServed ? (
+                    <span className="text-xs font-semibold text-muted-foreground">{it.notServed}</span>
+                  ) : it.hasChoices ? (
+                    <Button asChild size="sm" variant="outline" className="h-9 rounded-lg text-xs">
+                      <Link href={`/r/${slug}`}>See menu</Link>
+                    </Button>
+                  ) : (
                   <Button
                     size="sm"
                     variant="outline"
@@ -309,6 +320,7 @@ function MostOrderedCard({ items }: { items: MostOrderedProp[] }) {
                   >
                     <Plus className="size-4 mr-1" /> Add
                   </Button>
+                  )}
                 </div>
               </div>
             </div>
@@ -361,13 +373,13 @@ function OffersCard({ coupons }: { coupons: CouponProp[] }) {
 // ─────────────────────────────────────────────────────────────────────────────
 //  Recent orders — 5 most recent orders from this restaurant.
 // ─────────────────────────────────────────────────────────────────────────────
-function RecentOrdersCard({ orders, slug }: { orders: RecentOrderProp[]; slug: string }) {
+function RecentOrdersCard({ orders }: { orders: RecentOrderProp[] }) {
   return (
     <Card>
       <CardContent className="p-5">
         <div className="flex items-center justify-between">
           <SectionHeader icon={<Receipt className="size-4 text-primary" />} title="Recent orders" />
-          <Link href={`/orders?restaurant=${slug}`} className="text-xs text-primary hover:underline flex items-center gap-1">
+          <Link href="/orders" className="text-xs text-primary hover:underline flex items-center gap-1">
             View all <ChevronRight className="size-3" />
           </Link>
         </div>
@@ -452,7 +464,7 @@ function WalletCard({ balance, txns }: { balance: number; txns: WalletTxnProp[] 
             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Recent activity</div>
             <div className="rounded-lg border overflow-hidden">
               {txns.map((t, i) => {
-                const isCredit = t.type === 'TOPUP' || t.type === 'REFUND' || t.type === 'REFERRAL_REWARD';
+                const isCredit = t.type === 'TOPUP' || t.type === 'REFUND' || t.type === 'REFERRAL_REWARD' || (t.type === 'ADJUSTMENT' && t.amount > 0);
                 return (
                   <div
                     key={t.id}

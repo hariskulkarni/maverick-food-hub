@@ -1,3 +1,4 @@
+import { PageSlot } from '@/components/page-slot';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LanguageSwitch } from '@/i18n/provider';
@@ -147,8 +148,10 @@ export function AdminShell({
             phones. overflow-x-auto lets a wide table scroll internally
             without breaking the page. */}
         <main className="bg-background min-w-0 max-w-full overflow-x-auto">
-          {contentTopSlot}
-          {children}
+          <PageSlot>
+            {contentTopSlot}
+            {children}
+          </PageSlot>
         </main>
       </div>
     </div>
