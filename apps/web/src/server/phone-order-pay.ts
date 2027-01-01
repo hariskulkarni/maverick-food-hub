@@ -89,6 +89,7 @@ export async function payView(t: string): Promise<PayView> {
       etaMin: o.estimatedDeliveryAt && o.estimatedDeliveryAt > now ? Math.ceil((o.estimatedDeliveryAt.getTime() - now.getTime()) / 60_000) : null,
     } : null,
     pickupCode: paid && o.fulfillmentType === 'PICKUP' && !o.pickupCodeVerified && !o.cancelledAt ? o.pickupCode : null,
+    deliveryCode: paid && !secret && o.fulfillmentType === 'DELIVERY' && !o.deliveryOtpVerified && !o.cancelledAt ? o.deliveryOtp : null,
     refund,
   };
 }

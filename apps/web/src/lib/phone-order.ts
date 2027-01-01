@@ -177,6 +177,8 @@ export interface PayView {
   methods: string[];
   tracking: { status: string; label: string; readyAt: string | null; etaMin: number | null } | null;
   pickupCode: string | null;
+  /** What the customer tells the rider at the door. */
+  deliveryCode: string | null;
   refund: MoneyBackState | null;
 }
 

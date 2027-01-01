@@ -288,7 +288,7 @@ function Order({ view }: { view: PayView }) {
   );
 }
 
-function Receipt({ view }: { view: PayView }) {
+export function Receipt({ view }: { view: PayView }) {
   const t = view.tracking;
   if (t?.status.startsWith('CANCELLED') || t?.status === 'REFUNDED') {
     return <Message icon={<AlertCircle className="size-8" aria-hidden />} title="This order was cancelled" body={view.message ?? 'Please call the restaurant about your payment.'} />;
@@ -308,6 +308,12 @@ function Receipt({ view }: { view: PayView }) {
         <div className="rounded-xl border bg-card p-3">
           <p className="text-sm">Show this code when you collect</p>
           <p className="text-3xl font-bold tracking-widest tabular-nums">{view.pickupCode}</p>
+        </div>
+      )}
+      {view.deliveryCode && (
+        <div data-bug-mask className="rounded-xl border bg-card p-3">
+          <p className="text-sm">Give this code to the rider when your food arrives</p>
+          <p className="text-3xl font-bold tracking-widest tabular-nums">{view.deliveryCode}</p>
         </div>
       )}
       <p className="text-sm">You can close this page. Open the same link again to see how your order is doing.</p>

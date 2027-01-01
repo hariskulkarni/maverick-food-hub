@@ -372,7 +372,8 @@ async function toRow(p: LoadedPhoneOrder, razorpayTexts?: boolean): Promise<Phon
   }, now);
   const live = !p.closedReason && (isUnpaid(o.status) || changing);
   const refund = refundState(p);
-  const link = payLink(phoneOrderToken(p.id));
+  // Once paid, the link opens the customer's own receipt, so it is no longer handed to staff.
+  const link = paidAt ? '' : payLink(phoneOrderToken(p.id));
   const vars = { restaurantName: o.branch.restaurant.name, code: o.code, total: Number(o.total), expiresAt: p.expiresAt, link };
   const message = phoneOrderMessage(vars);
   return {
