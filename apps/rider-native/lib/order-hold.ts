@@ -11,8 +11,6 @@
  *   - DELIVERY_FAILED / CANCELLED_* / REFUND_*: support closed the order
  *     without a hand-over. Nothing more to do in the app.
  */
-import type { Assignment } from './api';
-
 export type OrderHold = 'unreachable' | 'locked' | 'closed' | null;
 
 const CLOSED = new Set([
@@ -26,7 +24,7 @@ const CLOSED = new Set([
   'REFUNDED',
 ]);
 
-export function orderHold(a: Pick<Assignment, 'status' | 'order'>): OrderHold {
+export function orderHold(a: { status: string; order?: { status: string } | null }): OrderHold {
   if (a.status === 'DELIVERED') return null;
   const s = a.order?.status;
   if (s === 'CUSTOMER_UNREACHABLE') return 'unreachable';
