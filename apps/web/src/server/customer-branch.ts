@@ -1,4 +1,5 @@
 /** Which branch of a restaurant a customer orders from. Without a choice the page takes the same branch as ever. */
+import { hasPriceWhere } from './category-availability';
 import { prisma } from './db';
 
 export interface BranchOption { id: string; name: string; line1: string; city: string }
@@ -9,7 +10,7 @@ export const customerBranches = (restaurantId: string): Promise<BranchOption[]> 
     where: {
       restaurantId,
       isActive: true,
-      menuItems: { some: { isAvailable: true, category: { isActive: true }, OR: [{ price: { gt: 0 } }, { variants: { some: { price: { gt: 0 } } } }] } },
+      menuItems: { some: { isAvailable: true, category: { isActive: true }, ...hasPriceWhere } },
     },
     orderBy: { createdAt: 'asc' },
     select: { id: true, name: true, line1: true, city: true },
