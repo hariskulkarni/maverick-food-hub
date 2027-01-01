@@ -5,6 +5,7 @@ import { log } from '../log';
 import { checkAndStamp, recipientsForRestaurant } from '../alerts';
 import { notify } from '../notifications';
 import { resolveRazorpayForPayment } from '../payments/razorpay-creds';
+import { pushToPlatformOps } from '../safety/staff-alert';
 
 /** Razorpay's id for the money itself (pay_...). Old rows kept it in providerRef. */
 export function gatewayPaymentIdOf(p: Pick<Payment, 'gatewayPaymentId' | 'providerRef'>): string | null {
@@ -24,7 +25,8 @@ export async function ownedPayment(owner: string, gatewayPaymentId: string): Pro
 }
 
 /**
- * Email the key owner's admins and every super admin. True when at least one was sent.
+ * Email the key owner's admins and every super admin, and push to platform staff. True when an email was sent,
+ * or with `waitForPush` when a push was. Without it a slow push service holds nobody up.
  * One alert per (kind, entity) within `windowMin`; never throws.
  */
 export async function alertOperators(a: {
@@ -36,9 +38,14 @@ export async function alertOperators(a: {
   subject: string;
   body: string;
   windowMin?: number;
+  waitForPush?: boolean;
 }): Promise<boolean> {
   try {
     if (a.windowMin && (await checkAndStamp('Razorpay', a.entityId, a.kind, {}, a.windowMin)).skipped) return false;
+    const push = pushToPlatformOps(
+      { title: 'A payment needs attention', body: a.subject, url: '/platform/orders', tag: `razorpay-${a.kind}-${a.entityId}` },
+      `alert.razorpay.${a.kind}`,
+    );
     const owner = a.ownerId && a.ownerId !== 'platform' ? a.ownerId : null;
     const recipients = new Set(await recipientsForRestaurant(owner));
     if (a.restaurantId && a.restaurantId !== owner) for (const to of await recipientsForRestaurant(a.restaurantId)) recipients.add(to);
@@ -47,8 +54,12 @@ export async function alertOperators(a: {
       const r = await notify.email({ to, subject: a.subject, body: a.body, template: `alert.razorpay.${a.kind}` });
       sent ||= r.ok;
     }
-    if (!sent) log.error({ kind: a.kind, entityId: a.entityId }, 'razorpay: operator alert reached nobody');
-    return sent;
+    if (sent) return true;
+    const pushed = push.then((r) => {
+      if (!r.sent) log.error({ kind: a.kind, entityId: a.entityId }, 'razorpay: operator alert reached nobody');
+      return r.sent > 0;
+    });
+    return a.waitForPush ? await pushed : false;
   } catch (e) {
     log.error({ err: (e as Error).message, kind: a.kind, entityId: a.entityId }, 'razorpay: operator alert failed');
     return false;

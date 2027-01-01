@@ -42,6 +42,16 @@ export async function branchStaffUserIds(branchId: string): Promise<string[]> {
   return [...new Set([branch.restaurant.ownerUserId, ...branch.restaurant.members.map((u) => u.userId), ...branch.members.map((u) => u.userId)])];
 }
 
+/** Push to all platform staff. Never throws; do not await it in a request, a push service can be slow. */
+export async function pushToPlatformOps(payload: PushPayload, template: string): Promise<StaffPushResult> {
+  try {
+    return await pushToStaff((await platformOpsUsers()).map((u) => u.id), payload, template);
+  } catch (e) {
+    log.error({ err: (e as Error).message, template }, 'platform staff alert failed');
+    return { targets: 0, sent: 0 };
+  }
+}
+
 /** Push to each user and journal the outcome (`restaurantId` lets that restaurant see it). Never throws. */
 export async function pushToStaff(userIds: string[], payload: PushPayload, template: string, restaurantId: string | null = null): Promise<StaffPushResult> {
   const results = await Promise.all(

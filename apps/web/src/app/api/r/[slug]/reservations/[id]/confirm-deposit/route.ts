@@ -21,6 +21,7 @@ import { Role, ReservationStatus } from '@prisma/client';
 import { paymentProvider } from '@/server/payments';
 import { phonepeProvider, resolvePhonePeConfig } from '@/server/payments/phonepe';
 import { confirmReservation } from '@/server/reservations';
+import { pushNewBookingToStaff } from '@/server/push/staff-orders';
 import { serializeReservation } from '../../_helpers';
 
 export const runtime = 'nodejs';
@@ -82,6 +83,7 @@ export async function POST(
   // not by any client-supplied flag.
   if (provider.name === 'mock') {
     await confirmReservation(id, 'mock', { paid: true });
+    void pushNewBookingToStaff(id);
     return respond(200);
   }
 
@@ -98,6 +100,7 @@ export async function POST(
         return Response.json({ error: 'Deposit amount mismatch. Please contact the restaurant.' }, { status: 409 });
       }
       await confirmReservation(id, v.providerPaymentId ?? reservation.depositProviderOrderId, { paid: true });
+      void pushNewBookingToStaff(id);
       return respond(200);
     }
     if (v.status === 'PENDING' || v.status === 'UNKNOWN' || !v.status) {

@@ -5,6 +5,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { pushToPlatformOps } from '@/server/safety/staff-alert';
 import type { RiderTicketCategory } from '@prisma/client';
 
 export const runtime = 'nodejs';
@@ -129,6 +130,7 @@ export async function POST(req: Request) {
     },
   });
 
+  void pushToPlatformOps({ title: 'A rider needs support', body: 'Open Rider support to read and answer it.', url: '/platform/rider-support', tag: `rider-ticket-${ticket.id}` }, 'support.rider.staff');
   return Response.json(
     {
       id: ticket.id,

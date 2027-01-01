@@ -1,11 +1,11 @@
 /**
- * New-order and "still not accepted" alerts to the restaurant's own people.
+ * Alerts to the restaurant's own people: new order, still not accepted, customer not reachable, new table booking.
  *
  * Web push is the channel that always works (no SMS or email account needed).
  * pushToStaff journals each person as SENT or FAILED, so an alert nobody
  * received is on record as not delivered.
  *
- * Call sites are in orders.ts and escalations.ts. Neither function throws.
+ * None of these functions throws.
  */
 import { OrderStatus } from '@prisma/client';
 import { prisma } from '../db';
@@ -13,8 +13,9 @@ import { log } from '../log';
 import { notify } from '../notifications';
 import { checkAndStamp, phoneRecipientsForRestaurant } from '../alerts';
 import { restaurantEmailRecipients } from '../reviews/review-alerts';
-import { pushToStaff, type StaffPushResult } from '../safety/staff-alert';
+import { branchStaffUserIds, pushToPlatformOps, pushToStaff, type StaffPushResult } from '../safety/staff-alert';
 import { brand } from '@/lib/brand';
+import { fmtDate } from '@/lib/utils';
 
 /** Minutes between repeats while an order stays unaccepted. */
 export const UNACCEPTED_REPEAT_MIN = 2;
@@ -88,5 +89,38 @@ export async function alertUnacceptedOrder(orderId: string, waitingMin: number):
   } catch (e) {
     log.error({ err: (e as Error).message, orderId }, 'unaccepted-order staff alert failed');
     return NOBODY;
+  }
+}
+
+/** The rider is at the door and nobody answers: platform staff and the restaurant can both help. */
+export async function pushCustomerUnreachableToStaff(orderId: string): Promise<void> {
+  try {
+    const o = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: { code: true, branchId: true, branch: { select: { name: true, restaurantId: true } } } });
+    const alert = { title: `Customer not reachable: ${o.code}`, body: `${o.branch.name}: the rider is at the door and cannot reach the customer. Please help.`, tag: `unreachable-${orderId}` };
+    const template = 'staff.customer_unreachable';
+    await Promise.all([
+      pushToPlatformOps({ ...alert, url: '/platform/live-ops' }, template),
+      pushToStaff(await branchStaffUserIds(o.branchId), { ...alert, url: '/admin/orders' }, template, o.branch.restaurantId),
+    ]);
+  } catch (e) {
+    log.error({ err: (e as Error).message, orderId }, 'customer-unreachable staff alert failed');
+  }
+}
+
+/** Call once a guest's table booking is confirmed. */
+export async function pushNewBookingToStaff(reservationId: string): Promise<void> {
+  try {
+    const r = await prisma.reservation.findUniqueOrThrow({
+      where: { id: reservationId },
+      select: { code: true, partySize: true, reservedAt: true, branchId: true, branch: { select: { name: true, restaurantId: true } } },
+    });
+    await pushToStaff(
+      await branchStaffUserIds(r.branchId),
+      { title: `New table booking ${r.code}`, body: `${r.branch.name}: table for ${r.partySize}, ${fmtDate(r.reservedAt)}.`, url: '/admin/reservations', tag: `booking-${reservationId}` },
+      'staff.booking_new',
+      r.branch.restaurantId,
+    );
+  } catch (e) {
+    log.error({ err: (e as Error).message, reservationId }, 'new-booking staff alert failed');
   }
 }

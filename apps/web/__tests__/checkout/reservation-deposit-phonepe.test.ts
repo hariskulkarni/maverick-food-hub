@@ -7,7 +7,9 @@ const h = vi.hoisted(() => ({
   provider: { name: 'phonepe', verifyPayment: vi.fn() } as { name: string; verifyPayment: ReturnType<typeof vi.fn> },
   confirm: vi.fn(),
   reservation: null as any,
+  tell: vi.fn(),
 }));
+vi.mock('@/server/push/staff-orders', () => ({ pushNewBookingToStaff: h.tell }));
 vi.mock('@/server/auth', () => ({ auth: async () => ({ user: { id: 'c1', role: 'CUSTOMER' } }) }));
 vi.mock('@/server/payments', () => ({ paymentProvider: async () => (h.phonePe ? { name: 'razorpay' } : h.provider) }));
 vi.mock('@/server/payments/phonepe', () => ({ resolvePhonePeConfig: async () => h.phonePe, phonepeProvider: () => h.provider }));
@@ -24,6 +26,7 @@ const post = (body: unknown = {}) =>
 
 beforeEach(() => {
   h.confirm.mockReset();
+  h.tell.mockReset();
   h.phonePe = null;
   h.provider.name = 'phonepe';
   h.provider.verifyPayment.mockReset();
@@ -37,6 +40,7 @@ describe('confirm-deposit with PhonePe', () => {
     expect(res.status).toBe(200);
     expect(h.provider.verifyPayment).toHaveBeenCalledWith({ merchantOrderId: 'RES-ABC' });
     expect(h.confirm).toHaveBeenCalledWith('res1', 'T1', { paid: true });
+    expect(h.tell.mock.calls).toEqual([['res1']]);
   });
   it('an open PhonePe deposit is still checked at PhonePe after new payments moved to Razorpay', async () => {
     h.phonePe = {};
@@ -49,15 +53,18 @@ describe('confirm-deposit with PhonePe', () => {
     const res = await post();
     expect(res.status).toBe(202);
     expect(h.confirm).not.toHaveBeenCalled();
+    expect(h.tell).not.toHaveBeenCalled();
   });
   it('amount mismatch -> 409, not confirmed', async () => {
     h.provider.verifyPayment.mockResolvedValue({ ok: true, status: 'CAPTURED', amount: 1 });
     expect((await post()).status).toBe(409);
     expect(h.confirm).not.toHaveBeenCalled();
+    expect(h.tell).not.toHaveBeenCalled();
   });
   it('failed -> 400', async () => {
     h.provider.verifyPayment.mockResolvedValue({ ok: false, status: 'FAILED', error: 'declined' });
     expect((await post()).status).toBe(400);
     expect(h.confirm).not.toHaveBeenCalled();
+    expect(h.tell).not.toHaveBeenCalled();
   });
 });
