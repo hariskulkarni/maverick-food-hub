@@ -3,6 +3,12 @@ import { eraseBugReports } from './bug-reports';
 import { ACCOUNT_DELETED_REASON, orderedPhoneHash, rememberOrderedPhone } from './offers';
 import { legacyPhoneForms } from './phone';
 
+/** Accounts that still belong to somebody. Counts of people use this; `not` alone would also drop a null reason. */
+export const EXISTING_ACCOUNT = {
+  deletedAt: null,
+  OR: [{ suspendedReason: null }, { suspendedReason: { not: ACCOUNT_DELETED_REASON } }],
+} satisfies Prisma.UserWhereInput;
+
 /**
  * Takes the personal data off a customer account. Orders stay, as tax law requires, under "Deleted account".
  * The caller checks the role and that no order is in progress.

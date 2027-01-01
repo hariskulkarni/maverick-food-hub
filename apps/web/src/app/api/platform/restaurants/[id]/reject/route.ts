@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { revalidateRestaurantSurfaces } from '@/server/revalidate';
 import { audit } from '@/server/audit';
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (body instanceof Response) return body;
   const session = await auth();
   const before = await prisma.restaurant.findUnique({ where: { id }, select: { status: true } });
-  if (!before) return new Response('Restaurant not found', { status: 404 });
+  if (!before || id === PLATFORM_RESTAURANT_ID) return new Response('Restaurant not found', { status: 404 });
   const r = await prisma.restaurant.update({
     where: { id },
     data: { status: 'REJECTED', rejectedReason: body.reason }

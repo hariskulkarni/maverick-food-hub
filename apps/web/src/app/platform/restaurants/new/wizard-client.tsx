@@ -36,6 +36,7 @@ import { validateIndianPhone, validatePinCode } from '@/lib/onboarding/validator
 import { fssaiBlocker } from '@/server/food-license';
 import { RESERVED_RESTAURANT_SLUGS, generateTempPassword, isValidLatLng } from '@/server/restaurant-wizard';
 import { slugifyName } from '@/server/brands';
+import { toIndianMobileE164 } from '@/server/phone';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -280,7 +281,8 @@ function validateBrand(s: BrandState): string[] {
   return issues;
 }
 
-function validateBranch(s: BranchState): string[] {
+// The limits here are those of POST /api/platform/restaurants/wizard.
+export function validateBranch(s: BranchState): string[] {
   const issues: string[] = [];
   if (!s.name.trim()) issues.push('Branch name is required.');
   if (!s.line1.trim()) issues.push('Address line 1 is required.');
@@ -292,11 +294,11 @@ function validateBranch(s: BranchState): string[] {
   if (!s.latitude.trim() || !s.longitude.trim() || !isValidLatLng(Number(s.latitude), Number(s.longitude))) {
     issues.push('Set the map position of the kitchen. Without it, no customer is in reach.');
   }
-  if (s.serviceRadiusKm <= 0) issues.push('Service radius must be > 0.');
+  if (!(s.serviceRadiusKm >= 0.5 && s.serviceRadiusKm <= 50)) issues.push('Service radius must be 0.5 to 50 km.');
   if (s.taxRatePct < 0 || s.taxRatePct > 40) issues.push('Tax rate must be 0–40%.');
-  if (s.baseDeliveryFee < 0) issues.push('Base delivery fee must be ≥ 0.');
-  if (s.perKmDeliveryFee < 0) issues.push('Per-km delivery fee must be ≥ 0.');
-  if (s.packagingFee < 0) issues.push('Packaging fee must be ≥ 0.');
+  if (!(s.baseDeliveryFee >= 0 && s.baseDeliveryFee <= 2000)) issues.push('Base delivery fee must be ₹0 to ₹2000.');
+  if (!(s.perKmDeliveryFee >= 0 && s.perKmDeliveryFee <= 200)) issues.push('Per-km delivery fee must be ₹0 to ₹200.');
+  if (!(s.packagingFee >= 0 && s.packagingFee <= 1000)) issues.push('Packaging fee must be ₹0 to ₹1000.');
   return issues;
 }
 
@@ -320,13 +322,14 @@ function validateStaff(rows: StaffRow[]): string[] {
   return issues;
 }
 
-function validateRiders(rows: RiderRow[]): string[] {
+export function validateRiders(rows: RiderRow[]): string[] {
   const issues: string[] = [];
   const phones = new Set<string>();
   for (const r of rows) {
-    if (!r.phone.trim() || r.phone.trim().length < 6) issues.push('Rider phone is too short.');
-    if (phones.has(r.phone.trim())) issues.push(`Phone "${r.phone}" is duplicated.`);
-    phones.add(r.phone.trim());
+    const phone = toIndianMobileE164(r.phone);
+    if (!phone) issues.push('Rider phone: enter a 10-digit Indian mobile number.');
+    else if (phones.has(phone)) issues.push(`Phone "${r.phone}" is duplicated.`);
+    else phones.add(phone);
     if (!['BIKE', 'SCOOTER', 'BICYCLE'].includes(r.vehicleType)) issues.push('Pick a vehicle type.');
   }
   return issues;
@@ -513,7 +516,8 @@ export function WizardClient({ brands, unownedAdmins, defaults }: { brands: Bran
           }, 1800);
           return;
         }
-        throw new Error(j.message || j.error || `HTTP ${res.status}`);
+        const fields = Object.entries(j.issues?.fieldErrors ?? {}).map(([part, why]) => `${part}: ${(why as string[]).join(', ')}`);
+        throw new Error([j.message || j.error || `HTTP ${res.status}`, ...fields].join('. '));
       }
       const data = await res.json();
       try { localStorage.removeItem(DRAFT_KEY); sessionStorage.removeItem(LEGACY_SESSION_KEY); } catch { /* ignore */ }

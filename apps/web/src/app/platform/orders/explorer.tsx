@@ -1,5 +1,6 @@
 'use client';
 import imageLoader from '@/lib/image-loader';
+import { formatIst } from '@/lib/ist';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExportButtons } from '@/components/export-buttons';
@@ -65,7 +66,7 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
       o.code, o.status, o.branch.restaurant.name, o.branch.name,
       o.customer.name ?? '', o.customer.phone ?? '', o.paymentMethod, PAYMENT_STATE_LABEL[orderPaymentState(o)],
       Number(o.total), o.assignment?.rider?.user?.name ?? '',
-      new Date(o.placedAt).toISOString()
+      formatIst(new Date(o.placedAt))
     ]),
   });
 

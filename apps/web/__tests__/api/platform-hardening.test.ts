@@ -29,7 +29,7 @@ vi.mock('@/server/realtime-authz', () => ({ authorizeRealtimeChannel: async () =
 vi.mock('@/server/audit', () => ({ audit: m.audit }));
 vi.mock('@/server/revalidate', () => ({ revalidateRestaurantSurfaces: vi.fn() }));
 vi.mock('@/server/qr-image', () => ({ qrPngDataUrl: vi.fn(), qrScanUrl: vi.fn() }));
-vi.mock('@/server/2fa', async (orig) => ({ ipMatchesAllowlist: (await orig<typeof import('@/server/2fa')>()).ipMatchesAllowlist, getPlatformSecurity: async () => m.sec, setPlatformSecurity: m.setSec }));
+vi.mock('@/server/2fa', async (orig) => ({ ...(await orig<typeof import('@/server/2fa')>()), getPlatformSecurity: async () => m.sec, setPlatformSecurity: m.setSec }));
 vi.mock('@/server/otp', () => ({
   getOtpMode: async () => 'demo', setOtpMode: async () => {}, realOtpDeliveryConfigured: () => false, otpDemoAllowed: () => true,
 }));

@@ -14,6 +14,7 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { ShiftStatus } from '@prisma/client';
+import { shiftStartMs } from '@/server/jobs/rider-shift-missed-sweep';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -90,6 +91,10 @@ export async function PATCH(
       { error: `Cannot move a ${shift.status} shift to ${target}.` },
       { status: 409 }
     );
+  }
+
+  if (target === ShiftStatus.STARTED && (shiftStartMs(shift.date, shift.startTime) ?? 0) > Date.now() + 60 * 60_000) {
+    return Response.json({ error: 'You can start a shift at most 60 minutes before it begins.' }, { status: 409 });
   }
 
   const updated = await prisma.riderShift.update({

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { requireCapabilityApi, requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { log } from '@/server/log';
@@ -132,7 +133,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     where: { id },
     select: { id: true, name: true, tagline: true, cuisine: true, slug: true, commissionPct: true },
   });
-  if (!before) return new Response('Not found', { status: 404 });
+  if (!before || id === PLATFORM_RESTAURANT_ID) return new Response('Not found', { status: 404 });
 
   // Normalize empty strings on optional text fields to null (clears the column).
   const next: Record<string, any> = {};
@@ -228,7 +229,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const force = new URL(req.url).searchParams.get('force') === '1';
 
   const target = await prisma.restaurant.findUnique({ where: { id }, select: { slug: true, name: true } });
-  if (!target) return new Response('Not found', { status: 404 });
+  if (!target || id === PLATFORM_RESTAURANT_ID) return new Response('Not found', { status: 404 });
   const branches = await prisma.branch.findMany({ where: { restaurantId: id }, select: { id: true } });
   const branchIds = branches.map((b) => b.id);
 

@@ -33,7 +33,7 @@ interface ShiftRow {
 
 const STATUSES: (ShiftStatus | 'ALL')[] = ['ALL', 'BOOKED', 'STARTED', 'COMPLETED', 'MISSED', 'CANCELLED'];
 
-export function RiderShiftsClient({ initial }: { initial: ShiftRow[] }) {
+export function RiderShiftsClient({ initial, canSweep }: { initial: ShiftRow[]; canSweep: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState<ShiftStatus | 'ALL'>('ALL');
   const [from, setFrom] = useState('');
@@ -91,9 +91,9 @@ export function RiderShiftsClient({ initial }: { initial: ShiftRow[] }) {
               <span className="text-xs text-muted-foreground">
                 {filtered.length} shift{filtered.length === 1 ? '' : 's'}
               </span>
-              <Button size="sm" variant="outline" disabled={sweeping} onClick={runSweep}>
+              {canSweep && <Button size="sm" variant="outline" disabled={sweeping} onClick={runSweep}>
                 {sweeping ? <Loader2 className="size-3.5 animate-spin" /> : <AlarmClockOff className="size-3.5" />} Run no-show sweep
-              </Button>
+              </Button>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

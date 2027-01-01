@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
   const session = gate;
   const r = await requireRestaurant();
 
-  const raw = await req.json().catch(() => ({}));
+  const raw = (await req.json().catch(() => null)) ?? {};
   // Coerce a few likely-string number fields before zod for nicer client UX
   const parsed = Body.safeParse({
     ...raw,

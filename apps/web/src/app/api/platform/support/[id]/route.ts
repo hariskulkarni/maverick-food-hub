@@ -38,6 +38,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data: any = { ...body };
   if (body.status === TicketStatus.RESOLVED || body.status === TicketStatus.CLOSED) {
     data.resolvedAt = new Date();
+  } else if (body.status) {
+    data.resolvedAt = null; // reopened
   }
 
   const ticket = await prisma.supportTicket.update({ where: { id }, data, select: SUPPORT_TICKET_FIELDS });

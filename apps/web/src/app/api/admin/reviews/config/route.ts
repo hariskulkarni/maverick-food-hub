@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId'));
   if (restaurant instanceof Response) return restaurant;
-  const b = await req.json().catch(() => ({}));
+  const b = (await req.json().catch(() => null)) ?? {};
   const autoPostMinRating = Number(b.autoPostMinRating);
   const draftMaxRating = Number(b.draftMaxRating);
   if (!RATINGS.includes(autoPostMinRating) || !RATINGS.includes(draftMaxRating) || draftMaxRating >= autoPostMinRating) {
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId'));
   if (restaurant instanceof Response) return restaurant;
-  const b = await req.json().catch(() => ({}));
+  const b = (await req.json().catch(() => null)) ?? {};
   if (typeof b.autoPublishReviews !== 'boolean') return new Response('Bad body', { status: 400 });
   await prisma.restaurant.update({ where: { id: restaurant.id }, data: { autoPublishReviews: b.autoPublishReviews } });
   await auditReview('reviews.publish.update', restaurant.id, { entityType: 'Restaurant', entityId: restaurant.id, after: { autoPublishReviews: b.autoPublishReviews } });
