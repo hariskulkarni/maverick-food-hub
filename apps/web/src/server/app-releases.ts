@@ -105,6 +105,10 @@ export function toAdminDto(r: AppRelease) {
   };
 }
 
+/** For the releases page: an active release that nobody can download is marked. */
+export const toAdminDtos = (rows: AppRelease[]) =>
+  Promise.all(rows.map(async (r) => ({ ...toAdminDto(r), broken: r.isActive && !(await workingSource(r)) })));
+
 /** Update-check answer for a running build. */
 export function updateStatus(
   currentVersionCode: number | null,

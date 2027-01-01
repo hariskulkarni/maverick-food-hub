@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const session = await auth();
   const { id } = await params;
   const before = await prisma.restaurant.findUnique({ where: { id }, select: { status: true, approvedAt: true, branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true } }, _count: { select: { children: true } } } });
-  if (!before) return new Response('Restaurant not found', { status: 404 });
+  if (!before || id === PLATFORM_RESTAURANT_ID) return new Response('Restaurant not found', { status: 404 });
   const blocker = restaurantFssaiBlocker(before.branches, before._count.children > 0);
   if (blocker) {
     return Response.json({ error: `${blocker}. A valid, unexpired FSSAI licence is needed before this restaurant can go live. Add it under Branches.`, reason: 'fssai' }, { status: 422 });

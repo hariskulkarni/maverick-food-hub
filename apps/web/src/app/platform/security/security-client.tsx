@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -99,12 +100,18 @@ export function SecurityClient({ initial }: { initial: InitialState }) {
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter(Boolean);
-      const res = await fetch('/api/platform/security', {
+      const send = (confirmOwnIpMissing?: true) => fetch('/api/platform/security', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ allowlist, lockoutMinutes })
+        body: JSON.stringify({ allowlist, lockoutMinutes, confirmOwnIpMissing })
       });
-      if (!res.ok) throw new Error(await res.text());
+      let res = await send();
+      if (res.status === 409) {
+        const { error } = await res.json();
+        if (!window.confirm(`${error}\n\nSave it anyway?`)) return;
+        res = await send(true);
+      }
+      if (!res.ok) return void (await reportApiError(res, 'Failed to save'));
       toast.success('Settings saved.');
       router.refresh();
     } catch (e) {

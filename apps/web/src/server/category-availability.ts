@@ -110,8 +110,26 @@ export function isCategoryAvailableNow(category: CategoryLite, now: Date = new D
  * that all days off means "no schedule": such a dish, like one never scheduled, follows its category.
  */
 export function isDishAvailableNow(schedule: ScheduleRow[] | undefined, now: Date = new Date()): AvailabilityResult {
-  const open = (schedule ?? []).filter((r) => r.endMin > r.startMin);
+  // Hours that end before they start run past midnight, into the next day.
+  const open = (schedule ?? []).flatMap((r) =>
+    r.endMin >= r.startMin ? [r] : [{ ...r, endMin: ONE_DAY_MIN }, { ...r, dayOfWeek: (r.dayOfWeek + 1) % 7, startMin: 0 }]
+  ).filter((r) => r.endMin > r.startMin);
   return isCategoryAvailableNow({ id: '', isActive: true, scheduleEnabled: open.length > 0, availabilities: open }, now);
+}
+
+/** When the food of an order is served: at its scheduled time, else now. Quote, order and phone order all ask for this time. */
+export const servingTime = (scheduledFor: Date | null | undefined, now: Date = new Date()): Date =>
+  scheduledFor && scheduledFor > now ? scheduledFor : now;
+
+/** What to tell the customer about a dish that is not served at `at`. */
+export function notServedMessage(name: string, at: Date, now: Date): string {
+  const message = at > now ? `${name} is not served at the chosen time.` : `${name} is not served right now.`;
+  return message;
+}
+
+/** A combo can be ordered only whole: switched on, two dishes or more (as when it was made), none of them sold out. */
+export function isComboOrderable(c: { isAvailable: boolean; items: { menuItem: { isAvailable: boolean } }[] }): boolean {
+  return c.isAvailable && c.items.length >= 2 && c.items.every((i) => i.menuItem.isAvailable);
 }
 
 /** Sugar over the resolver — returns just the boolean. */
@@ -162,3 +180,11 @@ export function partitionByAvailability<T extends CategoryLite>(
   }
   return { orderable, offHours, disabled, results };
 }
+
+/** Dishes a suggestion may add with one tap: on sale, with a price, and nothing the customer must choose first. */
+export const addsInOneTap = {
+  isAvailable: true,
+  price: { gt: 0 },
+  variants: { none: {} },
+  modifierGroups: { none: { OR: [{ required: true }, { minSelect: { gt: 0 } }] } }
+};

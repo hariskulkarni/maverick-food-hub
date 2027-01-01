@@ -97,6 +97,7 @@ export function useDebouncedSave<T>(value: T, save: (v: T) => void, enabled = tr
 }
 
 export function minutesToTime(m: number) {
+  if (m >= 1440) return '23:59'; // a time field cannot show 24:00
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 export function timeToMinutes(s: string) {

@@ -1,4 +1,5 @@
 import { brand } from '@/lib/brand';
+import { LegalLanguageNote } from '@/components/legal-language-note';
 
 export const metadata = {
   title: 'Delivery Policy',
@@ -13,6 +14,7 @@ export default function DeliveryPolicyPage() {
       <div className="text-xs font-semibold uppercase tracking-wider text-primary">Legal</div>
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">Delivery Policy</h1>
       <p className="mt-2 text-sm text-muted-foreground">Last updated: {UPDATED}</p>
+      <LegalLanguageNote />
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         {brand.name} delivers freshly prepared food from the restaurants listed here. This page explains where

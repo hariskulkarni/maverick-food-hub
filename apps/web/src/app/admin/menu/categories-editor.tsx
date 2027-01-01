@@ -50,8 +50,7 @@ export function CategoriesEditor({ branchId, categories, counts, ...actions }: {
         onSubmit={async (e) => {
           e.preventDefault();
           if (!name.trim()) return;
-          const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          const r = await send('/api/admin/menu/categories', { branchId, name: name.trim(), slug, sortOrder: Math.max(0, ...categories.map((c) => c.sortOrder)) + 1 });
+          const r = await send('/api/admin/menu/categories', { branchId, name: name.trim(), sortOrder: Math.max(0, ...categories.map((c) => c.sortOrder)) + 1 });
           if (!r) return;
           if (!r.ok) { await reportApiError(r, 'Could not add the category'); return; }
           setName(''); router.refresh(); toast.success('Category added');

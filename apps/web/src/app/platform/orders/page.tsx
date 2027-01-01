@@ -1,6 +1,7 @@
 import { istStartOfDay } from '@/lib/ist';
 import { OrderStatus, PaymentMethod } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { enumParam } from '@/server/http/validate';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
@@ -59,7 +60,7 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
       }
     }),
     prisma.order.count({ where }),
-    prisma.restaurant.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.restaurant.findMany({ where: { id: { not: PLATFORM_RESTAURANT_ID } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.order.aggregate({ where: { AND: [where, { status: REVENUE_STATUS_FILTER }] }, _sum: { total: true }, _count: true }),
     prisma.order.aggregate({ where: { status: REVENUE_STATUS_FILTER, placedAt: { gte: today } }, _sum: { total: true }, _count: true }),
     prisma.order.aggregate({ where: { status: REVENUE_STATUS_FILTER, placedAt: { gte: yesterday, lt: today } }, _sum: { total: true }, _count: true }),

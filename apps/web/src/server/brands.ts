@@ -282,3 +282,6 @@ export function slugifyName(name: string): string {
     .replace(/^-|-$/g, '')
     .slice(0, 64);
 }
+
+/** A restaurant's web address (/r/…): letters and digits only, no hyphens. */
+export const restaurantAddress = (name: string): string => slugifyName(name).replace(/-/g, '');

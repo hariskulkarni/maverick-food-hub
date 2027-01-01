@@ -5,7 +5,8 @@
 import { prisma } from '../db';
 import { addDaysToKey, istDayKey, istStartOfDay } from '@/lib/ist';
 import { RIDER_SIGNAL_STALE_MS } from '@/lib/live-fleet';
-import { downsample, reconstructPath, type PathPoint } from './path';
+import { downsample, reconstructPath, signalGaps, TRAIL_POINT, type PathPoint } from './path';
+import { loadDeviceHealth } from './devices';
 import { windowStats, type DeliveryLite, type StatusType } from './stats';
 import { loadTripPoints, storeTripSummary } from './trips';
 import { getRiderIntegrity } from '../rider-integrity/service';
@@ -46,6 +47,8 @@ export async function getRiderInsights(riderId: string, nowDate: Date = new Date
       vehicleType: true,
       vehicleNumber: true,
       approvedAt: true,
+      agreementVersion: true,
+      agreementAt: true,
       user: { select: { name: true, phone: true } },
       branch: { select: { name: true } },
     },
@@ -53,7 +56,7 @@ export async function getRiderInsights(riderId: string, nowDate: Date = new Date
   if (!rider) return null;
 
   const weekStart = new Date(week);
-  const [heartbeat, device, lastPing, stateBeforeRow, events, assignments, pings, samples] = await Promise.all([
+  const [heartbeat, device, lastPing, stateBeforeRow, events, assignments, pings, samples, health] = await Promise.all([
     prisma.riderHeartbeat.findUnique({ where: { riderId } }),
     prisma.riderDeviceSnapshot.findUnique({ where: { riderId } }),
     prisma.deliveryLocationPing.findFirst({
@@ -88,7 +91,7 @@ export async function getRiderInsights(riderId: string, nowDate: Date = new Date
       },
     }),
     prisma.deliveryLocationPing.findMany({
-      where: { riderId, createdAt: { gte: weekStart } },
+      where: { riderId, createdAt: { gte: weekStart }, AND: [TRAIL_POINT] },
       orderBy: { createdAt: 'asc' },
       take: STATS_MAX_PINGS,
       select: { lat: true, lng: true, speedKph: true, createdAt: true },
@@ -98,6 +101,7 @@ export async function getRiderInsights(riderId: string, nowDate: Date = new Date
       orderBy: { capturedAt: 'desc' },
       take: 50,
     }),
+    loadDeviceHealth([riderId]),
   ]);
 
   const points: PathPoint[] = pings.map((p) => ({ lat: p.lat, lng: p.lng, speedKph: p.speedKph, t: p.createdAt.getTime() }));
@@ -126,6 +130,7 @@ export async function getRiderInsights(riderId: string, nowDate: Date = new Date
       vehicleNumber: rider.vehicleNumber,
       branch: rider.branch?.name ?? null,
       approved: !!rider.approvedAt,
+      agreement: rider.agreementVersion && rider.agreementAt ? { version: rider.agreementVersion, at: rider.agreementAt.toISOString() } : null,
     },
     status: {
       isOnline: rider.isOnline,
@@ -155,6 +160,7 @@ export async function getRiderInsights(riderId: string, nowDate: Date = new Date
           capturedAt: device.capturedAt.toISOString(),
         }
       : null,
+    health: health.get(riderId) ?? null,
     deviceHistory: samples.map((s) => ({
       at: s.capturedAt.toISOString(),
       networkType: s.networkType,
@@ -225,32 +231,52 @@ export async function getDeliveryPath(riderId: string, assignmentId: string) {
   if (a.status === 'DELIVERED') await storeTripSummary(a, summary).catch(() => {});
   const b = a.order.branch;
   const addr = a.order.address;
+  const milestones = {
+    acceptedAt: (a.acceptedAt ?? a.claimedAt ?? a.assignedAt).toISOString(),
+    pickedUpAt: a.pickedUpAt?.toISOString() ?? null,
+    deliveredAt: a.deliveredAt?.toISOString() ?? null,
+  };
   return {
     kind: 'delivery' as const,
     assignmentId: a.id,
     orderCode: a.order.code,
     status: a.status,
-    milestones: {
-      acceptedAt: (a.acceptedAt ?? a.claimedAt ?? a.assignedAt).toISOString(),
-      pickedUpAt: a.pickedUpAt?.toISOString() ?? null,
-      deliveredAt: a.deliveredAt?.toISOString() ?? null,
-    },
+    milestones,
+    marks: orderMarks([{ code: a.order.code, ...milestones }]),
     pickup: b?.latitude != null && b?.longitude != null ? { lat: Number(b.latitude), lng: Number(b.longitude), name: b.name } : null,
     drop: addr?.latitude != null && addr?.longitude != null ? { lat: Number(addr.latitude), lng: Number(addr.longitude) } : null,
     ...pathDto(summary),
   };
 }
 
+export interface OrderMark { t: number; kind: 'ACCEPTED' | 'PICKED_UP' | 'DELIVERED'; orderCode: string }
+
+/** The order events to mark on a path, oldest first. */
+function orderMarks(orders: { code: string; acceptedAt: string | Date | null; pickedUpAt: string | Date | null; deliveredAt: string | Date | null }[]): OrderMark[] {
+  return orders
+    .flatMap((o) => ([['ACCEPTED', o.acceptedAt], ['PICKED_UP', o.pickedUpAt], ['DELIVERED', o.deliveredAt]] as const)
+      .flatMap(([kind, at]) => (at ? [{ t: new Date(at).getTime(), kind, orderCode: o.code }] : [])))
+    .sort((a, b) => a.t - b.t);
+}
+
 /** Shift path: every ping of this rider between `from` and `to` (≤ 24 h). */
 export async function getShiftPath(riderId: string, from: Date, to: Date) {
-  const rows = await prisma.deliveryLocationPing.findMany({
-    where: { riderId, createdAt: { gte: from, lte: to } },
-    orderBy: { createdAt: 'asc' },
-    take: STATS_MAX_PINGS,
-    select: { lat: true, lng: true, speedKph: true, createdAt: true },
-  });
+  const during = { gte: from, lte: to };
+  const [rows, jobs] = await Promise.all([
+    prisma.deliveryLocationPing.findMany({
+      where: { riderId, createdAt: during, AND: [TRAIL_POINT] },
+      orderBy: { createdAt: 'asc' },
+      take: STATS_MAX_PINGS,
+      select: { lat: true, lng: true, speedKph: true, createdAt: true },
+    }),
+    prisma.riderAssignment.findMany({
+      where: { riderId, OR: [{ acceptedAt: during }, { pickedUpAt: during }, { deliveredAt: during }] },
+      select: { acceptedAt: true, pickedUpAt: true, deliveredAt: true, order: { select: { code: true } } },
+    }),
+  ]);
+  const marks = orderMarks(jobs.map((j) => ({ ...j, code: j.order.code }))).filter((m) => m.t >= from.getTime() && m.t <= to.getTime());
   const summary = reconstructPath(rows.map((r) => ({ lat: r.lat, lng: r.lng, speedKph: r.speedKph, t: r.createdAt.getTime() })));
-  return { kind: 'shift' as const, from: from.toISOString(), to: to.toISOString(), pickup: null, drop: null, ...pathDto(summary) };
+  return { kind: 'shift' as const, from: from.toISOString(), to: to.toISOString(), pickup: null, drop: null, marks, ...pathDto(summary) };
 }
 
 function pathDto(s: ReturnType<typeof reconstructPath>) {
@@ -266,6 +292,7 @@ function pathDto(s: ReturnType<typeof reconstructPath>) {
       startedAt: s.startedAt !== null ? new Date(s.startedAt).toISOString() : null,
       endedAt: s.endedAt !== null ? new Date(s.endedAt).toISOString() : null,
     },
+    gaps: signalGaps(s.points),
     points: downsample(s.points, PATH_MAX_DISPLAY_POINTS).map((p) => ({ lat: p.lat, lng: p.lng, t: p.t, speedKph: p.speedKph ?? null })),
   };
 }

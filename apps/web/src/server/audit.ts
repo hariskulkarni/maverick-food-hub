@@ -23,6 +23,8 @@ export type AuditAction =
   | 'rider.approve' | 'rider.reject' | 'rider.suspend' | 'rider.reinstate'
   | 'rider.earnings.adjust' | 'rider.location.override'
   | 'rider.insights.export'
+  // Someone opened a rider's route, or their phone history
+  | 'rider.trail.view' | 'rider.device_history.view'
   // Rider location-integrity (anti-fraud) review queue + policy
   | 'rider.integrity.review' | 'rider.integrity.config.update'
   // Orders

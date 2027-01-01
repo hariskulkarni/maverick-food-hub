@@ -167,7 +167,7 @@ describe('report', () => {
     expect(rep.period).toEqual({ from: '2026-12-20', to: '2026-12-20' });
     expect(rep.lines[0]!.date).toBe('2026-12-20');
     expect(db.prisma.order.findMany.mock.calls[0]![0].where.OR).toEqual([
-      { deliveredAt: { gte: from, lte: to } }, { deliveredAt: null, placedAt: { gte: from, lte: to } },
+      { deliveredAt: { gte: from, lte: to } }, { deliveredAt: null, placedAt: { gte: from, lte: to }, status: { in: expect.arrayContaining(['DELIVERED', 'CANCELLED_BY_CUSTOMER', 'DELIVERY_FAILED', 'REFUNDED']) } },
     ]);
     // 150 + 27 + 1% of 1020 twice
     expect(rep.summary).toMatchObject({ netPayout: -197.4, commission: 150, directToMerchantOrders: 1 });

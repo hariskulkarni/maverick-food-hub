@@ -10,11 +10,13 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { MAX_DAYS_AHEAD } from '@/server/reservations';
 import { resolveGatewayKey } from '@/server/payments';
 import { Role } from '@prisma/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CalendarOff, ArrowLeft } from 'lucide-react';
+import { movedOrNotFound } from '../page-data';
 import { ReserveClient } from './reserve-client';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -38,7 +40,8 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
       reservationDurationMin: true,
     },
   });
-  if (!restaurant || restaurant.status !== 'ACTIVE') return notFound();
+  if (!restaurant) return movedOrNotFound(slug, '/reserve');
+  if (restaurant.status !== 'ACTIVE') return notFound();
 
   const branch = await prisma.branch.findFirst({
     where: { restaurantId: restaurant.id, isActive: true },
@@ -98,6 +101,7 @@ export default async function ReservePage({ params }: { params: Promise<{ slug: 
         depositAmount={Number(restaurant.reservationDeposit)}
         discountPct={restaurant.reservationDiscountPct}
         defaultDurationMin={restaurant.reservationDurationMin}
+        maxDaysAhead={MAX_DAYS_AHEAD}
       />
     </div>
   );

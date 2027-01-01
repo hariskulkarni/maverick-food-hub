@@ -32,7 +32,7 @@ Restaurant staff use one of two roles. Each account is linked to your restaurant
 
 ## Change a role or remove someone
 
-Open [/admin/team](/admin/team). Change the role in the list, or tap the bin icon to remove access. The person is signed out everywhere at once. Admins can manage Kitchen logins; only the owner can change or remove another admin. The owner cannot be removed.
+Open [/admin/team](/admin/team). Change the role in the list, or tap the bin icon to remove access. The person is signed out everywhere at once. To bring somebody back, add them again with the same email: they get a new temporary password. Admins can manage Kitchen logins; only the owner can change or remove another admin. The owner cannot be removed.
 
 ## Good to know
 

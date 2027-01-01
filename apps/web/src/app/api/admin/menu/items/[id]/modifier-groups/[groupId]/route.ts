@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { requireOwnedGroup, serializeGroup } from '../../variants/_helpers';
+import { groupProblem, requireOwnedGroup, serializeGroup } from '../../variants/_helpers';
 import { optionalString } from '@/server/zod-helpers';
 
 const Patch = z.object({
@@ -23,6 +23,13 @@ export async function PATCH(
   const input = await parseJsonBody(req, Patch);
   if (!input.ok) return input.response;
   const data = input.data;
+  const current = await prisma.modifierGroup.findUniqueOrThrow({ where: { id: owned.groupId } });
+  const problem = groupProblem({
+    minSelect: data.minSelect ?? current.minSelect,
+    maxSelect: data.maxSelect ?? current.maxSelect,
+    required: data.required ?? current.required,
+  });
+  if (problem) return problem;
   const group = await prisma.modifierGroup.update({
     where: { id: owned.groupId },
     data: {

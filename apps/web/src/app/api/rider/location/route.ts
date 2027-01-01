@@ -41,6 +41,9 @@ import { runLocationIntegrity } from '@/server/rider-integrity/service';
  * - The response carries `orderActive` for the newest tagged point so the
  *   background task can stop itself once the delivery is over.
  *
+ * - After a restart the newest stored fix seeds the order check, so points that
+ *   waited on a phone never replace a newer position.
+ *
  * In-process maps assume a single instance (as before); swap to Redis if this
  * ever runs behind multiple workers.
  */
@@ -155,6 +158,11 @@ export async function POST(req: NextRequest) {
     orderActive = !!info && isActiveDelivery(info.assignmentStatus, info.orderStatus);
   }
 
+  if (!lastAcceptedAt.has(riderId)) {
+    const hb = await prisma.riderHeartbeat.findUnique({ where: { riderId }, select: { lastLocationAt: true } });
+    if (hb?.lastLocationAt && !lastAcceptedAt.has(riderId)) lastAcceptedAt.set(riderId, hb.lastLocationAt.getTime());
+  }
+
   const now = Date.now();
   const { accepted, live, lastAcceptedAt: mark } = classifyPoints(scoped, now, lastAcceptedAt.get(riderId), sentAt);
   if (mark !== undefined) lastAcceptedAt.set(riderId, mark);
@@ -190,7 +198,8 @@ export async function POST(req: NextRequest) {
       at
     };
     publish(`rider:${riderId}:location`, event);
-    publish('platform:riders', event);
+    // Accuracy is for platform staff; the other channels keep the plain event.
+    publish('platform:riders', { ...event, accuracyM: live.accuracy });
 
     // Order-scoped channels only for the rider's own ACTIVE delivery — a
     // finished, cancelled or someone else's order never gets positions,
@@ -223,6 +232,7 @@ export async function POST(req: NextRequest) {
           lat: p.lat,
           lng: p.lng,
           speedKph: p.speedKph,
+          accuracyM: p.accuracy,
           createdAt: new Date(Math.min(p.t, now))
         }))
       })
@@ -238,8 +248,8 @@ export async function POST(req: NextRequest) {
     writes.push(
       prisma.riderHeartbeat.upsert({
         where: { riderId },
-        create: { riderId, lastSeenAt: nowDate, lastLocationAt: fixAt, gpsEnabled: true },
-        update: fixAt ? { lastSeenAt: nowDate, lastLocationAt: fixAt } : { lastSeenAt: nowDate }
+        create: { riderId, lastSeenAt: nowDate, lastLocationAt: fixAt, lastAccuracyM: storedLive?.accuracy, gpsEnabled: true },
+        update: fixAt ? { lastSeenAt: nowDate, lastLocationAt: fixAt, lastAccuracyM: storedLive?.accuracy ?? null } : { lastSeenAt: nowDate }
       })
     );
     if (storedLive) {

@@ -67,7 +67,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
     id: 'riders-dispatch',
     title: 'Riders & dispatch',
     items: [
-      { href: '/platform/riders', label: 'Riders', icon: 'riders', keywords: ['delivery', 'partner', 'fleet'] },
+      { href: '/platform/riders', label: 'Riders', icon: 'riders', keywords: ['delivery', 'partner', 'fleet', 'phone status', 'device', 'battery'] },
       { href: '/platform/rider-integrity', label: 'Location integrity', icon: 'integrity', keywords: ['fraud', 'fake gps', 'mock location', 'spoof', 'tamper', 'anti-fraud'] },
       { href: '/platform/kyc', label: 'KYC review', icon: 'kyc', keywords: ['documents', 'verification', 'license', 'aadhaar'] },
       { href: '/platform/rider-shifts', label: 'Rider shifts', icon: 'shifts', keywords: ['schedule', 'roster'] },

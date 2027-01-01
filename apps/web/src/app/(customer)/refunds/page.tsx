@@ -1,6 +1,7 @@
 import { brand } from '@/lib/brand';
 import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalIdentity } from '@/components/legal-identity';
+import { LegalLanguageNote } from '@/components/legal-language-note';
 
 export const metadata = {
   title: 'Refund & Cancellation Policy',
@@ -15,6 +16,7 @@ export default function RefundsPage() {
         Refund &amp; Cancellation Policy
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
+      <LegalLanguageNote />
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         This policy explains when you can cancel an order on {brand.name} and when you are
@@ -30,8 +32,8 @@ export default function RefundsPage() {
           <h2 className="display text-xl font-semibold">1. Cancelling an order</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
-              There is no cancel button in the app or on the website. To cancel, contact support
-              as soon as possible with your order code.
+              You can cancel an online order that you have not paid yet on its order page. To cancel
+              any other order, contact support as soon as possible with your order code.
             </li>
             <li>
               <span className="font-medium text-foreground">Before the restaurant accepts</span> —

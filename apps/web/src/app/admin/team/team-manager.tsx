@@ -127,7 +127,7 @@ export function TeamManager({ slug, branches, staff, onChanged }: {
         <ul className="divide-y text-sm">
           {staff.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-2 py-2">
-              <div className="min-w-0"><div className="truncate font-medium">{s.name ?? s.email}</div><div className="truncate text-xs text-muted-foreground">{s.email}</div></div>
+              <div className="min-w-0"><div className="truncate font-medium">{s.name ?? s.email}{s.suspended && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">Suspended</span>}</div><div className="truncate text-xs text-muted-foreground">{s.email}</div></div>
               {s.isOwner ? <Badge>Owner</Badge> : (
                 <div className="flex shrink-0 items-center gap-2">
                   <select aria-label={`Role of ${s.name ?? s.email}`} value={s.role} disabled={busy} onChange={(e) => setRole(s, e.target.value as 'ADMIN' | 'KITCHEN')} className="h-10 rounded-md border border-input bg-background px-2 text-sm">

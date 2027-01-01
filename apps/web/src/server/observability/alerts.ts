@@ -17,6 +17,7 @@ import { dbConnections, diskFree, notifierConfig, isProductionInstance } from '.
 import { getMaintenance } from '../maintenance';
 import { isMaintenanceExemptPath } from '../maintenance-paths';
 import { backupHealth, BACKUP_STALE_HOURS, type BackupStatus } from './backup';
+import { RIDER_APP, workingSource } from '../app-releases';
 import { jobSchedules, computeJobHealth, overdueAfterMin, type JobHealth } from './jobs';
 
 export type Severity = 'CRITICAL' | 'WARNING';
@@ -79,6 +80,8 @@ export interface AlertSignals {
   db: { total: number; max: number } | null;
   disk: { freePct: number; freeGB: number; path: string } | null;
   mockInProduction: string[]; // channels
+  /** Active rider app releases that cannot be downloaded, e.g. "ANDROID STABLE 1.4.0". */
+  brokenReleases: string[];
   probesDown: Array<{ target: string; label: string; detail: string | null }>;
   sos: { open: number; oldestMin: number | null };
   /** null = could not be read. */
@@ -243,6 +246,18 @@ export function evaluateRules(s: AlertSignals, t = THRESHOLDS): AlertCandidate[]
     });
   }
 
+  for (const release of s.brokenReleases) {
+    out.push({
+      rule: 'app_download_broken',
+      ruleKey: `app_download_broken:${release}`,
+      severity: 'WARNING',
+      title: `Rider app download is broken: ${release}`,
+      detail: 'The link of the active release no longer works. Upload the APK file on /platform/app-releases.',
+      value: null,
+      threshold: null,
+    });
+  }
+
   for (const p of s.probesDown) {
     out.push({
       rule: 'probe_down',
@@ -374,6 +389,13 @@ export async function gatherSignals(): Promise<AlertSignals> {
   const cfg = notifierConfig();
   const prod = isProductionInstance();
   const backup = prod ? await safe(() => backupHealth(), null) : null;
+  const brokenReleases = prod
+    ? await safe(async () => {
+        const active = await prisma.appRelease.findMany({ where: { app: RIDER_APP, isActive: true } });
+        const works = await Promise.all(active.map(workingSource));
+        return active.filter((_, i) => !works[i]).map((r) => `${r.platform} ${r.channel} ${r.versionName}`);
+      }, [])
+    : [];
   const mockChannels = new Set<string>();
   if (prod) {
     for (const e of mockEvents) if ((e._sum.count ?? 0) > 0) mockChannels.add(e.dim1);
@@ -403,6 +425,7 @@ export async function gatherSignals(): Promise<AlertSignals> {
     db: db ? { total: db.total, max: db.max } : null,
     disk: disk ? { freePct: disk.freePct, freeGB: disk.freeGB, path: disk.path } : null,
     mockInProduction: [...mockChannels],
+    brokenReleases,
     probesDown: probes.map((p) => ({ target: p.target, label: p.label, detail: p.detail })),
     sos: { open: sosOpen, oldestMin: sos ? Math.round((now.getTime() - sos.triggeredAt.getTime()) / 60_000) : null },
     backup,

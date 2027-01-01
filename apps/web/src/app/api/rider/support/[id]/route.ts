@@ -102,7 +102,7 @@ export async function POST(
 
   let body: { body?: unknown };
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return Response.json({ error: 'Invalid request body' }, { status: 400 });
   }

@@ -14,7 +14,7 @@
  * lands in the guided setup at /admin/onboarding.
  */
 import imageLoader from '@/lib/image-loader';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DecoyField } from '../decoy-field';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
@@ -341,6 +341,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
           value={data.logoUrl}
           onChange={(url) => update('logoUrl', url ?? '')}
           uploadUrl={SIGNUP_UPLOAD_URL}
+          maxMb={5}
           folder="signup/logos"
           aspect="square"
           label="Logo"
@@ -350,6 +351,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
           value={data.coverImageUrl}
           onChange={(url) => update('coverImageUrl', url ?? '')}
           uploadUrl={SIGNUP_UPLOAD_URL}
+          maxMb={5}
           folder="signup/covers"
           aspect="wide"
           label="Cover image"
@@ -419,7 +421,7 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
         {errors.hours && <p className="text-[11px] text-destructive mb-2">{errors.hours}</p>}
         <div className="space-y-2">
           {data.hours.map((h) => (
-            <div key={h.dayOfWeek} className="flex items-center gap-3 text-sm">
+            <div key={h.dayOfWeek} className="flex flex-wrap items-center gap-3 text-sm">
               <div className="w-12 font-medium">{DAY_NAMES[h.dayOfWeek]}</div>
               <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                 <Switch checked={!h.closed} onCheckedChange={(v) => updateDay(h.dayOfWeek, { closed: !v })} />
@@ -469,6 +471,7 @@ function StepMenu({ data, update, errors }: { data: FormData; update: <K extends
                 value={m.imageUrl}
                 onChange={(url) => patchItem(i, { imageUrl: url ?? '' })}
                 uploadUrl={SIGNUP_UPLOAD_URL}
+                maxMb={5}
           folder="signup/menu-items"
                 aspect="square"
                 label={`Photo ${i + 1}`}
@@ -578,10 +581,12 @@ function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted:
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 function Field({ label, children, required, className = '', hint, error }: { label: string; children: React.ReactNode; required?: boolean; className?: string; hint?: string; error?: string }) {
+  const id = useId();
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <Label className="text-xs font-medium text-muted-foreground">{label}{required && <span className="text-destructive ml-0.5">*</span>}</Label>
-      {children}
+      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">{label}{required && <span className="text-destructive ml-0.5">*</span>}</Label>
+      {/* The first child is the box the label belongs to. */}
+      {Children.map(children, (c, i) => (i === 0 && isValidElement<{ id?: string }>(c) ? cloneElement(c, { id }) : c))}
       {error ? <p className="text-[11px] text-destructive" role="alert">{error}</p> : hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
     </div>
   );

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -454,6 +455,22 @@ function SettingsTab({
     }
   }
 
+  async function reactivate() {
+    setDeactivating(true);
+    try {
+      const r = await fetch(`/api/platform/brands/${brand.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ status: 'ACTIVE' })
+      });
+      if (!r.ok) return void (await reportApiError(r, 'Reactivate failed'));
+      toast.success('Brand reactivated');
+      onUpdated({ ...brand, status: 'ACTIVE' });
+    } finally {
+      setDeactivating(false);
+    }
+  }
+
   async function deactivate() {
     if (!confirm('Deactivate this brand? Its restaurants stay assigned but the brand is marked SUSPENDED.')) return;
     setDeactivating(true);
@@ -511,6 +528,14 @@ function SettingsTab({
         </CardContent>
       </Card>
 
+      {brand.status === 'SUSPENDED' ? (
+      <Card>
+        <CardContent className="p-5 flex flex-wrap items-center gap-4">
+          <p className="flex-1 min-w-[240px] max-w-full text-sm">This brand is suspended. Its page is hidden from customers.</p>
+          <Button onClick={reactivate} disabled={deactivating}>{deactivating ? 'Working…' : 'Reactivate'}</Button>
+        </CardContent>
+      </Card>
+      ) : (
       <Card>
         <CardContent className="p-5 flex flex-wrap items-center gap-4">
           <div className="flex-1 min-w-[240px] max-w-full">
@@ -524,12 +549,13 @@ function SettingsTab({
             variant="outline"
             className="text-destructive border-destructive/40 hover:bg-destructive/5"
             onClick={deactivate}
-            disabled={deactivating || brand.status === 'SUSPENDED'}
+            disabled={deactivating}
           >
-            <Trash2 className="size-4" /> {deactivating ? 'Working…' : brand.status === 'SUSPENDED' ? 'Already suspended' : 'Deactivate'}
+            <Trash2 className="size-4" /> {deactivating ? 'Working…' : 'Deactivate'}
           </Button>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

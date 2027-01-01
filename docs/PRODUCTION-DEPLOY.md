@@ -202,6 +202,7 @@ The shipped `deploy/nginx.conf` already handles:
 - Cloudflare real-IP rewriting
 - SSE no-buffering on `/api/events`
 - `/uploads/` served from disk with `expires 30d`
+- A self-reloading page (`deploy/updating.html`) while the app restarts for an update
 - gzip, 10 MB body limit, /_next/static long cache
 
 Wildcard subdomain support is in there via `server_name _;` — if you want to lock it down, change to `server_name yourdomain.in *.yourdomain.in;`.

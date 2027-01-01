@@ -331,6 +331,7 @@ export function PlatformMessagesClient({
             <div className="border-t p-3">
               <div className="flex items-end gap-2">
                 <Textarea
+                  maxLength={4000}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {

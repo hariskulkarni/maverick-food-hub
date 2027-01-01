@@ -16,7 +16,8 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
-import { couponNumbers } from '../../coupons/_schema';
+import { couponNumbers, dateText, optionalCode, priorityNumber } from '../../coupons/_schema';
+import { offerError, ScheduleRow } from '../_schema';
 import { clientIp } from '@/server/http/client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -35,17 +36,11 @@ const OfferType = z.enum([
 
 const ChannelScope = z.enum(['ANY', 'ONLINE', 'DINE_IN']);
 const FulfillmentType = z.enum(['DELIVERY', 'PICKUP', 'DINE_IN']);
-const ScheduleRow = z.object({
-  dayOfWeek: z.number().int().min(0).max(6),
-  startMin: z.number().int().min(0).max(1440),
-  endMin: z.number().int().min(0).max(1440)
-});
-
 const Patch = z.object({
   name: optionalString(200),
   description: z.string().max(1000).nullable().optional(),
   type: OfferType.optional(),
-  code: optionalString(40).nullable(),
+  code: optionalCode.optional(),
   ...couponNumbers,
   rewardConfig: z.any().nullable().optional(),
   imageUrl: z.union([z.string().max(2048), z.literal(''), z.null()]).optional(),
@@ -58,9 +53,9 @@ const Patch = z.object({
   issuedChannel: ChannelScope.optional(),
   redeemChannel: ChannelScope.optional(),
   minCustomerOrders: z.number().int().min(0).optional(),
-  validFrom: z.string().nullable().optional(),
-  validTo: z.string().nullable().optional(),
-  priority: z.number().int().optional(),
+  validFrom: dateText.nullable().optional(),
+  validTo: dateText.nullable().optional(),
+  priority: priorityNumber.optional(),
   autoApply: z.boolean().optional(),
   stackable: z.boolean().optional(),
   isActive: z.boolean().optional()
@@ -131,7 +126,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (data.name !== undefined) patch.name = data.name;
   if (data.description !== undefined) patch.description = data.description;
   if (data.type !== undefined) patch.type = data.type;
-  if (data.code !== undefined) patch.code = data.code ? data.code.trim().toUpperCase() : null;
+  if (data.code !== undefined) patch.code = data.code;
   if (data.percentOff !== undefined) patch.percentOff = data.percentOff;
   if (data.flatOff !== undefined) patch.flatOff = data.flatOff != null ? (data.flatOff as any) : null;
   if (data.maxDiscount !== undefined) patch.maxDiscount = data.maxDiscount != null ? (data.maxDiscount as any) : null;
@@ -152,6 +147,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (data.stackable !== undefined) patch.stackable = data.stackable;
   if (data.isActive !== undefined) patch.isActive = data.isActive;
   patch.updatedById = session?.user?.id ?? null;
+
+  const problem = offerError({ ...before, ...patch });
+  if (problem) return Response.json({ error: problem, reason: 'bad_offer' }, { status: 400 });
 
   try {
     const updated = await prisma.$transaction(async (tx) => {

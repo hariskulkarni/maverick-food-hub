@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { AssignmentStatus, OrderStatus, PaymentMethod } from '@prisma/client';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { openEscalation } from '@/server/escalations';
+import { pushCodeLockedToStaff } from '@/server/push/staff-orders';
 import { transitionOrder, OrderTransitionError } from '@/server/orders';
 import { applyIncentivesForDelivery } from '@/server/rider-payments';
 import { normalizeOtp } from '@/lib/utils';
@@ -117,12 +119,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
     if (used >= MAX_DELIVERY_OTP_ATTEMPTS) {
       // Lock reached — flag the order for support where the machine allows it
-      // (RIDER_REACHED_CUSTOMER → DELIVERY_OTP_FAILED); otherwise the lock alone holds.
+      // (RIDER_REACHED_CUSTOMER → DELIVERY_OTP_FAILED); otherwise the lock alone holds. Staff hear of it either way.
       await transitionOrder(a.orderId, OrderStatus.DELIVERY_OTP_FAILED, {
         actorId: session.user.id,
         eventSource: 'RIDER',
         note: `Delivery OTP failed ${MAX_DELIVERY_OTP_ATTEMPTS} times`,
-      }).catch(() => {});
+      }).catch((e) => {
+        if (!(e instanceof OrderTransitionError)) log.error({ err: (e as Error).message, orderId: a.order.id }, '[deliver] lock status failed');
+      });
+      await openEscalation(a.order.id, 'DELIVERY_CODE_LOCKED', 'HIGH', `Delivery code entered wrong ${MAX_DELIVERY_OTP_ATTEMPTS} times. Call the rider and the customer, then finish the order.`)
+        .catch((e) => log.error({ err: (e as Error).message, orderId: a.order.id }, '[deliver] lock alert failed'));
+      void pushCodeLockedToStaff(a.order.id);
       return fail(429, 'too-many-attempts', LOCKED_MESSAGE);
     }
     const left = MAX_DELIVERY_OTP_ATTEMPTS - used;

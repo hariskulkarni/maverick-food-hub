@@ -3,7 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { LATE_MONEY_MS } from '@/lib/phone-order';
 import { branchOrdering } from './branch-pause';
-import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
 import { prisma } from './db';
 import { isBranchOpenAt } from './operating-hours';
 import { checkoutGateway } from './payments';
@@ -35,7 +35,7 @@ export async function branchClosed(branch: BranchRow, scheduledFor: Date | null,
   if (branch.restaurant.status !== 'ACTIVE') return 'The restaurant is not taking orders right now.';
   const ordering = await branchOrdering(branch);
   if (!ordering.open) return ordering.message;
-  const at = scheduledFor && scheduledFor > now ? scheduledFor : now;
+  const at = servingTime(scheduledFor, now);
   return isBranchOpenAt(branch.hours, at).isOpen ? null : at === now ? 'The restaurant is closed now.' : 'The restaurant is closed at the chosen time.';
 }
 
@@ -58,10 +58,11 @@ export async function orderUnavailable(orderId: string, now = new Date()): Promi
   });
   const closed = await branchClosed(o.branch, o.scheduledFor, now);
   if (closed) return closed;
+  const at = servingTime(o.scheduledFor, now);
   for (const { name, selectedVariantName, modifiersSummary, menuItem: m, combo: c } of o.items) {
-    if (c ? !c.isAvailable || c.items.some((i) => !i.menuItem.isAvailable) : !m?.isAvailable) return `${name} is sold out.`;
+    if (c ? !isComboOrderable(c) : !m?.isAvailable) return `${name} is sold out.`;
     if (!m) continue;
-    if (!isCategoryAvailableNow(m.category, now).available || !isDishAvailableNow(m.availabilities, now).available) return `${name} is not served right now.`;
+    if (!isCategoryAvailableNow(m.category, at).available || !isDishAvailableNow(m.availabilities, at).available) return notServedMessage(name, at, now);
     const size = m.variants.find((v) => v.name === selectedVariantName);
     if (size && !size.isAvailable) return `${name} (${size.name}) is sold out.`;
     const options = m.modifierGroups.flatMap((g) => g.options);

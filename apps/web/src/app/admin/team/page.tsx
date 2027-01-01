@@ -13,7 +13,7 @@ export default async function TeamPage() {
     prisma.restaurantUser.findMany({
       where: { restaurantId: restaurant.id },
       orderBy: { createdAt: 'asc' },
-      select: { role: true, user: { select: { id: true, name: true, email: true } } },
+      select: { role: true, user: { select: { id: true, name: true, email: true, suspendedAt: true } } },
     }),
   ]);
   return (
@@ -28,7 +28,7 @@ export default async function TeamPage() {
       <TeamManager
         slug={restaurant.slug}
         branches={branches}
-        staff={members.map((m) => ({ ...m.user, role: m.role, isOwner: m.user.id === restaurant.ownerUserId }))}
+        staff={members.map(({ user: { suspendedAt, ...user }, ...m }) => ({ ...user, suspended: !!suspendedAt, role: m.role, isOwner: user.id === restaurant.ownerUserId }))}
       />
     </div>
   );

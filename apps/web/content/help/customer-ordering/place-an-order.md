@@ -17,7 +17,7 @@ You can order straight from your browser — no app download is needed. Browse r
 2. Go to **Checkout**. If you are not signed in yet, you will be asked to sign in with your mobile number first — your cart and restaurant are kept for when you come back. See [Sign in and your account](help:customer-sign-in).
 3. Under **How would you like your order?** choose **Delivery** (to your door) or **Pickup** (collect yourself), where the restaurant offers it.
 4. For delivery, pick an address under **Deliver to**, or tap **Add one** to save a new address.
-5. Under **When?** choose **Order now** or, if the restaurant allows it, **Schedule for later** and pick a date and time.
+5. Under **When?** choose **Order now** or, if the restaurant allows it, **Schedule for later** and pick a date and time up to 7 days ahead.
 6. Optionally enter a **Coupon**, switch on your **Wallet** or **Loyalty** balance, and add **Order notes**.
 7. Choose a payment method and place the order. The **Order summary** shows the subtotal, discounts, tax, packaging and delivery fee before you pay.
 

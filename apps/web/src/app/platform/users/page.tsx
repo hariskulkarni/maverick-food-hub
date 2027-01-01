@@ -1,6 +1,8 @@
 import { prisma } from '@/server/db';
+import { EXISTING_ACCOUNT } from '@/server/erase-customer';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireSuperAdmin } from '@/server/tenancy';
+import { takeParam } from '@/lib/load-older';
 import { UsersExplorer } from './explorer';
 import { Card, CardContent } from '@/components/ui/card';
 import Link from 'next/link';
@@ -9,7 +11,7 @@ import { Users, UserCog, Bike, ChefHat, ShoppingBag, FlaskConical } from 'lucide
 export const metadata = { title: 'Platform · Users' };
 export const dynamic = 'force-dynamic';
 
-export default async function PlatformUsersPage({ searchParams }: { searchParams: Promise<{ role?: string; q?: string; period?: string }> }) {
+export default async function PlatformUsersPage({ searchParams }: { searchParams: Promise<{ role?: string; q?: string; period?: string; state?: string; take?: string }> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
   const role = (sp.role || '').toUpperCase();
@@ -24,6 +26,9 @@ export default async function PlatformUsersPage({ searchParams }: { searchParams
 
   const where: any = {};
   if (role && ['CUSTOMER', 'ADMIN', 'KITCHEN', 'RIDER', 'SUPER_ADMIN', 'ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST'].includes(role)) where.role = role;
+  const state = sp.state === 'suspended' || sp.state === 'deleted' ? sp.state : '';
+  if (state === 'suspended') Object.assign(where, { suspendedAt: { not: null }, deletedAt: null });
+  if (state === 'deleted') where.deletedAt = { not: null };
   if (since) where.createdAt = { gte: since };
   if (q) {
     where.OR = [
@@ -33,15 +38,16 @@ export default async function PlatformUsersPage({ searchParams }: { searchParams
     ];
   }
 
-  const [users, counts] = await Promise.all([
+  const [users, counts, matching] = await Promise.all([
     prisma.user.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      take: 300,
+      take: takeParam(sp.take, 300),
       // Only what the table shows — never serialize password hashes / TOTP secrets to the client.
-      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, _count: { select: { orders: { where: { status: REVENUE_STATUS_FILTER } } } } }
+      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, suspendedAt: true, deletedAt: true, _count: { select: { orders: { where: { status: REVENUE_STATUS_FILTER } } } } }
     }),
-    prisma.user.groupBy({ by: ['role'], _count: true })
+    prisma.user.groupBy({ by: ['role'], where: EXISTING_ACCOUNT, _count: true }),
+    prisma.user.count({ where })
   ]);
 
   const total = counts.reduce((s, c) => s + c._count, 0);
@@ -73,7 +79,8 @@ export default async function PlatformUsersPage({ searchParams }: { searchParams
 
       <UsersExplorer
         initial={JSON.parse(JSON.stringify(users))}
-        filters={{ role, q, period }}
+        total={matching}
+        filters={{ role, q, period, state }}
       />
     </div>
   );

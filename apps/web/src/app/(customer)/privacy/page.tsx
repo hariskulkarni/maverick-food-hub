@@ -3,6 +3,7 @@ import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalIdentity } from '@/components/legal-identity';
 import { BUG_RETENTION_DAYS as BUG_DAYS } from '@/lib/bug-report';
 import { RIDER_INSIGHTS_RETENTION_DAYS as RIDER_DAYS } from '@/server/rider-insights/retention';
+import { LegalLanguageNote } from '@/components/legal-language-note';
 
 export const metadata = {
   title: 'Privacy Policy',
@@ -13,7 +14,7 @@ export const metadata = {
 const PROCESSORS = [
   { name: 'MSG91', use: 'Sends and checks one-time passwords: your phone number.' },
   { name: 'Razorpay', use: 'Take online payments and send refunds, where a restaurant offers them: payment details, amount, and your contact details.' },
-  { name: 'Google', use: 'Signs you in if you choose Google: name, email and photo. Also provides restaurant reviews and place search, and checks that a rider\u2019s phone and app are genuine.' },
+  { name: 'Google', use: 'Signs you in if you choose Google: name, email and photo. Also provides restaurant reviews and place search.' },
   { name: 'OpenFreeMap, OpenStreetMap and Photon (komoot)', use: 'Maps and address search: the address you search for, or the map area you look at, and your internet address.' },
   { name: 'Meta (WhatsApp), SMS and email providers', use: 'Send order and account messages when these channels are switched on: your phone number or email, and the message.' },
   { name: 'Exotel', use: 'Connects calls between rider and customer without showing either number, when switched on: both phone numbers.' },
@@ -30,6 +31,7 @@ export default function PrivacyPage() {
       <div className="text-xs font-semibold uppercase tracking-wider text-primary">Legal</div>
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">Privacy Policy</h1>
       <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
+      <LegalLanguageNote />
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         This Privacy Policy explains how {brand.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects,

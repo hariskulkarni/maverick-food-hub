@@ -38,11 +38,13 @@ Offers are flexible promotions with their own eligibility rules. Find them under
 
 - Auto-apply offers are found automatically at checkout. Code offers apply when the customer enters the code.
 - Among non-stackable offers, the one with the highest priority wins, then the biggest discount.
-- Stackable offers can combine as long as they don't discount the same cart line. If a single non-stackable offer is worth more, it is used instead.
+- Offers marked **Stackable** add up, but never to more than the food costs. If a single other offer is worth more, it is used instead.
 - Offers apply on top of any happy-hour prices.
 
 ## Good to know
 
+- In **Active days & time window**, no days means every day and no times means all day. An end time before the start time runs into the next morning, for example 22:00 to 02:00.
+- An active offer needs a reward, and either a promo code or **Auto-apply**. Otherwise it is not saved.
 - An offer and a coupon are never added together. The customer gets the better one.
 - Leave all fulfillment types unchecked to apply to every type.
 - To stop an offer, turn off **Active** or deactivate it from the editor.

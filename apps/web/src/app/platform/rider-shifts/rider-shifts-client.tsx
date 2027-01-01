@@ -33,7 +33,7 @@ interface ShiftRow {
 
 const STATUSES: (ShiftStatus | 'ALL')[] = ['ALL', 'BOOKED', 'STARTED', 'COMPLETED', 'MISSED', 'CANCELLED'];
 
-export function RiderShiftsClient({ initial }: { initial: ShiftRow[] }) {
+export function RiderShiftsClient({ initial, canSweep }: { initial: ShiftRow[]; canSweep: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState<ShiftStatus | 'ALL'>('ALL');
   const [from, setFrom] = useState('');
@@ -80,20 +80,20 @@ export function RiderShiftsClient({ initial }: { initial: ShiftRow[] }) {
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">From date</Label>
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
+              <Label htmlFor="shift-from-date" className="text-[11px] uppercase tracking-wider text-muted-foreground">From date</Label>
+              <Input id="shift-from-date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
             </div>
             <div>
-              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">To date</Label>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
+              <Label htmlFor="shift-to-date" className="text-[11px] uppercase tracking-wider text-muted-foreground">To date</Label>
+              <Input id="shift-to-date" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
             </div>
             <div className="ml-auto flex items-center gap-3">
               <span className="text-xs text-muted-foreground">
                 {filtered.length} shift{filtered.length === 1 ? '' : 's'}
               </span>
-              <Button size="sm" variant="outline" disabled={sweeping} onClick={runSweep}>
+              {canSweep && <Button size="sm" variant="outline" disabled={sweeping} onClick={runSweep}>
                 {sweeping ? <Loader2 className="size-3.5 animate-spin" /> : <AlarmClockOff className="size-3.5" />} Run no-show sweep
-              </Button>
+              </Button>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

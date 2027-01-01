@@ -35,7 +35,7 @@
  * firing on DELIVERED):
  *   - `challenge.phoneVerifiedOnly` → reject when user.phone is null/blank.
  *   - `challenge.perCustomerLimit` → don't issue a 2nd reward for the same
- *     (challenge, user). Re-enforced in the issuance transaction.
+ *     (challenge, user) in one period. Enforced in the issuance transaction.
  *   - `challenge.totalLimit` → don't issue beyond the global cap.
  *   - Per-phone reuse check: if any ChallengeReward already exists for the
  *     same challengeId AND phoneSnapshot, refuse — protects against multi-
@@ -43,14 +43,22 @@
  *   - Cancelled/refunded/payment-failed orders never reach this module —
  *     the hook only fires on the DELIVERED transition.
  */
+import { jsonError } from './http/validate';
 import { addDaysToKey, istDayKey, istParts } from '@/lib/ist';
-import type { ChallengeType, ChallengeWindow, ChallengeRewardType } from '@prisma/client';
+import type { ChallengeType, ChallengeWindow, ChallengeRewardType, Prisma } from '@prisma/client';
 import { prisma } from './db';
-import { orderedPhoneHash } from './offers';
+import { lockCustomer, orderedPhoneHash } from './offers';
 import { audit } from './audit';
 import { clampTwo } from '@/lib/utils';
 
 // ── Public types ─────────────────────────────────────────────────────────
+
+/** 400 when a reward gives nothing, or more than the whole price; null when it is fine. */
+export function badReward(type: string, value: number): Response | null {
+  if (type === 'FREE_DELIVERY') return null; // has no amount
+  if (!(value > 0)) return jsonError('The reward must be more than 0.');
+  return type === 'PERCENT_OFF' && value > 100 ? jsonError('The reward cannot be more than 100%.') : null;
+}
 
 export interface ChallengeLite {
   id: string;
@@ -98,6 +106,7 @@ export interface ProgressMetadata {
   cuisineIds?: string[];               // for CUISINE_VARIETY
   lastWeekendISO?: string | null;       // for WEEKEND_STREAK (Sunday of last counted weekend)
   orderIds?: string[];                  // for FIRST_N_ORDERS (cap idempotency)
+  period?: string;                      // the month or week this progress belongs to (see periodKey)
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -128,6 +137,38 @@ function monthKey(d: Date): string {
 function weekKey(d: Date): string {
   // ISO week-ish: use sundayISO as a stable string sort key.
   return sundayISO(d);
+}
+
+/**
+ * The month or week whose progress `at` counts toward, null when the challenge does not repeat.
+ * A weekend streak runs over several weeks, so a weekly window cannot restart it.
+ */
+export function periodKey(challenge: Pick<ChallengeLite, 'window' | 'type'>, at: Date): string | null {
+  if (challenge.window === 'MONTHLY') return monthKey(at);
+  if (challenge.window === 'WEEKLY' && challenge.type !== 'WEEKEND_STREAK') return weekKey(at);
+  return null;
+}
+
+/** When the current month or week began (midnight in India): rewards are limited per period. Null: for ever. */
+function periodStart(challenge: Pick<ChallengeLite, 'window' | 'type'>, at: Date): Date | null {
+  const key = periodKey(challenge, at);
+  if (!key) return null;
+  return new Date(`${challenge.window === 'MONTHLY' ? `${key}-01` : addDaysToKey(key, -6)}T00:00:00+05:30`);
+}
+
+/** The stored progress as it stands at `at`: a new month or week starts from zero. */
+function progressAt(
+  challenge: Pick<ChallengeLite, 'window' | 'type'>,
+  row: { value: unknown; metadata: unknown; completed: boolean; updatedAt: Date } | null | undefined,
+  at: Date
+): ProgressState {
+  const period = periodKey(challenge, at);
+  const empty: ProgressState = { value: 0, metadata: period ? { period } : {}, completed: false };
+  if (!row) return empty;
+  const metadata = (row.metadata as ProgressMetadata | null) ?? {};
+  // Rows written before the period was stored: the day of their last change tells it.
+  if (period && (metadata.period ?? periodKey(challenge, row.updatedAt)) !== period) return empty;
+  return { value: Number(row.value), metadata: period ? { ...metadata, period } : metadata, completed: row.completed };
 }
 
 // ── Window gating ────────────────────────────────────────────────────────
@@ -319,35 +360,22 @@ export async function refreshChallengeProgressForOrder(orderId: string) {
     };
     if (!orderIsEligible(ch, orderCtx, now)) continue;
 
-    // Load or create the progress row.
-    const existing = await (prisma as any).challengeProgress.findUnique({
-      where: { challengeId_userId: { challengeId: ch.id, userId: customer.id } }
-    });
-    const prevState: ProgressState = existing
-      ? { value: Number(existing.value), metadata: (existing.metadata as ProgressMetadata) ?? {}, completed: existing.completed }
-      : { value: 0, metadata: {}, completed: false };
-
-    const { next, justCompleted } = applyOrderToProgress(ch, prevState, orderCtx, now);
-    if (next === prevState) continue; // no change
-
-    await (prisma as any).challengeProgress.upsert({
-      where: { challengeId_userId: { challengeId: ch.id, userId: customer.id } },
-      update: {
-        value: next.value as any,
-        metadata: next.metadata as any,
+    // One order at a time per customer, so two deliveries at the same moment both count.
+    const justCompleted = await prisma.$transaction(async (tx) => {
+      await lockCustomer(tx, customer.id);
+      const key = { challengeId_userId: { challengeId: ch.id, userId: customer.id } };
+      const prevState = progressAt(ch, await tx.challengeProgress.findUnique({ where: key }), now);
+      const { next, justCompleted } = applyOrderToProgress(ch, prevState, orderCtx, now);
+      if (next === prevState) return false; // no change
+      const data = {
+        value: next.value,
+        metadata: next.metadata as Prisma.InputJsonValue,
         completed: next.completed,
         completedAt: next.completed ? new Date() : null,
         lastOrderId: order.id
-      },
-      create: {
-        challengeId: ch.id,
-        userId: customer.id,
-        value: next.value as any,
-        metadata: next.metadata as any,
-        completed: next.completed,
-        completedAt: next.completed ? new Date() : null,
-        lastOrderId: order.id
-      }
+      };
+      await tx.challengeProgress.upsert({ where: key, update: data, create: { challengeId: ch.id, userId: customer.id, ...data } });
+      return justCompleted;
     });
 
     if (justCompleted) {
@@ -367,7 +395,7 @@ function generateCouponCode(prefix: string): string {
 /**
  * Hand the customer their reward as an Offer row tied through a
  * ChallengeReward. Fraud guards:
- *   - per-customer limit (refuse if already issued perCustomerLimit times)
+ *   - per-customer limit (refuse if already issued perCustomerLimit times, per month or week when it repeats)
  *   - per-phone limit (refuse if same phone already has a reward for this challenge)
  *   - increment Challenge.totalIssued atomically
  */
@@ -377,12 +405,6 @@ export async function issueRewardForCompletion(
   phoneSnapshot: string | null,
   triggerOrderId: string | null
 ) {
-  // Refuse if customer already has perCustomerLimit rewards for this challenge.
-  const existingForUser = await (prisma as any).challengeReward.count({
-    where: { challengeId: challenge.id, userId }
-  });
-  if (existingForUser >= challenge.perCustomerLimit) return null;
-
   // Refuse if same phone already redeemed (multi-account abuse).
   if (phoneSnapshot) {
     const phoneAbuse = await (prisma as any).challengeReward.count({
@@ -396,9 +418,14 @@ export async function issueRewardForCompletion(
   const code = generateCouponCode(challenge.name);
 
   return await prisma.$transaction(async (tx: any) => {
-    // Re-check totalLimit inside the transaction to avoid over-issue races.
+    // One reward at a time per challenge, so both limits hold when two orders complete it together.
+    await tx.$queryRaw`SELECT "id" FROM "Challenge" WHERE "id" = ${challenge.id} FOR UPDATE`;
     const fresh = await tx.challenge.findUnique({ where: { id: challenge.id }, select: { totalIssued: true, totalLimit: true } });
     if (fresh.totalLimit != null && fresh.totalIssued >= fresh.totalLimit) return null;
+    // A monthly or weekly challenge can be won again in the next period.
+    const since = periodStart(challenge, now);
+    const mine = await tx.challengeReward.count({ where: { challengeId: challenge.id, userId, ...(since ? { issuedAt: { gte: since } } : {}) } });
+    if (mine >= challenge.perCustomerLimit) return null;
 
     // Map ChallengeRewardType → Offer's reward shape.
     const offerData: any = {
@@ -408,7 +435,9 @@ export async function issueRewardForCompletion(
       code,
       percentOff: challenge.rewardType === 'PERCENT_OFF' ? Number(challenge.rewardValue) : null,
       flatOff: challenge.rewardType === 'FIXED_OFF' ? Number(challenge.rewardValue) : null,
-      maxDiscount: challenge.rewardMaxDiscount ? Number(challenge.rewardMaxDiscount) : null,
+      // The offer engine and pricing() waive the delivery fee for this one.
+      ...(challenge.rewardType === 'FREE_DELIVERY' ? { rewardConfig: { freeDelivery: true } } : {}),
+      maxDiscount: challenge.rewardType === 'PERCENT_OFF' && challenge.rewardMaxDiscount ? Number(challenge.rewardMaxDiscount) : null,
       restaurantId: challenge.restaurantId,
       validFrom: now,
       validTo: expiresAt,
@@ -466,14 +495,14 @@ export async function listChallengesForCustomer(userId: string) {
 
   return challenges.map((c: any) => {
     const p = byChallenge.get(c.id) as any;
-    const value = p ? Number(p.value) : 0;
+    const { value, completed } = progressAt(c, p, now);
     return {
       ...c,
       progress: {
         value,
         percent: percentComplete(c as ChallengeLite, value),
-        completed: !!p?.completed,
-        completedAt: p?.completedAt ?? null
+        completed,
+        completedAt: completed ? p.completedAt : null
       }
     };
   });

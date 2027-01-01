@@ -16,12 +16,13 @@ vi.mock('@/server/revalidate', () => ({ revalidateRestaurantSurfaces: vi.fn() })
 vi.mock('@/server/db', () => ({
   prisma: {
     restaurant: {
-      findUnique: async () => ({ name: 'Testaurant', slug: 'testaurant', deletedAt: null }),
+      findUnique: async ({ where }: any) => where.id === 'gone' ? null : ({ name: 'Testaurant', slug: 'testaurant', deletedAt: null }),
       update: async ({ where, data }: any) => { calls.push(['restaurant.update', where.id, data]); return { id: where.id, slug: 'testaurant', status: data.status ?? 'ACTIVE' }; },
     },
     approvalRequest: {
       create: async ({ data }: any) => { const id = 'ar_' + Object.keys(store).length; store[id] = { id, ...data }; calls.push(['ar.create', data.status]); return store[id]; },
       findUnique: async ({ where }: any) => store[where.id] ?? null,
+      findFirst: async ({ where }: any) => Object.values(store).find((r) => Object.entries(where).every(([k, v]) => r[k] === v)) ?? null,
       update: async ({ where, data }: any) => { store[where.id] = { ...store[where.id], ...data }; return store[where.id]; },
       updateMany: async ({ where, data }: any) => {
         const r = store[where.id];
@@ -59,6 +60,15 @@ describe('confidentialAction — maker-checker branch', () => {
     expect(body.executed).toBe(true);
     expect(calls.some((c) => c[0] === 'restaurant.update' && c[1] === 'r1')).toBe(true);
     expect(calls.some((c) => c[0] === 'ar.create')).toBe(false);
+  });
+
+  it('an unknown restaurant is a 404, and a second press returns the open request', async () => {
+    session = { user: { id: 'aa1', role: 'ADMIN_ASSIST' } };
+    expect((await confidentialAction(req(), 'restaurant.suspend', { restaurantId: 'gone' })).status).toBe(404);
+    const first = await (await confidentialAction(req(), 'restaurant.suspend', { restaurantId: 'twice' })).json();
+    const second = await (await confidentialAction(req(), 'restaurant.suspend', { restaurantId: 'twice' })).json();
+    expect(second).toMatchObject({ pending: true, alreadyPending: true, approvalId: first.approvalId });
+    expect(calls.filter((c) => c[0] === 'ar.create')).toHaveLength(1);
   });
 
   it('ADMIN_ASSIST creates a pending request (202), no execution', async () => {

@@ -17,7 +17,6 @@ import { clientIp } from '@/server/http/client-ip';
 const Body = z.object({
   status: z.nativeEnum(TicketStatus).optional(),
   priority: z.nativeEnum(TicketPriority).optional(),
-  assignedTo: z.string().nullable().optional(),
   resolution: z.string().max(2000).nullable().optional()
 });
 
@@ -39,6 +38,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data: any = { ...body };
   if (body.status === TicketStatus.RESOLVED || body.status === TicketStatus.CLOSED) {
     data.resolvedAt = new Date();
+  } else if (body.status) {
+    data.resolvedAt = null; // reopened
   }
 
   const ticket = await prisma.supportTicket.update({ where: { id }, data, select: SUPPORT_TICKET_FIELDS });

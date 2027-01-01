@@ -3,6 +3,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ACTIVE_RIDER, ONLINE_RIDER } from '@/server/active-rider';
 import { prisma } from '@/server/db';
+import { EXISTING_ACCOUNT } from '@/server/erase-customer';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { can } from '@/server/permissions';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,7 +15,8 @@ import {
   Building2, Users, ScrollText, Wallet, Bike, AlertTriangle, Sparkles, ArrowRight,
   TrendingUp, Trophy, Activity, ChefHat, MapPin
 } from 'lucide-react';
-import { money } from '@/lib/utils';
+import { STATUS_LABELS, money } from '@/lib/utils';
+import { isCancelledStatus } from '@/lib/order-actions';
 import { PushToggle } from '@/components/push/push-toggle';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
@@ -37,6 +40,7 @@ export default async function PlatformDashboard() {
   const fourteenDaysAgo = istStartOfDay(daysAgo(14));
   const thirtyDaysAgo = istStartOfDay(daysAgo(30));
 
+  const REAL = { id: { not: PLATFORM_RESTAURANT_ID } }; // our own settings row is not a restaurant
   const PAID = { status: REVENUE_STATUS_FILTER };
 
   const [
@@ -54,21 +58,21 @@ export default async function PlatformDashboard() {
     topRiders30d,
     statusMix
   ] = await Promise.all([
-    prisma.restaurant.count(),
-    prisma.restaurant.count({ where: { status: 'PENDING' } }),
-    prisma.restaurant.count({ where: { status: 'SUSPENDED' } }),
+    prisma.restaurant.count({ where: REAL }),
+    prisma.restaurant.count({ where: { ...REAL, status: 'PENDING' } }),
+    prisma.restaurant.count({ where: { ...REAL, status: 'SUSPENDED' } }),
     prisma.order.count({ where: PAID }),
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, where: PAID }),
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.order.count({ where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
     prisma.order.count({ where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
-    prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
+    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
+    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.riderProfile.count({ where: ONLINE_RIDER }),
     prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.riderApplication.count({ where: { status: 'PENDING' } }),
-    prisma.user.count({ where: { role: 'CUSTOMER' } }),
+    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER' } }),
     !canSeeOrders ? [] : prisma.order.findMany({
       orderBy: { placedAt: 'desc' },
       take: 12,
@@ -103,14 +107,15 @@ export default async function PlatformDashboard() {
   ]);
 
   // ── Derive: daily GMV/orders for last 30 days
+  const firstDay = istStartOfDay(daysAgo(29)); // 30 India days, today included
   const dailyGmv: number[] = Array.from({ length: 30 }, () => 0);
   const dailyOrders: number[] = Array.from({ length: 30 }, () => 0);
   for (const o of last30Orders) {
-    const dayIdx = Math.min(29, Math.max(0, Math.floor((+o.placedAt - +thirtyDaysAgo) / 86_400_000)));
+    const dayIdx = Math.floor((+o.placedAt - +firstDay) / 86_400_000);
+    if (dayIdx < 0 || dayIdx > 29) continue;
     dailyGmv[dayIdx] += Number(o.total ?? 0);
     dailyOrders[dayIdx] += 1;
   }
-  const dailyCustomers: number[] = Array.from({ length: 30 }, () => 0); // we don't easily have per-day user signups; use orders as a proxy for activity
 
   // ── Top restaurants — hydrate names/logos
   const branchIds = topRestaurants30d.map((r) => r.branchId);
@@ -148,7 +153,12 @@ export default async function PlatformDashboard() {
 
   // ── Status mix
   const statusOrder = ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
-  const statusCounts = statusOrder.map((s) => ({ status: s, count: statusMix.find((m) => m.status === s)?._count ?? 0 }));
+  const byStatus = new Map(statusOrder.map((s) => [s, 0]));
+  for (const m of statusMix) {
+    const s = isCancelledStatus(m.status) ? 'CANCELLED' : m.status;
+    byStatus.set(s, (byStatus.get(s) ?? 0) + m._count);
+  }
+  const statusCounts = [...byStatus].map(([status, count]) => ({ status, count }));
   const totalStatus = statusCounts.reduce((s, x) => s + x.count, 0);
 
   // ── Deltas vs last week
@@ -238,14 +248,14 @@ export default async function PlatformDashboard() {
       </div>
 
       {/* Body grid */}
-      <div className="grid gap-6 lg:grid-cols-3 reveal-stagger">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 reveal-stagger">
         {/* 30-day revenue chart */}
         {canSeeMoney && <Card className="lg:col-span-2">
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h3 className="font-semibold flex items-center gap-2"><TrendingUp className="size-4 text-primary" /> Revenue · last 30 days</h3>
-                <p className="text-xs text-muted-foreground">Captured GMV, by day. Hover the trail to compare with last week.</p>
+                <p className="text-xs text-muted-foreground">Captured GMV, by day.</p>
               </div>
               {isPlatformAdmin && <Link href="/platform/analytics" className="text-xs text-primary hover:underline inline-flex items-center gap-1">Deep analytics <ArrowRight className="size-3" /></Link>}
             </div>
@@ -356,7 +366,7 @@ export default async function PlatformDashboard() {
             </div>
             <ul className="divide-y">
               {latestOrders.map((o) => (
-                <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm sm:flex-nowrap">
                   <div className="relative size-7 shrink-0 overflow-hidden rounded-lg bg-muted">
                     {o.branch.restaurant.logoUrl && <Image src={o.branch.restaurant.logoUrl} alt="" fill sizes="28px" className="object-cover" />}
                   </div>
@@ -404,11 +414,11 @@ function StatusPill({ status }: { status: string }) {
     REFUND_INITIATED: 'bg-destructive/15 text-destructive border-destructive/30',
     REFUNDED: 'bg-destructive/15 text-destructive border-destructive/30'
   };
-  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${map[status] ?? 'bg-muted'}`}>{statusLabel(status)}</span>;
+  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${map[isCancelledStatus(status) ? 'CANCELLED' : status] ?? 'bg-muted'}`}>{statusLabel(status)}</span>;
 }
 
 function statusLabel(s: string) {
-  return { RECEIVED: 'Placed', ACCEPTED: 'Accepted', PREPARING: 'Cooking', READY: 'Ready', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUND_INITIATED: 'Refunding', REFUNDED: 'Refunded' }[s] ?? s;
+  return { RECEIVED: 'Placed', ACCEPTED: 'Accepted', PREPARING: 'Cooking', READY: 'Ready', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUND_INITIATED: 'Refunding', REFUNDED: 'Refunded', RIDER_REACHED_CUSTOMER: 'Rider at the door' }[s] ?? STATUS_LABELS[s] ?? s;
 }
 
 function statusColor(s: string) {

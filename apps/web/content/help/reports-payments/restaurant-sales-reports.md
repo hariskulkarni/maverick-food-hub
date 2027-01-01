@@ -1,6 +1,6 @@
 ---
 title: View sales reports and download exports
-summary: Use Admin > Reports to see 30-day sales, best and least sellers, customer insights and rider performance, and download six reports as CSV or Excel.
+summary: Use Admin > Reports to see 30-day sales, best and least sellers, customer insights and rider performance, and download seven reports as CSV or Excel.
 audience: RESTAURANT_ADMIN
 appArea: admin.reports
 tags: reports, sales, export, csv, xlsx, tax, item sales, cancelled orders
@@ -14,7 +14,7 @@ language: en
 ## On-screen insights
 
 - **Sales (30 days)** chart.
-- **Best sellers** (top 10) and **Least sellers** (bottom 5).
+- **Best sellers (30 days)** (top 10) and **Least sellers (30 days)** (bottom 5).
 - **Customer insights** – customers, repeat rate, average order value (AOV) and orders per customer.
 - **Rider performance (30d)** – deliveries done and failed, average minutes and rating for each rider.
 - **Kitchen & dispatch (30 days)** – how often the kitchen taps **Food ready**, typical cooking time, how long food waits for a rider, how long riders wait at your counter, and how many orders arrive on time.
@@ -26,16 +26,17 @@ language: en
 
 Available reports:
 
-- **Daily sales** – per-day orders, net sales, tax, delivery fee and gross totals.
+- **Daily sales** – for each day: orders, food, discounts, net sales (food minus discounts), tax, delivery fees, packing, gross sales, refunds and sales after refunds. Money from the wallet, points or a deposit counts like any other payment.
 - **Item sales** – each item's quantity sold and revenue.
 - **Cancelled orders** – order code, customer, reason and refunded amount.
 - **Payment mode** – count and total for each payment method.
 - **Taxes** – daily tax collected.
-- **Delivery fees** – daily delivery fee revenue and order counts.
+- **Delivery fees** – daily delivery fee revenue and delivery order counts.
+- **Orders** – every order, one per row.
 
 ## Group restaurants
 
-If your restaurant heads a group and group report sharing is enabled, the sales chart is rolled up across the group and a **By restaurant (30 days)** table appears. If sharing is off, a note explains that you're seeing only this restaurant's numbers. Downloaded reports cover the same restaurants as the page. The line above the date range names them.
+If your restaurant heads a group and group report sharing is enabled, the sales chart is rolled up across the group and a **By restaurant (30 days)** table appears. If sharing is off, a note explains that you're seeing only this restaurant's numbers. Flavrly support can turn sharing on. Downloaded reports cover the same restaurants as the page. The line above the date range names them.
 
 ## Good to know
 

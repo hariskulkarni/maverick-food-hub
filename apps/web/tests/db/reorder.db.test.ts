@@ -13,7 +13,7 @@ it('rebuilds an order at today\'s prices, without free gifts, and names what is 
   const plain = await item('Dal');
   const sized = await item('Biryani', { variants: { create: [{ name: 'Half', price: 150 }, { name: 'Full', price: 260 }] } });
   const gone = await item('Kheer', { isAvailable: false });
-  const combo = await prisma.combo.create({ data: { branchId: branch.id, name: 'Lunch', slug: 'lunch', price: 220, items: { create: { menuItemId: plain.id, quantity: 1 } } } });
+  const combo = await prisma.combo.create({ data: { branchId: branch.id, name: 'Lunch', slug: 'lunch', price: 220, items: { create: [{ menuItemId: plain.id, quantity: 1 }, { menuItemId: sized.id, quantity: 1 }] } } });
   const { order, customer } = await makeOrder(branch.id);
   const line = { orderId: order.id, quantity: 1, unitPrice: 1 };
   await prisma.orderItem.createMany({

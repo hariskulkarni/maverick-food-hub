@@ -29,8 +29,6 @@ import { issueRewardForCompletion } from '@/server/challenges';
 import { BenefitUnavailableError } from '@/server/order-benefits';
 import { POST as deleteAccount } from '@/app/api/customer/delete-account/route';
 import { POST as verifyPhone } from '@/app/api/customer/phone/verify/route';
-import { POST as eligible } from '@/app/api/customer/offers/eligible/route';
-import { POST as applyCode } from '@/app/api/customer/offers/apply-code/route';
 import { POST as quote } from '@/app/api/checkout/quote/route';
 import { POST as orderRoute } from '@/app/api/orders/route';
 import { mappedAddress, uid } from './fixtures';
@@ -79,8 +77,6 @@ describe('first-order offer: once per person', () => {
 
     const again = await customer(a.phone);
     as(again.id);
-    const cart = { branchId: s.branchId, cart: [{ menuItemId: s.itemId, unitPrice: 300, quantity: 1 }] };
-    expect((await json(await eligible(post(cart)))).body.bestPick.totalAmountOff).toBe(0);
     const q = await json(await quote(post({ branchId: s.branchId, fulfillmentType: 'PICKUP', items: [{ menuItemId: s.itemId, quantity: 1 }] })));
     expect(q.body.total).toBe(300);
     expect(off(await place(s, again.id))).toBe(0);
@@ -228,19 +224,19 @@ describe("another customer's reward code", () => {
     const challenge = await prisma.challenge.create({ data: { name: 'Five orders', type: 'ORDER_COUNT', target: 5, rewardType: 'FIXED_OFF', rewardValue: 80, restaurantId: s.restaurantId } as never });
     const offer = await prisma.offer.create({ data: { name: 'Reward', type: 'FIXED', flatOff: 80, code, restaurantId: s.restaurantId, perUserLimit: 1, usageLimit: 1, isActive: true } as never });
     await prisma.challengeReward.create({ data: { challengeId: challenge.id, userId: owner.id, offerId: offer.id } });
-    const cart = { branchId: s.branchId, cart: [{ menuItemId: s.itemId, unitPrice: 300, quantity: 1 }] };
     const items = [{ menuItemId: s.itemId, quantity: 1 }];
 
     as(thief.id);
-    expect(JSON.stringify((await json(await eligible(post(cart)))).body)).not.toContain(code);
-    const [known, unknown] = [await json(await applyCode(post({ ...cart, code }))), await json(await applyCode(post({ ...cart, code: 'NOSUCHCODE' })))];
-    expect(known).toEqual(unknown);
-    expect((await json(await quote(post({ branchId: s.branchId, fulfillmentType: 'PICKUP', items, couponCode: code })))).body.total).toBe(300);
+    const ask = async (couponCode?: string) => (await json(await quote(post({ branchId: s.branchId, fulfillmentType: 'PICKUP', items, couponCode, listOffers: true })))).body;
+    expect(JSON.stringify(await ask())).not.toContain(code);
+    const [known, unknown] = [await ask(code), await ask('NOSUCHCODE')];
+    expect({ ...known, code: { ...known.code, code: '' } }).toEqual({ ...unknown, code: { ...unknown.code, code: '' } });
+    expect(known.total).toBe(300);
     expect(off(await place(s, thief.id, { offerCode: code, couponCode: code }))).toBe(0);
     expect(await prisma.offerRedemption.count({ where: { offerId: offer.id } })).toBe(0);
 
     as(owner.id);
-    expect((await json(await applyCode(post({ ...cart, code })))).body.winner.result.amountOff).toBe(80);
+    expect((await ask(code)).discountAmount).toBe(80);
     expect(off(await place(s, owner.id, { offerCode: code }))).toBe(80);
   });
 });

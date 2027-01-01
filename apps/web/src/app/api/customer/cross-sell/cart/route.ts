@@ -14,6 +14,7 @@
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { addsInOneTap } from '@/server/category-availability';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
       isActive: true,
       surface: { contains: surface },
       parentItem: { branchId },
-      suggestedItem: { branchId, isAvailable: true }
+      suggestedItem: { branchId, ...addsInOneTap }
     },
     include: {
       suggestedItem: {
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
     seen.add(r.suggestedItem.id);
     suggestions.push({
       id: r.id,
+      kind: r.kind,
       sortOrder: r.sortOrder,
       surface: r.surface,
       note: r.note,

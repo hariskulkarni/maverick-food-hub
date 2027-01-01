@@ -9,11 +9,14 @@ const row = {
 vi.mock('@/server/rider-auth', () => ({ auth: async () => ({ user: { id: 'u1', role: 'RIDER' } }) }));
 vi.mock('@/server/platform-settings', () => ({ getRiderEarningsGoals: async () => ({ daily: 1, weekly: 1 }) }));
 vi.mock('@/server/reports/range', () => ({
+  reportRoute: (fn: unknown) => fn,
   parseRange: () => ({ from: new Date(0), to: new Date(), format: 'csv' }),
   deliverReport: (r: any) => { m.report = r; return new Response(''); },
 }));
 vi.mock('@/server/db', () => ({
   prisma: {
+    auditLog: { findMany: async () => [] },
+    riderReferral: { findMany: async () => [] },
     riderProfile: { findUnique: async () => ({ id: 'r1', totalEarnings: 50, totalDeliveries: 1, rating: 5 }) },
     riderAssignment: {
       findMany: async ({ where }: any) => (where.cancelPaidAt ? [] : [row]),

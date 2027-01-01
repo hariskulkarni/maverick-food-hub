@@ -335,7 +335,7 @@
   /* Sticky place-order CTA on the mobile cart sits ABOVE the 56px bottom-nav.
      Uses calc() inside an inset shorthand so it respects iOS safe-area too. */
   .cart-cta-bottom {
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    bottom: max(calc(56px + env(safe-area-inset-bottom, 0px)), var(--cookie-bar, 0px));
   }
 
   /* Tabular numerals for quantity counters in the cart — keeps the digit

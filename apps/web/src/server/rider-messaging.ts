@@ -11,6 +11,7 @@
  */
 import { prisma } from './db';
 import { publish } from './realtime';
+import { sendStaffMessagePush } from './rider-push';
 import type {
   RiderConversation,
   RiderConversationMessage,
@@ -19,6 +20,10 @@ import type {
 } from '@prisma/client';
 
 const MAX_BODY = 4000;
+
+/** The answer to a message over the limit, or null. Every route asks this before postMessage. */
+export const messageTooLong = (text: string): Response | null =>
+  text.length > MAX_BODY ? Response.json({ error: 'A message can have at most 4000 characters.' }, { status: 400 }) : null;
 
 /**
  * Find (or create) the single conversation between a rider and a given staff
@@ -127,8 +132,9 @@ export async function postMessage(
   senderName: string | null,
   body: string
 ): Promise<RiderConversationMessage> {
-  const text = body.trim().slice(0, MAX_BODY);
+  const text = body.trim();
   if (!text) throw new Error('Message body cannot be empty');
+  if (text.length > MAX_BODY) throw new Error('Message body is too long');
 
   const conversation = await prisma.riderConversation.findUnique({
     where: { id: conversationId },
@@ -162,6 +168,7 @@ export async function postMessage(
     kind: 'message:new',
     conversationId,
   } as any);
+  if (!fromRider) void sendStaffMessagePush(conversation.riderId, 'message');
 
   return message;
 }

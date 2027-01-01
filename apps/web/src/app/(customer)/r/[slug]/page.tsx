@@ -1,3 +1,4 @@
+import { hasMapPosition } from '@/lib/geo/place';
 import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { ImageWithFallback } from '@/components/image-with-fallback';
@@ -16,7 +17,7 @@ import { HeartButton } from '@/components/heart-button';
 import { money } from '@/lib/utils';
 import { COMBO_IMAGES, FOOD_FALLBACK } from '@/lib/food-images';
 import { MapPin, ShieldCheck, Star, Flame } from 'lucide-react';
-import { isCategoryAvailableNow, isDishAvailableNow, formatNextOpenLabel, type ScheduleRow } from '@/server/category-availability';
+import { isCategoryAvailableNow, formatNextOpenLabel, type ScheduleRow } from '@/server/category-availability';
 import { OfferCards } from './offer-cards';
 import { priceForItem, priceForCombo } from '@/server/happy-hours';
 import { HappyHourBanner } from './happy-hour-banner';
@@ -29,7 +30,7 @@ import { FoodLicenseFooter } from './food-license-footer';
 import { JsonLd } from '@/components/seo/json-ld';
 import { brand } from '@/lib/brand';
 import { cleanText } from '@/lib/clean-text';
-import { loadRestaurantPageData } from './page-data';
+import { dishNotServed, loadRestaurantPageData } from './page-data';
 import { ReviewsSection } from './reviews-section';
 import { loadPublicReviews } from '@/server/reviews/public';
 
@@ -67,7 +68,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const cms = parseStorefrontConfig((r as { storefrontConfig?: unknown }).storefrontConfig);
   const name = cleanText(r.name) ?? r.name;
   const title = cms.seo.metaTitle || name;
-  const description = cms.seo.metaDescription || cleanText(r.tagline) || `Order from ${name} on ${brand.name}.`;
+  const description = cms.seo.metaDescription || cms.branding.tagline || cleanText(r.tagline) || `Order from ${name} on ${brand.name}.`;
   const ogImage = cms.seo.ogImage || r.coverImageUrl || r.logoUrl || undefined;
   return {
     title,
@@ -89,17 +90,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-/** Set while a dish is outside its own schedule, or has no price anywhere (checkout refuses it). */
-const dishNotServed = (dish: any, now: Date): string | null => {
-  const prices = [dish.price, ...(dish.variants ?? []).map((v: any) => v.price), ...(dish.modifierGroups ?? []).flatMap((g: any) => g.options.map((o: any) => o.priceDelta))];
-  if (!prices.some((p) => Number(p) > 0)) return 'Not available now';
-  const status = isDishAvailableNow(dish.availabilities, now);
-  return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
-};
-
-/** A dish's sizes and add-ons, as its card needs them. */
-const choicesOf = (m: any): Pick<MenuItemForCard, 'variants' | 'modifierGroups'> => ({
-  variants: (m.variants ?? []).map((v: any) => ({ id: v.id, name: v.name, price: Number(v.price), isDefault: v.isDefault, isAvailable: v.isAvailable })),
+/** A dish's sizes (at the price of this moment) and add-ons, as its card needs them. */
+const choicesOf = (m: any, rules: Parameters<typeof priceForItem>[1], now: Date): Pick<MenuItemForCard, 'variants' | 'modifierGroups'> => ({
+  variants: (m.variants ?? []).map((v: any) => ({ id: v.id, name: v.name, price: priceForItem({ id: m.id, categoryId: m.categoryId, price: Number(v.price) }, rules, now).effectivePrice, isDefault: v.isDefault, isAvailable: v.isAvailable })),
   modifierGroups: (m.modifierGroups ?? []).map((g: any) => ({
     id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, required: g.required,
     options: (g.options ?? []).map((o: any) => ({ id: o.id, name: o.name, priceDelta: Number(o.priceDelta), isDefault: o.isDefault, isAvailable: o.isAvailable })),
@@ -256,7 +249,6 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
               initial={Boolean(favRestaurant)}
               requireAuth={!isAuthed}
               variant="glass"
-              label={favRestaurant ? 'Remove restaurant from favorites' : 'Add restaurant to favorites'}
             />
           </div>
           <div className="absolute inset-x-0 bottom-0 container flex items-end gap-4 py-6 text-white reveal">
@@ -312,7 +304,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
           </div>
           )}
           {_ib.showEta && (
-          <DeliveryEtaChip branchId={branch.id} hasGeo={branch.latitude != null && branch.longitude != null} mode={_ib.etaMode} rangeMin={_ib.etaRangeMin} rangeMax={_ib.etaRangeMax} fixedLabel={_ib.etaFixedLabel} />
+          <DeliveryEtaChip branchId={branch.id} hasGeo={hasMapPosition(branch)} mode={_ib.etaMode} rangeMin={_ib.etaRangeMin} rangeMax={_ib.etaRangeMax} fixedLabel={_ib.etaFixedLabel} />
           )}
           {_ib.showRating && _rating?.average != null && (
             <div className="flex items-center gap-1.5 text-muted-foreground"><Star className="size-4 fill-warning text-warning" /> {_rating.average.toFixed(1)} ({_rating.count.toLocaleString('en-IN')})<span className="sr-only"> average rating and number of reviews</span></div>
@@ -390,7 +382,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
               min-content and the Next.js Image (rendered with fill) lets the column expand
               far beyond the viewport, clipping the description and Add button. */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 reveal-stagger">
-            {topSellers.slice(0, cms.topSellers.limit).map((t: any) => {
+            {topSellers.slice(0, cms.topSellers.limit).map((t: any, i: number) => {
               const hh = priceForItem(
                 { id: t.id, categoryId: t.categoryId, price: Number(t.price) },
                 happyHourRules,
@@ -407,24 +399,32 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                 isVeg: t.isVeg ?? true,
                 spicyLevel: t.spicyLevel ?? 0,
                 prepTimeMin: t.prepTimeMin ?? 20,
+                isPopular: t.isPopular,
+                isRecommended: t.isRecommended,
                 isAuthed,
                 isFavorited: favItemSet.has(t.id),
-                ...choicesOf(t),
-                notServed: dishNotServed(t, now),
+                ...choicesOf(t, happyHourRules, now),
+                notServed: dishNotServed(t, now, categories.find((c) => c.id === t.categoryId)),
               };
-              return <MenuItemCard key={t.id} item={item} branchId={branch.id} />;
+              return (
+                <div key={t.id} className="space-y-2">
+                  {cms.topSellers.showRankBadge && <Badge variant="secondary">#{i + 1} bestseller</Badge>}
+                  <MenuItemCard item={item} branchId={branch.id} />
+                  {cms.topSellers.showSoldCount && <p className="text-xs text-muted-foreground">{t.soldCount} ordered in 30 days</p>}
+                </div>
+              );
             })}
           </div>
         </section>
       )}
 
       {/* ───────── Combos + Menu ─────────
-          overflow-x-hidden as a belt for the html/body braces:
+          overflow-x-clip (not hidden, which would stop the menu bar from sticking) as a belt for the html/body braces:
           even if some sub-component overshoots, this section can't make the
           page scroll right on phones.
           When the branch is closed we dim this whole section so the menu reads
           as "browsable but inactive". The amber banner above explains why. */}
-      <section className={`container py-10 overflow-x-hidden transition-opacity ${closedMenuClass}`} aria-disabled={isClosed}>
+      <section className={`container py-10 overflow-x-clip transition-opacity ${closedMenuClass}`} aria-disabled={isClosed}>
         {cms.combos.enabled && combos.length > 0 && (
           <div className="mb-12">
             <div className="mb-5 reveal">
@@ -484,7 +484,9 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                           )}
                         </div>
                         <div className="sm:shrink-0">
-                          <ComboAddButton id={c.id} name={c.name} price={hh.effectivePrice} imageUrl={c.imageUrl ?? COMBO_IMAGES[c.slug]} branchId={branch.id} />
+                          {c.items.some((i: any) => !i.menuItem.isAvailable)
+                            ? <span className="text-sm font-semibold text-muted-foreground">Sold out</span>
+                            : <ComboAddButton id={c.id} name={c.name} price={hh.effectivePrice} imageUrl={c.imageUrl ?? COMBO_IMAGES[c.slug]} branchId={branch.id} />}
                         </div>
                       </div>
                     </CardContent>
@@ -497,7 +499,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
 
         <div className="reveal">
           <div className="text-xs font-semibold uppercase tracking-wider text-primary">Menu</div>
-          <h2 className="display mt-1 text-2xl font-semibold mb-6">{dishCount} dishes</h2>
+          <h2 className="display mt-1 text-2xl font-semibold mb-6">{dishCount === 0 ? 'Our dishes' : dishCount === 1 ? '1 dish' : `${dishCount} dishes`}</h2>
         </div>
         <MenuClient
           branchId={branch.id}
@@ -535,7 +537,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                       isAvailable: status.available && m.isAvailable,
                       isAuthed,
                       isFavorited: favItemSet.has(m.id),
-                      ...choicesOf(m),
+                      ...choicesOf(m, happyHourRules, now),
                       notServed: dishNotServed(m, now),
                     };
                   }),
@@ -551,7 +553,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
 
       <ReviewsSection slug={slug} data={reviews} />
 
-      <StorefrontFooter footerText={cms.footer.text} social={cms.social} />
+      <StorefrontFooter footerText={cms.footer.text || restaurant.description || ''} social={cms.social} />
 
       <FoodLicenseFooter
         licenseNumber={fssaiNumber}

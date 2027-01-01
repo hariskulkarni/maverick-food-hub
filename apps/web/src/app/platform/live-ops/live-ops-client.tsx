@@ -14,7 +14,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DetailDrawer, DrawerSection, PanelLoadError, panelLoadError } from '@/components/admin/detail-drawer';
+import { OrderTotals } from '@/components/admin/order-totals';
 import { reportApiError } from '@/lib/api-error';
+import { itemOptions } from '@/lib/kot';
 import Link from 'next/link';
 import {
   AlertTriangle, Clock, Bike, Phone, Wallet, RefreshCw, ArrowUpRight, Loader2, Check,
@@ -29,6 +31,7 @@ type EscType =
   | 'NO_RIDER_AVAILABLE'
   | 'RIDER_NOT_MOVING'
   | 'RIDER_STATIONARY'
+  | 'DELIVERY_CODE_LOCKED'
   | 'CUSTOMER_UNREACHABLE'
   | 'PAYMENT_WEBHOOK_DELAY'
   | 'COD_NOT_RECONCILED'
@@ -296,22 +299,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       width="640px"
     >
       <DrawerSection title="Totals">
-        <div className="p-4 grid grid-cols-2 gap-y-1.5 text-sm">
-          <span className="text-muted-foreground">Subtotal</span>
-          <span className="text-right tabular-nums">₹{Number(o.subtotal).toLocaleString('en-IN')}</span>
-          {Number(o.discountAmount) > 0 && (
-            <>
-              <span className="text-muted-foreground">Discount</span>
-              <span className="text-right tabular-nums text-success">−₹{Number(o.discountAmount).toLocaleString('en-IN')}</span>
-            </>
-          )}
-          <span className="text-muted-foreground">Tax</span>
-          <span className="text-right tabular-nums">₹{Number(o.taxAmount).toLocaleString('en-IN')}</span>
-          <span className="text-muted-foreground">Delivery</span>
-          <span className="text-right tabular-nums">₹{Number(o.deliveryFee).toLocaleString('en-IN')}</span>
-          <span className="border-t mt-2 pt-2 font-semibold">Total</span>
-          <span className="border-t mt-2 pt-2 text-right tabular-nums font-bold text-primary">₹{Number(o.total).toLocaleString('en-IN')}</span>
-        </div>
+        <OrderTotals order={o} />
       </DrawerSection>
 
       <DrawerSection title={`Items (${o.items.length})`}>
@@ -319,7 +307,10 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           {o.items.map((i: any) => (
             <li key={i.id} className="p-3 flex items-center gap-3">
               <span className="text-muted-foreground w-8 text-right tabular-nums">{i.quantity}×</span>
-              <span className="flex-1 truncate" translate="no">{i.name}</span>
+              <span className="min-w-0 flex-1" translate="no">
+                {i.name}
+                {itemOptions(i) && <span className="block text-xs text-muted-foreground">{itemOptions(i)}</span>}
+              </span>
               <span className="font-mono tabular-nums">₹{(Number(i.unitPrice) * i.quantity).toLocaleString('en-IN')}</span>
             </li>
           ))}
@@ -404,7 +395,8 @@ function iconForType(t: EscType) {
     case 'NO_RIDER_AVAILABLE':    return Bike;
     case 'RIDER_NOT_MOVING':      return Bike;
     case 'RIDER_STATIONARY':      return MapPin;
-    case 'CUSTOMER_UNREACHABLE':  return Phone;
+    case 'CUSTOMER_UNREACHABLE':
+    case 'DELIVERY_CODE_LOCKED':  return Phone;
     case 'PAYMENT_WEBHOOK_DELAY': return Wallet;
     case 'COD_NOT_RECONCILED':    return Wallet;
     case 'ROUTE_DEVIATION':       return Route;
@@ -423,6 +415,7 @@ function humanType(t: EscType) {
     RIDER_NOT_MOVING:      'Rider not moving',
     RIDER_STATIONARY:      'Rider stationary',
     CUSTOMER_UNREACHABLE:  'Customer unreachable',
+    DELIVERY_CODE_LOCKED:  'Delivery code locked',
     PAYMENT_WEBHOOK_DELAY: 'Payment webhook delay',
     COD_NOT_RECONCILED:    'COD not reconciled',
     POS_VOIDED:            'Voided in POS (Novaryq)',

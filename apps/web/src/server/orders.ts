@@ -6,6 +6,7 @@
  * dispatches the appropriate customer notification, and updates ETA timestamps.
  */
 
+import { hasMapPosition } from '@/lib/geo/place';
 import { OrderStatus, PaymentMethod, PaymentStatus, AssignmentStatus, FulfillmentType, Prisma, OrderEventSource, OrderSource, type PhoneOrderClosedReason } from '@prisma/client';
 import { releaseAssignmentOnOrderClose } from './rider-assignment-release';
 import { addDeliveryExtras } from './rider-trip-pay';
@@ -14,22 +15,22 @@ import { prisma } from './db';
 import { publish } from './realtime';
 import { notify } from './notifications';
 import { genDeliveryOtp, genOrderCode, STATUS_LABELS } from '@/lib/utils';
-import { pricing, type OfferReward } from './pricing';
+import { pricing } from './pricing';
 import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './payments/online';
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
-import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
 import { log } from './log';
 import { brand } from '@/lib/brand';
-import { assertFirstOrder, firstOrderUsed, loadAndApplyOffers, loadOfferByCode, lockCustomer, recordRedemption, type OfferCartLine } from './offers';
+import { assertFirstOrder, lockCustomer, recordRedemption } from './offers';
 import { audit } from './audit';
-import { notifyRidersOfNewOrder } from './rider-push';
+import { notifyRidersOfNewOrder, sendOrderLostPush } from './rider-push';
 import { maybeOfferAsBatch } from './batch-dispatch';
 import { resolveQualifyingFreebie, grantFreebieTx, restoreFreebieStock } from './freebies';
 import { clampTwo } from '@/lib/utils';
-import { PICKUP_PREPAID } from '@/lib/checkout-helpers';
-import { loyaltyPointsForSubtotal } from '@/lib/loyalty';
+import { exactMoney, PICKUP_PREPAID, TOO_FAR_AHEAD, tooFarAhead, WALLET_MAX_PER_ORDER } from '@/lib/checkout-helpers';
+import { LOYALTY_MAX_REDEEM_PER_ORDER, loyaltyPointsForSubtotal } from '@/lib/loyalty';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from './happy-hours';
 import { refreshChallengeProgressForOrder } from './challenges';
 import { previewSignupBonusForUser, holdSignupBonusForOrder, commitSignupBonusForOrder, restoreSignupBonusForOrder } from './signup-bonus';
@@ -38,10 +39,10 @@ import { pushOrderMilestone } from './push/milestones';
 import { pushNewOrderToStaff } from './push/staff-orders';
 import { requestFeedbackOnDelivered } from './reviews/feedback-request';
 import { resolveLineSelections } from './menu-selections';
-import { isFirstOrderCoupon, isLegacyCouponUsable } from './coupons';
+import { resolveDiscounts } from './discounts';
 import { groupOrderChannel } from './group-scope';
 import { resolveDeliveryTerms } from './delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from './checkout-rules';
+import { PIN_REQUIRED, radiusRefusal } from './checkout-rules';
 import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
@@ -95,6 +96,12 @@ export class OrderTransitionError extends Error {}
 export class PgUnavailableError extends Error {}
 /** Checkout refused for a reason the customer can fix (bad method for the total, closed, …). HTTP 400. */
 export class CheckoutRejectedError extends Error {}
+/** The order costs something else than the customer saw. Nothing was ordered; they decide again with the new total. */
+export class TotalChangedError extends CheckoutRejectedError {
+  constructor(message: string, readonly total: number) {
+    super(message);
+  }
+}
 
 /** Assignment states that still hold a rider load slot. */
 const RIDER_ACTIVE_ASSIGNMENT: AssignmentStatus[] = [AssignmentStatus.PENDING, AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP];
@@ -126,6 +133,8 @@ export interface PlaceOrderInput {
   customerNotes?: string;
   walletApply?: number;
   loyaltyApply?: number;
+  /** The total the customer saw. Missing from pages opened before it was sent: those are not compared. */
+  expectedTotal?: number;
   /**
    * Fulfillment type. Defaults to DELIVERY (existing behaviour). PICKUP and
    * DINE_IN skip rider assignment + delivery fee. DINE_IN additionally
@@ -186,6 +195,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     if (scheduledForGuard.getTime() <= nowForHours.getTime()) {
       throw new CheckoutRejectedError('Scheduled time must be in the future.');
     }
+    if (tooFarAhead(scheduledForGuard, nowForHours.getTime())) throw new CheckoutRejectedError(TOO_FAR_AHEAD);
     if (!isScheduledTimeInsideOpenWindow((branch.hours ?? []) as any, scheduledForGuard)) {
       throw new CheckoutRejectedError(
         `Scheduled time is outside operating hours. ${openStatus.label}`,
@@ -197,6 +207,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       `Restaurant is closed. ${openStatus.label}. Pick a scheduled time to pre-order.`,
     );
   }
+  const servedAt = servingTime(scheduledForGuard, nowForHours);
   // H1: the address must belong to the ordering customer. Resolving by id alone
   // let a customer place an order against another customer's addressId and read
   // that address (street, pincode, lat/lng) back from their own order, and
@@ -267,7 +278,7 @@ export async function placeOrder(input: PlaceOrderInput) {
         isActive: m.category.isActive,
         scheduleEnabled: m.category.scheduleEnabled,
         availabilities: m.category.availabilities
-      });
+      }, servedAt);
       if (!catStatus.available) {
         const reason = catStatus.reason === 'disabled'
           ? 'category is currently unavailable'
@@ -276,7 +287,7 @@ export async function placeOrder(input: PlaceOrderInput) {
             : `category "${m.category.name}" has no active schedule`;
         throw new CheckoutRejectedError(`Cannot order ${m.name}: ${reason}`);
       }
-      if (!isDishAvailableNow(m.availabilities).available) throw new CheckoutRejectedError(`${m.name} is not served right now.`);
+      if (!isDishAvailableNow(m.availabilities, servedAt).available) throw new CheckoutRejectedError(notServedMessage(m.name, servedAt, nowForHours));
       // Variant + modifier resolution. Server-authoritative: the chosen variant
       // price REPLACES the base, and modifier deltas ADD on top. Validation of
       // min/max/required + availability happens here — we never trust client
@@ -300,7 +311,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       // modifier delta AFTER the happy-hour resolver runs.
       const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
       // A dish saved without a price must not go out free. Gifts have their own line (freebies).
-      if (lineBasePrice + selections.modifierDelta <= 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
+      if (lineBasePrice + selections.modifierDelta <= 0 || selections.variant?.price === 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
       const priced = priceForItem(
         { id: m.id, categoryId: m.category.id, price: lineBasePrice },
         hhRules,
@@ -334,6 +345,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       });
       if (!c) throw new CheckoutRejectedError('Combo not found for this branch');
       if (!c.isAvailable) throw new CheckoutRejectedError(`Combo not available: ${c.name}`);
+      if (c.items.length < 2) throw new CheckoutRejectedError(`Combo not available: ${c.name}`); // its dishes were deleted
       // Combo is gated on every constituent menu item being available — if any
       // ingredient is 86'd the whole combo cannot be ordered.
       const unavailableItem = c.items.find((i) => !i.menuItem.isAvailable);
@@ -358,66 +370,6 @@ export async function placeOrder(input: PlaceOrderInput) {
       throw new CheckoutRejectedError('An item in your cart is missing. Please add it again.');
     }
   }
-
-  let coupon: { id: string; flatOff?: number | null; percentOff?: number | null; minOrderAmount?: number | null; maxDiscount?: number | null; perUserLimit: number; firstOrderOnly: boolean } | null = null;
-  if (input.couponCode) {
-    const found = await prisma.coupon.findUnique({
-      where: { code: input.couponCode },
-      include: { branch: { select: { restaurantId: true } } }
-    });
-    // Restaurant scope + start/end date + usage limit (see server/coupons.ts).
-    if (
-      found && isLegacyCouponUsable(found, { restaurantId: branch.restaurantId }) &&
-      !(isFirstOrderCoupon(found) && (input.phone || (await firstOrderUsed(prisma, input.customerId))))
-    ) {
-      coupon = {
-        id: found.id,
-        flatOff: found.flatOff ? Number(found.flatOff) : null,
-        percentOff: found.percentOff,
-        minOrderAmount: found.minOrderAmount ? Number(found.minOrderAmount) : null,
-        maxDiscount: found.maxDiscount ? Number(found.maxDiscount) : null,
-        // H19: carry perUserLimit so the order path can enforce it (it was
-        // written by the admin UI and rendered as "N/user" but never checked).
-        perUserLimit: found.perUserLimit ?? 1,
-        firstOrderOnly: isFirstOrderCoupon(found)
-      };
-    }
-  }
-
-  // Offer engine resolution: auto-apply winners plus the typed code, then chooseDiscounts keeps
-  // only what may be combined.
-  // TODO: when the dine-in flow lands, pass channel='DINE_IN' instead.
-  const offerCart: OfferCartLine[] = lines
-    .filter((l) => l.menuItemId)
-    .map((l) => ({ menuItemId: l.menuItemId!, categoryId: l.categoryId ?? null, unitPrice: l.unitPrice, quantity: l.quantity, name: l.name }));
-  const offerSubtotal = clampTwo(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
-  const offerCtxBase = {
-    cart: offerCart,
-    subtotal: offerSubtotal,
-    channel: 'ONLINE' as const,
-    // Fulfillment targeting for BOGO + fulfillment-scoped offers. Defaults to
-    // DELIVERY — the same default applied during fulfillment resolution below.
-    fulfillmentType: (input.fulfillmentType ?? 'DELIVERY') as 'DELIVERY' | 'PICKUP' | 'DINE_IN',
-    branchId: branch.id,
-    restaurantId: branch.restaurantId,
-    customerId: input.customerId,
-    generalOnly: !!input.phone,
-    now: new Date()
-  };
-
-  const autoOffers = offerCart.length > 0 ? (await loadAndApplyOffers(offerCtxBase, { autoOnly: true })).winners : [];
-  const typedOffer = offerCart.length > 0 && input.offerCode ? (await loadOfferByCode(input.offerCode, offerCtxBase))?.winner ?? null : null;
-  // Same rule as the checkout quote, so the previewed discount is the charged one.
-  const chosen = chooseDiscounts({ subtotal: offerSubtotal, auto: autoOffers, typed: typedOffer, coupon });
-  coupon = chosen.coupon;
-  const offerWinners = chosen.offers;
-
-  const offerRewards: OfferReward[] = offerWinners.map((w) => ({
-    id: w.id,
-    name: w.name,
-    amountOff: w.amountOff,
-    breakdown: w.breakdown
-  }));
 
   // Signup bonus preview — uses subtotal so the engine's per-order cap
   // calculation has the right denominator. We hold the amount inside the
@@ -507,13 +459,14 @@ export async function placeOrder(input: PlaceOrderInput) {
     });
     if (terms.kind === 'reject') throw new CheckoutRejectedError(terms.message);
     if (terms.kind === 'zone') deliveryFeeOverride = terms.feeRupees;
-    if (terms.kind === 'legacy' && (await beyondServiceRadius(branch, address))) throw new CheckoutRejectedError(OUT_OF_RANGE);
+    const refusal = terms.kind === 'legacy' ? await radiusRefusal(branch, address) : null;
+    if (refusal) throw new CheckoutRejectedError(refusal);
   } else if (isDelivery) {
     // No address means nothing to check: serviceability, minimum order and fee would all be skipped.
     throw new CheckoutRejectedError('ZONE_UNAVAILABLE: a delivery address is required');
   }
 
-  const priced = pricing({
+  const basePrice = {
     lines: lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity })),
     taxRatePct: branch.taxRatePct,
     // PICKUP + DINE_IN never carry a delivery fee — force both base + per-km to
@@ -525,11 +478,20 @@ export async function placeOrder(input: PlaceOrderInput) {
     packagingFee: fulfillmentType === FulfillmentType.DINE_IN ? 0 : Number(branch.packagingFee),
     branch: { lat: branch.latitude, lng: branch.longitude },
     delivery: isDelivery && address ? { lat: address.latitude, lng: address.longitude } : null,
-    deliveryFeeOverride,
+    deliveryFeeOverride
+  };
+  // The same resolver as the cart and the checkout quote, so the previewed discount is the charged one.
+  const { coupon, offers: offerWinners, code } = await resolveDiscounts({
+    lines, branch, fulfillmentType, customerId: input.customerId, phoneOrder: !!input.phone,
+    deliveryFee: pricing(basePrice).deliveryFee, couponCode: input.couponCode, offerCode: input.offerCode
+  });
+  if (code?.usedUp) throw new CheckoutRejectedError(code.message!);
+  const priced = pricing({
+    ...basePrice,
     coupon,
-    offers: offerRewards,
-    walletApplied: input.walletApply ?? 0,
-    loyaltyApplied: input.loyaltyApply ?? 0,
+    offers: offerWinners,
+    walletApplied: Math.min(input.walletApply ?? 0, WALLET_MAX_PER_ORDER),
+    loyaltyApplied: Math.min(input.loyaltyApply ?? 0, LOYALTY_MAX_REDEEM_PER_ORDER),
     signupBonusApplied: bonusPreview.appliedAmount
   });
 
@@ -552,6 +514,9 @@ export async function placeOrder(input: PlaceOrderInput) {
   }
   const finalTotal = reservation ? dineInTotal : priced.total;
   const finalDiscount = clampTwo(priced.discountAmount + dineInDiscountAdded);
+  if (input.expectedTotal != null && Math.round(finalTotal * 100) !== Math.round(input.expectedTotal * 100)) {
+    throw new TotalChangedError(`The total of your order is now ${exactMoney(finalTotal)}. Please check it and place the order again.`, finalTotal);
+  }
 
   // Flavrly PG (P0-2): every refusal createPgAttempt can know up front (₹0 total, no binding, caps,
   // velocity) is checked BEFORE the order transaction, so a refusal never leaves a PAYMENT_PENDING
@@ -648,11 +613,8 @@ export async function placeOrder(input: PlaceOrderInput) {
     }
     // P1-10: consume the legacy coupon only when pricing actually applied it (min order met, >₹0).
     if (coupon && priced.couponApplied) {
-      // The coupon's share of the combined discount: subtract the sum of
-      // offer amounts so we don't double-count when both paths fire on the
-      // same order. Bounded at 0 since discount is capped at subtotal.
-      const offersTotal = priced.offerBreakdown.reduce((s, o) => s + o.amountOff, 0);
-      const couponAmount = Math.max(0, priced.discountAmount - offersTotal);
+      // A coupon is never combined with an offer (chooseDiscounts), so the whole discount is the coupon's.
+      const couponAmount = priced.discountAmount;
       // H19: enforce Coupon.perUserLimit, which the order path never checked
       // (CouponRedemption is unique only on orderId, so there is no DB backstop,
       // letting one customer redeem a legacy coupon unlimited times). Lock the
@@ -1053,7 +1015,11 @@ export async function transitionOrder(
     }
   }
 
-  if (releasedRiderId) publish(`rider:${releasedRiderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+  if (releasedRiderId) {
+    publish(`rider:${releasedRiderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+    // The rider who reported the failed delivery knows already.
+    if (opts.eventSource !== 'RIDER') void sendOrderLostPush(releasedRiderId, orderId, order.code, 'closed');
+  }
   publish(`order:${orderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString(), estimatedReadyAt: updated.estimatedReadyAt });
   publish(`branch:${order.branchId}:orders`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
   // Mirror the status change to the group channel for the parent's unified board.

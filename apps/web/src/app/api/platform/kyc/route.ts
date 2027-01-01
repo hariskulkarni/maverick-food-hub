@@ -62,13 +62,20 @@ export async function GET(req: NextRequest) {
     }
   });
 
-  // Per-status counts for the top strip
-  const grouped = await prisma.riderKycDocument.groupBy({
-    by: ['status'],
-    _count: { _all: true }
-  });
+  // Counts for the top strip. Approved and rejected are those of the last 30 days, as their labels say.
+  const now = new Date();
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  const until = new Date(now.getTime() + 30 * 86_400_000);
+  const [grouped, expiring] = await Promise.all([
+    prisma.riderKycDocument.groupBy({
+      by: ['status'],
+      where: { OR: [{ status: { in: ['PENDING', 'EXPIRED'] } }, { reviewedAt: { gte: since } }] },
+      _count: { _all: true }
+    }),
+    prisma.riderKycDocument.count({ where: { status: 'APPROVED', expiresOn: { gte: now, lte: until } } })
+  ]);
   const counts: Record<string, number> = {
-    PENDING: 0, APPROVED: 0, REJECTED: 0, EXPIRED: 0
+    PENDING: 0, APPROVED: 0, REJECTED: 0, EXPIRED: 0, EXPIRING_30D: expiring
   };
   for (const g of grouped) counts[g.status] = g._count._all;
 

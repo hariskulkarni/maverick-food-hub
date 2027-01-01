@@ -17,7 +17,7 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
-import { createReservation, confirmReservation, attachDepositOrder } from '@/server/reservations';
+import { createReservation, confirmReservation, attachDepositOrder, cancelReservation } from '@/server/reservations';
 import { paymentProvider, resolveGatewayKey } from '@/server/payments';
 import { log } from '@/server/log';
 import { brand } from '@/lib/brand';
@@ -66,12 +66,12 @@ export async function POST(
     return Response.json({ error: 'Sign in to book a table' }, { status: 401 });
   }
   // A table booking needs a verified phone so the restaurant can reach the guest.
-  const phoneGate = phoneGateResponse(session, `/r/${slug}`);
+  const phoneGate = phoneGateResponse(session, `/r/${slug}/reserve`);
   if (phoneGate) return phoneGate;
 
   let body: Record<string, unknown> = {};
   try {
-    body = (await req.json()) as Record<string, unknown>;
+    body = ((await req.json()) ?? {}) as Record<string, unknown>;
   } catch {
     return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
@@ -87,15 +87,6 @@ export async function POST(
   const reservedAt = typeof body.reservedAt === 'string' ? new Date(body.reservedAt) : null;
   if (!reservedAt || Number.isNaN(reservedAt.getTime())) {
     return Response.json({ error: 'reservedAt must be a valid ISO datetime' }, { status: 400 });
-  }
-
-  let durationMin: number | undefined;
-  if (body.durationMin != null && body.durationMin !== '') {
-    const d = Number(body.durationMin);
-    if (!Number.isInteger(d) || d < 15 || d > 600) {
-      return Response.json({ error: 'durationMin must be an integer between 15 and 600' }, { status: 400 });
-    }
-    durationMin = d;
   }
 
   const customerNotes =
@@ -121,7 +112,6 @@ export async function POST(
       tableId,
       partySize,
       reservedAt,
-      durationMin,
       customerNotes,
     });
   } catch (e) {
@@ -185,6 +175,7 @@ export async function POST(
     await attachDepositOrder(created.id, providerOrder.providerOrderId);
   } catch (e) {
     log.error({ err: (e as Error).message, reservationId: created.id }, 'reservation deposit order failed');
+    await cancelReservation(created.id, 'system', 'The deposit payment could not be started').catch(() => undefined); // free the table for the next try
     return Response.json(
       { error: 'Could not start the deposit payment. Please try again.' },
       { status: 502 }

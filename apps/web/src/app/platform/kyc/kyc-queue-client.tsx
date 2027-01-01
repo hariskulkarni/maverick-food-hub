@@ -505,7 +505,7 @@ function Th({ children, align = 'left', width }: { children?: React.ReactNode; a
 }
 
 function Avatar({ name }: { name: string | null }) {
-  const initials = (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join('') || '?';
+  const initials = (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => [...s][0]?.toUpperCase()).join('') || '?';
   return <div className="grid size-8 place-items-center rounded-full bg-primary/10 text-primary text-xs font-semibold shrink-0">{initials}</div>;
 }
 

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { prisma } from '@/server/db';
+import { getDiscoveryConfig } from '@/server/discovery-cms';
 
 const SITE = 'https://flavrly.in';
 
@@ -18,7 +19,10 @@ const STATIC_PATHS = [
   '/cookies',
   '/careers',
   '/partner-terms',
-  '/rider-app'
+  '/rider-app',
+  '/dine-in',
+  '/signup/restaurant',
+  '/signup/rider'
 ] as const;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -45,5 +49,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8
   }));
 
-  return [...staticEntries, ...restaurantEntries];
+  const [config, brands] = await Promise.all([
+    getDiscoveryConfig(),
+    prisma.brand.findMany({ where: { status: 'ACTIVE' }, select: { slug: true, updatedAt: true } })
+  ]);
+  const categoryEntries: MetadataRoute.Sitemap = config.whatsOnYourMind.tiles
+    .filter((t) => t.enabled !== false)
+    .map((t) => ({ url: `${SITE}/category/${t.slug}`, lastModified: now, changeFrequency: 'weekly', priority: 0.6 }));
+  const brandEntries: MetadataRoute.Sitemap = brands.map((b) => ({
+    url: `${SITE}/brand/${b.slug}`,
+    lastModified: b.updatedAt,
+    changeFrequency: 'weekly',
+    priority: 0.6
+  }));
+
+  return [...staticEntries, ...restaurantEntries, ...categoryEntries, ...brandEntries];
 }

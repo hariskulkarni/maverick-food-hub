@@ -61,7 +61,8 @@ const PatchBody = z.object({
   coverImageUrl: imageRef.optional().nullable(),
   contactEmail:  z.string().email().nullable().optional().or(z.literal('').transform(() => null)),
   contactPhone:  z.string().nullable().optional(),
-  ownerUserId:   z.string().nullable().optional()
+  ownerUserId:   z.string().nullable().optional(),
+  status:        z.literal('ACTIVE').optional() // reactivate; DELETE suspends
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -86,13 +87,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       name: before.name, tagline: before.tagline, description: before.description,
       logoUrl: before.logoUrl, coverImageUrl: before.coverImageUrl,
       contactEmail: before.contactEmail, contactPhone: before.contactPhone,
-      ownerUserId: before.ownerUserId
+      ownerUserId: before.ownerUserId, status: before.status
     },
     after: {
       name: after.name, tagline: after.tagline, description: after.description,
       logoUrl: after.logoUrl, coverImageUrl: after.coverImageUrl,
       contactEmail: after.contactEmail, contactPhone: after.contactPhone,
-      ownerUserId: after.ownerUserId
+      ownerUserId: after.ownerUserId, status: after.status
     },
     ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent')

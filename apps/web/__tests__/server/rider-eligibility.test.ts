@@ -6,7 +6,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     riderProfile: { findUnique: async () => m.rider },
     riderAssignment: { count: async () => m.active },
-    codCollection: { aggregate: async () => ({ _sum: { amountCollected: m.cash, amountToCollect: 0 } }) }
+    codCollection: { aggregate: async () => ({ _sum: { amountCollected: m.cash, amountToCollect: 0 } }), findMany: async () => [{ status: 'COLLECTED', amountToCollect: m.cash, amountCollected: m.cash }] }
   }
 }));
 vi.mock('@/server/rider-kyc-gate', () => ({
@@ -19,6 +19,7 @@ vi.mock('@/server/group-scope', () => ({ resolveGroupContext: async (id: string)
 import { checkRiderEligibility } from '@/server/rider-eligibility';
 
 const order = (mode: string, readyAt = new Date(), testCustomer = false) => ({
+  fulfillmentType: 'DELIVERY' as const,
   readyAt,
   customer: { isTestAccount: testCustomer },
   branch: { restaurant: { id: 'rest1', riderDispatchMode: mode as any, fleetFallbackMinutes: 10 } }

@@ -125,7 +125,7 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
           <div>
             <div className="grid gap-6 sm:grid-cols-[1fr_240px] items-center">
               {/* Phone mockup */}
-              <div className="relative mx-auto max-w-[280px] phone-tilt">
+              <div className="relative mx-auto w-full max-w-[280px] phone-tilt">
                 <div className="relative aspect-[9/19.5] w-full rounded-[2.5rem] border-[8px] border-foreground/80 bg-gradient-to-br from-primary via-primary to-berry shadow-2xl overflow-hidden">
                   {/* Notch */}
                   <div className="absolute top-2 left-1/2 -translate-x-1/2 h-5 w-24 rounded-full bg-foreground/80 z-10" />

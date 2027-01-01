@@ -71,7 +71,7 @@ describe('reservation gate', () => {
     h.session = customer(false);
     const res = await reserveRoute(jsonReq({ tableId: 't1', partySize: 2 }), { params: Promise.resolve({ slug: 'spice' }) });
     expect(res.status).toBe(403);
-    expect((await res.json()).redirectTo).toBe('/welcome?next=%2Fr%2Fspice');
+    expect((await res.json()).redirectTo).toBe('/welcome?next=%2Fr%2Fspice%2Freserve');
     expect(h.createReservation).not.toHaveBeenCalled();
   });
 });

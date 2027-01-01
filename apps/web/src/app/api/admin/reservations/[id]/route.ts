@@ -3,7 +3,7 @@
  *   body: { action: 'confirm' | 'deposit' | 'seat' | 'complete' | 'noshow' | 'cancel', reason?, ref? }
  *
  * Delegates lifecycle transitions to src/server/reservations.ts. The
- * reservation must belong to the signed-in admin's primary branch. ADMIN only.
+ * reservation must belong to the signed-in admin's restaurant. ADMIN only.
  */
 import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
@@ -19,7 +19,8 @@ import {
   markReservationNoShow,
   cancelReservation
 } from '@/server/reservations';
-import { primaryBranchForCurrentRestaurant, serialize } from '../_helpers';
+import { requireRestaurant } from '@/server/tenancy';
+import { serialize } from '../_helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,10 +34,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
   const session = gate;
-  const { branch } = await primaryBranchForCurrentRestaurant();
+  const restaurant = await requireRestaurant();
   const { id } = await params;
 
-  const existing = await prisma.reservation.findFirst({ where: { id, branchId: branch.id } });
+  const existing = await prisma.reservation.findFirst({ where: { id, branch: { restaurantId: restaurant.id } } });
   if (!existing) return Response.json({ error: 'Reservation not found', reason: 'not_found' }, { status: 404 });
 
   const input = await parseJsonBody(req, Body);
@@ -52,7 +53,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       case 'deposit':
         updated = await markDepositReceived(id, ref);
         await audit('reservation.deposit_received', {
-          actorId: session.user.id, restaurantId: branch.restaurantId, entityType: 'Reservation', entityId: id,
+          actorId: session.user.id, restaurantId: restaurant.id, entityType: 'Reservation', entityId: id,
           before: { depositPaid: false }, after: { depositPaid: true, depositAmount: Number(updated.depositAmount) }
         });
         break;
@@ -71,6 +72,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     return Response.json(serialize(updated));
   } catch (e: any) {
-    return Response.json({ error: e?.message ?? 'Action failed', reason: 'action_failed' }, { status: 400 });
+    return Response.json({ error: e?.message ?? 'Action failed', reason: 'action_failed' }, { status: 409 });
   }
 }

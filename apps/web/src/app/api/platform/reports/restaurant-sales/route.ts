@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
@@ -11,6 +12,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const { from, to, format } = parseRange(new URL(req.url));
 
   const restaurants = await prisma.restaurant.findMany({
+    where: { id: { not: PLATFORM_RESTAURANT_ID } },
     select: {
       id: true,
       name: true,

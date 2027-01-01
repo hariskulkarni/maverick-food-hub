@@ -1,6 +1,6 @@
 'use client';
 import { fmtDate } from '@/lib/utils';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,7 @@ interface Reservation {
   depositPaid: boolean;
   discountPct: number;
   customerNotes: string | null;
+  branch: { name: string };
   table: { id: string; name: string; capacity: number } | null;
   customer: { id: string; name: string | null; phone: string | null; email: string | null } | null;
 }
@@ -48,16 +49,15 @@ const FILTERS: Array<{ key: 'ALL' | Status; label: string }> = [
 ];
 
 export function ReservationsClient({
-  dineInEnabled, initial
-}: { dineInEnabled: boolean; initial: Reservation[] }) {
+  dineInEnabled, showBranch, upcoming, past
+}: { dineInEnabled: boolean; showBranch: boolean; upcoming: Reservation[]; past: Reservation[] }) {
   const router = useRouter();
   const [filter, setFilter] = useState<'ALL' | Status>('ALL');
+  const [showPast, setShowPast] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const rows = useMemo(
-    () => (filter === 'ALL' ? initial : initial.filter((r) => r.status === filter)),
-    [filter, initial]
-  );
+  const shown = showPast ? past : upcoming;
+  const rows = filter === 'ALL' ? shown : shown.filter((r) => r.status === filter);
 
   async function act(r: Reservation, action: 'confirm' | 'deposit' | 'seat' | 'complete' | 'noshow' | 'cancel') {
     let reason: string | undefined;
@@ -69,7 +69,7 @@ export function ReservationsClient({
       if (typed === null) return; // closed the box: keep the reservation
       reason = typed.trim() || undefined;
     }
-    if (action === 'deposit' && !window.confirm(`Have you received the ₹${r.depositAmount} deposit for ${r.code}? It will be taken off the guest's dine-in bill.`)) return;
+    if (action === 'deposit' && !window.confirm(`Have you received the ₹${r.depositAmount} deposit for ${r.code}? Take it off the guest's dine-in bill when they pay.`)) return;
     setBusyId(r.id);
     try {
       const res = await fetch(`/api/admin/reservations/${r.id}`, {
@@ -96,7 +96,7 @@ export function ReservationsClient({
             <h1 className="display text-2xl font-semibold">Reservations</h1>
             <HelpButton appArea="admin.reservations" />
           </div>
-          <p className="text-sm text-muted-foreground">Upcoming dine-in bookings for this branch.</p>
+          <p className="text-sm text-muted-foreground">Dine-in bookings of all your branches.</p>
         </div>
       </header>
 
@@ -105,6 +105,11 @@ export function ReservationsClient({
           Dine-in reservations are turned off. Enable them in <span className="font-medium">Settings → Order flow</span>.
         </div>
       )}
+
+      <div className="flex gap-2">
+        <Button size="sm" variant={showPast ? 'outline' : 'default'} aria-pressed={!showPast} onClick={() => setShowPast(false)}>Today and later</Button>
+        <Button size="sm" variant={showPast ? 'default' : 'outline'} aria-pressed={showPast} onClick={() => setShowPast(true)}>Earlier bookings</Button>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((ff) => (
@@ -133,6 +138,7 @@ export function ReservationsClient({
                     <span className="font-mono text-sm font-medium">{r.code}</span>
                     <Badge variant={STATUS_BADGE[r.status]}>{r.status.replace('_', '-').toLowerCase()}</Badge>
                     {r.depositPaid && <Badge variant="success">deposit paid</Badge>}
+                    {showBranch && <Badge variant="muted" translate="no">{r.branch.name}</Badge>}
                   </div>
                   <div className="text-sm">
                     {r.customer?.name ?? 'Guest'}
@@ -141,6 +147,7 @@ export function ReservationsClient({
                   <div className="text-xs text-muted-foreground">
                     {fmt(r.reservedAt)} · party of {r.partySize} · {r.table ? `table ${r.table.name}` : 'no table'} · {r.durationMin} min
                     {r.depositAmount > 0 && ` · ₹${r.depositAmount} deposit`}
+                    {r.discountPct > 0 && ` · ${r.discountPct}% off the bill`}
                   </div>
                   {r.customerNotes && <div className="text-xs italic text-muted-foreground">“{r.customerNotes}”</div>}
                 </div>

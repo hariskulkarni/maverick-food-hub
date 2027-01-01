@@ -12,7 +12,7 @@ vi.mock('@/server/notifications', () => ({ notify: { sms: async () => ({}), emai
 vi.mock('@/server/notify-templates', () => ({ sendDeliveryOtpSms: async () => {} }));
 vi.mock('@/server/push/milestones', () => ({ pushOrderMilestone: async () => {} }));
 vi.mock('@/server/reviews/feedback-request', () => ({ requestFeedbackOnDelivered: async () => {} }));
-vi.mock('@/server/rider-push', () => ({ notifyRidersOfNewOrder: async () => {}, sendBatchInvitationPush: async () => {}, sendAssignmentPush: async (...a: any[]) => void pushed.push(a as any) }));
+vi.mock('@/server/rider-push', () => ({ sendOrderLostPush: async () => {}, notifyRidersOfNewOrder: async () => {}, sendBatchInvitationPush: async () => {}, sendAssignmentPush: async (...a: any[]) => void pushed.push(a as any) }));
 vi.mock('@/server/realtime', () => ({ publish: () => {} }));
 vi.mock('@/server/platform-settings', () => ({
   getRiderKycGate: async () => false,

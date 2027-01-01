@@ -89,16 +89,17 @@ describe('CMS links', () => {
     }
   });
   it('keeps every kind of link editors use', () => {
-    for (const ok of ['', '/r/a', '#menu', '?x=1', '/login?next=a:b', 'https://example.com/a', 'mailto:a@example.com', 'tel:+910000000000', '+91 00000 00000', 'example.com']) {
+    for (const ok of ['', '/r/a', '#menu', '?x=1', '/login?next=a:b', 'https://example.com/a', 'mailto:a@example.com', 'tel:+910000000000', '+91 00000 00000']) {
       expect(cmsUrl(ok), ok).toBe(ok);
     }
+    expect(cmsUrl('example.com')).toBe('https://example.com'); // typed without its scheme it would open a page here
   });
   it('is applied when both CMS configs are read', () => {
     const s = parseStorefrontConfig({ announcement: { linkHref: 'javascript:alert(1)' }, social: { website: 'javascript:alert(1)', instagram: 'https://example.com/i' } });
     expect(s.announcement.linkHref).toBe('');
     expect(s.social).toEqual({ instagram: 'https://example.com/i' });
     const d = parseDiscoveryConfig({ footer: { columns: [{ title: 'A', links: [{ label: 'L', href: 'javascript:alert(1)' }] }] } });
-    expect(JSON.stringify(d.footer)).not.toContain('javascript:');
+    expect(JSON.stringify(d.footer)).not.toContain('"L"'); // a link that goes nowhere is left out
   });
 });
 
@@ -165,7 +166,7 @@ describe('live map', () => {
   it('escapes names: Leaflet writes tooltip strings with innerHTML', () => {
     const src = readFileSync(path.join(__dirname, '../../src/components/live-rider-fleet-map.tsx'), 'utf8');
     const tips = src.match(/\.bindTooltip\([^,]+/g)!;
-    expect(tips).toHaveLength(5);
+    expect(tips).toHaveLength(6);
     for (const t of tips) expect(t).toContain('bindTooltip(escapeHtml(');
   });
 });

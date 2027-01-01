@@ -10,7 +10,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Bike, LocateFixed, Phone, X, MapPin, Package, ShieldAlert, ListChecks } from 'lucide-react';
+import Link from 'next/link';
+import { Bike, LocateFixed, Phone, Route, X, MapPin, Package, ShieldAlert, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +19,9 @@ import { kmText } from '@/lib/geo/map-math';
 import type { Leg } from '@/lib/geo/fetch-leg';
 import type { RiderRoute } from './use-rider-route';
 import { formatAgo } from '@/lib/live-fleet';
+import { deviceReason, SIGNAL_LABEL, signalState, type DeviceHealth } from '@/lib/rider-device';
+import { DeviceFacts, ReasonLine } from './device-status';
+import { SIGNAL_DOT } from './rider-list';
 import { ReassignModal } from './reassign-modal';
 
 export interface RiderPanelRider {
@@ -29,8 +33,8 @@ export interface RiderPanelRider {
   at?: string;
   /** ISO time the rider app was last heard from. */
   seenAt?: string;
-  /** No contact for longer than the auto-offline window. */
-  stale?: boolean;
+  /** Platform staff only: the phone's last status. */
+  device?: DeviceHealth | null;
   /** Current leg — the active-order card refetches when it changes. */
   status?: string;
   orderId?: string;
@@ -97,9 +101,11 @@ export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, tr
     // delivered), not only when a different rider is selected.
   }, [rider.riderId, rider.status, rider.orderId]);
 
-  // Fetch trail pings
+  // Fetch trail pings, only when someone asks to see them: each time is written to the audit log
   useEffect(() => {
     let cancelled = false;
+    onPings?.([]);
+    if (!trailVisible) return;
     fetch(`/api/platform/riders/${rider.riderId}/recent-pings?limit=50`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : []))
       .then((rows: any[]) => {
@@ -111,7 +117,16 @@ export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, tr
     return () => { cancelled = true; };
     // onPings intentionally not a dep — parent passes a fresh fn each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rider.riderId, rider.status, rider.orderId]);
+  }, [rider.riderId, rider.status, rider.orderId, trailVisible]);
+
+  // The ages and the signal state must stay honest between updates.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(t);
+  }, []);
+  const signal = signalState(rider.seenAt ?? rider.at, now);
+  const reason = isSuperAdmin ? deviceReason(rider.device, signal) : null;
 
   const phone = active?.rider.user.phone;
   const initials = (rider.name ?? '').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase() || 'R';
@@ -128,11 +143,15 @@ export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, tr
             <div className="font-semibold truncate flex items-center gap-2">
               {rider.name}
               <span
-                className={`inline-block size-2 rounded-full ${rider.stale ? 'bg-muted-foreground' : 'bg-success'}`}
-                title={rider.stale ? 'Signal lost' : 'Online'}
+                className={`inline-block size-2 shrink-0 rounded-full ${SIGNAL_DOT[signal]}`}
+                aria-hidden
               />
             </div>
-            <LastFix at={rider.at} seenAt={rider.seenAt} stale={rider.stale} />
+            <div className={`text-[11px] ${signal === 'live' ? 'text-muted-foreground' : 'text-warning'}`}>
+              <span aria-live="polite">{SIGNAL_LABEL[signal]}</span>{' · '}
+              <span>Last contact {formatAgo(rider.seenAt ?? rider.at, now)}</span>{' · '}
+              <span>GPS fix {formatAgo(rider.at, now)}</span>
+            </div>
             {active && (
               <div className="text-xs text-muted-foreground truncate">
                 {active.rider.vehicleType}{active.rider.vehicleNumber ? ` · ${active.rider.vehicleNumber}` : ''}
@@ -168,6 +187,15 @@ export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, tr
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
+        {isSuperAdmin && (
+          <section aria-label="Phone status" className="space-y-2 rounded-lg border p-3">
+            {reason && <ReasonLine reason={reason} />}
+            {rider.device ? <DeviceFacts device={rider.device} now={now} /> : <p className="text-xs text-muted-foreground">The app has not sent a phone status yet.</p>}
+            <Link href={`/platform/riders/${rider.riderId}/insights`} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+              <Route aria-hidden className="size-3.5" /> Open route and phone history
+            </Link>
+          </section>
+        )}
         {active === undefined && <div className="text-xs text-muted-foreground">Loading active order…</div>}
         {error && <div className="text-xs text-destructive">Couldn't load active order: {error}</div>}
 
@@ -258,21 +286,6 @@ function LegLine({ leg, to }: { leg: Leg; to: string }) {
     <div>
       <span className="text-lg font-bold">{Math.max(1, Math.round(leg.min))} min</span>
       <span className="text-muted-foreground"> {to} · {kmText(leg.km)}{leg.estimate && ' · estimate, straight line'}</span>
-    </div>
-  );
-}
-
-/** "GPS fix 12s ago" — ticks every second so the age is always honest. */
-function LastFix({ at, seenAt, stale }: { at?: string; seenAt?: string; stale?: boolean }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(t);
-  }, []);
-  if (!at) return null;
-  return (
-    <div className={`text-[11px] ${stale ? 'text-warning' : 'text-muted-foreground'}`} aria-live="polite">
-      {stale ? `Signal lost · last heard ${formatAgo(seenAt ?? at, now)}` : `GPS fix ${formatAgo(at, now)}`}
     </div>
   );
 }

@@ -1,15 +1,21 @@
-import { isDayKey, istStartOfDay, istEndOfDay } from '@/lib/ist';
+import { isDayKey, istDayKey, istStartOfDay, istEndOfDay } from '@/lib/ist';
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
+import { takeParam } from '@/lib/load-older';
 import { AuditClient } from './audit-client';
 
 export const metadata = { title: 'Platform · Audit log' };
 export const dynamic = 'force-dynamic';
 
+/** The start or end of a typed day; undefined for a day that does not exist. */
+function edge(v: string | undefined, of: (day: string) => Date): Date | undefined {
+  return v && isDayKey(v) && istDayKey(of(v)) === v ? of(v) : undefined;
+}
+
 export default async function AuditLogPage({
   searchParams
 }: {
-  searchParams: Promise<{ actorId?: string; action?: string; entityType?: string; from?: string; to?: string; q?: string }>;
+  searchParams: Promise<{ actorId?: string; action?: string; entityType?: string; from?: string; to?: string; q?: string; take?: string }>;
 }) {
   await requireSuperAdmin();
   const sp = await searchParams;
@@ -20,8 +26,8 @@ export default async function AuditLogPage({
   if (sp.entityType) where.entityType = sp.entityType;
   if (sp.from || sp.to) {
     where.createdAt = {};
-    if (sp.from) where.createdAt.gte = isDayKey(sp.from) ? istStartOfDay(sp.from) : new Date(sp.from);
-    if (sp.to)   where.createdAt.lte = isDayKey(sp.to) ? istEndOfDay(sp.to) : new Date(sp.to);
+    where.createdAt.gte = edge(sp.from, istStartOfDay);
+    where.createdAt.lte = edge(sp.to, istEndOfDay);
   }
   if (sp.q?.trim()) {
     const q = sp.q.trim();
@@ -33,11 +39,11 @@ export default async function AuditLogPage({
     ];
   }
 
-  const rows = await prisma.auditLog.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    take: 200
-  });
+  const take = takeParam(sp.take, 200);
+  const [rows, total] = await Promise.all([
+    prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, take }),
+    prisma.auditLog.count({ where })
+  ]);
 
   const actorIds = Array.from(new Set(rows.map((r) => r.actorId).filter(Boolean) as string[]));
   const actors = actorIds.length
@@ -66,6 +72,7 @@ export default async function AuditLogPage({
       </header>
       <AuditClient
         initial={JSON.parse(JSON.stringify(enriched))}
+        total={total}
         filters={{
           actorId: sp.actorId ?? '',
           action: sp.action ?? '',

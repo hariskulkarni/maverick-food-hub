@@ -31,6 +31,7 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(PostBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { restaurantId } = parsed;
+  if (!(await prisma.restaurant.count({ where: { id: restaurantId } }))) return Response.json({ error: 'Not found' }, { status: 404 });
   const fav = await prisma.favoriteRestaurant.upsert({
     where: { userId_restaurantId: { userId: session.user.id, restaurantId } },
     create: { userId: session.user.id, restaurantId },

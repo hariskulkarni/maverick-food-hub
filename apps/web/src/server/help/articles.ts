@@ -6,7 +6,7 @@
  */
 import type { HelpAudience, HelpLanguage, Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
-import { readableBy } from './audience';
+import { readableBy, seesPlatformHelp } from './audience';
 import { parseHelpMarkdown, type Block } from '@/lib/help-markdown';
 
 export interface ArticleSummaryDto {
@@ -143,7 +143,7 @@ export async function getArticle(
     title: a.title,
     summary: a.summary,
     body: a.body,
-    blocks: parseHelpMarkdown(a.body),
+    blocks: await openLinksOnly(parseHelpMarkdown(a.body), audiences),
     tags: a.tags,
     appArea: a.appArea,
     category: a.category,
@@ -156,6 +156,24 @@ export async function getArticle(
       .filter((r): r is SummaryRow => !!r)
       .map(toSummary),
   };
+}
+
+/** Links the reader cannot open (an article or a screen for somebody else) become plain text. */
+async function openLinksOnly(blocks: Block[], audiences: HelpAudience[]): Promise<Block[]> {
+  const lines = blocks.flatMap((b) => (b.type === 'img' ? [] : 'items' in b ? b.items : [b.inline]));
+  const slugs = lines.flat().flatMap((i) => (i.t === 'link' && i.href.startsWith('help:') ? [i.href.slice(5)] : []));
+  const readable = new Set(
+    slugs.length
+      ? (await prisma.helpArticle.findMany({ where: { slug: { in: slugs }, status: 'PUBLISHED', ...readableBy(audiences) }, select: { slug: true } })).map((r) => r.slug)
+      : [],
+  );
+  const opens = (href: string) =>
+    href.startsWith('help:') ? readable.has(href.slice(5))
+    : /^\/admin(\/|$)/.test(href) ? audiences.includes('RESTAURANT_ADMIN')
+    : /^\/platform(\/|$)/.test(href) ? seesPlatformHelp(audiences)
+    : true;
+  for (const line of lines) line.forEach((i, n) => { if (i.t === 'link' && !opens(i.href)) line[n] = { t: 'text', v: i.v }; });
+  return blocks;
 }
 
 /**

@@ -44,6 +44,33 @@ export async function updateStaffAccess(restaurantId: string, actorId: string, u
   return { ok: true, before: member.role };
 }
 
+/**
+ * Gives access back to somebody who was removed from this same restaurant, with a new password. False for every other
+ * account: one that works elsewhere, owns a restaurant, is closed or suspended, or was last removed by another restaurant.
+ */
+export async function restoreStaffAccess(restaurantId: string, userId: string, to: { name: string; role: 'ADMIN' | 'KITCHEN'; branchId?: string; passwordHash: string }): Promise<boolean> {
+  const removal = await prisma.auditLog.findFirst({
+    where: { entityType: 'User', entityId: userId, action: 'user.role.change', after: { path: ['accessRemoved'], equals: true } },
+    orderBy: { createdAt: 'desc' },
+    select: { restaurantId: true },
+  });
+  if (removal?.restaurantId !== restaurantId) return false;
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: {
+        id: userId, role: Role.KITCHEN, deletedAt: null, suspendedAt: null,
+        restaurantMemberships: { none: {} }, branchMemberships: { none: {} }, ownedRestaurants: { none: {} },
+      },
+      data: { name: to.name, role: to.role, passwordHash: to.passwordHash, mustChangePassword: true },
+    });
+    if (!count) return false;
+    await tx.restaurantUser.create({ data: { restaurantId, userId, role: to.role } });
+    if (to.branchId && to.role === Role.KITCHEN) await tx.branchUser.create({ data: { branchId: to.branchId, userId, role: to.role } });
+    await revokeAllSessions(tx, userId, 'staff_access_restored');
+    return true;
+  });
+}
+
 /** The account role decides which console opens, so it follows the memberships that are left. */
 async function syncAccountRole(tx: Tx, userId: string) {
   const [asAdmin, owned] = await Promise.all([

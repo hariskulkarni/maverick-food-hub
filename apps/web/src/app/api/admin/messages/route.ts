@@ -14,6 +14,7 @@ import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import {
   findOrCreateConversation,
+  messageTooLong,
   postMessage,
   serializeConversation,
 } from '@/server/rider-messaging';
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
 
   let body: { riderId?: unknown; body?: unknown };
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return Response.json({ error: 'Invalid request body' }, { status: 400 });
   }
@@ -92,6 +93,8 @@ export async function POST(req: NextRequest) {
   const text = typeof body.body === 'string' ? body.body.trim() : '';
   if (!riderId) return Response.json({ error: 'riderId is required' }, { status: 400 });
   if (!text) return Response.json({ error: 'Message cannot be empty' }, { status: 400 });
+  const tooLong = messageTooLong(text);
+  if (tooLong) return tooLong;
 
   // Tenancy: only riders on this restaurant's roster (dedicated to it, or who
   // have delivered for it) — the same set GET lists. Any other id is a 404 so a

@@ -40,6 +40,11 @@ export function jsonError(message: string, status = 400): Response {
   return Response.json({ error: message }, { status });
 }
 
+/** 400 when a period ends at or before its start; null when it is fine or open-ended. */
+export function badPeriod(from: Date | null | undefined, to: Date | null | undefined): Response | null {
+  return from && to && to <= from ? jsonError('The end must be after the start.') : null;
+}
+
 /**
  * Parse + validate a JSON request body against a Zod schema.
  * Returns a discriminated result: `{ ok: true, data }` or `{ ok: false, response }`

@@ -12,18 +12,19 @@ import { EST_MIN_PER_KM } from './geo/plan';
 import { AssignmentStatus, OrderEventSource, OrderStatus, Prisma, RiderType } from '@prisma/client';
 import { publish } from './realtime';
 import { riderCanClaimOrder, resolveDedicatedGroup } from './rider-sourcing';
-import { checkRiderEligibility } from './rider-eligibility';
+import { checkRiderEligibility, type IneligibleCode } from './rider-eligibility';
 import { computeBasePayout } from './payouts';
 import { ensureCodCollection } from './rider-cod';
 import { recordOrderEvent } from './dispatch/events';
-import { sendAssignmentPush } from './rider-push';
+import { sendAssignmentPush, sendOrderLostPush } from './rider-push';
 import { lockOrderStatus } from './rider-assignment-release';
 import { inPreferredZone, notOnBreak } from './rider-preferences';
 
 export interface RiderScore {
   riderId: string;
   riderName: string;
-  distanceKm: number;
+  /** Null while the rider's position is unknown. */
+  distanceKm: number | null;
   currentLoad: number;
   rating: number;
   score: number;
@@ -33,6 +34,8 @@ export interface RiderScore {
 
 /** A preferred zone counts as being this much closer. */
 const ZONE_BONUS_KM = 2;
+/** Without a position a rider ranks as if this far away: behind everybody we can place. */
+const UNKNOWN_KM = 1000;
 
 export type RiderScorer = (input: {
   rider: { id: string; lat: number | null; lng: number | null; load: number; rating: number };
@@ -41,7 +44,7 @@ export type RiderScorer = (input: {
 }) => number;
 
 export const defaultScorer: RiderScorer = ({ rider, branch, delivery }) => {
-  let dist = 0;
+  let dist = UNKNOWN_KM;
   if (rider.lat != null && rider.lng != null && branch.lat != null && branch.lng != null) {
     dist = haversineKm({ lat: rider.lat, lng: rider.lng }, { lat: branch.lat, lng: branch.lng });
   }
@@ -59,6 +62,14 @@ export class RiderAssignError extends Error {
     this.name = 'RiderAssignError';
   }
 }
+
+/** checkRiderEligibility speaks to the rider. Here restaurant staff read it. */
+const STAFF_MESSAGE: Partial<Record<IneligibleCode, string>> = {
+  on_break: 'This rider is on a break. Choose another rider.',
+  kyc_incomplete: 'This rider’s documents are missing or have expired. Choose another rider.',
+  at_capacity: 'This rider already has as many deliveries as allowed. Choose another rider.',
+  cod_limit: 'This rider already holds too much cash from orders. Choose another rider.',
+};
 
 export async function suggestRiders(orderId: string, scorer: RiderScorer = defaultScorer): Promise<RiderScore[]> {
   const order = await prisma.order.findUniqueOrThrow({
@@ -108,11 +119,11 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
       });
       const distance = r.currentLat != null && r.currentLng != null && branchLoc.lat != null && branchLoc.lng != null
         ? haversineKm({ lat: r.currentLat, lng: r.currentLng }, { lat: branchLoc.lat as number, lng: branchLoc.lng as number })
-        : 0;
+        : null;
       return {
         riderId: r.id,
         riderName: r.user.name ?? r.user.phone ?? r.id,
-        distanceKm: Math.round(distance * 10) / 10,
+        distanceKm: distance == null ? null : Math.round(distance * 10) / 10,
         currentLoad: r.currentLoad,
         rating: r.rating,
         score: inPreferredZone(r.preferences?.preferredZones, places) ? score - ZONE_BONUS_KM : score,
@@ -233,7 +244,7 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
   if (prevActive && prev.riderId === riderId) return prev; // already theirs
 
   const eligible = await checkRiderEligibility(riderId, order, { requireOnline: true, ignoreFleetFallbackWindow: true });
-  if (!eligible.ok) throw new RiderAssignError(eligible.message, eligible.status, eligible.code);
+  if (!eligible.ok) throw new RiderAssignError(STAFF_MESSAGE[eligible.code] ?? eligible.message, eligible.status, eligible.code);
 
   const payout = await computeBasePayout(orderId, { riderId });
   // Riders who chose auto-accept skip the "accept it" step.
@@ -285,7 +296,10 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
     await ensureCodCollection(tx, orderId, riderId);
     return assn;
   });
-  if (prevActive && prev) publish(`rider:${prev.riderId}`, { kind: 'status', orderId, status: order.status, at: new Date().toISOString() });
+  if (prevActive && prev) {
+    publish(`rider:${prev.riderId}`, { kind: 'status', orderId, status: order.status, at: new Date().toISOString() });
+    void sendOrderLostPush(prev.riderId, orderId, order.code, 'reassigned');
+  }
   publish(`rider:${riderId}`, { kind: 'assigned', orderId, riderId });
   publish(`order:${orderId}`, { kind: 'assigned', orderId, riderId });
   await recordOrderEvent({

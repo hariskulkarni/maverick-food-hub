@@ -23,9 +23,14 @@ The web portal and the app are separate sign-ins. Signing out of one does not si
 - **Shifts**: book and cancel shifts.
 - **Training**: take lessons and quizzes.
 - **Help**: read help articles.
+- **What we share**: see what the app sends about you, who sees it, and the rider agreement.
 - **Profile**: change your name, photo, email and emergency contacts, or ask for your account to be deleted. You can change your email only here, not in the app.
 
+While you are online in the app, **Home** has a switch that keeps the screen on while the page is open.
+
 ## What works only in the app
+
+The website never shares your location. Only the app does, while you are online.
 
 - Going online, taking a break, and claiming or delivering orders
 - Starting and completing a shift

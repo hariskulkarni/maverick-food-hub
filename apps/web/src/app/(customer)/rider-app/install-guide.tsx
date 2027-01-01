@@ -91,7 +91,7 @@ export function InstallGuide({
                     {isActive && (
                       <>
                         <p className="mt-2 text-sm text-muted-foreground leading-relaxed slide-in-r">{s.body}</p>
-                        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1 text-xs text-warning font-medium slide-in-r">
+                        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1 text-xs text-foreground font-medium slide-in-r">
                           💡 {s.note}
                         </div>
                       </>

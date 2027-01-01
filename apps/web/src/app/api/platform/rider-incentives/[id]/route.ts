@@ -4,7 +4,7 @@
  *   DELETE — hard-delete the slab (cascades RiderIncentiveProgress).
  */
 import { NextRequest } from 'next/server';
-import { parseJsonBody } from '@/server/http/validate';
+import { badPeriod, parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -63,6 +63,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (data.startsAt !== undefined) patch.startsAt = data.startsAt ? new Date(data.startsAt) : new Date();
   if (data.endsAt !== undefined) patch.endsAt = data.endsAt ? new Date(data.endsAt) : null;
   if (data.isActive !== undefined) patch.isActive = data.isActive;
+
+  // Only when a date changes, so a target saved earlier with a bad period can still be switched off.
+  if ('startsAt' in patch || 'endsAt' in patch) {
+    const next = { ...before, ...patch };
+    const bad = badPeriod(next.startsAt, next.endsAt);
+    if (bad) return bad;
+  }
 
   const after = await prisma.riderIncentive.update({ where: { id }, data: patch });
 

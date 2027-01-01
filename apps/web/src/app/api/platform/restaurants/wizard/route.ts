@@ -69,8 +69,8 @@ const BranchSchema = z.object({
   state:            OptionalString,
   postalCode:       NonEmptyString,
   country:          z.string().default('IN'),
-  latitude:         z.number(),
-  longitude:        z.number(),
+  latitude:         z.number().nullable(),
+  longitude:        z.number().nullable(),
   serviceRadiusKm:  z.number().min(0.5).max(50).default(7),
   taxRatePct:       z.number().min(0).max(40).default(5),
   baseDeliveryFee:  z.number().min(0).max(2000).default(40),
@@ -146,7 +146,7 @@ async function uniqueRestaurantSlug(base: string): Promise<string> {
   while (n < 1000) {
     const hit = await prisma.restaurant.findUnique({ where: { slug } });
     if (!hit) return slug;
-    slug = `${base}-${n++}`;
+    slug = `${base}${n++}`;
   }
   throw new Error('Could not find a free slug');
 }
@@ -219,8 +219,9 @@ export async function POST(req: NextRequest) {
   }
 
   // Lat / lng range guard.
-  if (!isValidLatLng(body.branch.latitude, body.branch.longitude)) {
-    return isJsonError(400, 'INVALID_COORDS', 'Latitude or longitude is out of range.');
+  const { latitude, longitude } = body.branch;
+  if (latitude == null || longitude == null || !isValidLatLng(latitude, longitude)) {
+    return isJsonError(400, 'INVALID_COORDS', 'Set the map position of the kitchen. Without it, no customer is in reach.');
   }
 
   // Email uniqueness for every staff row — we want a clean 409 instead of a
@@ -308,7 +309,7 @@ export async function POST(req: NextRequest) {
       return isJsonError(
         409,
         'DUPLICATE_RESTAURANT',
-        `A restaurant named "${existing.name}" owned by ${dupeOwnerEmail} already exists (created ${existing.createdAt.toISOString()}). To EDIT it, open /platform/restaurants/${existing.id}. To create a different outlet under the same name, append a distinguisher (e.g. "${existing.name} · Banjara Hills").`,
+        `A restaurant named "${existing.name}" owned by ${dupeOwnerEmail} already exists (created ${existing.createdAt.toISOString()}). To EDIT it, search for it on the Restaurants page. To create a different outlet under the same name, append a distinguisher (e.g. "${existing.name} · Banjara Hills").`,
         { existingRestaurantId: existing.id, existingSlug: existing.slug },
       );
     }
@@ -404,8 +405,8 @@ export async function POST(req: NextRequest) {
           state: body.branch.state ?? null,
           postalCode: body.branch.postalCode,
           country: body.branch.country ?? 'IN',
-          latitude: body.branch.latitude,
-          longitude: body.branch.longitude,
+          latitude,
+          longitude,
           serviceRadiusKm: body.branch.serviceRadiusKm,
           taxRatePct: body.branch.taxRatePct,
           baseDeliveryFee: new Prisma.Decimal(body.branch.baseDeliveryFee),

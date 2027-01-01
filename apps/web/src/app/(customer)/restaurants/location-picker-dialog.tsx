@@ -77,7 +77,7 @@ async function commitLocation(lat: number, lng: number, label: string) {
   const res = await fetch('/api/customer/location', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ lat, lng, label })
+    body: JSON.stringify({ lat, lng, label: label.slice(0, 160) }) // the most the service accepts
   });
   return res.ok;
 }

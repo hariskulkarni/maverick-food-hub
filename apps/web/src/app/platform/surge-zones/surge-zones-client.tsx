@@ -124,6 +124,7 @@ export function SurgeZonesClient({ initial }: { initial: ZoneRow[] }) {
                     <Button size="sm" variant="outline" onClick={() => setEditing(z)}><Pencil className="size-3.5" /> Edit</Button>
                     <Button
                       size="sm" variant="outline"
+                      aria-label="Delete"
                       className="text-destructive border-destructive/40 hover:bg-destructive/10"
                       onClick={() => setConfirmDelete(z)}
                     >
@@ -187,8 +188,9 @@ function ZoneDialog({ row, onClose, onSaved }: {
 
   async function submit() {
     if (form.name.trim().length < 2) return toast.error('Name is required (≥ 2 chars).');
-    const lat = Number(form.centerLat);
-    const lng = Number(form.centerLng);
+    // Number('') is 0, a place in the sea.
+    const lat = form.centerLat.trim() ? Number(form.centerLat) : NaN;
+    const lng = form.centerLng.trim() ? Number(form.centerLng) : NaN;
     const radius = Number(form.radiusKm);
     const mult = Number(form.multiplier);
     if (Number.isNaN(lat) || lat < -90 || lat > 90) return toast.error('Latitude must be between -90 and 90.');
@@ -237,12 +239,12 @@ function ZoneDialog({ row, onClose, onSaved }: {
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Name *</Label>
-              <Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Brodipet centre" />
+              <Label htmlFor="zone-name">Name *</Label>
+              <Input id="zone-name" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Brodipet centre" />
             </div>
             <div>
-              <Label>Label</Label>
-              <Input value={form.label} onChange={(e) => set('label', e.target.value)} placeholder="Busy area" />
+              <Label htmlFor="zone-label">Label</Label>
+              <Input id="zone-label" value={form.label} onChange={(e) => set('label', e.target.value)} placeholder="Busy area" />
             </div>
           </div>
           <SearchBox
@@ -252,32 +254,32 @@ function ZoneDialog({ row, onClose, onSaved }: {
           />
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Center latitude</Label>
-              <Input type="number" step="any" value={form.centerLat} onChange={(e) => set('centerLat', e.target.value)} placeholder="16.3067" />
+              <Label htmlFor="zone-center-latitude">Center latitude</Label>
+              <Input id="zone-center-latitude" type="number" step="any" value={form.centerLat} onChange={(e) => set('centerLat', e.target.value)} placeholder="16.3067" />
             </div>
             <div>
-              <Label>Center longitude</Label>
-              <Input type="number" step="any" value={form.centerLng} onChange={(e) => set('centerLng', e.target.value)} placeholder="80.4365" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>Radius (km)</Label>
-              <Input type="number" step="0.1" min={0.1} max={50} value={form.radiusKm} onChange={(e) => set('radiusKm', e.target.value)} />
-            </div>
-            <div>
-              <Label>Multiplier (1–5×)</Label>
-              <Input type="number" step="0.1" min={1} max={5} value={form.multiplier} onChange={(e) => set('multiplier', e.target.value)} />
+              <Label htmlFor="zone-center-longitude">Center longitude</Label>
+              <Input id="zone-center-longitude" type="number" step="any" value={form.centerLng} onChange={(e) => set('centerLng', e.target.value)} placeholder="80.4365" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Active from <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Input type="datetime-local" value={form.activeFrom} onChange={(e) => set('activeFrom', e.target.value)} />
+              <Label htmlFor="zone-radius">Radius (km)</Label>
+              <Input id="zone-radius" type="number" step="0.1" min={0.1} max={50} value={form.radiusKm} onChange={(e) => set('radiusKm', e.target.value)} />
             </div>
             <div>
-              <Label>Active to <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Input type="datetime-local" value={form.activeTo} onChange={(e) => set('activeTo', e.target.value)} />
+              <Label htmlFor="zone-multiplier">Multiplier (1–5×)</Label>
+              <Input id="zone-multiplier" type="number" step="0.1" min={1} max={5} value={form.multiplier} onChange={(e) => set('multiplier', e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="zone-active-from">Active from <span className="text-muted-foreground text-xs">(optional)</span></Label>
+              <Input id="zone-active-from" type="datetime-local" value={form.activeFrom} onChange={(e) => set('activeFrom', e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="zone-active-to">Active to <span className="text-muted-foreground text-xs">(optional)</span></Label>
+              <Input id="zone-active-to" type="datetime-local" value={form.activeTo} onChange={(e) => set('activeTo', e.target.value)} />
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">

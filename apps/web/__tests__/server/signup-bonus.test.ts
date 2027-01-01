@@ -42,6 +42,12 @@ describe('remainingBalance', () => {
 });
 
 describe('computeBonusApply', () => {
+  it('gives nothing below the minimum order value, and keeps the balance', () => {
+    const below = computeBonusApply(grant(), 499.99, NOW, 500);
+    expect([below.appliedAmount, below.exhausted]).toEqual([0, false]);
+    expect(computeBonusApply(grant(), 500, NOW, 500).appliedAmount).toBeGreaterThan(0);
+  });
+
   it('returns the per-order cap on a fresh grant', () => {
     const r = computeBonusApply(grant(), 500, NOW);
     expect(r.appliedAmount).toBe(20);

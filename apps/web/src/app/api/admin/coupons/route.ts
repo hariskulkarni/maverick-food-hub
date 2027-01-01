@@ -20,14 +20,14 @@ import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
 import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 import { parseOrJsonError } from '@/server/zod-helpers';
-import { couponNumbers, CODE_TAKEN } from './_schema';
+import { codeText, couponNumbers, CODE_TAKEN, dateText, periodError } from './_schema';
 
 const Body = z.object({
-  code: z.string().min(2).max(40),
+  code: codeText,
   description: z.string().max(500).optional().nullable(),
   ...couponNumbers,
-  validFrom: z.string().optional().nullable(),
-  validTo: z.string().optional().nullable(),
+  validFrom: dateText.optional().nullable(),
+  validTo: dateText.optional().nullable(),
   branchId: z.string().optional().nullable(),
   isActive: z.boolean().optional()
 });
@@ -69,7 +69,12 @@ export async function POST(req: NextRequest) {
   const percentOff = data.percentOff && data.percentOff > 0 ? data.percentOff : null;
   if (!flatOff && !percentOff) return new Response('Provide flatOff or percentOff', { status: 400 });
 
-  const code = data.code.trim().toUpperCase();
+  const validFrom = data.validFrom ? new Date(data.validFrom) : new Date();
+  const validTo = data.validTo ? new Date(data.validTo) : null;
+  const problem = periodError(validFrom, validTo);
+  if (problem) return Response.json({ error: problem, reason: 'bad_period' }, { status: 400 });
+
+  const code = data.code;
   const existing = await prisma.coupon.findUnique({ where: { code }, select: { id: true } });
   if (existing) return Response.json(CODE_TAKEN, { status: 409 });
 
@@ -84,10 +89,10 @@ export async function POST(req: NextRequest) {
         percentOff: percentOff,
         minOrderAmount: data.minOrderAmount != null ? (data.minOrderAmount as any) : null,
         maxDiscount: data.maxDiscount != null ? (data.maxDiscount as any) : null,
-        usageLimit: data.usageLimit ?? 1000,
+        usageLimit: data.usageLimit === undefined ? 1000 : data.usageLimit,
         perUserLimit: data.perUserLimit ?? 1,
-        validFrom: data.validFrom ? new Date(data.validFrom) : new Date(),
-        validTo: data.validTo ? new Date(data.validTo) : null,
+        validFrom,
+        validTo,
         isActive: data.isActive ?? true
       }
     });

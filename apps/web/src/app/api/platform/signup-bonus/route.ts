@@ -7,7 +7,7 @@
  *         before/after snapshots for dispute reconstruction.
  */
 import { NextRequest } from 'next/server';
-import { parseJsonBody } from '@/server/http/validate';
+import { jsonError, parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { SIGNUP_BONUS_CONFIG_FIELDS } from '@/server/platform-rows';
@@ -61,16 +61,13 @@ export async function PUT(req: NextRequest) {
 
   const before = await (prisma as any).signupBonusConfig.findUnique({ where: { id: 'singleton' } });
 
-  // Default perOrderCap = totalAmount / splitCount (rounded to 2dp) when absent.
-  const computedCap = data.perOrderCap != null
-    ? data.perOrderCap
-    : Math.round((data.totalAmount / Math.max(1, data.splitCount)) * 100) / 100;
+  if (data.perOrderCap && data.perOrderCap > data.totalAmount) return jsonError('The cap per order cannot be more than the total credit.');
 
   const payload: any = {
     isActive:           data.isActive,
     totalAmount:        data.totalAmount as any,
     splitCount:         data.splitCount,
-    perOrderCap:        computedCap as any,
+    perOrderCap:        data.perOrderCap ?? null, // empty: total ÷ orders, worked out when a bonus is granted
     minOrderValue:      data.minOrderValue != null ? (data.minOrderValue as any) : null,
     phoneCheckEnabled:  data.phoneCheckEnabled,
     ipCheckEnabled:     data.ipCheckEnabled,

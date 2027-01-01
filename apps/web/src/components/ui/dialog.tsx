@@ -51,7 +51,9 @@ export const DialogContent = React.forwardRef<
         // md+ centered modal — keep a viewport-bounded height + internal scroll
         // so tall dialogs (challenge editor, feedback form) never overflow the
         // screen with their top/bottom cut off.
-        'md:inset-x-auto md:bottom-auto md:left-[50%] md:top-[50%] md:w-full md:max-w-lg md:-translate-x-[50%] md:-translate-y-[50%]',
+        // Unprefixed, so a caller's max-w-3xl replaces it; the phone sheet stays full width.
+        'max-w-lg max-md:max-w-none',
+        'md:inset-x-auto md:bottom-auto md:left-[50%] md:top-[50%] md:w-full md:-translate-x-[50%] md:-translate-y-[50%]',
         'md:max-h-[85vh] md:overflow-y-auto md:rounded-xl md:p-6 md:pb-6',
         'md:data-[state=open]:slide-in-from-bottom-0 md:animate-slide-up',
         className

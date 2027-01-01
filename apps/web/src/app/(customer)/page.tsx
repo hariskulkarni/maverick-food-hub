@@ -325,7 +325,7 @@ export default async function HomePage() {
                 <div className="absolute -top-4 -left-4 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg ring-saffron">
                   <Icon className="size-6" />
                 </div>
-                <div className="absolute top-4 right-5 text-xs font-mono text-muted-foreground/70 tracking-wider">
+                <div className="absolute top-4 right-5 text-xs font-mono text-muted-foreground tracking-wider">
                   STEP {step}
                 </div>
                 <h3 className="display text-xl font-semibold mt-6">{title}</h3>

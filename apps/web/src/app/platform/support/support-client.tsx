@@ -23,6 +23,7 @@ import { Inbox, Loader2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-rea
 type Ticket = {
   id: string;
   orderId: string | null;
+  orderCode: string | null;
   type: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
   priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
@@ -72,7 +73,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
         t.message.toLowerCase().includes(q) ||
         (t.resolution ?? '').toLowerCase().includes(q) ||
         t.id.toLowerCase().includes(q) ||
-        (t.orderId ?? '').toLowerCase().includes(q)
+        (t.orderCode ?? '').toLowerCase().includes(q)
       );
     }
     return r;
@@ -80,7 +81,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
 
   const active = tickets.find((t) => t.id === activeId) ?? null;
 
-  async function update(id: string, patch: Partial<Pick<Ticket, 'status' | 'priority' | 'assignedTo' | 'resolution'>>) {
+  async function update(id: string, patch: Partial<Pick<Ticket, 'status' | 'priority' | 'resolution'>>) {
     const r = await fetch(`/api/platform/support/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -108,7 +109,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[200px] max-w-full">
             <Label className="text-xs">Search</Label>
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Message, ticket id, order id…" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Message, ticket id, order number…" aria-label="Search tickets" />
           </div>
         </div>
 
@@ -141,7 +142,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
                 <td className="px-4 py-3 text-xs"><Badge variant="muted">{words(t.type)}</Badge></td>
                 <td className="px-4 py-3"><PriorityBadge p={t.priority} /></td>
                 <td className="px-4 py-3"><StatusBadge s={t.status} /></td>
-                <td className="px-4 py-3 font-mono text-[11px]">{t.orderId ? t.orderId.slice(0, 8) : '—'}</td>
+                <td className="px-4 py-3 font-mono text-[11px]">{t.orderCode ?? '—'}</td>
                 <td className="px-4 py-3 text-xs max-w-md"><div className="line-clamp-1">{t.message}</div></td>
               </tr>
             ))}
@@ -168,7 +169,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
               <DrawerSection title="Related order">
                 <div className="p-4 text-sm">
                   <Link href={`/platform/orders?id=${active.orderId}`} className="text-primary underline font-mono text-xs">
-                    {active.orderId}
+                    {active.orderCode ?? active.orderId}
                   </Link>
                 </div>
               </DrawerSection>
@@ -178,7 +179,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
               <div className="p-4 space-y-3">
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" disabled={active.status === 'IN_PROGRESS'} onClick={() => update(active.id, { status: 'IN_PROGRESS' })}>
-                    <Loader2 className="size-4" /> Start
+                    <Loader2 className="size-4" /> {active.status === 'RESOLVED' || active.status === 'CLOSED' ? 'Reopen' : 'Start'}
                   </Button>
                   <Button size="sm" variant="outline" disabled={active.status === 'RESOLVED'} onClick={() => update(active.id, { status: 'RESOLVED' })}>
                     <CheckCircle2 className="size-4" /> Resolve

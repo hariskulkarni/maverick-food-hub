@@ -8,8 +8,8 @@
  * BranchUser for KITCHEN when a branch is chosen) in one transaction. The
  * temporary password is generated server-side and returned ONCE so the owner
  * can hand it over; it is never logged or audited. Staff roles enrol 2FA on
- * first sign-in (src/server/user-totp.ts). An email that already exists → 409;
- * we never attach an existing account.
+ * first sign-in (src/server/user-totp.ts). An email that already exists → 409,
+ * except somebody removed from this same restaurant: they get their access back.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -21,6 +21,7 @@ import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/http/rate-limit';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { generateTempPassword } from '@/server/restaurant-wizard';
+import { restoreStaffAccess } from '@/server/staff-team';
 import { onboardingAdminScope, auditMeta } from '@/server/onboarding-auth';
 
 export const runtime = 'nodejs';
@@ -67,9 +68,6 @@ export async function POST(req: NextRequest) {
     if (!branch) return Response.json({ error: 'Branch not found.', reason: 'not_found' }, { status: 404 });
   }
   const existing = await findUserByEmail(parsed.email);
-  if (existing) {
-    return Response.json({ error: 'Someone already uses that email on Flavrly. Use a different email for this staff login.', reason: 'email_taken' }, { status: 409 });
-  }
 
   const role = Role[parsed.role];
   const tempPassword = generateTempPassword(14);
@@ -77,7 +75,10 @@ export async function POST(req: NextRequest) {
 
   let user: { id: string; email: string | null; name: string | null };
   try {
-    user = await prisma.$transaction(async (tx) => {
+    if (existing && !(await restoreStaffAccess(scope.restaurant.id, existing.id, { ...parsed, passwordHash }))) {
+      return Response.json({ error: 'Someone already uses that email on Flavrly. Use a different email for this staff login.', reason: 'email_taken' }, { status: 409 });
+    }
+    user = existing ? { id: existing.id, email: existing.email, name: parsed.name } : await prisma.$transaction(async (tx) => {
       const u = await tx.user.create({
         data: { email: parsed.email, name: parsed.name, passwordHash, mustChangePassword: true, role },
         select: { id: true, email: true, name: true },
@@ -93,13 +94,13 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 
-  await audit('user.create', {
+  await audit(existing ? 'user.role.change' : 'user.create', {
     actorId: scope.session.user.id,
     actorRole: scope.session.user.role,
     restaurantId: scope.restaurant.id,
     entityType: 'User',
     entityId: user.id,
-    after: { email: user.email, role, via: 'onboarding', branchId: parsed.branchId ?? null },
+    after: { email: user.email, role, via: 'onboarding', branchId: parsed.branchId ?? null, ...(existing ? { accessRestored: true } : {}) },
     ...auditMeta(req),
   });
 

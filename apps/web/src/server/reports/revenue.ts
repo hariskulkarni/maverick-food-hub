@@ -11,6 +11,7 @@
  * DELIVERY_FAILED (terminal, refund path) and the REFUND_* funnel.
  */
 import { OrderStatus } from '@prisma/client';
+import { clampTwo } from '@/lib/utils';
 
 export const REVENUE_STATUSES: OrderStatus[] = [
   OrderStatus.RECEIVED,
@@ -29,6 +30,16 @@ export const REVENUE_STATUSES: OrderStatus[] = [
 
 /** Prisma `status` filter for revenue-counting orders. */
 export const REVENUE_STATUS_FILTER = { in: REVENUE_STATUSES };
+
+/** The parts of an order's value, for a Prisma `select` or `_sum`. */
+export const ORDER_VALUE = { subtotal: true, discountAmount: true, taxAmount: true, deliveryFee: true, packagingFee: true } as const;
+
+/**
+ * What an order (or a `_sum` of orders) sold for. `Order.total` is less: wallet money, points, the signup bonus and a
+ * table deposit are already taken off it, but they pay for the food like cash does.
+ */
+export const orderValue = (o: { [K in keyof typeof ORDER_VALUE]: unknown }) =>
+  clampTwo(Number(o.subtotal ?? 0) - Number(o.discountAmount ?? 0) + Number(o.taxAmount ?? 0) + Number(o.deliveryFee ?? 0) + Number(o.packagingFee ?? 0));
 
 /** Statuses that mean the order was cancelled at some point (incl. refunds that followed a cancellation are matched via cancelledAt). */
 export const CANCELLED_STATUSES: OrderStatus[] = [

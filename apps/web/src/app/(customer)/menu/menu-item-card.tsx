@@ -8,6 +8,7 @@ import { money } from '@/lib/utils';
 import { cleanText } from '@/lib/clean-text';
 import { imageFor } from '@/lib/food-images';
 import { useCart } from '../cart-context';
+import { MAX_PER_DISH } from '@/lib/checkout-helpers';
 import { CrossSellStrip } from './cross-sell-strip';
 import { PhotoViewer, usePhotoViewer, type DishPhoto } from './photo-viewer';
 import {
@@ -38,6 +39,9 @@ export interface MenuItemForCard {
   variants?: ModalVariant[];
   /** Add-on groups. When present (or variants present), tapping "Add" opens the customize modal. */
   modifierGroups?: ModalGroup[];
+  /** Set by the restaurant: a small mark beside the price. */
+  isPopular?: boolean;
+  isRecommended?: boolean;
   /** Set while the dish is outside its own schedule: shown instead of the Add button. */
   notServed?: string | null;
 }
@@ -64,7 +68,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
   const simpleLine = customizable ? undefined : itemLines[0];
 
   function addSelection(sel: AddToCartSelection) {
-    add(
+    const added = add(
       {
         id: item.id, // recomputed inside add() from the selection signature
         refId: item.id,
@@ -81,7 +85,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
       },
       sel.quantity
     );
-    setCustomizeOpen(false);
+    if (added) setCustomizeOpen(false);
   }
 
   // Tight, bulletproof layout — right column is 80 px on phones (was
@@ -151,17 +155,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
               </span>
             )}
           </div>
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className={`text-base font-semibold ${item.originalPrice ? 'text-primary' : 'text-foreground'}`}>{money(item.price)}</span>
-            {item.originalPrice && (
-              <>
-                <span className="text-xs text-muted-foreground line-through">{money(item.originalPrice)}</span>
-                <span className="inline-flex items-center rounded-full bg-warning/10 text-warning border border-warning/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider">
-                  {item.happyHourLabel ?? 'Happy Hour'}
-                </span>
-              </>
-            )}
-          </div>
+          <PriceRow item={item} />
           {description && (
             <p className="text-sm text-muted-foreground line-clamp-2 break-words max-w-full overflow-hidden">
               {description}
@@ -214,6 +208,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
                 <span className="text-base font-bold text-primary font-tabular-nums">{simpleLine.quantity}</span>
                 <button
                   className="h-full w-12 grid place-items-center text-primary hover:bg-primary/10 transition-colors"
+                  disabled={simpleLine.quantity >= MAX_PER_DISH}
                   onClick={() => setQty(simpleLine.id, simpleLine.quantity + 1)}
                   aria-label="Increase quantity"
                 >
@@ -247,17 +242,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
               </span>
             )}
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
-            <span className={`text-base font-semibold ${item.originalPrice ? 'text-primary' : 'text-foreground'}`}>{money(item.price)}</span>
-            {item.originalPrice && (
-              <>
-                <span className="text-xs text-muted-foreground line-through">{money(item.originalPrice)}</span>
-                <span className="inline-flex items-center rounded-full bg-warning/10 text-warning border border-warning/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider">
-                  {item.happyHourLabel ?? 'Happy Hour'}
-                </span>
-              </>
-            )}
-          </div>
+          <PriceRow item={item} className="mt-1.5" />
           {description && (
             <p className="mt-2 text-sm text-muted-foreground line-clamp-2 break-words max-w-full">
               {description}
@@ -332,7 +317,8 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
               <span className="text-xs font-bold text-primary font-tabular-nums">{simpleLine.quantity}</span>
               <button
                 className="h-full w-7 md:w-8 grid place-items-center text-primary hover:bg-primary/10 transition-colors"
-                onClick={() => setQty(simpleLine.id, simpleLine.quantity + 1)}
+                disabled={simpleLine.quantity >= MAX_PER_DISH}
+                  onClick={() => setQty(simpleLine.id, simpleLine.quantity + 1)}
                 aria-label="Increase quantity"
               >
                 <Plus className="size-3" />
@@ -374,6 +360,32 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
     </div>
   );
 }
+
+/** A dish with sizes costs what its size costs, so its own price is not shown. */
+function PriceRow({ item, className = '' }: { item: MenuItemForCard; className?: string }) {
+  const sizes = (item.variants ?? []).filter((v) => v.price > 0);
+  const onSale = sizes.filter((v) => v.isAvailable);
+  const prices = (onSale.length ? onSale : sizes).map((v) => v.price);
+  const lowest = Math.min(...prices);
+  return (
+    <div className={`flex items-baseline gap-2 flex-wrap ${className}`}>
+      <span className={`text-base font-semibold ${item.originalPrice ? 'text-primary' : 'text-foreground'}`}>
+        {!prices.length ? money(item.price) : prices.some((p) => p > lowest) ? <>from {money(lowest)}</> : money(lowest)}
+      </span>
+      {item.originalPrice && (
+        <>
+          {!prices.length && <span className="text-xs text-muted-foreground line-through">{money(item.originalPrice)}</span>}
+          <span className="inline-flex items-center rounded-full bg-warning/10 text-warning border border-warning/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider">
+            {item.happyHourLabel ?? 'Happy Hour'}
+          </span>
+        </>
+      )}
+      {item.isPopular && <span className={MARK}>Popular</span>}
+      {item.isRecommended && <span className={MARK}>Recommended</span>}
+    </div>
+  );
+}
+const MARK = 'inline-flex items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary';
 
 /** The dish photo; a button only when the dish has a photo of its own. */
 function PhotoButton({ name, onClick, children }: { name: string; onClick?: React.MouseEventHandler<HTMLElement>; children: React.ReactNode }) {

@@ -23,6 +23,8 @@ interface Props {
   /** 'image' (default) or 'video' — switches accepted types, size cap, preview. */
   kind?: 'image' | 'video';
   aspect?: 'square' | 'video' | 'wide';
+  /** What the upload address accepts. */
+  maxMb?: number;
   label?: string;
   hint?: string;
   /** Recommended image dimensions, e.g. "2600×1300 (2:1)". Surfaced prominently
@@ -33,7 +35,7 @@ interface Props {
 }
 
 const ASPECT_CLS: Record<NonNullable<Props['aspect']>, string> = {
-  square: 'aspect-square',
+  square: 'aspect-square max-w-xs',
   video:  'aspect-video',
   wide:   'aspect-[3/1]'
 };
@@ -45,6 +47,7 @@ export function ImageUploader({
   uploadUrl = '/api/admin/upload',
   kind = 'image',
   aspect = 'video',
+  maxMb = kind === 'video' ? 50 : 8,
   label,
   hint,
   recommended,
@@ -74,15 +77,14 @@ export function ImageUploader({
     setImgLoadFailed(false);
   }, [value, localPreview]);
 
-  const MAX_BYTES = kind === 'video' ? 50 * 1024 * 1024 : 8 * 1024 * 1024;
   async function upload(file: File) {
     setError(null);
     if (!file.type.startsWith(kind + '/')) {
       setError(kind === 'video' ? 'Only video files are supported.' : 'Only image files are supported.');
       return;
     }
-    if (file.size > MAX_BYTES) {
-      setError(`File too large — max ${MAX_BYTES / 1024 / 1024} MB.`);
+    if (file.size > maxMb * 1024 * 1024) {
+      setError(`File too large — max ${maxMb} MB.`);
       return;
     }
     // Instant preview
@@ -240,7 +242,7 @@ export function ImageUploader({
                 <ImageIcon className="size-5 text-muted-foreground" />
               </div>
               <div className="text-sm font-medium">{kind === 'video' ? 'Drop a video or click to upload' : 'Drop an image or click to upload'}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{kind === 'video' ? 'MP4, WebM, MOV, OGG · max 50 MB' : 'JPG, PNG, WebP, GIF, AVIF · max 8 MB'}</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">{kind === 'video' ? `MP4, WebM, MOV, OGG · max ${maxMb} MB` : `JPG, PNG, WebP, GIF, AVIF · max ${maxMb} MB`}</div>
               {recommended && (
                 <div className="mt-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                   Recommended: {recommended}
@@ -299,7 +301,7 @@ export function ImageUploader({
       )}
       {/* Recommended size stays visible even after upload, so editors can
           double-check at a glance whether the image they picked fits the slot. */}
-      {!error && recommended && (
+      {!error && value && recommended && (
         <p className="text-[11px] text-muted-foreground">
           <span className="font-medium text-foreground">Recommended:</span> {recommended}
         </p>

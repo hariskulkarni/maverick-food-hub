@@ -1,6 +1,6 @@
 import { prisma } from './db';
 import { OrderStatus, PaymentMethod } from '@prisma/client';
-import { REVENUE_STATUS_FILTER } from './reports/revenue';
+import { ORDER_VALUE, orderValue, REVENUE_STATUS_FILTER } from './reports/revenue';
 import { istStartOfDay, istEndOfDay, istDayKey, istHour, lastIstDayKeys } from '@/lib/ist';
 
 // Day boundaries are IST (restaurants run on IST; the server may not) — P1-8.
@@ -20,7 +20,7 @@ export async function dashboardKpis(branches: Branches) {
     // "Orders today" counts real orders only (same include-list as revenue).
     prisma.order.count({ where: { branchId, placedAt: { gte: today, lte: todayEnd }, status: REVENUE_STATUS_FILTER } }),
     prisma.order.aggregate({
-      _sum: { total: true },
+      _sum: ORDER_VALUE,
       where: { branchId, placedAt: { gte: today, lte: todayEnd }, status: REVENUE_STATUS_FILTER }
     }),
     prisma.order.count({ where: { branchId, status: { in: [OrderStatus.RECEIVED] } } }),
@@ -28,7 +28,7 @@ export async function dashboardKpis(branches: Branches) {
   ]);
   return {
     todayOrders,
-    todayRevenue: Number(todayPaid._sum.total ?? 0),
+    todayRevenue: orderValue(todayPaid._sum),
     pending,
     activeDeliveries
   };
@@ -38,22 +38,25 @@ export async function salesSeries(branches: Branches, days = 14) {
   const keys = lastIstDayKeys(days);
   const rows = await prisma.order.findMany({
     where: { branchId: inBranches(branches), placedAt: { gte: istStartOfDay(keys[0]) }, status: REVENUE_STATUS_FILTER },
-    select: { placedAt: true, total: true }
+    select: { placedAt: true, ...ORDER_VALUE }
   });
   const buckets = new Map<string, number>(keys.map((k) => [k, 0]));
   for (const r of rows) {
     const k = istDayKey(r.placedAt);
-    if (buckets.has(k)) buckets.set(k, (buckets.get(k) ?? 0) + Number(r.total));
+    if (buckets.has(k)) buckets.set(k, (buckets.get(k) ?? 0) + orderValue(r));
   }
   return Array.from(buckets.entries()).map(([day, revenue]) => ({ day, revenue }));
 }
+
+/** The last 30 days, like the other figures beside the lists. Free gifts were not sold. */
+const soldLately = (branchId: string | { in: string[] }) => ({ isFreebie: false, order: { branchId, placedAt: { gte: daysAgo(30) }, status: REVENUE_STATUS_FILTER } });
 
 export async function bestSellers(branches: Branches, limit = 8) {
   const branchId = inBranches(branches);
   const rows = await prisma.orderItem.groupBy({
     by: ['name'],
     _sum: { quantity: true },
-    where: { order: { branchId, status: REVENUE_STATUS_FILTER } },
+    where: soldLately(branchId),
     orderBy: { _sum: { quantity: 'desc' } },
     take: limit
   });
@@ -65,7 +68,7 @@ export async function leastSellers(branches: Branches, limit = 8) {
   const rows = await prisma.orderItem.groupBy({
     by: ['name'],
     _sum: { quantity: true },
-    where: { order: { branchId, status: REVENUE_STATUS_FILTER } },
+    where: soldLately(branchId),
     orderBy: { _sum: { quantity: 'asc' } },
     take: limit
   });
@@ -133,12 +136,12 @@ export async function customerInsights(branches: Branches) {
   const rows = await prisma.order.groupBy({
     by: ['customerId'],
     _count: { _all: true },
-    _sum: { total: true },
+    _sum: ORDER_VALUE,
     where: { branchId, status: REVENUE_STATUS_FILTER }
   });
   const totalOrders = rows.reduce((s, r) => s + r._count._all, 0);
   const repeatRate = rows.length ? rows.filter((r) => r._count._all > 1).length / rows.length : 0;
-  const aov = totalOrders ? rows.reduce((s, r) => s + Number(r._sum.total ?? 0), 0) / totalOrders : 0;
+  const aov = totalOrders ? rows.reduce((s, r) => s + orderValue(r._sum), 0) / totalOrders : 0;
   const avgFreq = rows.length ? totalOrders / rows.length : 0;
   return {
     customers: rows.length,

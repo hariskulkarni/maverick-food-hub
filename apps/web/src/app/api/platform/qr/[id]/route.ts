@@ -6,7 +6,7 @@
  * the legacy `saffron-*` rows whose restaurant was renamed without re-minting).
  */
 import { NextRequest } from 'next/server';
-import { parseJsonBody } from '@/server/http/validate';
+import { jsonError, parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
@@ -54,13 +54,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!input.ok) return input.response;
   const body = input.data;
   const before = await prisma.qrCode.findUnique({ where: { id }, select: { isActive: true } });
+  if (!before) return jsonError('This QR code no longer exists. Refresh the page.', 404);
   const qr = await prisma.qrCode.update({ where: { id }, data: { isActive: body.isActive } });
   await audit('platform.qr.toggle', {
     actorId: session.user.id,
     actorRole: session.user.role,
     entityType: 'QrCode',
     entityId: id,
-    before: { isActive: before?.isActive },
+    before: { isActive: before.isActive },
     after: { isActive: qr.isActive },
   });
   return Response.json({ qr }, { headers: NO_STORE });

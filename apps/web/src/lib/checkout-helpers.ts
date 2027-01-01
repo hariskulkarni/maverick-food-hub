@@ -5,6 +5,15 @@ import { money } from './utils';
 
 export const PICKUP_PREPAID = 'Pickup orders are paid online before the restaurant starts cooking. Please pay online, or choose delivery.';
 
+/** Most pieces of one dish in an order. The order and quote APIs refuse more. */
+export const MAX_PER_DISH = 50;
+/** Most rupees of the wallet one order may use. Points have LOYALTY_MAX_REDEEM_PER_ORDER. */
+export const WALLET_MAX_PER_ORDER = 500;
+/** How far ahead an order may be scheduled. */
+export const MAX_SCHEDULE_DAYS = 7;
+export const tooFarAhead = (when: Date, now = Date.now()) => when.getTime() > now + MAX_SCHEDULE_DAYS * 86_400_000;
+export const TOO_FAR_AHEAD = 'You can schedule an order up to 7 days ahead.';
+
 export type CheckoutMethod = 'RAZORPAY' | 'PHONEPE' | 'COD' | 'WALLET';
 
 /**
@@ -84,6 +93,8 @@ export function orderPaymentState(order: {
   paymentMethod?: string | null;
   payments?: { status: string; method: string }[];
 }): OrderPaymentState {
+  // Refunded in parts, say to the wallet and the card, the payment itself still reads as captured.
+  if (order.status === 'REFUNDED') return 'REFUNDED';
   // An online payment row outranks the order's method: cash orders can be paid online at the door.
   const online = (order.payments ?? []).filter((p) => p.method === 'RAZORPAY' || p.method === 'PHONEPE');
   if (online.some((p) => p.status === 'CAPTURED')) return 'PAID';

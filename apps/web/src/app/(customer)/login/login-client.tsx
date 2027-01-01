@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { CodeSendError, resendCodeOnWhatsApp, sendLoginCode, signInWithCode, type SentCode } from '@/lib/login-code';
-import { OTP_LENGTH } from '@/lib/customer-auth';
+import { OTP_LENGTH, isValidIndianMobile } from '@/lib/customer-auth';
 import { User, ChefHat, ShieldCheck } from 'lucide-react';
 import { RoleTile } from '@/components/auth/role-tile';
 import { MarketingPanel } from '@/components/auth/marketing-panel';
@@ -149,7 +149,7 @@ export function LoginClient({
   }
 
   async function sendOtp(onWhatsApp = false) {
-    if (!/^\+?\d{10,15}$/.test(phone)) return setPhoneError('Enter your 10-digit mobile number.');
+    if (!isValidIndianMobile(phone)) return setPhoneError('Enter your 10-digit mobile number.');
     setPhoneError(null);
     setBusy(true);
     try {
@@ -467,7 +467,7 @@ export function LoginClient({
                       <div className="rounded-xl border bg-muted/30 p-4 text-sm">
                         <div className="font-semibold">Choose a new password</div>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Your password was reset by a platform super admin. Set your own password to continue.
+                          This is a temporary password. Set your own password to continue.
                         </p>
                       </div>
                       <div>

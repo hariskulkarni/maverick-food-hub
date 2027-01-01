@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { DecoyField } from '../decoy-field';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,9 +30,9 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
       <Card><CardContent className="p-6 text-center">
         <h2 className="display text-2xl font-semibold">Application received.</h2>
         <p className="mt-2 text-muted-foreground">
-          We have your details, and our team will look at them. To see if you are approved, check your status or sign in at
+          We have your details, and our team will look at them. To see if you are approved, check your status or sign in on the
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so the login page gets its own stricter script policy */}
-          <a href="/rider/login" className="text-primary underline ml-1">/rider/login</a> with <strong>{data.phone}</strong>.
+          <a href="/rider/login" className="text-primary underline ml-1">rider sign-in page</a> with <strong translate="no">{data.phone}</strong>.
         </p>
       </CardContent></Card>
     );
@@ -68,9 +68,9 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
           <Field label="Mobile number" value={data.phone} onChange={(v) => setData({ ...data, phone: v })} placeholder="+919876500099" required />
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Vehicle</Label>
+              <Label htmlFor="rider-vehicle">Vehicle</Label>
               <Select value={data.vehicleType} onValueChange={(v) => setData({ ...data, vehicleType: v })}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="rider-vehicle" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="BIKE">Bike</SelectItem>
                   <SelectItem value="SCOOTER">Scooter</SelectItem>
@@ -82,8 +82,8 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
             <Field label="Vehicle number" value={data.vehicleNumber} onChange={(v) => setData({ ...data, vehicleNumber: v })} />
           </div>
           <div>
-            <Label>Anything else (availability, zones)</Label>
-            <Textarea className="mt-1" rows={3} value={data.notes} onChange={(e) => setData({ ...data, notes: e.target.value })} />
+            <Label htmlFor="rider-notes">Anything else (availability, zones)</Label>
+            <Textarea id="rider-notes" className="mt-1" rows={3} maxLength={2000} value={data.notes} onChange={(e) => setData({ ...data, notes: e.target.value })} />
           </div>
           <DecoyField ref={decoy} />
           <Button type="submit" disabled={busy} className="w-full" size="lg">
@@ -96,10 +96,11 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
 }
 
 function Field({ label, value, onChange, ...rest }: { label: string; value: string; onChange: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const id = useId();
   return (
     <div>
-      <Label>{label}</Label>
-      <Input className="mt-1" value={value} onChange={(e) => onChange(e.target.value)} {...(rest as any)} />
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} className="mt-1" value={value} onChange={(e) => onChange(e.target.value)} {...(rest as any)} />
     </div>
   );
 }

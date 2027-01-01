@@ -21,11 +21,11 @@ export const GET = reportRoute(async (req: NextRequest) => {
     select: { menuItemId: true, comboId: true, name: true, quantity: true, unitPrice: true }
   });
 
-  const agg = new Map<string, { id: string; name: string; qty: number; revenue: number }>();
+  const agg = new Map<string, { name: string; qty: number; revenue: number }>();
   for (const i of items) {
     // Group by menuItemId | comboId | name fallback.
     const id = i.menuItemId ?? i.comboId ?? `name:${i.name}`;
-    const row = agg.get(id) ?? { id, name: i.name, qty: 0, revenue: 0 };
+    const row = agg.get(id) ?? { name: i.name, qty: 0, revenue: 0 };
     row.qty += i.quantity;
     row.revenue += Number(i.unitPrice) * i.quantity;
     agg.set(id, row);
@@ -33,14 +33,14 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   const rows = Array.from(agg.values())
     .sort((a, b) => b.revenue - a.revenue)
-    .map((r) => [r.id, r.name, r.qty, r.revenue.toFixed(2)]);
+    .map((r) => [r.name, r.qty, r.revenue.toFixed(2)]);
 
   return deliverReport({
     format,
     from,
     to,
     owner,
-    headers: ['itemId', 'name', 'qtySold', 'revenue'],
+    headers: ['Dish', 'Quantity sold', 'Sales'],
     rows,
     basename: 'item-sales'
   });

@@ -7,7 +7,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
-import { postMessage, serializeConversation } from '@/server/rider-messaging';
+import { messageTooLong, postMessage, serializeConversation } from '@/server/rider-messaging';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -72,13 +72,15 @@ export async function POST(
 
   let body: { body?: unknown };
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return Response.json({ error: 'Invalid request body' }, { status: 400 });
   }
 
   const text = typeof body.body === 'string' ? body.body.trim() : '';
   if (!text) return Response.json({ error: 'Reply cannot be empty' }, { status: 400 });
+  const tooLong = messageTooLong(text);
+  if (tooLong) return tooLong;
 
   await postMessage(id, 'ADMIN', restaurant.name ?? session.user.name ?? null, text);
 

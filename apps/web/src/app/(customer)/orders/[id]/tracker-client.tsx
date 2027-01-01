@@ -15,10 +15,11 @@ import { ReorderButton } from '../reorder-button';
 import { FeedbackDialog, type FeedbackLite } from '../feedback-dialog';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
-import { isUnpaid } from '@/lib/kot';
+import { apiErrorMessage, canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
+import { isUnpaid, itemOptions } from '@/lib/kot';
+import { googleMapsUrl } from '@/lib/geo/place';
 import { usePayNow } from '../use-pay-now';
-import { PaymentCard, type RefundView } from './payment-card';
+import { PaymentCard, type BenefitsReturned, type RefundView } from './payment-card';
 import { stageEtaMinutes } from './stage-eta';
 import { PrepTimer } from '@/components/orders/prep-time';
 import { isCooking, prepMessage } from '@/lib/prep-time';
@@ -34,6 +35,7 @@ export function OrderTrackerClient({
   order: initial,
   refunds = [],
   noRefund = false,
+  returned,
   existingFeedback: initialFeedback = null,
   deliveredAt = null,
   feedbackWindowEndsAt = null,
@@ -43,6 +45,7 @@ export function OrderTrackerClient({
   order: any;
   refunds?: RefundView[];
   noRefund?: boolean;
+  returned?: BenefitsReturned;
   existingFeedback?: FeedbackLite | null;
   deliveredAt?: string | null;
   feedbackWindowEndsAt?: string | null;
@@ -70,14 +73,15 @@ export function OrderTrackerClient({
     onMessage: (evt: any) => {
       if (evt.kind === 'status') {
         setOrder((o: any) => ({ ...o, status: evt.status, estimatedReadyAt: evt.estimatedReadyAt ?? o.estimatedReadyAt, statusEvents: [...(o.statusEvents ?? []), { status: evt.status, createdAt: evt.at }] }));
-        // Payment and refund details are not in the event, so load them.
-        if (/^(PAYMENT|RECEIVED|CANCELLED|REFUND)/.test(evt.status)) router.refresh();
+        // Payment, refund and rider details are not in the event, so load them.
+        router.refresh();
         // Push-style toast on RIDER_REACHED_CUSTOMER — fires once per order.
         if (evt.status === 'RIDER_REACHED_CUSTOMER' && !reachedFiredRef.current.has(order.id)) {
           reachedFiredRef.current.add(order.id);
           toast.success('Your rider is at the door — please head out with your OTP.');
         }
       }
+      if (evt.kind === 'assigned') router.refresh();
       if (evt.kind === 'eta' && evt.readyAt) setOrder((o: any) => ({ ...o, estimatedReadyAt: evt.readyAt }));
       if (evt.kind === 'location') {
         const pos = { lat: evt.lat, lng: evt.lng };
@@ -148,7 +152,9 @@ export function OrderTrackerClient({
       : null
   ), [order.address?.latitude, order.address?.longitude]);
 
-  const liveEta = onTheWay && eta?.etaMin != null ? { ...eta, minutes: eta.etaMin, estimate: eta.routeSource !== 'road' } : null;
+  // At the door, or when the customer was not reached, there is no arrival left to announce.
+  const riding = order.status === 'PICKED_UP' || order.status === 'OUT_FOR_DELIVERY';
+  const liveEta = riding && eta?.etaMin != null ? { ...eta, minutes: eta.etaMin, estimate: eta.routeSource !== 'road' } : null;
 
   const steps = orderSteps(order.fulfillmentType);
   const label = (status: string) => customerStatusLabel(status, order.fulfillmentType);
@@ -181,6 +187,7 @@ export function OrderTrackerClient({
             <span>Order <span className="font-mono">{order.code}</span></span>
             <OrderStatusBadge status={underReview ? events.at(-1)?.status ?? order.status : order.status} fulfillmentType={order.fulfillmentType} />
           </h1>
+          {order.branch?.restaurant && <p className="font-medium" translate="no">{order.branch.restaurant.name}</p>}
           <p className="text-sm text-muted-foreground">Placed {fmtDate(order.placedAt)}</p>
           {isTerminal && order.cancelReason && <p className="mt-1 text-sm">Why it was cancelled: {order.cancelReason}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -333,7 +340,10 @@ export function OrderTrackerClient({
             <ul className="space-y-2 text-sm">
               {order.items.map((i: any) => (
                 <li key={i.id} className="flex justify-between">
-                  <span>{i.quantity}× {i.name}</span>
+                  <span>
+                    {i.quantity}× {i.name}
+                    {itemOptions(i) && <span className="block text-xs text-muted-foreground" translate="no">{itemOptions(i)}</span>}
+                  </span>
                   <span className="font-medium">{exactMoney(Number(i.unitPrice) * i.quantity)}</span>
                 </li>
               ))}
@@ -358,7 +368,9 @@ export function OrderTrackerClient({
         </Card>
 
         <div className="space-y-4">
-          <PaymentCard order={order} refunds={refunds} noRefund={noRefund} />
+          <PaymentCard order={order} refunds={refunds} noRefund={noRefund} returned={returned} />
+
+          {order.fulfillmentType === 'PICKUP' && !isDelivered && !isTerminal && order.branch?.line1 && <CollectFromCard branch={order.branch} />}
 
           {order.address && (
             <Card className="card-lift">
@@ -710,6 +722,27 @@ function DeliveryOtpCard({ otp, status }: { otp: string; status: string }) {
   );
 }
 
+function CollectFromCard({ branch }: { branch: any }) {
+  const address = `${branch.line1}, ${branch.city} ${branch.postalCode}`;
+  const map = branch.latitude != null && branch.longitude != null
+    ? googleMapsUrl({ lat: branch.latitude, lng: branch.longitude })
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${branch.restaurant.name}, ${address}`)}`;
+  return (
+    <Card className="card-lift">
+      <CardContent className="p-5">
+        <h3 className="font-semibold mb-2 flex items-center gap-2"><MapPin className="size-4 text-primary" /> Collect from</h3>
+        <p className="text-sm font-medium" translate="no">{branch.restaurant.name}</p>
+        {branch.name !== branch.restaurant.name && <p className="text-sm" translate="no">{branch.name}</p>}
+        <p className="text-sm text-muted-foreground" translate="no">{address}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild variant="outline" className="h-11"><a href={map} target="_blank" rel="noreferrer"><MapPin className="size-4" /> Open in Maps</a></Button>
+          {branch.phone && <Button asChild variant="outline" className="h-11"><a href={`tel:${branch.phone}`}><Phone className="size-4" /> Call the restaurant</a></Button>}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Row({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return <div className="flex justify-between"><dt className="text-muted-foreground">{label}</dt><dd className={accent}>{value}</dd></div>;
 }
@@ -850,6 +883,21 @@ function PayNowCard({ order }: { order: any }) {
     if (href === `/orders/${order.id}`) router.refresh();
     else router.push(href);
   }
+  const [cancelling, setCancelling] = useState(false);
+  async function cancel() {
+    if (!window.confirm('Cancel this order? Your coupon, wallet money and points come back at once.')) return;
+    setCancelling(true);
+    try {
+      const r = await fetch(`/api/orders/${order.id}/cancel`, { method: 'POST' });
+      if (r.ok) toast.success('Order cancelled');
+      else toast.error(apiErrorMessage(await r.text().catch(() => '')));
+      router.refresh();
+    } catch {
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setCancelling(false);
+    }
+  }
   return (
     <Card className={`mb-6 ${failed ? 'border-destructive/30 bg-destructive/5' : 'border-warning/30 bg-warning/5'}`}>
       <CardContent className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -864,9 +912,16 @@ function PayNowCard({ order }: { order: any }) {
           </p>
         </div>
         {!held && (
-          <Button size="lg" className="w-full shrink-0 sm:w-auto" onClick={pay} disabled={busy}>
-            {busy ? 'Opening payment…' : `Pay now · ${exactMoney(Number(order.total))}`}
-          </Button>
+          <div className="flex shrink-0 flex-col gap-2">
+            <Button size="lg" className="w-full sm:w-auto" onClick={pay} disabled={busy || cancelling}>
+              {busy ? 'Opening payment…' : `Pay now · ${exactMoney(Number(order.total))}`}
+            </Button>
+            {order.source !== 'PHONE' && (
+              <Button variant="ghost" className="h-11 w-full sm:w-auto" onClick={cancel} disabled={busy || cancelling}>
+                {cancelling ? 'Cancelling…' : 'Cancel this order'}
+              </Button>
+            )}
+          </div>
         )}
       </CardContent>
     </Card>

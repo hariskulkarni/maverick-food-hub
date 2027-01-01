@@ -36,6 +36,8 @@ Background tracking stops by itself when:
 - you go offline on **Home**;
 - you sign out.
 
+An unfinished delivery is duty, also when you are offline. If you open a delivery you have not finished, sharing starts again until that delivery ends.
+
 When a delivery ends and you are still online, the app keeps sharing your location so you can get the next order.
 
 You can also change Flavrly's location permission to **While using the app** in your phone settings. Tracking then only runs while the app is open.

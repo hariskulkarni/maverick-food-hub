@@ -30,8 +30,8 @@ describe('parseDevice', () => {
     ['running apps', { ...good, runningApps: ['x'] }],
     ['call state', { ...good, callState: 'OFFHOOK' }],
     ['call log', { ...good, calls: [] }],
-  ])('rejects the whole object when it carries %s', (_label, body) => {
-    expect(parseDevice(body)).toBeNull();
+  ])('ignores %s and keeps the known fields', (_label, body) => {
+    expect(parseDevice(body)).toEqual(good);
   });
 
   it.each([
@@ -42,9 +42,16 @@ describe('parseDevice', () => {
     ['unknown generation', { cellGen: '6g' }],
     ['over-long model', { model: 'x'.repeat(81) }],
     ['wrong type', { charging: 'yes' }],
+    ['unknown permission', { locationPermission: 'SOMETIMES' }],
+    ['too many queued', { queued: 5001 }],
     ['not an object', 'device'],
   ])('rejects %s', (_label, body) => {
     expect(parseDevice(body)).toBeNull();
+  });
+
+  it('accepts the phone status fields', () => {
+    const health = { locationPermission: 'WHILE_USING', preciseLocation: false, gpsOn: true, powerSaver: true, batteryOptimised: true, notifications: false, queued: 12 };
+    expect(parseDevice(health)).toEqual(health);
   });
 
   it('treats absent / empty as no context', () => {
