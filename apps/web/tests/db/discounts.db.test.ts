@@ -116,7 +116,8 @@ describe('the cart promises what the order charges', () => {
     await offer(s, { code: mine, autoApply: false, flatOff: 80, usageLimit: 9, createdById: null });
     const r = await promisedAndCharged(s, await customer());
     expect(r.discount).toBe(0);
-    expect(r.list.map((e: any) => e.offer.code)).toEqual([mine]);
+    // Platform offers of other tests in this database may be listed too.
+    expect(r.list.map((e: any) => e.offer.code).filter((c: string) => !c?.startsWith('FIRST-'))).toEqual([mine]);
     expect(JSON.stringify(r.list)).not.toMatch(/usedCount|usageLimit|createdById/);
   });
 

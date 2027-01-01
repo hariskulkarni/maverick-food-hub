@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Minus, Plus, Trash2, ShoppingBag, Gift, ChevronDown, Tag } from 'lucide-react';
 import { money } from '@/lib/utils';
+import { MAX_PER_DISH } from '@/lib/checkout-helpers';
 import { FOOD_FALLBACK } from '@/lib/food-images';
 import { Textarea } from '@/components/ui/textarea';
 import { useEffect, useState } from 'react';
@@ -46,8 +47,7 @@ function useSignupBonusPreview(cartSubtotal: number) {
 }
 
 export function CartClient({ branchId }: { branchId: string | null }) {
-  const { lines, setQty, remove, subtotal: cartSubtotal } = useCart();
-  const [notes, setNotes] = useState('');
+  const { lines, count, setQty, remove, subtotal: cartSubtotal, hydrated, note: notes, setNote: setNotes } = useCart();
   // The branch the cart's items actually belong to. Lines carry their branchId
   // at add-time; we use that so offers/coupons scope to the RIGHT restaurant.
   // Falls back to the server-resolved branch for legacy carts (items added
@@ -55,7 +55,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
   const effectiveBranchId = lines.find((l) => l.branchId)?.branchId ?? branchId;
 
   // Prices and discounts come from the checkout quote, so the cart never promises anything else than checkout charges.
-  const { code, setCode, quote, error: quoteError, loading } = useCartQuote(effectiveBranchId, lines);
+  const { code, setCode, quote, error: quoteError, errorLine, loading } = useCartQuote(effectiveBranchId, lines);
   const fresh = loading ? null : quote;
   const unitPrice = (i: number) => fresh?.unitPrices[i] ?? lines[i].unitPrice;
   const subtotal = fresh?.subtotal ?? cartSubtotal;
@@ -66,6 +66,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
   // Combined savings for the celebration: signup bonus + offer/coupon savings.
   const totalSavings = bonusOff + offerSavings;
 
+  if (!hydrated) return <div className="container py-12" aria-busy="true" />;
   if (lines.length === 0)
     return (
       <div className="container py-12">
@@ -104,7 +105,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
     <div className="container py-6 md:py-8 grid gap-6 md:gap-8 md:grid-cols-[1fr_360px] pb-[120px] md:pb-8">
       <section>
         <h1 className="display text-xl md:text-2xl font-semibold mb-4">
-          Your cart ({lines.length} item{lines.length === 1 ? '' : 's'})
+          Your cart ({count} item{count === 1 ? '' : 's'})
         </h1>
 
         {/* Savings celebration — confetti + splash popup + replayable chip. */}
@@ -146,6 +147,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                       </div>
                     )}
                     <div className="mt-1 text-sm text-muted-foreground">{money(unitPrice(i))} each</div>
+                    {errorLine === i && !loading && <p role="alert" className="mt-1 text-sm text-destructive break-words">{quoteError}</p>}
                   </div>
                 </div>
                 {/* Phone: full-width stepper-and-total bar under the text.
@@ -164,6 +166,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                     <button
                       className="h-11 w-11 md:h-8 md:w-8 grid place-items-center hover:bg-accent"
                       aria-label="Increase"
+                      disabled={l.quantity >= MAX_PER_DISH}
                       onClick={() => setQty(l.id, l.quantity + 1)}
                     >
                       <Plus className="size-4" />
@@ -176,7 +179,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
           </CardContent>
         </Card>
 
-        {quoteError && !loading && (
+        {quoteError && errorLine === undefined && !loading && (
           <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive break-words">{quoteError}</div>
         )}
 
@@ -187,8 +190,9 @@ export function CartClient({ branchId }: { branchId: string | null }) {
 
         <Card className="mt-4 rounded-2xl md:rounded-xl">
           <CardContent className="p-4">
-            <label className="text-sm font-medium">Notes for the kitchen</label>
+            <label htmlFor="kitchen-note" className="text-sm font-medium">Notes for the kitchen</label>
             <Textarea
+              id="kitchen-note"
               className="mt-2"
               rows={3}
               maxLength={500}
@@ -305,7 +309,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
       <div className="md:hidden fixed inset-x-0 cart-cta-bottom z-30 border-t bg-background/95 backdrop-blur safe-bottom">
         <div className="container py-3 flex items-center gap-3">
           <div className="flex-1 min-w-0">
-            <div className="text-[11px] text-muted-foreground">{lines.length} item{lines.length === 1 ? '' : 's'} · est. total</div>
+            <div className="text-[11px] text-muted-foreground">{count} item{count === 1 ? '' : 's'} · est. total</div>
             <div className="text-base font-semibold font-tabular-nums truncate">{money(totalDue)}+</div>
           </div>
           <Button asChild size="lg" className="h-12 px-5 rounded-full shadow-lg shadow-primary/30">

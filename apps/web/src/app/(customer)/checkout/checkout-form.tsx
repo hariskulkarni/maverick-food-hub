@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
 import { launchPayment } from '@/lib/launch-payment';
 import { loadRazorpay } from '@/lib/razorpay-checkout';
-import { apiErrorMessage, checkoutAttempt, exactMoney, lostReplyMessage, PICKUP_PREPAID, submitMethod, type CheckoutAttempt } from '@/lib/checkout-helpers';
+import { apiErrorMessage, checkoutAttempt, exactMoney, lostReplyMessage, MAX_SCHEDULE_DAYS, PICKUP_PREPAID, submitMethod, TOO_FAR_AHEAD, tooFarAhead, WALLET_MAX_PER_ORDER, type CheckoutAttempt } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 
 interface Addr { id: string; label: string; line1: string; line2?: string | null; city: string; postalCode: string; isDefault?: boolean; }
@@ -69,7 +69,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   /** Set while the restaurant is outside its opening hours, e.g. "Closed — opens Monday 11:00 AM". */
   closedLabel?: string | null;
 }) {
-  const { lines, clear } = useCart();
+  const { lines, clear, hydrated } = useCart();
   const router = useRouter();
   const [addressId, setAddressId] = useState<string>(addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? '');
   const [coupon, setCoupon] = useState('');
@@ -88,6 +88,10 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const [notes, setNotes] = useState(initialNotes);
   const [pricing, setPricing] = useState<any>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  /** The total shown belongs to the choices before the last change. */
+  const [quoting, setQuoting] = useState(true);
+  /** Counted up to ask for the price again. */
+  const [priceRound, setPriceRound] = useState(0);
   const [busy, setBusy] = useState(false);
   // Duplicate-click guard: a ref blocks a second click that lands before React
   // re-renders the disabled button, and stays set while the browser redirects to
@@ -156,10 +160,21 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const setPinHref = `/profile/addresses?edit=${encodeURIComponent(addressId)}&next=${backHere}`;
   const newAddressHref = `/profile/addresses/new?next=${backHere}`;
 
+  // Opened without a restaurant in the address, or with another one: the cart decides.
+  const cartBranchId = lines.find((l) => l.branchId)?.branchId;
+  const otherBranch = !!cartBranchId && cartBranchId !== branchId;
+  useEffect(() => {
+    if (!otherBranch) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set('branchId', cartBranchId!);
+    router.replace(`/checkout?${params}`);
+  }, [otherBranch, cartBranchId, router]);
+
   // Recalculate pricing whenever inputs change
   useEffect(() => {
-    if (lines.length === 0) return;
+    if (lines.length === 0 || otherBranch) return;
     let cancelled = false;
+    setQuoting(true);
     (async () => {
       const r = await fetch('/api/checkout/quote', {
         method: 'POST',
@@ -181,7 +196,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
           })),
           couponCode: appliedCoupon || undefined,
           autoCoupon: !autoDeclined,
-          walletApply: walletApply ? Math.min(walletBalance, 500) : 0,
+          walletApply: walletApply ? Math.min(walletBalance, WALLET_MAX_PER_ORDER) : 0,
           loyaltyApply: loyaltyApply ? Math.min(loyaltyPoints, LOYALTY_MAX_REDEEM_PER_ORDER) : 0
         })
       });
@@ -195,9 +210,9 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       if (!cancelled) { setPricing(j); setQuoteError(null); }
     })().catch(() => {
       if (!cancelled) { setPricing(null); setQuoteError('We could not price your cart. Check your connection and try again.'); }
-    });
+    }).finally(() => { if (!cancelled) setQuoting(false); });
     return () => { cancelled = true; };
-  }, [lines, addressId, appliedCoupon, autoDeclined, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType]);
+  }, [priceRound, otherBranch, lines, addressId, appliedCoupon, autoDeclined, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType]);
 
   // Re-check the qualifying freebie whenever the subtotal changes. Public
   // endpoint, resolved by restaurant slug — reuses the core selection engine.
@@ -233,6 +248,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     );
   }
 
+  if (!hydrated || otherBranch) return <div aria-busy="true" />;
   if (lines.length === 0) {
     return <div>Your cart is empty. <Link className="text-primary underline" href="/menu">Browse menu</Link></div>;
   }
@@ -260,6 +276,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       const when = istInputToDate(scheduledAt);
       if (Number.isNaN(when.getTime())) return toast.error('That scheduled time is invalid');
       if (when.getTime() <= Date.now()) return toast.error('Scheduled time must be in the future');
+      if (tooFarAhead(when)) return toast.error(TOO_FAR_AHEAD);
       scheduledForIso = when.toISOString();
     }
 
@@ -293,7 +310,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         paymentMethod: method,
         paymentRail: viaYoupi ? 'youpi' : undefined,
         customerNotes: notes,
-        walletApply: walletApply ? Math.min(walletBalance, 500) : 0,
+        walletApply: walletApply ? Math.min(walletBalance, WALLET_MAX_PER_ORDER) : 0,
         loyaltyApply: loyaltyApply ? Math.min(loyaltyPoints, LOYALTY_MAX_REDEEM_PER_ORDER) : 0,
         fulfillmentType,
         scheduledFor: scheduledForIso
@@ -307,7 +324,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...order, clientRequestId: attempt.current.id })
+        // The total shown goes along, so the server never charges another one unseen.
+        body: JSON.stringify({ ...order, clientRequestId: attempt.current.id, expectedTotal: pricing?.total })
       }).catch(lost);
       if (res.status === 403) {
         // No verified mobile yet → the phone step, then back to checkout.
@@ -319,8 +337,10 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         }
       }
       if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        if (text.includes('"TOTAL_CHANGED"')) setPriceRound((n) => n + 1);
         // P2-17: show the reason, never the raw JSON body.
-        throw new Error(apiErrorMessage(await res.text().catch(() => ''), 'Failed to place order'));
+        throw new Error(apiErrorMessage(text, 'Failed to place order'));
       }
       const data = await res.json().catch(lost);
       // The order exists now: whatever happens next, this form must not submit again.
@@ -451,6 +471,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                     // Local wall-clock time, as this input expects. The server's zone may differ.
                     suppressHydrationWarning
                     min={istInputValue(new Date(Date.now() + 60_000))}
+                    max={istInputValue(new Date(Date.now() + MAX_SCHEDULE_DAYS * 86_400_000))}
                     onChange={(e) => setScheduledAt(e.target.value)}
                   />
                 </div>
@@ -482,11 +503,11 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
           <CardContent className="p-5 space-y-3">
             <h3 className="font-semibold">Use rewards</h3>
             <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="flex items-center gap-2"><Wallet className="size-4" /><div className="text-sm">Wallet — {exactMoney(walletBalance)} available</div></div>
+              <div className="flex items-center gap-2"><Wallet className="size-4" /><div><div className="text-sm">Wallet — {exactMoney(walletBalance)} available</div><div className="text-xs text-muted-foreground">Up to {exactMoney(WALLET_MAX_PER_ORDER)} per order</div></div></div>
               <Switch checked={walletApply} onCheckedChange={setWalletApply} />
             </label>
             <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="flex items-center gap-2"><Sparkles className="size-4" /><div className="text-sm">Loyalty — {loyaltyPoints} pts (1 pt = ₹1)</div></div>
+              <div className="flex items-center gap-2"><Sparkles className="size-4" /><div><div className="text-sm">Loyalty — {loyaltyPoints} pts (1 pt = ₹1)</div><div className="text-xs text-muted-foreground">Up to {LOYALTY_MAX_REDEEM_PER_ORDER} pts per order</div></div></div>
               <Switch checked={loyaltyApply} onCheckedChange={setLoyaltyApply} />
             </label>
           </CardContent>
@@ -619,8 +640,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                 {blocked}
               </div>
             )}
-            <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || !!blocked || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
-              {busy ? 'Placing order…' : payingOnline && pricing?.total > 0 ? `Pay ${exactMoney(pricing.total)}` : `Place order · ${exactMoney(pricing?.total ?? 0)}`}
+            <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || quoting || !!blocked || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
+              {busy ? 'Placing order…' : quoting ? 'Working out the total…' : !pricing ? 'Place order' : payingOnline && pricing?.total > 0 ? `Pay ${exactMoney(pricing.total)}` : `Place order · ${exactMoney(pricing?.total ?? 0)}`}
             </Button>
             <p className="mt-2 text-xs text-muted-foreground text-center">By placing this order you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/refunds" className="underline">Refund Policy</Link>.</p>
           </CardContent>

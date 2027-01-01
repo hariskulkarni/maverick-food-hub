@@ -16,7 +16,7 @@ export function ComboAddButton({ id, name, price, imageUrl, branchId }: { id: st
       variant="outline"
       className="tap-press w-full sm:w-auto h-11 sm:h-9 rounded-lg border-2 border-primary bg-background text-primary font-bold uppercase tracking-wider text-xs shadow-sm hover:bg-primary/5"
       onClick={() => {
-        add({ id: 'combo:' + id, refId: id, kind: 'combo', branchId, name, unitPrice: price, imageUrl: imageUrl ?? undefined });
+        if (!add({ id: 'combo:' + id, refId: id, kind: 'combo', branchId, name, unitPrice: price, imageUrl: imageUrl ?? undefined })) return;
         toast.success(`Added "${name}" to cart`);
       }}
     >

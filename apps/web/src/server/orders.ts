@@ -28,8 +28,8 @@ import { notifyRidersOfNewOrder } from './rider-push';
 import { maybeOfferAsBatch } from './batch-dispatch';
 import { resolveQualifyingFreebie, grantFreebieTx, restoreFreebieStock } from './freebies';
 import { clampTwo } from '@/lib/utils';
-import { PICKUP_PREPAID } from '@/lib/checkout-helpers';
-import { loyaltyPointsForSubtotal } from '@/lib/loyalty';
+import { exactMoney, PICKUP_PREPAID, TOO_FAR_AHEAD, tooFarAhead, WALLET_MAX_PER_ORDER } from '@/lib/checkout-helpers';
+import { LOYALTY_MAX_REDEEM_PER_ORDER, loyaltyPointsForSubtotal } from '@/lib/loyalty';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from './happy-hours';
 import { refreshChallengeProgressForOrder } from './challenges';
 import { previewSignupBonusForUser, holdSignupBonusForOrder, commitSignupBonusForOrder, restoreSignupBonusForOrder } from './signup-bonus';
@@ -95,6 +95,12 @@ export class OrderTransitionError extends Error {}
 export class PgUnavailableError extends Error {}
 /** Checkout refused for a reason the customer can fix (bad method for the total, closed, …). HTTP 400. */
 export class CheckoutRejectedError extends Error {}
+/** The order costs something else than the customer saw. Nothing was ordered; they decide again with the new total. */
+export class TotalChangedError extends CheckoutRejectedError {
+  constructor(message: string, readonly total: number) {
+    super(message);
+  }
+}
 
 /** Assignment states that still hold a rider load slot. */
 const RIDER_ACTIVE_ASSIGNMENT: AssignmentStatus[] = [AssignmentStatus.PENDING, AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP];
@@ -126,6 +132,8 @@ export interface PlaceOrderInput {
   customerNotes?: string;
   walletApply?: number;
   loyaltyApply?: number;
+  /** The total the customer saw. Missing from pages opened before it was sent: those are not compared. */
+  expectedTotal?: number;
   /**
    * Fulfillment type. Defaults to DELIVERY (existing behaviour). PICKUP and
    * DINE_IN skip rider assignment + delivery fee. DINE_IN additionally
@@ -186,6 +194,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     if (scheduledForGuard.getTime() <= nowForHours.getTime()) {
       throw new CheckoutRejectedError('Scheduled time must be in the future.');
     }
+    if (tooFarAhead(scheduledForGuard, nowForHours.getTime())) throw new CheckoutRejectedError(TOO_FAR_AHEAD);
     if (!isScheduledTimeInsideOpenWindow((branch.hours ?? []) as any, scheduledForGuard)) {
       throw new CheckoutRejectedError(
         `Scheduled time is outside operating hours. ${openStatus.label}`,
@@ -477,8 +486,8 @@ export async function placeOrder(input: PlaceOrderInput) {
     ...basePrice,
     coupon,
     offers: offerWinners,
-    walletApplied: input.walletApply ?? 0,
-    loyaltyApplied: input.loyaltyApply ?? 0,
+    walletApplied: Math.min(input.walletApply ?? 0, WALLET_MAX_PER_ORDER),
+    loyaltyApplied: Math.min(input.loyaltyApply ?? 0, LOYALTY_MAX_REDEEM_PER_ORDER),
     signupBonusApplied: bonusPreview.appliedAmount
   });
 
@@ -501,6 +510,9 @@ export async function placeOrder(input: PlaceOrderInput) {
   }
   const finalTotal = reservation ? dineInTotal : priced.total;
   const finalDiscount = clampTwo(priced.discountAmount + dineInDiscountAdded);
+  if (input.expectedTotal != null && Math.round(finalTotal * 100) !== Math.round(input.expectedTotal * 100)) {
+    throw new TotalChangedError(`The total of your order is now ${exactMoney(finalTotal)}. Please check it and place the order again.`, finalTotal);
+  }
 
   // Flavrly PG (P0-2): every refusal createPgAttempt can know up front (₹0 total, no binding, caps,
   // velocity) is checked BEFORE the order transaction, so a refusal never leaves a PAYMENT_PENDING

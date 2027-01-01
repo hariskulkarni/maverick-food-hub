@@ -15,7 +15,7 @@ import { ReorderButton } from '../reorder-button';
 import { FeedbackDialog, type FeedbackLite } from '../feedback-dialog';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
+import { apiErrorMessage, canPayNow, exactMoney, orderPaymentState } from '@/lib/checkout-helpers';
 import { isUnpaid } from '@/lib/kot';
 import { usePayNow } from '../use-pay-now';
 import { PaymentCard, type RefundView } from './payment-card';
@@ -850,6 +850,21 @@ function PayNowCard({ order }: { order: any }) {
     if (href === `/orders/${order.id}`) router.refresh();
     else router.push(href);
   }
+  const [cancelling, setCancelling] = useState(false);
+  async function cancel() {
+    if (!window.confirm('Cancel this order? Your coupon, wallet money and points come back at once.')) return;
+    setCancelling(true);
+    try {
+      const r = await fetch(`/api/orders/${order.id}/cancel`, { method: 'POST' });
+      if (r.ok) toast.success('Order cancelled');
+      else toast.error(apiErrorMessage(await r.text().catch(() => '')));
+      router.refresh();
+    } catch {
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setCancelling(false);
+    }
+  }
   return (
     <Card className={`mb-6 ${failed ? 'border-destructive/30 bg-destructive/5' : 'border-warning/30 bg-warning/5'}`}>
       <CardContent className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -864,9 +879,16 @@ function PayNowCard({ order }: { order: any }) {
           </p>
         </div>
         {!held && (
-          <Button size="lg" className="w-full shrink-0 sm:w-auto" onClick={pay} disabled={busy}>
-            {busy ? 'Opening payment…' : `Pay now · ${exactMoney(Number(order.total))}`}
-          </Button>
+          <div className="flex shrink-0 flex-col gap-2">
+            <Button size="lg" className="w-full sm:w-auto" onClick={pay} disabled={busy || cancelling}>
+              {busy ? 'Opening payment…' : `Pay now · ${exactMoney(Number(order.total))}`}
+            </Button>
+            {order.source !== 'PHONE' && (
+              <Button variant="ghost" className="h-11 w-full sm:w-auto" onClick={cancel} disabled={busy || cancelling}>
+                {cancelling ? 'Cancelling…' : 'Cancel this order'}
+              </Button>
+            )}
+          </div>
         )}
       </CardContent>
     </Card>

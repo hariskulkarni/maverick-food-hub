@@ -58,11 +58,15 @@ export function CookieConsent() {
   useEffect(() => {
     if (!show || !ref.current) return;
     const el = ref.current;
-    const apply = () => { document.body.style.paddingBottom = `${el.offsetHeight}px`; };
+    const apply = () => {
+      document.body.style.paddingBottom = `${el.offsetHeight}px`;
+      // Bars fixed to the bottom (.cart-cta-bottom) move above it.
+      document.documentElement.style.setProperty('--cookie-bar', `${el.offsetHeight}px`);
+    };
     apply();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
     ro?.observe(el);
-    return () => { ro?.disconnect(); document.body.style.paddingBottom = ''; };
+    return () => { ro?.disconnect(); document.body.style.paddingBottom = ''; document.documentElement.style.removeProperty('--cookie-bar'); };
   }, [show]);
 
   if (!show) return null;

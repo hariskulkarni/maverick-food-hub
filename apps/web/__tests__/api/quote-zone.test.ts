@@ -37,7 +37,7 @@ beforeEach(() => {
     id: 'b1', restaurantId: 'r1', taxRatePct: 0, baseDeliveryFee: 30, perKmDeliveryFee: 10, packagingFee: 0, latitude: 12.9, longitude: 77.6
   });
   h.prisma.address.findFirst.mockResolvedValue({ id: 'a1', latitude: 12.9, longitude: 77.6, postalCode: '560001' });
-  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', price: 300, isAvailable: true });
+  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', price: 300, isAvailable: true, items: [] });
   h.rules.mockResolvedValue([]);
   h.session = { user: { id: 'u1' } };
   h.offers.loadAndApplyOffers.mockResolvedValue({ winners: [] });
@@ -147,7 +147,7 @@ describe('quote agrees with placeOrder (P1-7) and scopes lookups (P2-15)', () =>
   it('combo lookup is branch-scoped', async () => {
     h.terms.mockResolvedValue({ kind: 'legacy' });
     await call(body);
-    expect(h.prisma.combo.findFirst).toHaveBeenCalledWith({ where: { id: 'c1', branchId: 'b1' } });
+    expect(h.prisma.combo.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1', branchId: 'b1' } }));
   });
   it('an item or combo not orderable from this branch is a 400, not a silent ₹0 line', async () => {
     h.prisma.combo.findFirst.mockResolvedValue(null);

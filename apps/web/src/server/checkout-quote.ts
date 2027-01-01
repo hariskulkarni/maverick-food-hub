@@ -8,6 +8,8 @@ import { beyondServiceRadius, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from 
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
+import { WALLET_MAX_PER_ORDER } from '@/lib/checkout-helpers';
+import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 import { previewSignupBonusForUser } from '@/server/signup-bonus';
 import { isDishAvailableNow } from '@/server/category-availability';
 import { FIRST_ORDER_COUPON, isFirstOrderCoupon, isLegacyCouponUsable, ordersNeeded } from '@/server/coupons';
@@ -60,7 +62,7 @@ async function bestAutoCoupon(customerId: string, restaurantId: string, subtotal
   return best?.code ?? null;
 }
 
-/** `error`: a line cannot be ordered, so there is no total to show. */
+/** `error`: a line cannot be ordered, so there is no total to show. `line` is its place in the cart. */
 export async function quoteCart(body: QuoteInput) {
   const branch = await prisma.branch.findUniqueOrThrow({ where: { id: body.branchId } });
   const { customerId, address } = body;
@@ -74,7 +76,7 @@ export async function quoteCart(body: QuoteInput) {
   // previewed zone fee / min-order differ from what placeOrder charges/enforces.
   const hhNow = new Date();
   const hhRules = await loadRulesForRestaurant(branch.restaurantId, hhNow);
-  for (const it of body.items) {
+  for (const [line, it] of body.items.entries()) {
     if (it.menuItemId) {
       const m = await prisma.menuItem.findFirst({
         where: { id: it.menuItemId, branchId: body.branchId },
@@ -87,10 +89,10 @@ export async function quoteCart(body: QuoteInput) {
       });
       if (!m || !m.isAvailable) {
         // placeOrder refuses this line; a preview that silently drops it would show a wrong total.
-        return { error: m ? `Item not available: ${m.name}` : 'An item in your cart is no longer on this menu.' };
+        return { error: m ? `Item not available: ${m.name}` : 'An item in your cart is no longer on this menu.', line };
       }
       // Staff see this next to the price instead (see price() in phone-orders).
-      if (!body.phoneOrder && !isDishAvailableNow(m.availabilities, hhNow).available) return { error: `${m.name} is not served right now.` };
+      if (!body.phoneOrder && !isDishAvailableNow(m.availabilities, hhNow).available) return { error: `${m.name} is not served right now.`, line };
       {
         let selections;
         try {
@@ -108,26 +110,26 @@ export async function quoteCart(body: QuoteInput) {
             { selectedVariantId: it.selectedVariantId, selectedModifierOptionIds: it.selectedModifierOptionIds }
           );
         } catch (e) {
-          return { error: e instanceof Error ? e.message : 'Invalid selection' };
+          return { error: e instanceof Error ? e.message : 'Invalid selection', line };
         }
         const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
-        if (lineBasePrice + selections.modifierDelta <= 0) return { error: `${m.name} has no price yet, so it cannot be ordered.` };
+        if (lineBasePrice + selections.modifierDelta <= 0) return { error: `${m.name} has no price yet, so it cannot be ordered.`, line };
         const priced = priceForItem({ id: m.id, categoryId: m.category.id, price: lineBasePrice }, hhRules, hhNow);
         const unitPrice = clampTwo(priced.effectivePrice + selections.modifierDelta);
         lines.push({ menuItemId: m.id, categoryId: m.category.id, unitPrice, quantity: it.quantity });
       }
     } else if (it.comboId) {
       // P2-15: branch-scoped like placeOrder (a combo id from another branch is not orderable here).
-      const c = await prisma.combo.findFirst({ where: { id: it.comboId, branchId: body.branchId } });
-      if (!c || c.isAvailable === false) {
-        return { error: 'A combo in your cart is no longer available.' };
+      const c = await prisma.combo.findFirst({ where: { id: it.comboId, branchId: body.branchId }, include: { items: { select: { menuItem: { select: { isAvailable: true } } } } } });
+      if (!c || !c.isAvailable || c.items.some((i) => !i.menuItem.isAvailable)) {
+        return { error: 'A combo in your cart is no longer available.', line };
       }
       {
         const priced = priceForCombo({ id: c.id, price: Number(c.price) }, hhRules, hhNow);
         lines.push({ comboId: c.id, unitPrice: priced.effectivePrice, quantity: it.quantity });
       }
     } else {
-      return { error: 'An item in your cart is missing. Please add it again.' };
+      return { error: 'An item in your cart is missing. Please add it again.', line };
     }
   }
 
@@ -187,8 +189,8 @@ export async function quoteCart(body: QuoteInput) {
   });
   const r = pricing({
     ...base, coupon, offers,
-    walletApplied: body.walletApply,
-    loyaltyApplied: body.loyaltyApply,
+    walletApplied: Math.min(body.walletApply ?? 0, WALLET_MAX_PER_ORDER),
+    loyaltyApplied: Math.min(body.loyaltyApply ?? 0, LOYALTY_MAX_REDEEM_PER_ORDER),
     signupBonusApplied: bonusApplied
   });
   return {

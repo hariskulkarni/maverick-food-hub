@@ -136,6 +136,7 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 | Route path | Method(s) | Public/Private | Required role | Tenant-scoped? | Rate limit | Validation | Notes |
 |---|---|---|---|---|---|---|---|
 | `/api/orders` | POST | Private | signed-in | order tied to `customerId` | No | Yes | Place order. Server re-prices from IDs; client prices never trusted. |
+| `/api/orders/[id]/cancel` | POST | Private | signed-in (owner) | Self | No | Yes | Unpaid online orders only, after the gateway confirms that nothing was paid. |
 | `/api/orders/[id]/items` | GET | Private | signed-in (owner) | Self | No | n/a | 404 unless `order.customerId == user.id`. |
 | `/api/orders/[id]/confirm-mock-payment` | POST | Private | signed-in (owner) | Self | No | n/a | Owner-only; only flips a `mock`-provider PENDING payment. Dev/test path — see follow-ups. |
 | `/api/orders/[id]/location` | GET | Private | signed-in | owner OR ADMIN/KITCHEN/RIDER | No | n/a | CUSTOMER limited to own order and the latest point (no trail); staff by active restaurant, rider by assignment (`__tests__/server/order-location-route.test.ts`). |

@@ -5,12 +5,13 @@ import { auth } from '@/server/auth';
 import { quoteCart } from '@/server/checkout-quote';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { rateLimit } from '@/server/http/rate-limit';
+import { MAX_PER_DISH } from '@/lib/checkout-helpers';
 
 const Body = z.object({
   branchId: z.string(),
   addressId: z.string().optional(),
   fulfillmentType: z.enum(['DELIVERY', 'PICKUP', 'DINE_IN']).optional(),
-  items: z.array(z.object({ menuItemId: z.string().optional(), comboId: z.string().optional(), quantity: z.number().int().positive().max(50),
+  items: z.array(z.object({ menuItemId: z.string().optional(), comboId: z.string().optional(), quantity: z.number().int().positive().max(MAX_PER_DISH),
     selectedVariantId: z.string().optional().nullable(),
     selectedModifierOptionIds: z.array(z.string()).max(50).optional()
   })).max(100),
