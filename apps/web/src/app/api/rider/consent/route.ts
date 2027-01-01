@@ -4,6 +4,7 @@
  * is still shown somewhere, so nobody "accepts" a text they were not shown. Audited.
  *
  * GET /api/rider/consent — the rider agreement in every language, and whether this rider accepted it.
+ * `agreement` is null while the text is a draft.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -11,7 +12,7 @@ import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
-import { ACCEPTED_VERSIONS, RIDER_AGREEMENT } from '@/lib/rider-consent';
+import { ACCEPTED_VERSIONS, RIDER_AGREEMENT, RIDER_AGREEMENT_APPROVED } from '@/lib/rider-consent';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,7 @@ const Body = z.object({ kind: z.enum(['kyc', 'location', 'agreement']), version:
 export async function GET() {
   const session = await auth();
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (!RIDER_AGREEMENT_APPROVED) return Response.json({ agreement: null }, { headers: { 'Cache-Control': 'no-store' } });
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },
     select: { agreementVersion: true, agreementAt: true },
@@ -38,7 +40,7 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'kind and version are required' }, { status: 400 });
   const { kind, version } = parsed.data;
-  if (!ACCEPTED_VERSIONS[kind].includes(version)) {
+  if (!ACCEPTED_VERSIONS[kind].includes(version) || (kind === 'agreement' && !RIDER_AGREEMENT_APPROVED)) {
     return Response.json({ error: 'This notice has changed. Reload and read the new one.' }, { status: 409 });
   }
   const at = new Date();

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requestLocale } from '@/i18n/request-locale';
-import { RIDER_AGREEMENT } from '@/lib/rider-consent';
+import { RIDER_AGREEMENT, RIDER_AGREEMENT_APPROVED } from '@/lib/rider-consent';
 import { formatIst } from '@/lib/ist';
 import { prisma } from '@/server/db';
 import { getRiderPortalState } from '@/server/rider-portal';
@@ -25,7 +25,7 @@ export default async function RiderAgreementPage() {
       <AgreementSections sections={text.sections} />
       {accepted
         ? <p className="rounded-2xl border border-success/30 bg-success/10 p-4 text-sm"><span className="font-semibold">You accepted this.</span> <span>{formatIst(accepted, { dateStyle: 'medium', timeStyle: 'short' })}</span></p>
-        : <AcceptAgreement version={RIDER_AGREEMENT.version} label={text.accept} />}
+        : RIDER_AGREEMENT_APPROVED && <AcceptAgreement version={RIDER_AGREEMENT.version} label={text.accept} />}
       <p className="text-xs text-muted-foreground">Version {RIDER_AGREEMENT.version}</p>
     </div>
   );

@@ -1,12 +1,14 @@
 /** Identity papers are refused until the current notice is accepted; PAN works instead of Aadhaar. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const m = vi.hoisted(() => ({ profile: null as any, updates: [] as any[], audits: [] as string[] }));
-vi.mock('@/server/rider-auth', () => ({ auth: async () => ({ user: { id: 'u1', role: 'RIDER' } }) }));
+const m = vi.hoisted(() => ({ profile: null as any, updates: [] as any[], audits: [] as string[], approved: true }));
+vi.mock('@/lib/rider-consent', async (orig) => ({ ...(await orig<object>()), get RIDER_AGREEMENT_APPROVED() { return m.approved; } }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => ({ user: { id: 'u1', role: 'RIDER' } }), readRiderBearer: async () => ({ kind: 'valid' }) }));
 vi.mock('@/server/audit', () => ({ audit: async (a: string) => { m.audits.push(a); } }));
 vi.mock('@/server/storage', () => ({ storage: () => { throw new Error('must not store'); } }));
 vi.mock('@/server/db', () => ({
   prisma: {
+    riderHeartbeat: { findUnique: async () => null },
     riderProfile: {
       findUnique: async () => m.profile,
       update: async ({ data }: any) => { m.updates.push(data); return { id: 'r1' }; },
@@ -15,13 +17,14 @@ vi.mock('@/server/db', () => ({
 }));
 
 import { GET as readConsent, POST as consent } from '@/app/api/rider/consent/route';
+import { GET as me } from '@/app/api/rider/me/route';
 import { POST as uploadKyc } from '@/app/api/rider/kyc/route';
 import { evaluateKycGate } from '@/server/rider-kyc-gate';
 import { RIDER_AGREEMENT, RIDER_CONSENT } from '@/lib/rider-consent';
 import { RIDER_INSIGHTS_RETENTION_DAYS } from '@/server/rider-insights/retention';
 
 const post = (body: unknown) => consent({ json: async () => body, headers: new Headers() } as any);
-beforeEach(() => { m.updates = []; m.audits = []; m.profile = { id: 'r1', userId: 'u1', kycConsentVersion: null, user: { name: 'T' } }; });
+beforeEach(() => { m.approved = true; m.updates = []; m.audits = []; m.profile = { id: 'r1', userId: 'u1', kycConsentVersion: null, user: { name: 'T' } }; });
 
 describe('rider consent', () => {
   it('stores version and time for the current notice only', async () => {
@@ -39,6 +42,16 @@ describe('rider consent', () => {
     expect(m.updates.at(-1)).toEqual({ agreementVersion: RIDER_AGREEMENT.version, agreementAt: expect.any(Date) });
     m.profile.agreementVersion = RIDER_AGREEMENT.version;
     expect((await (await readConsent()).json()).agreement).toMatchObject({ version: RIDER_AGREEMENT.version, accepted: true });
+  });
+  it('asks nobody to accept a draft: the app hears of no agreement and none can be stored', async () => {
+    const meBody = async () => (await me()).json();
+    expect((await meBody()).agreement).toEqual({ version: RIDER_AGREEMENT.version, accepted: false });
+    m.approved = false;
+    expect(await meBody()).not.toHaveProperty('agreement');
+    expect(await (await readConsent()).json()).toEqual({ agreement: null });
+    expect((await post({ kind: 'agreement', version: RIDER_AGREEMENT.version })).status).toBe(409);
+    expect((await post({ kind: 'location', version: RIDER_CONSENT.location.version })).status).toBe(200);
+    expect(m.updates).toHaveLength(1);
   });
   it('the agreement says the same in both languages, and the real number of days', () => {
     const { en, te } = RIDER_AGREEMENT.text;

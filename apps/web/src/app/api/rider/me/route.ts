@@ -15,7 +15,7 @@
 import { auth, readRiderBearer, sessionExpiredResponse } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { DEVICE_FIELDS_VERSION } from '@/server/rider-insights/device';
-import { RIDER_AGREEMENT } from '@/lib/rider-consent';
+import { RIDER_AGREEMENT, RIDER_AGREEMENT_APPROVED } from '@/lib/rider-consent';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,7 +41,8 @@ export async function GET() {
   });
   const shared = {
     deviceFields: DEVICE_FIELDS_VERSION,
-    agreement: { version: RIDER_AGREEMENT.version, accepted: profile?.agreementVersion === RIDER_AGREEMENT.version }
+    // Absent: the app asks nothing and shows no agreement row.
+    ...(RIDER_AGREEMENT_APPROVED ? { agreement: { version: RIDER_AGREEMENT.version, accepted: profile?.agreementVersion === RIDER_AGREEMENT.version } } : {})
   };
   if (!profile) {
     // No profile yet — default to a FLEET shape so the native app always gets

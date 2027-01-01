@@ -7,6 +7,7 @@ import {
   ArrowLeft, Battery, BatteryCharging, Clock, Download, Loader2, MapPin, Pause, Play, RefreshCw,
   Route, Signal, ShieldAlert, ShieldCheck, Smartphone, Wifi, WifiOff,
 } from 'lucide-react';
+import { RIDER_AGREEMENT_APPROVED } from '@/lib/rider-consent';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -135,7 +136,7 @@ export function InsightsClient({ riderId }: { riderId: string }) {
           <p className="text-xs text-muted-foreground">
             {rider.agreement
               ? <><span>Rider agreement accepted</span>{' · '}<span>version {rider.agreement.version}</span>{' · '}<span>{ist(rider.agreement.at)}</span></>
-              : 'Rider agreement not accepted yet'}
+              : RIDER_AGREEMENT_APPROVED && 'Rider agreement not accepted yet'}
           </p>
         </div>
         <div className="flex items-center gap-2">
