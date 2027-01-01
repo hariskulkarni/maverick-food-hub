@@ -163,7 +163,7 @@
  "Yes, cancel it": "అవును, రద్దు చేయండి",
  "You accepted this.": "మీరు దీన్ని అంగీకరించారు.",
  "You are offline": "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు",
- "You are offline. The app is not sharing anything.": "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. యాప్ ఏమీ షేర్ చేయడం లేదు.",
+ "You are offline. The app shares your location only if you open a delivery you have not finished.": "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. పూర్తి చేయని డెలివరీని తెరిస్తే మాత్రమే యాప్ మీ లొకేషన్ షేర్ చేస్తుంది.",
  "You are online in the app": "మీరు యాప్‌లో ఆన్‌లైన్‌లో ఉన్నారు",
  "You are online. The app is sharing your location and phone status.": "మీరు ఆన్‌లైన్‌లో ఉన్నారు. యాప్ మీ లొకేషన్, ఫోన్ స్థితిని షేర్ చేస్తోంది.",
  "You can withdraw up to {0} right now.": "ఇప్పుడు మీరు గరిష్ఠంగా {0} విత్‌డ్రా చేయవచ్చు.",

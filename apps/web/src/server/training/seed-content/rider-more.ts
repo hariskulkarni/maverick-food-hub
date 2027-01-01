@@ -218,7 +218,7 @@ Also allow notifications, so that you hear new orders.
 
 ## Why "all the time"?
 
-With this setting you stay online when the phone is locked or when you use Google Maps. Flavrly uses your location only while you are online or on a delivery. It stops when you go offline.
+With this setting you stay online when the phone is locked or when you use Google Maps. Flavrly uses your location only while you are online or on a delivery. It stops when you go offline. If you open a delivery you have not finished, sharing starts again until that delivery ends.
 
 ## If the app sets you offline
 
@@ -368,12 +368,12 @@ Go offline yourself when you finish work.`,
         prompt: 'Which location setting keeps you online when the phone is locked?',
         options: [`Don't allow`, 'Allow all the time', 'While using the app'],
         correctIndex: 1,
-        explanation: 'With Allow all the time, tracking continues when the phone is locked or Google Maps is open. It stops when you go offline.',
+        explanation: 'With Allow all the time, tracking continues when the phone is locked or Google Maps is open. It stops when you go offline, unless you open an unfinished delivery.',
         translations: {
           hi: {
             prompt: 'फ़ोन लॉक होने पर कौन-सी लोकेशन सेटिंग आपको ऑनलाइन रखती है?',
             options: [`Don't allow`, 'Allow all the time', 'While using the app'],
-            explanation: 'Allow all the time से फ़ोन लॉक होने या Google Maps खुला होने पर भी ट्रैकिंग चलती है। ऑफ़लाइन होते ही यह रुक जाती है।',
+            explanation: 'Allow all the time से फ़ोन लॉक होने या Google Maps खुला होने पर भी ट्रैकिंग चलती है। ऑफ़लाइन होते ही यह रुक जाती है, जब तक आप कोई अधूरी डिलीवरी नहीं खोलते।',
           },
         },
       },
