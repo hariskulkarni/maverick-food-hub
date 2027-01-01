@@ -515,6 +515,22 @@ describe('taking and changing the order', () => {
     expect([far.serviceable, far.problems.length > 0]).toEqual([false, true]);
   });
 
+  it('the quote names the free dish that the order gets', async () => {
+    const input = body({ lines: [{ menuItemId: s.dal, quantity: 2 }] });
+    expect((await quotePhoneOrder(s, input)).gift).toBeNull();
+    const rule = await prisma.freebieRule.create({ data: { branchId: s.branchId, name: 'Gift', menuItemId: s.naan, minOrderAmount: 100, stock: 5 } });
+    await prisma.restaurant.update({ where: { id: s.restaurantId }, data: { allowFreebies: true } });
+    try {
+      const { gift } = await quotePhoneOrder(s, input);
+      const made = await createPhoneOrder(s, input);
+      const free = await prisma.orderItem.findFirstOrThrow({ where: { order: { code: made.code }, unitPrice: 0 } });
+      expect(free.name).toContain(gift);
+    } finally {
+      await prisma.restaurant.update({ where: { id: s.restaurantId }, data: { allowFreebies: false } });
+      await prisma.freebieRule.delete({ where: { id: rule.id } });
+    }
+  });
+
   it('checks the area before there are dishes: fee, distance, minimum order', async () => {
     const address = (lat: number, lng: number) => ({ branchId: s.branchId, fulfillmentType: 'DELIVERY', lines: [], address: { line1: 'Lake Road', city: 'Pune', lat, lng } });
     const ask = async (b: object) => {
@@ -527,7 +543,7 @@ describe('taking and changing the order', () => {
     try {
       expect(await ask(address(12.91, 77.61))).toMatchObject([200, { serviceable: true, delivery: 40, minOrderShort: 250, etaMin: expect.any(Number), problems: [] }]);
       const [, far] = await ask(address(13.5, 77.6));
-      expect([far.serviceable, far.problems.length > 0]).toEqual([false, true]);
+      expect([far.serviceable, far.problems]).toEqual([false, ['This address is outside our delivery area.']]);
     } finally {
       await prisma.deliveryZone.delete({ where: { id: zone.id } });
     }

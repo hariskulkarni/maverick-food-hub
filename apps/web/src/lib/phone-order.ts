@@ -71,6 +71,8 @@ export interface PhoneOrderQuote {
   total: number;
   /** Rupees still missing to reach the area's minimum order; 0 when reached. */
   minOrderShort: number;
+  /** The free dish this order earns. */
+  gift: string | null;
   /** null for pickup, or while there is no address yet. */
   serviceable: boolean | null;
   distanceKm: number | null;
