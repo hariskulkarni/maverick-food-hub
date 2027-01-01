@@ -21,6 +21,7 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { StatChip } from '@/components/admin/stat-chip';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
 import {
   Gift, Save, ShieldAlert, Calculator, Timer, Coins, History, Sparkles,
   AlertCircle, Smartphone, Wifi, Fingerprint
@@ -59,6 +60,8 @@ type GrantRow = {
   user: { name: string | null; phone: string | null; email: string | null };
 };
 
+const evenSplit = (total: number, orders: number) => Math.round((total / Math.max(1, orders)) * 100) / 100;
+
 export function SignupBonusClient({
   config, stats, recentGrants
 }: {
@@ -74,7 +77,8 @@ export function SignupBonusClient({
   const [totalAmount,        setTotalAmount]        = useState<number>(Number(config.totalAmount));
   const [splitCount,         setSplitCount]         = useState<number>(config.splitCount);
   const [perOrderCapOverride, setPerOrderCapOverride] = useState<number | ''>(
-    config.perOrderCap == null ? '' : Number(config.perOrderCap)
+    // An older save stored the automatic cap as if it had been typed.
+    config.perOrderCap == null || Number(config.perOrderCap) === evenSplit(Number(config.totalAmount), config.splitCount) ? '' : Number(config.perOrderCap)
   );
   const [minOrderValue,      setMinOrderValue]      = useState<number | ''>(
     config.minOrderValue == null ? '' : Number(config.minOrderValue)
@@ -88,17 +92,18 @@ export function SignupBonusClient({
   // the override is blank.
   const computedPerOrder = useMemo(() => {
     if (perOrderCapOverride !== '' && perOrderCapOverride > 0) return Number(perOrderCapOverride);
-    return Math.round((totalAmount / Math.max(1, splitCount)) * 100) / 100;
+    return evenSplit(totalAmount, splitCount);
   }, [totalAmount, splitCount, perOrderCapOverride]);
 
   const computedTotalAtCap = useMemo(
-    () => Math.round(computedPerOrder * splitCount * 100) / 100,
-    [computedPerOrder, splitCount]
+    () => Math.min(totalAmount, Math.round(computedPerOrder * splitCount * 100) / 100),
+    [computedPerOrder, splitCount, totalAmount]
   );
 
   async function save() {
     if (!(totalAmount > 0)) return toast.error('Total amount must be positive');
     if (!(splitCount >= 1 && splitCount <= 20)) return toast.error('Split count must be 1–20');
+    if (Number(perOrderCapOverride) > totalAmount) return toast.error('The cap per order cannot be more than the total credit.');
     if (validityDays < 0 || validityDays > 730) return toast.error('Validity must be 0–730 days');
 
     setBusy(true);
@@ -118,7 +123,7 @@ export function SignupBonusClient({
           validityDays
         })
       });
-      if (!r.ok) return toast.error('Save failed: ' + (await r.text()));
+      if (!r.ok) return void reportApiError(r, 'Save failed');
       toast.success('Signup bonus config saved.');
       router.refresh();
     } finally { setBusy(false); }
@@ -160,7 +165,7 @@ export function SignupBonusClient({
             </div>
             <div className="flex items-center gap-3">
               <Label className="text-sm font-medium">{isActive ? 'On' : 'Off'}</Label>
-              <Switch checked={isActive} onCheckedChange={setIsActive} />
+              <Switch checked={isActive} onCheckedChange={setIsActive} aria-label="Signup bonus" />
             </div>
           </div>
 
@@ -419,6 +424,7 @@ function NumField({
       <div className="relative">
         {prefix && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{prefix}</span>}
         <Input
+          aria-label={label}
           type="number"
           step={integer ? 1 : 0.01}
           min={0}
@@ -458,7 +464,7 @@ function SwitchRow({
           )}
         </div>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
     </div>
   );
 }

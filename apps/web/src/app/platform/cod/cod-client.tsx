@@ -20,7 +20,7 @@ import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { toast } from 'sonner';
 import { money } from '@/lib/utils';
 import { reportApiError } from '@/lib/api-error';
-import { formatIst, istDayKey } from '@/lib/ist';
+import { formatIst, istDayKey, istEndOfDay, istStartOfDay } from '@/lib/ist';
 import { ArrowUpDown, Phone, Bike, CheckCircle2, AlertTriangle, PiggyBank, Ban, Loader2 } from 'lucide-react';
 
 type CodStatus = 'PENDING_COLLECTION' | 'COLLECTED' | 'PARTIAL_COLLECTED' | 'MISMATCH' | 'DEPOSIT_PENDING' | 'RECONCILED' | 'WAIVED';
@@ -47,7 +47,7 @@ interface RiderOpt {
   phone: string | null;
 }
 
-const STATUS_FILTERS = ['ALL', 'PENDING_COLLECTION', 'COLLECTED', 'DEPOSIT_PENDING', 'RECONCILED', 'MISMATCH'] as const;
+const STATUS_FILTERS = ['ALL', 'PENDING_COLLECTION', 'COLLECTED', 'PARTIAL_COLLECTED', 'MISMATCH', 'RECONCILED', 'WAIVED'] as const;
 type StatusFilter = typeof STATUS_FILTERS[number];
 
 type SortKey = 'code' | 'rider' | 'due' | 'collected' | 'status' | 'createdAt';
@@ -67,8 +67,8 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
     let r = initial.slice();
     if (riderId) r = r.filter((x) => x.riderId === riderId);
     if (status !== 'ALL') r = r.filter((x) => x.status === status);
-    if (from) { const t = new Date(from).getTime(); r = r.filter((x) => new Date(x.createdAt).getTime() >= t); }
-    if (to)   { const t = new Date(to).getTime() + 86_400_000 - 1; r = r.filter((x) => new Date(x.createdAt).getTime() <= t); }
+    if (from) { const t = istStartOfDay(from).getTime(); r = r.filter((x) => new Date(x.createdAt).getTime() >= t); }
+    if (to)   { const t = istEndOfDay(to).getTime(); r = r.filter((x) => new Date(x.createdAt).getTime() <= t); }
 
     r.sort((a, b) => {
       let av: number | string; let bv: number | string;
@@ -100,10 +100,10 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
       r.rider.user.phone ?? '',
       Number(r.amountToCollect),
       r.amountCollected == null ? '' : Number(r.amountCollected),
-      r.status,
-      r.createdAt,
-      r.collectedAt ?? '',
-      r.reconciledAt ?? '',
+      prettyStatus(r.status),
+      formatIst(new Date(r.createdAt)),
+      r.collectedAt ? formatIst(new Date(r.collectedAt)) : '',
+      r.reconciledAt ? formatIst(new Date(r.reconciledAt)) : '',
       (r.notes ?? '').replace(/\n/g, ' ')
     ]),
   });
@@ -334,13 +334,15 @@ function StatusPill({ status }: { status: CodStatus }) {
   return <Badge variant={x.variant} className="text-[10px]">{x.label}</Badge>;
 }
 
-function prettyStatus(s: StatusFilter): string {
+function prettyStatus(s: CodStatus | 'ALL'): string {
   return ({
     ALL: 'All',
     PENDING_COLLECTION: 'Pending',
     COLLECTED: 'Collected',
+    PARTIAL_COLLECTED: 'Partial',
     DEPOSIT_PENDING: 'Deposit pending',
     RECONCILED: 'Reconciled',
-    MISMATCH: 'Mismatch'
-  } as Record<StatusFilter, string>)[s];
+    MISMATCH: 'Mismatch',
+    WAIVED: 'Waived'
+  })[s];
 }

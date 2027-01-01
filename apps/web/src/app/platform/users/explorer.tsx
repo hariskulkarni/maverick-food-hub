@@ -1,6 +1,8 @@
 'use client';
 import { ratingText } from '@/lib/rider-rating-text';
 import { fmtDate } from '@/lib/utils';
+import { formatIst } from '@/lib/ist';
+import { LoadOlder } from '@/components/admin/load-older';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExportButtons } from '@/components/export-buttons';
@@ -29,15 +31,26 @@ interface UserRow {
   phone: string | null;
   role: Role;
   createdAt: string;
+  suspendedAt: string | null;
+  deletedAt: string | null;
   _count: { orders: number };
 }
 
-export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filters: { role: string; q: string; period: string } }) {
+const STATES = [
+  { key: '', label: 'Any status' },
+  { key: 'suspended', label: 'Suspended' },
+  { key: 'deleted', label: 'Deleted' }
+];
+
+const stateOf = (u: UserRow) => (u.deletedAt ? 'Deleted' : u.suspendedAt ? 'Suspended' : 'Active');
+
+export function UsersExplorer({ initial, total, filters }: { initial: UserRow[]; total: number; filters: { role: string; q: string; period: string; state: string } }) {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(filters.q);
   const [role, setRole] = useState<Role | 'ALL'>((filters.role || 'ALL') as any);
   const [period, setPeriod] = useState(filters.period);
+  const [state, setState] = useState(filters.state);
   // ?open=<userId> deep-links straight into a user's drawer (e.g. from a
   // restaurant's team list).
   const [activeId, setActiveId] = useState<string | null>(params.get('open'));
@@ -46,21 +59,22 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
   useEffect(() => {
     const t = setTimeout(() => {
       const sp = new URLSearchParams(params.toString());
-      sp.delete('q'); sp.delete('role'); sp.delete('period');
+      sp.delete('q'); sp.delete('role'); sp.delete('period'); sp.delete('state');
       if (q.trim()) sp.set('q', q.trim());
       if (role !== 'ALL') sp.set('role', role);
       if (period !== 'all') sp.set('period', period);
+      if (state) sp.set('state', state);
       router.replace(`/platform/users?${sp.toString()}`);
     }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, role, period]);
+  }, [q, role, period, state]);
 
   const exportTable = () => ({
-    headers: ['ID', 'Name', 'Email', 'Phone', 'Role', 'Joined', 'Orders'],
+    headers: ['ID', 'Name', 'Email', 'Phone', 'Role', 'Status', 'Joined', 'Orders'],
     rows: initial.map((u) => [
-      u.id, u.name ?? '', u.email ?? '', u.phone ?? '', u.role,
-      new Date(u.createdAt).toISOString(), u._count.orders
+      u.id, u.name ?? '', u.email ?? '', u.phone ?? '', u.role, stateOf(u),
+      formatIst(new Date(u.createdAt)), u._count.orders
     ]),
   });
 
@@ -86,6 +100,11 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
                 </Chip>
               ))}
             </div>
+            <div className="flex items-center gap-1">
+              {STATES.map((s) => (
+                <Chip key={s.key} active={state === s.key} onClick={() => setState(s.key)}>{s.label}</Chip>
+              ))}
+            </div>
             <div className="flex items-center gap-1 ml-auto">
               {PERIODS.map((p) => (
                 <Chip key={p.key} active={period === p.key} onClick={() => setPeriod(p.key)}>
@@ -96,7 +115,7 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
             <ExportButtons name="users" title="Users" table={exportTable} />
             <Button variant="outline" size="sm" onClick={() => router.refresh()}><RefreshCw className="size-4" /> Refresh</Button>
           </div>
-          <div className="text-xs text-muted-foreground">{initial.length} {initial.length === 1 ? 'user' : 'users'} match</div>
+          <div className="text-xs text-muted-foreground">{initial.length < total ? `${initial.length} of ${total} users` : `${initial.length} ${initial.length === 1 ? 'user' : 'users'} match`}</div>
         </CardContent>
       </Card>
 
@@ -134,7 +153,12 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
                       {u.phone && <div className="font-mono">{u.phone}</div>}
                       {u.email && <div className="text-muted-foreground truncate">{u.email}</div>}
                     </td>
-                    <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <RoleBadge role={u.role} />
+                        {stateOf(u) !== 'Active' && <Badge variant="destructive" className="text-[10px]">{stateOf(u)}</Badge>}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-right font-mono">{u._count.orders}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</td>
                     <td className="px-4 py-3 text-right">
@@ -149,6 +173,8 @@ export function UsersExplorer({ initial, filters }: { initial: UserRow[]; filter
           </div>
         </CardContent>
       </Card>
+
+      <LoadOlder shown={initial.length} total={total} step={300} />
 
       {activeId && <UserDrawer id={activeId} onClose={() => setActiveId(null)} />}
     </>

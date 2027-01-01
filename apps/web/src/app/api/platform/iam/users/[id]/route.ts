@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
+import { revokeAllSessions } from '@/server/platform-user-admin';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { clientIp } from '@/server/http/rate-limit';
 import { ASSIGNABLE_PLATFORM_ROLES, capabilitiesFor } from '@/server/permissions';
@@ -72,6 +73,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   await prisma.$transaction(async (tx) => {
     if (data.role && data.role !== target.role) {
       await tx.user.update({ where: { id }, data: { role: data.role as Role } });
+      await revokeAllSessions(tx, id, 'iam_role_change'); // the open session still carries the old role
     }
     if (data.suspended !== undefined) {
       await tx.user.update({

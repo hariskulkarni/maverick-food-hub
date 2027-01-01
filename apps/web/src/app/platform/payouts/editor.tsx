@@ -96,7 +96,15 @@ function num(v: any, fallback = 0) { return v == null || v === '' ? fallback : N
 function minutesToTime(m: number) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
 function timeToMinutes(s: string) { const [h, m] = s.split(':').map(Number); return (h || 0) * 60 + (m || 0); }
 
-export function PayoutRuleEditor({ current }: { current: any }) {
+/** "Rain v3" becomes the next free number of that name, for example "Rain v5" when v4 exists. */
+export function nextVersionName(name: string, existing: string[]): string {
+  const split = (n: string) => { const m = /^(.*?)\s*v?(\d+)$/.exec(n.trim()); return m ? { base: m[1]!, no: Number(m[2]) } : { base: n.trim(), no: 1 }; };
+  const { base } = split(name);
+  const highest = Math.max(...[name, ...existing].map(split).filter((x) => x.base === base).map((x) => x.no));
+  return `${base} v${highest + 1}`.trim();
+}
+
+export function PayoutRuleEditor({ current, ruleNames }: { current: any; ruleNames: string[] }) {
   const router = useRouter();
   const [data, setData] = useState<RuleData>(() => {
     const seed: RuleData = { ...DEFAULTS };
@@ -139,7 +147,7 @@ export function PayoutRuleEditor({ current }: { current: any }) {
   }
 
   function cloneAsNew() {
-    setData((p) => ({ ...p, name: p.name.replace(/\s*v?\d+$/, '') + ' v' + (Math.floor(Math.random() * 90) + 10), effectiveFrom: '', effectiveTo: '' }));
+    setData((p) => ({ ...p, name: nextVersionName(p.name, ruleNames), effectiveFrom: '', effectiveTo: '' }));
     toast.info('Cloned. Tweak and save to publish as a new active rule.');
   }
 
@@ -322,7 +330,7 @@ function Section({ id, icon: Icon, title, subtitle, open, toggle, children }: {
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-1.5"><Label className="text-xs font-medium text-muted-foreground">{label}</Label>{children}</div>;
+  return <label className="block space-y-1.5"><span className="block text-xs font-medium leading-none text-muted-foreground">{label}</span>{children}</label>;
 }
 
 function NumField({ label, value, setValue, prefix, suffix, hint }: { label: string; value: number; setValue: (v: number) => void; prefix?: string; suffix?: string; hint?: string }) {
@@ -332,6 +340,7 @@ function NumField({ label, value, setValue, prefix, suffix, hint }: { label: str
       <div className="relative">
         {prefix && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{prefix}</span>}
         <Input
+          aria-label={label}
           type="number" step="0.1" min={0}
           value={value === 0 ? '' : value}
           onChange={(e) => setValue(num(e.target.value, 0))}

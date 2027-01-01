@@ -25,7 +25,7 @@ export const COD_OPEN_STATUSES: CodStatus[] = ['PENDING_COLLECTION', ...COD_CASH
 
 /** What finance sends with each action on a cash record. */
 export const CodActionBody = z.object({
-  amount: z.number({ invalid_type_error: 'Enter a number.' }).min(0, 'Enter 0 or more.').max(1_000_000, 'This is too large.').optional(),
+  amount: z.number({ error: 'Enter a number.' }).min(0, 'Enter 0 or more.').max(1_000_000, 'This is too large.').optional(),
   notes: z.string().optional(),
 });
 

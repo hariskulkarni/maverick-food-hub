@@ -35,7 +35,7 @@ interface PayoutRow {
   rider: { name: string | null; phone: string | null };
 }
 
-const STATUS_FILTERS = ['ALL', 'REQUESTED', 'PROCESSING', 'PAID', 'FAILED'] as const;
+const STATUS_FILTERS = ['ALL', 'REQUESTED', 'PAID', 'FAILED'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {

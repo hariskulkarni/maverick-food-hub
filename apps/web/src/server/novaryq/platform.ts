@@ -5,6 +5,7 @@
  * (SUPER_ADMIN + explicit restaurantId, see novaryqAdminGate).
  */
 import { prisma } from '../db';
+import { PLATFORM_RESTAURANT_ID } from '../2fa';
 import { computeHealth, type Health } from './health';
 import { novaryqFlagOn } from './config';
 
@@ -35,9 +36,10 @@ const LIMIT = 200;
 
 export async function platformNovaryqConsole(opts: { q?: string; view?: ConsoleView }) {
   const q = opts.q?.trim();
-  const where = q
-    ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { slug: { contains: q, mode: 'insensitive' as const } }] }
-    : {};
+  const where = {
+    id: { not: PLATFORM_RESTAURANT_ID },
+    ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { slug: { contains: q, mode: 'insensitive' as const } }] } : {}),
+  };
   const since = new Date(Date.now() - 24 * 60 * 60_000);
   const [restaurants, total, creds, locs, items, byState, sent24, retrying, hooks] = await Promise.all([
     prisma.restaurant.findMany({

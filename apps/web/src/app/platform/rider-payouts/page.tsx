@@ -3,7 +3,7 @@ import { requireCapability } from '@/server/tenancy';
 import { decryptField } from '@/server/crypto';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
-import { Wallet, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import { Clock, CheckCircle2, XCircle } from 'lucide-react';
 import { RiderPayoutsClient } from './rider-payouts-client';
 
 export const metadata = { title: 'Platform · Rider payouts' };
@@ -11,14 +11,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function RiderPayoutsPage() {
   await requireCapability('finance:read');
-  const [payouts, requestedAgg, processingAgg, paidAgg, failedCount] = await Promise.all([
+  const [payouts, requestedAgg, paidAgg, failedCount] = await Promise.all([
     prisma.riderPayout.findMany({
       orderBy: { requestedAt: 'desc' },
       take: 500,
       include: { rider: { include: { user: { select: { name: true, phone: true } } } } }
     }),
     prisma.riderPayout.aggregate({ where: { status: 'REQUESTED' }, _sum: { amount: true }, _count: true }),
-    prisma.riderPayout.aggregate({ where: { status: 'PROCESSING' }, _sum: { amount: true }, _count: true }),
     prisma.riderPayout.aggregate({ where: { status: 'PAID' }, _sum: { amount: true } }),
     prisma.riderPayout.count({ where: { status: 'FAILED' } })
   ]);
@@ -40,8 +39,6 @@ export default async function RiderPayoutsPage() {
   const kpi = {
     requested: Number(requestedAgg._sum.amount ?? 0),
     requestedCount: requestedAgg._count,
-    processing: Number(processingAgg._sum.amount ?? 0),
-    processingCount: processingAgg._count,
     paid: Number(paidAgg._sum.amount ?? 0),
     failed: failedCount
   };
@@ -55,9 +52,8 @@ export default async function RiderPayoutsPage() {
         </p>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3">
         <Stat icon={Clock}        label={`Requested · ${kpi.requestedCount}`}   value={money(kpi.requested, { decimal: true })}  tone="warning" />
-        <Stat icon={Wallet}       label={`Processing · ${kpi.processingCount}`} value={money(kpi.processing, { decimal: true })} tone="primary" />
         <Stat icon={CheckCircle2} label="Paid · lifetime"                       value={money(kpi.paid, { decimal: true })}       tone="success" />
         <Stat icon={XCircle}      label="Failed"                                value={String(kpi.failed)}    tone="destructive" />
       </div>

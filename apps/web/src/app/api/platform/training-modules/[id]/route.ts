@@ -42,7 +42,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   if (data.isActive === true) {
     const lessons = data.lessons?.length ?? before._count.lessons;
-    const hasLegacy = !!before.contentBody?.trim() || Array.isArray(before.contentBlocks);
+    // Modules made before this check have their own title or summary as text. That is not content.
+    const body = before.contentBody?.trim();
+    const hasLegacy = (!!body && body !== before.title && body !== before.summary?.trim()) || Array.isArray(before.contentBlocks);
     if (lessons === 0 && !hasLegacy) {
       return Response.json({ error: 'Add at least one lesson before publishing.' }, { status: 400 });
     }

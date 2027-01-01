@@ -21,6 +21,12 @@ import { platformKpis } from '@/server/platform-analytics';
 import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Dashboard from '@/app/platform/page';
+import AuditLogPage from '@/app/platform/audit-log/page';
+import UsersPage from '@/app/platform/users/page';
+import { POST as newModule } from '@/app/api/platform/training-modules/route';
+import { PATCH as editModule } from '@/app/api/platform/training-modules/[id]/route';
+import { PUT as saveBonus } from '@/app/api/platform/signup-bonus/route';
+import { PATCH as editTeam } from '@/app/api/platform/iam/users/[id]/route';
 import { makeAccount, prisma, uid } from './fixtures';
 
 it('the cancellations report keeps an order that was refunded afterwards, and leaves out a refund without a cancellation', async () => {
@@ -113,4 +119,60 @@ it('the dashboard adds all cancelled states together and shows states outside th
   const html = renderToStaticMarkup(await Dashboard());
   expect(html).toContain('Rider at the door');
   expect(html).not.toContain('CANCELLED_BY');
+});
+
+/** The props of the first element that has `key`, anywhere in a server page's output. */
+function propsWith(node: unknown, key: string): Record<string, any> | null {
+  if (Array.isArray(node)) { for (const n of node) { const hit = propsWith(n, key); if (hit) return hit; } return null; }
+  const props = (node as { props?: Record<string, any> } | null)?.props;
+  if (!props) return null;
+  return key in props ? props : propsWith(props.children, key);
+}
+
+it('the audit log tells the true total, loads older entries and ignores a day that does not exist', async () => {
+  const entityId = uid();
+  await prisma.auditLog.createMany({ data: Array.from({ length: 205 }, () => ({ action: 'x.test', entityType: 'Test', entityId })) });
+  const page = async (sp: object) => propsWith(await AuditLogPage({ searchParams: Promise.resolve({ q: entityId, ...sp }) }), 'facets')!;
+  expect(await page({ from: 'zz', to: '2026-99-99' })).toMatchObject({ total: 205, initial: { length: 200 } });
+  expect(await page({ take: '400' })).toMatchObject({ total: 205, initial: { length: 205 } });
+});
+
+it('the users list tells who is suspended', async () => {
+  const { customer } = await makeAccount();
+  await prisma.user.update({ where: { id: customer.id }, data: { suspendedAt: new Date() } });
+  const list = async (state: string) => propsWith(await UsersPage({ searchParams: Promise.resolve({ q: customer.email!, state }) }), 'filters')!.initial;
+  expect(await list('suspended')).toMatchObject([{ id: customer.id, suspendedAt: expect.any(String) }]);
+  expect(await list('deleted')).toEqual([]);
+});
+
+it('a training module without lessons cannot be published, and two equal answers are refused', async () => {
+  const made = { title: `Empty ${uid()}`, audience: 'RIDER', category: 'SAFETY' };
+  expect((await newModule(send({ ...made, isActive: true }))).status).toBe(400);
+  const res = await newModule(send(made));
+  const { module } = await res.json();
+  expect(res.status).toBe(201);
+  const patch = (body: object) => editModule(send(body), at(module.id));
+  expect(await (await patch({ isActive: true })).json()).toEqual({ error: 'Add at least one lesson before publishing.' });
+  // A module from before this check, with its own title as text.
+  await prisma.trainingModule.update({ where: { id: module.id }, data: { contentBody: made.title } });
+  expect((await patch({ isActive: true })).status).toBe(400);
+  const question = { prompt: 'Which one?', correctIndex: 0 };
+  expect((await patch({ questions: [{ ...question, options: ['a', ' a'] }] })).status).toBe(400);
+  expect((await patch({ isActive: true, lessons: [{ kind: 'TEXT', title: 'One', body: 'x' }], questions: [{ ...question, options: ['a', 'b'] }] })).status).toBe(200);
+});
+
+it('the signup bonus refuses a cap above the total, and stores no cap when it is automatic', async () => {
+  const before = await prisma.signupBonusConfig.findUnique({ where: { id: 'singleton' } });
+  const body = { isActive: false, totalAmount: 300, splitCount: 3, perOrderCap: null, minOrderValue: null, phoneCheckEnabled: true, ipCheckEnabled: true, deviceCheckEnabled: false, validityDays: 90 };
+  expect((await saveBonus(send({ ...body, perOrderCap: 900 }))).status).toBe(400);
+  expect((await saveBonus(send(body))).status).toBe(200);
+  expect((await prisma.signupBonusConfig.findUniqueOrThrow({ where: { id: 'singleton' } })).perOrderCap).toBeNull();
+  if (before) await prisma.signupBonusConfig.update({ where: { id: 'singleton' }, data: before });
+});
+
+it('a new role ends the open session, so the person signs in again with it', async () => {
+  const user = await prisma.user.create({ data: { email: `team-${uid()}@example.test`, role: 'GUEST' } });
+  const open = await prisma.userSession.create({ data: { userId: user.id } });
+  expect((await editTeam(send({ role: 'ADMIN_ASSIST' }), at(user.id))).status).toBe(200);
+  expect((await prisma.userSession.findUniqueOrThrow({ where: { id: open.id } })).revokedAt).not.toBeNull();
 });
