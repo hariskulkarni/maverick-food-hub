@@ -16,6 +16,7 @@ APP="$T/app"; export T WEB_BACKUPS="$T/backups"
 E="$T/etc"; MAIN="$E/sites-available/restaurant-manager"; PORTAL="$E/sites-available/portal.flavrly.in"; OTHER="$E/sites-enabled/other"
 mkdir -p "$T/bin" "$APP/deploy" "$APP/scripts/nginx" "$E/sites-available" "$E/sites-enabled"
 cp "$REPO_ROOT/deploy/updating.html" "$APP/deploy/"; cp "$REPO_ROOT/scripts/nginx/edit-sites.cjs" "$APP/scripts/nginx/"
+echo "user www-data;" > "$E/nginx.conf"
 ln -s "$MAIN" "$E/sites-enabled/restaurant-manager"; ln -s "$PORTAL" "$E/sites-enabled/portal.flavrly.in"
 
 samples() {
