@@ -14,7 +14,7 @@ language: en
 ## The numbers at the top
 
 - **Online**, **Awaiting pickup** and **On delivery** – how many riders are in each step.
-- **Signal lost** – riders whose phone has not sent a location for a while.
+- **Signal late or lost** – riders whose phone has had no contact with Flavrly for over 2 minutes.
 - **Avg ETA** – the average time to the next stop.
 
 ## What's on the map
@@ -32,6 +32,14 @@ Before pickup, a rider is shown heading to your branch. After pickup, they are s
 1. Open **Live tracking** from the sidebar.
 2. Click a rider pin to see their ETA, recent trail and contact details.
 3. Use this alongside **Admin > Orders**, which shows each order's status and the rider who picked it up.
+
+## Rider list, distance and shortcuts
+
+- The **Riders** list beside the map shows the same riders. Sort it by **Needs help first**, **By work** or **By name**. Choose a rider to open their panel.
+- Each rider shows two times: the last contact with the phone and the last GPS fix. After 2 minutes without contact the signal is late. After 5 minutes it is lost.
+- The ruler button measures a straight-line distance between the points you click.
+- The keyboard button lists the shortcuts, such as **N** for the next rider. Click the map or the list first.
+- Your filters, layers and list order are remembered in this browser.
 
 ## Choose a rider for a waiting order
 

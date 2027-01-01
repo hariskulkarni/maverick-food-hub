@@ -13,9 +13,10 @@ Flavrly records the items below **only while you are online or on an active deli
 
 ## What is recorded
 
-- **Location**: your GPS position about every 30 seconds while you wait for orders, and about every 15 seconds or 30 metres on a delivery. This builds the route of each delivery.
+- **Location**: your GPS position and how accurate it is, about every 30 seconds while you wait for orders, and about every 15 seconds or 30 metres on a delivery. This builds the route of each delivery.
 - **Online and offline times**: when you go online or offline, when the app stops responding and you are set offline automatically, and when your signal is lost and comes back during a delivery.
 - **Device and network info**: your phone model, Android version, Flavrly app version, network type (Wi-Fi or mobile data, plus 4G or 5G when your phone reports it), battery level and whether the phone is charging.
+- **Phone settings that can stop tracking**: location switch, location permission, precise location, power saver, battery limits, notifications, and how many location points wait on your phone to be sent.
 
 ## Checking location and app are genuine (fraud prevention)
 
@@ -44,7 +45,7 @@ If something looks off, your account may be reviewed by the Flavrly team. Nothin
 
 - **Customers** see where you are now, only while you deliver their order.
 - **Restaurants** see where you are now and your route for their order, only while you work on it.
-- **The Flavrly team** can see your live position and everything else on this page, on your rider page. Restaurants and customers never see your online times or your device, network and battery info.
+- **The Flavrly team** can see your live position, your last known place and everything else on this page. When someone opens your route or phone history, this is written to a log. Restaurants and customers never see your online times or your device, network and battery info.
 
 ## How long it is kept
 
@@ -54,6 +55,12 @@ If something looks off, your account may be reviewed by the Flavrly team. Nothin
 - Records of fake or impossible locations: 90 days.
 
 After that it is deleted automatically. A short summary of each delivery (distance and time, no map points) is kept with the order.
+
+## What we share, and the rider agreement
+
+Sign in at [flavrly.in/rider](/rider) and open **What we share**. It shows the last phone status we have from you. The full **rider agreement** is linked there. You can read it and accept it on that page.
+
+A low battery or a phone setting alone never lowers your pay or rating. The team uses it to help you.
 
 ## Good to know
 

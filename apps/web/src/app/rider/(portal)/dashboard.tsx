@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { riderApi, rupees, fmtDateTime } from '../_lib/api';
 import type { Assignment, EarningsSummary, KycResponse, RiderMe } from '../_lib/types';
 import { ErrorPanel, Panel, Stat, useLoad } from '../_components/bits';
+import { KeepScreenOn } from '../_components/keep-screen-on';
 
 const ACTIVE = new Set(['PENDING', 'ACCEPTED', 'PICKED_UP']);
 const STATUS_LABEL: Record<string, string> = {
@@ -74,11 +75,15 @@ export function Dashboard({ firstName, children }: { firstName: string | null; c
             </div>
             <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground sm:ml-auto sm:max-w-sm">
               <Smartphone className="mt-0.5 size-4 shrink-0" />
-              Going online and running deliveries only works in the Flavrly Rider app, because customers and our team need your live GPS
-              location during a delivery.
+              <span>
+                <span>Going online and running deliveries only works in the Flavrly Rider app, because customers and our team need your live GPS
+                location during a delivery.</span>{' '}
+                <span>This website never shares your location, even while it is open.</span>
+              </span>
             </p>
           </div>
         )}
+        {me.data?.online && <KeepScreenOn />}
       </Panel>
 
       {/* Active delivery */}
@@ -163,6 +168,7 @@ export function Dashboard({ firstName, children }: { firstName: string | null; c
         <QuickLink href="/rider/shifts" icon={CalendarClock} title="My shifts" body="Book and cancel work slots." />
         <QuickLink href="/rider/help" icon={LifeBuoy} title="Help center" body="Answers to common rider questions." />
         <QuickLink href="/rider/kyc" icon={ShieldAlert} title="Documents" body="Upload KYC documents and track verification." />
+        <QuickLink href="/rider/sharing" icon={MapPin} title="What we share" body="Your location and phone status, who sees them and how to stop." />
       </div>
 
       {children}

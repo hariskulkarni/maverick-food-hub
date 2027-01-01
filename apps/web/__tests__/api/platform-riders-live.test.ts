@@ -24,6 +24,8 @@ vi.mock('@/server/db', () => ({
   prisma: {
     riderProfile: { findMany: async (args: any) => { h.lastWhere = args.where; return h.profiles; } },
     riderHeartbeat: { findMany: async () => h.heartbeats },
+    riderDeviceSnapshot: { findMany: async () => [] },
+    appRelease: { findFirst: async () => null },
   },
 }));
 
