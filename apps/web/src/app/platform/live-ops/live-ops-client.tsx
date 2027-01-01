@@ -53,7 +53,7 @@ interface Escalation {
     status: string;
     customer: { id: string; name: string | null; phone: string | null };
     branch: { name: string; restaurant: { id: string; name: string } };
-    assignment?: { rider?: { id: string; user: { name: string | null; phone: string | null } | null } | null } | null;
+    assignment?: { rider?: { id: string; user: { name: string | null; phone: string | null; suspendedAt?: string | null } | null } | null } | null;
   };
 }
 
@@ -173,6 +173,7 @@ function AlertCard({
   onOpen: () => void;
 }) {
   const Icon = iconForType(esc.type);
+  const suspended = !!esc.order.assignment?.rider?.user?.suspendedAt;
   const borderCls = {
     CRITICAL: 'border-l-destructive',
     HIGH:     'border-l-warning',
@@ -208,7 +209,7 @@ function AlertCard({
                 <Badge variant="muted" className="text-[10px] uppercase tracking-wider">Acknowledged</Badge>
               )}
               <span className="font-mono text-xs font-semibold">{esc.order.code}</span>
-              <span className="text-xs text-muted-foreground">· {humanType(esc.type)}</span>
+              <span className="text-xs text-muted-foreground">· {suspended && esc.type === 'RIDER_NOT_MOVING' ? 'Rider suspended' : humanType(esc.type)}</span>
               <span className="text-xs text-muted-foreground ml-auto tabular-nums">{ageFrom(esc.createdAt)}</span>
             </div>
 
@@ -223,6 +224,7 @@ function AlertCard({
                 <span className="inline-flex items-center gap-1">
                   <Bike className="size-3.5" />
                   {esc.order.assignment.rider.user.name}
+                  {suspended && <Badge variant="destructive" className="text-[10px]">Suspended</Badge>}
                 </span>
               )}
               {esc.order.customer?.phone && (

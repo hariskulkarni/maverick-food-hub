@@ -20,6 +20,7 @@
  */
 import { notOnBreak } from './rider-preferences';
 import { AssignmentStatus, OrderStatus, Prisma } from '@prisma/client';
+import { ACTIVE_USER, ONLINE_RIDER } from './active-rider';
 import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
 import { publish } from './realtime';
@@ -51,7 +52,7 @@ async function shouldBatchOrder(): Promise<boolean> {
   // "Free" rider — online with no current active assignment.
   const freeRiders = await prisma.riderProfile.count({
     where: {
-      isOnline: true,
+      ...ONLINE_RIDER,
       ...notOnBreak(),
       assignments: {
         none: { status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP] } },
@@ -124,7 +125,7 @@ export async function maybeOfferAsBatch(
       where: {
         isOnline: true,
         approvedAt: { not: null },
-        user: { deletedAt: null, suspendedAt: null },
+        user: ACTIVE_USER,
         currentLat: { not: null },
         currentLng: { not: null },
         assignments: {

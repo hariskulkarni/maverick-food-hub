@@ -1,3 +1,4 @@
+import { ACTIVE_RIDER, RATING_COUNT, earnedRating } from '@/server/active-rider';
 import { prisma } from '@/server/db';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,8 +22,8 @@ function computeTier(totalDeliveries: number, rating: number): RiderTier {
 export default async function RiderTiersPage() {
   await requireCapability('riders:read');
   const riders = await prisma.riderProfile.findMany({
-    where: { approvedAt: { not: null } },
-    include: { user: { select: { name: true, phone: true } } }
+    where: ACTIVE_RIDER,
+    include: { user: { select: { name: true, phone: true } }, _count: RATING_COUNT }
   });
 
   const rows: TierRow[] = riders.map((r) => ({
@@ -31,7 +32,7 @@ export default async function RiderTiersPage() {
     phone: r.user.phone,
     riderType: r.riderType,
     totalDeliveries: r.totalDeliveries,
-    rating: r.rating,
+    rating: earnedRating(r),
     totalEarnings: Number(r.totalEarnings),
     tier: computeTier(r.totalDeliveries, r.rating)
   }));

@@ -3,6 +3,7 @@ import { getEffectivePayoutRule } from '@/server/payouts';
 import { requireCapability } from '@/server/tenancy';
 import { formatIst } from '@/lib/ist';
 import { Card, CardContent } from '@/components/ui/card';
+import { StatChip } from '@/components/admin/stat-chip';
 import { Badge } from '@/components/ui/badge';
 import { PayoutRuleEditor } from './editor';
 import { Coins, Activity, History } from 'lucide-react';
@@ -45,9 +46,9 @@ export default async function PayoutRulesPage() {
           </p>
         </div>
         <div className="flex gap-3">
-          <Stat icon={Activity} label="Deliveries · 30d"     value={stats._count.toLocaleString()} tone="primary" />
-          <Stat icon={Coins}    label="Avg rider payout"     value={`₹${avg.toFixed(0)}`}          tone="success" />
-          <Stat icon={Coins}    label="Total paid · 30d"     value={`₹${sum.toLocaleString('en-IN')}`} tone="primary" />
+          <StatChip icon={Activity} label="Deliveries · 30d"     value={stats._count.toLocaleString()} tone="primary" />
+          <StatChip icon={Coins}    label="Avg rider payout"     value={`₹${avg.toFixed(0)}`}          tone="success" />
+          <StatChip icon={Coins}    label="Total paid · 30d"     value={`₹${sum.toLocaleString('en-IN')}`} tone="primary" />
         </div>
       </header>
 
@@ -98,19 +99,6 @@ export default async function PayoutRulesPage() {
           </div>
         </CardContent></Card>
       </section>
-    </div>
-  );
-}
-
-function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; value: string; tone: 'success' | 'primary' }) {
-  const cls = tone === 'success' ? 'bg-success/10 text-success border-success/30' : 'bg-primary/10 text-primary border-primary/30';
-  return (
-    <div className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 ${cls}`}>
-      <Icon className="size-5" />
-      <div>
-        <div className="text-[10px] uppercase tracking-wider opacity-70">{label}</div>
-        <div className="font-bold text-base leading-none">{value}</div>
-      </div>
     </div>
   );
 }

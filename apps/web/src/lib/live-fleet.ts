@@ -41,6 +41,8 @@ export interface FleetRider {
   speedKph?: number;
   /** Pre-launch test rider (server/test-accounts.ts): shown with a TEST label, never counted. */
   isTest?: boolean;
+  /** Suspended while still holding an order: on the map until staff move the order, never counted or suggested. */
+  suspended?: boolean;
 }
 
 /**
@@ -103,6 +105,7 @@ export interface RiderInput {
   heartbeat?: { lastSeenAt: Date | null; lastLocationAt: Date | null } | null;
   assignments: AssignmentInput[];
   isTest?: boolean;
+  suspended?: boolean;
 }
 
 function pt(lat: number | null | undefined, lng: number | null | undefined): LatLng | null {
@@ -155,6 +158,7 @@ export function deriveRiderLive(r: RiderInput, now: number): FleetRider | null {
     activeOrders: live.length,
     dest,
     ...(r.isTest ? { isTest: true } : {}),
+    ...(r.suspended ? { suspended: true } : {}),
   };
 }
 
@@ -174,8 +178,8 @@ export function computeFleetStats(riders: FleetRider[], now: number): FleetStats
   let online = 0, signalLost = 0, idle = 0, headingToPickup = 0, onDelivery = 0;
   const etas: number[] = [];
   for (const r of riders) {
-    // Test riders are on the map (labelled) but never part of the fleet numbers.
-    if (r.isTest) continue;
+    // Test and suspended riders are on the map (labelled) but never part of the fleet numbers.
+    if (r.isTest || r.suspended) continue;
     const stale = isStale(r.seenAt ?? r.at, now);
     if (stale) signalLost++;
     else online++;
@@ -225,6 +229,7 @@ export function mergePolled(prev: FleetRider | undefined, row: FleetRider): Flee
     speedKph: prevNewer ? prev.speedKph : row.speedKph,
     seenAt,
     name: row.name ?? prev.name,
+    suspended: row.suspended,
   };
 }
 
@@ -265,10 +270,10 @@ export function formatAgo(iso: string | undefined, now: number): string {
   return h < 48 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
 }
 
-/** Up to `limit` riders with a live signal, nearest first, by straight-line distance. Test riders are left out. */
+/** Up to `limit` riders with a live signal, nearest first, by straight-line distance. Test and suspended riders are left out. */
 export function nearestRiders(riders: FleetRider[], to: LatLng, now = Date.now(), limit = 5): { rider: FleetRider; km: number }[] {
   return riders
-    .filter((r) => !r.isTest && !isStale(r.seenAt ?? r.at, now))
+    .filter((r) => !r.isTest && !r.suspended && !isStale(r.seenAt ?? r.at, now))
     .map((rider) => ({ rider, km: haversineKm(rider, to) }))
     .sort((a, b) => a.km - b.km)
     .slice(0, limit);

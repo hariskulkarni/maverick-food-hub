@@ -1,10 +1,12 @@
+import { RATING_COUNT, earnedRating, isActiveRider } from '@/server/active-rider';
+import { ratingText } from '@/lib/rider-rating-text';
 import { prisma } from '@/server/db';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { RidersExplorer } from './explorer';
 import { PlatformRiderActions } from './row-actions';
-import { Bike, Wifi, WifiOff, Wallet, Trophy } from 'lucide-react';
+import { Ban, Bike, Wifi, WifiOff, Wallet, Trophy } from 'lucide-react';
 import { money } from '@/lib/utils';
 import { requiredGapsForUsers } from '@/server/training/service';
 
@@ -18,8 +20,8 @@ export default async function PlatformRidersPage() {
       // This list goes to the browser: only the columns RidersExplorer shows, never a whole User row.
       select: {
         id: true, vehicleType: true, vehicleNumber: true, isOnline: true, currentLat: true, currentLng: true, currentLoad: true,
-        rating: true, totalDeliveries: true, totalEarnings: true, totalTips: true, approvedAt: true,
-        user: { select: { id: true, name: true, phone: true, createdAt: true } },
+        rating: true, totalDeliveries: true, totalEarnings: true, totalTips: true, approvedAt: true, _count: RATING_COUNT,
+        user: { select: { id: true, name: true, phone: true, createdAt: true, suspendedAt: true, deletedAt: true, isTestAccount: true } },
         branch: { select: { name: true } }
       },
       orderBy: [{ isOnline: 'desc' }, { totalDeliveries: 'desc' }]
@@ -32,7 +34,7 @@ export default async function PlatformRidersPage() {
     prisma.riderProfile.findMany({
       orderBy: { totalEarnings: 'desc' },
       take: 5,
-      include: { user: { select: { name: true, phone: true } } }
+      include: { user: { select: { name: true, phone: true } }, _count: RATING_COUNT }
     })
   ]);
 
@@ -43,11 +45,12 @@ export default async function PlatformRidersPage() {
   );
   const ridersWithTraining = riders.map((r) => {
     const g = gaps.get(r.user.id) ?? [];
-    return { ...r, training: { missing: g.length, overdue: g.filter((x) => x.overdue).length, titles: g.map((x) => x.title) } };
+    return { ...r, active: isActiveRider(r), rating: earnedRating(r), training: { missing: g.length, overdue: g.filter((x) => x.overdue).length, titles: g.map((x) => x.title) } };
   });
 
-  const online = riders.filter((r) => r.isOnline).length;
-  const offline = riders.length - online;
+  const active = riders.filter(isActiveRider);
+  const online = active.filter((r) => r.isOnline).length;
+  const suspended = riders.filter((r) => r.user.suspendedAt && !r.user.deletedAt).length;
   const totalEarnings = riders.reduce((s, r) => s + Number(r.totalEarnings), 0);
 
   return (
@@ -57,16 +60,17 @@ export default async function PlatformRidersPage() {
         <p className="text-sm text-muted-foreground mt-1">Platform-wide pool. Any approved rider can claim any READY order.</p>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Stat icon={Bike}    label="Total riders"  value={String(riders.length)}  tone="primary" />
+      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <Stat icon={Bike}    label="Active riders" value={String(active.length)}  tone="primary" />
         <Stat icon={Wifi}    label="Online now"    value={String(online)}         tone="success" />
-        <Stat icon={WifiOff} label="Offline"       value={String(offline)}         tone="warning" />
+        <Stat icon={WifiOff} label="Offline"       value={String(active.length - online)} tone="warning" />
+        <Stat icon={Ban}     label="Suspended"     value={String(suspended)}      tone="warning" />
         <Stat icon={Wallet}  label="Lifetime earned" value={money(totalEarnings)}   tone="primary" />
       </div>
 
       <Tabs defaultValue="active">
         <TabsList>
-          <TabsTrigger value="active">Active riders ({riders.length})</TabsTrigger>
+          <TabsTrigger value="active">Active riders ({active.length})</TabsTrigger>
           <TabsTrigger value="pending">Applications ({applications.length})</TabsTrigger>
           <TabsTrigger value="leaderboard">Top earners</TabsTrigger>
         </TabsList>
@@ -108,7 +112,7 @@ export default async function PlatformRidersPage() {
                     <span className="grid size-8 place-items-center rounded-full bg-warning/10 text-warning text-sm font-bold">{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">{r.user.name ?? r.user.phone}</div>
-                      <div className="text-[11px] text-muted-foreground">{r.totalDeliveries} deliveries · ⭐ {Number(r.rating ?? 0).toFixed(1)}</div>
+                      <div className="text-[11px] text-muted-foreground">{r.totalDeliveries} deliveries · {ratingText(earnedRating(r))}</div>
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-success">{money(r.totalEarnings as any)}</div>

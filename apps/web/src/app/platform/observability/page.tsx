@@ -27,7 +27,7 @@ export default async function ObservabilityPage() {
     );
   }
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-[1400px]">
+    <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
       <header>
         <h1 className="display text-3xl font-semibold">Observability</h1>
         <p className="text-sm text-muted-foreground mt-1">

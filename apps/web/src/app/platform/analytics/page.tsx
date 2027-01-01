@@ -1,5 +1,6 @@
 import { requireSuperAdmin } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
+import { ratingText } from '@/lib/rider-rating-text';
 import { money } from '@/lib/utils';
 import {
   platformKpis, gmvSeries, topRestaurants, topProducts, peakHours, paymentSplit, riderLeaderboard, spendDistribution
@@ -14,7 +15,7 @@ export default async function PlatformAnalyticsPage() {
     platformKpis(), gmvSeries(30), topRestaurants(10), topProducts(10), peakHours(), paymentSplit(), riderLeaderboard(10), spendDistribution()
   ]);
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-4 sm:p-6 max-w-7xl space-y-6">
       <header>
         <h1 className="display text-2xl font-semibold">Deep analytics</h1>
         <p className="text-sm text-muted-foreground">Last 30 days · cross-restaurant + per-tenant drill-downs.</p>
@@ -88,7 +89,7 @@ export default async function PlatformAnalyticsPage() {
               <tr key={r.name} className="border-t">
                 <td className="py-2">{r.name}</td>
                 <td>{r.deliveries}</td>
-                <td>⭐ {r.rating.toFixed(1)}</td>
+                <td>{ratingText(r.rating)}</td>
                 <td>{money(r.earnings)}</td>
               </tr>
             ))}
