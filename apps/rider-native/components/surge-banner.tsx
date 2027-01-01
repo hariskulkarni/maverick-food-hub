@@ -47,7 +47,7 @@ export function SurgeBanner() {
           {mult}× pay live near {zone.name}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          Go online in {zone.label.toLowerCase()} to earn more
+          Orders in this area pay more now
         </Text>
       </View>
     </View>

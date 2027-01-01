@@ -1,6 +1,8 @@
 /** Small rules of the rider app that touch money, dates and the state of a delivery. */
 import { describe, expect, it } from 'vitest';
 import { dayText, isoDay } from '../../../rider-native/lib/day-text';
+import { docName } from '../../../rider-native/lib/doc-name';
+import { TIERS } from '@/lib/rider-tiers';
 import { amountText, rupees } from '../../../rider-native/lib/money';
 import { orderHold } from '../../../rider-native/lib/order-hold';
 import { pushTarget } from '../../../rider-native/lib/push-target';
@@ -84,4 +86,12 @@ describe('answers of the server in Telugu', () => {
   ])('%s', (text) => {
     expect(telugu.text(text)).toMatch(/[\u0c00-\u0c7f]/);
   });
+});
+
+it('every document name on the profile has a Telugu text', () => {
+  for (const t of ['AADHAAR', 'DRIVING_LICENSE', 'VEHICLE_RC', 'VEHICLE_INSURANCE', 'PAN_CARD']) expect(te).toHaveProperty(docName(t));
+});
+
+it('the rider levels, which come from the server, have Telugu texts in the app', () => {
+  for (const text of TIERS.flatMap((t) => [t.requirement, ...t.perks])) expect(Object.keys(te)).toContain(text);
 });

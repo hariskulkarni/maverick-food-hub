@@ -3,6 +3,7 @@
  * and sign-out. KYC uploads happen on the KYC screen (app/kyc.tsx) or on the
  * rider web portal (/rider/kyc); this screen surfaces the status at a glance.
  */
+import { docName } from '../../lib/doc-name';
 import { useState, useCallback, useRef } from 'react';
 import {
   View,
@@ -63,13 +64,6 @@ function statusColor(status: string): { bg: string; fg: string } {
   if (s === 'VERIFIED' || s === 'APPROVED') return { bg: colors.successSoft, fg: colors.success };
   if (s === 'REJECTED' || s === 'EXPIRED') return { bg: colors.dangerSoft, fg: colors.danger };
   return { bg: '#fdf4e3', fg: colors.warning }; // PENDING / unknown
-}
-
-function prettyType(type: string): string {
-  return type
-    .replace(/_/g, ' ')
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /** Local-storage avatarUrls are relative ("/rider-avatars/..."); S3 ones are absolute. */
@@ -444,7 +438,7 @@ export default function ProfileScreen() {
                     disabled={!canView}
                   >
                     <View style={styles.kycLeft}>
-                      <Text style={styles.kycType}>{prettyType(d.type)}</Text>
+                      <Text style={styles.kycType}>{docName(d.type)}</Text>
                       {d.numberLast4 ? (
                         <Text style={styles.kycMeta}>•••• {d.numberLast4}</Text>
                       ) : d.numberMasked ? (
@@ -453,7 +447,7 @@ export default function ProfileScreen() {
                     </View>
                     <View style={[styles.kycBadge, { backgroundColor: c.bg }]}>
                       <Text style={[styles.kycBadgeText, { color: c.fg }]}>
-                        {d.status === 'PENDING' ? 'Pending review' : prettyType(d.status)}
+                        {d.status === 'PENDING' ? 'Pending review' : docName(d.status)}
                       </Text>
                     </View>
                     {canView ? (
