@@ -335,4 +335,16 @@ describe('menu import with modifier groups + priced modifier snapshot (QA-D2)', 
       modifiers: [{ name: 'Mild', unitPrice: '0.00', quantity: 1 }, { name: 'Extra paneer', unitPrice: '70.00', quantity: 1 }],
     }]);
   });
+
+  it('a linked dish renamed and moved here is updated by its link, not added again', async () => {
+    menu = nqMenu([{ id: 'o_paneer', name: 'Extra paneer', price: '70.00' }]);
+    await importNovaryqMenu(restaurantId, b2);
+    const { item } = await itemState();
+    const other = await prisma.category.create({ data: { branchId: b2, name: 'Chef specials', slug: `c-${uid()}` } });
+    await prisma.menuItem.update({ where: { id: item.id }, data: { name: 'House Biryani', categoryId: other.id } });
+    const before = await prisma.menuItem.count({ where: { branchId: b2 } });
+    expect(await importNovaryqMenu(restaurantId, b2, { ask: true })).toMatchObject({ created: 0, updated: 1, linked: 1 });
+    expect(await prisma.menuItem.count({ where: { branchId: b2 } })).toBe(before);
+    expect((await itemState()).item.id).toBe(item.id);
+  });
 });

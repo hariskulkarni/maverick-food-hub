@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { nameKey as key } from '@/lib/menu-names';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
@@ -18,8 +19,6 @@ const Body = z.object({
     description: z.string().trim().max(500).optional().nullable()
   }).strict()).min(1).max(100)
 }).strict();
-
-const key = (name: string) => name.trim().toLowerCase();
 
 /** POST /api/admin/menu/items/bulk-add — add several dishes to one category; all of them or none. */
 export async function POST(req: NextRequest) {

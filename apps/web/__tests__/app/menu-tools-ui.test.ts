@@ -20,6 +20,7 @@ vi.mock('@/components/ui/select', () => {
 import { AddonsDialog } from '@/app/admin/menu/addons-dialog';
 import { CategoriesEditor } from '@/app/admin/menu/categories-editor';
 import { ChangeList } from '@/app/admin/menu/change-list';
+import { ReviewBody } from '@/app/admin/menu/import-review';
 import { ImportFlow } from '@/app/admin/menu/import-flow';
 import { ItemDialog, MenuManager, newItem } from '@/app/admin/menu/menu-manager';
 
@@ -66,6 +67,20 @@ describe('list of changes', () => {
     for (const text of ['Problems (1)', 'Changed (1)', 'Unchanged (1)', 'Row 4', '₹20.00', '₹25.00', 'Changed again since', 'role="status"']) expect(html).toContain(text);
     expect(html).not.toContain('Dal'); // only counted until asked for
   });
+});
+
+it('an import shows its branch, asks before it saves, and keeps Save off until every choice is made', () => {
+  const question = (key: string, name: string) => ({ key, kind: 'dish', rows: [3], name, category: 'Starters', options: [{ kind: 'use', value: 'i1', name: 'Samosa' }, { kind: 'new', value: 'new' }, { kind: 'skip', value: 'skip' }] });
+  const preview = {
+    entries: [{ id: 'n', type: 'item', kind: 'new', category: 'Starters', name: 'Kachori', lines: [], row: 2, why: 'new' }], unchanged: [], left: [], problems: [], photoHosts: [], off: 0, into: null, categoryIgnored: false, check: '',
+    questions: [question('d:1', 'Samossa'), question('d:2', 'Somosa')], categories: [{ id: 'c1', name: 'Starters' }], branch: { id: 'b1', name: 'MG Road' },
+    places: [{ key: '=c1', id: 'c1', toName: 'Starters', isNew: false, added: 1, changed: 0, same: 0 }],
+  };
+  const show = (answers: Record<string, string>) => render(ReviewBody, { preview, chosen: (q: any) => answers[q.key], onChoose: () => {}, busy: false, waiting: false, agreed: false, onAgree: () => {}, onSave: () => {} });
+  const open = show({ 'd:1': 'i1' });
+  for (const text of ['MG Road', 'Samossa', 'Use mine for all', 'Leave out', 'New: 1', 'Row 2', '1 choice left before you can save', 'aria-pressed="true"']) expect(open).toContain(text);
+  expect(open).toMatch(/<button[^>]*disabled=""[^>]*>1 choice left/);
+  expect(show({ 'd:1': 'i1', 'd:2': 'new' })).toMatch(/<button(?![^>]*disabled="")[^>]*>Save 1 change</);
 });
 
 it('the add-ons window opens with the chosen dishes ticked, whole categories first', () => {

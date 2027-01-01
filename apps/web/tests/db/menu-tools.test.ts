@@ -138,10 +138,57 @@ describe('import', () => {
   });
 
   it('into a category: the same name elsewhere is added or moved', async () => {
-    expect(await run([{ name: 'Samosa', price: 40, isVeg: true }], { into: { categoryId: mains } })).toMatchObject({ created: 1 });
+    expect(await run([{ name: 'Samosa', price: 40, isVeg: true }], { into: { categoryId: mains }, answers: { 'd:0': 'new' } })).toMatchObject({ created: 1 });
     expect((await dish(samosa)).categoryId).toBe(starters);
-    expect(await run([{ name: 'Paneer Tikka' }], { into: { categoryId: mains }, move: [0] })).toMatchObject({ created: 0, updated: 1 });
+    expect(await run([{ name: 'Paneer Tikka' }], { into: { categoryId: mains }, answers: { 'd:0': tikka } })).toMatchObject({ created: 0, updated: 1 });
     expect((await dish(tikka)).categoryId).toBe(mains);
+  });
+});
+
+describe('uncertain rows', () => {
+  const preview = (rows: object[], extra: object = {}) => run(rows, { want: 'preview', ...extra });
+
+  it('nothing is saved while a row waits; the answer decides where it goes, and one undo takes all of it back', async () => {
+    const rows = [{ category: 'Starter', name: 'Samosa', price: 120 }, { category: 'Starter', name: 'Kachori', price: 40, isVeg: true }, { category: 'Mains', name: 'Dal Fry', price: 90, isVeg: true }];
+    const first = await preview(rows);
+    expect(first.branch).toMatchObject({ id: branchId });
+    expect(first.questions).toMatchObject([{ key: 'c:starter', kind: 'category', options: [{ value: starters, name: 'Starters' }, { value: 'new' }, { value: 'skip' }] }]);
+    expect(await run(rows, {}, 409)).toMatchObject({ reason: 'questions' });
+    expect(await prisma.menuItem.count({ where: { branchId } })).toBe(2);
+
+    const answers = { 'c:starter': starters };
+    const second = await preview(rows, { answers });
+    expect(second.entries.map((e: any) => [e.kind, e.category, e.name, e.why])).toEqual([['changed', 'Starters', 'Samosa', 'name'], ['new', 'Starters', 'Kachori', 'new'], ['new', 'Mains', 'Dal Fry', 'new']]);
+    expect(await run(rows, { answers, check: second.check })).toMatchObject({ created: 2, updated: 1, categoriesCreated: 0 });
+    expect(await prisma.category.count({ where: { branchId } })).toBe(2);
+    await undoLatest();
+    expect(await prisma.menuItem.count({ where: { branchId } })).toBe(2);
+    expect(Number((await dish(samosa)).price)).toBe(100);
+  });
+
+  it('an answer that names another branch or restaurant is not taken', async () => {
+    const other = await makeAccount();
+    const theirs = await category('Starters', 1, other.branch.id);
+    const theirDish = await item(theirs, 'Samosa', {}, other.branch.id);
+    for (const [rows, answers] of [
+      [[{ category: 'Starter', name: 'Kachori', price: 40, isVeg: true }], { 'c:starter': theirs }],
+      [[{ category: 'Starters', name: 'Samossa', price: 40, isVeg: true }], { 'd:0': theirDish }],
+    ] as const) {
+      const seen = await preview([...rows], { answers });
+      expect(seen.questions).toHaveLength(1);
+      expect(seen.questions[0].answer).toBeUndefined();
+      expect(await run([...rows], { answers }, 409)).toMatchObject({ reason: 'questions' });
+    }
+    expect(Number((await dish(theirDish)).price)).toBe(100);
+    expect(await prisma.menuItem.count({ where: { categoryId: theirs } })).toBe(1);
+  });
+
+  it('a menu that changed after the preview is not overwritten', async () => {
+    const rows = [{ category: 'Starters', name: 'Samosa', price: 120 }];
+    const { check } = await preview(rows);
+    await prisma.menuItem.update({ where: { id: samosa }, data: { price: 150 } });
+    expect(await run(rows, { check }, 409)).toMatchObject({ reason: 'preview_changed' });
+    expect(Number((await dish(samosa)).price)).toBe(150);
   });
 });
 

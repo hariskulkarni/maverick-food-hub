@@ -207,8 +207,8 @@ export function readFile(file: string, source: string, server: boolean): Found[]
 }
 
 /* ───────────── the whole project ───────────── */
-/** Server messages that only the restaurant and platform screens show. */
-const STAFF = /\/app\/api\/(admin|platform|kitchen)\/|\/server\/(pg|integrations|reviews|kyc-verifiers|payments|razorpay|menu-io|menu-history|test-accounts|platform-user-admin|storefront-cms|data-retention|permissions)[./]/;
+/** Server messages that only the restaurant and platform screens show, and the menu import that both have. */
+const STAFF = /\/app\/api\/(admin|platform|kitchen)\/|\/server\/(pg|integrations|reviews|kyc-verifiers|payments|razorpay|menu-io|menu-history|menu-review|test-accounts|platform-user-admin|storefront-cms|data-retention|permissions)[./]|\/app\/admin\/menu\/(import-review|change-list|bulk-dialogs)\./;
 
 const files = (dir: string): string[] =>
   existsSync(dir)

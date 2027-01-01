@@ -5,11 +5,16 @@ import { toast } from 'sonner';
 import { Download, FileSpreadsheet, LayoutTemplate, Loader2, PencilLine, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
+import { reportApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { MENU_TEMPLATES, buildExampleCsv, type MenuTemplate } from '@/lib/onboarding/menu-templates';
+import type { ApplyResult } from '@/server/menu-io';
+import { send } from '../../menu/bulk-dialogs';
 import { ImportFlow } from '../../menu/import-flow';
-import { StepFrame, Field, apiJson, SampleItemCard, VegDot } from '../parts';
+import { ImportReview } from '../../menu/import-review';
+import { StepFrame, Field, SampleItemCard, VegDot } from '../parts';
 import type { StepProps } from '../wizard-client';
 
 type Path = 'template' | 'csv' | 'manual';
@@ -68,6 +73,31 @@ export function MenuStep({ data, complete, refresh }: StepProps) {
   );
 }
 
+/** Saves dishes; when one may be a dish or a category there is already, the person decides first. */
+function useAddDishes(url: string, errorTitle: string, onAdded: (result: ApplyResult) => void) {
+  const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<Record<string, unknown> | null>(null);
+  async function add(body: Record<string, unknown>) {
+    setBusy(true);
+    try {
+      const r = await send(url, body);
+      if (!r) return;
+      if (r.ok) { onAdded(await r.json()); return; }
+      if ((await r.clone().json().catch(() => null))?.reason === 'questions') setReview(body);
+      else await reportApiError(r, errorTitle);
+    } finally { setBusy(false); }
+  }
+  const dialog = review && (
+    <Dialog open onOpenChange={(o) => !o && setReview(null)}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Check before adding</DialogTitle></DialogHeader>
+        <ImportReview url={url} body={review} onDone={(result) => { setReview(null); onAdded(result); }} />
+      </DialogContent>
+    </Dialog>
+  );
+  return { add, busy, dialog };
+}
+
 // ── Template path ────────────────────────────────────────────────────────────
 
 interface Row { include: boolean; name: string; price: string; category: string }
@@ -75,7 +105,10 @@ interface Row { include: boolean; name: string; price: string; category: string 
 function TemplatePath({ accent, onApplied }: { accent: string; onApplied: () => void }) {
   const [tpl, setTpl] = useState<MenuTemplate>(MENU_TEMPLATES[0]!);
   const [rows, setRows] = useState<Row[]>(() => toRows(MENU_TEMPLATES[0]!));
-  const [busy, setBusy] = useState(false);
+  const { add, busy, dialog } = useAddDishes('/api/admin/onboarding/menu-template', 'Could not add the template', (res) => {
+    toast.success(`Added ${res.created} dish${res.created === 1 ? '' : 'es'}${res.updated ? `, updated ${res.updated}` : ''} in ${res.categoriesCreated} new categor${res.categoriesCreated === 1 ? 'y' : 'ies'}.`);
+    onApplied();
+  });
   function toRows(t: MenuTemplate): Row[] { return t.items.map((i) => ({ include: true, name: i.name, price: String(i.price), category: i.category })); }
   const pick = (t: MenuTemplate) => { setTpl(t); setRows(toRows(t)); };
   const patch = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...p } : r)));
@@ -84,23 +117,18 @@ function TemplatePath({ accent, onApplied }: { accent: string; onApplied: () => 
   const included = rows.filter((r) => r.include).length;
   const firstIncluded = rows.findIndex((r) => r.include);
 
-  async function apply() {
+  function apply() {
     if (errors.some(Boolean)) { toast.error('Fix the highlighted rows first.'); return; }
     if (included === 0) { toast.error('Tick at least one dish.'); return; }
-    setBusy(true);
-    const res = await apiJson<{ created: number; updated: number; categoriesCreated: number }>('/api/admin/onboarding/menu-template', 'POST', {
+    add({
       templateId: tpl.id,
       selections: rows.map((r, index) => ({ index, include: r.include, name: r.name, price: Number(r.price), category: r.category })),
-    }, 'Could not add the template');
-    setBusy(false);
-    if (res) {
-      toast.success(`Added ${res.created} dish${res.created === 1 ? '' : 'es'}${res.updated ? `, updated ${res.updated}` : ''} in ${res.categoriesCreated} new categor${res.categoriesCreated === 1 ? 'y' : 'ies'}.`);
-      onApplied();
-    }
+    });
   }
 
   return (
     <div className="space-y-4">
+      {dialog}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
         {MENU_TEMPLATES.map((t) => (
           <button key={t.id} type="button" onClick={() => pick(t)}
@@ -179,7 +207,6 @@ function ManualPath({ accent, categories, onApplied }: { accent: string; categor
   const blank = { category: categories[0] ?? 'Main Course', name: '', description: '', price: '', isVeg: true, spicyLevel: 0, prepTimeMin: 20 };
   const [f, setF] = useState(blank);
   const [touched, setTouched] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string[]>([]);
   const errors = {
     category: f.category.trim() ? null : 'Category is required, e.g. Starters.',
@@ -187,26 +214,27 @@ function ManualPath({ accent, categories, onApplied }: { accent: string; categor
     price: Number(f.price) > 0 ? null : 'Enter a price above ₹0, e.g. 280.',
   };
   const invalid = Object.values(errors).some(Boolean);
+  const { add: send, busy, dialog } = useAddDishes('/api/admin/menu/import/apply', 'Could not add the dish', (res) => {
+    if (res.created + res.updated === 0) { toast.error('Not added', { description: 'This dish is already on your menu, or a value cannot be used. Change it in the menu editor.' }); return; }
+    toast.success(`${f.name} added`);
+    setAdded((a) => [f.name, ...a]);
+    setF({ ...blank, category: f.category });
+    setTouched(false);
+    onApplied();
+  });
 
-  async function add() {
+  function add() {
     setTouched(true);
     if (invalid) return;
-    setBusy(true);
-    const res = await apiJson('/api/admin/menu/import/apply', 'POST', {
+    send({
+      mode: 'add',
       rows: [{ category: f.category.trim(), name: f.name.trim(), description: f.description.trim() || undefined, price: Number(f.price), isVeg: f.isVeg, spicyLevel: f.spicyLevel, prepTimeMin: f.prepTimeMin, isAvailable: true }],
-    }, 'Could not add the dish');
-    setBusy(false);
-    if (res) {
-      toast.success(`${f.name} added`);
-      setAdded((a) => [f.name, ...a]);
-      setF({ ...blank, category: f.category });
-      setTouched(false);
-      onApplied();
-    }
+    });
   }
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+      {dialog}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category" required error={touched ? errors.category : null} hint="Pick one or type a new one.">
           <Input list="onb-categories" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} placeholder="Main Course" />

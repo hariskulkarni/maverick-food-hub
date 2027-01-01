@@ -31,7 +31,7 @@ export type ScopeError = {
   error: string;
 };
 export type BranchScope =
-  | { branchId: string; restaurantId: string; restaurantName: string; actorId: string }
+  | { branchId: string; branchName: string; restaurantId: string; restaurantName: string; actorId: string }
   | { error: Response };
 
 function jsonError(err: ScopeError): Response {
@@ -95,7 +95,7 @@ export async function resolveBranchScope(branchId?: string | null): Promise<Bran
   const branch = await prisma.branch.findFirst({
     where: { restaurantId: restaurant.id, ...(branchId ? { id: branchId } : {}) },
     orderBy: STAFF_BRANCH_ORDER,
-    select: { id: true },
+    select: { id: true, name: true },
   });
   if (!branch) {
     return {
@@ -107,7 +107,7 @@ export async function resolveBranchScope(branchId?: string | null): Promise<Bran
     };
   }
 
-  return { branchId: branch.id, restaurantId: restaurant.id, restaurantName: restaurant.name, actorId: session.user.id };
+  return { branchId: branch.id, branchName: branch.name, restaurantId: restaurant.id, restaurantName: restaurant.name, actorId: session.user.id };
 }
 
 /** Runs a menu tool for one branch of the active restaurant; a refusal thrown on the way becomes its answer. */

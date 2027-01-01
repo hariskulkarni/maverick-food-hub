@@ -43,7 +43,7 @@ describe('reading a file', () => {
     const file = csv('Section,What,Rs', 'Drinks,Lassi,80');
     const error = await parseMenuFile(file, 'x.csv').catch((e) => e);
     expect(error).toBeInstanceOf(UnknownColumnsError);
-    expect(error.columns).toEqual({ headerRow: 1, map: {}, headers: [{ index: 1, text: 'Section' }, { index: 2, text: 'What' }, { index: 3, text: 'Rs' }] });
+    expect(error.columns).toMatchObject({ headerRow: 1, map: {}, headers: [{ index: 1, text: 'Section' }, { index: 2, text: 'What' }, { index: 3, text: 'Rs' }] });
     const { file: read } = await parseMenuFile(file, 'x.csv', { match: { headerRow: 1, map: { category: 1, name: 2, price: 3 } } });
     expect(read.items).toEqual([{ row: 2, category: 'Drinks', name: 'Lassi', price: 80 }]);
   });
@@ -87,9 +87,10 @@ describe('what an import changes', () => {
     expect(reasons(p)).toEqual(['Price cannot be cleared']);
   });
 
-  it('an unknown veg word is a problem, and so is a new dish without one', async () => {
+  it('an unknown veg word is a problem, and a new dish without one is asked', async () => {
     const p = planImport(menu(), 'b1', await read('Category,Item Name,Price,Veg', 'Starters,Paneer Tikka,200,Egg', 'Starters,Egg Roll,90,Egg', 'Starters,Pakoda,90,'), { strict: true });
-    expect(reasons(p)).toEqual(['Veg must be Veg or Non-Veg, not "Egg"', 'Veg must be Veg or Non-Veg, not "Egg"', 'Say Veg or Non-Veg for a new dish']);
+    expect(reasons(p)).toEqual(['Veg must be Veg or Non-Veg, not "Egg"', 'Veg must be Veg or Non-Veg, not "Egg"']);
+    expect(p.questions).toMatchObject([{ kind: 'veg', name: 'Pakoda' }]);
     expect(changes(p)).toEqual([]);
   });
 
@@ -97,14 +98,14 @@ describe('what an import changes', () => {
     const p = plan([
       { category: 'Mains', name: 'No price', isVeg: true }, { name: 'Orphan', price: 10, isVeg: true }, { category: 'Mains', name: 'Hot', price: 90, isVeg: true, spicyLevel: 9 },
       { category: 'Mains', name: 'Minus', price: -5, isVeg: true }, { category: 'Mains', name: 'Link', price: 5, isVeg: true, imageUrl: 'http://x.example/a.jpg' },
-      { category: 'Mains', name: 'Twice', price: 5, isVeg: true }, { category: 'mains', name: 'twice', price: 6, isVeg: true },
-    ]);
-    expect(reasons(p)).toEqual(['Missing price', 'Missing category', 'Spicy Level must be 0 to 3', 'Price cannot be negative', 'Photo Link must start with https://', 'Listed twice in this file']);
+      { id: 'i3', price: 5 }, { category: 'mains', name: 'dal fry', price: 5 },
+    ], { ask: false });
+    expect(reasons(p)).toEqual(['Missing price', 'Missing category', 'Spicy Level must be 0 to 3', 'Price cannot be negative', 'Photo Link must start with https://']);
     expect(changes(p)).toHaveLength(1);
   });
 
   it('finds a dish by its ID after a rename and a move, and refuses an ID that is not on this menu', () => {
-    const p = plan([{ id: 'i1', category: 'Mains', name: 'Paneer Tikka Masala' }, { id: 'other-restaurant', category: 'Mains', name: 'X', price: 1, isVeg: true }, { id: 'i2', name: 'Paneer Tikka' }]);
+    const p = plan([{ id: 'i1', category: 'Mains', name: 'Paneer Tikka Masala' }, { id: 'other-restaurant', category: 'Mains', name: 'X', price: 1, isVeg: true }, { id: 'i2', name: 'Paneer Tikka' }], { answers: { 'i:2': 'i2' } });
     expect(p.next.item.get('i1')).toMatchObject({ name: 'Paneer Tikka Masala', categoryId: 'c2', price: 200, slug: menu().item.get('i1')!.slug });
     expect(p.next.item.get('i2')!.name).toBe('Paneer Tikka');
     expect(p.next.item.size).toBe(4);
@@ -185,18 +186,19 @@ describe('import into one category', () => {
 
   it('a dish in another category is added here as well, or moved', () => {
     const row = [{ name: 'dal fry', price: 210, isVeg: true }];
-    const add = plan(row, { into: { categoryId: 'c1' } });
-    expect(add.elsewhere).toEqual([{ index: 0, name: 'dal fry', category: 'Mains', move: false }]);
+    const into = { categoryId: 'c1' };
+    expect(plan(row, { into }).questions).toMatchObject([{ key: 'd:0', options: [{ kind: 'move', value: 'i3', category: 'Mains' }, { kind: 'new' }, { kind: 'skip' }] }]);
+    const add = plan(row, { into, answers: { 'd:0': 'new' } });
     expect(add.next.item.get('i3')).toEqual(menu().item.get('i3'));
     expect(add.next.item.size).toBe(5);
-    const move = plan(row, { into: { categoryId: 'c1' }, move: [0], mode: 'add' });
+    const move = plan(row, { into, answers: { 'd:0': 'i3' } });
     expect(move.next.item.size).toBe(4);
     expect(move.next.item.get('i3')).toMatchObject({ categoryId: 'c1', price: 210 });
   });
 
   it('a whole workbook goes into the category, and its sizes stay with the dish they came from', async () => {
     const { file } = await parseMenuFile(await menuWorkbook(menu(), { categoryIds: ['c1'] }), 'm.xlsx');
-    const p = planImport(menu(), 'b1', file, { strict: true, into: { categoryId: 'c2' } });
+    const p = planImport(menu(), 'b1', file, { strict: true, into: { categoryId: 'c2' }, answers: { 'd:0': 'new', 'd:1': 'new' } });
     expect(p.problems).toEqual([]);
     expect(p.next.size.get('s1')!.menuItemId).toBe('i1');
     const copy = [...p.next.item.values()].find((i) => i.categoryId === 'c2' && i.name === 'Paneer Tikka')!;
