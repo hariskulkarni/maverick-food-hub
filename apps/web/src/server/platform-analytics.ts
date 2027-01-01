@@ -3,6 +3,7 @@
  * All queries are cross-tenant; only SUPER_ADMIN reaches these functions.
  */
 import { istStartOfDay, istDayKey, istHour, lastIstDayKeys } from '@/lib/ist';
+import { ACTIVE_RIDER, ONLINE_RIDER, RATING_COUNT, earnedRating } from './active-rider';
 import { prisma } from './db';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
@@ -14,8 +15,8 @@ export async function platformKpis() {
     prisma.restaurant.count(),
     prisma.restaurant.count({ where: { status: 'PENDING' } }),
     prisma.user.count({ where: { role: 'CUSTOMER' } }),
-    prisma.riderProfile.count(),
-    prisma.riderProfile.count({ where: { isOnline: true } }),
+    prisma.riderProfile.count({ where: ACTIVE_RIDER }),
+    prisma.riderProfile.count({ where: ONLINE_RIDER }),
     prisma.order.count({ where: { placedAt: { gte: since30 }, status: REVENUE_STATUS_FILTER } }),
     prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: since30 }, status: REVENUE_STATUS_FILTER } }),
     prisma.order.count({ where: { placedAt: { gte: istStartOfDay() }, status: REVENUE_STATUS_FILTER } }),
@@ -102,12 +103,12 @@ export async function riderLeaderboard(limit = 10) {
   return prisma.riderProfile.findMany({
     orderBy: [{ totalEarnings: 'desc' }],
     take: limit,
-    include: { user: true }
+    include: { user: true, _count: RATING_COUNT }
   }).then((rows) => rows.map((r) => ({
     name: r.user.name ?? r.user.phone ?? r.id,
     deliveries: r.totalDeliveries,
     earnings: Number(r.totalEarnings),
-    rating: r.rating
+    rating: earnedRating(r)
   })));
 }
 

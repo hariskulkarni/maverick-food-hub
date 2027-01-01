@@ -147,10 +147,12 @@ export default async function SystemHealthPage() {
           <dl className="grid gap-3 text-sm md:grid-cols-2 lg:grid-cols-3">
             <KV k="Deployment mode" v={summary.deploymentMode} />
             <KV k="Storage (STORAGE_DRIVER)" v={summary.storageProvider} />
-            <KV k="SMS (NOTIFIER_SMS)" v={summary.smsProvider} />
-            <KV k="Email (NOTIFIER_EMAIL)" v={summary.emailProvider} />
-            <KV k="WhatsApp (NOTIFIER_WHATSAPP)" v={summary.whatsappProvider} />
+            <KV k="Login codes" v={summary.loginCodes} />
+            <KV k="Order messages by SMS" v={summary.smsProvider} />
+            <KV k="Order messages by WhatsApp" v={summary.whatsappProvider} />
+            <KV k="Email" v={summary.emailProvider} />
           </dl>
+          <p className="text-xs text-muted-foreground mt-3">A restaurant with its own message connection uses that one instead.</p>
         </CardContent>
       </Card>
 

@@ -44,7 +44,7 @@ export function KpiCard({
     </CardContent>
   );
   return href ? (
-    <a href={href} className="block"><Card className="card-lift hover:border-primary/40 transition-colors">{inner}</Card></a>
+    <a href={href} className="block h-full"><Card className="h-full card-lift hover:border-primary/40 transition-colors">{inner}</Card></a>
   ) : (
     <Card>{inner}</Card>
   );

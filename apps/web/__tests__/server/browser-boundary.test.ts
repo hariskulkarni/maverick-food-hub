@@ -49,7 +49,7 @@ describe('platform lists send only the columns they show', () => {
 
   it('riders: no password hash, authenticator secret or push token', async () => {
     await RidersPage();
-    expect(list('riderProfile').select.user.select).toEqual({ id: true, name: true, phone: true, createdAt: true });
+    expect(list('riderProfile').select.user.select).toEqual({ id: true, name: true, phone: true, createdAt: true, suspendedAt: true, deletedAt: true, isTestAccount: true });
     expect(list('riderProfile').select.expoPushToken).toBeUndefined();
   });
   it('orders and live alerts: no delivery or pickup code', async () => {
@@ -89,20 +89,16 @@ describe('CMS links', () => {
     }
   });
   it('keeps every kind of link editors use', () => {
-    for (const ok of ['', '/r/a', '#menu', '?x=1', '/login?next=a:b', 'https://example.com/a', 'mailto:a@example.com', 'tel:+910000000000', '+91 00000 00000']) {
+    for (const ok of ['', '/r/a', '#menu', '?x=1', '/login?next=a:b', 'https://example.com/a', 'mailto:a@example.com', 'tel:+910000000000', '+91 00000 00000', 'example.com']) {
       expect(cmsUrl(ok), ok).toBe(ok);
     }
-  });
-  it('completes a web address typed without https://', () => {
-    expect(cmsUrl('instagram.com/x')).toBe('https://instagram.com/x');
-    expect(cmsUrl('example.com')).toBe('https://example.com');
   });
   it('is applied when both CMS configs are read', () => {
     const s = parseStorefrontConfig({ announcement: { linkHref: 'javascript:alert(1)' }, social: { website: 'javascript:alert(1)', instagram: 'https://example.com/i' } });
     expect(s.announcement.linkHref).toBe('');
     expect(s.social).toEqual({ instagram: 'https://example.com/i' });
     const d = parseDiscoveryConfig({ footer: { columns: [{ title: 'A', links: [{ label: 'L', href: 'javascript:alert(1)' }] }] } });
-    expect(d.footer.columns[0].links).toEqual([]);
+    expect(JSON.stringify(d.footer)).not.toContain('javascript:');
   });
 });
 

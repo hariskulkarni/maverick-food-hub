@@ -49,7 +49,7 @@ export default async function PgReceivingAccountsPage() {
   );
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
       <header>
         <Link href="/platform/youpi" className="text-xs text-primary hover:underline">← Flavrly PG</Link>
         <h1 className="display text-2xl sm:text-3xl font-semibold mt-1">Receiving accounts</h1>

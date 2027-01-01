@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
+import { StatChip } from '@/components/admin/stat-chip';
 import { toast } from 'sonner';
 import { Inbox, Loader2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 
@@ -36,6 +37,16 @@ type Stats = { OPEN: number; IN_PROGRESS: number; RESOLVED: number; CLOSED: numb
 const STATUSES = ['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const;
 const PRIORITIES = ['ALL', 'LOW', 'NORMAL', 'HIGH', 'URGENT'] as const;
 const TYPES = ['ALL', 'ORDER_DELAY', 'WRONG_ITEM', 'MISSING_ITEM', 'PAYMENT_ISSUE', 'REFUND_REQUEST', 'RIDER_ISSUE', 'FOOD_QUALITY', 'DELIVERY_NOT_RECEIVED', 'OTHER'] as const;
+
+const LABEL: Record<string, string> = {
+  ALL: 'All',
+  OPEN: 'Open', IN_PROGRESS: 'In progress', RESOLVED: 'Resolved', CLOSED: 'Closed',
+  LOW: 'Low', NORMAL: 'Normal', HIGH: 'High', URGENT: 'Urgent',
+  ORDER_DELAY: 'Order delay', WRONG_ITEM: 'Wrong item', MISSING_ITEM: 'Missing item', PAYMENT_ISSUE: 'Payment issue',
+  REFUND_REQUEST: 'Refund request', RIDER_ISSUE: 'Rider issue', FOOD_QUALITY: 'Food quality',
+  DELIVERY_NOT_RECEIVED: 'Delivery not received', OTHER: 'Other',
+};
+const words = (code: string) => LABEL[code] ?? code;
 
 type StatusFilter = typeof STATUSES[number];
 type PriorityFilter = typeof PRIORITIES[number];
@@ -86,10 +97,10 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
     <>
       {/* Stats strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat icon={Inbox} label="Open" value={stats.OPEN} tone="warning" />
-        <Stat icon={Loader2} label="In progress" value={stats.IN_PROGRESS} tone="primary" />
-        <Stat icon={CheckCircle2} label="Resolved" value={stats.RESOLVED} tone="success" />
-        <Stat icon={XCircle} label="Closed" value={stats.CLOSED} tone="muted" />
+        <StatChip icon={Inbox} label="Open" value={stats.OPEN} tone="warning" />
+        <StatChip icon={Loader2} label="In progress" value={stats.IN_PROGRESS} tone="primary" />
+        <StatChip icon={CheckCircle2} label="Resolved" value={stats.RESOLVED} tone="success" />
+        <StatChip icon={XCircle} label="Closed" value={stats.CLOSED} tone="muted" />
       </div>
 
       {/* Filter bar */}
@@ -127,7 +138,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
             {rows.map((t) => (
               <tr key={t.id} className="cursor-pointer hover:bg-accent/40" onClick={() => setActiveId(t.id)}>
                 <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</td>
-                <td className="px-4 py-3 text-xs"><Badge variant="muted">{t.type}</Badge></td>
+                <td className="px-4 py-3 text-xs"><Badge variant="muted">{words(t.type)}</Badge></td>
                 <td className="px-4 py-3"><PriorityBadge p={t.priority} /></td>
                 <td className="px-4 py-3"><StatusBadge s={t.status} /></td>
                 <td className="px-4 py-3 font-mono text-[11px]">{t.orderId ? t.orderId.slice(0, 8) : '—'}</td>
@@ -143,7 +154,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
       <DetailDrawer
         open={!!active}
         onOpenChange={(v) => !v && setActiveId(null)}
-        title={active ? `Ticket · ${active.type}` : 'Ticket'}
+        title={active ? `Ticket · ${words(active.type)}` : 'Ticket'}
         subtitle={active ? `Opened ${fmtDate(active.createdAt)}` : undefined}
         badge={active ? <StatusBadge s={active.status} /> : undefined}
       >
@@ -185,7 +196,7 @@ export function SupportClient({ initial, stats }: { initial: Ticket[]; stats: St
                       variant={active.priority === p ? 'default' : 'outline'}
                       onClick={() => update(active.id, { priority: p })}
                     >
-                      <AlertTriangle className="size-4" /> {p}
+                      <AlertTriangle className="size-4" /> {words(p)}
                     </Button>
                   ))}
                 </div>
@@ -226,7 +237,7 @@ function ChipRow({ label, options, value, onChange }: { label: string; options: 
             onClick={() => onChange(o)}
             className={`rounded-full px-2.5 py-0.5 text-xs border transition-colors ${value === o ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-accent border-border text-foreground'}`}
           >
-            {o}
+            {words(o)}
           </button>
         ))}
       </div>
@@ -234,30 +245,13 @@ function ChipRow({ label, options, value, onChange }: { label: string; options: 
   );
 }
 
-function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; value: number; tone: 'success' | 'primary' | 'warning' | 'muted' }) {
-  const cls = {
-    success: 'bg-success/10 text-success border-success/30',
-    primary: 'bg-primary/10 text-primary border-primary/30',
-    warning: 'bg-warning/10 text-warning border-warning/30',
-    muted: 'bg-muted text-muted-foreground border-border'
-  }[tone];
-  return (
-    <div className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 ${cls}`}>
-      <Icon className="size-5" />
-      <div>
-        <div className="text-[10px] uppercase tracking-wider opacity-70">{label}</div>
-        <div className="font-bold text-xl leading-none">{value.toLocaleString('en-IN')}</div>
-      </div>
-    </div>
-  );
-}
 
 function StatusBadge({ s }: { s: Ticket['status'] }) {
   const v = s === 'OPEN' ? 'warning' : s === 'IN_PROGRESS' ? 'default' : s === 'RESOLVED' ? 'success' : 'muted';
-  return <Badge variant={v as any}>{s}</Badge>;
+  return <Badge variant={v as any}>{words(s)}</Badge>;
 }
 
 function PriorityBadge({ p }: { p: Ticket['priority'] }) {
   const v = p === 'URGENT' ? 'destructive' : p === 'HIGH' ? 'warning' : p === 'NORMAL' ? 'default' : 'muted';
-  return <Badge variant={v as any}>{p}</Badge>;
+  return <Badge variant={v as any}>{words(p)}</Badge>;
 }

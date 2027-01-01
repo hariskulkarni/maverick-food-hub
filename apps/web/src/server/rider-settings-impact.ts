@@ -5,6 +5,7 @@
  * impact before flipping it.
  */
 import type { RiderGateImpact } from '@/lib/rider-settings';
+import { ACTIVE_RIDER } from './active-rider';
 import { prisma } from './db';
 import { evaluateKycGate } from './rider-kyc-gate';
 import { requiredGapsForUsers } from './training/service';
@@ -14,7 +15,7 @@ export type { RiderGateImpact };
 export async function computeRiderGateImpact(now: Date = new Date()): Promise<RiderGateImpact> {
   const riders = await prisma.riderProfile.findMany({
     // Test riders (server/test-accounts.ts) are exempt from the gates — not real impact.
-    where: { approvedAt: { not: null }, user: { deletedAt: null, suspendedAt: null, isTestAccount: false } },
+    where: ACTIVE_RIDER,
     select: {
       id: true,
       isOnline: true,

@@ -272,7 +272,7 @@ function Field({ id, label, value, onChange, type = 'text', placeholder }: { id:
   return (
     <div className="space-y-1 min-w-0">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type={type} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      <Input id={id} type={type} value={value} placeholder={placeholder} autoComplete={type === 'password' ? 'new-password' : 'off'} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

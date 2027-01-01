@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { StatChip } from '@/components/admin/stat-chip';
 import { toast } from 'sonner';
 import {
   Gift, Save, ShieldAlert, Calculator, Timer, Coins, History, Sparkles,
@@ -124,7 +125,7 @@ export function SignupBonusClient({
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl space-y-6 pb-28">
+    <div className="p-4 sm:p-6 max-w-7xl space-y-6 pb-28">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="display text-3xl font-semibold flex items-center gap-2">
@@ -164,11 +165,11 @@ export function SignupBonusClient({
           </div>
 
           <div className="mt-5 grid grid-cols-2 md:grid-cols-5 gap-3">
-            <Stat icon={Gift}  label="Grants · 30d"      value={stats.grantsIssued.toLocaleString('en-IN')} tone="primary" />
-            <Stat icon={Coins} label="Credit issued · 30d" value={money(stats.totalCredited)}        tone="primary" />
-            <Stat icon={Coins} label="Credit used · 30d"   value={money(stats.totalUsed)}            tone="success" />
-            <Stat icon={ShieldAlert} label="Revoked · 30d" value={stats.revokedCount.toLocaleString('en-IN')} tone={stats.revokedCount > 0 ? 'warning' : 'muted'} />
-            <Stat icon={ShieldAlert} label="Refused · 30d" value={stats.refusedCount.toLocaleString('en-IN')} tone={stats.refusedCount > 0 ? 'warning' : 'muted'} />
+            <StatChip icon={Gift}  label="Grants · 30d"      value={stats.grantsIssued.toLocaleString('en-IN')} tone="primary" />
+            <StatChip icon={Coins} label="Credit issued · 30d" value={money(stats.totalCredited)}        tone="primary" />
+            <StatChip icon={Coins} label="Credit used · 30d"   value={money(stats.totalUsed)}            tone="success" />
+            <StatChip icon={ShieldAlert} label="Revoked · 30d" value={stats.revokedCount.toLocaleString('en-IN')} tone={stats.revokedCount > 0 ? 'warning' : 'muted'} />
+            <StatChip icon={ShieldAlert} label="Refused · 30d" value={stats.refusedCount.toLocaleString('en-IN')} tone={stats.refusedCount > 0 ? 'warning' : 'muted'} />
           </div>
         </CardContent>
       </Card>
@@ -400,22 +401,6 @@ function Th({ children }: { children: React.ReactNode }) {
   return <th className="text-left px-4 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">{children}</th>;
 }
 
-function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; value: string; tone: 'success' | 'primary' | 'warning' | 'muted' }) {
-  const cls =
-    tone === 'success' ? 'bg-success/10 text-success border-success/30'    :
-    tone === 'primary' ? 'bg-primary/10 text-primary border-primary/30'    :
-    tone === 'warning' ? 'bg-warning/10 text-warning border-warning/30'    :
-                         'bg-muted text-muted-foreground border';
-  return (
-    <div className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${cls}`}>
-      <Icon className="size-5" />
-      <div>
-        <div className="text-[10px] uppercase tracking-wider opacity-70">{label}</div>
-        <div className="font-bold text-base leading-none">{value}</div>
-      </div>
-    </div>
-  );
-}
 
 function NumField({
   label, value, setValue, prefix, suffix, hint, integer

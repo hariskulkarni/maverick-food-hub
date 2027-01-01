@@ -1,6 +1,7 @@
 import { istStartOfDay } from '@/lib/ist';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ACTIVE_RIDER, ONLINE_RIDER } from '@/server/active-rider';
 import { prisma } from '@/server/db';
 import { can } from '@/server/permissions';
 import { requireCapability } from '@/server/tenancy';
@@ -64,8 +65,8 @@ export default async function PlatformDashboard() {
     prisma.order.count({ where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
     prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.riderProfile.count({ where: { isOnline: true } }),
-    prisma.riderProfile.count({}),
+    prisma.riderProfile.count({ where: ONLINE_RIDER }),
+    prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.riderApplication.count({ where: { status: 'PENDING' } }),
     prisma.user.count({ where: { role: 'CUSTOMER' } }),
     !canSeeOrders ? [] : prisma.order.findMany({
@@ -388,7 +389,7 @@ function SmallStat({ icon: Icon, label, value, sub, href }: { icon: any; label: 
       </div>
     </CardContent>
   );
-  return href ? <a href={href}><Card className="hover:border-primary/40 transition-colors">{inner}</Card></a> : <Card>{inner}</Card>;
+  return href ? <a href={href}><Card className="h-full hover:border-primary/40 transition-colors">{inner}</Card></a> : <Card>{inner}</Card>;
 }
 
 function StatusPill({ status }: { status: string }) {

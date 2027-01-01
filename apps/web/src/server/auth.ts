@@ -451,7 +451,17 @@ export const authConfig: NextAuthConfig = {
   }
 };
 
-export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);
+const nextAuth = NextAuth(authConfig);
+export const { handlers, signIn, signOut } = nextAuth;
+
+/**
+ * The signed-in session, or null. When the session callback returns null, NextAuth hands back the token as `user`,
+ * without an id. Nobody may see that as signed in.
+ */
+export async function auth(): Promise<Session | null> {
+  const session = await nextAuth.auth();
+  return session?.user?.id ? session : null;
+}
 
 export async function requireRole(roles: Role[]): Promise<Session> {
   const session = await auth();

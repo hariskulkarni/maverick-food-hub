@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { RATING_COUNT, earnedRating } from '@/server/active-rider';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
@@ -48,7 +49,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     }),
     prisma.riderProfile.findUnique({
       where: { userId: id },
-      select: { id: true, isOnline: true, vehicleType: true, vehicleNumber: true, totalDeliveries: true, totalEarnings: true, rating: true, branch: { select: { name: true } } }
+      select: { id: true, isOnline: true, vehicleType: true, vehicleNumber: true, totalDeliveries: true, totalEarnings: true, rating: true, _count: RATING_COUNT, branch: { select: { name: true } } }
     })
   ]);
   if (!u) return new Response('Not found', { status: 404 });
@@ -68,7 +69,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     loyalty,
     addresses,
     notifications,
-    riderProfile,
+    riderProfile: riderProfile && { ...riderProfile, rating: earnedRating(riderProfile) },
     lifetime: { gmv: Number(aggregate._sum.total ?? 0), orderCount: aggregate._count }
   });
 }
@@ -130,6 +131,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
   }
 
+  let heldOrders = 0;
   // Suspension goes through the shared admin action (self-lockout and
   // last-super-admin guards, session revocation, audit).
   if (data.suspended !== undefined) {
@@ -141,6 +143,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       { ip: clientIp(req), userAgent: req.headers.get('user-agent') },
     );
     if (!r.ok) return Response.json({ error: r.message, code: r.error }, { status: r.status });
+    heldOrders = r.heldOrders;
   }
 
   // Audit (each writes its own row; outside the txn so a logging hiccup can't
@@ -156,5 +159,5 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }).catch(() => {});
   }
 
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, heldOrders });
 }

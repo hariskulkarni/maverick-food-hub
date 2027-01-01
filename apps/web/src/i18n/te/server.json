@@ -523,6 +523,7 @@
  "{0}: Your application for {1} was not approved. Sign in to see the reason: {2}": "{0}: {1} కోసం మీ అప్లికేషన్ అప్రూవ్ కాలేదు. కారణం చూడటానికి సైన్ ఇన్ చేయండి: {2}",
  "{0}: not accepted for {1} min. Tap to accept or reject it.": "{0}: {1} నిమిషాలుగా అంగీకరించలేదు. అంగీకరించడానికి లేదా తిరస్కరించడానికి నొక్కండి.",
  "{0}: order cancelled": "{0}: ఆర్డర్ రద్దయింది",
+ "{0}: rider was suspended while this order is on the way. Choose another rider, or close the order.": "{0}: ఈ ఆర్డర్ దారిలో ఉండగా రైడర్‌ను సస్పెండ్ చేశారు. వేరే రైడర్‌ను ఎంచుకోండి, లేదా ఆర్డర్‌ను మూసివేయండి.",
  "{0}: table for {1}, {2}.": "{0}: {1} మందికి టేబుల్, {2}.",
  "{0}: tap to accept it.": "{0}: అంగీకరించడానికి నొక్కండి.",
  "{0}: the rider is at the door and cannot reach the customer. Please help.": "{0}: రైడర్ ఇంటి వద్ద ఉన్నారు, కస్టమర్‌ను సంప్రదించలేకపోతున్నారు. దయచేసి సహాయం చేయండి.",

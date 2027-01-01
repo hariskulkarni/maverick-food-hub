@@ -1,4 +1,5 @@
 'use client';
+import { ratingText } from '@/lib/rider-rating-text';
 import { fmtDate } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -276,11 +277,11 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       {u.role === 'RIDER' && data.riderProfile && (
         <DrawerSection title="Rider profile">
           <div className="p-4 grid grid-cols-2 gap-3 text-sm">
-            <Cell label="Status" value={data.riderProfile.isOnline ? 'Online' : 'Offline'} />
+            <Cell label="Status" value={u.suspendedAt ? 'Suspended' : data.riderProfile.isOnline ? 'Online' : 'Offline'} />
             <Cell label="Vehicle" value={`${data.riderProfile.vehicleType} ${data.riderProfile.vehicleNumber ?? ''}`} />
             <Cell label="Deliveries" value={String(data.riderProfile.totalDeliveries)} />
             <Cell label="Earnings"   value={`₹${Number(data.riderProfile.totalEarnings).toLocaleString('en-IN')}`} />
-            <Cell label="Rating"     value={`⭐ ${Number(data.riderProfile.rating ?? 0).toFixed(1)}`} />
+            <Cell label="Rating"     value={ratingText(data.riderProfile.rating)} />
           </div>
         </DrawerSection>
       )}
@@ -335,6 +336,8 @@ function SuspensionControl({
       return toast.error(d.error || 'Could not update the account.');
     }
     toast.success(next ? 'Account suspended — user is logged out everywhere' : 'Account reinstated');
+    const { heldOrders } = await r.json().catch(() => ({}));
+    if (heldOrders) toast.warning('This rider still has an order on the way. Open Live ops and choose another rider.', { duration: 15_000 });
     setReason('');
     setConfirming(false);
     onChange();

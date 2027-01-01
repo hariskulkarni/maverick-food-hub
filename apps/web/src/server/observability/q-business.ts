@@ -4,6 +4,7 @@
  */
 import { Prisma } from '@prisma/client';
 import { ts } from './sql-time';
+import { ACTIVE_RIDER, ONLINE_RIDER } from '../active-rider';
 import { prisma } from '../db';
 import { stepMinutesFor } from './q-api';
 import { runHealthProviders } from './providers';
@@ -121,8 +122,8 @@ export async function businessHealth(since: Date, rangeMin: number) {
     prisma.supportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] }, priority: 'URGENT' } }).catch(() => 0),
     prisma.supportTicket.findFirst({ where: { status: 'OPEN' }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }).catch(() => null),
     prisma.riderSupportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_ON_RIDER'] } } }).catch(() => 0),
-    prisma.riderProfile.count({ where: { isOnline: true } }).catch(() => 0),
-    prisma.riderProfile.count().catch(() => 0),
+    prisma.riderProfile.count({ where: ONLINE_RIDER }).catch(() => 0),
+    prisma.riderProfile.count({ where: ACTIVE_RIDER }).catch(() => 0),
     prisma.$queryRaw<Array<{ fresh: bigint; stale: bigint; dead: bigint; nohb: bigint; locfresh: bigint; locstale: bigint }>>`
       SELECT
         COUNT(*) FILTER (WHERE h."lastSeenAt" >= (now() AT TIME ZONE 'UTC') - interval '2 minutes') AS fresh,
@@ -131,8 +132,9 @@ export async function businessHealth(since: Date, rangeMin: number) {
         COUNT(*) FILTER (WHERE h."riderId" IS NULL) AS nohb,
         COUNT(*) FILTER (WHERE h."lastLocationAt" >= (now() AT TIME ZONE 'UTC') - interval '2 minutes') AS locfresh,
         COUNT(*) FILTER (WHERE h."lastLocationAt" IS NULL OR h."lastLocationAt" < (now() AT TIME ZONE 'UTC') - interval '2 minutes') AS locstale
-      FROM "RiderProfile" p LEFT JOIN "RiderHeartbeat" h ON h."riderId" = p."id"
-      WHERE p."isOnline" = true`.catch(() => []),
+      FROM "RiderProfile" p JOIN "User" u ON u."id" = p."userId" LEFT JOIN "RiderHeartbeat" h ON h."riderId" = p."id"
+      WHERE p."isOnline" = true AND p."approvedAt" IS NOT NULL
+        AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND NOT u."isTestAccount"` /* = ONLINE_RIDER */.catch(() => []),
     prisma.sosAlert.findMany({
       where: { status: 'ACTIVE' },
       orderBy: { triggeredAt: 'asc' },
