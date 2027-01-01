@@ -356,7 +356,7 @@ function CarouselTab({ cfg, patch, setCfg }: { cfg: DiscoveryConfig; patch: Patc
                 <MediaTypeTabs value={(s.mediaType ?? 'image')} onChange={(mt) => update(i, { mediaType: mt })} />
                 {(s.mediaType ?? 'image') === 'video' ? (
                   <>
-                    <ImageUploader kind="video" value={s.videoSrc} onChange={(url) => update(i, { videoSrc: url || '' })} folder="banners" aspect="wide" label="Hero video (MP4/WebM)" recommended="≤ 50 MB · 1920×1080 · short, muted loop" />
+                    <ImageUploader kind="video" value={s.videoSrc} onChange={(url) => update(i, { videoSrc: url || '' })} folder="banners" aspect="wide" label="Hero video (MP4/WebM)" recommended="under 5 MB · 1280×720 · about 10 seconds, no sound" />
                     <ImageUploader value={s.poster} onChange={(url) => update(i, { poster: url || '' })} folder="banners" aspect="wide" label="Poster image (shown before the video plays)" recommended="2600×1300 px (2:1)" />
                   </>
                 ) : (
