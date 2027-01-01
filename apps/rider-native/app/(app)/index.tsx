@@ -44,6 +44,7 @@ import { StopList } from '../../components/stop-list';
 import { useRiderLocation } from '../../lib/use-rider-location';
 import { pickTrackedOrderId, syncDeliveryTracking } from '../../lib/delivery-tracking';
 import { hasBackgroundPermission, sendingStatus, stopDeliveryTracking } from '../../lib/background-location';
+import { loadAgreement } from '../../lib/agreement';
 import { noteServerFields, noticeAccepted, readDeviceContext, readPhoneState } from '../../lib/device-context';
 import { phoneProblems, type CheckId } from '../../lib/tracking-core';
 import { readCache, writeCache } from '../../lib/training-cache';
@@ -212,9 +213,19 @@ async function offerPhoneCheck() {
   if (problems.some((id) => !seen.includes(id))) router.push('/phone-check');
 }
 
+let agreementShown = false;
+/** The agreement is asked for once per session until it is accepted; it never stops a rider. */
+async function offerAgreement(me: RiderMe | null): Promise<boolean> {
+  if (agreementShown || !me?.agreement || me.agreement.accepted || !(await loadAgreement())) return false;
+  agreementShown = true;
+  router.push('/agreement');
+  return true;
+}
+
 /** One screen at most after going online, the most important first. */
 async function offerAfterOnline(me: RiderMe | null) {
-  if (!(await offerBackgroundLocation(me))) await offerPhoneCheck();
+  if ((await offerBackgroundLocation(me)) || (await offerAgreement(me))) return;
+  await offerPhoneCheck();
 }
 
 export default function DashboardScreen() {

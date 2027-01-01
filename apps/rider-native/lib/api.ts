@@ -174,6 +174,17 @@ export interface RiderMe {
   agreement?: { version: string; accepted: boolean };
 }
 
+/** GET /api/rider/consent: the agreement in every language of the app. */
+export interface RiderAgreement {
+  version: string;
+  text: Record<
+    'en' | 'te',
+    { title: string; intro: string; sections: { title: string; points: string[] }[]; accept: string }
+  >;
+  accepted: boolean;
+  acceptedAt: string | null;
+}
+
 /** What POST /api/rider/online returns — the updated rider profile row. */
 export interface RiderProfileRow {
   id: string;
@@ -638,8 +649,10 @@ export const api = {
   kyc: () => request<KycResponse>('/api/rider/kyc'),
 
   /** Record that the rider accepted a privacy notice (versions: web lib/rider-consent.ts). */
-  recordConsent: (kind: 'kyc' | 'location', version: string) =>
+  recordConsent: (kind: 'kyc' | 'location' | 'agreement', version: string) =>
     request<{ ok: true }>('/api/rider/consent', { method: 'POST', body: { kind, version } }),
+
+  agreement: () => request<{ agreement: RiderAgreement }>('/api/rider/consent'),
 
   /** Ask for the account and documents to be deleted. */
   requestAccountDeletion: () =>

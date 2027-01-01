@@ -6,6 +6,8 @@
  * collected (location, plus on-duty device/network/battery info and online
  * status history), why, when, how long it is kept, and how to stop; only "Continue" triggers the system
  * permission request. "Not now" keeps foreground-only tracking.
+ *
+ * With `view` it is the "What we share" page of Profile: the same text, nothing to accept.
  */
 import { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert, Linking, Platform } from 'react-native';
@@ -37,7 +39,7 @@ function Point({ icon, title, body }: { icon: IconName; title: string; body: str
 }
 
 export default function LocationDisclosureScreen() {
-  const { orderId } = useLocalSearchParams<{ orderId?: string }>();
+  const { orderId, view } = useLocalSearchParams<{ orderId?: string; view?: string }>();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -85,7 +87,7 @@ export default function LocationDisclosureScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScreenHeader title="Location while you're online" />
+      <ScreenHeader title={view ? 'What we share' : "Location while you're online"} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <Ionicons name="navigate-circle" size={48} color={colors.primary} />
@@ -143,12 +145,14 @@ export default function LocationDisclosureScreen() {
           />
         </View>
 
-        <Text style={styles.next}>
-          On the next screen, choose &quot;{settingName}&quot; for Flavrly&apos;s location.
-        </Text>
+        {view ? null : (
+          <Text style={styles.next}>
+            On the next screen, choose &quot;{settingName}&quot; for Flavrly&apos;s location.
+          </Text>
+        )}
       </ScrollView>
 
-      <View style={styles.actions}>
+      {view ? null : <View style={styles.actions}>
         <Pressable
           style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}
           onPress={onContinue}
@@ -160,7 +164,7 @@ export default function LocationDisclosureScreen() {
         <Pressable style={styles.secondaryBtn} onPress={() => router.back()} disabled={busy} accessibilityRole="button">
           <Text style={styles.secondaryBtnText}>Not now</Text>
         </Pressable>
-      </View>
+      </View>}
     </SafeAreaView>
   );
 }

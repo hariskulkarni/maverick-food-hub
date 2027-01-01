@@ -510,6 +510,20 @@ export default function ProfileScreen() {
             hint="Is this phone ready for tracking and orders?"
             route="/phone-check"
           />
+          <ToolRow
+            icon="eye-outline"
+            label="What we share"
+            hint="Your location and phone status: what, why, who sees it"
+            route="/location-disclosure?view=1"
+          />
+          {me?.agreement ? (
+            <ToolRow
+              icon="document-text-outline"
+              label="Rider agreement"
+              hint={me.agreement.accepted ? 'Accepted' : 'Not accepted yet'}
+              route="/agreement"
+            />
+          ) : null}
         </View>
 
         {/* Rider tools — growth & support */}
