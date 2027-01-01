@@ -144,6 +144,7 @@ function RiderCard({ r, onOpen }: { r: RiderRow; onOpen: () => void }) {
 function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [bonusAmount, setBonusAmount] = useState<number>(0);
   const [bonusNote, setBonusNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -152,6 +153,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
     setLoading(true);
     const r = await fetch(`/api/platform/riders/${id}`, { cache: 'no-store' });
     if (r.ok) setData(await r.json());
+    else setError(r.status === 403 ? 'Your role is not allowed to open rider details.' : 'Could not load this rider. Close and try again.');
     setLoading(false);
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -180,6 +182,13 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
     load();
   }
 
+  if (error && !data) {
+    return (
+      <DetailDrawer open onOpenChange={(v) => !v && onClose()} title="Rider details">
+        <p role="alert" className="p-6 text-sm text-muted-foreground">{error}</p>
+      </DetailDrawer>
+    );
+  }
   if (loading || !data) {
     return (
       <DetailDrawer open onOpenChange={(v) => !v && onClose()} title="Loading…">

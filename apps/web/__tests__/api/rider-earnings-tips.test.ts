@@ -14,6 +14,8 @@ vi.mock('@/server/reports/range', () => ({
 }));
 vi.mock('@/server/db', () => ({
   prisma: {
+    auditLog: { findMany: async () => [] },
+    riderReferral: { findMany: async () => [] },
     riderProfile: { findUnique: async () => ({ id: 'r1', totalEarnings: 50, totalDeliveries: 1, rating: 5 }) },
     riderAssignment: {
       findMany: async ({ where }: any) => (where.cancelPaidAt ? [] : [row]),

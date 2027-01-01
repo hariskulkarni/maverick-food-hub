@@ -10,6 +10,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { toIndianMobileE164 } from '@/server/phone';
 import { rateLimit } from '@/server/http/rate-limit';
 import { genReferralCode, newReferralRowCode } from '@/server/rider-growth';
 
@@ -94,14 +95,8 @@ export async function POST(req: Request) {
 
   // Validate the phone defensively — a 10-digit Indian mobile, optionally with
   // a +91 / 0 prefix that we strip down to the bare 10 digits.
-  const digits = refereePhone.replace(/\D/g, '');
-  const normalized =
-    digits.length === 12 && digits.startsWith('91')
-      ? digits.slice(2)
-      : digits.length === 11 && digits.startsWith('0')
-        ? digits.slice(1)
-        : digits;
-  if (normalized.length !== 10) {
+  const normalized = toIndianMobileE164(refereePhone)?.slice(3);
+  if (!normalized) {
     return Response.json(
       { error: 'Enter a valid 10-digit mobile number' },
       { status: 400 }

@@ -10,6 +10,7 @@
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { addDaysToKey, isDayKey, istInputToDate, istTodayKey } from '@/lib/ist';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,13 +36,15 @@ function serialize(s: {
   };
 }
 
-/** Parse a "YYYY-MM-DD" string into a UTC-midnight Date, or null if invalid. */
+/** How far ahead a shift may be booked. The apps offer the next 7 days. */
+const MAX_DAYS_AHEAD = 30;
+
+/** Parse a "YYYY-MM-DD" string into a UTC-midnight Date, or null if there is no such day (31 February). */
 function parseDateOnly(value: unknown): Date | null {
   if (typeof value !== 'string') return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
-  if (!match) return null;
-  const d = new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00.000Z`);
-  return Number.isNaN(d.getTime()) ? null : d;
+  const key = value.trim().slice(0, 10);
+  const d = new Date(`${key}T00:00:00.000Z`);
+  return isDayKey(key) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(key) ? d : null;
 }
 
 export async function GET() {
@@ -98,11 +101,14 @@ export async function POST(req: Request) {
     return Response.json({ error: 'End time must be after start time.' }, { status: 400 });
   }
 
-  // Reject dates before today (UTC-midnight comparison).
-  const todayUtc = new Date();
-  todayUtc.setUTCHours(0, 0, 0, 0);
-  if (date.getTime() < todayUtc.getTime()) {
+  // Shift times are India time.
+  const day = date.toISOString().slice(0, 10);
+  if (istInputToDate(`${day}T${startTime}`) <= new Date()) {
     return Response.json({ error: 'Cannot book a shift in the past.' }, { status: 400 });
+  }
+
+  if (day > addDaysToKey(istTodayKey(), MAX_DAYS_AHEAD)) {
+    return Response.json({ error: `You can book a shift up to ${MAX_DAYS_AHEAD} days ahead.` }, { status: 400 });
   }
 
   const zoneName =

@@ -4,7 +4,7 @@
  * P2-22). Keeps approval, account state, dispatch policy, KYC and the
  * concurrent-order cap in a single place.
  */
-import { AssignmentStatus, PaymentMethod, type Prisma, type RiderType } from '@prisma/client';
+import { AssignmentStatus, FulfillmentType, PaymentMethod, type Prisma, type RiderType } from '@prisma/client';
 import { prisma } from './db';
 import { riderCanClaimOrder, resolveDedicatedGroup, type OrderWithRestaurant } from './rider-sourcing';
 import { riderKycGate } from './rider-kyc-gate';
@@ -93,7 +93,9 @@ export async function checkRiderEligibility(
   });
   const policyOrder = opts.ignoreFleetFallbackWindow ? { ...order, readyAt: new Date(0) } : order;
   if (!riderCanClaimOrder(group, policyOrder, opts.now ?? new Date())) {
-    return { ok: false, code: 'policy', status: 403, message: 'This order is not available to this rider.' };
+    return order.fulfillmentType === FulfillmentType.DELIVERY
+      ? { ok: false, code: 'policy', status: 403, message: 'This order is not available to this rider.' }
+      : { ok: false, code: 'policy', status: 409, message: 'This is not a delivery order, so it does not need a rider.' };
   }
 
   const kyc = await riderKycGate(rider.id, opts.now);

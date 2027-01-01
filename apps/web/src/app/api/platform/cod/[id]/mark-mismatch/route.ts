@@ -8,6 +8,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { COD_OPEN_STATUSES, changeCod } from '@/server/rider-cod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
@@ -28,15 +29,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const before = await prisma.codCollection.findUnique({ where: { id } });
   if (!before) return new Response('Not found', { status: 404 });
 
-  const after = await prisma.codCollection.update({
-    where: { id },
-    data: {
-      status: 'MISMATCH',
-      amountCollected: (body.amount ?? Number(before.amountCollected ?? 0)) as any,
-      notes: body.notes ?? before.notes,
-      collectedAt: before.collectedAt ?? new Date()
-    }
+  const after = await changeCod(prisma, id, COD_OPEN_STATUSES, {
+    status: 'MISMATCH',
+    amountCollected: (body.amount ?? Number(before.amountCollected ?? 0)) as any,
+    notes: body.notes ?? before.notes,
+    collectedAt: before.collectedAt ?? new Date()
   });
+  if (after instanceof Response) return after;
 
   await audit('cod.reconcile', {
     actorId: session?.user?.id,
