@@ -8,6 +8,8 @@ import { log } from '@/server/log';
 import { requestMeta } from '@/server/http/client-ip';
 import { revalidateRestaurantSurfaces } from '@/server/revalidate';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { getReadiness } from '@/server/onboarding';
+import { MAX_COMMISSION_PCT } from '@/lib/platform-fees';
 import { isReservedSlug } from '@/server/restaurant-wizard';
 
 /** Money rows of a restaurant's orders. Any of them means it may not be deleted for good. */
@@ -82,6 +84,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     restaurant: r,
     metrics30d: { gmv: Number(orders30dAgg._sum.total ?? 0), orders: orders30dAgg._count },
     topItems: topItemRows,
+    // Approval opens the restaurant to customers at once, so these are shown beside the button. They do not block it.
+    failingChecks: r.deletedAt || (r.status !== 'PENDING' && r.status !== 'REJECTED') ? [] : (await getReadiness(id)).checks.filter((c) => c.required && !c.ok).map(({ key, label, detail }) => ({ key, label, detail })),
     // Only an archived restaurant offers the permanent delete.
     hasMoneyRecords: !!r.deletedAt && Object.values(await moneyRecords(branchIds)).some((n) => n > 0)
   });
@@ -98,7 +102,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
  *                      must stay unique across restaurants. Changing it BREAKS
  *                      any printed QR codes / saved links — the UI surfaces a
  *                      confirm before sending.
- *   • commissionPct  — platform's cut, 0-50
+ *   • commissionPct  — platform's cut, 0 to MAX_COMMISSION_PCT; a higher stored value may stay
  *   • rejectedReason — used by the reject lifecycle action
  *
  * Empty-string is treated as "clear this optional field" for tagline/cuisine.
@@ -110,7 +114,7 @@ const PatchBody = z.object({
   tagline:        z.string().trim().max(240).nullable().optional(),
   cuisine:        z.string().trim().max(60).nullable().optional(),
   slug:           z.string().trim().toLowerCase().regex(SLUG_RE, 'The web address may have only small letters and digits, 2 to 64, without hyphens.').optional(),
-  commissionPct:  z.number().min(0).max(50).optional(),
+  commissionPct:  z.number().min(0).max(100).optional(),
   rejectedReason: z.string().nullable().optional(),
 });
 
@@ -147,7 +151,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (v !== before.cuisine) next.cuisine = v;
   }
   if (data.slug !== undefined && data.slug !== before.slug) next.slug = data.slug;
-  if (data.commissionPct !== undefined && data.commissionPct !== before.commissionPct) next.commissionPct = data.commissionPct;
+  if (data.commissionPct !== undefined && data.commissionPct !== Number(before.commissionPct)) {
+    if (data.commissionPct > MAX_COMMISSION_PCT) return Response.json({ error: `Commission must be 0 to ${MAX_COMMISSION_PCT}%.` }, { status: 400 });
+    next.commissionPct = data.commissionPct;
+  }
   if (data.rejectedReason !== undefined) next.rejectedReason = data.rejectedReason;
 
   if (Object.keys(next).length === 0) {

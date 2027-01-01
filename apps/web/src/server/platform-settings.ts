@@ -6,7 +6,7 @@
  * 2fa.ts) so there's no extra table/migration.
  */
 
-import { DEFAULT_TCS_PCT, DEFAULT_TDS_PCT, type SettlementTaxes } from '@/lib/platform-fees';
+import { DEFAULT_TCS_PCT, DEFAULT_TDS_PCT, REFERRAL_BONUS_MAX, type SettlementTaxes } from '@/lib/platform-fees';
 import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 
 /** Fallback radius when nothing is configured — matches the Branch.serviceRadiusKm default. */
@@ -49,6 +49,7 @@ type RiderOpsConfig = {
   riderDailyGoal?: number;
   riderWeeklyGoal?: number;
   riderRainMode?: boolean;
+  riderReferralBonus?: number;
 };
 
 async function riderOps(): Promise<RiderOpsConfig> {
@@ -58,6 +59,7 @@ async function riderOps(): Promise<RiderOpsConfig> {
 export const DEFAULT_RIDER_MAX_ACTIVE_ORDERS = 2;
 export const DEFAULT_RIDER_DAILY_GOAL = 1500;
 export const DEFAULT_RIDER_WEEKLY_GOAL = 9000;
+export const DEFAULT_RIDER_REFERRAL_BONUS = 500;
 
 /** KYC gate: riders need every required KYC document approved to go online / get work. Default ON. */
 export async function getRiderKycGate(): Promise<boolean> {
@@ -73,6 +75,12 @@ export async function getRiderMaxActiveOrders(): Promise<number> {
 /** Rain mode: while on, riders get the pay rule's rain bonus on every order they take. Default OFF. */
 export async function getRiderRainMode(): Promise<boolean> {
   return (await riderOps()).riderRainMode === true;
+}
+
+/** ₹ promised for each new rider referral. A referral keeps the amount it was made with. */
+export async function getRiderReferralBonus(): Promise<number> {
+  const n = Number((await riderOps()).riderReferralBonus);
+  return n > 0 && n <= REFERRAL_BONUS_MAX ? n : DEFAULT_RIDER_REFERRAL_BONUS;
 }
 
 /** Earnings goals shown on the rider app's Earnings tab (₹). */
@@ -92,11 +100,14 @@ export interface RiderOpsSettings {
   dailyGoal: number;
   weeklyGoal: number;
   rainMode: boolean;
+  referralBonus: number;
 }
 
 export async function getRiderOpsSettings(): Promise<RiderOpsSettings> {
-  const [kycGate, maxActiveOrders, goals, rainMode] = await Promise.all([getRiderKycGate(), getRiderMaxActiveOrders(), getRiderEarningsGoals(), getRiderRainMode()]);
-  return { kycGate, maxActiveOrders, dailyGoal: goals.daily, weeklyGoal: goals.weekly, rainMode };
+  const [kycGate, maxActiveOrders, goals, rainMode, referralBonus] = await Promise.all([
+    getRiderKycGate(), getRiderMaxActiveOrders(), getRiderEarningsGoals(), getRiderRainMode(), getRiderReferralBonus(),
+  ]);
+  return { kycGate, maxActiveOrders, dailyGoal: goals.daily, weeklyGoal: goals.weekly, rainMode, referralBonus };
 }
 
 export async function setRiderOpsSettings(patch: Partial<RiderOpsSettings>): Promise<RiderOpsSettings> {
@@ -106,6 +117,7 @@ export async function setRiderOpsSettings(patch: Partial<RiderOpsSettings>): Pro
   if (patch.dailyGoal !== undefined) next.riderDailyGoal = patch.dailyGoal;
   if (patch.weeklyGoal !== undefined) next.riderWeeklyGoal = patch.weeklyGoal;
   if (patch.rainMode !== undefined) next.riderRainMode = patch.rainMode;
+  if (patch.referralBonus !== undefined) next.riderReferralBonus = patch.referralBonus;
   await setPlatformSecurity(next as Parameters<typeof setPlatformSecurity>[0]);
   return getRiderOpsSettings();
 }

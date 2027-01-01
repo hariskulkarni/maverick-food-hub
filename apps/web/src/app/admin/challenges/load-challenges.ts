@@ -68,3 +68,23 @@ export async function loadChallenges(where: { restaurantId?: string }): Promise<
 
   return { challenges: JSON.parse(JSON.stringify(enriched)), rewardsThisMonth };
 }
+
+/** Running challenges of the platform or the brand that also count orders of this restaurant, without their totals. */
+export async function loadPlatformChallenges(brandId: string | null): Promise<Challenge[]> {
+  const now = new Date();
+  const rows = await prisma.challenge.findMany({
+    where: {
+      restaurantId: null,
+      OR: [{ brandId: null }, ...(brandId ? [{ brandId }] : [])],
+      isActive: true,
+      validFrom: { lte: now },
+      AND: { OR: [{ validTo: null }, { validTo: { gte: now } }] },
+    },
+    select: {
+      id: true, name: true, description: true, type: true, target: true, window: true, minOrderValue: true, rewardType: true, rewardValue: true,
+      rewardMaxDiscount: true, rewardValidityDays: true, validFrom: true, validTo: true, priority: true, isActive: true, brand: { select: { name: true } },
+    },
+    orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+  });
+  return JSON.parse(JSON.stringify(rows.map((c) => ({ ...c, restaurant: null, lifecycle: 'active', counters: null }))));
+}

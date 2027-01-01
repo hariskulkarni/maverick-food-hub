@@ -7,6 +7,10 @@ import { clampTwo } from './utils';
 
 /** Commission for a new restaurant, in percent (same as the default of Restaurant.commissionPct). */
 export const DEFAULT_COMMISSION_PCT = 15;
+/** The highest commission a form or the service accepts, in percent. */
+export const MAX_COMMISSION_PCT = 50;
+/** The highest bonus for a rider referral, in rupees. */
+export const REFERRAL_BONUS_MAX = 10_000;
 /** Online payment fee when Flavrly's gateway account collects, in percent (default of Restaurant.paymentFeePct). */
 export const DEFAULT_PAYMENT_FEE_PCT = 2;
 /** GST on Flavrly's own commission and payment fee, in percent. */

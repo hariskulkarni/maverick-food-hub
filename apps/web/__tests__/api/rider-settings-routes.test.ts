@@ -81,6 +81,11 @@ describe('PATCH', () => {
     expect(audits).toHaveLength(0);
   });
 
+  it('saves the referral bonus, above 0 and up to the limit', async () => {
+    for (const referralBonus of [0, 10_001]) expect((await patch({ referralBonus })).status).toBe(400);
+    expect(await (await patch({ referralBonus: 750.5 })).json()).toMatchObject({ referralBonus: 750.5 });
+  });
+
   it('saves the COD cash limit', async () => {
     expect(await (await patch({ codLimit: 2000 })).json()).toMatchObject({ codLimit: 2000 });
     expect(audits).toHaveLength(1);
