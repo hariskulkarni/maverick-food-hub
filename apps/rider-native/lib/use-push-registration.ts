@@ -18,23 +18,27 @@ import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { router } from 'expo-router';
 import { api } from './api';
-import { t } from './i18n';
+import { t, useLang } from './i18n';
+import { pushTarget } from './push-target';
 import { reportNativeError } from './crash-reporter';
 
 // `storeClient` === running inside the Expo Go app.
 const IS_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-/** Opens the order, or the list, that a tapped message is about. */
+/** Opens the screen that a tapped message is about. */
 async function openPush(data: Record<string, unknown> | undefined) {
-  if (data?.kind === 'order:new') return router.navigate('/pool');
-  if (data?.kind !== 'assigned') return;
+  const target = pushTarget(data?.kind);
+  if (!target) return;
+  if (target !== 'assigned') return router.navigate(target);
   const list = await api.assignments().catch(() => []);
-  const mine = list.find((a) => a.orderId === data.orderId);
+  const mine = list.find((a) => a.orderId === data?.orderId);
   if (mine) router.push({ pathname: '/delivery/[id]', params: { id: mine.id } });
   else router.navigate('/');
 }
 
 export function usePushRegistration(enabled: boolean) {
+  // Another language: register again, so the server writes the next pushes in it.
+  const lang = useLang();
   useEffect(() => {
     // Expo Go can't do remote push — silently skip; this lights up in a real build.
     if (!enabled || IS_EXPO_GO) return;
@@ -109,7 +113,7 @@ export function usePushRegistration(enabled: boolean) {
           projectId: Constants.expoConfig?.extra?.eas?.projectId,
         });
         if (cancelled) return;
-        await api.registerPushToken(tokenResponse.data);
+        await api.registerPushToken(tokenResponse.data, lang);
       } catch (e) {
         // Never block the app on push, but do report it: a build without its
         // Firebase file fails exactly here and riders would silently get no orders.
@@ -121,5 +125,5 @@ export function usePushRegistration(enabled: boolean) {
       cancelled = true;
       tapped?.remove();
     };
-  }, [enabled]);
+  }, [enabled, lang]);
 }

@@ -17,6 +17,7 @@ import type { DeviceContext } from './device-context';
 import { logRequest } from './bug-log';
 import { CODE_LENGTH } from './code-in';
 import { filePart } from './file-part';
+import type { AppLang } from './i18n';
 import { sessionOver } from './session-over';
 
 /**
@@ -597,9 +598,9 @@ export const api = {
   /** Lifetime + today's earnings and recent delivered runs. */
   earnings: () => request<EarningsSummary>('/api/rider/earnings'),
 
-  /** Register this device's Expo push token so new-order pings reach the rider. */
-  registerPushToken: (token: string) =>
-    request<{ ok: true }>('/api/rider/push-token', { method: 'POST', body: { token } }),
+  /** Register this device's Expo push token, and the language its pushes should be in. */
+  registerPushToken: (token: string, language: AppLang) =>
+    request<{ ok: true }>('/api/rider/push-token', { method: 'POST', body: { token, language } }),
 
   /**
    * Device attestation (Google Play Integrity, Android). Posts the integrity

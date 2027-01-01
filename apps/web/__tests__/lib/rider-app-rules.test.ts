@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { dayText, isoDay } from '../../../rider-native/lib/day-text';
 import { amountText, rupees } from '../../../rider-native/lib/money';
 import { orderHold } from '../../../rider-native/lib/order-hold';
+import { pushTarget } from '../../../rider-native/lib/push-target';
 import { sessionOver } from '../../../rider-native/lib/session-over';
 import { Translator } from '../../../rider-native/lib/i18n/translate';
 import te from '../../../rider-native/lib/i18n/te.json';
@@ -45,6 +46,17 @@ describe('order state', () => {
     expect(orderHold(order('CUSTOMER_UNREACHABLE'))).toBe('unreachable');
     expect(orderHold(order('CANCELLED_BY_ADMIN'))).toBe('closed');
     expect(orderHold(order('OUT_FOR_DELIVERY'))).toBeNull();
+  });
+});
+
+describe('tapped push', () => {
+  it('opens the screen for each kind the server sends, and nothing for others', () => {
+    expect(pushTarget('order:new')).toBe('/pool');
+    expect(pushTarget('assigned')).toBe('assigned');
+    expect(pushTarget('message')).toBe('/messages');
+    expect(pushTarget('ticket')).toBe('/support');
+    expect(pushTarget('batch:invitation')).toBeNull();
+    expect(pushTarget(undefined)).toBeNull();
   });
 });
 
