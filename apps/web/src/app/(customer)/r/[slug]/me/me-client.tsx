@@ -61,6 +61,8 @@ interface MostOrderedProp {
   id: string;
   name: string;
   price: number;
+  /** Other sizes cost more. */
+  from: boolean;
   imageUrl: string | null;
   isVeg: boolean;
   branchId: string;
@@ -290,7 +292,7 @@ function MostOrderedCard({ items, slug }: { items: MostOrderedProp[]; slug: stri
                   </span>
                   <h3 className="font-semibold text-sm truncate" translate="no">{it.name}</h3>
                 </div>
-                <div className="text-base font-semibold text-foreground">{money(it.price)}</div>
+                <div className="text-base font-semibold text-foreground">{it.from ? <>from {money(it.price)}</> : money(it.price)}</div>
                 <div className="text-[11px] text-muted-foreground flex items-center gap-1 min-w-0">
                   <Flame className="size-3 shrink-0 text-primary" />
                   <span className="truncate">Ordered {it.timesOrdered}×</span>

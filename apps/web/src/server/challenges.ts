@@ -438,6 +438,7 @@ export async function issueRewardForCompletion(
       // The offer engine and pricing() waive the delivery fee for this one.
       ...(challenge.rewardType === 'FREE_DELIVERY' ? { rewardConfig: { freeDelivery: true } } : {}),
       maxDiscount: challenge.rewardType === 'PERCENT_OFF' && challenge.rewardMaxDiscount ? Number(challenge.rewardMaxDiscount) : null,
+      // Also says who pays (settlement.ts): a restaurant's reward works only there and is its own cost; null is paid by Flavrly.
       restaurantId: challenge.restaurantId,
       validFrom: now,
       validTo: expiresAt,
@@ -509,9 +510,11 @@ export async function listChallengesForCustomer(userId: string) {
 }
 
 export async function listRewardsForCustomer(userId: string) {
-  return (prisma as any).challengeReward.findMany({
+  const rewards = await prisma.challengeReward.findMany({
     where: { userId },
-    include: { offer: true, challenge: { select: { id: true, name: true, description: true } } },
+    include: { offer: { include: { restaurant: { select: { name: true } } } }, challenge: { select: { id: true, name: true, description: true } } },
     orderBy: { issuedAt: 'desc' }
   });
+  // The offer knows whether the code is used, also after a cancelled order gave it back.
+  return rewards.map((r) => ({ ...r, redeemed: r.offer.usedCount > 0 }));
 }
