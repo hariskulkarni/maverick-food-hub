@@ -19,10 +19,9 @@ const AREAS = ['shared', 'customer', 'staff', 'admin', 'platform', 'rider-web', 
 type Area = (typeof AREAS)[number];
 const dictionaryFile = (a: Area) => (a === 'rider-app' ? path.join(RIDER, 'lib/i18n/te.json') : path.join(WEB, `src/i18n/te/${a}.json`));
 
-/** Stays English: legal pages, printed paper, sample data, SMS and email templates, developer-only text. */
+/** Stays English: printed paper, sample data, SMS and email templates, developer-only text. */
 const SKIP = [
-  /\/\(customer\)\/(terms|privacy|cookies|refund-policy|refunds|cancellation|partner-terms|grievance|pricing|delivery)\//,
-  /\/lib\/(partner-terms|legal|bill-ticket|branded-xlsx|kot-ticket|test-ticket|print-ticket|kot|food-images|msg91-otp|rider-consent|menu-paste|photo-match|veg-mark)\.ts$/,
+  /\/lib\/(partner-terms|bill-ticket|branded-xlsx|kot-ticket|test-ticket|print-ticket|kot|food-images|msg91-otp|rider-consent|menu-paste|photo-match|veg-mark)\.ts$/,
   /\/src\/i18n\//, /\/api\/dev\//, /opengraph-image|sitemap|robots|manifest/, /onboarding\/menu-templates|seed-content|\/fixtures|indian-menu-catalog|training-defaults/,
   /\/server\/(exports|invoice-pdf|env-check|remove-customers|system-cleanup|published-passwords|notify-templates|log|maintenance|clean-start|veg-marks)\.ts$/,
   /\/server\/(observability|jobs|novaryq|cache|notifications)\//, /\/kot\/route\.ts$/, /\.test\.tsx?$/, /\/scripts\//,
@@ -45,6 +44,7 @@ const human = (s: string) => {
   if (/^[a-z0-9_.:/@-]+$/i.test(words) && !/^[A-Z][a-z]+$/.test(words) && !/^[A-Z][a-z]+(-[a-z]+)+$/.test(words)) return false;
   if (/^[a-z/-]+; [a-z]/.test(words) || /Max-Age=/.test(words)) return false;
   if (/^[A-Z0-9_ ]+$/.test(words) && /_/.test(words)) return false;
+  if (/^\d{1,2} [A-Z][a-z]+ \d{4}$/.test(words)) return false; // a date, such as "Last updated"
   if (/:\/\//.test(words) || /^[a-z-]+:( |$)/.test(words) || (/^[a-z0-9 -]+$/.test(words) && /\w-\w/.test(words))) return false;
   if (/(^|\s)(flex|grid|px-\d|py-\d|text-(xs|sm|muted|\[)|bg-|border-|rounded|hover:|md:|sm:|size-\d|w-\d|h-\d|gap-\d)/.test(words)) return false;
   if (/^(SELECT|INSERT|UPDATE|DELETE|WITH|ALTER) /.test(words) || /[{}]|<\/?\w|=>|\\u|;\S|\w:\s*[^\s;]+;|\bvar\(|rgba?\(|gradient\(/.test(words)) return false;
