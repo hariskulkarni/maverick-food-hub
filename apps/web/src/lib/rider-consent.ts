@@ -35,10 +35,10 @@ export interface AgreementText {
 }
 
 /**
- * The text below is a draft. While this is false nobody is asked to accept it: the app hears of no agreement and
- * the web page has no accept button. Set it to true once the owner has approved the text.
+ * The owner approved version 2027-01-01 of the text on 1 January 2027. While this is true, riders accept it before they
+ * download the app and again on their own account. Changed text needs a new version and a new approval.
  */
-export const RIDER_AGREEMENT_APPROVED: boolean = false;
+export const RIDER_AGREEMENT_APPROVED: boolean = true;
 
 /**
  * The rider agreement about location and phone tracking. This is the only copy: the web page shows it and
