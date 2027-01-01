@@ -31,6 +31,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useNoBugPicture } from '../lib/bug-log';
 import { api, ApiError, type KycDoc, type KycGating, type KycRequirement, type KycResponse } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
+import { dayText, isoDay } from '../lib/day-text';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
 const DEFAULT_ACCEPT = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -80,13 +81,6 @@ function badgeFor(doc: KycDoc | undefined): Badge {
     default:
       return { label: doc.status, bg: colors.border, fg: colors.textMuted };
   }
-}
-
-/** Valid calendar date in YYYY-MM-DD form. */
-function isIsoDate(v: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const d = new Date(`${v}T00:00:00Z`); // UTC: local midnight in India is still the day before in toISOString()
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
 function extFor(mime: string): string {
@@ -329,13 +323,13 @@ function DocCard({
       setFormError(`Enter your ${req.numberLabel.toLowerCase()}.`);
       return;
     }
-    const exp = expiresOn.trim();
-    if (req.needsExpiry && !exp) {
-      setFormError('Enter the expiry date (YYYY-MM-DD).');
+    if (req.needsExpiry && !expiresOn) {
+      setFormError('Enter the expiry date (day-month-year).');
       return;
     }
-    if (exp && !isIsoDate(exp)) {
-      setFormError('Expiry date must look like 2027-03-31.');
+    const exp = isoDay(expiresOn);
+    if (expiresOn && !exp) {
+      setFormError('Expiry date must look like 31-03-2027 (day-month-year).');
       return;
     }
     if (exp && new Date(`${exp}T23:59:59`).getTime() < Date.now()) {
@@ -349,7 +343,7 @@ function DocCard({
     setUploading(true);
     setFormError(null);
     try {
-      await api.uploadKyc({ type: req.type, number: num, expiresOn: exp || null, file });
+      await api.uploadKyc({ type: req.type, number: num, expiresOn: exp, file });
       setNumber('');
       setExpiresOn('');
       setFile(null);
@@ -380,7 +374,7 @@ function DocCard({
           </Text>
           {doc?.numberLast4 ? <Text style={styles.cardMeta}>•••• {doc.numberLast4}</Text> : null}
           {doc?.expiresOn ? (
-            <Text style={styles.cardMeta}>Expires {String(doc.expiresOn).slice(0, 10)}</Text>
+            <Text style={styles.cardMeta}>Expires {String(doc.expiresOn).slice(0, 10).split('-').reverse().join('-')}</Text>
           ) : null}
         </View>
         <View style={[styles.badge, { backgroundColor: badge.bg }]}>
@@ -417,10 +411,11 @@ function DocCard({
               <TextInput
                 style={styles.input}
                 value={expiresOn}
-                onChangeText={(t) => setExpiresOn(t.replace(/[^0-9-]/g, '').slice(0, 10))}
-                placeholder="YYYY-MM-DD"
+                onChangeText={(t) => setExpiresOn(dayText(t))}
+                placeholder="DD-MM-YYYY"
                 placeholderTextColor={colors.textMuted}
-                keyboardType="numbers-and-punctuation"
+                keyboardType="number-pad"
+                maxLength={10}
                 editable={!uploading}
               />
             </>
