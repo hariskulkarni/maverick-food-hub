@@ -26,7 +26,7 @@ import { parseOrJsonError } from '@/server/zod-helpers';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const Body = z.object({ phone: z.string().trim().min(8).max(20) });
+const Body = z.object({ phone: z.string().trim().min(8).max(20), digits: z.literal(4).optional().catch(undefined) });
 
 export async function POST(req: NextRequest) {
   if (!riderCookieRequestAllowed(req.headers)) {
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (!rl.ok) return rl.response;
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
-  const { phone } = parsed;
+  const { phone, digits } = parsed;
   const blocked = await otpRequestGate(req, 'rider-application-otp', phone);
   if (blocked) return blocked;
 
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     return Response.json({ ok: true });
   }
   try {
-    const r = await sendOtp({ phone, purpose: 'phone_verify', ipAddress: clientIp(req.headers) ?? undefined });
+    const r = await sendOtp({ phone, digits, purpose: 'phone_verify', ipAddress: clientIp(req.headers) ?? undefined });
     return Response.json(r);
   } catch (e) {
     if (e instanceof OtpRateLimitedError) {

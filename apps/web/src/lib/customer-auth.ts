@@ -10,6 +10,8 @@
 
 /** Codes our own server sends. The MSG91 widget has its own length (msg91-otp.ts, widgetOtpLength). */
 export const OTP_LENGTH = 6;
+/** Codes for riders, as long as the ones customers get from MSG91. */
+export const RIDER_OTP_LENGTH = 4;
 
 /**
  * Reduce whatever was typed or pasted to at most 10 national digits.

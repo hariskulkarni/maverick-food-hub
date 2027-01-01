@@ -10,7 +10,7 @@ import { ClipboardList, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { OtpField } from '@/components/auth/customer/otp-field';
-import { OTP_LENGTH } from '@/lib/customer-auth';
+import { RIDER_OTP_LENGTH } from '@/lib/customer-auth';
 import { listenForSmsCode } from '@/lib/sms-code';
 import { errorMessage, fmtDate } from '../_lib/api';
 
@@ -43,7 +43,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
     setBusy(true);
     setError(null);
     listenForSmsCode();
-    const r = await post('/api/rider/web/application/request-otp', { phone });
+    const r = await post('/api/rider/web/application/request-otp', { phone, digits: RIDER_OTP_LENGTH });
     setBusy(false);
     if (r.ok) {
       setDevCode(typeof r.data?.devCode === 'string' ? r.data.devCode : null);
@@ -52,7 +52,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
   }
 
   async function verify(typed = code) {
-    if (typed.length !== OTP_LENGTH || busy) return;
+    if (typed.length !== RIDER_OTP_LENGTH || busy) return;
     setBusy(true);
     setError(null);
     const r = await post('/api/rider/web/application/verify', { phone, code: typed });
@@ -88,7 +88,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
             </p>
             <Label htmlFor="app-code">Verification code</Label>
             <div className="mt-1">
-              <OtpField id="app-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
+              <OtpField length={RIDER_OTP_LENGTH} id="app-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
             </div>
             {devCode && (
               <p className="mt-2 rounded-lg bg-muted p-2 text-xs">
@@ -97,7 +97,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
             )}
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="min-h-11 w-full" disabled={busy || code.length < OTP_LENGTH}>
+          <Button type="submit" className="min-h-11 w-full" disabled={busy || code.length < RIDER_OTP_LENGTH}>
             {busy && <Loader2 className="animate-spin" />} Show status
           </Button>
         </form>
