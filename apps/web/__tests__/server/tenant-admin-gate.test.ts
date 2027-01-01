@@ -20,6 +20,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     branch: { findMany: async ({ where }: any) => where.restaurantId.in.map((id: string) => ({ id: `br-${id}`, name: id, restaurantId: id })) },
     restaurantUser: { findMany: async () => h.memberships },
+    branchUser: { findMany: async () => [] },
     restaurant: {
       findMany: async ({ where }: any) => (where.ownerUserId ? h.owned : []),
       findUnique: async ({ where }: any) => ({ id: where.id, name: 'Any' }),

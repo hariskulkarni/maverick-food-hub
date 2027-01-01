@@ -97,7 +97,7 @@ export async function usablePrinter(printerId: string): Promise<{ printer: Print
   if (user.role === Role.ADMIN_ASSIST) return branch.restaurant.status === 'ACTIVE' ? { printer, manage: true, userId: user.id, restaurantId } : gone;
   if (user.role !== Role.ADMIN && user.role !== Role.KITCHEN) return gone;
   const entry = (await accessibleSet(user.id)).get(restaurantId);
-  if (!entry) return gone;
+  if (!entry || entry.branchIds?.includes(printer.branchId) === false) return gone;
   return { printer, manage: entry.role === Role.ADMIN && !['PENDING', 'REJECTED'].includes(entry.restaurant.status), userId: user.id, restaurantId };
 }
 

@@ -64,7 +64,8 @@ export async function authorizeRealtimeChannel(
         select: { restaurantId: true },
       });
       if (!branch) return false;
-      return (await accessibleSet(user.id)).has(branch.restaurantId);
+      const entry = (await accessibleSet(user.id)).get(branch.restaurantId);
+      return !!entry && (entry.branchIds?.includes(order.branchId) ?? true);
     }
     return false;
   }
@@ -82,7 +83,7 @@ export async function authorizeRealtimeChannel(
     const entry = (await accessibleSet(user.id)).get(branch.restaurantId);
     if (!entry) return false;
     if (sub === 'riders') return entry.role === Role.ADMIN; // ops view: admin only
-    if (sub === 'orders') return true; // admin or kitchen
+    if (sub === 'orders') return entry.branchIds?.includes(branchId) ?? true; // admin or kitchen of that branch
     return false;
   }
 
@@ -92,6 +93,7 @@ export async function authorizeRealtimeChannel(
     if (!rootId || sub !== 'orders') return false;
     if (user.role !== Role.ADMIN && user.role !== Role.KITCHEN) return false;
     for (const e of (await accessibleSet(user.id)).values()) {
+      if (e.branchIds) continue; // this channel carries the orders of every branch
       const groupRoot = e.restaurant.parentId ?? e.restaurant.id;
       if (groupRoot === rootId || e.restaurant.id === rootId) return true;
     }

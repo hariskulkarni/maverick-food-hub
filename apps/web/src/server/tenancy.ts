@@ -26,6 +26,7 @@ import { cookies } from 'next/headers';
 import { auth } from './auth';
 import { prisma } from './db';
 import { Role } from '@prisma/client';
+import { kitchenBranches, kitchenKey } from './kitchen-branches';
 import { can, type Capability } from './permissions';
 
 export const ACTIVE_RESTAURANT_COOKIE = 'active_restaurant';
@@ -38,6 +39,8 @@ interface AccessEntry {
   role: Role;
   /** true when access is implied by owning/administering the parent (not an explicit grant). */
   implied: boolean;
+  /** Set for a kitchen login that works for these branches only. */
+  branchIds?: string[];
 }
 
 /** Membership rows (restaurant + the caller's role in it) for the current user. */
@@ -57,6 +60,7 @@ async function membershipsForUser(userId: string) {
  *      all" rule, so a group owner reaches every child without per-child grants.
  *   4. CHILDREN of any restaurant they have a KITCHEN grant on — so one kitchen
  *      login attached to the umbrella covers every child kitchen (implied KITCHEN).
+ *      A kitchen login made for one branch stays at that branch.
  * A KITCHEN grant on a standalone restaurant (no children) is unaffected.
  * Keyed by restaurantId; insertion order defines the switcher fallback order.
  */
@@ -64,8 +68,10 @@ export async function accessibleSet(userId: string): Promise<Map<string, AccessE
   const map = new Map<string, AccessEntry>();
 
   const memberships = await membershipsForUser(userId);
+  const limits = await kitchenBranches([userId], memberships.filter((m) => m.role === Role.KITCHEN).map((m) => m.restaurantId));
   for (const m of memberships) {
-    map.set(m.restaurantId, { restaurant: m.restaurant, role: m.role, implied: false });
+    const branchIds = m.role === Role.KITCHEN ? limits.get(kitchenKey(userId, m.restaurantId)) : undefined;
+    map.set(m.restaurantId, { restaurant: m.restaurant, role: m.role, implied: false, ...(branchIds ? { branchIds } : {}) });
   }
 
   // Roots whose children this user implicitly reaches: restaurants they own, or
@@ -91,7 +97,7 @@ export async function accessibleSet(userId: string): Promise<Map<string, AccessE
   // Mirrors the ADMIN cascade but keeps the KITCHEN role on implied children.
   // Explicit grants + ADMIN-implied entries set above always take precedence.
   const kitchenRootIds = memberships
-    .filter((m) => m.role === Role.KITCHEN)
+    .filter((m) => m.role === Role.KITCHEN && !limits.has(kitchenKey(userId, m.restaurantId)))
     .map((m) => m.restaurantId);
   if (kitchenRootIds.length > 0) {
     const kitchenChildren = await prisma.restaurant.findMany({ where: { parentId: { in: kitchenRootIds } } });
@@ -102,10 +108,13 @@ export async function accessibleSet(userId: string): Promise<Map<string, AccessE
   return map;
 }
 
-/** Whether the user may operate the given restaurant (explicit grant or implied via ownership). */
-export async function userCanAccessRestaurant(userId: string, restaurantId: string): Promise<boolean> {
-  const set = await accessibleSet(userId);
-  return set.has(restaurantId);
+/**
+ * Whether the user may operate the given restaurant (explicit grant or implied via ownership).
+ * With `branchId` (of an order, say) also whether they work for that branch.
+ */
+export async function userCanAccessRestaurant(userId: string, restaurantId: string, branchId?: string): Promise<boolean> {
+  const entry = (await accessibleSet(userId)).get(restaurantId);
+  return !!entry && (!branchId || (entry.branchIds?.includes(branchId) ?? true));
 }
 
 /**
@@ -391,12 +400,13 @@ export async function accessibleOrderScope({ adminOnly = false } = {}): Promise<
     ...restaurantIds.filter((id) => id !== active?.id),
   ];
 
-  const branches = await prisma.branch.findMany({
+  const limitOf = new Map(entries.map((e) => [e.restaurant.id, e.branchIds]));
+  const branches = (await prisma.branch.findMany({
     where: { restaurantId: { in: restaurantIds } },
     select: { id: true, name: true, restaurantId: true },
     // The first one becomes the primary branch (Pause orders acts on it): open branches first, then the oldest.
     orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
-  });
+  })).filter((b) => limitOf.get(b.restaurantId)?.includes(b.id) ?? true);
   const nameById = new Map(entries.map((e) => [e.restaurant.id, e.restaurant.name]));
   const labelByBranchId: Record<string, { restaurantId: string; restaurantName: string; branchName: string }> = {};
   for (const b of branches) {
@@ -422,7 +432,8 @@ export async function accessibleOrderScope({ adminOnly = false } = {}): Promise<
     restaurants: ordered.map((id) => ({ id, name: nameById.get(id) ?? '' })),
     labelByBranchId,
     channels: branchIds.map((id) => `branch:${id}:orders`),
-    groupChannel: `group:${groupRootId}:orders`,
+    // The group channel carries every branch, so a login for one branch listens to that branch.
+    groupChannel: entries.some((e) => e.branchIds) ? `branch:${primaryBranchId}:orders` : `group:${groupRootId}:orders`,
     activeRestaurantId: active?.id ?? restaurantIds[0],
     primaryBranchId,
   };
