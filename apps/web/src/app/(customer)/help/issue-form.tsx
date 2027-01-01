@@ -9,6 +9,7 @@ export function IssueForm({ orderId: initialOrderId }: { orderId: string }) {
   const [description, setDescription] = useState('');
   const [orderId, setOrderId] = useState(initialOrderId);
   const [ticketId, setTicketId] = useState('');
+  const [reason, setReason] = useState<string>();
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
 
   async function onSubmit(e: React.FormEvent) {
@@ -16,6 +17,7 @@ export function IssueForm({ orderId: initialOrderId }: { orderId: string }) {
     setState('sending');
     const r = await submitIssue({ category, description, orderId });
     if (r.ok) setTicketId(r.ticketId);
+    else setReason(r.error);
     setState(r.ok ? 'done' : 'error');
   }
 
@@ -61,11 +63,11 @@ export function IssueForm({ orderId: initialOrderId }: { orderId: string }) {
       </label>
       <label className="block text-sm font-medium">
         Order code (optional)
-        <input value={orderId} onChange={(e) => setOrderId(e.target.value)} className={field} />
+        <input value={orderId} maxLength={64} onChange={(e) => setOrderId(e.target.value)} className={field} />
       </label>
       {state === 'error' && (
         <p role="alert" className="text-sm text-red-600">
-          We could not send your report. Please try again.
+          {reason ?? 'We could not send your report. Please try again.'}
         </p>
       )}
       <button

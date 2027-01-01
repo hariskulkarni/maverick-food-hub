@@ -1,14 +1,15 @@
 /** The price preview of a cart. It mirrors placeOrder, so the total shown is the total charged. */
+import { hasMapPosition } from '@/lib/geo/place';
 import { prisma } from '@/server/db';
 import { pricing, type OfferReward } from '@/server/pricing';
 import { firstOrderUsed, loadAndApplyOffers, loadOfferByCode, NOT_ORDERED } from '@/server/offers';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from '@/server/checkout-rules';
+import { chooseDiscounts, PIN_REQUIRED, radiusRefusal } from '@/server/checkout-rules';
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
 import { previewSignupBonusForUser } from '@/server/signup-bonus';
-import { isDishAvailableNow } from '@/server/category-availability';
+import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow } from '@/server/category-availability';
 import { FIRST_ORDER_COUPON, isFirstOrderCoupon, isLegacyCouponUsable, ordersNeeded } from '@/server/coupons';
 
 export interface QuoteInput {
@@ -86,7 +87,7 @@ export async function quoteCart(body: QuoteInput) {
       const m = await prisma.menuItem.findFirst({
         where: { id: it.menuItemId, branchId: body.branchId },
         include: {
-          category: true,
+          category: { include: { availabilities: true } },
           availabilities: true,
           variants: { orderBy: { sortOrder: 'asc' } },
           modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } }
@@ -97,7 +98,7 @@ export async function quoteCart(body: QuoteInput) {
         return { error: m ? `Item not available: ${m.name}` : 'An item in your cart is no longer on this menu.' };
       }
       // Staff see this next to the price instead (see price() in phone-orders).
-      if (!body.phoneOrder && !isDishAvailableNow(m.availabilities, hhNow).available) return { error: `${m.name} is not served right now.` };
+      if (!body.phoneOrder && !(isCategoryAvailableNow(m.category, hhNow).available && isDishAvailableNow(m.availabilities, hhNow).available)) return { error: `${m.name} is not served right now.` };
       {
         let selections;
         try {
@@ -118,7 +119,7 @@ export async function quoteCart(body: QuoteInput) {
           return { error: e instanceof Error ? e.message : 'Invalid selection' };
         }
         const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
-        if (lineBasePrice + selections.modifierDelta <= 0) return { error: `${m.name} has no price yet, so it cannot be ordered.` };
+        if (lineBasePrice + selections.modifierDelta <= 0 || selections.variant?.price === 0) return { error: `${m.name} has no price yet, so it cannot be ordered.` };
         const priced = priceForItem({ id: m.id, categoryId: m.category.id, price: lineBasePrice }, hhRules, hhNow);
         const unitPrice = clampTwo(priced.effectivePrice + selections.modifierDelta);
         lines.push({ unitPrice, quantity: it.quantity });
@@ -133,6 +134,7 @@ export async function quoteCart(body: QuoteInput) {
       // Staff see this next to the price instead (see price() in phone-orders).
       const gone = body.phoneOrder ? undefined : c.items.find((i) => !i.menuItem.isAvailable);
       if (gone) return { error: `Combo cannot be ordered: ${gone.menuItem.name} is currently unavailable` };
+        if (!body.phoneOrder && !isComboOrderable(c)) return { error: 'A combo in your cart is no longer available.' };
       {
         const priced = priceForCombo({ id: c.id, price: Number(c.price) }, hhRules, hhNow);
         lines.push({ unitPrice: priced.effectivePrice, quantity: it.quantity });
@@ -212,8 +214,9 @@ export async function quoteCart(body: QuoteInput) {
         deliveryFeeOverride = terms.feeRupees;
         zone = { etaMinutes: terms.etaMinutes ?? 0, minOrderPaise: terms.minOrderPaise ?? 0 };
       }
-    } else if (await beyondServiceRadius(branch, address)) {
-      zoneBlock = { reason: 'OUT_OF_RANGE', message: OUT_OF_RANGE };
+    } else {
+      const message = await radiusRefusal(branch, address);
+      if (message) zoneBlock = { reason: 'OUT_OF_RANGE', message };
     }
   }
 

@@ -196,7 +196,8 @@ describe('C8: public restaurant signup', () => {
     const r = await post('a@owner.com', over);
     expect(r.status).toBe(400);
     const j = await r.json();
-    expect(j).toMatchObject({ reason: 'bad_body', error: expect.stringContaining(`${field}: `) });
+    expect(j.reason).toBe('bad_body');
+    expect(j.error).toContain(j.issues[0].message); // a full sentence stands alone; `issues` names the field
     expect(j.issues[0].path).toEqual([field]);
     expect(calls).not.toContain('user.create');
   });

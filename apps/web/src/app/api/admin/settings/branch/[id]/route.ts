@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { cancelPendingPauses } from '@/server/branch-pause';
 import { tenantAdminOrError } from '@/server/tenancy';
-import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
-import { validateFssai } from '@/lib/onboarding/validators';
+import { parseOrJsonError } from '@/server/zod-helpers';
+import { validateEmail, validateFssai, validateIndiaLatLng, validateIndianPhone, validatePinCode } from '@/lib/onboarding/validators';
 
 const HoursDay = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
@@ -37,14 +37,16 @@ const NullableText = (max: number) =>
       return v.trim() === '' ? null : v.trim();
     });
 
+const Required = (max: number) => z.string().trim().min(1, 'This cannot be empty.').max(max).optional();
+
 const Body = z.object({
-  name:             optionalString(80),
-  phone:            z.string().max(40).optional().or(z.literal('').transform(() => undefined)),
-  email:            z.string().email().optional().or(z.literal('').transform(() => undefined)),
-  line1:            optionalString(200),
-  city:             optionalString(80),
-  state:            z.string().max(80).optional().or(z.literal('').transform(() => undefined)),
-  postalCode:       z.string().max(20).optional(),
+  name:             Required(80),
+  phone:            NullableText(40),
+  email:            NullableText(200),
+  line1:            Required(200),
+  city:             Required(80),
+  state:            NullableText(80),
+  postalCode:       z.string().trim().max(20).optional(),
   country:          z.string().max(8).optional(),
   latitude:         z.number().min(-90).max(90).nullable().optional(),
   longitude:        z.number().min(-180).max(180).nullable().optional(),
@@ -84,15 +86,33 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data = parsed;
   const { hours, ...rest } = data;
 
-  // Checked only when it changes, so an older branch with a bad number can still save other fields.
+  const refuse = (bad: string) => Response.json({ error: bad, message: bad }, { status: 400 });
+  // Each is checked only when it changes, so an older branch with a bad value can still save other fields.
+  const changed = <K extends keyof typeof rest & keyof typeof branch>(k: K) => rest[k] !== undefined && (rest[k] as unknown) !== branch[k];
+  const lat = rest.latitude === undefined ? branch.latitude : rest.latitude;
+  const lng = rest.longitude === undefined ? branch.longitude : rest.longitude;
+  const day = (d: Date | null | undefined) => d?.getTime();
+  const issued = rest.fssaiIssuedOn === undefined ? branch.fssaiIssuedOn : rest.fssaiIssuedOn;
+  const expires = rest.fssaiExpiresOn === undefined ? branch.fssaiExpiresOn : rest.fssaiExpiresOn;
+  const licenceDatesChanged = day(issued) !== day(branch.fssaiIssuedOn) || day(expires) !== day(branch.fssaiExpiresOn);
+  const wrong =
+    (changed('postalCode') && validatePinCode(rest.postalCode)) ||
+    (changed('phone') && validateIndianPhone(rest.phone)) ||
+    (changed('email') && validateEmail(rest.email)) ||
+    ((changed('latitude') || changed('longitude')) &&
+      (lat == null || lng == null ? 'The map pin cannot be empty: without it there is no delivery. Move the pin instead.' : validateIndiaLatLng(lat, lng))) ||
+    (licenceDatesChanged && issued && expires && issued > expires && 'The FSSAI issue date cannot be after the expiry date.') ||
+    (hours?.some((h) => !h.closed && h.openMin === h.closeMin) && 'Opening and closing time cannot be the same. Switch the day off if you are closed.');
+  if (wrong) return refuse(wrong);
+
   if (rest.fssaiLicenseNumber) rest.fssaiLicenseNumber = rest.fssaiLicenseNumber.replace(/\s+/g, '');
   if (rest.fssaiLicenseNumber !== undefined && rest.fssaiLicenseNumber !== branch.fssaiLicenseNumber) {
     const bad = validateFssai(rest.fssaiLicenseNumber);
-    if (bad) return Response.json({ error: bad, message: bad }, { status: 400 });
+    if (bad) return refuse(bad);
   }
   if (rest.fssaiExpiresOn === null && branch.fssaiExpiresOn) {
     const bad = 'Enter the date your FSSAI licence is valid until.';
-    return Response.json({ error: bad, message: bad }, { status: 400 });
+    return refuse(bad);
   }
 
   await prisma.$transaction(async (tx) => {

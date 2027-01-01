@@ -12,6 +12,7 @@ vi.mock('@/server/auth', () => ({ auth: async () => h.session }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock('@/server/db', () => {
   const allowed: Record<string, any> = {
+    branchUser: { findMany: async () => [] },
     restaurantUser: {
       findMany: async () => [{ restaurantId: 'A', role: h.role, restaurant: { id: 'A', name: 'A', parentId: null } }],
     },

@@ -71,7 +71,7 @@ vi.mock('@/server/operating-hours', () => ({
 }));
 
 import { CheckoutRejectedError, placeOrder } from '@/server/orders';
-import { PIN_REQUIRED } from '@/server/checkout-rules';
+import { BRANCH_NOT_ON_MAP, PIN_REQUIRED } from '@/server/checkout-rules';
 import { PICKUP_PREPAID } from '@/lib/checkout-helpers';
 
 const STOP = '__STOP_AFTER_PRICING__';
@@ -107,7 +107,7 @@ beforeEach(() => {
     restaurant: { allowFreebies: false, parentId: null, selfPickupEnabled: true, scheduledOrdersEnabled: true, dineInEnabled: true }
   });
   h.prisma.address.findFirst.mockResolvedValue({ id: 'a1', latitude: 12.95, longitude: 77.65, postalCode: '560001' });
-  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [] });
+  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [{ menuItem: { isAvailable: true } }, { menuItem: { isAvailable: true } }] });
   h.routeDistance.mockResolvedValue({ distanceKm: 3, durationMin: 6 });
   h.matchZone.mockResolvedValue(null);
   h.hasZones.mockResolvedValue(false);
@@ -182,6 +182,16 @@ describe('placeOrder zone fee authority', () => {
     h.prisma.branch.findUniqueOrThrow.mockResolvedValue({ ...b, serviceRadiusKm: 2 });
     await expect(placeOrder(baseInput())).rejects.toThrow(/outside our delivery area/);
     expect(h.captured.inputs).toBeNull();
+  });
+
+  it('a branch that is not on the map delivers only by its zones; pickup goes on', async () => {
+    const b = await h.prisma.branch.findUniqueOrThrow();
+    h.prisma.branch.findUniqueOrThrow.mockResolvedValue({ ...b, latitude: null, longitude: null, serviceRadiusKm: 7 });
+    await expect(placeOrder(baseInput())).rejects.toThrow(new CheckoutRejectedError(BRANCH_NOT_ON_MAP));
+    expect(h.captured.inputs).toBeNull();
+    await expect(placeOrder(baseInput({ fulfillmentType: 'PICKUP', paymentMethod: 'RAZORPAY' }))).rejects.toThrow(STOP);
+    h.matchZone.mockResolvedValue(zone());
+    await expect(placeOrder(baseInput())).rejects.toThrow(STOP);
   });
 
   it('branch with NO zones keeps the legacy fee unchanged', async () => {

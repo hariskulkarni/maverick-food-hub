@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { money } from '@/lib/utils';
 import { requireTenantAdmin } from '@/server/tenancy';
 import Link from 'next/link';
+import { NoDeliveryNotice } from '../no-delivery-notice';
 import { HelpButton } from '@/components/help/help-button';
 
 export const metadata = { title: 'Admin · Branches' };
@@ -25,6 +26,10 @@ export default async function BranchesPage() {
         <Button asChild><Link href="/admin/branches/new">+ Add branch</Link></Button>
       </div>
       <p className="text-sm text-muted-foreground">Each branch has its own menu, riders, and orders. Open a branch in a new city when you're ready to scale.</p>
+      {branches.length > 1 && (
+        <p className="rounded-lg border bg-muted/40 p-3 text-sm">Customers see one branch on your restaurant page: the oldest one that takes orders and has dishes. They cannot choose another branch yet.</p>
+      )}
+      <NoDeliveryNotice restaurantId={restaurant.id} />
       <div className="grid gap-3 md:grid-cols-2">
         {branches.map((b) => (
           <Card key={b.id}><CardContent className="p-5">

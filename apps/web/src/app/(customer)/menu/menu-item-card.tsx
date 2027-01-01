@@ -64,7 +64,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
   const simpleLine = customizable ? undefined : itemLines[0];
 
   function addSelection(sel: AddToCartSelection) {
-    add(
+    const added = add(
       {
         id: item.id, // recomputed inside add() from the selection signature
         refId: item.id,
@@ -81,7 +81,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
       },
       sel.quantity
     );
-    setCustomizeOpen(false);
+    if (added) setCustomizeOpen(false);
   }
 
   // Tight, bulletproof layout — right column is 80 px on phones (was

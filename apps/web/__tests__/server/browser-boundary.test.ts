@@ -89,9 +89,10 @@ describe('CMS links', () => {
     }
   });
   it('keeps every kind of link editors use', () => {
-    for (const ok of ['', '/r/a', '#menu', '?x=1', '/login?next=a:b', 'https://example.com/a', 'mailto:a@example.com', 'tel:+910000000000', '+91 00000 00000', 'example.com']) {
+    for (const ok of ['', '/r/a', '#menu', '?x=1', '/login?next=a:b', 'https://example.com/a', 'mailto:a@example.com', 'tel:+910000000000', '+91 00000 00000']) {
       expect(cmsUrl(ok), ok).toBe(ok);
     }
+    expect(cmsUrl('example.com')).toBe('https://example.com'); // typed without its scheme it would open a page here
   });
   it('is applied when both CMS configs are read', () => {
     const s = parseStorefrontConfig({ announcement: { linkHref: 'javascript:alert(1)' }, social: { website: 'javascript:alert(1)', instagram: 'https://example.com/i' } });

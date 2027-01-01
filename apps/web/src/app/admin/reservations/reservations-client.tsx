@@ -1,6 +1,6 @@
 'use client';
 import { fmtDate } from '@/lib/utils';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -48,16 +48,15 @@ const FILTERS: Array<{ key: 'ALL' | Status; label: string }> = [
 ];
 
 export function ReservationsClient({
-  dineInEnabled, initial
-}: { dineInEnabled: boolean; initial: Reservation[] }) {
+  dineInEnabled, upcoming, past
+}: { dineInEnabled: boolean; upcoming: Reservation[]; past: Reservation[] }) {
   const router = useRouter();
   const [filter, setFilter] = useState<'ALL' | Status>('ALL');
+  const [showPast, setShowPast] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const rows = useMemo(
-    () => (filter === 'ALL' ? initial : initial.filter((r) => r.status === filter)),
-    [filter, initial]
-  );
+  const shown = showPast ? past : upcoming;
+  const rows = filter === 'ALL' ? shown : shown.filter((r) => r.status === filter);
 
   async function act(r: Reservation, action: 'confirm' | 'deposit' | 'seat' | 'complete' | 'noshow' | 'cancel') {
     let reason: string | undefined;
@@ -105,6 +104,11 @@ export function ReservationsClient({
           Dine-in reservations are turned off. Enable them in <span className="font-medium">Settings → Order flow</span>.
         </div>
       )}
+
+      <div className="flex gap-2">
+        <Button size="sm" variant={showPast ? 'outline' : 'default'} aria-pressed={!showPast} onClick={() => setShowPast(false)}>Today and later</Button>
+        <Button size="sm" variant={showPast ? 'default' : 'outline'} aria-pressed={showPast} onClick={() => setShowPast(true)}>Earlier bookings</Button>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((ff) => (

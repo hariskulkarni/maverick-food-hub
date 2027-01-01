@@ -32,12 +32,13 @@ export async function resolveBranchForSlug(slug: string) {
   const branch = await prisma.branch.findFirst({
     where: { restaurantId: restaurant.id, isActive: true },
     orderBy: { createdAt: 'asc' },
-    select: { id: true },
+    select: { id: true, hours: true },
   });
   if (!branch) return null;
 
   return {
     branchId: branch.id,
+    hours: branch.hours,
     restaurantId: restaurant.id,
     dineInEnabled: restaurant.dineInEnabled,
     reservationDeposit: Number(restaurant.reservationDeposit),

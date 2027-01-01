@@ -22,6 +22,7 @@ vi.mock('@/server/db', () => {
   const items: Record<string, string> = { iA: 'bA', iB: 'bB' };
   const syncs: Record<string, string> = { sA: 'A', sB: 'B' };
   const allowed: Record<string, any> = {
+    branchUser: { findMany: async () => [] },
     restaurantUser: {
       findMany: async () => [{ restaurantId: 'A', role: h.role, restaurant: { id: 'A', name: 'A', parentId: null } }],
     },

@@ -5,15 +5,15 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
-import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
+import { imageRef, parseOrJsonError, priceField } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, categoryInBranch, notFound } from '../../_tenant';
 import { novaryqItemLock } from '@/server/novaryq/menu-master';
 
 const Patch = z.object({
-  name: z.string().optional(),
-  slug: z.string().optional(),
+  name: z.string().trim().min(1, 'Enter a name.').optional(),
+  slug: z.unknown().transform(() => undefined), // a page opened before this change still sends one
   description: z.string().optional().nullable(),
-  price: z.number().nonnegative().optional(),
+  price: priceField.optional(),
   categoryId: z.string().optional(),
   isVeg: z.boolean().optional(),
   spicyLevel: z.number().int().min(0).max(3).optional(),
@@ -149,8 +149,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   //                  reports keep displaying correctly even after the
   //                  menu item is gone.
   //   • ComboItem  — Restrict. Combo memberships. We delete the rows
-  //                  (the combo still exists; it just no longer includes
-  //                  this item).
+  //                  and switch the combo off until someone repairs it.
   //   • FreebieRule — Restrict. Freebie offers giving this item away. We
   //                  delete them; admins can recreate against a different
   //                  item if needed.
@@ -160,10 +159,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   //
   // Side-effect counts are captured BEFORE the cascade so we can surface
   // them in the response. The UI uses them to write a clear success
-  // toast ("Deleted Phirni · 3 past orders preserved, 2 combos updated").
+  // toast ("Deleted Phirni · 3 past orders preserved, 2 combos switched off").
   const [orderRefCount, comboRefCount, freebieRefCount] = await Promise.all([
     prisma.orderItem.count({ where: { menuItemId: id } }),
-    prisma.comboItem.count({ where: { menuItemId: id } }),
+    prisma.combo.count({ where: { items: { some: { menuItemId: id } } } }),
     prisma.freebieRule.count({ where: { menuItemId: id } }),
   ]);
 
@@ -177,10 +176,11 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
           data: { menuItemId: null },
         });
       }
-      // 2. Combo memberships: delete the membership rows. The combos
-      //    themselves are untouched and continue to exist with their
-      //    remaining items.
+      // 2. Combo memberships: delete the membership rows. The combos stay
+      //    with their remaining items but are switched off: their name,
+      //    picture and price still promise the dish that is gone.
       if (comboRefCount > 0) {
+        await tx.combo.updateMany({ where: { items: { some: { menuItemId: id } } }, data: { isAvailable: false } });
         await tx.comboItem.deleteMany({ where: { menuItemId: id } });
       }
       // 3. Freebie rules referencing this item: delete them. There's no
@@ -227,7 +227,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     name: item.name,
     cascaded: {
       orderItems: orderRefCount,    // past orders that lost their MenuItem FK
-      combos: comboRefCount,        // combo memberships removed
+      combos: comboRefCount,        // combos switched off
       freebieRules: freebieRefCount // freebie rules removed
     },
   });

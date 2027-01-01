@@ -1,3 +1,4 @@
+import { PageSlot } from '@/components/page-slot';
 import { requireTenantAdmin, accessibleRestaurants } from '@/server/tenancy';
 import { CmsRestaurantPicker } from './cms-restaurant-picker';
 import { CmsTabs } from './cms-tabs';
@@ -43,7 +44,7 @@ export default async function StorefrontCmsLayout({ children }: { children: Reac
         <CmsTabs />
       </div>
 
-      {children}
+      <PageSlot>{children}</PageSlot>
     </div>
   );
 }

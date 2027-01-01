@@ -47,7 +47,7 @@ import { GET as restaurantsRoute } from '@/app/api/admin/phone-orders/restaurant
 import { GET as detailRoute, PUT as updateRoute } from '@/app/api/admin/phone-orders/[id]/route';
 import { GET as returnRoute } from '@/app/api/pay/return/route';
 import { POST as viewRoute } from '@/app/api/pay/view/route';
-import { prisma, uid } from './fixtures';
+import { comboDishes, prisma, uid } from './fixtures';
 import { signedEvent, startFakeRazorpay, type FakeRazorpay } from './rzp-fake';
 
 type Shop = Staff & { branchId: string; dal: string; naan: string; keyId: string };
@@ -327,6 +327,14 @@ describe('the link', () => {
     expect((await phoneOrder(row.id)).openedAt).toEqual(at);
     expect(at).not.toBeNull();
   });
+});
+
+it('offers a combo in the staff menu only while it has dishes to sell', async () => {
+  const shop = await makeShop();
+  await prisma.combo.create({ data: { branchId: shop.branchId, name: 'Thali', slug: `t-${uid()}`, price: 300, items: await comboDishes(shop.branchId) } });
+  await prisma.combo.create({ data: { branchId: shop.branchId, name: 'Empty', slug: `e-${uid()}`, price: 300 } });
+  const { combos } = await phoneMenu(shop, shop.branchId);
+  expect(Object.fromEntries(combos.map((c) => [c.name, c.isAvailable]))).toEqual({ Thali: true, Empty: false });
 });
 
 describe('restaurants stay apart', () => {

@@ -6,6 +6,7 @@
  * dispatches the appropriate customer notification, and updates ETA timestamps.
  */
 
+import { hasMapPosition } from '@/lib/geo/place';
 import { OrderStatus, PaymentMethod, PaymentStatus, AssignmentStatus, FulfillmentType, Prisma, OrderEventSource, OrderSource, type PhoneOrderClosedReason } from '@prisma/client';
 import { releaseAssignmentOnOrderClose } from './rider-assignment-release';
 import { addDeliveryExtras } from './rider-trip-pay';
@@ -41,7 +42,7 @@ import { resolveLineSelections } from './menu-selections';
 import { isFirstOrderCoupon, isLegacyCouponUsable } from './coupons';
 import { groupOrderChannel } from './group-scope';
 import { resolveDeliveryTerms } from './delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from './checkout-rules';
+import { chooseDiscounts, PIN_REQUIRED, radiusRefusal } from './checkout-rules';
 import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
@@ -300,7 +301,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       // modifier delta AFTER the happy-hour resolver runs.
       const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
       // A dish saved without a price must not go out free. Gifts have their own line (freebies).
-      if (lineBasePrice + selections.modifierDelta <= 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
+      if (lineBasePrice + selections.modifierDelta <= 0 || selections.variant?.price === 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
       const priced = priceForItem(
         { id: m.id, categoryId: m.category.id, price: lineBasePrice },
         hhRules,
@@ -334,6 +335,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       });
       if (!c) throw new CheckoutRejectedError('Combo not found for this branch');
       if (!c.isAvailable) throw new CheckoutRejectedError(`Combo not available: ${c.name}`);
+      if (c.items.length < 2) throw new CheckoutRejectedError(`Combo not available: ${c.name}`); // its dishes were deleted
       // Combo is gated on every constituent menu item being available — if any
       // ingredient is 86'd the whole combo cannot be ordered.
       const unavailableItem = c.items.find((i) => !i.menuItem.isAvailable);
@@ -507,7 +509,8 @@ export async function placeOrder(input: PlaceOrderInput) {
     });
     if (terms.kind === 'reject') throw new CheckoutRejectedError(terms.message);
     if (terms.kind === 'zone') deliveryFeeOverride = terms.feeRupees;
-    if (terms.kind === 'legacy' && (await beyondServiceRadius(branch, address))) throw new CheckoutRejectedError(OUT_OF_RANGE);
+    const refusal = terms.kind === 'legacy' ? await radiusRefusal(branch, address) : null;
+    if (refusal) throw new CheckoutRejectedError(refusal);
   } else if (isDelivery) {
     // No address means nothing to check: serviceability, minimum order and fee would all be skipped.
     throw new CheckoutRejectedError('ZONE_UNAVAILABLE: a delivery address is required');

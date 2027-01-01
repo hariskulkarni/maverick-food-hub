@@ -5,17 +5,17 @@
  * Scoped to the signed-in admin's primary branch. ADMIN only. zod validation.
  */
 import { NextRequest } from 'next/server';
-import { parseJsonBody } from '@/server/http/validate';
+import { parseOrJsonError } from '@/server/zod-helpers';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
-import { primaryBranchForCurrentRestaurant, serializeTable, tableNameTaken } from './_helpers';
+import { primaryBranchForCurrentRestaurant, serializeTable, tableCapacity, tableNameTaken } from './_helpers';
 
 export const dynamic = 'force-dynamic';
 
 const CreateBody = z.object({
-  name: z.string().trim().min(1).max(60),
-  capacity: z.number().int().min(1).max(100),
+  name: z.string().trim().min(1, 'Type a name for the table.').max(60),
+  capacity: tableCapacity,
   sortOrder: z.number().int().min(0).max(9999).optional(),
   isActive: z.boolean().optional()
 });
@@ -37,10 +37,8 @@ export async function POST(req: NextRequest) {
   if (gate instanceof Response) return gate;
   const { branch } = await primaryBranchForCurrentRestaurant();
 
-  const input = await parseJsonBody(req, CreateBody);
-  if (!input.ok) return input.response;
-  const data = input.data;
-
+  const data = parseOrJsonError(CreateBody, await req.json().catch(() => null));
+  if (data instanceof Response) return data;
   const taken = await tableNameTaken(branch.id, data.name);
   if (taken) return taken;
 

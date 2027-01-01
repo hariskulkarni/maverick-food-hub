@@ -11,6 +11,7 @@ import { OrderStatus } from '@prisma/client';
 import { prisma } from '../db';
 import { log } from '../log';
 import { notify } from '../notifications';
+import { kitchenBranches, kitchenKey } from '../kitchen-branches';
 import { checkAndStamp, phoneRecipientsForRestaurant } from '../alerts';
 import { restaurantEmailRecipients } from '../reviews/review-alerts';
 import { branchStaffUserIds, pushToPlatformOps, pushToStaff, type StaffPushResult } from '../safety/staff-alert';
@@ -24,7 +25,7 @@ const ONCE_MIN = 24 * 60;
 const GIVE_UP_MIN = 24 * 60;
 const NOBODY: StaffPushResult = { targets: 0, sent: 0 };
 
-const team = { ownerUserId: true, members: { select: { userId: true, user: { select: { suspendedAt: true, deletedAt: true } } } } } as const;
+const team = { id: true, ownerUserId: true, members: { select: { userId: true, user: { select: { suspendedAt: true, deletedAt: true } } } } } as const;
 
 /** The order while it still waits for the restaurant, else null. */
 async function waitingOrder(orderId: string) {
@@ -32,16 +33,20 @@ async function waitingOrder(orderId: string) {
     where: { id: orderId },
     select: {
       id: true, code: true, status: true,
-      branch: { select: { id: true, name: true, restaurant: { select: { id: true, ...team, parent: { select: team } } } } },
+      branch: { select: { id: true, name: true, restaurant: { select: { ...team, parent: { select: team } } } } },
     },
   });
   return o?.status === OrderStatus.RECEIVED ? o : null;
 }
 
 /** Owner and team, plus the parent restaurant's: they work the same order board (tenancy.ts). */
-function staffIds(o: NonNullable<Awaited<ReturnType<typeof waitingOrder>>>): string[] {
+async function staffIds(o: NonNullable<Awaited<ReturnType<typeof waitingOrder>>>): Promise<string[]> {
   const teams = [o.branch.restaurant, ...(o.branch.restaurant.parent ? [o.branch.restaurant.parent] : [])];
-  return [...new Set(teams.flatMap((t) => [t.ownerUserId, ...t.members.filter((m) => !m.user.suspendedAt && !m.user.deletedAt).map((m) => m.userId)]))];
+  const limits = await kitchenBranches(teams.flatMap((t) => t.members.map((m) => m.userId)), teams.map((t) => t.id));
+  return [...new Set(teams.flatMap((t) => [
+    t.ownerUserId,
+    ...t.members.filter((m) => !m.user.suspendedAt && !m.user.deletedAt && (limits.get(kitchenKey(m.userId, t.id))?.includes(o.branch.id) ?? true)).map((m) => m.userId),
+  ]))];
 }
 
 /** Call once, right after an order becomes RECEIVED. */
@@ -50,7 +55,7 @@ export async function pushNewOrderToStaff(orderId: string): Promise<StaffPushRes
     const o = await waitingOrder(orderId);
     if (!o) return NOBODY;
     return await pushToStaff(
-      staffIds(o),
+      await staffIds(o),
       { title: `New order ${o.code}`, body: `${o.branch.name}: tap to accept it.`, url: '/kitchen', tag: `order-${o.id}` },
       'staff.order_new',
     );
@@ -71,7 +76,7 @@ export async function alertUnacceptedOrder(orderId: string, waitingMin: number):
     if (!o) return NOBODY;
     if ((await checkAndStamp('Order', o.id, 'staff.order_unaccepted', { waitingMin }, UNACCEPTED_REPEAT_MIN)).skipped) return NOBODY;
     const result = await pushToStaff(
-      staffIds(o),
+      await staffIds(o),
       { title: `Order ${o.code} is still waiting`, body: `${o.branch.name}: not accepted for ${waitingMin} min. Tap to accept or reject it.`, url: '/kitchen', tag: `order-${o.id}` },
       'staff.order_unaccepted',
     );

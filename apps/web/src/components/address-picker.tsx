@@ -51,6 +51,8 @@ interface Props {
   near?: LatLng;
   /** Adds a landmark field with places near the pin to tap. For screens without a landmark field of their own. */
   landmark?: boolean;
+  /** For screens that ask for the label themselves. */
+  hideLabel?: boolean;
 }
 
 const LANDMARK_MAX = 120;
@@ -122,7 +124,7 @@ export function PinTools({ pin }: { pin: LatLng }) {
   );
 }
 
-export function AddressPicker({ initial, onChange, near, landmark = false }: Props) {
+export function AddressPicker({ initial, onChange, near, landmark = false, hideLabel = false }: Props) {
   const id = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -352,23 +354,27 @@ export function AddressPicker({ initial, onChange, near, landmark = false }: Pro
       {/* Editable fields */}
       <Card className="card-lift">
         <CardContent className="space-y-3 p-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className={hideLabel ? undefined : 'grid grid-cols-2 gap-3'}>
+            {!hideLabel && (
+              <div>
+                <Label htmlFor={`${id}-label`}>Label</Label>
+                <Select value={form.label} onValueChange={(v) => setForm((f) => ({ ...f, label: v }))}>
+                  <SelectTrigger id={`${id}-label`} className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Home">Home</SelectItem>
+                    <SelectItem value="Work">Work</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div>
-              <Label>Label</Label>
-              <Select value={form.label} onValueChange={(v) => setForm((f) => ({ ...f, label: v }))}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Home">Home</SelectItem>
-                  <SelectItem value="Work">Work</SelectItem>
-                  <SelectItem value="Other">Other</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>PIN code</Label>
+              <Label htmlFor={`${id}-pin`}>PIN code</Label>
               <Input
+                id={`${id}-pin`}
+                maxLength={12}
                 className="mt-1"
                 value={form.postalCode}
                 onChange={(e) => {
@@ -379,8 +385,10 @@ export function AddressPicker({ initial, onChange, near, landmark = false }: Pro
             </div>
           </div>
           <div>
-            <Label>Address line 1</Label>
+            <Label htmlFor={`${id}-line1`}>Address line 1</Label>
             <Input
+              id={`${id}-line1`}
+              maxLength={200}
               className="mt-1"
               value={form.line1}
               onChange={(e) => setForm((f) => ({ ...f, line1: e.target.value }))}
@@ -388,8 +396,10 @@ export function AddressPicker({ initial, onChange, near, landmark = false }: Pro
             />
           </div>
           <div>
-            <Label>Address line 2</Label>
+            <Label htmlFor={`${id}-line2`}>Address line 2</Label>
             <Input
+              id={`${id}-line2`}
+              maxLength={200}
               className="mt-1"
               value={form.line2}
               onChange={(e) => setForm((f) => ({ ...f, line2: e.target.value }))}
@@ -434,8 +444,10 @@ export function AddressPicker({ initial, onChange, near, landmark = false }: Pro
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>City</Label>
+              <Label htmlFor={`${id}-city`}>City</Label>
               <Input
+                id={`${id}-city`}
+                maxLength={60}
                 className="mt-1"
                 value={form.city}
                 onChange={(e) => {
@@ -445,8 +457,10 @@ export function AddressPicker({ initial, onChange, near, landmark = false }: Pro
               />
             </div>
             <div>
-              <Label>State</Label>
+              <Label htmlFor={`${id}-state`}>State</Label>
               <Input
+                id={`${id}-state`}
+                maxLength={60}
                 className="mt-1"
                 value={form.state}
                 onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))}

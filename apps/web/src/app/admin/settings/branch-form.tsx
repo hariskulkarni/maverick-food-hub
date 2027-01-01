@@ -1,4 +1,5 @@
 'use client';
+import { hasMapPosition } from '@/lib/geo/place';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,8 @@ const BranchLocationPicker = dynamic(
   { ssr: false, loading: () => <div className="h-[360px] w-full animate-pulse rounded-xl border bg-muted" /> }
 );
 import { ImageUploader } from '@/components/image-uploader';
+import { minutesToTime, timeToMinutes } from '../onboarding/parts';
+import { Field } from './field';
 import { licenseStatus, licenseStatusLabel } from '@/server/food-license';
 
 interface Hours { dayOfWeek: number; openMin: number; closeMin: number }
@@ -61,16 +64,6 @@ function toDateInput(iso?: string | null): string {
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function minutesToTime(m: number) {
-  const h = Math.floor(m / 60).toString().padStart(2, '0');
-  const mm = (m % 60).toString().padStart(2, '0');
-  return `${h}:${mm}`;
-}
-function timeToMinutes(s: string) {
-  const [h, m] = s.split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-}
-
 export function BranchForm({ branch }: { branch: Branch }) {
   const router = useRouter();
   const [f, setF] = useState({
@@ -104,13 +97,15 @@ export function BranchForm({ branch }: { branch: Branch }) {
   const initialHours: (Hours & { closed: boolean })[] = Array.from({ length: 7 }, (_, d) => {
     const h = branch.hours.find((x) => x.dayOfWeek === d);
     if (!h) return { dayOfWeek: d, openMin: 11 * 60, closeMin: 23 * 60, closed: true };
-    return { dayOfWeek: d, openMin: h.openMin, closeMin: h.closeMin, closed: h.openMin === 0 && h.closeMin === 0 };
+    const closed = h.openMin === 0 && h.closeMin === 0;
+    // A closed day opens with usable hours, not with 00:00 to 00:00, which means closed.
+    return { dayOfWeek: d, openMin: closed ? 11 * 60 : h.openMin, closeMin: closed ? 23 * 60 : h.closeMin, closed };
   });
   const [hours, setHours] = useState(initialHours);
   // Sent only when the operator used the switch: a pause can end by itself while this form is open.
   const [active, setActive] = useState<boolean>();
   const [busy, setBusy] = useState(false);
-  const hasCoords = branch.latitude != null && branch.longitude != null;
+  const hasCoords = hasMapPosition({ latitude: branch.latitude ?? null, longitude: branch.longitude ?? null });
   const [mapOpen, setMapOpen] = useState(!hasCoords);
   const [applyAddress, setApplyAddress] = useState(false);
 
@@ -178,7 +173,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
         </Field>
         <Field label="Phone">
           <Input value={f.phone} onChange={(e) => set('phone', e.target.value)} />
-          <p className="text-[11px] text-muted-foreground">This location’s direct line (per branch). For the brand-wide support number shown on your storefront, use Branding → Contact phone.</p>
+          <p className="text-[11px] text-muted-foreground">This location’s direct line (per branch). The number for the whole restaurant is under Branding → Contact phone.</p>
         </Field>
         <Field label="Address" className="md:col-span-2">
           <Input value={f.line1} onChange={(e) => set('line1', e.target.value)} />
@@ -218,12 +213,16 @@ export function BranchForm({ branch }: { branch: Branch }) {
                 Use reverse-geocoded address (overwrites address fields)
               </label>
               <BranchLocationPicker
-                initial={f.latitude != null && f.longitude != null ? { lat: f.latitude, lng: f.longitude } : undefined}
+                initial={hasMapPosition(f) ? { lat: f.latitude, lng: f.longitude } : undefined}
                 onChange={handleLocationChange}
               />
             </div>
           )}
         </div>
+
+        {!hasMapPosition(f) && (
+          <p role="alert" className="md:col-span-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">This branch is not on the map. Delivery orders are refused until you set the pin above or draw a delivery zone. Pickup keeps working.</p>
+        )}
 
         <Field label="Latitude">
           {/* min/max guard so a stray digit doesn't dump the branch off the planet
@@ -270,7 +269,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
               <div className="font-medium">{DAY_NAMES[h.dayOfWeek]}</div>
               <div className="flex items-center gap-2 sm:contents">
                 <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                  <Switch checked={!h.closed} onCheckedChange={(v) => updateDay(h.dayOfWeek, { closed: !v })} />
+                  <Switch aria-label={DAY_NAMES[h.dayOfWeek]} checked={!h.closed} onCheckedChange={(v) => updateDay(h.dayOfWeek, { closed: !v })} />
                   <span>{h.closed ? 'Closed' : 'Open'}</span>
                 </label>
               </div>
@@ -278,6 +277,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
                 <>
                   <Input
                     type="time"
+                    aria-label="Opens"
                     value={minutesToTime(h.openMin)}
                     onChange={(e) => updateDay(h.dayOfWeek, { openMin: timeToMinutes(e.target.value) })}
                     className="h-9"
@@ -285,6 +285,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
                   <span className="text-muted-foreground text-center">to</span>
                   <Input
                     type="time"
+                    aria-label="Closes"
                     value={minutesToTime(h.closeMin)}
                     onChange={(e) => updateDay(h.dayOfWeek, { closeMin: timeToMinutes(e.target.value) })}
                     className="h-9"
@@ -409,15 +410,6 @@ function FoodLicenseSection({
           recommended="≥ 1600 px wide · clear, readable scan of the full certificate"
         />
       </div>
-    </div>
-  );
-}
-
-function Field({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`space-y-1.5 ${className}`}>
-      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
-      {children}
     </div>
   );
 }

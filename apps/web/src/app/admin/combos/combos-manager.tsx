@@ -22,7 +22,7 @@ import { Plus, Package, Search, Pencil, Trash2, AlertTriangle } from 'lucide-rea
 import { money } from '@/lib/utils';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
-import { ComboEditor, type ComboDraft, type MenuItemRef } from './combo-editor';
+import { ComboEditor, comboDeletedToast, type ComboDraft, type MenuItemRef } from './combo-editor';
 
 export type Combo = {
   id: string;
@@ -103,7 +103,7 @@ export function CombosManager({
       await reportApiError(r, 'Could not delete combo');
       return;
     }
-    toast.success('Combo deleted');
+    comboDeletedToast((await r.json()).mode);
     router.refresh();
   }
 
