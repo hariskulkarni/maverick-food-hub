@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import imageLoader from '@/lib/image-loader';
 import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
@@ -137,7 +138,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
                   )}
                   {feedback.imageUrl && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={feedback.imageUrl} alt="Feedback image" className="mt-2 h-32 w-full object-cover rounded border" />
+                    <img src={imageLoader({ src: feedback.imageUrl, width: 828 })} loading="lazy" alt="Feedback image" className="mt-2 h-32 w-full object-cover rounded border" />
                   )}
                 </div>
               )}

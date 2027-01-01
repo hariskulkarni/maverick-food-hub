@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -126,6 +126,7 @@ describe('image resizing', () => {
   it('asks for a resized copy only of our own pictures and Unsplash', () => {
     expect(imageLoader({ src: '/uploads/menu/1-a_b.jpg', width: 640 })).toBe('/img/640/uploads/menu/1-a_b.jpg');
     expect(imageLoader({ src: 'https://images.unsplash.com/photo-1?w=1600', width: 384 })).toBe('https://images.unsplash.com/photo-1?w=384&q=75');
+    expect(imageLoader({ src: 'https://plus.unsplash.com/premium_photo-1?w=800', width: 96 })).toBe('https://plus.unsplash.com/premium_photo-1?w=96&q=75');
     for (const src of ['/uploads/rider-kyc/1.jpg', '/uploads/a.mp4', '/uploads/../x.jpg', '/icon.svg', 'https://cdn.example.com/a.jpg']) {
       expect(imageLoader({ src, width: 640 }), src).toBe(src);
       expect(imageSrcSet(src)).toBeUndefined();
@@ -146,6 +147,17 @@ describe('image resizing', () => {
     const ok = await get('256', 'uploads', 'menu', 'a.jpg');
     expect(ok.headers.get('content-type')).toBe('image/webp');
     expect(await sharp(Buffer.from(await ok.arrayBuffer())).metadata()).toMatchObject({ width: 256, height: 128 });
+
+    // A rush of visitors: the same picture is made once, and a long queue gets the original, not more work.
+    const same = await Promise.all(Array.from({ length: 60 }, () => get('384', 'uploads', 'menu', 'a.jpg')));
+    expect(same.every((r) => r.status === 200)).toBe(true);
+    for (let i = 0; i < 60; i++) await copyFile(path.join(root, 'public/uploads/menu/a.jpg'), path.join(root, `public/uploads/menu/r${i}.jpg`));
+    const rush = await Promise.all(Array.from({ length: 60 }, (_, i) => get('384', 'uploads', 'menu', `r${i}.jpg`)));
+    const busy = rush.filter((r) => r.status === 302);
+    expect(busy.length).toBeGreaterThan(0);
+    expect(busy[0].headers.get('cache-control')).toBe('no-store');
+    expect(rush.filter((r) => r.status === 200).length).toBe(60 - busy.length);
+    expect((await get('384', 'uploads', 'menu', 'r59.jpg')).status).toBe(200); // and the queue is free again
 
     expect((await get('257', 'uploads', 'menu', 'a.jpg')).status).toBe(404);
     expect((await get('256', 'uploads', '..', 'secret.jpg')).status).toBe(404);

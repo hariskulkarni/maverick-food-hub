@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Printer, Download, ArrowLeft, ShieldCheck } from 'lucide-react';
@@ -147,7 +148,7 @@ export function KitClient(p: Props) {
           <div className="flex flex-col items-center">
             {p.restaurant.logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.restaurant.logoUrl} alt="" className="mb-2 size-14 rounded-lg object-cover" />
+              <img src={imageLoader({ src: p.restaurant.logoUrl, width: 384 })} alt="" className="mb-2 size-14 rounded-lg object-cover" />
             )}
             <div className="text-xs uppercase tracking-[0.25em] text-zinc-500" translate="no">{p.restaurant.name}</div>
             <div className={cn('mt-3 font-bold leading-tight', format === 'tent' ? 'text-3xl' : 'text-xl')}>{KIT_COPY.title}</div>

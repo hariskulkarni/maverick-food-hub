@@ -8,6 +8,7 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { storage } from '@/server/storage';
+import { publicPicture } from '@/server/public-picture';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,8 +38,9 @@ export async function POST(req: NextRequest) {
     return new Response('Image too large (max 8 MB)', { status: 400 });
   }
 
-  const ab = await file.arrayBuffer();
-  const buf = Buffer.from(ab);
+  // Shown at most 80 px wide. A photo no browser can show (HEIC) would leave a broken picture.
+  const buf = await publicPicture(Buffer.from(await file.arrayBuffer()), 512);
+  if (!buf) return new Response('We cannot read this photo. Please use a JPEG or PNG.', { status: 415 });
   const name = (file as File).name ?? 'avatar.jpg';
 
   const { url } = await storage().put(

@@ -1,7 +1,7 @@
 'use client';
 import { useCart } from '../cart-context';
 import Link from 'next/link';
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -131,7 +131,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
               <div key={l.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-start md:gap-4">
                 <div className="flex items-start gap-3 md:contents">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    <Image src={l.imageUrl || FOOD_FALLBACK} alt={l.name} fill loading="lazy" sizes="64px" className="object-cover" />
+                    <ImageWithFallback src={l.imageUrl || FOOD_FALLBACK} alt={l.name} fill loading="lazy" sizes="96px" className="object-cover" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">

@@ -6,11 +6,11 @@
  * rider avatar upload. Returns `{ url }`, which the client then sends as
  * `photoUrl` on POST /api/rider/incidents.
  */
-import sharp from 'sharp';
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { storage } from '@/server/storage';
+import { publicPicture } from '@/server/public-picture';
 import { rateLimit } from '@/server/http/rate-limit';
 import { incidentPhotoFolder } from '@/server/rider-safety';
 
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
   const raw = Buffer.from(await file.arrayBuffer());
   // Drops the phone's GPS position. HEIC may not decode here; keep the original then.
-  const data = await sharp(raw).rotate().toBuffer().catch(() => raw);
+  const data = (await publicPicture(raw)) ?? raw;
   const name = (file as File).name || 'incident.jpg';
   const { url } = await storage().put({ name, type, data }, { folder: incidentPhotoFolder(profile.id) });
   return Response.json({ url }, { status: 201 });

@@ -13,6 +13,7 @@
  * worked examples and inline errors; after approval the owner signs in and
  * lands in the guided setup at /admin/onboarding.
  */
+import imageLoader from '@/lib/image-loader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DecoyField } from '../decoy-field';
 import Link from 'next/link';
@@ -289,7 +290,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
         <div className="relative h-32 bg-muted" style={{ height: '8rem' }}>
           {data.coverImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={data.coverImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ position: 'absolute', inset: 0, height: '100%', width: '100%', objectFit: 'cover' }} />
+            <img src={imageLoader({ src: data.coverImageUrl, width: 1080 })} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ position: 'absolute', inset: 0, height: '100%', width: '100%', objectFit: 'cover' }} />
           ) : (
             <div className="absolute inset-0 grid place-items-center text-muted-foreground/40 text-xs">Cover image preview</div>
           )}
@@ -298,7 +299,7 @@ function StepIdentity({ data, update, errors }: { data: FormData; update: <K ext
             {data.logoUrl && (
               <div className="size-14 rounded-xl overflow-hidden border-2 border-white shadow-lg shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={data.logoUrl} alt="" className="h-full w-full object-cover" />
+                <img src={imageLoader({ src: data.logoUrl, width: 256 })} alt="" className="h-full w-full object-cover" />
               </div>
             )}
             <div>
@@ -543,7 +544,7 @@ function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted:
               <div className="relative size-12 shrink-0 overflow-hidden rounded-md bg-card">
                 {m.imageUrl
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={m.imageUrl} alt="" className="h-full w-full object-cover" />
+                  ? <img src={imageLoader({ src: m.imageUrl, width: 256 })} loading="lazy" alt="" className="h-full w-full object-cover" />
                   : <div className="grid place-items-center h-full text-[10px] text-muted-foreground">No img</div>}
               </div>
               <div className="min-w-0 flex-1">

@@ -5,6 +5,7 @@
  * has < 3 days left it is slid forward once per page load via the existing
  * refresh endpoint (wrapped by /api/rider/web/session/refresh).
  */
+import imageLoader from '@/lib/image-loader';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -87,7 +88,7 @@ export function PortalShell({
             <Link href="/rider/profile" className="flex min-h-11 min-w-0 items-center gap-2 rounded-full px-1 hover:bg-muted">
               {avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarUrl} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                <img src={imageLoader({ src: avatarUrl, width: 128 })} alt="" className="size-8 shrink-0 rounded-full object-cover" />
               ) : (
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">
                   {riderName.trim().charAt(0).toUpperCase() || 'R'}

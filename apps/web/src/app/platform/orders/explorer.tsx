@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExportButtons } from '@/components/export-buttons';
@@ -230,7 +231,7 @@ function OrderDrawer({ id, canManage, onClose }: { id: string; /** May close, re
             {o.assignment.deliveryPhotoUrl && (
               <a href={o.assignment.deliveryPhotoUrl} target="_blank" rel="noreferrer" className="block mt-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={o.assignment.deliveryPhotoUrl} alt="Proof of delivery" className="h-32 w-full object-cover rounded-lg border" />
+                <img src={imageLoader({ src: o.assignment.deliveryPhotoUrl, width: 828 })} loading="lazy" alt="Proof of delivery" className="h-32 w-full object-cover rounded-lg border" />
               </a>
             )}
           </div>
@@ -385,7 +386,7 @@ function OrderFeedbackBlock({ orderId }: { orderId: string }) {
       )}
       {fb.imageUrl && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={fb.imageUrl} alt="Feedback" className="mt-2 h-32 w-full object-cover rounded border" />
+        <img src={imageLoader({ src: fb.imageUrl, width: 828 })} loading="lazy" alt="Feedback" className="mt-2 h-32 w-full object-cover rounded border" />
       )}
     </div>
   );

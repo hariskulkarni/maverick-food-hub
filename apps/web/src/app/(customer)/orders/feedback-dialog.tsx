@@ -19,6 +19,7 @@
  *
  * 48h countdown chip shows in the header when editing an existing row.
  */
+import imageLoader from '@/lib/image-loader';
 import { useEffect, useMemo, useState } from 'react';
 import { Star, Clock, AlertCircle, MessageSquare, ImageIcon, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -373,7 +374,7 @@ function ReadOnlySummary({ feedback }: { feedback: FeedbackLite }) {
         {feedback.imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={feedback.imageUrl}
+            src={imageLoader({ src: feedback.imageUrl, width: 1080 })} loading="lazy"
             alt="Feedback attachment"
             className="rounded-lg w-full max-h-60 object-cover border"
           />

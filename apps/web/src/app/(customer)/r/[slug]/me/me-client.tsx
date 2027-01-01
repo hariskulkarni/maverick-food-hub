@@ -18,7 +18,7 @@
  */
 
 import { useState } from 'react';
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import { dropPushBeforeSignOut } from '@/lib/push-client';
@@ -166,7 +166,7 @@ function HeroGreeting({ restaurant, user, initials }: { restaurant: RestaurantPr
     <Card className="overflow-hidden card-lift">
       <div className="relative h-28 md:h-32 bg-gradient-to-r from-primary/20 via-warning/15 to-primary/10">
         {restaurant.coverImageUrl && (
-          <Image
+          <ImageWithFallback
             src={restaurant.coverImageUrl}
             alt=""
             fill
@@ -181,7 +181,7 @@ function HeroGreeting({ restaurant, user, initials }: { restaurant: RestaurantPr
           <div className="flex items-end gap-3 min-w-0">
             {restaurant.logoUrl ? (
               <div className="size-14 rounded-2xl overflow-hidden border-2 border-background shadow-lg bg-card relative shrink-0">
-                <Image src={restaurant.logoUrl} alt={restaurant.name} fill sizes="56px" className="object-cover" />
+                <ImageWithFallback src={restaurant.logoUrl} alt={restaurant.name} fill sizes="56px" className="object-cover" />
               </div>
             ) : (
               <div className="size-14 rounded-2xl border-2 border-background shadow-lg bg-primary/10 text-primary grid place-items-center font-bold shrink-0">
@@ -266,7 +266,7 @@ function MostOrderedCard({ items }: { items: MostOrderedProp[] }) {
           {items.map((it) => (
             <div key={it.id} className="w-full max-w-full rounded-2xl border bg-card overflow-hidden card-lift tap-press group">
               <div className="relative h-28 w-full overflow-hidden bg-muted">
-                <Image
+                <ImageWithFallback
                   src={it.imageUrl || FOOD_FALLBACK}
                   alt={it.name}
                   fill

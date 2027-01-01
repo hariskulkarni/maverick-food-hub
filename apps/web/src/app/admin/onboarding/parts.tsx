@@ -1,5 +1,6 @@
 'use client';
 /** Shared building blocks for the onboarding steps: step frame, worked-example box, fields, API helper. */
+import imageLoader from '@/lib/image-loader';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Lightbulb, Info, AlertCircle } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -133,7 +134,7 @@ export function SampleItemCard({ item, accent = '#f23e5c', sample }: {
         <div className="size-20 overflow-hidden rounded-lg bg-muted">
           {item.imageUrl
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
+            ? <img src={imageLoader({ src: item.imageUrl, width: 256 })} loading="lazy" alt="" className="h-full w-full object-cover" />
             : <div className="grid h-full place-items-center text-[10px] text-muted-foreground">Photo</div>}
         </div>
         <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-md border bg-background px-3 py-0.5 text-xs font-bold shadow-sm" style={{ color: accent }}>ADD</span>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { DISCOVERY_BANNERS } from '@/lib/discovery-banners';
 import imageLoader, { imageSrcSet } from '@/lib/image-loader';
+import { useNearSlides, usePlayback } from '@/components/use-playback';
 import {
   HERO_WIDTH_WRAP_CLASS,
   HERO_WIDTH_INNER_CLASS,
@@ -93,19 +94,7 @@ function videoInfo(raw: string): { kind: VideoKind; id?: string; embedBase?: str
   return { kind: 'file', fileUrl: v, mime };
 }
 
-/** Respect the OS "reduce motion" setting — suppress video autoplay when set. */
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const on = () => setReduced(mq.matches);
-    on();
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
-  }, []);
-  return reduced;
-}
+type Playback = ReturnType<typeof usePlayback>;
 
 /**
  * Crisp media layer of a slide: <img> for image slides, a muted-autoplay-loop
@@ -113,7 +102,8 @@ function useReducedMotion(): boolean {
  * Vimeo. Falls back to the poster (or image) when autoplay is suppressed
  * (reduced-motion) or the slide isn't the active one.
  */
-function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError }: {
+function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError, playback }: {
+  playback: Playback;
   s: CarouselSlideData;
   isActive: boolean;
   objectFit: string;
@@ -121,7 +111,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError 
   kenBurns: boolean;
   onError: () => void;
 }) {
-  const reduced = useReducedMotion();
+  const { allowed, play } = playback;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isVideo = s.mediaType === 'video' && !!s.videoSrc;
   // The still image shown for inactive slides / reduced-motion / non-autoplay.
@@ -131,7 +121,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError 
   // decoded. Only an explicit poster is used; otherwise the video shows its own
   // first frame over a black backdrop.
   const videoPoster = s.poster || undefined;
-  const autoplay = (s.videoAutoplay ?? true) && !reduced && isActive;
+  const autoplay = (s.videoAutoplay ?? true) && play && isActive;
 
   // React doesn't reliably reflect `muted` to the DOM property (which browsers
   // require for autoplay). Force it via the ref + (re)start on activation.
@@ -150,7 +140,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError 
       srcSet={imageSrcSet(src)}
       sizes="100vw"
       alt={s.alt}
-      loading={isActive ? 'eager' : 'lazy'}
+      fetchPriority={isActive ? 'high' : 'low'}
       className={'absolute inset-0 h-full w-full ' + (kenBurns ? 'animate-kenburns' : '')}
       style={{ objectFit: objectFit as any, objectPosition }}
       onError={onError}
@@ -163,7 +153,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError 
 
   if (info.kind === 'youtube' || info.kind === 'vimeo') {
     // Not active / reduced-motion → show the poster still instead of the embed.
-    if (!autoplay) return stillPoster ? imgEl(stillPoster) : <div className="absolute inset-0 bg-black" />;
+    if (!((s.videoAutoplay ?? true) && allowed && isActive)) return stillPoster ? imgEl(stillPoster) : <div className="absolute inset-0 bg-black" />;
     const embed = info.kind === 'youtube'
       ? `${info.embedBase}?autoplay=1&mute=1&loop=1&controls=0&playsinline=1&modestbranding=1&rel=0&showinfo=0&playlist=${info.id}`
       : `${info.embedBase}?background=1&autoplay=1&muted=1&loop=1`;
@@ -178,6 +168,9 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError 
       />
     );
   }
+
+  // Reduced motion, data saver or a slow connection: the picture alone, no video download.
+  if (allowed === false && stillPoster) return imgEl(stillPoster);
 
   // Direct file (mp4/webm/ogg/mov)
   return (
@@ -205,7 +198,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError 
       muted={s.videoMuted ?? true}
       playsInline
       controls={false}
-      preload={isActive ? 'auto' : 'metadata'}
+      preload={autoplay ? 'auto' : videoPoster ? 'none' : 'metadata'}
       onLoadedData={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       onCanPlay={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       onError={onError}
@@ -261,16 +254,19 @@ export function FeatureCarousel({
     slidesProp && slidesProp.length > 0 ? slidesProp : DISCOVERY_BANNERS;
   const count = slides.length;
   const touchStartX = useRef<number | null>(null);
+  const section = useRef<HTMLElement | null>(null);
+  const playback = usePlayback(section);
+  const near = useNearSlides(index, count);
 
   const go = useCallback((next: number) => {
     setIndex(((next % count) + count) % count);
   }, [count]);
 
   useEffect(() => {
-    if (paused || count <= 1 || autoplayMs <= 0) return;
+    if (!playback.rotate || paused || count <= 1 || autoplayMs <= 0) return;
     const id = window.setInterval(() => setIndex((i) => (i + 1) % count), autoplayMs);
     return () => window.clearInterval(id);
-  }, [paused, count, autoplayMs]);
+  }, [playback.rotate, paused, count, autoplayMs]);
 
   const onTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -317,6 +313,7 @@ export function FeatureCarousel({
 
   return (
     <section
+      ref={section}
       className="reveal md:pt-6"
       aria-label="Promoted highlights"
       aria-roledescription="carousel"
@@ -345,6 +342,8 @@ export function FeatureCarousel({
               transitionMs={transitionMs}
               setPaused={setPaused}
               useHeroSize={useHeroSize}
+              playback={playback}
+              near={near}
             />
           ) : (
             <StackedSlides
@@ -358,6 +357,8 @@ export function FeatureCarousel({
               transition={transition}
               setPaused={setPaused}
               useHeroSize={useHeroSize}
+              playback={playback}
+              near={near}
             />
           )}
 
@@ -420,6 +421,8 @@ function SlidingTrack(props: {
   aspectStyle: React.CSSProperties | undefined;
   transitionMs: number;
   setPaused: (v: boolean) => void;
+  playback: Playback;
+  near: (i: number) => boolean;
   /**
    * When true, the parent has set an explicit height (via HERO_HEIGHT_CLASS),
    * so the slide track + each slide must stretch with `h-full` instead of
@@ -427,7 +430,7 @@ function SlidingTrack(props: {
    */
   useHeroSize: boolean;
 }) {
-  const { slides, index, count, failed, setFailed, aspectStyle, transitionMs, setPaused, useHeroSize } = props;
+  const { slides, index, count, failed, setFailed, aspectStyle, transitionMs, setPaused, useHeroSize, playback, near } = props;
   const stretch = useHeroSize ? 'h-full' : '';
   return (
     <div
@@ -452,6 +455,8 @@ function SlidingTrack(props: {
             kenBurns={false}
             tabIndex={i === index ? 0 : -1}
             onPauseChange={setPaused}
+            playback={playback}
+            near={near(i)}
             useHeroSize={useHeroSize}
           />
         </div>
@@ -473,9 +478,11 @@ function StackedSlides(props: {
   transitionMs: number;
   transition: 'fade' | 'zoom' | 'kenBurns';
   setPaused: (v: boolean) => void;
+  playback: Playback;
+  near: (i: number) => boolean;
   useHeroSize: boolean;
 }) {
-  const { slides, index, count, failed, setFailed, aspectStyle, transitionMs, transition, setPaused, useHeroSize } = props;
+  const { slides, index, count, failed, setFailed, aspectStyle, transitionMs, transition, setPaused, useHeroSize, playback, near } = props;
 
   // Outer wrapper takes the aspect ratio in legacy mode, or h-full when a
   // hero-size height class is driving the parent.
@@ -510,6 +517,8 @@ function StackedSlides(props: {
               kenBurns={transition === 'kenBurns' && isActive}
               tabIndex={isActive ? 0 : -1}
               onPauseChange={setPaused}
+              playback={playback}
+              near={near(i)}
             />
           </div>
         );
@@ -533,6 +542,9 @@ function SlideContent(props: {
   kenBurns: boolean;
   tabIndex: number;
   onPauseChange: (v: boolean) => void;
+  playback: Playback;
+  /** False until this slide is about to be shown: its pictures are not asked for yet. */
+  near: boolean;
   /**
    * When true, parent has set explicit height via HERO_HEIGHT_CLASS — SlideContent
    * root should stretch with h-full instead of relying on aspectStyle.
@@ -541,7 +553,7 @@ function SlideContent(props: {
    */
   useHeroSize?: boolean;
 }) {
-  const { slide: s, isActive, isFailed, onError, aspectStyle, kenBurns, tabIndex, onPauseChange, useHeroSize } = props;
+  const { slide: s, isActive, isFailed, onError, aspectStyle, kenBurns, tabIndex, onPauseChange, useHeroSize, playback, near } = props;
   const hasOverlay = Boolean(s.eyebrow || s.headline || s.subtext || s.ctaLabel);
   const objectFit = OBJECT_FIT_CSS[s.objectFit ?? 'contain'];
   const objectPosition = s.focalPoint || 'center';
@@ -554,7 +566,7 @@ function SlideContent(props: {
     <div className={`relative w-full overflow-hidden bg-gradient-to-br ${s.fallback} ${useHeroSize ? 'h-full' : ''}`} style={aspectStyle}>
       {/* Blurred backdrop — gives wide screens a designed hero feel even when
           the banner image is centered with object-contain. */}
-      {!isFailed && (s.poster || s.src) && (
+      {near && !isFailed && (s.poster || s.src) && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
           src={imageLoader({ src: s.poster || s.src, width: 64 })}
@@ -572,8 +584,9 @@ function SlideContent(props: {
           <div className="flex h-full w-full items-center justify-center p-6 text-center">
             <span className="display text-lg md:text-3xl font-extrabold text-white drop-shadow">{s.alt}</span>
           </div>
-        ) : (
+        ) : near && (
           <SlideMedia
+            playback={playback}
             s={s}
             isActive={isActive}
             objectFit={objectFit}

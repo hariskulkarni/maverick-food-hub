@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { Plus, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/utils';
@@ -206,7 +206,7 @@ function StripSection({
                 className="shrink-0 snap-start w-36 max-w-full rounded-xl border bg-card overflow-hidden flex flex-col tap-press card-lift"
               >
                 <div className="relative h-20 w-full bg-muted overflow-hidden">
-                  <Image
+                  <ImageWithFallback
                     src={s.imageUrl || FOOD_FALLBACK}
                     alt={s.name}
                     fill

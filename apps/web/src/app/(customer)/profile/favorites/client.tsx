@@ -7,7 +7,7 @@
  */
 
 import { useState } from 'react';
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -68,7 +68,7 @@ export function FavoritesClient({
                 <CardContent className="p-0">
                   <Link href={`/r/${r.slug}`} className="block">
                     <div className="relative h-32 bg-muted overflow-hidden">
-                      <Image
+                      <ImageWithFallback
                         src={r.logoUrl || FOOD_FALLBACK}
                         alt={r.name}
                         fill
@@ -131,7 +131,7 @@ export function FavoritesClient({
                 <CardContent className="p-0">
                   <Link href={`/r/${i.restaurantSlug}`} className="block">
                     <div className="relative h-32 w-full bg-muted overflow-hidden">
-                      <Image
+                      <ImageWithFallback
                         src={i.imageUrl || FOOD_FALLBACK}
                         alt={i.name}
                         fill

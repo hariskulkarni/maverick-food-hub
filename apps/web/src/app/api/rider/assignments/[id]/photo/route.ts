@@ -3,11 +3,11 @@
  * Multipart upload of proof-of-delivery photo. Stores via storage driver
  * and updates RiderAssignment.deliveryPhotoUrl.
  */
-import sharp from 'sharp';
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { storage } from '@/server/storage';
+import { publicPicture } from '@/server/public-picture';
 import { rateLimit } from '@/server/http/rate-limit';
 
 export const runtime = 'nodejs';
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!ALLOWED_TYPES.includes(type)) return new Response('Unsupported image type', { status: 415 });
   const raw = Buffer.from(await file.arrayBuffer());
   // Drops the phone's GPS position. HEIC may not decode here; keep the original then.
-  const buf = await sharp(raw).rotate().toBuffer().catch(() => raw);
+  const buf = (await publicPicture(raw)) ?? raw;
   const name = (file as File).name ?? 'delivery.jpg';
 
   const { url } = await storage().put({ name, type, data: buf }, { folder: `delivery-photos/${a.orderId}` });

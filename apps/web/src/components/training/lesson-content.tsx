@@ -7,6 +7,8 @@
 import { useState } from 'react';
 import { Check, ExternalLink, PlayCircle } from 'lucide-react';
 import { parseMarkdown, type InlineSpan } from '@/lib/training-markdown';
+import imageLoader from '@/lib/image-loader';
+import { tutorialSize } from '@/lib/tutorial-sizes';
 import { videoSource } from '@/lib/training-video';
 import { cn } from '@/lib/utils';
 
@@ -54,7 +56,7 @@ export function TrainingMarkdown({ source }: { source: string }) {
         if (b.type === 'paragraph') return <p key={i}><Inline spans={b.spans} /></p>;
         if (b.type === 'image') {
           // eslint-disable-next-line @next/next/no-img-element
-          return <img key={i} src={b.src} alt={b.alt} className="w-full rounded-lg border bg-muted object-cover" loading="lazy" />;
+          return <img key={i} {...tutorialSize(b.src)} src={imageLoader({ src: b.src, width: 1080 })} alt={b.alt} className="w-full rounded-lg border bg-muted object-cover" loading="lazy" />;
         }
         const ListTag = b.ordered ? 'ol' : 'ul';
         return (
@@ -86,7 +88,7 @@ function Video({ url, title }: { url: string; title: string }) {
     );
   }
   if (v.kind === 'file') {
-    return <video src={v.src} controls preload="metadata" className="w-full rounded-lg border bg-black" />;
+    return <video src={v.src} controls playsInline preload="metadata" className="aspect-video w-full rounded-lg border bg-black" />;
   }
   if (v.kind === 'link') {
     return (
@@ -104,7 +106,7 @@ export function LessonContent({ lesson }: { lesson: LessonView }) {
     <div className="space-y-4">
       {lesson.kind === 'IMAGE' && lesson.mediaUrl && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={lesson.mediaUrl} alt={lesson.title} className="w-full rounded-lg border bg-muted object-cover" />
+        <img {...tutorialSize(lesson.mediaUrl)} src={imageLoader({ src: lesson.mediaUrl, width: 1080 })} alt={lesson.title} className="w-full rounded-lg border bg-muted object-cover" />
       )}
       {lesson.kind === 'VIDEO' && lesson.mediaUrl && <Video url={lesson.mediaUrl} title={lesson.title} />}
       {lesson.body.trim() && <TrainingMarkdown source={lesson.body} />}

@@ -393,6 +393,10 @@ export const HERO_HEIGHT_CLASS: Record<HeroHeight, string> = {
   'full-screen': 'h-[90dvh]',
 };
 
+/** `sizes` of a hero picture. A tall box on a phone shows a wide photo at 1.6 times the screen width or more. */
+export const heroSizes = (height: HeroHeight) =>
+  ['tall', 'half-screen', 'full-screen'].includes(height) ? '(max-width: 767px) 160vw, 100vw' : '100vw';
+
 export const HERO_FIT_CLASS: Record<HeroFit, string> = {
   cover: 'object-cover',
   contain: 'object-contain',

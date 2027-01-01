@@ -9,7 +9,7 @@ export const RESIZABLE = /^\/(?:uploads|banners)\/(?!rider-kyc\/)(?:[A-Za-z0-9_-
 
 export default function imageLoader({ src, width, quality }: { src: string; width: number; quality?: number }): string {
   if (RESIZABLE.test(src)) return `/img/${width}${src}`;
-  if (src.startsWith('https://images.unsplash.com/')) {
+  if (/^https:\/\/(?:images|plus)\.unsplash\.com\//.test(src)) {
     const url = new URL(src);
     url.searchParams.set('w', String(width));
     url.searchParams.set('q', String(quality ?? 75));

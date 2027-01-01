@@ -11,8 +11,8 @@
  * Returns { url, key } (the shape <ImageUploader> expects).
  */
 import { NextRequest } from 'next/server';
-import sharp from 'sharp';
-import { sniffExt, storage } from '@/server/storage';
+import { storage } from '@/server/storage';
+import { publicPicture } from '@/server/public-picture';
 import { auth } from '@/server/auth';
 import { log } from '@/server/log';
 import { rateLimit } from '@/server/http/rate-limit';
@@ -62,16 +62,8 @@ export async function POST(req: NextRequest) {
     return jsonError(415, `Unsupported file type "${type}". Please upload JPEG, PNG, WebP, GIF, or AVIF.`, 'upload/bad_type');
   }
 
-  // Decode and re-save: proves it is a picture, and drops the phone's GPS position and other metadata
-  // (these photos can be shown publicly). rotate() keeps the photo upright once its EXIF tag is gone.
-  const data = Buffer.from(await file.arrayBuffer());
-  const buf = sniffExt(data)
-    ? await sharp(data, { limitInputPixels: 100_000_000 })
-        .rotate()
-        .resize({ width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true })
-        .toBuffer()
-        .catch(() => null)
-    : null;
+  // Decode and re-save: proves it is a picture, and drops the phone's GPS position (these photos can be shown publicly).
+  const buf = await publicPicture(Buffer.from(await file.arrayBuffer()));
   if (!buf) return jsonError(415, 'That file is not a picture we can read. Please upload JPEG, PNG, WebP, GIF, or AVIF.', 'upload/bad_type');
   // Force a per-customer feedback folder; ignore any client-supplied folder so a
   // customer can never write outside their own feedback tree.

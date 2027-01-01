@@ -18,6 +18,7 @@
 import { NextRequest } from 'next/server';
 import { csrfGuard } from '@/server/http/csrf';
 import { storage } from '@/server/storage';
+import { publicPicture } from '@/server/public-picture';
 import { requireAnyAdminApi } from '@/server/api-auth';
 import { activeMembership } from '@/server/tenancy';
 import { log } from '@/server/log';
@@ -206,7 +207,8 @@ export async function POST(req: NextRequest) {
   if (!daily.ok) return jsonError(429, `Daily ${isVideo ? 'video' : 'image'} upload limit reached. Please try again tomorrow.`, 'upload/rate_limited');
 
   const ab = await file.arrayBuffer();
-  const buf = Buffer.from(ab);
+  const buf = isVideo ? Buffer.from(ab) : await publicPicture(Buffer.from(ab));
+  if (!buf) return jsonError(415, 'That file is not a picture we can read. Please upload JPEG, PNG, WebP, GIF or AVIF.', 'upload/bad_type');
   const name = (file as File).name || 'upload.bin';
   // Whitelist the folder slug — letters, digits, slash, underscore, dash only.
   // Anything else is silently stripped so an editor can't accidentally write

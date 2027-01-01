@@ -4,6 +4,7 @@
  * drawer to inspect the report (description, location, photo) and update its
  * status + resolution note.
  */
+import imageLoader from '@/lib/image-loader';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -275,7 +276,7 @@ function IncidentDrawer({
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Photo</div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={row.photoUrl}
+                src={imageLoader({ src: row.photoUrl, width: 1080 })} loading="lazy"
                 alt="Incident photo"
                 className="rounded-md border max-h-60 object-cover w-full"
               />

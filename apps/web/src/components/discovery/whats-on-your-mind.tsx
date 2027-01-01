@@ -107,7 +107,7 @@ export function WhatsOnYourMind({
                   fallbackSrc={cascade.fallbackSrc}
                   alt={c.alt || c.label}
                   fill
-                  sizes="(min-width:768px) 14vw, 80px"
+                  sizes="(min-width:768px) 14vw, 120px"
                   className="object-cover transition-transform duration-500 group-hover:scale-110"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/15 to-transparent" />
