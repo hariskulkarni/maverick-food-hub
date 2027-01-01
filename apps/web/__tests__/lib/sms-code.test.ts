@@ -5,13 +5,14 @@ let asked: Ask[] = [];
 beforeEach(() => {
   asked = [];
   vi.resetModules();
+  vi.stubEnv('NEXT_PUBLIC_OTP_SMS_NAMES_SITE', 'true');
   vi.stubGlobal('window', { OTPCredential: class {} });
   vi.stubGlobal('navigator', { credentials: { get: ({ signal }: { signal: AbortSignal }) => new Promise((resolve, reject) => {
     signal.addEventListener('abort', () => reject(new Error('AbortError')));
     asked.push({ signal, give: (code) => resolve({ code }) });
   }) } });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it('keeps a code that arrived before the code screen opened', async () => {
   const sms = await import('@/lib/sms-code');
@@ -36,4 +37,11 @@ it('does nothing where the browser cannot read messages', async () => {
   vi.stubGlobal('window', {});
   const sms = await import('@/lib/sms-code');
   expect(sms.smsCodeListening()).toBeNull();
+});
+
+it('does not ask to read a message that would be thrown away', async () => {
+  vi.stubEnv('NEXT_PUBLIC_OTP_SMS_NAMES_SITE', '');
+  const sms = await import('@/lib/sms-code');
+  expect(sms.listenForSmsCode()).toBeNull();
+  expect(asked).toHaveLength(0);
 });
