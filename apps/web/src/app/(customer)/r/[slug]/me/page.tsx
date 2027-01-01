@@ -16,6 +16,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { MeClient } from './me-client';
+import { shownPrice } from '@/lib/checkout-helpers';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { loadRulesForRestaurant, priceForItem } from '@/server/happy-hours';
 import { dishHours, movedOrNotFound } from '../page-data';
@@ -127,7 +128,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
         include: {
           category: { include: { availabilities: true } },
           availabilities: true,
-          variants: { select: { price: true } },
+          variants: { select: { price: true, isAvailable: true } },
           modifierGroups: { select: { options: { select: { priceDelta: true } } } }
         }
       })
@@ -137,10 +138,11 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
   const mostOrdered = mostOrderedRows.flatMap((r) => {
     const m = r.menuItemId ? itemMap.get(r.menuItemId) : null;
     if (!m) return [];
+    const nowPrice = (price: unknown) => priceForItem({ id: m.id, categoryId: m.categoryId, price: Number(price) }, happyHourRules, now).effectivePrice;
     return [{
       id: m.id,
       name: m.name,
-      price: priceForItem({ id: m.id, categoryId: m.categoryId, price: Number(m.price) }, happyHourRules, now).effectivePrice,
+      ...shownPrice(nowPrice(m.price), m.variants.map((v) => ({ price: nowPrice(v.price), isAvailable: v.isAvailable }))),
       imageUrl: m.imageUrl,
       isVeg: m.isVeg,
       branchId: m.branchId,

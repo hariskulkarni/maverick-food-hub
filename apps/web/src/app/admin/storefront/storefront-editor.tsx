@@ -786,7 +786,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                   {(itemsByCat[c.id] ?? []).map((it, idx, arr) => (
                     <div key={it.id} className="flex items-center gap-2 rounded-md border bg-card px-2.5 py-1.5">
                       <span className="text-[10px] text-muted-foreground w-4 text-right">{idx + 1}</span>
-                      <span className={`flex-1 text-sm truncate ${it.isAvailable ? '' : 'text-muted-foreground line-through'}`}>{it.name}</span>
+                      <span className={`flex-1 text-sm truncate ${it.isAvailable ? '' : 'text-muted-foreground line-through'}`} translate="no">{it.name}</span>
                       <IconBtn onClick={() => toggleFeatured(c.id, idx)}><Star className={`size-3.5 ${it.isFeatured ? 'fill-warning text-warning' : 'text-muted-foreground'}`} /></IconBtn>
                       <IconBtn onClick={() => moveItem(c.id, idx, -1)} disabled={idx === 0}><ArrowUp className="size-3.5" /></IconBtn>
                       <IconBtn onClick={() => moveItem(c.id, idx, 1)} disabled={idx === arr.length - 1}><ArrowDown className="size-3.5" /></IconBtn>

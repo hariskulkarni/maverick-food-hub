@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { apiErrorMessage, canPayNow, checkoutAttempt, exactMoney, lostReplyMessage, moneyBack, sentAgain, submitMethod } from '@/lib/checkout-helpers';
+import { apiErrorMessage, canPayNow, checkoutAttempt, exactMoney, lostReplyMessage, moneyBack, sentAgain, shownPrice, submitMethod } from '@/lib/checkout-helpers';
 
 describe('submitMethod (P0-1)', () => {
   it('₹0 order is settled by WALLET, otherwise the chosen method', () => {
@@ -82,4 +82,14 @@ describe('sentAgain', () => {
     for (const other of [r('COMPLETED', 0), r('COMPLETED', 2, 50), r('COMPLETED', 2, 100, 'p2')]) expect(sentAgain(failed, [failed, other])).toBe(false);
     expect(sentAgain(r('PENDING', 1), [r('COMPLETED', 2)])).toBe(false);
   });
+});
+
+describe('shownPrice', () => {
+  const size = (price: number, isAvailable = true) => ({ price, isAvailable });
+  it.each([
+    ['no sizes: its own price', [], { price: 250, bySize: false, from: false }],
+    ['the lowest size, from', [size(180), size(320)], { price: 180, bySize: true, from: true }],
+    ['a sold-out size does not count', [size(180, false), size(320)], { price: 320, bySize: true, from: false }],
+    ['all sold out: still the sizes', [size(180, false), size(320, false)], { price: 180, bySize: true, from: true }],
+  ])('%s', (_, sizes, shown) => expect(shownPrice(250, sizes)).toEqual(shown));
 });

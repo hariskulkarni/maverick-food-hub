@@ -8,7 +8,7 @@ import { money } from '@/lib/utils';
 import { cleanText } from '@/lib/clean-text';
 import { imageFor } from '@/lib/food-images';
 import { useCart } from '../cart-context';
-import { MAX_PER_DISH } from '@/lib/checkout-helpers';
+import { MAX_PER_DISH, shownPrice } from '@/lib/checkout-helpers';
 import { CrossSellStrip } from './cross-sell-strip';
 import { PhotoViewer, usePhotoViewer, type DishPhoto } from './photo-viewer';
 import {
@@ -365,20 +365,16 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
   );
 }
 
-/** A dish with sizes costs what its size costs, so its own price is not shown. */
 function PriceRow({ item, className = '' }: { item: MenuItemForCard; className?: string }) {
-  const sizes = (item.variants ?? []).filter((v) => v.price > 0);
-  const onSale = sizes.filter((v) => v.isAvailable);
-  const prices = (onSale.length ? onSale : sizes).map((v) => v.price);
-  const lowest = Math.min(...prices);
+  const { price, bySize, from } = shownPrice(Number(item.price), item.variants);
   return (
     <div className={`flex items-baseline gap-2 flex-wrap ${className}`}>
       <span className={`text-base font-semibold ${item.originalPrice ? 'text-primary' : 'text-foreground'}`}>
-        {!prices.length ? money(item.price) : prices.some((p) => p > lowest) ? <>from {money(lowest)}</> : money(lowest)}
+        {from ? <>from {money(price)}</> : money(price)}
       </span>
       {item.originalPrice && (
         <>
-          {!prices.length && <span className="text-xs text-muted-foreground line-through">{money(item.originalPrice)}</span>}
+          {!bySize && <span className="text-xs text-muted-foreground line-through">{money(item.originalPrice)}</span>}
           <span className="inline-flex items-center rounded-full bg-warning/10 text-warning border border-warning/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider">
             {item.happyHourLabel ?? 'Happy Hour'}
           </span>
