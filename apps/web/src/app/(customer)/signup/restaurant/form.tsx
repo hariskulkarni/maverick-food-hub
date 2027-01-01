@@ -37,8 +37,10 @@ import { validateEmail, validateFssai, validateIndianPhone, validatePinCode, val
 import { fssaiBlocker } from '@/server/food-license';
 import { DEFAULT_COMMISSION_PCT, DEFAULT_PAYMENT_FEE_PCT, GST_ON_FEE_PCT } from '@/lib/platform-fees';
 import { PARTNER_TERMS_VERSION } from '@/lib/partner-terms';
+import { markOf } from '@/lib/veg-mark';
+import { VegChoice, sureAboutVeg } from '@/components/veg-choice';
 
-interface MenuItem { name: string; description: string; price: number; isVeg: boolean; imageUrl: string }
+interface MenuItem { name: string; description: string; price: number; /** null: not chosen. */ isVeg: boolean | null; imageUrl: string }
 interface Hours { dayOfWeek: number; openMin: number; closeMin: number; closed: boolean }
 
 const STORAGE_KEY = 'foodhub:onboarding:v2';
@@ -78,7 +80,7 @@ const INITIAL: FormData = {
   fssaiLicenseNumber: '', fssaiExpiresOn: '',
   hours: DEFAULT_HOURS,
   menuItems: [
-    { name: '', description: '', price: 0, isVeg: true, imageUrl: '' }
+    { name: '', description: '', price: 0, isVeg: null, imageUrl: '' }
   ]
 };
 
@@ -127,6 +129,7 @@ export function RestaurantSignupForm() {
       toast.error(Object.values(errors)[0]);
       return;
     }
+    if (step === 3 && !sureAboutVeg(data.menuItems)) return;
     setShowErrors(false);
     setStep((s) => s + 1);
   }
@@ -149,7 +152,7 @@ export function RestaurantSignupForm() {
         fssaiLicenseNumber: data.fssaiLicenseNumber.replace(/\s+/g, ''),
         acceptPartnerTerms: true,
         partnerTermsVersion: PARTNER_TERMS_VERSION,
-        menuItems: data.menuItems.filter((m) => m.name.trim() && m.price > 0)
+        menuItems: data.menuItems.filter((m) => m.name.trim() && m.price > 0).map((m) => ({ ...m, isVeg: markOf(m.isVeg, m.name) }))
       };
       const r = await fetch('/api/signup/restaurant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (!r.ok) { await reportApiError(r, 'Application not sent'); return; }
@@ -441,7 +444,7 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
 
 // ─── Step 4: Menu items ─────────────────────────────────────────────────────
 function StepMenu({ data, update, errors }: { data: FormData; update: <K extends keyof FormData>(k: K, v: FormData[K]) => void; errors: Errors }) {
-  function addItem() { update('menuItems', [...data.menuItems, { name: '', description: '', price: 0, isVeg: true, imageUrl: '' }]); }
+  function addItem() { update('menuItems', [...data.menuItems, { name: '', description: '', price: 0, isVeg: null, imageUrl: '' }]); }
   function removeItem(i: number) { update('menuItems', data.menuItems.filter((_, idx) => idx !== i)); }
   function patchItem(i: number, patch: Partial<MenuItem>) { update('menuItems', data.menuItems.map((m, idx) => idx === i ? { ...m, ...patch } : m)); }
   const validCount = data.menuItems.filter((m) => m.name.trim() && m.price > 0).length;
@@ -486,13 +489,7 @@ function StepMenu({ data, update, errors }: { data: FormData; update: <K extends
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">₹</span>
                     <Input type="number" min={0} step={1} value={m.price || ''} onChange={(e) => patchItem(i, { price: Number(e.target.value) })} placeholder="299" className="pl-7" />
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs">
-                    <Switch checked={m.isVeg} onCheckedChange={(v) => patchItem(i, { isVeg: v })} />
-                    <span className={`size-3.5 rounded-sm border-2 ${m.isVeg ? 'border-success' : 'border-destructive'}`}>
-                      <span className={`block m-auto h-1.5 w-1.5 mt-1 rounded-full ${m.isVeg ? 'bg-success' : 'bg-destructive'}`} />
-                    </span>
-                    <span className={m.isVeg ? 'text-success font-medium' : 'text-destructive font-medium'}>{m.isVeg ? 'Veg' : 'Non-veg'}</span>
-                  </label>
+                  <VegChoice label="Veg or non-veg" name={m.name} value={markOf(m.isVeg, m.name)} onChange={(v) => patchItem(i, { isVeg: v })} />
                 </div>
               </div>
             </div>
@@ -549,7 +546,7 @@ function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted:
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium truncate" translate="no">{m.name}</div>
-                <div className="text-xs text-muted-foreground">₹{m.price} · {m.isVeg ? 'Veg' : 'Non-veg'}</div>
+                <div className="text-xs text-muted-foreground">₹{m.price} · {markOf(m.isVeg, m.name) ? 'Veg' : 'Non-veg'}</div>
               </div>
             </div>
           ))}
@@ -619,7 +616,8 @@ function stepErrors(step: number, d: FormData): Errors {
       : d.hours.some((h) => !h.closed && h.closeMin === h.openMin) ? 'Opening and closing time can\'t be the same — switch the day off if you are closed.' : null);
   }
   if (step === 3) {
-    put('menuItems', d.menuItems.some((m) => m.name.trim() && m.price > 0) ? null : 'Add at least one dish with a name and a price above ₹0.');
+    put('menuItems', d.menuItems.some((m) => m.name.trim() && m.price > 0) ? d.menuItems.some((m) => m.name.trim() && m.price > 0 && markOf(m.isVeg, m.name) === null) ? 'Choose veg or non-veg for every dish. Egg counts as non-veg.' : null
+      : 'Add at least one dish with a name and a price above ₹0.');
   }
   return e;
 }

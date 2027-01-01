@@ -553,7 +553,9 @@ function parseLink(l: unknown): FooterLink | null {
   const o = l as Record<string, unknown>;
   const label = str(o.label, 60).trim();
   if (!label) return null;
-  return { label, href: url(o.href) || '#' };
+  const href = url(o.href);
+  // A link that goes nowhere is not shown. There is no blog, but configs saved long ago still list one.
+  return !href || href === '#' || href === '/blog' ? null : { label, href };
 }
 
 function parseColumn(c: unknown): FooterColumn | null {

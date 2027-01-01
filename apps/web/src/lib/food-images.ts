@@ -40,8 +40,7 @@ export const FOOD_IMAGES: Record<string, string> = {
 
   // Beverages
   'masala-chai':                u('1505253758473-96b7015fcd40'),
-  'sweet-lassi':                u('1589302168068-964664d93dc0'),
-  'cola':                       u('1734770931927-6410f9a64832')
+  'sweet-lassi':                u('1589302168068-964664d93dc0')
 };
 
 /** Map combo slug → image URL */
@@ -62,8 +61,8 @@ export const CATEGORY_IMAGES: Record<string, string> = {
 /** Hero / banner image for the homepage */
 export const HERO_IMAGE = u('1633945274405-b6c8069047b0', 1600);
 
-/** Generic fallback when an item has no specific image */
-export const FOOD_FALLBACK = u('1734770931927-6410f9a64832');
+/** No photo of its own: empty, so that ImageWithFallback draws its neutral placeholder and never a picture of other food. */
+export const FOOD_FALLBACK = '';
 
 /** Lookup helper used by components */
 export function imageFor(slug?: string | null, fallback = FOOD_FALLBACK): string {

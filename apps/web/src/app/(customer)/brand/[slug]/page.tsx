@@ -70,21 +70,19 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
           style={{ animationDelay: '1.2s' }}
         />
 
-        {/* Floating brand logo */}
-        {brand.logoUrl && (
-          <div className="absolute left-4 md:left-10 bottom-[-32px] md:bottom-[-44px] size-20 md:size-28 rounded-2xl overflow-hidden border-4 border-background shadow-2xl bg-card z-10">
-            <ImageWithFallback
-              src={brand.logoUrl}
-              alt={`${brand.name} logo`}
-              fill
-              sizes="(min-width: 768px) 112px, 80px"
-              className="object-cover"
-            />
-          </div>
-        )}
-
-        <div className="absolute inset-x-0 bottom-0 container py-7 text-white reveal">
-          <div className={brand.logoUrl ? 'md:pl-36' : ''}>
+        <div className="absolute inset-x-0 bottom-0 container flex items-end gap-4 py-7 text-white reveal">
+          {brand.logoUrl && (
+            <div className="relative size-20 md:size-28 shrink-0 rounded-2xl overflow-hidden border-4 border-background shadow-2xl bg-card">
+              <ImageWithFallback
+                src={brand.logoUrl}
+                alt={`${brand.name} logo`}
+                fill
+                sizes="(min-width: 768px) 112px, 80px"
+                className="object-cover"
+              />
+            </div>
+          )}
+          <div className="min-w-0">
             <Badge className="bg-white/15 text-white border-white/30 backdrop-blur w-fit">
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="size-3" />
@@ -105,7 +103,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
 
       {/* ───────────────────────── Stat strip ───────────────────────── */}
       <div className="border-b bg-gradient-to-r from-primary/8 via-warning/5 to-primary/8 backdrop-blur">
-        <div className={`container py-5 flex items-center flex-wrap gap-2 md:gap-3 ${brand.logoUrl ? 'md:pl-36' : ''}`}>
+        <div className="container py-5 flex items-center flex-wrap gap-2 md:gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs md:text-sm font-medium shadow-sm">
             <Utensils className="size-3.5 text-primary" />
             <span className="font-semibold text-foreground">{cuisineCount}</span>{' '}
