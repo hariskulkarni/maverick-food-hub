@@ -37,7 +37,7 @@ import { refundOrder } from '@/server/refunds';
 import { markOrderPaymentFailed, reconcilePhonePePayment } from '@/server/payments/reconcile';
 import { sweepUnpaidOnlineOrders } from '@/server/jobs/unpaid-online-orders-sweep';
 
-import { mappedAddress } from './fixtures';
+import { comboDishes, mappedAddress } from './fixtures';
 
 const uid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 
@@ -51,7 +51,7 @@ async function tenant(): Promise<T> {
   const b = await prisma.branch.create({
     data: { restaurantId: r.id, name: 'Main', slug: `r3b-${id}`, line1: 'x', city: 'y', postalCode: '560001', taxRatePct: 0, packagingFee: 0 as any, baseDeliveryFee: 0, perKmDeliveryFee: 0 },
   });
-  const c = await prisma.combo.create({ data: { branchId: b.id, name: 'Thali', slug: `thali-${id}`, price: 300 as any } });
+  const c = await prisma.combo.create({ data: { branchId: b.id, name: 'Thali', slug: `thali-${id}`, price: 300 as any, items: await comboDishes(b.id) } });
   return { addressId: await mappedAddress(customer.id), branchId: b.id, restaurantId: r.id, comboId: c.id, customerId: customer.id };
 }
 

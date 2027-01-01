@@ -38,7 +38,7 @@ import { placeOrder } from '@/server/orders';
 import { handleOrderRelease } from '@/server/pg/fulfillment';
 import { GET as kitchenOrders } from '@/app/api/kitchen/orders/route';
 
-import { mappedAddress } from './fixtures';
+import { comboDishes, mappedAddress } from './fixtures';
 
 let restaurantId = '';
 let branchId = '';
@@ -82,7 +82,7 @@ beforeAll(async () => {
   branchId = b.id;
   h.scope.branchIds = [branchId];
   h.scope.primaryBranchId = branchId;
-  const c = await prisma.combo.create({ data: { branchId, name: 'Thali', slug: 'thali', price: 300 as any } });
+  const c = await prisma.combo.create({ data: { branchId, name: 'Thali', slug: 'thali', price: 300 as any, items: await comboDishes(branchId) } });
   comboId = c.id;
   const acct = await prisma.pgReceivingAccount.create({
     data: {

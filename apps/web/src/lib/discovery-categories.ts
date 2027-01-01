@@ -21,8 +21,8 @@ export type DiscoveryCategory = {
   /** Curated hero/tile image (Unsplash; wrapped in ImageWithFallback so a dead
    *  URL degrades to a gradient placeholder). */
   image: string;
-  /** Lower-cased substrings; an item matches if ANY appears in
-   *  `${item.name} ${category.name}` (lower-cased). Order doesn't matter. */
+  /** Lower-cased words; an item matches if ANY appears as a whole word (or its
+   *  plural) in `${item.name} ${category.name}`. Order doesn't matter. */
   match: string[];
 };
 
@@ -124,14 +124,14 @@ export const DISCOVERY_CATEGORIES: DiscoveryCategory[] = [
     label: 'Desserts',
     tagline: 'A sweet finish to every meal.',
     image: img('1551024601-bec78aea704b'),
-    match: ['dessert', 'gulab', 'phirni', 'tiramisu', 'panna cotta', 'kulfi', 'ice cream', 'brownie', 'jamun', 'sweet', 'cake']
+    match: ['dessert', 'gulab', 'phirni', 'tiramisu', 'panna cotta', 'kulfi', 'ice cream', 'brownie', 'jamun', 'sweet', 'cake', 'cheesecake', 'cupcake']
   },
   {
     slug: 'beverages',
     label: 'Beverages',
     tagline: 'Cool it down, sip it up.',
     image: img('1544145945-f90425340c7e'),
-    match: ['lassi', 'chai', 'cola', 'coke', 'juice', 'beverage', 'shake', 'smoothie', 'mojito', 'water', 'tea', 'coffee']
+    match: ['lassi', 'chai', 'cola', 'coke', 'juice', 'beverage', 'shake', 'milkshake', 'smoothie', 'mojito', 'water', 'tea', 'coffee']
   }
 ];
 
@@ -147,8 +147,9 @@ export function itemMatchesCategory(
   itemName: string,
   categoryName: string | null | undefined
 ): boolean {
-  const hay = `${itemName} ${categoryName ?? ''}`.toLowerCase();
-  return category.match.some((m) => hay.includes(m));
+  // Whole words: "cola" is not in "chocolate", nor "tea" in "steak".
+  const hay = `${itemName} ${categoryName ?? ''}`;
+  return new RegExp(`(?<![a-z])(?:${category.match.join('|')})s?(?![a-z])`, 'i').test(hay);
 }
 
 /** Normalised key used to dedupe the same dish across restaurants for the tiles

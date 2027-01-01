@@ -19,10 +19,12 @@ vi.mock('@/server/db', () => ({
       findFirst: async ({ where }: any) => (branches[where.id] === where.restaurantId ? { id: where.id } : null)
     },
     category: {
+      findMany: async () => [],
       findFirst: async ({ where }: any) => (categories[where.id] === where.branchId ? { id: where.id } : null),
       create: async ({ data }: any) => { writes.push(`category:${data.branchId}`); return { id: 'new', ...data }; }
     },
     menuItem: {
+      findMany: async () => [],
       findFirst: async ({ where }: any) => {
         const b = items[where.id];
         if (!b || branches[b] !== where.branch.restaurantId) return null;

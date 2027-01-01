@@ -107,7 +107,7 @@ beforeEach(() => {
     restaurant: { allowFreebies: false, parentId: null, selfPickupEnabled: true, scheduledOrdersEnabled: true, dineInEnabled: true }
   });
   h.prisma.address.findFirst.mockResolvedValue({ id: 'a1', latitude: 12.95, longitude: 77.65, postalCode: '560001' });
-  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [] });
+  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [{ menuItem: { isAvailable: true } }, { menuItem: { isAvailable: true } }] });
   h.routeDistance.mockResolvedValue({ distanceKm: 3, durationMin: 6 });
   h.matchZone.mockResolvedValue(null);
   h.hasZones.mockResolvedValue(false);

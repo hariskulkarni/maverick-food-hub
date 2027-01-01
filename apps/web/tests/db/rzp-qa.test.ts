@@ -53,7 +53,7 @@ import { POST as retryRefund } from '@/app/api/platform/razorpay/refunds/[id]/re
 import { GET as platformAttention } from '@/app/api/platform/razorpay/attention/route';
 import { GET as exportRoute } from '@/app/api/platform/settlements/export/route';
 import { GET as doorStatus, POST as doorPay } from '@/app/api/rider/assignments/[id]/collect-online/route';
-import { mappedAddress, uid } from './fixtures';
+import { comboDishes, mappedAddress, uid } from './fixtures';
 import { signedEvent, startFakeRazorpay, type FakeRazorpay } from './rzp-fake';
 
 type Shop = { id: string; branchId: string; comboId: string; keyId: string; secret: string; hook: string };
@@ -152,7 +152,7 @@ async function shop(o: { connect?: boolean; parentId?: string } = {}): Promise<S
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `qo-${id}@test.invalid` } });
   const r = await prisma.restaurant.create({ data: { slug: `qa-${id}`, name: `QA ${id}`, ownerUserId: owner.id, commissionPct: 10, paymentFeePct: 2, parentId: o.parentId } });
   const b = await prisma.branch.create({ data: { restaurantId: r.id, name: 'Main', slug: `qab-${id}`, line1: 'x', city: 'Pune', postalCode: '411001', taxRatePct: 0, packagingFee: 0 as never } });
-  const c = await prisma.combo.create({ data: { branchId: b.id, name: 'Thali', slug: `t-${id}`, price: 400 as never } });
+  const c = await prisma.combo.create({ data: { branchId: b.id, name: 'Thali', slug: `t-${id}`, price: 400 as never, items: await comboDishes(b.id) } });
   const s = { id: r.id, branchId: b.id, comboId: c.id, keyId: `rzp_test_${id}`, secret: `s-${id}`, hook: `w-${id}` };
   rzp.addKey(s.keyId, s.secret);
   if (o.connect !== false) await connect(s);

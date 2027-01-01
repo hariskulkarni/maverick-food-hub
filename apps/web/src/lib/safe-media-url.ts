@@ -37,9 +37,11 @@ export function safeBlobUrl(raw: string | null | undefined): string | null {
  * A link or media address typed into a CMS. Paths, `#anchors`, `?queries` and bare text (a WhatsApp
  * number) pass unchanged; a value with a scheme must use one from this list, otherwise ''. Browsers
  * ignore control characters inside a scheme, so they are removed before the check.
+ * A web address typed without its scheme (`instagram.com/x`) gets https://, or it would open a page here.
  */
 export function cmsUrl(raw: string): string {
   const v = raw.trim();
   const bare = v.replace(/[\x00-\x20]/g, '');
+  if (/^([a-z0-9-]+\.)+[a-z]{2,}([/?#]\S*)?$/i.test(v)) return `https://${v}`;
   return /^[a-z][a-z0-9+.-]*:/i.test(bare) && !/^(https?:|mailto:|tel:|sms:|whatsapp:|data:image\/)/i.test(bare) ? '' : v;
 }

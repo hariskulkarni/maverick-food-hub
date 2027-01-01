@@ -15,7 +15,8 @@ import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
 import { sendMenuToggleAlert } from '@/server/alerts';
 import { log } from '@/server/log';
-import { imageRef, optionalString, parseOrJsonError } from '@/server/zod-helpers';
+import { uniqueSlug } from '@/server/menu-io';
+import { imageRef, optionalString, parseOrJsonError, priceField } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,17 +29,13 @@ const Patch = z.object({
   name: optionalString(120),
   slug: z.string().max(120).optional(),
   description: z.string().max(1000).nullable().optional(),
-  price: z.number().min(0).optional(),
+  price: priceField.positive('Enter a price above ₹0.').optional(),
   imageUrl: imageRef.optional().nullable(),
   isAvailable: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
   items: z.array(ItemPatch).min(2).optional(),
   reason: z.string().optional().nullable()
 });
-
-function slugify(s: string) {
-  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
 
 async function fetchOwned(id: string, restaurantId: string) {
   return prisma.combo.findFirst({
@@ -87,9 +84,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
+  if (data.isAvailable && !data.items && before.items.length < 2) {
+    return Response.json({ error: 'This combo has fewer than 2 dishes. Add dishes to it first.', reason: 'too_few_items' }, { status: 400 });
+  }
+
   const patch: any = {};
   if (data.name !== undefined) patch.name = data.name;
-  if (data.slug !== undefined) patch.slug = data.slug.trim() || slugify(data.name ?? before.name);
+  const typedSlug = data.slug?.trim();
+  if (typedSlug && typedSlug !== before.slug) {
+    const used = await prisma.combo.findMany({ where: { branchId: before.branchId, id: { not: id } }, select: { slug: true } });
+    patch.slug = uniqueSlug(typedSlug, new Set(used.map((c) => c.slug)));
+  }
   if (data.description !== undefined) patch.description = data.description;
   if (data.price !== undefined) patch.price = data.price;
   if (data.imageUrl !== undefined) patch.imageUrl = data.imageUrl;

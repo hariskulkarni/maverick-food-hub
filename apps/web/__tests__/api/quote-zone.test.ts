@@ -36,7 +36,7 @@ beforeEach(() => {
     id: 'b1', restaurantId: 'r1', taxRatePct: 0, baseDeliveryFee: 30, perKmDeliveryFee: 10, packagingFee: 0, latitude: 12.9, longitude: 77.6
   });
   h.prisma.address.findFirst.mockResolvedValue({ id: 'a1', latitude: 12.9, longitude: 77.6, postalCode: '560001' });
-  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', price: 300, isAvailable: true });
+  h.prisma.combo.findFirst.mockResolvedValue({ id: 'c1', price: 300, isAvailable: true, items: [{ menuItem: { isAvailable: true } }, { menuItem: { isAvailable: true } }] });
   h.rules.mockResolvedValue([]);
   h.session = { user: { id: 'u1' } };
   h.offers.loadAndApplyOffers.mockResolvedValue({ winners: [] });
@@ -79,7 +79,7 @@ describe('quote mirrors placement delivery terms', () => {
 
 describe('quote subtotal matches placeOrder pricing (happy hour / variant / modifiers)', () => {
   const item = {
-    id: 'm1', name: 'Biryani', price: 200, categoryId: 'cat1', category: { id: 'cat1' }, isAvailable: true,
+    id: 'm1', name: 'Biryani', price: 200, categoryId: 'cat1', category: { id: 'cat1', isActive: true }, isAvailable: true,
     variants: [{ id: 'v1', name: 'Large', price: 180, isDefault: false, isAvailable: true }],
     modifierGroups: [{
       id: 'g1', name: 'Extras', minSelect: 0, maxSelect: 2, required: false,
@@ -146,7 +146,7 @@ describe('quote agrees with placeOrder (P1-7) and scopes lookups (P2-15)', () =>
   it('combo lookup is branch-scoped', async () => {
     h.terms.mockResolvedValue({ kind: 'legacy' });
     await call(body);
-    expect(h.prisma.combo.findFirst).toHaveBeenCalledWith({ where: { id: 'c1', branchId: 'b1' } });
+    expect(h.prisma.combo.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1', branchId: 'b1' } }));
   });
   it('an item or combo not orderable from this branch is a 400, not a silent ₹0 line', async () => {
     h.prisma.combo.findFirst.mockResolvedValue(null);
@@ -155,7 +155,7 @@ describe('quote agrees with placeOrder (P1-7) and scopes lookups (P2-15)', () =>
   });
   it('offer context carries fulfillmentType (default DELIVERY) like placeOrder', async () => {
     h.terms.mockResolvedValue({ kind: 'legacy' });
-    h.prisma.menuItem.findFirst.mockResolvedValue({ id: 'm1', name: 'Dal', price: 100, categoryId: 'cat1', category: { id: 'cat1' }, isAvailable: true, variants: [], modifierGroups: [] });
+    h.prisma.menuItem.findFirst.mockResolvedValue({ id: 'm1', name: 'Dal', price: 100, categoryId: 'cat1', category: { id: 'cat1', isActive: true }, isAvailable: true, variants: [], modifierGroups: [] });
     await call({ ...body, fulfillmentType: 'PICKUP', items: [{ menuItemId: 'm1', quantity: 1 }] });
     expect(h.offers.loadAndApplyOffers.mock.calls[0][0].fulfillmentType).toBe('PICKUP');
     await call({ ...body, items: [{ menuItemId: 'm1', quantity: 1 }] });
@@ -163,7 +163,7 @@ describe('quote agrees with placeOrder (P1-7) and scopes lookups (P2-15)', () =>
   });
   it('a combo counts towards the subtotal that offers and coupons are compared on, like placeOrder', async () => {
     h.terms.mockResolvedValue({ kind: 'legacy' });
-    h.prisma.menuItem.findFirst.mockResolvedValue({ id: 'm1', name: 'Dal', price: 100, categoryId: 'cat1', category: { id: 'cat1' }, isAvailable: true, variants: [], modifierGroups: [] });
+    h.prisma.menuItem.findFirst.mockResolvedValue({ id: 'm1', name: 'Dal', price: 100, categoryId: 'cat1', category: { id: 'cat1', isActive: true }, isAvailable: true, variants: [], modifierGroups: [] });
     h.offers.loadAndApplyOffers.mockResolvedValue({ winners: [{ offer: { id: 'o1', name: 'Rs 30 off', stackable: false }, result: { amountOff: 30, breakdown: {} } }] });
     h.offers.loadOfferByCode.mockResolvedValue(null);
     h.prisma.coupon.findUnique.mockResolvedValue({ code: 'TEN', percentOff: 10, isActive: true, branchId: null, usedCount: 0 });

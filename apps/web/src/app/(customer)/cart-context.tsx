@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface CartLine {
   id: string;          // line key — see lineKey(): includes the selection signature so
@@ -46,12 +46,24 @@ export function lineKey(input: {
   return `${base}|v=${variant}|m=${mods}`;
 }
 
+/** The most of one line an order accepts (the server refuses more). */
+export const MAX_LINE_QTY = 50;
+
+/** One order goes to one restaurant branch: does this dish come from another one than the cart's? */
+export function isFromOtherBranch(lines: Pick<CartLine, 'branchId'>[], branchId: string | null | undefined): boolean {
+  return !!branchId && lines.some((l) => !!l.branchId && l.branchId !== branchId);
+}
+
 interface CartCtx {
   lines: CartLine[];
-  add: (line: Omit<CartLine, 'quantity'>, qty?: number) => void;
+  /** False when the customer kept the cart they had from another restaurant. */
+  add: (line: Omit<CartLine, 'quantity'>, qty?: number) => boolean;
   setQty: (id: string, qty: number) => void;
   remove: (id: string) => void;
   clear: () => void;
+  /** Note for the kitchen; kept with the cart so a reload does not lose it. */
+  notes: string;
+  setNotes: (notes: string) => void;
   subtotal: number;
   count: number;
 }
@@ -59,49 +71,69 @@ interface CartCtx {
 const Ctx = createContext<CartCtx | null>(null);
 
 const KEY = 'restaurant.cart.v1';
+const NOTES_KEY = 'restaurant.cart.notes.v1';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
+  // The newest cart, also between renders: "Reorder" empties it and adds many lines in one go.
+  const current = useRef<CartLine[]>([]);
+  const [notes, setNotes] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) setLines(JSON.parse(raw));
+      if (raw) setLines((current.current = JSON.parse(raw)));
+      setNotes(localStorage.getItem(NOTES_KEY) ?? '');
     } catch {}
     setHydrated(true);
   }, []);
   useEffect(() => {
     if (hydrated) localStorage.setItem(KEY, JSON.stringify(lines));
   }, [lines, hydrated]);
+  useEffect(() => {
+    if (hydrated) localStorage.setItem(NOTES_KEY, notes);
+  }, [notes, hydrated]);
+
+  const write = useCallback((next: CartLine[]) => {
+    current.current = next;
+    setLines(next);
+    if (next.length === 0) setNotes('');
+  }, []);
 
   const add: CartCtx['add'] = useCallback((line, qty = 1) => {
     // Always derive the line key from the selection signature so distinct
     // size/add-on combinations of the same item never collapse into one line.
     const id = lineKey(line);
     const normalized: Omit<CartLine, 'quantity'> = { ...line, id };
-    setLines((prev) => {
-      const idx = prev.findIndex((l) => l.id === id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], quantity: next[idx].quantity + qty };
-        return next;
-      }
-      return [...prev, { ...normalized, quantity: qty }];
-    });
-  }, []);
+    let prev = current.current;
+    if (isFromOtherBranch(prev, line.branchId)) {
+      if (!window.confirm('Your cart has dishes from another restaurant. Empty it and start a new cart?')) return false;
+      prev = [];
+      setNotes('');
+    }
+    const idx = prev.findIndex((l) => l.id === id);
+    if (idx >= 0) {
+      const next = [...prev];
+      next[idx] = { ...next[idx], quantity: Math.min(MAX_LINE_QTY, next[idx].quantity + qty) };
+      write(next);
+    } else {
+      write([...prev, { ...normalized, quantity: Math.min(MAX_LINE_QTY, qty) }]);
+    }
+    return true;
+  }, [write]);
   const setQty: CartCtx['setQty'] = useCallback((id, qty) => {
-    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, quantity: Math.max(1, qty) } : l)));
-  }, []);
+    write(current.current.map((l) => (l.id === id ? { ...l, quantity: Math.min(MAX_LINE_QTY, Math.max(1, qty)) } : l)));
+  }, [write]);
   const remove: CartCtx['remove'] = useCallback((id) => {
-    setLines((prev) => prev.filter((l) => l.id !== id));
-  }, []);
-  const clear = useCallback(() => setLines([]), []);
+    write(current.current.filter((l) => l.id !== id));
+  }, [write]);
+  const clear = useCallback(() => write([]), [write]);
 
   const subtotal = useMemo(() => lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0), [lines]);
   const count = useMemo(() => lines.reduce((s, l) => s + l.quantity, 0), [lines]);
 
-  return <Ctx.Provider value={{ lines, add, setQty, remove, clear, subtotal, count }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ lines, add, setQty, remove, clear, notes, setNotes, subtotal, count }}>{children}</Ctx.Provider>;
 }
 
 export function useCart() {

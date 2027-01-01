@@ -8,7 +8,7 @@ import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
 import { previewSignupBonusForUser } from '@/server/signup-bonus';
-import { isDishAvailableNow } from '@/server/category-availability';
+import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow } from '@/server/category-availability';
 import { FIRST_ORDER_COUPON, isFirstOrderCoupon, isLegacyCouponUsable, ordersNeeded } from '@/server/coupons';
 
 export interface QuoteInput {
@@ -86,7 +86,7 @@ export async function quoteCart(body: QuoteInput) {
       const m = await prisma.menuItem.findFirst({
         where: { id: it.menuItemId, branchId: body.branchId },
         include: {
-          category: true,
+          category: { include: { availabilities: true } },
           availabilities: true,
           variants: { orderBy: { sortOrder: 'asc' } },
           modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } }
@@ -97,7 +97,7 @@ export async function quoteCart(body: QuoteInput) {
         return { error: m ? `Item not available: ${m.name}` : 'An item in your cart is no longer on this menu.' };
       }
       // Staff see this next to the price instead (see price() in phone-orders).
-      if (!body.phoneOrder && !isDishAvailableNow(m.availabilities, hhNow).available) return { error: `${m.name} is not served right now.` };
+      if (!body.phoneOrder && !(isCategoryAvailableNow(m.category, hhNow).available && isDishAvailableNow(m.availabilities, hhNow).available)) return { error: `${m.name} is not served right now.` };
       {
         let selections;
         try {
@@ -118,7 +118,7 @@ export async function quoteCart(body: QuoteInput) {
           return { error: e instanceof Error ? e.message : 'Invalid selection' };
         }
         const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
-        if (lineBasePrice + selections.modifierDelta <= 0) return { error: `${m.name} has no price yet, so it cannot be ordered.` };
+        if (lineBasePrice + selections.modifierDelta <= 0 || selections.variant?.price === 0) return { error: `${m.name} has no price yet, so it cannot be ordered.` };
         const priced = priceForItem({ id: m.id, categoryId: m.category.id, price: lineBasePrice }, hhRules, hhNow);
         const unitPrice = clampTwo(priced.effectivePrice + selections.modifierDelta);
         lines.push({ unitPrice, quantity: it.quantity });
@@ -126,8 +126,8 @@ export async function quoteCart(body: QuoteInput) {
       }
     } else if (it.comboId) {
       // P2-15: branch-scoped like placeOrder (a combo id from another branch is not orderable here).
-      const c = await prisma.combo.findFirst({ where: { id: it.comboId, branchId: body.branchId } });
-      if (!c || c.isAvailable === false) {
+      const c = await prisma.combo.findFirst({ where: { id: it.comboId, branchId: body.branchId }, include: { items: { select: { menuItem: { select: { isAvailable: true } } } } } });
+      if (!c || !c.isAvailable || (!body.phoneOrder && !isComboOrderable(c))) {
         return { error: 'A combo in your cart is no longer available.' };
       }
       {

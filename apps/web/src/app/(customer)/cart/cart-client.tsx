@@ -45,8 +45,7 @@ function useSignupBonusPreview(cartSubtotal: number) {
 }
 
 export function CartClient({ branchId }: { branchId: string | null }) {
-  const { lines, setQty, remove, subtotal } = useCart();
-  const [notes, setNotes] = useState('');
+  const { lines, setQty, remove, subtotal, notes, setNotes } = useCart();
   // The cart mounts TWO <OffersSection> instances — one in the mobile summary
   // accordion (md:hidden) and one in the desktop sidebar (hidden md:block).
   // Both stay mounted at every viewport (CSS display:none doesn't unmount a

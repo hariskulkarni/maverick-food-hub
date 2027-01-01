@@ -72,16 +72,8 @@ async function jsonFetch(url: string, init?: RequestInit) {
   if (!r.ok) {
     // Surface the structured `{ error, code, reason }` body when the server
     // sent one so callers can route the toast the same way menu-manager does.
-    try {
-      const body = await r.clone().json() as { error?: string; code?: string; reason?: string };
-      const err = new Error(body.error || `${r.status}`) as Error & { response?: Response; code?: string; reason?: string };
-      err.response = r;
-      err.code = body.code;
-      err.reason = body.reason;
-      throw err;
-    } catch {
-      throw new Error((await r.text()) || `${r.status}`);
-    }
+    const body = (await r.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string[]>; code?: string; reason?: string };
+    throw Object.assign(new Error(Object.values(body.fields ?? {})[0]?.[0] || body.error || `${r.status}`), { code: body.code, reason: body.reason });
   }
   return r.json();
 }
@@ -211,13 +203,14 @@ function VariantsSection({
           body: JSON.stringify({
             name: toAdd[i],
             price: 0,
+            isAvailable: false, // customers see it once it has a price
             isDefault: variants.length === 0 && i === 0,
             sortOrder: order++,
           }),
         });
       }
       await onChanged();
-      toast.success(`Added ${toAdd.length} suggested size${toAdd.length === 1 ? '' : 's'} — set prices`);
+      toast.success(`Added ${toAdd.length} suggested size${toAdd.length === 1 ? '' : 's'}. Set the prices, then switch them on.`);
     } catch (e) {
       toast.error('Suggest failed: ' + (e as Error).message);
     } finally {
@@ -522,7 +515,7 @@ function ModifierGroupCard({
         </div>
         <div className="w-28">
           <Label className="text-xs">+ Price (₹)</Label>
-          <Input className="mt-1 h-9" type="number" value={optDelta} onChange={(e) => setOptDelta(e.target.value)} placeholder="0" />
+          <Input className="mt-1 h-9" type="number" min={0} value={optDelta} onChange={(e) => setOptDelta(e.target.value)} placeholder="0" />
         </div>
         <Button type="submit" size="sm" variant="outline" disabled={busy || !optName.trim()} className="gap-1.5">
           <Plus className="size-3.5" /> Add option
@@ -575,7 +568,7 @@ function OptionRow({
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-1.5">
       <Input className="h-8 flex-1 min-w-[100px]" value={name} onChange={(e) => setName(e.target.value)} />
-      <Input className="h-8 w-24" type="number" value={delta} onChange={(e) => setDelta(e.target.value)} />
+      <Input className="h-8 w-24" type="number" min={0} value={delta} onChange={(e) => setDelta(e.target.value)} />
       <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
         <Switch checked={option.isAvailable} disabled={busy} onCheckedChange={(v) => patch({ isAvailable: !!v })} />
         Available

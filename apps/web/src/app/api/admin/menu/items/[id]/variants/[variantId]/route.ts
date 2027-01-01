@@ -3,11 +3,11 @@ import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireOwnedVariant, serializeVariant } from '../_helpers';
-import { optionalString } from '@/server/zod-helpers';
+import { optionalString, priceField } from '@/server/zod-helpers';
 
 const Patch = z.object({
   name: optionalString(80),
-  price: z.number().nonnegative().optional(),
+  price: priceField.optional(),
   isDefault: z.boolean().optional(),
   isAvailable: z.boolean().optional(),
   sortOrder: z.number().int().optional(),

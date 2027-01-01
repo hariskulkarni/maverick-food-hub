@@ -106,3 +106,10 @@ export async function makeCredit(
 /** An address a branch can deliver to: cash is for delivery only. */
 export const mappedAddress = async (userId: string) =>
   (await prisma.address.create({ data: { userId, line1: '1 Road', city: 'y', postalCode: '560001', latitude: 12.901, longitude: 77.601 } })).id;
+
+/** The dishes of a test combo: an order is refused for a combo with fewer than two. */
+export async function comboDishes(branchId: string) {
+  const category = await prisma.category.create({ data: { branchId, name: 'Combo dishes', slug: `c-${uid()}` } });
+  const dish = () => prisma.menuItem.create({ data: { branchId, categoryId: category.id, name: 'Dish', slug: `d-${uid()}`, price: 200 } });
+  return { create: [{ menuItemId: (await dish()).id, quantity: 1 }, { menuItemId: (await dish()).id, quantity: 1 }] };
+}

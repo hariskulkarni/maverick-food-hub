@@ -300,7 +300,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       // modifier delta AFTER the happy-hour resolver runs.
       const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
       // A dish saved without a price must not go out free. Gifts have their own line (freebies).
-      if (lineBasePrice + selections.modifierDelta <= 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
+      if (lineBasePrice + selections.modifierDelta <= 0 || selections.variant?.price === 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
       const priced = priceForItem(
         { id: m.id, categoryId: m.category.id, price: lineBasePrice },
         hhRules,
@@ -334,6 +334,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       });
       if (!c) throw new CheckoutRejectedError('Combo not found for this branch');
       if (!c.isAvailable) throw new CheckoutRejectedError(`Combo not available: ${c.name}`);
+      if (c.items.length < 2) throw new CheckoutRejectedError(`Combo not available: ${c.name}`); // its dishes were deleted
       // Combo is gated on every constituent menu item being available — if any
       // ingredient is 86'd the whole combo cannot be ordered.
       const unavailableItem = c.items.find((i) => !i.menuItem.isAvailable);

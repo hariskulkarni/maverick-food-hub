@@ -13,11 +13,9 @@ import { LocationPickerDialog, type SavedAddressOption } from './location-picker
 interface Props {
   label: string;
   savedAddresses: SavedAddressOption[];
-  /** Estimated delivery window shown above the address, e.g. "15–25 mins". */
-  eta?: string;
 }
 
-export function DeliverToHeader({ label, savedAddresses, eta = '15–25 mins' }: Props) {
+export function DeliverToHeader({ label, savedAddresses }: Props) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -28,7 +26,7 @@ export function DeliverToHeader({ label, savedAddresses, eta = '15–25 mins' }:
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold leading-tight">
-            Delivery in {eta}
+            Deliver to
           </div>
           <div className="truncate text-xs text-muted-foreground">{label}</div>
         </div>

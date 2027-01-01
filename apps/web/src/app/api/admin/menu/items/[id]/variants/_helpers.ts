@@ -75,6 +75,12 @@ export async function requireOwnedOption(itemId: string, groupId: string, option
   return { optionId: option.id };
 }
 
+/** Why no customer could ever fill in this add-on group, or null. The same rule as the bulk add-ons (menu/addons). */
+export function groupProblem(g: { required: boolean; minSelect: number; maxSelect: number }): Response | null {
+  if (Math.max(g.required ? 1 : 0, g.minSelect) <= g.maxSelect) return null;
+  return Response.json({ error: '"Choose at least" is more than "Choose at most".', reason: 'min_above_max' }, { status: 400 });
+}
+
 // ── Decimal → Number serializers ──────────────────────────────────────────
 
 type VariantRow = {

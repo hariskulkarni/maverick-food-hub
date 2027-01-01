@@ -97,10 +97,10 @@ export function TablesClient({
                   <div className="text-xs text-muted-foreground">Seats {t.capacity} · order {t.sortOrder}</div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => openEdit(t)}>
+                  <Button variant="ghost" size="sm" onClick={() => openEdit(t)} aria-label={`Edit ${t.name}`}>
                     <Pencil className="size-4" />
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => toggleActive(t)} title={t.isActive ? 'Deactivate' : 'Reactivate'}>
+                  <Button variant="ghost" size="sm" onClick={() => toggleActive(t)} title={t.isActive ? 'Deactivate' : 'Reactivate'} aria-label={t.isActive ? `Deactivate ${t.name}` : `Reactivate ${t.name}`}>
                     <Power className={`size-4 ${t.isActive ? 'text-destructive' : 'text-success'}`} />
                   </Button>
                 </div>

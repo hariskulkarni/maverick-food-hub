@@ -35,7 +35,7 @@ beforeEach(() => {
   const branch = { id: 'b1', isActive: true, hours: [], taxRatePct: 0, baseDeliveryFee: 0, perKmDeliveryFee: 0, packagingFee: 0, latitude: null, longitude: null, restaurantId: 'r1', restaurant: { parentId: null, allowFreebies: false, selfPickupEnabled: true, scheduledOrdersEnabled: true, dineInEnabled: true, autoAcceptOrders: false } };
   const models: any = {
     branch: { ...quiet(), findUniqueOrThrow: async () => branch, findUnique: async () => branch },
-    combo: { ...quiet(), findFirst: async () => ({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [] }) },
+    combo: { ...quiet(), findFirst: async () => ({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [{ menuItem: { isAvailable: true } }, { menuItem: { isAvailable: true } }] }) },
     address: { ...quiet(), findFirst: async () => ({ id: 'a1', latitude: 12.9, longitude: 77.6 }) },
     order: { ...quiet(), findFirstOrThrow: async () => ({ ...h.order }), findUniqueOrThrow: async () => h.order, create: async ({ data }: any) => ({ ...data, id: 'o1', code: 'C1' }) },
     orderStatusEvent: { ...quiet(), count: vi.fn(async () => h.arrivals) },
