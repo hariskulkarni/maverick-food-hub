@@ -65,7 +65,11 @@ export default function VerifyScreen() {
       if (e instanceof ApiError && e.status === 401) {
         setError('That code is incorrect or has expired.');
       } else if (e instanceof ApiError && e.status === 403) {
-        setError('This number is not a rider account.');
+        setError(
+          (e.body as { error?: string } | null)?.error === 'suspended'
+            ? 'Your account is suspended. Contact Flavrly support.'
+            : 'This number is not a rider account.'
+        );
       } else {
         setError(e instanceof Error ? e.message : 'Something went wrong.');
       }

@@ -87,6 +87,7 @@ export default function ProfileScreen() {
   // fetched them so a stale one is refreshed before opening.
   const kycFetchedAt = useRef(0);
   const [kycLoading, setKycLoading] = useState(true);
+  const [kycFailed, setKycFailed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [nameInput, setNameInput] = useState(rider?.name ?? '');
   const [savingName, setSavingName] = useState(false);
@@ -101,10 +102,12 @@ export default function ProfileScreen() {
       setDocs(res.documents);
       setGating(res.gating ?? null);
       kycFetchedAt.current = Date.now();
+      setKycFailed(false);
       return res.documents;
     } catch {
-      setDocs([]);
-      return [] as KycDoc[];
+      // Keep what is on screen: without signal the documents are not gone.
+      setKycFailed(true);
+      return null;
     }
   }, []);
 
@@ -113,6 +116,10 @@ export default function ProfileScreen() {
     let doc: KycDoc | undefined = d;
     if (Date.now() - kycFetchedAt.current > 10 * 60 * 1000) {
       const fresh = await loadKyc();
+      if (!fresh) {
+        Alert.alert('Could not load your documents', 'Check your connection and try again.');
+        return;
+      }
       doc = fresh.find((x) => x.id === d.id);
     }
     if (!doc?.fileUrl) return;
@@ -407,6 +414,10 @@ export default function ProfileScreen() {
           <View style={styles.kycLoading}>
             <ActivityIndicator color={colors.primary} />
           </View>
+        ) : docs.length === 0 && kycFailed ? (
+          <Pressable style={styles.emptyCard} onPress={() => void loadKyc()} accessibilityRole="button">
+            <Text style={styles.emptyText}>Could not load your documents. Check your connection and tap to try again.</Text>
+          </Pressable>
         ) : docs.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyText}>

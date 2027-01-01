@@ -230,7 +230,7 @@ async function offerAfterOnline(me: RiderMe | null) {
 }
 
 export default function DashboardScreen() {
-  const { rider, signOut } = useAuth();
+  const { rider } = useAuth();
   const router = useRouter();
   const [online, setOnline] = useState(false);
   // KYC gate: when required documents are missing/expired the server refuses
@@ -611,9 +611,6 @@ export default function DashboardScreen() {
           />
         </View>
 
-        <Pressable onPress={signOut} style={styles.signOut} hitSlop={8}>
-          <Text style={styles.signOutText}>Sign out</Text>
-        </Pressable>
       </ScrollView>
 
       {/* First-launch walkthrough — shown once, then suppressed via secure-store. */}
