@@ -49,7 +49,7 @@ describe('revenue statuses', () => {
 
   it('daily-sales filters on the include-list and buckets by IST day', async () => {
     h.findMany.mockResolvedValue([
-      { placedAt: new Date('2026-10-24T19:00:00Z'), subtotal: 100, total: 110, taxAmount: 5, deliveryFee: 5 }, // 00:30 IST 25 Oct
+      { placedAt: new Date('2026-10-24T19:00:00Z'), subtotal: 100, total: 110, taxAmount: 5, deliveryFee: 5, discountAmount: 0, packagingFee: 0, refunds: [] }, // 00:30 IST 25 Oct
     ]);
     const res = await dailySales(req('http://x/api/admin/reports/daily-sales?from=2026-10-25&to=2026-10-25'));
     expect(h.findMany.mock.calls[0][0].where.status).toEqual({ in: REVENUE_STATUSES });

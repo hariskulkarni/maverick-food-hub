@@ -169,7 +169,7 @@ export default async function AdminDashboardPage() {
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card><CardContent className="p-5">
-          <h3 className="font-semibold mb-4">Best sellers</h3>
+          <h3 className="font-semibold mb-4">Best sellers (30 days)</h3>
           <ChartsClient kind="sellers" data={sellers as any} />
         </CardContent></Card>
         <Card><CardContent className="p-5">

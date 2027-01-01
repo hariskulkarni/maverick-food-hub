@@ -63,7 +63,7 @@ async function holds(slug: keyof typeof load): Promise<Who[]> {
   expect(text).not.toContain('OLD-');
   if (slug === 'item-sales') return all.filter((w) => text.includes(`dish-${w}`));
   if (slug === 'cancelled-orders' || slug.startsWith('orders.')) return all.filter((w) => text.includes(`C-${w}-`));
-  const total = Number(text.trim().split('\n')[1]!.split(',')[slug === 'daily-sales' ? 5 : slug === 'payment-mode' ? 2 : 1]);
+  const total = Number(text.trim().split('\n')[1]!.split(',')[slug === 'daily-sales' ? 2 : slug === 'payment-mode' ? 2 : 1]);
   return all.filter((w) => total & amounts[w]);
 }
 const as = (who: keyof typeof ids, active: keyof typeof ids = who) => { h.user = { id: owner[who], role: 'ADMIN' }; h.active = ids[active]; };
