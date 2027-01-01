@@ -149,6 +149,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   // Scheduled ordering. When "later", scheduledAt holds a datetime-local string.
   const [schedule, setSchedule] = useState<'now' | 'later'>(closedLabel && fulfillment.scheduledOrdersEnabled ? 'later' : 'now');
   const [scheduledAt, setScheduledAt] = useState<string>('');
+  const slot = fulfillment.scheduledOrdersEnabled && schedule === 'later' && scheduledAt ? istInputToDate(scheduledAt) : null;
+  const slotIso = slot && !Number.isNaN(slot.getTime()) ? slot.toISOString() : undefined;
 
   // Why this order cannot be placed as it stands. The server checks the same again.
   const blocked = notTakingOrders ?? (closedLabel && schedule === 'now'
@@ -194,6 +196,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
             selectedVariantId: l.selectedVariantId ?? undefined,
             selectedModifierOptionIds: l.selectedModifierOptionIds ?? undefined
           })),
+          // A dish served only in the morning can be ordered for the morning.
+          scheduledFor: slotIso,
           couponCode: appliedCoupon || undefined,
           autoCoupon: !autoDeclined,
           walletApply: walletApply ? Math.min(walletBalance, WALLET_MAX_PER_ORDER) : 0,
@@ -212,7 +216,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       if (!cancelled) { setPricing(null); setQuoteError('We could not price your cart. Check your connection and try again.'); }
     }).finally(() => { if (!cancelled) setQuoting(false); });
     return () => { cancelled = true; };
-  }, [priceRound, otherBranch, lines, addressId, appliedCoupon, autoDeclined, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType]);
+  }, [priceRound, otherBranch, lines, addressId, appliedCoupon, autoDeclined, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType, slotIso]);
 
   // Re-check the qualifying freebie whenever the subtotal changes. Public
   // endpoint, resolved by restaurant slug — reuses the core selection engine.
@@ -579,8 +583,11 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
             <h3 className="font-semibold">Order summary</h3>
             <ul className="mt-3 space-y-1 text-sm">
               {lines.map((l) => (
-                <li key={l.id} className="flex justify-between">
-                  <span className="truncate">{l.quantity}× {l.name}</span>
+                <li key={l.id} className="flex justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block truncate">{l.quantity}× {l.name}</span>
+                    {(l.variantName || l.modifiersSummary) && <span className="block text-xs text-muted-foreground" translate="no">{[l.variantName, l.modifiersSummary].filter(Boolean).join(' • ')}</span>}
+                  </span>
                   <span>{exactMoney(l.unitPrice * l.quantity)}</span>
                 </li>
               ))}

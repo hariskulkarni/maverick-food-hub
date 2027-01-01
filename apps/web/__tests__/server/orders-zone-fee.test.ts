@@ -34,7 +34,7 @@ vi.mock('@/server/pricing', async () => {
 vi.mock('@/server/realtime', () => ({ publish: vi.fn() }));
 vi.mock('@/server/notifications', () => ({ notify: vi.fn() }));
 vi.mock('@/server/payments/online', () => ({ isOnlineMethod: () => false, startOnlinePayment: vi.fn() }));
-vi.mock('@/server/category-availability', () => ({ isCategoryAvailableNow: () => ({ available: true }) }));
+vi.mock('@/server/category-availability', async (load) => ({ ...(await load<object>()), isCategoryAvailableNow: () => ({ available: true }) }));
 vi.mock('@/server/log', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/server/offers', () => ({
   loadAndApplyOffers: async () => ({ winners: [] }),
