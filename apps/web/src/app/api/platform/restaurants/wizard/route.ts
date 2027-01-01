@@ -11,6 +11,7 @@
  * the new admin and kitchen users so the wizard can present them to the
  * super-admin (who will hand them off to the restaurant onboard contact).
  */
+import { hasMapPosition } from '@/lib/geo/place';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import argon2 from 'argon2';
@@ -69,8 +70,8 @@ const BranchSchema = z.object({
   state:            OptionalString,
   postalCode:       NonEmptyString,
   country:          z.string().default('IN'),
-  latitude:         z.number(),
-  longitude:        z.number(),
+  latitude:         z.number().nullable(),
+  longitude:        z.number().nullable(),
   serviceRadiusKm:  z.number().min(0.5).max(50).default(7),
   taxRatePct:       z.number().min(0).max(40).default(5),
   baseDeliveryFee:  z.number().min(0).max(2000).default(40),
@@ -219,7 +220,10 @@ export async function POST(req: NextRequest) {
   }
 
   // Lat / lng range guard.
-  if (!isValidLatLng(body.branch.latitude, body.branch.longitude)) {
+  // Without a pin both are stored as null, also when an empty field arrives as 0, 0.
+  const pin = hasMapPosition(body.branch) ? body.branch : { latitude: null, longitude: null };
+  const half = (body.branch.latitude == null) !== (body.branch.longitude == null);
+  if (half || (pin.latitude != null && !isValidLatLng(pin.latitude, pin.longitude))) {
     return isJsonError(400, 'INVALID_COORDS', 'Latitude or longitude is out of range.');
   }
 
@@ -404,8 +408,8 @@ export async function POST(req: NextRequest) {
           state: body.branch.state ?? null,
           postalCode: body.branch.postalCode,
           country: body.branch.country ?? 'IN',
-          latitude: body.branch.latitude,
-          longitude: body.branch.longitude,
+          latitude: pin.latitude,
+          longitude: pin.longitude,
           serviceRadiusKm: body.branch.serviceRadiusKm,
           taxRatePct: body.branch.taxRatePct,
           baseDeliveryFee: new Prisma.Decimal(body.branch.baseDeliveryFee),

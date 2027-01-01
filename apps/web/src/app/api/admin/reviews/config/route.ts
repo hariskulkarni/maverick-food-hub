@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
   return Response.json({
     autoPublishReviews: (restaurant as { autoPublishReviews?: boolean }).autoPublishReviews ?? true,
     google: pick('GOOGLE_BUSINESS'),
+    googleConfigured: !!process.env.GOOGLE_OAUTH_CLIENT_ID,
     places: {
       configured: !!process.env.GOOGLE_PLACES_API_KEY,
       connected: !!cfg?.googlePlaceId,

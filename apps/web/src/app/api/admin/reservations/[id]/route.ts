@@ -71,6 +71,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     return Response.json(serialize(updated));
   } catch (e: any) {
-    return Response.json({ error: e?.message ?? 'Action failed', reason: 'action_failed' }, { status: 400 });
+    return Response.json({ error: e?.message ?? 'Action failed', reason: 'action_failed' }, { status: 409 });
   }
 }

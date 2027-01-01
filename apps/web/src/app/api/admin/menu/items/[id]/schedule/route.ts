@@ -68,9 +68,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           { status: 400 }
         );
       }
-      if (d.openMin >= d.closeMin) {
+      // A close time before the open time is after midnight (isDishAvailableNow).
+      if (d.openMin === d.closeMin) {
         return Response.json(
-          { error: 'Open time must come before close time.', reason: 'time_order' },
+          { error: 'Open and close time cannot be the same.', reason: 'time_order' },
           { status: 400 }
         );
       }

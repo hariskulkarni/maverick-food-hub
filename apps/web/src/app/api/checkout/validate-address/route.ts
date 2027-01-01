@@ -15,6 +15,7 @@ import { clampTwo } from '@/lib/utils';
 import { routeDistance } from '@/server/geo/routing';
 import { branchOrdering } from '@/server/branch-pause';
 import { parseOrJsonError } from '@/server/zod-helpers';
+import { radiusRefusal } from '@/server/checkout-rules';
 import { matchZone, computeZoneDelivery, branchHasActiveZones } from '@/server/delivery/zones';
 
 const Body = z.object({
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
       // Zones configured but the address is outside all of them (no default).
       return Response.json({ ok: false, reason: 'ZONE_UNAVAILABLE', distanceKm, serviceRadiusKm });
     }
-    if (distanceKm > serviceRadiusKm) {
+    if (await radiusRefusal(branch, { latitude: lat, longitude: lng })) {
       ok = false;
       reason = 'OUT_OF_RANGE';
     }

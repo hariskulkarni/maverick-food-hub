@@ -26,7 +26,7 @@ vi.mock('@/server/auth', () => ({ auth: async () => (h.role ? { user: { id: 'u1'
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/server/db', () => ({
   prisma: {
-    restaurantUser: { findMany: async () => [{ restaurantId: 'r1', role: h.member, restaurant: { id: 'r1', name: 'Test Kitchen', status: 'ACTIVE', parentId: null } }] },
+    branchUser: { findMany: async () => [] }, restaurantUser: { findMany: async () => [{ restaurantId: 'r1', role: h.member, restaurant: { id: 'r1', name: 'Test Kitchen', status: 'ACTIVE', parentId: null } }] },
     restaurant: { findMany: async () => [] },
     branch: { findMany: async () => [] },
   },

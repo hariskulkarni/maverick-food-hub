@@ -124,7 +124,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orde
     session.user.role === 'SUPER_ADMIN' ||
     (session.user.role === 'RIDER' && order.assignment?.rider?.userId === uid) ||
     ((session.user.role === 'ADMIN' || session.user.role === 'KITCHEN') &&
-      (await userCanAccessRestaurant(uid, order.branch.restaurantId)));
+      (await userCanAccessRestaurant(uid, order.branch.restaurantId, order.branchId)));
   if (!allowed) return new Response('Forbidden', { status: 403 });
 
   const head = { orderId: order.id, status: order.status };

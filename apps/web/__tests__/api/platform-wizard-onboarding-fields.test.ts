@@ -65,6 +65,18 @@ describe('platform wizard onboarding fields', () => {
     expect(h.branchData.hours.create).toHaveLength(7);
   });
 
+  it('stores no map pin when none was given, also when it arrives as 0, 0', async () => {
+    for (const at of [0, null]) {
+      const body = base();
+      Object.assign(body.branch, { latitude: at, longitude: at });
+      expect((await post(body)).status).toBe(201);
+      expect(h.branchData).toMatchObject({ latitude: null, longitude: null });
+    }
+    const half = base();
+    half.branch.latitude = null;
+    expect((await post(half)).status).toBe(400);
+  });
+
   it('refuses a staff email that exists in another letter case', async () => {
     h.mixedCase = true;
     const r = await post(base());

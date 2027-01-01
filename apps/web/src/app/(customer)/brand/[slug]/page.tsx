@@ -70,14 +70,14 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
           style={{ animationDelay: '1.2s' }}
         />
 
-        <div className="absolute inset-x-0 bottom-0 container flex items-end gap-4 py-7 text-white reveal">
+        <div className="absolute inset-x-0 bottom-0 container flex items-end gap-3 md:gap-4 py-4 md:py-7 text-white reveal">
           {brand.logoUrl && (
-            <div className="relative size-20 md:size-28 shrink-0 rounded-2xl overflow-hidden border-4 border-background shadow-2xl bg-card">
+            <div className="relative size-14 md:size-28 shrink-0 rounded-2xl overflow-hidden border-4 border-background shadow-2xl bg-card">
               <ImageWithFallback
                 src={brand.logoUrl}
                 alt={`${brand.name} logo`}
                 fill
-                sizes="(min-width: 768px) 112px, 80px"
+                sizes="(min-width: 768px) 112px, 56px"
                 className="object-cover"
               />
             </div>
@@ -89,11 +89,11 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
                 Restaurant group
               </span>
             </Badge>
-            <h1 className="display mt-3 text-4xl md:text-6xl font-semibold tracking-tight text-balance">
+            <h1 className="display mt-2 md:mt-3 text-2xl md:text-6xl font-semibold tracking-tight text-balance">
               {brand.name}
             </h1>
             {brand.tagline && (
-              <p className="mt-2 text-base md:text-lg text-white/90 max-w-2xl">
+              <p className="mt-1 md:mt-2 text-sm md:text-lg text-white/90 max-w-2xl line-clamp-2 md:line-clamp-none">
                 {brand.tagline}
               </p>
             )}

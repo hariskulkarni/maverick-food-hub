@@ -35,7 +35,7 @@ interface Props {
 interface EtaPayload {
   distanceKm: number;
   withinRadius: boolean;
-  serviceRadiusKm: number;
+  serviceRadiusKm: number | null; // null: zones decide, not a radius
   etaMin: number;
   etaRange: { min: number; max: number };
   deliveryFee: number;
@@ -198,7 +198,9 @@ export function DeliveryEtaCard({ branchId, branchName, branchCity }: Props) {
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium leading-tight">Outside delivery zone</div>
             <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-              {state.data.distanceKm} km away · delivers within {state.data.serviceRadiusKm} km · pickup ok
+              {state.data.serviceRadiusKm == null
+                ? <>{state.data.distanceKm} km away</>
+                : <>{state.data.distanceKm} km away · delivers within {state.data.serviceRadiusKm} km · pickup ok</>}
             </div>
           </div>
           <button type="button" onClick={requestLocation} className="shrink-0 text-xs text-primary hover:underline">

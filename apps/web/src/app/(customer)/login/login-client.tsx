@@ -467,7 +467,7 @@ export function LoginClient({
                       <div className="rounded-xl border bg-muted/30 p-4 text-sm">
                         <div className="font-semibold">Choose a new password</div>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Your password was reset by a platform super admin. Set your own password to continue.
+                          This is a temporary password. Set your own password to continue.
                         </p>
                       </div>
                       <div>

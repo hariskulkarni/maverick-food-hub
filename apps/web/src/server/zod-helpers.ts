@@ -103,6 +103,10 @@ export const optionalUrl = z
     'Must be a full http(s) URL'
   );
 
+/** A price in rupees that fits its Decimal(10,2) column. */
+export const MAX_PRICE = 99_999_999.99;
+export const priceField = z.number().min(0, 'A price cannot be below ₹0.').max(MAX_PRICE, 'The price is too high.');
+
 /** Optional phone (free-form, capped at 40 chars; '' → undefined). */
 export const optionalPhone = optionalString(40);
 

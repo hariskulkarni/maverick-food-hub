@@ -96,7 +96,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ prov
       changedFields,
       testStatus: null,
       testError: null,
-      detailUrl: `${process.env.NEXTAUTH_URL ?? ''}/admin/settings#integrations`
+      detailUrl: `${process.env.NEXTAUTH_URL ?? ''}/admin/settings?tab=integrations`
     }).catch((e) => log.error({ err: (e as Error).message, provider: p }, 'sendIntegrationAlert(update) failed'));
   }
 
@@ -142,7 +142,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ p
       changedFields,
       testStatus: null,
       testError: null,
-      detailUrl: `${process.env.NEXTAUTH_URL ?? ''}/admin/settings#integrations`
+      detailUrl: `${process.env.NEXTAUTH_URL ?? ''}/admin/settings?tab=integrations`
     }).catch((e) => log.error({ err: (e as Error).message, provider: p }, 'sendIntegrationAlert(disconnect) failed'));
   }
 

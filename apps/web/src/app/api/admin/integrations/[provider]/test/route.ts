@@ -62,7 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
     changedFields: {},
     testStatus: result.ok ? 'pass' : 'fail',
     testError: result.ok ? null : (result.error ?? null),
-    detailUrl: `${process.env.NEXTAUTH_URL ?? ''}/admin/settings#integrations`
+    detailUrl: `${process.env.NEXTAUTH_URL ?? ''}/admin/settings?tab=integrations`
   }).catch((e) => log.error({ err: (e as Error).message, provider }, 'sendIntegrationAlert(test) failed'));
 
   return Response.json(result);
