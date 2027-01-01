@@ -34,7 +34,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     where: { id },
     // Only what the restaurants drawer shows: no tax, bank or legal fields.
     select: {
-      id: true, slug: true, name: true, tagline: true, cuisine: true, status: true, deletedAt: true, rejectedReason: true,
+      id: true, slug: true, name: true, tagline: true, cuisine: true, status: true, approvedAt: true, deletedAt: true, rejectedReason: true,
       commissionPct: true, parentId: true,
       // DTO: never ship the owner's passwordHash / TOTP secrets.
       owner: { select: { id: true, name: true, email: true, phone: true, role: true } },
@@ -84,7 +84,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     restaurant: r,
     metrics30d: { gmv: Number(orders30dAgg._sum.total ?? 0), orders: orders30dAgg._count },
     topItems: topItemRows,
-    // Approval opens the restaurant to customers at once, so these are shown beside the button. They do not block it.
+    // Shown beside Approve and Go live. The owner's Go live needs them; the main admin may open the restaurant without.
     failingChecks: r.deletedAt || (r.status !== 'PENDING' && r.status !== 'REJECTED') ? [] : (await getReadiness(id)).checks.filter((c) => c.required && !c.ok).map(({ key, label, detail }) => ({ key, label, detail })),
     // Only an archived restaurant offers the permanent delete.
     hasMoneyRecords: !!r.deletedAt && Object.values(await moneyRecords(branchIds)).some((n) => n > 0)

@@ -13,7 +13,7 @@ export async function makeAccount(db: PrismaClient = prisma) {
   const id = uid();
   const owner = await db.user.create({ data: { email: `owner-${id}@example.test`, role: 'ADMIN' } });
   const customer = await db.user.create({ data: { email: `cust-${id}@example.test` } });
-  const restaurant = await db.restaurant.create({ data: { slug: `r-${id}`, name: `R ${id}`, ownerUserId: owner.id } });
+  const restaurant = await db.restaurant.create({ data: { slug: `r-${id}`, name: `R ${id}`, status: 'ACTIVE', ownerUserId: owner.id } });
   const branch = await db.branch.create({
     data: { restaurantId: restaurant.id, name: 'Main', slug: `b-${id}`, line1: 'x', city: 'Pune', postalCode: '411001', latitude: 12.9, longitude: 77.6 },
   });

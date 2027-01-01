@@ -27,7 +27,7 @@ beforeEach(() => {
   h.audits.length = 0;
   h.email.mockReset().mockResolvedValue({ ok: false, error: 'No EMAIL provider configured (mock notifier)' });
   h.sms.mockReset().mockResolvedValue({ ok: true });
-  h.row = { status: 'PENDING', slug: 'test', name: 'Test Kitchen', branches: [branch()], _count: { children: 0 }, contactEmail: null, contactPhone: '+910000000000', rejectedReason: null, owner: { id: 'o', email: 'owner@example.test', phone: null } };
+  h.row = { status: 'PENDING', approvedAt: null, slug: 'test', name: 'Test Kitchen', branches: [branch()], _count: { children: 0 }, contactEmail: null, contactPhone: '+910000000000', rejectedReason: null, owner: { id: 'o', email: 'owner@example.test', phone: null } };
 });
 
 describe('approve', () => {
@@ -60,7 +60,7 @@ describe('approve', () => {
   it('approves and reports what each channel really did', async () => {
     const r = await call(approve);
     expect(r.status).toBe(200);
-    expect(h.updates[0].status).toBe('ACTIVE');
+    expect(h.updates[0]).toMatchObject({ status: 'PENDING', approvedAt: expect.any(Date) }); // customers see it after Go live
     expect((await r.json()).ownerNotice).toEqual({
       email: { to: 'owner@example.test', sent: false, error: 'No EMAIL provider configured (mock notifier)' },
       sms: { to: '+910000000000', sent: true },
@@ -70,7 +70,19 @@ describe('approve', () => {
   it('reactivating a suspended restaurant sends no application message', async () => {
     h.row.status = 'SUSPENDED';
     expect((await (await call(approve)).json()).ownerNotice).toBeNull();
+    expect(h.updates[0].status).toBe('ACTIVE');
     expect(h.sms).not.toHaveBeenCalled();
+  });
+
+  it('opens it to customers only on Go live, and never before approval', async () => {
+    expect((await call(approve, { goLive: true })).status).toBe(409);
+    expect(h.updates).toHaveLength(0);
+    h.row.approvedAt = new Date('2026-12-31');
+    await call(approve); // pressed twice: still waiting, and the owner is not told again
+    expect(h.updates[0]).toMatchObject({ status: 'PENDING', approvedAt: h.row.approvedAt });
+    expect(h.sms).not.toHaveBeenCalled();
+    expect((await call(approve, { goLive: true })).status).toBe(200);
+    expect(h.updates[1].status).toBe('ACTIVE');
   });
 });
 
@@ -80,7 +92,7 @@ describe('reject', () => {
     expect(h.updates).toHaveLength(0);
     const r = await call(reject, { reason: 'Licence photo unreadable' });
     expect(r.status).toBe(200);
-    expect(h.updates[0]).toEqual({ status: 'REJECTED', rejectedReason: 'Licence photo unreadable' });
+    expect(h.updates[0]).toEqual({ status: 'REJECTED', rejectedReason: 'Licence photo unreadable', approvedAt: null });
     expect(h.audits[0].action).toBe('restaurant.reject');
     expect(h.email).toHaveBeenCalledTimes(1);
   });

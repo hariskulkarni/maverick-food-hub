@@ -100,7 +100,7 @@ beforeEach(() => {
   h.captured.inputs = null;
   h.prisma.branch.findUniqueOrThrow.mockResolvedValue({
     id: 'b1', isActive: true, hours: [], taxRatePct: 0, baseDeliveryFee: 30, perKmDeliveryFee: 10,
-    packagingFee: 0, latitude: 12.9, longitude: 77.6, restaurantId: 'r1'
+    packagingFee: 0, latitude: 12.9, longitude: 77.6, restaurantId: 'r1', restaurant: { status: 'ACTIVE' }
   });
   h.prisma.branch.findUnique.mockResolvedValue({
     restaurantId: 'r1',

@@ -36,7 +36,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
       where,
       // This list goes to the browser: only what the cards show (no PAN, GSTIN or bank digits).
       select: {
-        id: true, name: true, status: true, tagline: true, cuisine: true, logoUrl: true, coverImageUrl: true, commissionPct: true, createdAt: true,
+        id: true, name: true, status: true, approvedAt: true, tagline: true, cuisine: true, logoUrl: true, coverImageUrl: true, commissionPct: true, createdAt: true,
         owner: { select: { name: true, email: true, emailConfirmation: { select: { confirmedAt: true } } } },
         branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true } },
         _count: { select: { branches: true, children: true } }

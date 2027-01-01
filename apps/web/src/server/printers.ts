@@ -7,6 +7,7 @@ import { COPIES, PAPERS } from '@/lib/kitchen-settings';
 import { auth } from './auth';
 import { prisma } from './db';
 import { accessibleSet, phoneOrderStaff } from './tenancy';
+import { notApproved } from '@/lib/onboarding/approval';
 
 export const printerStaff = (restaurantId?: string | null) => phoneOrderStaff(restaurantId, 'set up printers');
 
@@ -98,7 +99,7 @@ export async function usablePrinter(printerId: string): Promise<{ printer: Print
   if (user.role !== Role.ADMIN && user.role !== Role.KITCHEN) return gone;
   const entry = (await accessibleSet(user.id)).get(restaurantId);
   if (!entry || entry.branchIds?.includes(printer.branchId) === false) return gone;
-  return { printer, manage: entry.role === Role.ADMIN && !['PENDING', 'REJECTED'].includes(entry.restaurant.status), userId: user.id, restaurantId };
+  return { printer, manage: entry.role === Role.ADMIN && !notApproved(entry.restaurant), userId: user.id, restaurantId };
 }
 
 export const NewJob = z.object({

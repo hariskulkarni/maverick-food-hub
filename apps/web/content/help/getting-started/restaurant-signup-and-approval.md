@@ -33,7 +33,7 @@ Sign in at [/login?mode=admin](/login?mode=admin&next=/admin). Until your restau
 - **Suspended** – temporarily suspended.
 - **Rejected** – the reason given by the platform team is shown on screen.
 
-Once the status is **Active**, you get the full admin dashboard and your restaurant can accept orders.
+Once the Flavrly team approves you, you get the full admin dashboard and the [setup guide](help:restaurant-setup-guide). Customers cannot see your restaurant yet. It opens to them, and can take orders, when you press **Go live** at the end of the guide. See [Go-live checks](help:restaurant-go-live-checks).
 
 ## Good to know
 

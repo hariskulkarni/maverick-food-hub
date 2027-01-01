@@ -23,6 +23,7 @@ import { requireAnyAdminApi } from '@/server/api-auth';
 import { activeMembership } from '@/server/tenancy';
 import { log } from '@/server/log';
 import { rateLimit } from '@/server/http/rate-limit';
+import { notApproved } from '@/lib/onboarding/approval';
 
 export const runtime = 'nodejs';
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;   // 8 MB
@@ -193,7 +194,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (isVideo && membership && (membership.restaurant.status === 'PENDING' || membership.restaurant.status === 'REJECTED')) {
+  if (isVideo && membership && notApproved(membership.restaurant)) {
     return jsonError(403, 'You can upload videos once Flavrly has approved your restaurant.', 'auth/forbidden');
   }
   // Daily caps per person bound the disk one account can fill.

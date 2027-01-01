@@ -15,7 +15,7 @@ export async function platformKpis() {
   const since30 = daysAgo(30);
   const [restaurants, pending, customers, riders, online, orders30, gmv30Agg, todayOrders, todayGmvAgg] = await Promise.all([
     prisma.restaurant.count({ where: { id: { not: PLATFORM_RESTAURANT_ID } } }),
-    prisma.restaurant.count({ where: { status: 'PENDING' } }),
+    prisma.restaurant.count({ where: { status: 'PENDING', approvedAt: null } }),
     prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER' } }),
     prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.riderProfile.count({ where: ONLINE_RIDER }),

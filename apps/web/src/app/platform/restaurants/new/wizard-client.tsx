@@ -523,7 +523,7 @@ export function WizardClient({ brands, unownedAdmins, defaults }: { brands: Bran
       const data = await res.json();
       try { localStorage.removeItem(DRAFT_KEY); sessionStorage.removeItem(LEGACY_SESSION_KEY); } catch { /* ignore */ }
       setSuccess(data);
-      toast.success('Restaurant launched!');
+      toast.success('Restaurant created');
     } catch (e) {
       toast.error('Launch failed: ' + (e as Error).message);
     } finally {
@@ -877,7 +877,7 @@ function BranchStep({ state, dispatch, issues }: { state: BranchState; dispatch:
       <div>
         <Label htmlFor="fssai-number">FSSAI licence number *</Label>
         <Input id="fssai-number" value={state.fssaiLicenseNumber} inputMode="numeric" onChange={(e) => dispatch({ type: 'branch', patch: { fssaiLicenseNumber: e.target.value } })} placeholder="10020042007183" />
-        <Hint>14 digits, printed on the licence. The restaurant goes live at once, so this is required.</Hint>
+        <Hint>14 digits, printed on the licence. The restaurant is approved at once, so this is required.</Hint>
       </div>
       <div>
         <Label htmlFor="fssai-expiry">FSSAI valid until *</Label>
@@ -1203,7 +1203,7 @@ function ReadinessPreview({ readiness, title = 'Go-live readiness after launch',
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
-          {note ?? 'These do not block launch. They are the checks the owner’s setup guide (/admin/onboarding) runs before they can press “Go live”.'}
+          {note ?? 'These do not block this step. Customers see the restaurant only after Go live, and the owner can press it once these checks pass.'}
         </p>
         <ul className="grid gap-1.5 md:grid-cols-2">
           {readiness.checks.map((c) => (
@@ -1355,8 +1355,8 @@ function SuccessScreen({ result, onAgain }: { result: { restaurantId: string; sl
         <div className="mx-auto inline-flex items-center justify-center size-16 rounded-full bg-success/15 text-success">
           <PartyPopper className="size-8" />
         </div>
-        <h1 className="display text-3xl font-semibold">Restaurant launched</h1>
-        <p className="text-sm text-muted-foreground">Share these credentials with the new admin. Temp passwords should be changed on first login. On first sign-in the owner lands in a guided setup that walks them to go-live.</p>
+        <h1 className="display text-3xl font-semibold">Restaurant created</h1>
+        <p className="text-sm text-muted-foreground">Share these credentials with the new admin. Temp passwords should be changed on first login. On first sign-in the owner lands in the setup guide. Customers see the restaurant after the owner presses Go live at the end of it, or after you press it under Restaurants.</p>
       </header>
 
       <Card>

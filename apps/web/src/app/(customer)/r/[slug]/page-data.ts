@@ -13,6 +13,8 @@
 import { publishedRatingWhere } from '@/server/reviews/published';
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
+import { userCanAccessRestaurant } from '@/server/tenancy';
+import { waitingToGoLive } from '@/lib/onboarding/approval';
 import { prisma } from '@/server/db';
 import { FOOD_FALLBACK } from '@/lib/food-images';
 import {
@@ -121,6 +123,11 @@ export async function movedOrNotFound(slug: string, rest = ''): Promise<never> {
   notFound();
 }
 
+async function staffOf(restaurantId: string): Promise<boolean> {
+  const user = (await auth())?.user;
+  return !!user && (user.role === 'ADMIN' || user.role === 'KITCHEN') && userCanAccessRestaurant(user.id, restaurantId);
+}
+
 export async function loadRestaurantPageData(slug: string, query = ''): Promise<RestaurantPageData> {
   // Include the umbrella brand (slug + name) so we can render the "Part of …"
   // ribbon without a second round-trip. `brand` is nullable — most restaurants
@@ -130,7 +137,8 @@ export async function loadRestaurantPageData(slug: string, query = ''): Promise<
     include: { brand: { select: { slug: true, name: true } } }
   } as any) as any;
   if (!found) return movedOrNotFound(slug, query);
-  if (found.status !== 'ACTIVE') return notFound();
+  // Its own staff may look at the page before Go live; placeOrder still refuses an order.
+  if (found.status !== 'ACTIVE' && !(waitingToGoLive(found) && (await staffOf(found.id)))) return notFound();
   const restaurant = cleanRow(found);
   const cms = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);
   restaurant.tagline = cms.branding.tagline || restaurant.tagline;

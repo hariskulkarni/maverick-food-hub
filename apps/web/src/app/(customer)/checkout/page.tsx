@@ -41,7 +41,7 @@ export default async function CheckoutPage({
 
   const branchInclude = {
     hours: true,
-    restaurant: { select: { slug: true, name: true, scheduledOrdersEnabled: true, selfPickupEnabled: true, dineInEnabled: true, reservationDiscountPct: true } }
+    restaurant: { select: { status: true, slug: true, name: true, scheduledOrdersEnabled: true, selfPickupEnabled: true, dineInEnabled: true, reservationDiscountPct: true } }
   };
   // Use the branch the cart is actually ordering from (passed as ?branchId=).
   // This is what makes offers/coupons resolve to the right restaurant in the
@@ -50,7 +50,7 @@ export default async function CheckoutPage({
   // that carry no branch fall back to the first active one.
   const branch = sp.branchId
     ? await prisma.branch.findUnique({ where: { id: sp.branchId }, include: branchInclude })
-    : await prisma.branch.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'asc' }, include: branchInclude });
+    : await prisma.branch.findFirst({ where: { isActive: true, restaurant: { status: 'ACTIVE' } }, orderBy: { createdAt: 'asc' }, include: branchInclude });
   if (!branch) redirect('/restaurants');
   const ordering = await branchOrdering(branch);
   const open = isBranchOpenAt(branch.hours, new Date());
@@ -100,7 +100,7 @@ export default async function CheckoutPage({
         youpiEnabled={youpiEnabled}
         onlineAvailable={onlineAvailable}
         merchantName={branch.restaurant.name}
-        notTakingOrders={ordering.open ? null : ordering.message}
+        notTakingOrders={branch.restaurant.status !== 'ACTIVE' ? 'This restaurant is not taking orders right now.' : ordering.open ? null : ordering.message}
         closedLabel={open.isOpen ? null : open.label}
       />
     </div>

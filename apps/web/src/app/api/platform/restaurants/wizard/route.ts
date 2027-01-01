@@ -371,7 +371,7 @@ export async function POST(req: NextRequest) {
           contactEmail: body.identity.contactEmail ?? null,
           contactPhone: body.identity.contactPhone ?? null,
           commissionPct: body.identity.commissionPct,
-          status: 'ACTIVE',
+          status: 'PENDING', // approved, but customers see it only after Go live
           approvedAt: new Date(),
           ownerUserId: ownerUser.id,
           brandId,

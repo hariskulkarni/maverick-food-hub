@@ -122,7 +122,7 @@ These are required:
 
 A logo, GSTIN, a kitchen or manager login and a QR code are recommended. They do not stop you.
 
-Fix what is missing, press **Re-check**, then press **Go live**. If Flavrly has not approved your restaurant yet, customers cannot see you until it does.
+Fix what is missing, press **Re-check**, then press **Go live**. Customers cannot see your restaurant or order from it until you do. A restaurant that was already open stays open.
 
 ## Finding help
 
