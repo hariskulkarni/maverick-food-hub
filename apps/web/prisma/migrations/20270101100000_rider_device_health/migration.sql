@@ -1,4 +1,6 @@
--- Rider device health and the rider agreement. Additive: nullable columns only.
+-- Rider device health, the rider agreement, and the alert for a locked delivery code.
+-- Additive: nullable columns and one enum value.
+ALTER TYPE "EscalationType" ADD VALUE 'DELIVERY_CODE_LOCKED';
 ALTER TABLE "RiderDeviceSnapshot"
   ADD COLUMN "locationPermission" TEXT,
   ADD COLUMN "preciseLocation" BOOLEAN,

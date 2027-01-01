@@ -12,7 +12,7 @@ let session: any = null;
 vi.mock('@/server/rider-auth', () => ({ auth: async () => session }));
 vi.mock('@/server/auth', () => ({ auth: async () => session }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: async () => ({}), email: async () => ({}), whatsapp: async () => ({}) } }));
-vi.mock('@/server/rider-push', () => ({ notifyRidersOfNewOrder: async () => {}, sendBatchInvitationPush: async () => {}, sendAssignmentPush: async () => {} }));
+vi.mock('@/server/rider-push', () => ({ sendOrderLostPush: async () => {}, notifyRidersOfNewOrder: async () => {}, sendBatchInvitationPush: async () => {}, sendAssignmentPush: async () => {} }));
 vi.mock('@/server/realtime', () => ({ publish: () => {} }));
 vi.mock('@/server/platform-settings', () => ({
   getRiderKycGate: async () => true,

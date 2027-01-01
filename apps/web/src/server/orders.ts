@@ -24,7 +24,7 @@ import { log } from './log';
 import { brand } from '@/lib/brand';
 import { assertFirstOrder, firstOrderUsed, loadAndApplyOffers, loadOfferByCode, lockCustomer, recordRedemption, type OfferCartLine } from './offers';
 import { audit } from './audit';
-import { notifyRidersOfNewOrder } from './rider-push';
+import { notifyRidersOfNewOrder, sendOrderLostPush } from './rider-push';
 import { maybeOfferAsBatch } from './batch-dispatch';
 import { resolveQualifyingFreebie, grantFreebieTx, restoreFreebieStock } from './freebies';
 import { clampTwo } from '@/lib/utils';
@@ -1053,7 +1053,11 @@ export async function transitionOrder(
     }
   }
 
-  if (releasedRiderId) publish(`rider:${releasedRiderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+  if (releasedRiderId) {
+    publish(`rider:${releasedRiderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
+    // The rider who reported the failed delivery knows already.
+    if (opts.eventSource !== 'RIDER') void sendOrderLostPush(releasedRiderId, orderId, order.code, 'closed');
+  }
   publish(`order:${orderId}`, { kind: 'status', orderId, status: next, at: new Date().toISOString(), estimatedReadyAt: updated.estimatedReadyAt });
   publish(`branch:${order.branchId}:orders`, { kind: 'status', orderId, status: next, at: new Date().toISOString() });
   // Mirror the status change to the group channel for the parent's unified board.

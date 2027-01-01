@@ -18,7 +18,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/server/realtime', () => ({ publish: vi.fn() }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: vi.fn(async () => undefined), email: h.emails } }));
 vi.mock('@/server/push/milestones', () => ({ pushOrderMilestone: vi.fn(async () => undefined) }));
-vi.mock('@/server/rider-push', () => ({ notifyRidersOfNewOrder: vi.fn(async () => undefined) }));
+vi.mock('@/server/rider-push', () => ({ sendOrderLostPush: async () => {}, notifyRidersOfNewOrder: vi.fn(async () => undefined) }));
 vi.mock('@/server/batch-dispatch', () => ({ maybeOfferAsBatch: vi.fn(async () => undefined) }));
 vi.mock('@/server/operating-hours', () => ({ isBranchOpenAt: () => ({ isOpen: true, label: 'Open' }), isScheduledTimeInsideOpenWindow: () => true }));
 vi.mock('@/server/auth', () => ({ auth: vi.fn(async () => h.session) }));

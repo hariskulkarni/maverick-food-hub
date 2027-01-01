@@ -8,6 +8,7 @@
 import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
+import { sendStaffMessagePush } from '@/server/rider-push';
 import { prisma } from '@/server/db';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
@@ -83,6 +84,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     ipAddress: clientIp(req.headers) ?? null,
     userAgent: req.headers.get('user-agent') ?? null,
   });
+
+  void sendStaffMessagePush(existing.riderId, 'ticket');
 
   const ticket = await loadTicket(id);
   return Response.json({ ticket: serializeTicket(ticket) }, { status: 201 });

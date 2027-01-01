@@ -53,4 +53,13 @@ describe('push token (P2-20)', () => {
     expect(m.ops[0]).toMatchObject({ op: 'detach', args: { where: { expoPushToken: 'ExponentPushToken[abc]', NOT: { userId: 'u1' } } } });
     expect(m.ops[1]).toMatchObject({ op: 'set' });
   });
+  it('stores the language of the app; an app that sends none, or an unknown one, still registers', async () => {
+    const stored = async (b: object) => {
+      expect((await pushToken(req({ token: 'ExponentPushToken[abc]', ...b }))).status).toBe(200);
+      return m.ops[1].args.data;
+    };
+    expect(await stored({ language: 'te' })).toMatchObject({ preferences: { upsert: { update: { preferredLanguage: 'te' } } } });
+    expect(await stored({})).toEqual({ expoPushToken: 'ExponentPushToken[abc]' });
+    expect(await stored({ language: 'xx' })).toEqual({ expoPushToken: 'ExponentPushToken[abc]' });
+  });
 });

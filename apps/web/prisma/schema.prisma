@@ -189,6 +189,7 @@ enum EscalationType {
   NO_RIDER_AVAILABLE
   RIDER_NOT_MOVING
   CUSTOMER_UNREACHABLE
+  DELIVERY_CODE_LOCKED // too many wrong delivery codes: only staff can finish the order now
   PAYMENT_WEBHOOK_DELAY
   COD_NOT_RECONCILED
   RIDER_STATIONARY // dispatch telemetry: on-task rider parked away from pickup/drop (server-side GPS check)
