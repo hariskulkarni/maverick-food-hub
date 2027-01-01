@@ -1,9 +1,10 @@
 /** The price preview of a cart. It mirrors placeOrder, so the total shown is the total charged. */
+import { hasMapPosition } from '@/lib/geo/place';
 import { prisma } from '@/server/db';
 import { pricing, type OfferReward } from '@/server/pricing';
 import { firstOrderUsed, loadAndApplyOffers, loadOfferByCode, NOT_ORDERED } from '@/server/offers';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
-import { chooseDiscounts, hasMapPosition, PIN_REQUIRED, radiusRefusal } from '@/server/checkout-rules';
+import { chooseDiscounts, PIN_REQUIRED, radiusRefusal } from '@/server/checkout-rules';
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';

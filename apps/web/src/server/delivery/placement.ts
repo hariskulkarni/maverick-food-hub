@@ -9,6 +9,7 @@
  *  - reject: ZONE_UNAVAILABLE (outside all zones with no default, -1 / no
  *            bracket) or MIN_ORDER_NOT_MET.
  */
+import { hasMapPosition } from '@/lib/geo/place';
 import { routeDistance } from '../geo/routing';
 import { matchZone, computeZoneDelivery, branchHasActiveZones, smallestDeliverablePaise } from './zones';
 
@@ -25,7 +26,7 @@ export async function resolveDeliveryTerms(args: {
 }): Promise<DeliveryTerms> {
   const { branch, address } = args;
   let distanceKm = 0;
-  if (branch.latitude != null && branch.longitude != null && address.latitude != null && address.longitude != null) {
+  if (hasMapPosition(branch) && hasMapPosition(address)) {
     ({ distanceKm } = await routeDistance(
       { lat: branch.latitude, lng: branch.longitude },
       { lat: address.latitude, lng: address.longitude }

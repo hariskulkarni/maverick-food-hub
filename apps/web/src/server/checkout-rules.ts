@@ -1,6 +1,7 @@
 /**
  * Rules placeOrder and the checkout quote must share, so that what the customer sees is what is charged.
  */
+import { hasMapPosition } from '@/lib/geo/place';
 import { routeDistance } from './geo/routing';
 import type { PickResult } from './offers';
 import { pricing, type OfferReward, type PricingInputs } from './pricing';
@@ -39,8 +40,6 @@ export function chooseDiscounts<C extends NonNullable<PricingInputs['coupon']>>(
 
 export const PIN_REQUIRED = 'Please set this address on the map. We need its location to check that we deliver there and to work out the delivery fee.';
 
-export const hasMapPosition = (a: { latitude: number | null; longitude: number | null }) => a.latitude != null && a.longitude != null;
-
 export const OUT_OF_RANGE = 'This address is outside our delivery area.';
 
 export const BRANCH_NOT_ON_MAP = 'This restaurant cannot deliver yet, because its location is not set on the map. If it offers pickup, you can choose that.';
@@ -53,8 +52,8 @@ export async function radiusRefusal(
   branch: { latitude: number | null; longitude: number | null; serviceRadiusKm: number },
   address: { latitude: number | null; longitude: number | null },
 ): Promise<string | null> {
-  if (branch.latitude == null || branch.longitude == null) return BRANCH_NOT_ON_MAP;
-  if (address.latitude == null || address.longitude == null) return PIN_REQUIRED;
+  if (!hasMapPosition(branch)) return BRANCH_NOT_ON_MAP;
+  if (!hasMapPosition(address)) return PIN_REQUIRED;
   const { distanceKm } = await routeDistance({ lat: branch.latitude, lng: branch.longitude }, { lat: address.latitude, lng: address.longitude });
   return distanceKm > branch.serviceRadiusKm ? OUT_OF_RANGE : null;
 }

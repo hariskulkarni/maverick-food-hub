@@ -6,6 +6,7 @@
  * dispatches the appropriate customer notification, and updates ETA timestamps.
  */
 
+import { hasMapPosition } from '@/lib/geo/place';
 import { OrderStatus, PaymentMethod, PaymentStatus, AssignmentStatus, FulfillmentType, Prisma, OrderEventSource, OrderSource, type PhoneOrderClosedReason } from '@prisma/client';
 import { releaseAssignmentOnOrderClose } from './rider-assignment-release';
 import { addDeliveryExtras } from './rider-trip-pay';
@@ -41,7 +42,7 @@ import { resolveLineSelections } from './menu-selections';
 import { isFirstOrderCoupon, isLegacyCouponUsable } from './coupons';
 import { groupOrderChannel } from './group-scope';
 import { resolveDeliveryTerms } from './delivery/placement';
-import { chooseDiscounts, hasMapPosition, PIN_REQUIRED, radiusRefusal } from './checkout-rules';
+import { chooseDiscounts, PIN_REQUIRED, radiusRefusal } from './checkout-rules';
 import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';

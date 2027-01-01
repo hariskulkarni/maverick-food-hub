@@ -17,6 +17,7 @@
  * would add 300–500ms latency to every restaurant page load + a recurring
  * spend we don't want in Phase 1.
  */
+import { hasMapPosition } from '@/lib/geo/place';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
     },
   });
   if (!branch) return Response.json({ error: 'Branch not found' }, { status: 404 });
-  if (branch.latitude == null || branch.longitude == null) {
+  if (!hasMapPosition(branch)) {
     return Response.json({
       error: 'branch_no_geo',
       message: 'This branch hasn\'t set its location yet.',

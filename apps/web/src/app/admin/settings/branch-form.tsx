@@ -1,4 +1,5 @@
 'use client';
+import { hasMapPosition } from '@/lib/geo/place';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -104,7 +105,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
   // Sent only when the operator used the switch: a pause can end by itself while this form is open.
   const [active, setActive] = useState<boolean>();
   const [busy, setBusy] = useState(false);
-  const hasCoords = branch.latitude != null && branch.longitude != null;
+  const hasCoords = hasMapPosition({ latitude: branch.latitude ?? null, longitude: branch.longitude ?? null });
   const [mapOpen, setMapOpen] = useState(!hasCoords);
   const [applyAddress, setApplyAddress] = useState(false);
 
@@ -212,14 +213,14 @@ export function BranchForm({ branch }: { branch: Branch }) {
                 Use reverse-geocoded address (overwrites address fields)
               </label>
               <BranchLocationPicker
-                initial={f.latitude != null && f.longitude != null ? { lat: f.latitude, lng: f.longitude } : undefined}
+                initial={hasMapPosition(f) ? { lat: f.latitude, lng: f.longitude } : undefined}
                 onChange={handleLocationChange}
               />
             </div>
           )}
         </div>
 
-        {(f.latitude == null || f.longitude == null) && (
+        {!hasMapPosition(f) && (
           <p role="alert" className="md:col-span-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">This branch is not on the map. Delivery orders are refused until you set the pin above or draw a delivery zone. Pickup keeps working.</p>
         )}
 

@@ -1,3 +1,4 @@
+import { hasMapPosition } from '@/lib/geo/place';
 import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { ImageWithFallback } from '@/components/image-with-fallback';
@@ -312,7 +313,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
           </div>
           )}
           {_ib.showEta && (
-          <DeliveryEtaChip branchId={branch.id} hasGeo={branch.latitude != null && branch.longitude != null} mode={_ib.etaMode} rangeMin={_ib.etaRangeMin} rangeMax={_ib.etaRangeMax} fixedLabel={_ib.etaFixedLabel} />
+          <DeliveryEtaChip branchId={branch.id} hasGeo={hasMapPosition(branch)} mode={_ib.etaMode} rangeMin={_ib.etaRangeMin} rangeMax={_ib.etaRangeMax} fixedLabel={_ib.etaFixedLabel} />
           )}
           {_ib.showRating && _rating?.average != null && (
             <div className="flex items-center gap-1.5 text-muted-foreground"><Star className="size-4 fill-warning text-warning" /> {_rating.average.toFixed(1)} ({_rating.count.toLocaleString('en-IN')})<span className="sr-only"> average rating and number of reviews</span></div>

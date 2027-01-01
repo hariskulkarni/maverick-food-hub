@@ -39,6 +39,7 @@ describe('radiusRefusal', () => {
     expect(await radiusRefusal(branch, { latitude: 17.41, longitude: 78.41 })).toBeNull();
     expect(await radiusRefusal(branch, { latitude: null, longitude: null })).toBe(PIN_REQUIRED);
     expect(await radiusRefusal({ ...branch, latitude: null }, { latitude: 17.41, longitude: 78.41 })).toBe(BRANCH_NOT_ON_MAP);
+    expect(await radiusRefusal({ ...branch, latitude: 0, longitude: 0 }, { latitude: 17.41, longitude: 78.41 })).toBe(BRANCH_NOT_ON_MAP);
   });
 });
 
