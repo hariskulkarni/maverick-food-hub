@@ -220,7 +220,7 @@ export async function POST(req: NextRequest) {
 
   // Lat / lng range guard.
   if (!isValidLatLng(body.branch.latitude, body.branch.longitude)) {
-    return isJsonError(400, 'INVALID_COORDS', 'Latitude or longitude is out of range.');
+    return isJsonError(400, 'INVALID_COORDS', 'Set the map position of the kitchen. Without it, no customer is in reach.');
   }
 
   // Email uniqueness for every staff row — we want a clean 409 instead of a
@@ -308,7 +308,7 @@ export async function POST(req: NextRequest) {
       return isJsonError(
         409,
         'DUPLICATE_RESTAURANT',
-        `A restaurant named "${existing.name}" owned by ${dupeOwnerEmail} already exists (created ${existing.createdAt.toISOString()}). To EDIT it, open /platform/restaurants/${existing.id}. To create a different outlet under the same name, append a distinguisher (e.g. "${existing.name} · Banjara Hills").`,
+        `A restaurant named "${existing.name}" owned by ${dupeOwnerEmail} already exists (created ${existing.createdAt.toISOString()}). To EDIT it, search for it on the Restaurants page. To create a different outlet under the same name, append a distinguisher (e.g. "${existing.name} · Banjara Hills").`,
         { existingRestaurantId: existing.id, existingSlug: existing.slug },
       );
     }

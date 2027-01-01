@@ -23,6 +23,13 @@ export default async function PlatformSupportPage() {
     prisma.supportTicket.groupBy({ by: ['status'], _count: true })
   ]);
 
+  const orders = await prisma.order.findMany({
+    where: { id: { in: tickets.flatMap((t) => t.orderId ?? []) } },
+    select: { id: true, code: true }
+  });
+  const codeOf = new Map(orders.map((o) => [o.id, o.code]));
+  const rows = tickets.map((t) => ({ ...t, orderCode: codeOf.get(t.orderId ?? '') ?? null }));
+
   const stats = {
     OPEN: counts.find((c: any) => c.status === 'OPEN')?._count ?? 0,
     IN_PROGRESS: counts.find((c: any) => c.status === 'IN_PROGRESS')?._count ?? 0,
@@ -35,11 +42,11 @@ export default async function PlatformSupportPage() {
       <header>
         <h1 className="display text-3xl font-semibold flex items-center gap-2"><LifeBuoy className="size-7 text-primary" /> Support tickets</h1>
         <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-          Customer, rider, and restaurant tickets. Triage, assign, and resolve.
+          Customer, rider, and restaurant tickets. Set the priority, answer and resolve.
         </p>
       </header>
 
-      <SupportClient initial={JSON.parse(JSON.stringify(tickets))} stats={stats} />
+      <SupportClient initial={JSON.parse(JSON.stringify(rows))} stats={stats} />
     </div>
   );
 }

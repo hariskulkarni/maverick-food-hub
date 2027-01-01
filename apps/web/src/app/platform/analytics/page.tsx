@@ -18,7 +18,7 @@ export default async function PlatformAnalyticsPage() {
     <div className="p-4 sm:p-6 max-w-7xl space-y-6">
       <header>
         <h1 className="display text-2xl font-semibold">Deep analytics</h1>
-        <p className="text-sm text-muted-foreground">Last 30 days · cross-restaurant + per-tenant drill-downs.</p>
+        <p className="text-sm text-muted-foreground">Last 30 days · all restaurants.</p>
       </header>
 
       <div className="grid gap-4 md:grid-cols-5">

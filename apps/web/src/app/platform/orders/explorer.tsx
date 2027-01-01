@@ -88,7 +88,7 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
               ))}
             </div>
             <ExportButtons name="orders" title="Orders" table={exportTable} />
-            <Button variant="outline" size="sm" onClick={() => router.refresh()}><RefreshCw className="size-4" /></Button>
+            <Button variant="outline" size="sm" onClick={() => router.refresh()} aria-label="Refresh"><RefreshCw className="size-4" /></Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground mr-1">Status:</span>

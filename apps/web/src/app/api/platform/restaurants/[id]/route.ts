@@ -7,6 +7,21 @@ import { log } from '@/server/log';
 import { requestMeta } from '@/server/http/client-ip';
 import { revalidateRestaurantSurfaces } from '@/server/revalidate';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { isReservedSlug } from '@/server/restaurant-wizard';
+
+/** Money rows of a restaurant's orders. Any of them means it may not be deleted for good. */
+async function moneyRecords(branchIds: string[]) {
+  const where = { order: { branchId: { in: branchIds } } };
+  const [payments, refunds, cod, walletTxns, loyaltyTxns, bonusLedger] = await Promise.all([
+    prisma.payment.count({ where }),
+    prisma.refund.count({ where }),
+    prisma.codCollection.count({ where }),
+    prisma.walletTransaction.count({ where }),
+    prisma.loyaltyTransaction.count({ where }),
+    prisma.signupBonusLedger.count({ where })
+  ]);
+  return { payments, refunds, cod, walletTxns, loyaltyTxns, bonusLedger };
+}
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireCapabilityApi('ops:read');
@@ -65,7 +80,9 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   return Response.json({
     restaurant: r,
     metrics30d: { gmv: Number(orders30dAgg._sum.total ?? 0), orders: orders30dAgg._count },
-    topItems: topItemRows
+    topItems: topItemRows,
+    // Only an archived restaurant offers the permanent delete.
+    hasMoneyRecords: !!r.deletedAt && Object.values(await moneyRecords(branchIds)).some((n) => n > 0)
   });
 }
 
@@ -139,6 +156,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // Pre-check slug uniqueness so we can return a clean error message instead
   // of letting Prisma's P2002 bubble up as a 500.
   if (typeof next.slug === 'string') {
+    if (isReservedSlug(next.slug)) return Response.json({ error: 'This address is reserved for Flavrly. Choose another one.' }, { status: 400 });
     const taken = await prisma.restaurant.findFirst({
       where: { slug: next.slug, NOT: { id } },
       select: { id: true },
@@ -216,34 +234,24 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   if (branchIds.length) {
     const orderCount = await prisma.order.count({ where: { branchId: { in: branchIds } } });
-    if (orderCount > 0 && !force) {
-      return Response.json({ error: 'has_orders', orderCount }, { status: 409 });
-    }
     // H31: even with ?force=1, refuse to hard-delete when financial records exist.
     // Deleting orders cascade-deletes Payment/Refund/CodCollection while
     // WalletTransaction/LoyaltyTransaction/SignupBonusLedger only SetNull — the
     // opposing entries vanish and Wallet.balance can no longer be reconstructed
     // from its own ledger. Reconcile/retain the money trail before deletion.
-    if (orderCount > 0 && force) {
-      const [payments, refunds, cod, walletTxns, loyaltyTxns, bonusLedger] = await Promise.all([
-        prisma.payment.count({ where: { order: { branchId: { in: branchIds } } } }),
-        prisma.refund.count({ where: { order: { branchId: { in: branchIds } } } }),
-        prisma.codCollection.count({ where: { order: { branchId: { in: branchIds } } } }),
-        prisma.walletTransaction.count({ where: { order: { branchId: { in: branchIds } } } }),
-        prisma.loyaltyTransaction.count({ where: { order: { branchId: { in: branchIds } } } }),
-        prisma.signupBonusLedger.count({ where: { order: { branchId: { in: branchIds } } } })
-      ]);
-      const financialRows = payments + refunds + cod + walletTxns + loyaltyTxns + bonusLedger;
-      if (financialRows > 0) {
+    if (orderCount > 0) {
+      const counts = await moneyRecords(branchIds);
+      if (Object.values(counts).some((n) => n > 0)) {
         return Response.json(
           {
             error: 'has_financial_history',
             detail: 'This restaurant has payment/refund/wallet/loyalty/bonus records. Reconcile and retain those ledgers before deletion.',
-            counts: { payments, refunds, cod, walletTxns, loyaltyTxns, bonusLedger }
+            counts
           },
           { status: 409 }
         );
       }
+      if (!force) return Response.json({ error: 'has_orders', orderCount }, { status: 409 });
     }
   }
 

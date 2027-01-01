@@ -78,7 +78,7 @@ export default async function ReviewsAnalyticsPage() {
                 </div>
                 <div className="text-xs text-muted-foreground sm:text-right shrink-0 space-y-0.5">
                   <div>{l.at.slice(0, 10)}</div>
-                  {l.restaurantId && <div><Link className="underline" href={`/platform/restaurants/${l.restaurantId}`}>{l.restaurantName ?? 'Restaurant'}</Link></div>}
+                  {l.restaurantName && <div><Link className="underline" href={`/platform/restaurants?q=${encodeURIComponent(l.restaurantName)}`}>{l.restaurantName}</Link></div>}
                   {l.orderId && <div><Link className="underline" href={`/platform/orders?q=${encodeURIComponent(l.orderCode ?? l.orderId)}`}>Order {l.orderCode ?? l.orderId}</Link></div>}
                 </div>
               </li>

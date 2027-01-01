@@ -72,8 +72,9 @@ export function ReportRangePicker({
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <label className="text-xs uppercase tracking-wide text-muted-foreground">From</label>
+              <label htmlFor="report-from" className="text-xs uppercase tracking-wide text-muted-foreground">From</label>
               <Input
+                id="report-from"
                 type="date"
                 value={from}
                 max={to}
@@ -82,8 +83,9 @@ export function ReportRangePicker({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs uppercase tracking-wide text-muted-foreground">To</label>
+              <label htmlFor="report-to" className="text-xs uppercase tracking-wide text-muted-foreground">To</label>
               <Input
+                id="report-to"
                 type="date"
                 value={to}
                 min={from}

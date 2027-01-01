@@ -28,5 +28,6 @@ beforeEach(() => { orderCount = 5; financial = 0; deleted = false; });
 describe('H31: force-delete financial guard', () => {
   it('409 has_orders without force', async () => { const r = await del(false); expect(r.status).toBe(409); expect((await r.json()).error).toBe('has_orders'); expect(deleted).toBe(false); });
   it('409 has_financial_history with force when payments exist', async () => { financial = 3; const r = await del(true); expect(r.status).toBe(409); expect((await r.json()).error).toBe('has_financial_history'); expect(deleted).toBe(false); });
+  it('409 has_financial_history already without force, so the page does not ask first', async () => { financial = 3; const r = await del(false); expect((await r.json()).error).toBe('has_financial_history'); expect(deleted).toBe(false); });
   it('allows force-delete when no financial rows', async () => { financial = 0; const r = await del(true); expect(r.status).toBe(200); expect(deleted).toBe(true); });
 });

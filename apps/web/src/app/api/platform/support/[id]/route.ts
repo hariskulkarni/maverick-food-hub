@@ -17,7 +17,6 @@ import { clientIp } from '@/server/http/client-ip';
 const Body = z.object({
   status: z.nativeEnum(TicketStatus).optional(),
   priority: z.nativeEnum(TicketPriority).optional(),
-  assignedTo: z.string().nullable().optional(),
   resolution: z.string().max(2000).nullable().optional()
 });
 

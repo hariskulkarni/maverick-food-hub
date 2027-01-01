@@ -59,9 +59,10 @@ export function generateTempPassword(length = 12): string {
   return out.join('');
 }
 
-/** Validate (lat, lng) are inside the legal coordinate space. */
+/** Validate (lat, lng) are inside the legal coordinate space. 0,0 is a point in the sea: an empty field, not a kitchen. */
 export function isValidLatLng(lat: number, lng: number): boolean {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (lat === 0 && lng === 0) return false;
   if (lat < -90 || lat > 90) return false;
   if (lng < -180 || lng > 180) return false;
   return true;

@@ -4,9 +4,23 @@ import { NextRequest } from 'next/server';
 
 const session = { user: { id: 'sa', role: 'SUPER_ADMIN', name: 'Super' } };
 vi.mock('@/server/auth', () => ({ auth: async () => session }));
+vi.mock('@/server/tenancy', async (real) => ({ ...(await real<object>()), requireSuperAdmin: async () => session.user, requireCapability: async () => session }));
+vi.mock('@/server/revalidate', () => ({ revalidateRestaurantSurfaces: vi.fn() }));
 vi.mock('@/server/api-auth', async (real) => ({ ...(await real<object>()), requireSuperAdminApi: async () => session, requireCapabilityApi: async () => session }));
 
 import { GET as cancellations } from '@/app/api/platform/reports/cancellations/route';
+import { POST as restore } from '@/app/api/platform/restaurants/[id]/restore/route';
+import { PATCH as editRestaurant } from '@/app/api/platform/restaurants/[id]/route';
+import { POST as newBrand } from '@/app/api/platform/brands/route';
+import { DELETE as suspendBrand, PATCH as editBrand } from '@/app/api/platform/brands/[id]/route';
+import { POST as acknowledge } from '@/app/api/platform/escalations/[id]/acknowledge/route';
+import { PATCH as editQr } from '@/app/api/platform/qr/[id]/route';
+import { POST as newChallenge } from '@/app/api/admin/challenges/route';
+import { PATCH as editChallenge } from '@/app/api/admin/challenges/[id]/route';
+import { platformKpis } from '@/server/platform-analytics';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
+import { renderToStaticMarkup } from 'react-dom/server';
+import Dashboard from '@/app/platform/page';
 import { makeAccount, prisma, uid } from './fixtures';
 
 it('the cancellations report keeps an order that was refunded afterwards, and leaves out a refund without a cancellation', async () => {
@@ -25,4 +39,78 @@ it('the cancellations report keeps an order that was refunded afterwards, and le
   expect(csv).toMatch(new RegExp(`${refunded.code}.*300\\.00`));
   expect(csv).toContain(old.code);
   expect(csv).not.toContain(notCancelled.code);
+});
+
+const send = (body?: unknown) => new NextRequest('http://x/r', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+const at = (id: string) => ({ params: Promise.resolve({ id }) });
+
+it('a restored restaurant gets its web address back, unless another one has it', async () => {
+  const { restaurant } = await makeAccount();
+  const slug = `back-${uid()}`.toLowerCase();
+  const archive = () => prisma.restaurant.update({ where: { id: restaurant.id }, data: { slug: `${slug}--del-abc123`, deletedAt: new Date(), status: 'SUSPENDED' } });
+  await archive();
+  expect(await (await restore(send(), at(restaurant.id))).json()).toMatchObject({ restaurant: { slug }, addressTaken: null });
+  await archive();
+  const other = await makeAccount();
+  await prisma.restaurant.update({ where: { id: other.restaurant.id }, data: { slug } });
+  expect(await (await restore(send(), at(restaurant.id))).json()).toMatchObject({ restaurant: { slug: `${slug}--del-abc123` }, addressTaken: slug });
+  expect((await restore(send(), at('nope'))).status).toBe(404);
+});
+
+it('a reserved address is refused on edit', async () => {
+  const { restaurant } = await makeAccount();
+  expect((await editRestaurant(send({ slug: 'admin' }), at(restaurant.id))).status).toBe(400);
+});
+
+it('a brand needs a slug that can be made, and can be reactivated', async () => {
+  expect((await newBrand(send({ name: '   ' }))).status).toBe(400);
+  const telugu = await newBrand(send({ name: 'రుచి వంటలు' }));
+  expect([telugu.status, (await telugu.json()).error]).toEqual([400, expect.stringContaining('slug')]);
+  const { id } = await (await newBrand(send({ name: 'రుచి వంటలు', slug: `ruchi-${uid()}` }))).json();
+  await suspendBrand(send(), at(id));
+  expect((await prisma.brand.findUniqueOrThrow({ where: { id } })).status).toBe('SUSPENDED');
+  expect((await editBrand(send({ status: 'ACTIVE' }), at(id))).status).toBe(200);
+  expect((await prisma.brand.findUniqueOrThrow({ where: { id } })).status).toBe('ACTIVE');
+});
+
+it('a solved alert cannot be acknowledged again, and a missing QR code is a 404', async () => {
+  const acc = await makeAccount();
+  const order = await prisma.order.create({ data: { code: `AK-${uid()}`, branchId: acc.branch.id, customerId: acc.customer.id, paymentMethod: 'COD', subtotal: 1, total: 1 } });
+  const alert = await prisma.orderEscalation.create({ data: { orderId: order.id, type: 'KITCHEN_DELAY', status: 'OPEN', message: 'x' } as never });
+  expect((await acknowledge(send(), at(alert.id))).status).toBe(200);
+  await prisma.orderEscalation.update({ where: { id: alert.id }, data: { status: 'RESOLVED' } });
+  expect((await acknowledge(send(), at(alert.id))).status).toBe(409);
+  expect((await prisma.orderEscalation.findUniqueOrThrow({ where: { id: alert.id } })).status).toBe('RESOLVED');
+  expect((await editQr(send({ isActive: false }), at('nope'))).status).toBe(404);
+});
+
+it('a challenge needs a name, an end after its start and a fitting reward, also on edit', async () => {
+  const good = { name: 'Five orders', type: 'ORDER_COUNT', target: 5, window: 'CUSTOM', rewardType: 'PERCENT_OFF', rewardValue: 10, rewardValidityDays: 30, validFrom: '2034-01-01T00:00:00.000Z', validTo: '2034-02-01T00:00:00.000Z' };
+  const made = await newChallenge(send(good));
+  expect(made.status, await made.clone().text()).toBeLessThan(300);
+  const body = await made.json();
+  const id = body.id ?? body.challenge.id;
+  for (const wrong of [{ name: '   ' }, { validFrom: 'junk' }, { validTo: '2033-01-01T00:00:00.000Z' }, { rewardValue: 150 }, { rewardType: 'FIXED_OFF', rewardValue: 0 }]) {
+    expect((await newChallenge(send({ ...good, ...wrong }))).status, JSON.stringify(wrong)).toBe(400);
+    expect((await editChallenge(send(wrong), at(id))).status, JSON.stringify(wrong)).toBe(400);
+  }
+  expect((await editChallenge(send({ name: 'Six orders' }), at(id))).status).toBe(200);
+});
+
+it('our own settings row is not counted as a restaurant', async () => {
+  const before = (await platformKpis()).restaurants;
+  const had = await prisma.restaurant.count({ where: { id: PLATFORM_RESTAURANT_ID } });
+  const { restaurant } = await makeAccount();
+  if (!had) await prisma.restaurant.create({ data: { id: PLATFORM_RESTAURANT_ID, name: 'Platform (internal)', slug: PLATFORM_RESTAURANT_ID, ownerUserId: restaurant.ownerUserId, status: 'ACTIVE' } as never });
+  expect((await platformKpis()).restaurants).toBe(before + 1);
+});
+
+it('the dashboard adds all cancelled states together and shows states outside the usual list', async () => {
+  const acc = await makeAccount();
+  for (const status of ['CANCELLED_BY_ADMIN', 'CANCELLED_BY_CUSTOMER', 'RIDER_REACHED_CUSTOMER'] as const) {
+    await prisma.order.create({ data: { code: `DB-${uid()}`, branchId: acc.branch.id, customerId: acc.customer.id, status, paymentMethod: 'COD', subtotal: 1, total: 1 } });
+  }
+  const html = renderToStaticMarkup(await Dashboard());
+  expect(html).toContain('Rider at the door');
+  expect(html).not.toContain('CANCELLED_BY');
 });
