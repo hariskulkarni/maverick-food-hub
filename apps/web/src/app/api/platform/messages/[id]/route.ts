@@ -6,7 +6,7 @@
 import { NextRequest } from 'next/server';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { prisma } from '@/server/db';
-import { postMessage, serializeConversation } from '@/server/rider-messaging';
+import { messageTooLong, postMessage, serializeConversation } from '@/server/rider-messaging';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,6 +70,8 @@ export async function POST(
 
   const text = typeof body.body === 'string' ? body.body.trim() : '';
   if (!text) return Response.json({ error: 'Reply cannot be empty' }, { status: 400 });
+  const tooLong = messageTooLong(text);
+  if (tooLong) return tooLong;
 
   await postMessage(id, 'SUPER_ADMIN', session.user.name ?? 'Platform Ops', text);
 
