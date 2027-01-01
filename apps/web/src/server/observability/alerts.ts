@@ -379,6 +379,8 @@ export async function gatherSignals(): Promise<AlertSignals> {
     for (const e of mockEvents) if ((e._sum.count ?? 0) > 0) mockChannels.add(e.dim1);
     // SMS carries OTP login: a mock SMS provider in production is a problem even before traffic.
     if (cfg.SMS === 'mock') mockChannels.add('SMS');
+    // Password resets and operator alerts go by e-mail.
+    if (cfg.EMAIL === 'mock') mockChannels.add('EMAIL');
   }
 
   return {

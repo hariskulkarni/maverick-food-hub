@@ -6,6 +6,7 @@
  */
 import type { HelpAudience, HelpLanguage, Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { readableBy } from './audience';
 import { parseHelpMarkdown, type Block } from '@/lib/help-markdown';
 
 export interface ArticleSummaryDto {
@@ -56,7 +57,7 @@ function toSummary(r: SummaryRow): ArticleSummaryDto {
 }
 
 function visibleWhere(audiences: HelpAudience[], language: HelpLanguage): Prisma.HelpArticleWhereInput {
-  return { status: 'PUBLISHED', language: language === 'te' ? { in: readable(language) } : language, audience: { hasSome: audiences } };
+  return { status: 'PUBLISHED', language: language === 'te' ? { in: readable(language) } : language, ...readableBy(audiences) };
 }
 
 /** A Telugu reader gets the English article where there is no Telugu one yet. */
@@ -120,7 +121,7 @@ export async function getArticle(
   { countView = true }: { countView?: boolean } = {}
 ): Promise<ArticleDto | null> {
   const variants = await prisma.helpArticle.findMany({
-    where: { slug, status: 'PUBLISHED', audience: { hasSome: audiences } },
+    where: { slug, status: 'PUBLISHED', ...readableBy(audiences) },
     include: { category: { select: { slug: true, title: true } } },
   });
   const a = variants.find((v) => v.language === language) ?? variants.find((v) => v.language === 'en') ?? variants[0];
@@ -171,7 +172,7 @@ export async function submitFeedback(input: {
   comment?: string | null;
 }): Promise<boolean> {
   const variants = await prisma.helpArticle.findMany({
-    where: { slug: input.slug, status: 'PUBLISHED', audience: { hasSome: input.audiences } },
+    where: { slug: input.slug, status: 'PUBLISHED', ...readableBy(input.audiences) },
     select: { id: true, language: true },
   });
   const a = variants.find((v) => v.language === input.language) ?? variants.find((v) => v.language === 'en') ?? variants[0];

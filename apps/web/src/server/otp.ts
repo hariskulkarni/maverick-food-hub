@@ -60,10 +60,11 @@ const LOCKOUT_MS             = 30 * 60 * 1000;
 /** A 4-digit code is easier to guess, so a number with this many tries in a day gets no more of them. */
 const MAX_TRIES_PER_DAY_SHORT = 20;
 const SMS_DAILY_BUDGET       = envInt('SMS_DAILY_BUDGET',     1000); // total SMS the platform will send today
-const RATE_LIMITS_DISABLED   = process.env.OTP_RATE_LIMITS_DISABLED === 'true';
 const IS_PROD = process.env.NODE_ENV === 'production';
 /** The only gate for showing or logging a code: any non-production build, or a demo deployment. */
 const CODES_MAY_SURFACE = !IS_PROD || process.env.DEMO_MODE === 'true';
+/** Never on the live site. */
+const RATE_LIMITS_DISABLED = process.env.OTP_RATE_LIMITS_DISABLED === 'true' && CODES_MAY_SURFACE;
 // Is a REAL SMS provider configured? (anything other than the no-op "mock")
 // F12: same setting the dispatcher reads — NOTIFIER_SMS, legacy alias SMS_PROVIDER.
 const SMS_PROVIDER = (process.env.NOTIFIER_SMS || process.env.SMS_PROVIDER || 'mock').toLowerCase().trim();

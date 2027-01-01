@@ -2,7 +2,7 @@ import { Shield } from 'lucide-react';
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { getPlatformSecurity } from '@/server/2fa';
-import { getOtpMode } from '@/server/otp';
+import { getOtpMode, otpDemoAllowed } from '@/server/otp';
 import { dataRetentionEnabled, previewDataRetention } from '@/server/data-retention';
 import {
   getDiscoveryRadiusKm,
@@ -60,7 +60,7 @@ export default async function PlatformSecurityPage() {
         }}
       />
 
-      <OtpModeClient initial={{ mode: otpMode }} />
+      {otpDemoAllowed() && <OtpModeClient initial={{ mode: otpMode }} />}
 
       <DataRetentionClient enabled={retentionOn} rows={retentionRows} />
 
