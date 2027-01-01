@@ -81,6 +81,7 @@
  "Could not start the payment.": "పేమెంట్ మొదలుపెట్టలేకపోయాం.",
  "Current policy page showing the validity dates.": "గడువు తేదీలు కనిపించే ప్రస్తుత పాలసీ పేజీ.",
  "Customers only.": "ఇది కస్టమర్లకు మాత్రమే.",
+ "Too many codes were tried for this number today. Try again tomorrow.": "ఈ రోజు ఈ నంబర్‌కు చాలా కోడ్‌లు ప్రయత్నించారు. రేపు మళ్లీ ప్రయత్నించండి.",
  "Daily code limit reached. Try again in {0}.": "ఈ రోజు కోడ్‌ల లిమిట్ అయిపోయింది. {0} తర్వాత మళ్లీ ప్రయత్నించండి.",
  "Delivery OTP failed {0} times": "డెలివరీ OTP {0} సార్లు తప్పుగా ఎంటర్ చేశారు",
  "Deposit amount mismatch. Please contact the restaurant.": "డిపాజిట్ అమౌంట్ సరిపోలేదు. దయచేసి రెస్టారెంట్‌ను సంప్రదించండి.",

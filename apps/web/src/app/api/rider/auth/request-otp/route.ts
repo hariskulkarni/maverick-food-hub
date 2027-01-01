@@ -5,7 +5,7 @@
  * belongs to a registered rider. This is what keeps the native app rider-only:
  * a customer's or staff member's phone simply can't get a code here.
  *
- * Body: { phone: string }
+ * Body: { phone: string, digits?: 4 }   without digits: a 6-digit code (rider app 1.2.0 and older)
  * 200:  { ok: true, devCode?: string, testAccount?: true }
  *       devCode only outside production or with DEMO_MODE=true (server/otp.ts)
  *       A phone that is NOT a rider gets the same { ok: true } and no code is
@@ -28,7 +28,7 @@ import { clientIp } from '@/server/http/client-ip'; // C10: not the client-suppl
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const Body = z.object({ phone: z.string().min(8).max(20) });
+const Body = z.object({ phone: z.string().min(8).max(20), digits: z.literal(4).optional().catch(undefined) });
 
 
 export async function POST(req: NextRequest) {
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   try {
     const input = await parseJsonBody(req, Body);
     if (!input.ok) return input.response;
-    const { phone } = input.data;
+    const { phone, digits } = input.data;
 
     const blocked = await otpRequestGate(req, 'rider-otp', phone);
     if (blocked) return blocked;
@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
 
     const r = await sendOtp({
       phone,
+      digits,
       purpose: 'login',
       ipAddress: clientIp(req.headers) ?? undefined,
       testAccountRoles: ['RIDER'],

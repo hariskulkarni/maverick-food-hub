@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { OtpField } from '@/components/auth/customer/otp-field';
-import { OTP_LENGTH } from '@/lib/customer-auth';
+import { RIDER_OTP_LENGTH } from '@/lib/customer-auth';
 import { listenForSmsCode } from '@/lib/sms-code';
 import { errorMessage } from '../_lib/api';
 import { inputCls } from '../_components/bits';
@@ -72,7 +72,7 @@ export function LoginForm() {
     setBusy(true);
     setError(null);
     listenForSmsCode();
-    const r = await postJson('/api/rider/auth/request-otp', { phone });
+    const r = await postJson('/api/rider/auth/request-otp', { phone, digits: RIDER_OTP_LENGTH });
     setBusy(false);
     if (r.ok) {
       const d = (r.data ?? {}) as { devCode?: string; testAccount?: boolean };
@@ -94,7 +94,7 @@ export function LoginForm() {
   }
 
   async function verify(typed = code) {
-    if (typed.length !== OTP_LENGTH || busy) return;
+    if (typed.length !== RIDER_OTP_LENGTH || busy) return;
     setBusy(true);
     setError(null);
     const r = await postJson('/api/rider/web/session', { phone, code: typed });
@@ -133,7 +133,7 @@ export function LoginForm() {
                   aria-describedby="phone-help"
                 />
               </div>
-              <p id="phone-help" className="mt-1 text-xs text-muted-foreground">We&apos;ll text you a 6-digit code. No password needed.</p>
+              <p id="phone-help" className="mt-1 text-xs text-muted-foreground">We&apos;ll text you a 4-digit code. No password needed.</p>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={digits.length !== 10 || busy || cooldown > 0}>
@@ -156,7 +156,7 @@ export function LoginForm() {
             <div>
               <Label htmlFor="rider-code">Code sent to +91 {digits}</Label>
               <div className="mt-1">
-                <OtpField id="rider-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
+                <OtpField length={RIDER_OTP_LENGTH} id="rider-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
               </div>
               {devCode && (
                 <p
@@ -169,7 +169,7 @@ export function LoginForm() {
               )}
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={code.length < OTP_LENGTH || busy}>
+            <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={code.length < RIDER_OTP_LENGTH || busy}>
               {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Verify and sign in
             </Button>
             <button

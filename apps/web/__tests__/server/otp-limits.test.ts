@@ -15,6 +15,7 @@ const { prismaMock, argon2Mock } = vi.hoisted(() => {
         findFirst: vi.fn(),
         count: vi.fn(),
         create: vi.fn(),
+        aggregate: vi.fn(),
         update: vi.fn(),
         updateMany: vi.fn()
       },
@@ -69,6 +70,7 @@ beforeEach(() => {
   prismaMock.otpToken.findFirst.mockResolvedValue(null);
   prismaMock.otpToken.count.mockResolvedValue(0);
   prismaMock.otpToken.create.mockResolvedValue({ id: 'tok' });
+  prismaMock.otpToken.aggregate.mockResolvedValue({ _sum: { attempts: null } });
   prismaMock.otpToken.update.mockResolvedValue({});
   prismaMock.otpToken.updateMany.mockResolvedValue({ count: 0 });
 });
@@ -145,5 +147,26 @@ describe('verifyOtp — lockout after repeated failures', () => {
     const wrote = updates.find((u: any) => u.data && u.data.lockedUntil);
     expect(wrote).toBeTruthy();
     expect(updates[0].data.attempts).toEqual({ increment: 1 });
+  });
+});
+
+describe('sendOtp — code length', () => {
+  const sentCode = () => argon2Mock.hash.mock.calls[0]![0] as string;
+
+  it('is 6 digits unless 4 are asked for, so rider app 1.2.0 keeps working', async () => {
+    await sendOtp({ phone: PHONE });
+    expect(sentCode()).toMatch(/^\d{6}$/);
+  });
+
+  it('is 4 digits when asked for', async () => {
+    await sendOtp({ phone: PHONE, digits: 4 });
+    expect(sentCode()).toMatch(/^\d{4}$/);
+  });
+
+  it('stops 4-digit codes for a number after 20 tries in a day', async () => {
+    prismaMock.otpToken.aggregate.mockResolvedValue({ _sum: { attempts: 20 } });
+    await expect(sendOtp({ phone: PHONE, digits: 4 })).rejects.toThrow('Too many codes were tried');
+    expect(prismaMock.otpToken.create).not.toHaveBeenCalled();
+    await expect(sendOtp({ phone: PHONE })).resolves.toMatchObject({ ok: true });
   });
 });

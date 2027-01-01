@@ -1,5 +1,5 @@
 /**
- * Login — step 2. Rider enters the 6-digit OTP; on success we store the Bearer
+ * Login — step 2. Rider enters the 4-digit OTP; on success we store the Bearer
  * token + profile and drop them into the app.
  *
  * When the backend runs with OTP_DEBUG_LOG=true (demo / pre-SMS-provider), or
@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useNoBugPicture } from '../../lib/bug-log';
 import { api, ApiError } from '../../lib/api';
+import { CODE_LENGTH } from '../../lib/code-in';
 import { canReadLoginCode, expectLoginCode, useLoginCode } from '../../lib/login-code';
 import { useAuth } from '../../lib/auth';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
@@ -45,7 +46,7 @@ export default function VerifyScreen() {
     if (devCode) setCode(devCode);
   }, [devCode]);
 
-  const valid = code.length === 6;
+  const valid = code.length === CODE_LENGTH;
 
   useLoginCode((c) => {
     setCode(c);
@@ -53,7 +54,7 @@ export default function VerifyScreen() {
   });
 
   async function onVerify(entered = code) {
-    if (entered.length !== 6 || submitting) return;
+    if (entered.length !== CODE_LENGTH || submitting) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -106,7 +107,7 @@ export default function VerifyScreen() {
           <View style={styles.heading}>
             <Text style={styles.title}>Enter your code</Text>
             <Text style={styles.subtitle}>
-              We sent a 6-digit code to{'\n'}
+              We sent a 4-digit code to{'\n'}
               <Text style={styles.phone}>{phone}</Text>
             </Text>
             {canReadLoginCode && !devCode ? (
@@ -131,16 +132,16 @@ export default function VerifyScreen() {
                 style={styles.input}
                 value={code}
                 onChangeText={(t) => {
-                  setCode(t.replace(/[^0-9]/g, '').slice(0, 6));
+                  setCode(t.replace(/[^0-9]/g, '').slice(0, CODE_LENGTH));
                   if (error) setError(null);
                 }}
-                placeholder="••••••"
+                placeholder="••••"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
                 // The phone offers the code from the text message above the keyboard.
                 textContentType="oneTimeCode"
                 autoComplete="sms-otp"
-                maxLength={6}
+                maxLength={CODE_LENGTH}
                 autoFocus={!devCode}
                 returnKeyType="go"
                 onSubmitEditing={() => onVerify()}

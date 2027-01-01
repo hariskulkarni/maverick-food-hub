@@ -15,6 +15,7 @@
 
 import type { DeviceContext } from './device-context';
 import { logRequest } from './bug-log';
+import { CODE_LENGTH } from './code-in';
 import { filePart } from './file-part';
 
 /**
@@ -397,7 +398,7 @@ export const api = {
   requestOtp: (phone: string) =>
     request<RequestOtpResponse>('/api/rider/auth/request-otp', {
       method: 'POST',
-      body: { phone },
+      body: { phone, digits: CODE_LENGTH },
       noAuth: true,
     }),
 

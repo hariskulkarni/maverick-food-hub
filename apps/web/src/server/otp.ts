@@ -57,6 +57,8 @@ const MAX_OTP_PER_HOUR_IP    = envInt('OTP_MAX_PER_HOUR_IP',    40);
 const MAX_OTP_PER_DAY_IP     = envInt('OTP_MAX_PER_DAY_IP',     100);
 const MAX_FAILED_VERIFY      = 5;
 const LOCKOUT_MS             = 30 * 60 * 1000;
+/** A 4-digit code is easier to guess, so a number with this many tries in a day gets no more of them. */
+const MAX_TRIES_PER_DAY_SHORT = 20;
 const SMS_DAILY_BUDGET       = envInt('SMS_DAILY_BUDGET',     1000); // total SMS the platform will send today
 const RATE_LIMITS_DISABLED   = process.env.OTP_RATE_LIMITS_DISABLED === 'true';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -117,11 +119,11 @@ if (IS_PROD && OTP_DEMO_MODE && !CODES_MAY_SURFACE) {
       : `phone ${MAX_OTP_PER_HOUR_PHONE}/hr ${MAX_OTP_PER_DAY_PHONE}/day · ip ${MAX_OTP_PER_HOUR_IP}/hr ${MAX_OTP_PER_DAY_IP}/day · platform ${SMS_DAILY_BUDGET}/day`;
   log.info(`[otp] rate-limit policy: ${policy}`);
 }
-function genCode(): string {
+function genCode(digits: 4 | 6): string {
   // H22: use a CSPRNG. Math.random() (V8 xorshift128+) is predictable from a run
   // of outputs an attacker can mint for their own number. randomInt's upper bound
-  // is exclusive → the 100000–999999 six-digit space, unbiased.
-  return String(randomInt(100000, 1000000));
+  // is exclusive → every code of that length without a leading zero, unbiased.
+  return String(randomInt(10 ** (digits - 1), 10 ** digits));
 }
 
 export type OtpMode = 'demo' | 'production';
@@ -316,6 +318,8 @@ export async function sendOtp(args: {
   ipAddress?: string;
   /** Which test-account roles may get the code on screen (default: CUSTOMER). */
   testAccountRoles?: Role[];
+  /** Rider pages and the rider app from 1.2.1 ask for 4. Rider app 1.2.0 and older take only 6. */
+  digits?: 4 | 6;
 }): Promise<{ ok: true; devCode?: string; testAccount?: true }> {
   // One spelling per number before any cooldown, cap or row, so "+91 98…" and "98…" share a counter.
   const phone = toIndianMobileE164(args.phone);
@@ -394,6 +398,12 @@ export async function sendOtp(args: {
         : 24 * 60 * 60;
       throw new OtpRateLimitedError(wait, `Daily code limit reached. Try again in ${humanWait(wait)}.`);
     }
+    if (args.digits === 4) {
+      const tries = await prisma.otpToken.aggregate({ where: { phone, purpose, createdAt: { gte: dayAgo }, attempts: { gt: 0 } }, _sum: { attempts: true } });
+      if ((tries._sum.attempts ?? 0) >= MAX_TRIES_PER_DAY_SHORT) {
+        throw new OtpRateLimitedError(24 * 60 * 60, 'Too many codes were tried for this number today. Try again tomorrow.');
+      }
+    }
     // Per-IP window limit
     if (ipKey) {
       const sentByIp = await prisma.otpToken.count({ where: { ipAddress: ipKey, createdAt: { gte: hourAgo } } });
@@ -414,7 +424,7 @@ export async function sendOtp(args: {
     if (sentTodayAll + 1 >= SMS_DAILY_BUDGET / 2) void alertBudgetHalfUsed(sentTodayAll + 1);
   }
   // ── Issue
-  const code = genCode();
+  const code = genCode(args.digits ?? 6);
   const codeHash = await argon2.hash(code);
   // Invalidate prior outstanding OTPs
   await prisma.otpToken.updateMany({
