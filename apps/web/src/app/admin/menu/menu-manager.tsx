@@ -19,6 +19,7 @@ import { BulkAddDialog, BulkEditDialog, send } from './bulk-dialogs';
 import { CategoriesEditor } from './categories-editor';
 import { MenuTools, type Tool } from './menu-tools';
 import { reportApiError } from '@/lib/api-error';
+import { hasPrice } from '@/lib/dish-price';
 import { markOf } from '@/lib/veg-mark';
 import { VegChoice, sureAboutVeg } from '@/components/veg-choice';
 import { WrongMarks } from './wrong-marks';
@@ -48,12 +49,16 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
   const [tab, setTab] = useState('items');
   const [inCategory, setInCategory] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [onlyUnpriced, setOnlyUnpriced] = useState(false);
   const [addingTo, setAddingTo] = useState<{ categoryId?: string } | null>(null);
   const [bulkEditing, setBulkEditing] = useState(false);
   const [tool, setTool] = useState<Tool | null>(null);
   // While Novaryq is the menu master, dishes come from there and not from a file.
   const canImport = !novaryq;
   const counts = useMemo(() => items.reduce<Record<string, number>>((m, i) => ({ ...m, [i.categoryId]: (m[i.categoryId] ?? 0) + 1 }), {}), [items]);
+
+  const unpriced = useMemo(() => new Set(items.filter((i) => !hasPrice(i)).map((i) => i.id)), [items]);
+  const showUnpriced = onlyUnpriced && unpriced.size > 0;
 
   // Drop stale selections if the list changes (e.g. after refresh removes some).
   useEffect(() => {
@@ -67,13 +72,14 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items.filter((i) => (!inCategory || i.categoryId === inCategory) && (!q || i.name.toLowerCase().includes(q)));
-  }, [items, inCategory, search]);
+    return items.filter((i) => (!showUnpriced || unpriced.has(i.id)) && (!inCategory || i.categoryId === inCategory) && (!q || i.name.toLowerCase().includes(q)));
+  }, [items, inCategory, search, showUnpriced, unpriced]);
   const hiddenSelected = selected.size - shown.filter((i) => selected.has(i.id)).length;
 
   function openCategory(id: string, selectAll: boolean) {
     setInCategory(id);
     setSearch('');
+    setOnlyUnpriced(false);
     setSelected(new Set(selectAll ? items.filter((i) => i.categoryId === id).map((i) => i.id) : []));
     setTab('items');
   }
@@ -117,6 +123,13 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
             <Plus className="size-4" /> New item
           </Button>
         </div>
+
+        {unpriced.size > 0 && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
+            <p>{unpriced.size === 1 ? '1 dish has no price.' : `${unpriced.size} dishes have no price.`} Customers cannot see or order a dish without a price.</p>
+            <Button size="sm" variant="outline" aria-pressed={showUnpriced} onClick={() => { setOnlyUnpriced(!showUnpriced); setInCategory(null); setSearch(''); }}>{showUnpriced ? 'Show all dishes' : 'Show dishes without a price'}</Button>
+          </div>
+        )}
 
         <div role="group" aria-label="Show category" className="mb-3 flex gap-2 overflow-x-auto pb-1">
           {[{ id: null, name: 'All' }, ...categories].map((c) => (
@@ -216,7 +229,7 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
                         <span translate="no">{it.name}</span>
                         {lockedIds.has(it.id) && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary align-middle">Novaryq</span>}
                       </div>
-                      <div className="text-xs text-muted-foreground">{cat?.name} · {it.prepTimeMin} min · {money(it.price)}</div>
+                      <div className="text-xs text-muted-foreground">{cat?.name} · {it.prepTimeMin} min · {unpriced.has(it.id) ? <span className="font-medium text-destructive">No price, hidden from customers</span> : money(it.price)}</div>
                     </div>
                   </label>
                   {/* Actions live OUTSIDE the label so clicking the switch

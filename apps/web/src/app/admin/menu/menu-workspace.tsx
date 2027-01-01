@@ -36,7 +36,10 @@ export async function MenuWorkspace({ branchId }: { branchId?: string }) {
   const items = await prisma.menuItem.findMany({
     where: { branchId: branch.id },
     orderBy: { sortOrder: 'asc' },
-    include: { variants: { select: { id: true, name: true, price: true }, orderBy: { sortOrder: 'asc' } } },
+    include: {
+      variants: { select: { id: true, name: true, price: true }, orderBy: { sortOrder: 'asc' } },
+      modifierGroups: { select: { required: true, minSelect: true, options: { select: { priceDelta: true } } } },
+    },
   });
 
   // Decorate each category with its server-resolved availability snapshot so

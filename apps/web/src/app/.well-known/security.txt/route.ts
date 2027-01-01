@@ -7,7 +7,7 @@ export function GET() {
   const expires = new Date(Date.now() + 180 * 86_400_000).toISOString();
   return new Response(
     [
-      `Contact: mailto:${brand.supportEmail}`,
+      `Contact: ${brand.supportEmail ? `mailto:${brand.supportEmail}` : `${brand.url}/contact`}`,
       `Expires: ${expires}`,
       'Preferred-Languages: en',
       `Canonical: ${brand.url}/.well-known/security.txt`,

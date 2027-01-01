@@ -1,3 +1,4 @@
+import { EmailOrForm } from '@/app/(customer)/privacy/email-or-form';
 import { brand } from '@/lib/brand';
 import { LegalLanguageNote } from '@/components/legal-language-note';
 
@@ -97,15 +98,17 @@ export default function DeliveryPolicyPage() {
         <section>
           <h2 className="display text-xl font-semibold">6. Questions</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            Email{' '}
-            <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">
-              {brand.supportEmail}
-            </a>
-            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'} You can also use the{' '}
-            <a href="/contact" className="text-primary underline">
-              contact page
-            </a>
-            .
+            <EmailOrForm verb="Email" email={brand.supportEmail} />
+            {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'}
+            {brand.supportEmail && (
+              <>
+                {' '}You can also use the{' '}
+                <a href="/contact" className="text-primary underline">
+                  contact page
+                </a>
+                .
+              </>
+            )}
           </p>
         </section>
       </div>

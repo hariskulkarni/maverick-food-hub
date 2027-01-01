@@ -75,8 +75,8 @@ export type SlideCtaStyle = 'primary' | 'secondary' | 'outline';
 export const SLIDE_CTA_STYLES = ['primary', 'secondary', 'outline'] as const;
 
 /** How the banner image fills its 2:1 box. Mirrors CSS object-fit. */
-export type SlideObjectFit = 'contain' | 'cover' | 'fill' | 'none';
-export const SLIDE_OBJECT_FITS = ['contain', 'cover', 'fill', 'none'] as const;
+export type SlideObjectFit = 'contain' | 'cover' | 'none';
+export const SLIDE_OBJECT_FITS = ['contain', 'cover', 'none'] as const;
 
 /** A hero/carousel slide can present a still image (default) or a video. */
 export type SlideMediaType = 'image' | 'video';
@@ -138,7 +138,6 @@ export interface CarouselSlide {
    *               behaviour)
    *   • cover   — fills the box, may crop. Use with focalPoint to control the
    *               crop anchor.
-   *   • fill    — stretches to fill exactly (distorts aspect ratio)
    *   • none    — original size, may overflow
    */
   objectFit: SlideObjectFit;
@@ -476,7 +475,7 @@ function parseSlide(s: unknown): CarouselSlide | null {
     ctaLabel: str(o.ctaLabel, 40),
     ctaHref: url(o.ctaHref),
     ctaStyle: oneOf<SlideCtaStyle>(o.ctaStyle, SLIDE_CTA_STYLES, 'primary'),
-    objectFit: oneOf<SlideObjectFit>(o.objectFit, SLIDE_OBJECT_FITS, 'contain'),
+    objectFit: oneOf<SlideObjectFit>(o.objectFit, SLIDE_OBJECT_FITS, 'contain'), // also for 'fill', which stretched pictures and is gone
     focalPoint: str(o.focalPoint, 40) || 'center',
     overlayPosition: oneOf<SlideOverlayPosition>(o.overlayPosition, SLIDE_OVERLAY_POSITIONS, 'bottom-left'),
     overlayDarkness: clampInt(o.overlayDarkness, 0, 100, 60),

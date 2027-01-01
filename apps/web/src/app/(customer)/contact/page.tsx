@@ -18,7 +18,8 @@ export const metadata = {
   description: `Get in touch with ${brand.name} — support, complaints and help for customers, restaurants and riders.`
 };
 
-export default function ContactPage() {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ topic?: string | string[] }> }) {
+  const { topic } = await searchParams;
   const waNumber = brand.supportWhatsapp?.replace(/\D/g, '') ?? null;
 
   return (
@@ -30,7 +31,17 @@ export default function ContactPage() {
         how to reach the right team.
       </p>
 
-      {/* Channels */}
+      {/* The way that always works, signed in or not: a ticket in /platform/support. */}
+      <section id="message" className="mt-8 scroll-mt-20">
+        <h2 className="display text-2xl font-semibold">Send us a message</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          You get a ticket number as soon as you send this. Our support team replies by email.
+        </p>
+        <ContactForm topic={topic} />
+      </section>
+
+      {/* Channels: only those that are set up */}
+      {(brand.supportPhone || waNumber || brand.supportEmail) && (
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         {brand.supportPhone && (
         <Card>
@@ -60,6 +71,7 @@ export default function ContactPage() {
           </CardContent>
         </Card>
         )}
+        {brand.supportEmail && (
         <Card>
           <CardContent className="p-5">
             <h3 className="font-semibold flex items-center gap-2">
@@ -73,7 +85,9 @@ export default function ContactPage() {
             </p>
           </CardContent>
         </Card>
+        )}
       </div>
+      )}
 
       {/* Routing block */}
       <section className="mt-12">
@@ -125,15 +139,6 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* Simple form */}
-      <section className="mt-12">
-        <h2 className="display text-2xl font-semibold">Send us a message</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          You get a ticket number as soon as you send this. Our support team replies by email.
-        </p>
-        <ContactForm />
-      </section>
-
       <section id="grievance" className="mt-12 scroll-mt-20">
         <h2 className="display text-2xl font-semibold">Complaints</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
@@ -149,8 +154,10 @@ export default function ContactPage() {
           <li>Not solved? Send the form again with your ticket number and say that you want a second review.</li>
         </ol>
         <p className="mt-3 text-sm text-muted-foreground">
-          You can also call the National Consumer Helpline on 1915. For privacy, email{' '}
-          <a href={`mailto:${brand.privacyEmail}`} className="text-primary underline">{brand.privacyEmail}</a>.
+          You can also call the National Consumer Helpline on 1915.{' '}
+          {brand.privacyEmail
+            ? <>For privacy, email <a href={`mailto:${brand.privacyEmail}`} className="text-primary underline">{brand.privacyEmail}</a>.</>
+            : <>For privacy, use the form above and choose &ldquo;Privacy or my data&rdquo;.</>}
         </p>
         <LegalIdentity className="mt-4" />
       </section>

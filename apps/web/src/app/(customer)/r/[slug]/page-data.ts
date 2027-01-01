@@ -30,7 +30,8 @@ import {
   isCategoryAvailableNow,
   isComboOrderable,
   servedAtTime,
-  formatNextOpenLabel
+  formatNextOpenLabel,
+  hasPriceWhere
 } from '@/server/category-availability';
 import { isBranchOpenAt, type BranchOpenStatus } from '@/server/operating-hours';
 import type { CategoryFabEntry } from './category-fab';
@@ -103,12 +104,10 @@ export interface RestaurantPageData {
 }
 
 /**
- * `notServed`: what to show while the dish is outside its hours, or has no price anywhere (checkout refuses it).
+ * `notServed`: what to show while the dish is outside its hours.
  * `orderLater`: it may still go in the cart, for a time when it is served.
  */
 export const dishHours = (dish: any, category: any, now: Date, canOrderForLater = false): { notServed: string | null; orderLater: boolean } => {
-  const prices = [dish.price, ...(dish.variants ?? []).map((v: any) => v.price), ...(dish.modifierGroups ?? []).flatMap((g: any) => g.options.map((o: any) => o.priceDelta))];
-  if (!prices.some((p) => Number(p) > 0)) return { notServed: 'Not available now', orderLater: false };
   const status = servedAtTime(dish, category, now);
   return {
     notServed: status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now',
@@ -212,7 +211,7 @@ export async function loadRestaurantPageData(slug: string, query = ''): Promise<
       orderBy: { sortOrder: 'asc' },
       include: {
         menuItems: {
-          where: { isAvailable: true },
+          where: { isAvailable: true, ...hasPriceWhere },
           orderBy: { sortOrder: 'asc' },
           include: {
             availabilities: true,

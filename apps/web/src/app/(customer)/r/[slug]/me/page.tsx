@@ -13,6 +13,7 @@
  */
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
+import { hasPriceWhere } from '@/server/category-availability';
 import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { MeClient } from './me-client';
@@ -123,12 +124,12 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
   const mostOrderedIds = mostOrderedRows.map((r) => r.menuItemId).filter((x): x is string => Boolean(x));
   const items = mostOrderedIds.length
     ? await prisma.menuItem.findMany({
-        where: { id: { in: mostOrderedIds } },
+        where: { id: { in: mostOrderedIds }, ...hasPriceWhere },
         include: {
           category: { include: { availabilities: true } },
           availabilities: true,
-          variants: { select: { price: true } },
-          modifierGroups: { select: { options: { select: { priceDelta: true } } } }
+          variants: { select: { id: true } },
+          modifierGroups: { select: { id: true } }
         }
       })
     : [];

@@ -69,6 +69,13 @@ function heroVideoInfo(raw: string): { kind: HeroVideoKind; id?: string; embedBa
   return { kind: 'file', fileUrl: v, mime };
 }
 
+/** A soft, blurred copy of the picture behind one that does not fill its box. */
+export function HeroBackdrop({ src, fit }: { src?: string; fit: HeroFit }) {
+  if (!src || fit === 'cover') return null;
+  /* eslint-disable-next-line @next/next/no-img-element */
+  return <img src={imageLoader({ src, width: 64 })} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />;
+}
+
 /** Video layer for a hero slide: <video> for direct files, <iframe> for
  *  YouTube/Vimeo, poster/image fallback when autoplay is suppressed. */
 function HeroSlideVideo({ s, active, mediaCls, alt, playback }: { s: HeroCarouselSlide; active: boolean; mediaCls: string; alt: string; playback: Playback }) {
@@ -121,7 +128,7 @@ function HeroSlideVideo({ s, active, mediaCls, alt, playback }: { s: HeroCarouse
       }}
       suppressHydrationWarning
       className={`absolute inset-0 h-full w-full ${mediaCls}`}
-      style={{ backgroundColor: '#000' }}
+      style={{ backgroundColor: s.poster ? undefined : '#000' }}
       poster={videoPoster}
       autoPlay={autoplay}
       loop={s.videoLoop ?? true}
@@ -245,6 +252,7 @@ export function StorefrontHeroCarousel({
                 aria-label={`${i + 1} of ${count}`}
                 aria-hidden={!active}
               >
+                {near(i) && <HeroBackdrop src={s.mediaType === 'video' ? s.poster : s.src} fit={imageFit} />}
                 {!near(i) ? null : s.mediaType === 'video' && s.videoSrc ? (
                   <HeroSlideVideo playback={playback} s={s} active={active} mediaCls={`${HERO_FIT_CLASS[imageFit]} ${HERO_POSITION_CLASS[imagePosition]}`} alt={`${alt} — ${s.headline ?? `promotion ${i + 1}`}`} />
                 ) : (

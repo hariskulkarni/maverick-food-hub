@@ -10,6 +10,8 @@ vi.mock('@/server/rider-push', () => ({ notifyRidersOfNewOrder: vi.fn(async () =
 vi.mock('@/server/batch-dispatch', () => ({ maybeOfferAsBatch: vi.fn(async () => undefined) }));
 vi.mock('@/server/operating-hours', () => ({ isBranchOpenAt: () => ({ isOpen: true, label: 'Open' }), isScheduledTimeInsideOpenWindow: () => true }));
 
+import { hasPrice } from '@/lib/dish-price';
+import { hasPriceWhere } from '@/server/category-availability';
 import { quoteCart } from '@/server/checkout-quote';
 import { prisma } from '@/server/db';
 import { placeOrder } from '@/server/orders';
@@ -36,4 +38,28 @@ it('refused at ₹0, accepted once a priced size is chosen', async () => {
   const size = await prisma.menuItemVariant.create({ data: { menuItemId: dish.id, name: 'Full', price: 200, isDefault: true } });
   const placed = await order([{ menuItemId: dish.id, quantity: 1, selectedVariantId: size.id }]);
   expect(Number(placed.order.subtotal)).toBe(200);
+});
+
+it('the database filter and hasPrice agree on which dishes have a price', async () => {
+  const id = uid();
+  const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `upf-${id}@test.invalid` } });
+  const r = await prisma.restaurant.create({ data: { slug: `upf-${id}`, name: `UPF ${id}`, ownerUserId: owner.id } });
+  const b = await prisma.branch.create({ data: { restaurantId: r.id, name: 'Main', slug: `upfb-${id}`, line1: 'x', city: 'y', postalCode: '560001' } });
+  const c = await prisma.category.create({ data: { branchId: b.id, name: 'Mains', slug: `m-${id}` } });
+  const dish = (name: string, price: number, sizes: number[] = [], option?: { required: boolean; priceDelta: number }) => prisma.menuItem.create({ data: {
+    branchId: b.id, categoryId: c.id, name, slug: `${name}-${id}`, price,
+    variants: { create: sizes.map((s, i) => ({ name: `S${i}`, price: s })) },
+    modifierGroups: { create: option ? [{ name: 'G', required: option.required, options: { create: [{ name: 'O', priceDelta: option.priceDelta }] } }] : [] },
+  } });
+  await dish('plain', 100);
+  await dish('sized', 0, [0, 200]);
+  await dish('built', 0, [], { required: true, priceDelta: 50 });
+  await dish('zero', 0);
+  await dish('zero-sizes', 100, [0, 0]);
+  await dish('extra-only', 0, [], { required: false, priceDelta: 30 });
+  const include = { variants: true, modifierGroups: { include: { options: true } } };
+  const all = await prisma.menuItem.findMany({ where: { branchId: b.id }, include });
+  const listed = await prisma.menuItem.findMany({ where: { branchId: b.id, ...hasPriceWhere }, select: { name: true } });
+  expect(listed.map((d) => d.name).sort()).toEqual(['built', 'plain', 'sized']);
+  expect(all.filter(hasPrice).map((d) => d.name).sort()).toEqual(['built', 'plain', 'sized']);
 });
