@@ -9,6 +9,7 @@
  *   2. Open an OrderEscalation (CUSTOMER_UNREACHABLE, HIGH) so it lights
  *      up live-ops immediately.
  *   3. Record the rider's note on the assignment for context.
+ *   4. Push to platform staff and the restaurant.
  *
  * Tenancy: rider must own the assignment.
  */
@@ -17,6 +18,7 @@ import { z } from 'zod';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { transitionOrder, OrderTransitionError } from '@/server/orders';
+import { pushCustomerUnreachableToStaff } from '@/server/push/staff-orders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -78,6 +80,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
     });
   }
+
+  void pushCustomerUnreachableToStaff(a.orderId);
 
   return Response.json({ ok: true, orderStatus: 'CUSTOMER_UNREACHABLE' });
 }
