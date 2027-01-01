@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { useCart } from '../cart-context';
+import { COUPON_KEY, useCart } from '../cart-context';
 import { toast } from 'sonner';
 import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
 import { launchPayment } from '@/lib/launch-payment';
@@ -117,7 +117,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   // reflected in the real order total (the cart stashes it in localStorage).
   useEffect(() => {
     try {
-      const carried = window.localStorage.getItem('flavrly_coupon');
+      const carried = window.localStorage.getItem(COUPON_KEY);
       if (carried) {
         setCoupon(carried);
         setAppliedCoupon(carried);
@@ -238,7 +238,13 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   }
 
   async function applyCoupon() {
-    setAppliedCoupon(coupon.trim().toUpperCase() || null);
+    const code = coupon.trim().toUpperCase() || null;
+    setAppliedCoupon(code);
+    // The cart shows the same code.
+    try {
+      if (code) window.localStorage.setItem(COUPON_KEY, code);
+      else window.localStorage.removeItem(COUPON_KEY);
+    } catch {}
   }
 
   async function placeOrder() {
@@ -282,7 +288,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
           selectedVariantId: l.selectedVariantId ?? undefined,
           selectedModifierOptionIds: l.selectedModifierOptionIds ?? undefined
         })),
-        couponCode: appliedCoupon || pricing?.autoCoupon || undefined,
+        // Only a code that the price on this page includes, typed or automatic.
+        couponCode: pricing?.code?.applied ? pricing.code.code : undefined,
         paymentMethod: method,
         paymentRail: viaYoupi ? 'youpi' : undefined,
         customerNotes: notes,
@@ -325,7 +332,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         setPlacedStatusHref(`/checkout/payment-status?orderId=${encodeURIComponent(data.orderId)}${data.payment.providerName === 'youpi' ? '&provider=youpi' : ''}`);
       }
       clear();
-      try { window.localStorage.removeItem('flavrly_coupon'); } catch {}
+      try { window.localStorage.removeItem(COUPON_KEY); } catch {}
       // Surface the pickup handover code immediately on a successful pickup order.
       if (data.fulfillmentType === 'PICKUP' && data.pickupCode) {
         toast.success(`Order placed! Your pickup code is ${data.pickupCode}`);
@@ -459,21 +466,15 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
               <Input placeholder="WELCOME50" value={coupon} onChange={(e) => setCoupon(e.target.value)} />
               <Button onClick={applyCoupon} variant="outline">Apply</Button>
             </div>
-            {/* "Applied" reflects the TOTAL discount (legacy coupon + new offer
-                engine), since codes like TEST99 live in the Offer engine and
-                never set the legacy couponApplied flag. */}
             {pricing?.autoCoupon && pricing.couponApplied && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <p className="text-success">✓ Code {pricing.autoCoupon} added for you. You save {exactMoney(pricing.discountAmount)}</p>
                 <Button size="sm" variant="ghost" onClick={() => setAutoDeclined(true)}>Remove</Button>
               </div>
             )}
-            {appliedCoupon && pricing && pricing.discountAmount > 0 && (
-              <p className="mt-2 text-sm text-success">✓ Discount applied — you saved {exactMoney(pricing.discountAmount)}</p>
-            )}
-            {appliedCoupon && pricing && pricing.discountAmount === 0 && (
-              <p className="mt-2 text-sm text-destructive">Code "{appliedCoupon}" doesn't apply to this order.</p>
-            )}
+            {appliedCoupon && pricing?.code && (pricing.code.applied
+              ? <p className="mt-2 text-sm text-success">{pricing.code.freeDelivery ? <>✓ Delivery is free with this code.</> : <>✓ Code applied. You save {exactMoney(pricing.code.amountOff)}</>}</p>
+              : <p role="alert" className="mt-2 text-sm text-destructive">{pricing.code.message}</p>)}
           </CardContent>
         </Card>
 
@@ -575,7 +576,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
                   <Row label="Restaurant Packaging" value={exactMoney(pricing.packagingFee)} />
                 )}
                 {isDelivery && (
-                  <Row label={`Delivery${pricing.distanceKm ? ` (~${pricing.distanceKm} km)` : ''}`} value={pricing.deliveryFee === 0 && pricing.zone ? 'Free' : exactMoney(pricing.deliveryFee)} />
+                  <Row label={`Delivery${pricing.distanceKm ? ` (~${pricing.distanceKm} km)` : ''}`} value={pricing.deliveryFee === 0 && (pricing.zone || pricing.code?.freeDelivery) ? 'Free' : exactMoney(pricing.deliveryFee)} />
                 )}
                 {isDelivery && pricing.zone && (
                   <p className="text-xs text-muted-foreground">

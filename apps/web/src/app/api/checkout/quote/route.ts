@@ -4,6 +4,7 @@ import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { quoteCart } from '@/server/checkout-quote';
 import { parseOrJsonError } from '@/server/zod-helpers';
+import { rateLimit } from '@/server/http/rate-limit';
 
 const Body = z.object({
   branchId: z.string(),
@@ -13,8 +14,9 @@ const Body = z.object({
     selectedVariantId: z.string().optional().nullable(),
     selectedModifierOptionIds: z.array(z.string()).max(50).optional()
   })).max(100),
-  couponCode: z.string().optional(),
+  couponCode: z.string().max(64).optional(),
   autoCoupon: z.boolean().optional(),
+  listOffers: z.boolean().optional(),
   walletApply: z.number().nonnegative().optional(),
   loyaltyApply: z.number().nonnegative().optional()
 });
@@ -27,7 +29,12 @@ export async function POST(req: NextRequest) {
   // another customer's address (and its coordinates) by id.
   const { addressId, ...body } = parsed;
   const customerId = session?.user?.id ?? null;
+  if (body.couponCode && customerId) {
+    // Per person, on any network: stops guessing codes. Wide enough for a cart that asks again on every change.
+    const rl = await rateLimit(req, { name: 'offer-code', limit: 60, windowMs: 60_000, key: customerId, ignoreIp: true });
+    if (!rl.ok) return rl.response;
+  }
   const address = addressId && customerId ? await prisma.address.findFirst({ where: { id: addressId, userId: customerId } }) : null;
   const quote = await quoteCart({ ...body, customerId, address });
-  return 'error' in quote ? Response.json(quote, { status: 400 }) : Response.json(quote);
+  return 'error' in quote ? Response.json(quote, { status: 400 }) : Response.json({ ...quote, signedIn: !!customerId });
 }

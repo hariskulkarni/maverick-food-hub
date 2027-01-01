@@ -1405,6 +1405,7 @@
  "{0} You can add the full menu after approval — this is just so customers see real dishes when your page goes live. After approval, the setup guide lets you load a full cuisine template or import a spreadsheet.{1}": "{0} పూర్తి మెనూ ఆమోదం తర్వాత జోడించవచ్చు. మీ పేజీ ప్రారంభమైనప్పుడు కస్టమర్లకు నిజమైన ఐటమ్స్ కనిపించడానికే ఇది. ఆమోదం తర్వాత, సెటప్ గైడ్‌లో పూర్తి మెనూ టెంప్లేట్ పెట్టుకోవచ్చు లేదా స్ప్రెడ్‌షీట్ ఇంపోర్ట్ చేయవచ్చు.{1}",
  "{0} You can pay from your order page.": "{0} మీ ఆర్డర్ పేజీ నుంచి చెల్లించవచ్చు.",
  "{0} applied — {1} off": "{0} వర్తించింది. {1} తగ్గింది",
+ "{0} applied: free delivery": "{0} వర్తించింది: ఉచిత డెలివరీ",
  "{0} balance · {1} order{2} left": "బ్యాలెన్స్ {0} · ఇంకా {1} {1|ఆర్డర్|ఆర్డర్లు}",
  "{0} by phone or message. Type them only in your own bank or UPI app.": "{0}, ఫోన్‌లో గానీ మెసేజ్‌లో గానీ. వాటిని మీ సొంత బ్యాంక్ లేదా UPI యాప్‌లో మాత్రమే టైప్ చేయండి.",
  "{0} day{1} ago": "{0} {0|రోజు|రోజుల} క్రితం",
@@ -1492,7 +1493,9 @@
  "← Add more items": "← మరిన్ని ఐటమ్స్ జోడించండి",
  "← Back to sign in": "← సైన్ ఇన్‌కు వెనక్కి",
  "← back": "← వెనక్కి",
+ "✓ Code applied. You save {0}": "✓ కోడ్ వర్తించింది. మీకు {0} ఆదా",
  "✓ Code {0} added for you. You save {1}": "✓ మీ కోసం {0} కోడ్ జోడించాం. మీకు {1} ఆదా",
+ "✓ Delivery is free with this code.": "✓ ఈ కోడ్‌తో డెలివరీ ఉచితం.",
  "✓ Discount applied — you saved {0}": "✓ డిస్కౌంట్ వర్తించింది. మీకు {0} ఆదా",
  "✓ Installed successfully": "✓ ఇన్‌స్టాల్ పూర్తయింది"
 }

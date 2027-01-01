@@ -6,7 +6,8 @@ const h = vi.hoisted(() => ({
     branch: { findUniqueOrThrow: vi.fn() },
     address: { findFirst: vi.fn() },
     combo: { findFirst: vi.fn() },
-    coupon: { findUnique: vi.fn() },
+    coupon: { findUnique: vi.fn(), findMany: vi.fn() },
+    couponRedemption: { count: vi.fn() },
     menuItem: { findFirst: vi.fn() }
   },
   rules: vi.fn(),

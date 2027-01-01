@@ -4,6 +4,7 @@
 import { routeDistance } from './geo/routing';
 import type { PickResult } from './offers';
 import { pricing, type OfferReward, type PricingInputs } from './pricing';
+import { clampTwo } from '@/lib/utils';
 
 type Winner = PickResult['winners'][number];
 
@@ -19,13 +20,18 @@ export function chooseDiscounts<C extends NonNullable<PricingInputs['coupon']>>(
   auto: Winner[];
   typed: Winner | null;
   coupon: C | null;
+  /** What delivery costs without any discount: a free-delivery reward is worth this much. */
+  deliveryFee?: number;
 }): { offers: ReturnType<typeof reward>[]; coupon: C | null } {
   const typed = d.typed && !d.auto.some((w) => w.offer.id === d.typed!.offer.id) ? d.typed : null;
-  const worth = (offers: Winner[], coupon: C | null = null) =>
-    pricing({
-      lines: [{ unitPrice: d.subtotal, quantity: 1 }], taxRatePct: 0, baseDeliveryFee: 0, perKmDeliveryFee: 0,
+  const fee = d.deliveryFee ?? 0;
+  const worth = (offers: Winner[], coupon: C | null = null) => {
+    const p = pricing({
+      lines: [{ unitPrice: d.subtotal, quantity: 1 }], taxRatePct: 0, baseDeliveryFee: fee, perKmDeliveryFee: 0,
       offers: offers.map(reward), coupon,
-    }).discountAmount;
+    });
+    return clampTwo(p.discountAmount + fee - p.deliveryFee);
+  };
 
   let offers = d.auto;
   if (typed) {
@@ -34,7 +40,17 @@ export function chooseDiscounts<C extends NonNullable<PricingInputs['coupon']>>(
   }
   const couponWorth = d.coupon ? worth([], d.coupon) : 0;
   if (couponWorth > 0 && couponWorth >= worth(offers)) return { offers: [], coupon: d.coupon };
-  return { offers: offers.map(reward), coupon: null };
+  // Together never more than the food: the rows shown and the redemptions stored add up to the discount.
+  let left = d.subtotal;
+  return {
+    offers: offers.map(reward).flatMap((o) => {
+      if (o.breakdown.type === 'FREE_DELIVERY') return [o];
+      const amountOff = clampTwo(Math.min(o.amountOff, left));
+      left -= amountOff;
+      return amountOff > 0 ? [{ ...o, amountOff }] : [];
+    }),
+    coupon: null,
+  };
 }
 
 export const PIN_REQUIRED = 'Please set this address on the map. We need its location to check that we deliver there and to work out the delivery fee.';

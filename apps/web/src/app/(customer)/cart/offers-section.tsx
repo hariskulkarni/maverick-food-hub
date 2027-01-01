@@ -1,48 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, Tag, Percent, Gift, Check, X, ChevronRight, Crown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { money } from '@/lib/utils';
-import { useCart } from '../cart-context';
-
-interface OfferLike {
-  id: string;
-  name: string;
-  description?: string | null;
-  type: string;
-  code?: string | null;
-  percentOff?: number | null;
-  flatOff?: string | number | null;
-  minOrderAmount?: string | number | null;
-  autoApply?: boolean;
-}
-
-interface EvaluationEntry {
-  offer: OfferLike;
-  result:
-    | { eligible: true; amountOff: number; affectedItemIds: string[]; breakdown: Record<string, unknown> }
-    | { eligible: false; reason: string };
-  customerRedemptions?: number;
-}
-
-interface EligibleResponse {
-  bestPick: {
-    winners: { offer: OfferLike; result: { eligible: true; amountOff: number } }[];
-    totalAmountOff: number;
-  };
-  evaluations: EvaluationEntry[];
-}
-
-interface ApplyCodeResponse {
-  winner: { offer: OfferLike; result: { eligible: true; amountOff: number } } | null;
-  evaluation: EvaluationEntry | null;
-  customerOrderCount: number;
-  error?: string;
-}
+import { humanizeReason } from '@/lib/offer-reason';
+import type { CartQuote } from './use-cart-quote';
 
 function iconForType(type: string) {
   switch (type) {
@@ -63,185 +29,49 @@ function iconForType(type: string) {
   }
 }
 
-/**
- * Make a server-side eligibility reason human-readable. The resolver returns
- * messages like "cart subtotal must be at least ₹500" — those are fine to
- * surface as-is. We rewrite a few jargony ones and also detect close-but-
- * not-quite cases so we can show "Add ₹X more to unlock".
- */
-function humanizeReason(reason: string): { msg: string; isUpsell: boolean } {
-  // Resolver pattern: "cart subtotal must be at least ₹500"
-  const minMatch = reason.match(/at least ₹(\d+(?:\.\d+)?)/);
-  if (minMatch) {
-    return { msg: `Add more items to reach ₹${minMatch[1]}`, isUpsell: true };
-  }
-  // Resolver pattern: "add ₹150 more to qualify"
-  if (/add ₹\d+/i.test(reason)) {
-    return { msg: reason.charAt(0).toUpperCase() + reason.slice(1), isUpsell: true };
-  }
-  if (/per-customer limit/i.test(reason)) return { msg: "You've already used this offer", isUpsell: false };
-  if (/usage limit/i.test(reason)) return { msg: 'This offer has been fully claimed', isUpsell: false };
-  if (/expired/i.test(reason)) return { msg: 'Offer expired', isUpsell: false };
-  if (/not started/i.test(reason)) return { msg: 'Offer not active yet', isUpsell: false };
-  if (/different restaurant|different branch/i.test(reason)) return { msg: 'Not valid here', isUpsell: false };
-  if (/first-order/i.test(reason)) return { msg: 'For first-time customers only', isUpsell: false };
-  if (/prior order/i.test(reason)) return { msg: reason, isUpsell: false };
-  if (/redeemable on/i.test(reason)) return { msg: reason, isUpsell: false };
-  if (/add .* to qualify/i.test(reason)) return { msg: reason, isUpsell: true };
-  return { msg: reason, isUpsell: false };
-}
-
 export interface OffersSectionProps {
-  branchId: string | null;
-  /** Reports total offer savings (auto-applied + non-duplicate coupon) upward,
-   *  so the cart can celebrate the combined savings. */
-  onSavings?: (amount: number) => void;
+  quote: CartQuote | null;
+  loading: boolean;
+  /** The entered code, as stored for checkout. */
+  enteredCode: string | null;
+  onCode: (code: string | null) => void;
 }
 
-export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
-  const { lines, subtotal } = useCart();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<EligibleResponse | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [signedOut, setSignedOut] = useState(false);
+/** Shows the discounts of the cart's quote. It works nothing out itself. */
+export function OffersSection({ quote, loading, enteredCode, onCode }: OffersSectionProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
 
-  // Coupon-code state (in-memory so it survives re-renders within this route).
-  const [code, setCode] = useState('');
-  const [applying, setApplying] = useState(false);
-  const [appliedCode, setAppliedCode] = useState<{
-    code: string;
-    name: string;
-    amountOff: number;
-    offerId: string;
-  } | null>(null);
-  const [codeError, setCodeError] = useState<string | null>(null);
-
-  // Build the cart payload — only menu-item lines are eligible for offers.
-  const cartPayload = useMemo(
-    () =>
-      lines
-        .filter((l) => l.kind === 'item')
-        .map((l) => ({
-          menuItemId: l.refId,
-          unitPrice: l.unitPrice,
-          quantity: l.quantity
-        })),
-    [lines]
-  );
-
-  // Re-fetch eligible offers whenever the cart changes.
-  useEffect(() => {
-    if (cartPayload.length === 0) {
-      setData(null);
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    fetch('/api/customer/offers/eligible', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ branchId, cart: cartPayload })
-    })
-      .then((r) => {
-        if (!cancelled) setSignedOut(r.status === 401);
-        return r.ok ? r.json() : null;
-      })
-      .then((d: EligibleResponse | null) => {
-        if (cancelled) return;
-        setData(d);
-      })
-      .catch(() => {
-        if (!cancelled) setData(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [branchId, JSON.stringify(cartPayload)]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const winners = data?.bestPick?.winners ?? [];
-  const totalSaved = data?.bestPick?.totalAmountOff ?? 0;
-  const winnerIds = new Set(winners.map((w) => w.offer.id));
-
-  // Total offer savings to surface to the cart: auto-applied best-pick plus an
-  // applied coupon ONLY when it isn't already counted among the auto winners
-  // (avoids double-counting a code that the resolver also auto-picked).
-  const reportedSavings =
-    totalSaved + (appliedCode && !winnerIds.has(appliedCode.offerId) ? appliedCode.amountOff : 0);
-  useEffect(() => {
-    onSavings?.(reportedSavings);
-  }, [reportedSavings, onSavings]);
-
-  // Bucket evaluations:
-  //   - Available to claim: eligible but not auto-picked (often code-only)
-  //   - Coming up: ineligible but the resolver hinted an upsell
-  const evaluations = data?.evaluations ?? [];
-  const available = evaluations.filter(
-    (e) => e.result.eligible && !winnerIds.has(e.offer.id)
-  );
-  const upcoming = evaluations
-    .filter((e) => !e.result.eligible)
-    .map((e) => ({ entry: e, parsed: !e.result.eligible ? humanizeReason(e.result.reason) : null }))
+  const verdict = quote?.code ?? null;
+  const applied = verdict?.applied ? verdict : null;
+  const winners = (quote?.offerBreakdown ?? []).filter((o) => o.id !== applied?.offerId);
+  const totalSaved = winners.reduce((s, o) => s + o.amountOff, 0);
+  // Only what the customer can act on: an offer with a code they have not entered yet.
+  const available = (quote?.offerList ?? []).filter((e) => e.result.eligible && e.offer.code && e.offer.id !== verdict?.offerId);
+  const upcoming = (quote?.offerList ?? [])
+    .map((entry) => ({ entry, parsed: entry.result.eligible ? null : humanizeReason(entry.result.reason) }))
     .filter((x) => x.parsed?.isUpsell)
     .slice(0, 3);
 
-  const applyCode = async () => {
-    const trimmed = code.trim();
-    if (!trimmed) return;
-    setApplying(true);
-    setCodeError(null);
-    try {
-      const res = await fetch('/api/customer/offers/apply-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: trimmed, branchId, cart: cartPayload })
-      });
-      if (res.status === 401) {
-        setAppliedCode(null);
-        setCodeError('Please sign in to use a coupon code.');
-        return;
-      }
-      const payload: ApplyCodeResponse = await res.json();
-      if (!res.ok || !payload.winner) {
-        const reason = payload.evaluation && !payload.evaluation.result.eligible
-          ? humanizeReason(payload.evaluation.result.reason).msg
-          : payload.error || 'Code is invalid or not applicable';
-        setAppliedCode(null);
-        setCodeError(reason);
-        return;
-      }
-      setAppliedCode({
-        code: trimmed.toUpperCase(),
-        name: payload.winner.offer.name,
-        amountOff: payload.winner.result.amountOff,
-        offerId: payload.winner.offer.id
-      });
-      setCode('');
-      // Hand the applied code off to checkout so it carries through and the
-      // discount is reflected in the real order total (not just the cart).
-      try { window.localStorage.setItem('flavrly_coupon', trimmed.toUpperCase()); } catch {}
-    } catch {
-      setCodeError('Could not apply code — please try again');
-    } finally {
-      setApplying(false);
-    }
+  const code = draft ?? enteredCode ?? '';
+  const applying = loading && !!enteredCode;
+  // Said about the stored code, until the customer types another one.
+  const codeError = !loading && enteredCode && code === enteredCode && !verdict?.applied ? verdict?.message : null;
+  const expanded = opened || !!enteredCode;
+  const applyCode = () => {
+    if (!code.trim()) return;
+    onCode(code);
+    setDraft(null);
   };
 
-  // No offers and cart not empty? Render nothing rather than an empty card.
   const showAuto = winners.length > 0;
   const showAvailable = available.length > 0;
   const showUpcoming = upcoming.length > 0;
-  const showAnything = loading || showAuto || showAvailable || showUpcoming || appliedCode || true;
-  // "true" because the coupon input is always available.
-  if (!showAnything) return null;
 
   return (
     <div className="rounded-xl border bg-card overflow-hidden">
       {/* Auto-applied banner */}
-      {loading ? (
+      {!quote && loading ? (
         <div className="p-4 border-b">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="mt-2 h-4 w-24" />
@@ -260,11 +90,11 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
               <div className="mt-1 flex flex-wrap gap-1">
                 {winners.map((w) => (
                   <span
-                    key={w.offer.id}
+                    key={w.id}
                     className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 text-[11px] font-medium"
                   >
                     <Tag className="size-3" />
-                    {w.offer.name}
+                    {w.name}
                   </span>
                 ))}
               </div>
@@ -275,35 +105,34 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
 
       {/* Coupon code input */}
       <div className="p-4 border-b">
-        {appliedCode ? (
+        {applied ? (
           <div className="flex items-center justify-between gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2">
             <div className="flex items-center gap-2 min-w-0">
               <Check className="size-4 text-success shrink-0" />
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-success truncate">
-                  {appliedCode.code} applied — {money(appliedCode.amountOff)} off
+                  {applied.freeDelivery ? <>{applied.code} applied: free delivery</> : <>{applied.code} applied — {money(applied.amountOff)} off</>}
                 </div>
-                <div className="text-[11px] text-muted-foreground truncate" translate="no">{appliedCode.name}</div>
+                {applied.name && <div className="text-[11px] text-muted-foreground truncate" translate="no">{applied.name}</div>}
               </div>
             </div>
-            <button
-              type="button"
-              className="text-muted-foreground hover:text-foreground"
-              aria-label="Remove applied code"
-              onClick={() => {
-                setAppliedCode(null);
-                setCodeError(null);
-                try { window.localStorage.removeItem('flavrly_coupon'); } catch {}
-              }}
-            >
-              <X className="size-4" />
-            </button>
+            {/* A coupon that came by itself is not stored; checkout lets the customer take it off. */}
+            {enteredCode && (
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground"
+                aria-label="Remove applied code"
+                onClick={() => onCode(null)}
+              >
+                <X className="size-4" />
+              </button>
+            )}
           </div>
         ) : (
           <>
             <button
               type="button"
-              onClick={() => setExpanded((v) => !v)}
+              onClick={() => { if (enteredCode) onCode(null); setDraft(null); setOpened(!expanded); }}
               className="w-full flex items-center justify-between gap-2 text-sm font-medium"
               aria-expanded={expanded}
             >
@@ -320,7 +149,7 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
                   <Input
                     placeholder="Enter code"
                     value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    onChange={(e) => setDraft(e.target.value.toUpperCase())}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
@@ -335,7 +164,7 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
                   </Button>
                 </div>
                 {codeError && (
-                  <div className="mt-2 text-xs text-destructive flex items-start gap-1">
+                  <div role="alert" className="mt-2 text-xs text-destructive flex items-start gap-1">
                     <X className="size-3.5 mt-0.5 shrink-0" /> {codeError}
                   </div>
                 )}
@@ -412,11 +241,11 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
       )}
 
       {/* Subtle subtotal hint if nothing else to show */}
-      {!loading && !showAuto && !showAvailable && !showUpcoming && !appliedCode && (
+      {quote && !showAuto && !showAvailable && !showUpcoming && !applied && (
         <div className="p-4 text-xs text-muted-foreground text-center">
-          {signedOut
+          {!quote.signedIn
             ? <><Link href="/login?role=customer&next=/cart" className="text-primary underline">Sign in</Link> to see offers and use a code.</>
-            : <>No active offers right now. Subtotal: {money(subtotal)}</>}
+            : <>No active offers right now. Subtotal: {money(quote.subtotal)}</>}
         </div>
       )}
     </div>

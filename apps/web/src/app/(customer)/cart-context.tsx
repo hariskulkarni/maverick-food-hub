@@ -60,6 +60,9 @@ const Ctx = createContext<CartCtx | null>(null);
 
 const KEY = 'restaurant.cart.v1';
 
+/** The code the customer entered, or brought from a poster. Cart and checkout check it with the server on every change. */
+export const COUPON_KEY = 'flavrly_coupon';
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -68,6 +71,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) setLines(JSON.parse(raw));
+      // A campaign poster opens /r/<restaurant>?code=SAVE20.
+      const code = window.location.pathname.startsWith('/r/') && new URLSearchParams(window.location.search).get('code')?.trim();
+      if (code && code.length <= 64) localStorage.setItem(COUPON_KEY, code.toUpperCase());
     } catch {}
     setHydrated(true);
   }, []);

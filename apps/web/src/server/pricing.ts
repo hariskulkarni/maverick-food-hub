@@ -107,8 +107,12 @@ export function pricing(inp: PricingInputs): PricingResult {
       { lat: inp.delivery.lat, lng: inp.delivery.lng }
     );
   }
+  // A free-delivery reward waives the fee; it takes nothing off the food.
+  const waivesFee = (o: OfferReward) => o.breakdown?.type === 'FREE_DELIVERY';
   const deliveryFee =
-    inp.deliveryFeeOverride != null
+    inp.offers?.some(waivesFee)
+      ? 0
+      : inp.deliveryFeeOverride != null
       ? clampTwo(Math.max(0, inp.deliveryFeeOverride))
       : clampTwo(inp.baseDeliveryFee + inp.perKmDeliveryFee * Math.max(0, distanceKm - 1));
   // Flat packaging charge. Treated like the delivery fee — added to the amount
@@ -129,7 +133,7 @@ export function pricing(inp: PricingInputs): PricingResult {
   const offerBreakdown = (inp.offers ?? [])
     .filter((o) => o && o.amountOff > 0)
     .map((o) => ({ id: o.id, name: o.name, amountOff: clampTwo(o.amountOff), breakdown: o.breakdown ?? null }));
-  const offerDiscount = clampTwo(offerBreakdown.reduce((s, o) => s + o.amountOff, 0));
+  const offerDiscount = clampTwo(offerBreakdown.reduce((s, o) => (waivesFee(o) ? s : s + o.amountOff), 0));
 
   // Combined discount, capped at subtotal so a generous offer+coupon stack
   // can never make the discount exceed what the customer is paying for items.

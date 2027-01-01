@@ -14,7 +14,7 @@ import { prisma } from './db';
 import { publish } from './realtime';
 import { notify } from './notifications';
 import { genDeliveryOtp, genOrderCode, STATUS_LABELS } from '@/lib/utils';
-import { pricing, type OfferReward } from './pricing';
+import { pricing } from './pricing';
 import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './payments/online';
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
@@ -22,7 +22,7 @@ import { youpiEnabledForRestaurant } from './payments';
 import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
 import { log } from './log';
 import { brand } from '@/lib/brand';
-import { assertFirstOrder, firstOrderUsed, loadAndApplyOffers, loadOfferByCode, lockCustomer, recordRedemption, type OfferCartLine } from './offers';
+import { assertFirstOrder, lockCustomer, recordRedemption } from './offers';
 import { audit } from './audit';
 import { notifyRidersOfNewOrder } from './rider-push';
 import { maybeOfferAsBatch } from './batch-dispatch';
@@ -38,10 +38,10 @@ import { pushOrderMilestone } from './push/milestones';
 import { pushNewOrderToStaff } from './push/staff-orders';
 import { requestFeedbackOnDelivered } from './reviews/feedback-request';
 import { resolveLineSelections } from './menu-selections';
-import { isFirstOrderCoupon, isLegacyCouponUsable } from './coupons';
+import { resolveDiscounts } from './discounts';
 import { groupOrderChannel } from './group-scope';
 import { resolveDeliveryTerms } from './delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from './checkout-rules';
+import { beyondServiceRadius, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from './checkout-rules';
 import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
@@ -359,66 +359,6 @@ export async function placeOrder(input: PlaceOrderInput) {
     }
   }
 
-  let coupon: { id: string; flatOff?: number | null; percentOff?: number | null; minOrderAmount?: number | null; maxDiscount?: number | null; perUserLimit: number; firstOrderOnly: boolean } | null = null;
-  if (input.couponCode) {
-    const found = await prisma.coupon.findUnique({
-      where: { code: input.couponCode },
-      include: { branch: { select: { restaurantId: true } } }
-    });
-    // Restaurant scope + start/end date + usage limit (see server/coupons.ts).
-    if (
-      found && isLegacyCouponUsable(found, { restaurantId: branch.restaurantId }) &&
-      !(isFirstOrderCoupon(found) && (input.phone || (await firstOrderUsed(prisma, input.customerId))))
-    ) {
-      coupon = {
-        id: found.id,
-        flatOff: found.flatOff ? Number(found.flatOff) : null,
-        percentOff: found.percentOff,
-        minOrderAmount: found.minOrderAmount ? Number(found.minOrderAmount) : null,
-        maxDiscount: found.maxDiscount ? Number(found.maxDiscount) : null,
-        // H19: carry perUserLimit so the order path can enforce it (it was
-        // written by the admin UI and rendered as "N/user" but never checked).
-        perUserLimit: found.perUserLimit ?? 1,
-        firstOrderOnly: isFirstOrderCoupon(found)
-      };
-    }
-  }
-
-  // Offer engine resolution: auto-apply winners plus the typed code, then chooseDiscounts keeps
-  // only what may be combined.
-  // TODO: when the dine-in flow lands, pass channel='DINE_IN' instead.
-  const offerCart: OfferCartLine[] = lines
-    .filter((l) => l.menuItemId)
-    .map((l) => ({ menuItemId: l.menuItemId!, categoryId: l.categoryId ?? null, unitPrice: l.unitPrice, quantity: l.quantity, name: l.name }));
-  const offerSubtotal = clampTwo(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
-  const offerCtxBase = {
-    cart: offerCart,
-    subtotal: offerSubtotal,
-    channel: 'ONLINE' as const,
-    // Fulfillment targeting for BOGO + fulfillment-scoped offers. Defaults to
-    // DELIVERY — the same default applied during fulfillment resolution below.
-    fulfillmentType: (input.fulfillmentType ?? 'DELIVERY') as 'DELIVERY' | 'PICKUP' | 'DINE_IN',
-    branchId: branch.id,
-    restaurantId: branch.restaurantId,
-    customerId: input.customerId,
-    generalOnly: !!input.phone,
-    now: new Date()
-  };
-
-  const autoOffers = offerCart.length > 0 ? (await loadAndApplyOffers(offerCtxBase, { autoOnly: true })).winners : [];
-  const typedOffer = offerCart.length > 0 && input.offerCode ? (await loadOfferByCode(input.offerCode, offerCtxBase))?.winner ?? null : null;
-  // Same rule as the checkout quote, so the previewed discount is the charged one.
-  const chosen = chooseDiscounts({ subtotal: offerSubtotal, auto: autoOffers, typed: typedOffer, coupon });
-  coupon = chosen.coupon;
-  const offerWinners = chosen.offers;
-
-  const offerRewards: OfferReward[] = offerWinners.map((w) => ({
-    id: w.id,
-    name: w.name,
-    amountOff: w.amountOff,
-    breakdown: w.breakdown
-  }));
-
   // Signup bonus preview — uses subtotal so the engine's per-order cap
   // calculation has the right denominator. We hold the amount inside the
   // order-create transaction below so concurrent checkouts can't double-claim.
@@ -513,7 +453,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     throw new CheckoutRejectedError('ZONE_UNAVAILABLE: a delivery address is required');
   }
 
-  const priced = pricing({
+  const basePrice = {
     lines: lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity })),
     taxRatePct: branch.taxRatePct,
     // PICKUP + DINE_IN never carry a delivery fee — force both base + per-km to
@@ -525,9 +465,18 @@ export async function placeOrder(input: PlaceOrderInput) {
     packagingFee: fulfillmentType === FulfillmentType.DINE_IN ? 0 : Number(branch.packagingFee),
     branch: { lat: branch.latitude, lng: branch.longitude },
     delivery: isDelivery && address ? { lat: address.latitude, lng: address.longitude } : null,
-    deliveryFeeOverride,
+    deliveryFeeOverride
+  };
+  // The same resolver as the cart and the checkout quote, so the previewed discount is the charged one.
+  const { coupon, offers: offerWinners, code } = await resolveDiscounts({
+    lines, branch, fulfillmentType, customerId: input.customerId, phoneOrder: !!input.phone,
+    deliveryFee: pricing(basePrice).deliveryFee, couponCode: input.couponCode, offerCode: input.offerCode
+  });
+  if (code?.usedUp) throw new CheckoutRejectedError(code.message!);
+  const priced = pricing({
+    ...basePrice,
     coupon,
-    offers: offerRewards,
+    offers: offerWinners,
     walletApplied: input.walletApply ?? 0,
     loyaltyApplied: input.loyaltyApply ?? 0,
     signupBonusApplied: bonusPreview.appliedAmount
@@ -648,11 +597,8 @@ export async function placeOrder(input: PlaceOrderInput) {
     }
     // P1-10: consume the legacy coupon only when pricing actually applied it (min order met, >₹0).
     if (coupon && priced.couponApplied) {
-      // The coupon's share of the combined discount: subtract the sum of
-      // offer amounts so we don't double-count when both paths fire on the
-      // same order. Bounded at 0 since discount is capped at subtotal.
-      const offersTotal = priced.offerBreakdown.reduce((s, o) => s + o.amountOff, 0);
-      const couponAmount = Math.max(0, priced.discountAmount - offersTotal);
+      // A coupon is never combined with an offer (chooseDiscounts), so the whole discount is the coupon's.
+      const couponAmount = priced.discountAmount;
       // H19: enforce Coupon.perUserLimit, which the order path never checked
       // (CouponRedemption is unique only on orderId, so there is no DB backstop,
       // letting one customer redeem a legacy coupon unlimited times). Lock the

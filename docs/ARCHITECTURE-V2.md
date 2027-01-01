@@ -345,9 +345,9 @@ sequenceDiagram
     DB-->>N: session
 
     Note over C: 3. Cart preview
-    C->>N: POST /api/customer/offers/eligible
+    C->>N: POST /api/checkout/quote
     N->>DB: load offers + happy hours
-    N-->>C: { autoApply, suggestions, bonus preview }
+    N-->>C: { totals, offers, code verdict, bonus }
 
     Note over C: 4. Checkout
     C->>N: POST /api/orders { items, address, paymentMethod }

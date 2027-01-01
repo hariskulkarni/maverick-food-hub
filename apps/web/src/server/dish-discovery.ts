@@ -1,6 +1,7 @@
 import 'server-only';
 import { prisma } from '@/server/db';
 import { filterNearbyRestaurants, type DeliveryLocation } from '@/server/discovery';
+import { publicOfferWhere } from '@/server/offers';
 import { imageFor } from '@/lib/food-images';
 import {
   itemMatchesCategory,
@@ -171,7 +172,7 @@ async function categoryOffers(category: DiscoveryCategory): Promise<CategoryOffe
   const now = new Date();
   const raw = await (prisma as any).offer
     .findMany({
-      where: { isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
+      where: publicOfferWhere(now),
       orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
       take: 40
     })

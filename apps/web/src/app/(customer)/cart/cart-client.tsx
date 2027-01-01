@@ -11,6 +11,7 @@ import { FOOD_FALLBACK } from '@/lib/food-images';
 import { Textarea } from '@/components/ui/textarea';
 import { useEffect, useState } from 'react';
 import { OffersSection } from './offers-section';
+import { useCartQuote } from './use-cart-quote';
 import { CrossSellStrip } from '../menu/cross-sell-strip';
 import { CartSavingsCelebration } from '@/components/cart/savings-celebration';
 import { t } from '@/i18n/t';
@@ -45,32 +46,25 @@ function useSignupBonusPreview(cartSubtotal: number) {
 }
 
 export function CartClient({ branchId }: { branchId: string | null }) {
-  const { lines, setQty, remove, subtotal } = useCart();
+  const { lines, setQty, remove, subtotal: cartSubtotal } = useCart();
   const [notes, setNotes] = useState('');
-  // The cart mounts TWO <OffersSection> instances — one in the mobile summary
-  // accordion (md:hidden) and one in the desktop sidebar (hidden md:block).
-  // Both stay mounted at every viewport (CSS display:none doesn't unmount a
-  // React subtree), and each owns its own coupon state. If they both wrote to a
-  // single `offerSavings`, the still-mounted, non-interacted instance would
-  // clobber the interacted one's value on re-render — which made the savings
-  // celebration fire only on whichever instance happened to "win" the race
-  // (mobile, in practice). We keep a separate value per instance and use the
-  // MAX: the auto-applied portion is identical across both, and only the
-  // instance the user actually interacted with carries the applied coupon, so
-  // the max is always the correct savings to display + celebrate.
-  const [offerSavingsMobile, setOfferSavingsMobile] = useState(0);
-  const [offerSavingsDesktop, setOfferSavingsDesktop] = useState(0);
-  const offerSavings = Math.max(offerSavingsMobile, offerSavingsDesktop);
-  const bonus = useSignupBonusPreview(subtotal);
-
   // The branch the cart's items actually belong to. Lines carry their branchId
   // at add-time; we use that so offers/coupons scope to the RIGHT restaurant.
   // Falls back to the server-resolved branch for legacy carts (items added
   // before branchId tracking existed).
   const effectiveBranchId = lines.find((l) => l.branchId)?.branchId ?? branchId;
 
+  // Prices and discounts come from the checkout quote, so the cart never promises anything else than checkout charges.
+  const { code, setCode, quote, error: quoteError, loading } = useCartQuote(effectiveBranchId, lines);
+  const fresh = loading ? null : quote;
+  const unitPrice = (i: number) => fresh?.unitPrices[i] ?? lines[i].unitPrice;
+  const subtotal = fresh?.subtotal ?? cartSubtotal;
+  const offerSavings = Math.min(subtotal, quote?.discountAmount ?? 0);
+  const bonusOff = Math.min(subtotal - offerSavings, quote?.signupBonusApplied ?? 0);
+  const bonus = useSignupBonusPreview(subtotal);
+
   // Combined savings for the celebration: signup bonus + offer/coupon savings.
-  const totalSavings = (bonus?.appliedAmount ?? 0) + offerSavings;
+  const totalSavings = bonusOff + offerSavings;
 
   if (lines.length === 0)
     return (
@@ -97,7 +91,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
   // Estimated total reflects BOTH the signup bonus and the auto-applied
   // offer/coupon savings (taxes + delivery are still added at checkout — hence
   // the trailing "+").
-  const totalDue = Math.max(0, subtotal - (bonus?.appliedAmount ?? 0) - offerSavings);
+  const totalDue = Math.max(0, subtotal - bonusOff - offerSavings);
   const checkoutHref = (() => {
     const params = new URLSearchParams();
     if (effectiveBranchId) params.set('branchId', effectiveBranchId);
@@ -127,7 +121,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
               On md+ we keep the original horizontal layout: image left,
               flex-1 text middle, right column with stepper + total.
             */}
-            {lines.map((l) => (
+            {lines.map((l, i) => (
               <div key={l.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-start md:gap-4">
                 <div className="flex items-start gap-3 md:contents">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
@@ -151,7 +145,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                         {[l.variantName, l.modifiersSummary].filter(Boolean).join(' • ')}
                       </div>
                     )}
-                    <div className="mt-1 text-sm text-muted-foreground">{money(l.unitPrice)} each</div>
+                    <div className="mt-1 text-sm text-muted-foreground">{money(unitPrice(i))} each</div>
                   </div>
                 </div>
                 {/* Phone: full-width stepper-and-total bar under the text.
@@ -175,12 +169,16 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                       <Plus className="size-4" />
                     </button>
                   </div>
-                  <div className="font-semibold font-tabular-nums">{money(l.unitPrice * l.quantity)}</div>
+                  <div className="font-semibold font-tabular-nums">{money(unitPrice(i) * l.quantity)}</div>
                 </div>
               </div>
             ))}
           </CardContent>
         </Card>
+
+        {quoteError && !loading && (
+          <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive break-words">{quoteError}</div>
+        )}
 
         {/* Cross-sell row — silently hides if API returns empty */}
         {effectiveBranchId && cartItemIds.length > 0 && (
@@ -212,15 +210,15 @@ export function CartClient({ branchId }: { branchId: string | null }) {
             <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4 space-y-4">
-            <OffersSection branchId={effectiveBranchId} onSavings={setOfferSavingsMobile} />
+            <OffersSection quote={quote} loading={loading} enteredCode={code} onCode={setCode} />
             <dl className="space-y-2 text-sm">
               <Row label="Subtotal" value={money(subtotal)} />
-              {bonus && bonus.appliedAmount > 0 && (
+              {bonusOff > 0 && (
                 <div className="flex justify-between text-success">
                   <dt className="flex items-center gap-1.5">
                     <Gift className="size-3.5" /> Signup bonus
                   </dt>
-                  <dd className="font-medium font-tabular-nums">−{money(bonus.appliedAmount)}</dd>
+                  <dd className="font-medium font-tabular-nums">−{money(bonusOff)}</dd>
                 </div>
               )}
               {offerSavings > 0 && (
@@ -241,7 +239,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                 <div className="text-[10px] font-normal text-muted-foreground">+ taxes &amp; delivery at checkout</div>
               </div>
             </div>
-            {bonus && bonus.appliedAmount > 0 && bonus.remainingOrders > 0 && (
+            {bonusOff > 0 && bonus && bonus.remainingOrders > 0 && (
               <p className="text-[11px] text-muted-foreground text-right">
                 {bonus.remainingOrders} of your signup bonus orders remaining.
               </p>
@@ -252,19 +250,19 @@ export function CartClient({ branchId }: { branchId: string | null }) {
 
       {/* Desktop sticky sidebar (md+) */}
       <aside className="hidden md:block md:sticky md:top-20 self-start space-y-4">
-        <OffersSection branchId={effectiveBranchId} onSavings={setOfferSavingsDesktop} />
+        <OffersSection quote={quote} loading={loading} enteredCode={code} onCode={setCode} />
 
         <Card>
           <CardContent className="p-5">
             <h3 className="font-semibold">Order summary</h3>
             <dl className="mt-3 space-y-2 text-sm">
               <Row label="Subtotal" value={money(subtotal)} />
-              {bonus && bonus.appliedAmount > 0 && (
+              {bonusOff > 0 && (
                 <div className="flex justify-between text-success">
                   <dt className="flex items-center gap-1.5">
                     <Gift className="size-3.5" /> Signup bonus
                   </dt>
-                  <dd className="font-medium tabular-nums">−{money(bonus.appliedAmount)}</dd>
+                  <dd className="font-medium tabular-nums">−{money(bonusOff)}</dd>
                 </div>
               )}
               {offerSavings > 0 && (
@@ -285,7 +283,7 @@ export function CartClient({ branchId }: { branchId: string | null }) {
                 <div className="text-[10px] font-normal text-muted-foreground">+ taxes &amp; delivery at checkout</div>
               </div>
             </div>
-            {bonus && bonus.appliedAmount > 0 && bonus.remainingOrders > 0 && (
+            {bonusOff > 0 && bonus && bonus.remainingOrders > 0 && (
               <p className="mt-2 text-[11px] text-muted-foreground text-right">
                 {bonus.remainingOrders} of your signup bonus orders remaining.
               </p>
