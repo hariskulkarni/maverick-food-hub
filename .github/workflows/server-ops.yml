@@ -24,6 +24,8 @@ on:
           - node-22
           - old-passwords-reset
           - customers-remove
+          - clean-start-preview
+          - clean-start-apply
           - tutorials-preview
           - tutorials-update
           - cleanup-stale-orders-dryrun
@@ -33,6 +35,17 @@ on:
           - maps-status
           - maps-install-roads
           - maps-remove
+      expected:
+        description: "clean-start-apply only: the number called expect in the audit log entry golive.clean.preview"
+        type: string
+      keep_paid_records:
+        description: "clean-start only: keep orders with real online payments, without the person's details (same choice for preview and apply)"
+        type: boolean
+        default: false
+      include_recent_paid:
+        description: "clean-start-apply only: also when an active order was paid in the last 24 hours and not refunded"
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read # maps-install-roads takes its data from the last "Maps data" run
@@ -68,10 +81,23 @@ jobs:
           ACTION: ${{ inputs.action }}
           # Only for customers-remove: the number from the preview. A secret, so that the public log hides it.
           CUSTOMERS_EXPECT: ${{ inputs.action == 'customers-remove' && secrets.CUSTOMERS_EXPECT || '' }}
+          KEEP_PAID: ${{ inputs.keep_paid_records }}
+          RECENT_PAID: ${{ inputs.include_recent_paid }}
         run: |
-          case "$ACTION" in status|install-cron|backup-now|backup-status|restore-drill|notify-check|push-keys|novaryq-on|novaryq-off|signups-open|signups-closed|node-22|old-passwords-reset|customers-remove|tutorials-preview|tutorials-update|cleanup-stale-orders-dryrun|cleanup-stale-orders-apply|cleanup-stale-orders-apply-paid|maps-check|maps-status|maps-install-roads|maps-remove) ;; *) echo "bad action"; exit 1;; esac
+          case "$ACTION" in status|install-cron|backup-now|backup-status|restore-drill|notify-check|push-keys|novaryq-on|novaryq-off|signups-open|signups-closed|node-22|old-passwords-reset|customers-remove|clean-start-preview|clean-start-apply|tutorials-preview|tutorials-update|cleanup-stale-orders-dryrun|cleanup-stale-orders-apply|cleanup-stale-orders-apply-paid|maps-check|maps-status|maps-install-roads|maps-remove) ;; *) echo "bad action"; exit 1;; esac
           case "$CUSTOMERS_EXPECT" in *[!0-9]*) echo "CUSTOMERS_EXPECT must be a number"; exit 1;; esac
           ARG="$CUSTOMERS_EXPECT"
+          case "$ACTION" in clean-start-*)
+            ARG=
+            if [ "$ACTION" = clean-start-apply ]; then
+              # From the event file, not through env: the public log prints env.
+              ARG=$(jq -r '.inputs.expected // ""' "$GITHUB_EVENT_PATH")
+              case "$ARG" in ''|*[!0-9]*) echo "expected must be a number"; exit 1;; esac
+              echo "::add-mask::$ARG"
+              [ "$RECENT_PAID" != true ] || ARG="$ARG --include-recent-paid"
+            fi
+            [ "$KEEP_PAID" != true ] || ARG="$ARG --keep-paid-records"
+          esac
           if [ "$ACTION" = maps-install-roads ]; then
             ARG=$(cut -c1-64 roads/flavrly-roads.tar.sha256)
             case "$ARG" in ''|*[!0-9a-f]*) echo "bad checksum"; exit 1;; esac

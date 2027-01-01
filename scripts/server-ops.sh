@@ -17,6 +17,8 @@
 #   bash scripts/server-ops.sh node-22           # give rm-web and its deploys their own Node 22; goes back by itself when unhealthy
 #   bash scripts/server-ops.sh old-passwords-reset  # lock accounts that still use a password from the public git history
 #   bash scripts/server-ops.sh customers-remove N  # NO UNDO: backup, then remove all N customer accounts; stops when N is not the current number
+#   bash scripts/server-ops.sh clean-start-preview [--keep-paid-records]  # changes nothing; the numbers are in the audit log (golive.clean.preview)
+#   bash scripts/server-ops.sh clean-start-apply N [--keep-paid-records] [--include-recent-paid]  # NO UNDO: backup, then remove all orders, customers and riders
 #   bash scripts/server-ops.sh tutorials-preview   # read-only: which lessons and help articles an update would change
 #   bash scripts/server-ops.sh tutorials-update    # backup, then bring them up to date; keeps what was edited in the console
 #   bash scripts/server-ops.sh cleanup-stale-orders-dryrun  # list stuck orders >7d (no change)
@@ -215,6 +217,30 @@ customers_remove() {
   (cd "$WEB_DIR" && npx tsx scripts/remove-customers.ts --apply --expect "$1") 2>&1 | mask | hide | if [ "$PRIVATE" = 1 ]; then cat; else sed -uE 's/[0-9]+/[n]/g'; fi
 }
 
+# Before go-live. Numbers are not for the public log; the audit log has them (golive.clean.*).
+clean_start() {
+  local a dir keep
+  for a in "${@:2}"; do case "$a" in --keep-paid-records|--include-recent-paid) ;; *) echo "ERROR: unknown option. Nothing was changed."; exit 1 ;; esac; done
+  # shellcheck source=deploy/pg-env.sh
+  . "$APP_DIR/deploy/pg-env.sh"
+  dir="$(backup_dir)"
+  mkdir -p "$dir"
+  if [ "$1" = preview ]; then
+    set -- "${@:2}"
+  else
+    [[ "$1" =~ ^[1-9][0-9]*$ ]] || { echo "ERROR: give the number from the preview. Nothing was changed."; exit 1; }
+    bash "$APP_DIR/deploy/backup.sh" >/dev/null 2>&1 || { echo "ERROR: the backup failed. Nothing was changed."; exit 1; }
+    keep="$dir/before-clean-start-$(date +%Y%m%d-%H%M%S)"
+    # Second names for the same files: the nightly backup replaces and rotates the first ones.
+    { mkdir -p -m 700 "$keep" && ln "$dir/daily/"*"-$(date +%F)".* "$keep/"; } || { echo "ERROR: could not set the backup aside. Nothing was changed."; exit 1; }
+    echo "backup done"
+    export BACKUP_DIR="$dir"
+    set -- --apply --expect "$@"
+  fi
+  (umask 077; cd "$WEB_DIR" && npx tsx scripts/clean-start.ts "$@" 2>&1 | tee "$dir/clean-start.log") \
+    | if [ "$PRIVATE" = 1 ]; then cat; else sed -unE '/^clean-start: /{s/[0-9]+/[n]/g;p;}' | mask | hide; fi
+}
+
 tutorials() {
   cd "$WEB_DIR" && npx tsx prisma/seed-training-library.ts --update "$@" && npx tsx prisma/seed-help.ts --update "$@"
 }
@@ -319,6 +345,8 @@ case "${1:-}" in
   node-22) node_22 ;;
   old-passwords-reset) (cd "$WEB_DIR" && npx tsx scripts/reset-published-passwords.ts --apply) 2>&1 | mask | hide ;;
   customers-remove) customers_remove "${2:-}" ;;
+  clean-start-preview) clean_start preview "${@:2}" ;;
+  clean-start-apply) clean_start "${2:-}" "${@:3}" ;;
   tutorials-preview) (tutorials --dry-run) 2>&1 | mask | hide ;;
   tutorials-update)
     bash "$APP_DIR/deploy/backup.sh" >/dev/null 2>&1 || { echo "ERROR: the backup failed. Nothing was changed."; exit 1; }
@@ -326,5 +354,5 @@ case "${1:-}" in
   cleanup-stale-orders-dryrun) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply)  load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply-paid) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply --include-paid) 2>&1 | mask | hide_codes ;;
-  *) sed -n '2,29p' "$0"; exit 1 ;;
+  *) sed -n '2,31p' "$0"; exit 1 ;;
 esac
