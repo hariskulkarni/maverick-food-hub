@@ -83,7 +83,7 @@ describe('GET /api/platform/riders/live', () => {
     expect(h.lastWhere).toEqual({
       // Test riders are loaded too (labelled TEST on the map, never counted —
       // see lib/live-fleet computeFleetStats).
-      OR: [{ isOnline: true }, { assignments: { some: { status: { in: ['PENDING', 'ACCEPTED', 'PICKED_UP'] } } } }],
+      OR: [{ isOnline: true, user: { deletedAt: null, suspendedAt: null } }, { assignments: { some: { status: { in: ['PENDING', 'ACCEPTED', 'PICKED_UP'] } } } }],
     });
   });
 

@@ -49,7 +49,7 @@ export function SafetyAlertsClient({ initial }: { initial: SafetyAlertSettingsDt
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-7xl space-y-6">
       <header>
         <h1 className="display text-3xl font-semibold flex items-center gap-2">
           <ShieldAlert className="size-7 text-warning" /> Rider safety alerts

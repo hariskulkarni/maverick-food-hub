@@ -44,6 +44,7 @@ const SOURCE_LABEL: Record<string, string> = {
   rider: 'rider toggle',
   logout: 'signed out',
   kyc_expiry: 'KYC expired',
+  suspended: 'account suspended',
   heartbeat_sweep: 'heartbeat check',
   heartbeat: 'heartbeat',
   location: 'location ping',
@@ -106,7 +107,7 @@ export function InsightsClient({ riderId }: { riderId: string }) {
   const stats = range === 'today' ? data.stats.today : data.stats.week;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <div className="max-w-7xl space-y-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <Link href="/platform/riders" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">

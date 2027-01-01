@@ -7,10 +7,13 @@
  * /api/platform/escalations/scan.
  */
 import { istStartOfDay } from '@/lib/ist';
+import type { Prisma } from '@prisma/client';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ACTIVE_RIDER, ONLINE_RIDER } from '@/server/active-rider';
 import { prisma } from '@/server/db';
+import { SETTLED_ALERT } from '@/server/escalations';
 import { requireCapability } from '@/server/tenancy';
 import { LiveOpsClient } from './live-ops-client';
 import { AlertTriangle, Flame, AlertOctagon, Activity, CheckCircle2, Siren, MapPin, ArrowUpRight, Phone } from 'lucide-react';
@@ -24,6 +27,9 @@ export default async function PlatformLiveOpsPage() {
 
   const today = istStartOfDay();
 
+  // An alert whose reason is gone closes at the next scan; do not show it until then.
+  const openAlerts: Prisma.OrderEscalationWhereInput = { status: { in: ['OPEN', 'ACKNOWLEDGED'] }, NOT: { OR: SETTLED_ALERT } };
+
   const [
     escalations,
     severityCounts,
@@ -36,7 +42,7 @@ export default async function PlatformLiveOpsPage() {
     activeSos
   ] = await Promise.all([
     prisma.orderEscalation.findMany({
-      where: { status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+      where: openAlerts,
       include: {
         order: {
           // This list goes to the browser: no delivery or pickup codes, no rider push token.
@@ -44,7 +50,7 @@ export default async function PlatformLiveOpsPage() {
             id: true, code: true, status: true,
             customer: { select: { id: true, name: true, phone: true } },
             branch: { select: { name: true, restaurant: { select: { id: true, name: true } } } },
-            assignment: { select: { rider: { select: { id: true, user: { select: { name: true, phone: true } } } } } }
+            assignment: { select: { rider: { select: { id: true, user: { select: { name: true, phone: true, suspendedAt: true } } } } } }
           }
         }
       },
@@ -53,15 +59,14 @@ export default async function PlatformLiveOpsPage() {
     }),
     prisma.orderEscalation.groupBy({
       by: ['severity'],
-      where: { status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+      where: openAlerts,
       _count: true
     }),
     prisma.orderEscalation.count({
       where: { status: 'RESOLVED', resolvedAt: { gte: today } }
     }),
-    // Pre-launch test riders (server/test-accounts.ts) are not part of the fleet.
-    prisma.riderProfile.count({ where: { isOnline: true, user: { isTestAccount: false } } }),
-    prisma.riderProfile.count({ where: { user: { isTestAccount: false } } }),
+    prisma.riderProfile.count({ where: ONLINE_RIDER }),
+    prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.branch.count({ where: { isActive: false } }),
     prisma.order.count({ where: { status: 'PAYMENT_PENDING' } }),
     prisma.codCollection.aggregate({
@@ -191,22 +196,22 @@ function KpiTile({
   tone: 'critical' | 'high' | 'medium' | 'low' | 'success';
   pulse?: boolean;
 }) {
-  const cls = {
-    critical: 'bg-destructive/10 text-destructive border-destructive/40',
-    high:     'bg-warning/10 text-warning border-warning/40',
-    medium:   'bg-yellow-500/10 text-yellow-600 border-yellow-500/40 dark:text-yellow-400',
-    low:      'bg-muted text-muted-foreground border-border',
-    success:  'bg-success/10 text-success border-success/40'
+  const [bg, text, border] = {
+    critical: ['bg-destructive/10', 'text-destructive', 'border-destructive/40'],
+    high:     ['bg-warning/10', 'text-warning', 'border-warning/40'],
+    medium:   ['bg-warning/5', 'text-warning', 'border-warning/20'],
+    low:      ['bg-muted', 'text-muted-foreground', 'border-border'],
+    success:  ['bg-success/10', 'text-success', 'border-success/40']
   }[tone];
   return (
-    <Card className={`border-2 ${cls.replace(/bg-[^\s]+/, '').replace(/text-[^\s]+/, '')}`}>
-      <CardContent className={`p-4 flex items-center gap-3 rounded-md ${cls}`}>
-        <div className="relative grid size-11 place-items-center rounded-lg bg-card/70 shrink-0">
+    <Card className={`border-2 ${border}`}>
+      <CardContent className={`p-4 flex items-center gap-3 rounded-md ${bg}`}>
+        <div className={`relative grid size-11 place-items-center rounded-lg bg-card/70 shrink-0 ${text}`}>
           <Icon className="size-5" />
           {pulse && <span className="absolute inset-0 rounded-lg pulse-soft border-2 border-current" />}
         </div>
         <div>
-          <div className="text-[10px] uppercase tracking-wider opacity-75 font-medium">{label}</div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{label}</div>
           <div className="font-bold text-3xl leading-none tabular-nums">{value}</div>
         </div>
       </CardContent>
@@ -215,10 +220,10 @@ function KpiTile({
 }
 
 function SideStat({ label, value, tone }: { label: string; value: string | number; tone?: 'warning' }) {
-  const cls = tone === 'warning' ? 'border-warning/40 bg-warning/5 text-warning' : 'border-border bg-card text-foreground';
+  const cls = tone === 'warning' ? 'border-warning/40 bg-warning/5 text-foreground' : 'border-border bg-card text-foreground';
   return (
     <div className={`rounded-md border px-2.5 py-1.5 ${cls}`}>
-      <div className="text-[9px] uppercase tracking-wider opacity-70">{label}</div>
+      <div className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className="text-xs font-semibold tabular-nums">{value}</div>
     </div>
   );

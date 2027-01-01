@@ -9,7 +9,8 @@
  *   adminResetTotp      — clear Google Authenticator; re-enrol at next login.
  *   adminUnlock         — clear the password-login lockout + phone-OTP lockouts.
  *   adminSetRole        — change role (signs the user out).
- *   adminSetSuspended   — suspend / reinstate (suspend signs out).
+ *   adminSetSuspended   — suspend / reinstate (suspend signs out and takes a rider
+ *                         off their orders, server/rider-suspension.ts).
  *   adminSignOut        — sign out everywhere: every UserSession revoked and
  *                         currentSessionId moved to a new revoked marker session,
  *                         so web JWTs, v2 rider tokens AND legacy (pre-sid)
@@ -29,6 +30,8 @@ import argon2 from 'argon2';
 import { Role } from '@prisma/client';
 import { prisma } from './db';
 import { audit } from './audit';
+import { log } from './log';
+import { parkSuspendedRiders } from './rider-suspension';
 import { recordLoginSuccess } from './2fa';
 import { isStaffTotpRole } from './user-totp';
 import { toIndianMobileE164 } from './phone';
@@ -216,7 +219,7 @@ export async function adminSetSuspended(
   suspended: boolean,
   reason: string | undefined,
   meta: ReqMeta = {},
-): Promise<AdminResult> {
+): Promise<AdminResult<{ heldOrders: number }>> {
   const { target, error } = await loadTarget(actor, targetId);
   if (error) return error;
   if (suspended && target.role === Role.SUPER_ADMIN && (await isLastActiveSuperAdmin(target.id))) {
@@ -237,7 +240,13 @@ export async function adminSetSuspended(
     before: { suspended: !!target.suspendedAt },
     after: { suspended, reason: suspended ? why : null },
   }).catch(() => {});
-  return { ok: true };
+  if (!suspended || target.role !== Role.RIDER) return { ok: true, heldOrders: 0 };
+  // The suspension stands even if this fails: the live-ops scan repeats it every minute.
+  const { held } = await parkSuspendedRiders(target.id).catch((e) => {
+    log.error({ err: (e as Error).message, userId: target.id }, 'taking a suspended rider off their orders failed');
+    return { held: 0 };
+  });
+  return { ok: true, heldOrders: held };
 }
 
 export async function adminSignOut(actor: Actor, targetId: string, meta: ReqMeta = {}): Promise<AdminResult> {

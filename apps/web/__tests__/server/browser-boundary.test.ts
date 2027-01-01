@@ -49,7 +49,7 @@ describe('platform lists send only the columns they show', () => {
 
   it('riders: no password hash, authenticator secret or push token', async () => {
     await RidersPage();
-    expect(list('riderProfile').select.user.select).toEqual({ id: true, name: true, phone: true, createdAt: true });
+    expect(list('riderProfile').select.user.select).toEqual({ id: true, name: true, phone: true, createdAt: true, suspendedAt: true, deletedAt: true, isTestAccount: true });
     expect(list('riderProfile').select.expoPushToken).toBeUndefined();
   });
   it('orders and live alerts: no delivery or pickup code', async () => {

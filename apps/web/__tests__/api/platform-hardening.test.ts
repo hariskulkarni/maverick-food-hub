@@ -60,10 +60,10 @@ beforeEach(() => {
 
 describe('rider detail', () => {
   it('asks for named user fields only and drops the push token', async () => {
-    m.db.riderProfile.findUnique.mockResolvedValue({ id: 'r1', expoPushToken: 'fake-push', user: { id: 'u1' } });
+    m.db.riderProfile.findUnique.mockResolvedValue({ id: 'r1', expoPushToken: 'fake-push', _count: { assignments: 0 }, user: { id: 'u1' } });
     const res = await getRider(send({}), ctx);
     expect(await res.text()).not.toContain('fake-push');
-    expect(m.db.riderProfile.findUnique.mock.calls[0][0].include.user).toEqual({ select: { id: true, name: true, phone: true } });
+    expect(m.db.riderProfile.findUnique.mock.calls[0][0].include.user).toEqual({ select: { id: true, name: true, phone: true, suspendedAt: true, deletedAt: true } });
     expect((m.db.riderAssignment.findMany.mock.calls as any)[0][0].include.order.select).not.toHaveProperty('deliveryOtp');
   });
   it('records an earnings change and an approval, with the real address', async () => {

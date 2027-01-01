@@ -254,10 +254,10 @@ function StepAccount({ data, update, errors }: { data: FormData; update: <K exte
         <Input value={data.ownerName} onChange={(e) => update('ownerName', e.target.value)} placeholder="e.g. Priya Sharma" autoFocus />
       </Field>
       <Field label="Email" required error={errors.ownerEmail} hint="You sign in with this to see the decision on your application.">
-        <Input type="email" value={data.ownerEmail} onChange={(e) => update('ownerEmail', e.target.value)} placeholder="you@yourrestaurant.com" />
+        <Input type="email" autoComplete="email" value={data.ownerEmail} onChange={(e) => update('ownerEmail', e.target.value)} placeholder="you@yourrestaurant.com" />
       </Field>
       <Field label="Password (min 12 characters)" required error={errors.ownerPassword} hint="Tip: a short phrase like “masala-dosa-at-7” is strong and easy to remember.">
-        <Input type="password" value={data.ownerPassword} onChange={(e) => update('ownerPassword', e.target.value)} placeholder="Choose a strong password" />
+        <Input type="password" autoComplete="new-password" value={data.ownerPassword} onChange={(e) => update('ownerPassword', e.target.value)} placeholder="Choose a strong password" />
         <PasswordStrength value={data.ownerPassword} />
       </Field>
     </div>

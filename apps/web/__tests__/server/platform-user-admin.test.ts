@@ -25,6 +25,8 @@ const { db, auditFn, sec, hash } = vi.hoisted(() => ({
   sec: { recordLoginSuccess: vi.fn() },
   hash: vi.fn(async (p: string) => `hashed:${p}`),
 }));
+const { parkSuspendedRiders } = vi.hoisted(() => ({ parkSuspendedRiders: vi.fn(async () => ({ released: 0, held: 1 })) }));
+vi.mock('@/server/rider-suspension', () => ({ parkSuspendedRiders }));
 vi.mock('@/server/db', () => ({ prisma: db }));
 vi.mock('@/server/audit', () => ({ audit: auditFn }));
 vi.mock('@/server/2fa', () => sec);
@@ -169,6 +171,14 @@ describe('adminSetSuspended', () => {
     expect((await adminSetSuspended(actor, 'k1', false, undefined, meta)).ok).toBe(true);
     expect(users.get('k1')!.suspendedAt).toBeNull();
     expect(auditFn.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['platform.user.suspend', 'platform.user.reinstate']));
+  });
+  it('takes a suspended rider off their orders, and stays suspended if that fails', async () => {
+    users.set('r1', { id: 'r1', role: 'RIDER', suspendedAt: null, deletedAt: null });
+    expect(await adminSetSuspended(actor, 'r1', true, 'fraud', meta)).toEqual({ ok: true, heldOrders: 1 });
+    expect(parkSuspendedRiders).toHaveBeenCalledWith('r1');
+    parkSuspendedRiders.mockRejectedValueOnce(new Error('db'));
+    expect(await adminSetSuspended(actor, 'r1', true, 'fraud', meta)).toEqual({ ok: true, heldOrders: 0 });
+    expect(users.get('r1')!.suspendedAt).toBeInstanceOf(Date);
   });
   it('refuses to suspend self', async () => {
     expect(await adminSetSuspended(actor, 'su1', true, 'x', meta)).toMatchObject({ ok: false, error: 'self_forbidden' });

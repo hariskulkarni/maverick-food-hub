@@ -9,6 +9,7 @@
  *   BRONZE    everyone else (0+)
  */
 import { NextRequest } from 'next/server';
+import { ACTIVE_RIDER, RATING_COUNT, earnedRating } from '@/server/active-rider';
 import { prisma } from '@/server/db';
 import { requireCapabilityApi } from '@/server/api-auth';
 import { computeTier, type RiderTier } from './_tiers';
@@ -21,8 +22,8 @@ export async function GET(_req: NextRequest) {
   if (gate instanceof Response) return gate;
 
   const riders = await prisma.riderProfile.findMany({
-    where: { approvedAt: { not: null } },
-    include: { user: { select: { name: true, phone: true } } }
+    where: ACTIVE_RIDER,
+    include: { user: { select: { name: true, phone: true } }, _count: RATING_COUNT }
   });
 
   const rows = riders.map((r) => {
@@ -33,7 +34,7 @@ export async function GET(_req: NextRequest) {
       phone: r.user.phone,
       riderType: r.riderType,
       totalDeliveries: r.totalDeliveries,
-      rating: r.rating,
+      rating: earnedRating(r),
       totalEarnings: Number(r.totalEarnings),
       tier
     };

@@ -14,6 +14,7 @@
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
+import { StatChip } from '@/components/admin/stat-chip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { QrCode, Activity, MousePointerClick, TrendingUp, Download, AlertTriangle, Building2 } from 'lucide-react';
@@ -88,12 +89,12 @@ export default async function PlatformQrPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Stat icon={Building2} label="Restaurants" value={groups.length.toLocaleString()} tone="primary" />
-          <Stat icon={Activity} label="Active QRs" value={totals.active.toLocaleString()} tone="primary" />
-          <Stat icon={MousePointerClick} label="Total scans" value={totals.scans.toLocaleString()} tone="primary" />
-          <Stat icon={TrendingUp} label="Conversion" value={`${cvr.toFixed(1)}%`} tone="success" />
+          <StatChip icon={Building2} label="Restaurants" value={groups.length.toLocaleString()} tone="primary" />
+          <StatChip icon={Activity} label="Active QRs" value={totals.active.toLocaleString()} tone="primary" />
+          <StatChip icon={MousePointerClick} label="Total scans" value={totals.scans.toLocaleString()} tone="primary" />
+          <StatChip icon={TrendingUp} label="Conversion" value={`${cvr.toFixed(1)}%`} tone="success" />
           {totals.missing > 0 && (
-            <Stat icon={AlertTriangle} label="Missing QR" value={totals.missing.toLocaleString()} tone="warning" />
+            <StatChip icon={AlertTriangle} label="Missing QR" value={totals.missing.toLocaleString()} tone="warning" />
           )}
           <BulkEnsureButton />
         </div>
@@ -201,24 +202,6 @@ export default async function PlatformQrPage() {
             </CardContent>
           </Card>
         ))}
-      </div>
-    </div>
-  );
-}
-
-function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; value: string; tone: 'success' | 'primary' | 'warning' }) {
-  const cls =
-    tone === 'success'
-      ? 'bg-success/10 text-success border-success/30'
-      : tone === 'warning'
-      ? 'bg-warning/10 text-warning border-warning/40'
-      : 'bg-primary/10 text-primary border-primary/30';
-  return (
-    <div className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 ${cls}`}>
-      <Icon className="size-5" />
-      <div>
-        <div className="text-[10px] uppercase tracking-wider opacity-70">{label}</div>
-        <div className="font-bold text-base leading-none">{value}</div>
       </div>
     </div>
   );

@@ -9,6 +9,8 @@
  */
 import { NextRequest } from 'next/server';
 import { runEscalationScan } from '@/server/escalations';
+import { parkSuspendedRiders } from '@/server/rider-suspension';
+import { log } from '@/server/log';
 import { auth } from '@/server/auth';
 import { can } from '@/server/permissions';
 import { secretMatches } from '@/server/http/secret-compare';
@@ -21,6 +23,7 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   const allowed = secretMatches(headerSecret, internalSecret) || can(session?.user?.role, 'ops:write');
   if (!allowed) return new Response('Forbidden', { status: 403 });
+  await parkSuspendedRiders().catch((e) => log.error({ err: (e as Error).message }, 'suspended rider check failed'));
   const result = await runEscalationScan();
   return Response.json({ ok: true, ...result, at: new Date().toISOString() });
 }

@@ -20,7 +20,14 @@ describe('deploymentSummary', () => {
     expect(s).not.toHaveProperty('phase');
     expect(s).not.toHaveProperty('enabledFlags');
   });
-  it('unset providers read as mock, not a pretend provider', () => {
+  it('login codes are shown apart from order messages', () => {
+    vi.stubEnv('MSG91_AUTH_KEY', 'x');
+    vi.stubEnv('NOTIFIER_SMS', 'mock');
+    const s = deploymentSummary();
+    expect(s.loginCodes).toBe('MSG91');
+    expect(s.smsProvider).toMatch(/^Not set up/);
+  });
+  it('unset providers read as not set up, not a pretend provider', () => {
     vi.stubEnv('NOTIFIER_SMS', '');
     vi.stubEnv('SMS_PROVIDER', '');
     vi.stubEnv('NOTIFIER_EMAIL', '');
@@ -28,8 +35,8 @@ describe('deploymentSummary', () => {
     vi.stubEnv('SMTP_HOST', '');
     vi.stubEnv('STORAGE_DRIVER', '');
     const s = deploymentSummary();
-    expect(s.smsProvider).toMatch(/^mock/);
-    expect(s.emailProvider).toMatch(/^mock/);
+    expect(s.smsProvider).toMatch(/^Not set up/);
+    expect(s.emailProvider).toMatch(/^Not set up/);
     expect(s.storageProvider).toBe('local');
   });
 });

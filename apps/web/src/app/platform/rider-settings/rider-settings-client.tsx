@@ -105,7 +105,7 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
   const goalsDirty = !dailyError && !weeklyError && (Number(daily) !== settings.dailyGoal || Number(weekly) !== settings.weeklyGoal);
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-7xl">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="display text-2xl sm:text-3xl font-semibold">Rider operations settings</h1>

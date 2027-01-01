@@ -458,7 +458,7 @@ function LlmCard({ part, qs, onSaved }: { part: Part; qs: string; onSaved: () =>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="llm-key">API key</Label>
-            <Input id="llm-key" type="password" autoComplete="off" value={apiKey}
+            <Input id="llm-key" type="password" autoComplete="new-password" value={apiKey}
               placeholder={connected ? 'Enter a new key to replace' : 'Paste API key'}
               onChange={(e) => setApiKey(e.target.value)} />
           </div>

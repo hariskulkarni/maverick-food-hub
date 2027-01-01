@@ -38,6 +38,7 @@ export function YoupiAdminClient({
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (configured && !confirm('Replace the stored Flavrly PG connection? Payments stop working if the new details are wrong.')) return;
     setSaving(true);
     try {
       const body: Record<string, unknown> = { baseUrl: f.baseUrl, merchantId: f.merchantId, webhookSecret: f.webhookSecret };
@@ -105,7 +106,7 @@ export function YoupiAdminClient({
               ))}
             </dl>
           )}
-          <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={save} autoComplete="off" className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2 space-y-1">
               <Label htmlFor="yp-base">Gateway base URL</Label>
               <Input id="yp-base" type="url" required placeholder={DEFAULT_BASE_URL} value={f.baseUrl} onChange={set('baseUrl')} />
@@ -116,11 +117,11 @@ export function YoupiAdminClient({
             </div>
             <div className="space-y-1">
               <Label htmlFor="yp-wh">Webhook secret</Label>
-              <Input id="yp-wh" type="password" required autoComplete="off" value={f.webhookSecret} onChange={set('webhookSecret')} />
+              <Input id="yp-wh" type="password" required autoComplete="new-password" value={f.webhookSecret} onChange={set('webhookSecret')} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="yp-merchant-key">Optional merchant API key</Label>
-              <Input id="yp-merchant-key" type="password" autoComplete="off" value={f.merchantKey} onChange={set('merchantKey')} />
+              <Input id="yp-merchant-key" type="password" autoComplete="new-password" value={f.merchantKey} onChange={set('merchantKey')} />
               <p className="text-xs text-muted-foreground">If the gateway uses a separate creation key. Otherwise its existing merchant secret is used.</p>
             </div>
             <div className="space-y-1">

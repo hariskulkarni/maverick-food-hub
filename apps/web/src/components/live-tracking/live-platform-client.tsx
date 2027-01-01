@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
+import { StatChip } from '@/components/admin/stat-chip';
 import { Bike, Truck, Activity, Timer, WifiOff } from 'lucide-react';
 // Use the SSR-safe loader — Leaflet touches `window` at import time, which
 // crashes /admin/live and /platform/live during server render.
@@ -113,7 +114,7 @@ export function LivePlatformClient({ initial, branches, zones, customers: initia
 
       {waiting.length > 0 && (
         <div className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm" role="status">
-          <div className="font-medium text-warning">
+          <div className="font-medium text-foreground">
             {waiting.length === 1 ? '1 rider is' : `${waiting.length} riders are`} online without a GPS location
           </div>
           <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
@@ -222,23 +223,6 @@ export function LivePlatformClient({ initial, branches, zones, customers: initia
   );
 }
 
-function StatChip({ icon: Icon, label, value, tone, hint }: { icon: any; label: string; value: number | string; tone: 'primary' | 'success' | 'warning' | 'muted'; hint?: string }) {
-  const cls = {
-    primary: 'bg-primary/10 text-primary border-primary/30',
-    success: 'bg-success/10 text-success border-success/30',
-    warning: 'bg-warning/10 text-warning border-warning/30',
-    muted: 'bg-muted text-muted-foreground border-border'
-  }[tone];
-  return (
-    <div className={`flex items-center gap-3 rounded-xl border p-3 ${cls}`} title={hint}>
-      <Icon className="size-5 shrink-0" />
-      <div>
-        <div className="text-[10px] uppercase tracking-wider opacity-70">{label}</div>
-        <div className="font-bold text-xl leading-tight">{value}</div>
-      </div>
-    </div>
-  );
-}
 
 function LayerToggle({ label, active, onChange }: { label: string; active: boolean; onChange: (v: boolean) => void }) {
   return (
