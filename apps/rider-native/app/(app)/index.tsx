@@ -248,6 +248,12 @@ export default function DashboardScreen() {
     onlineRef.current = online;
   }, [online]);
 
+  // Counts the start and the end of every switch tap. An answer the server gave
+  // before or during a tap says nothing about the state after it.
+  const switchCount = useRef(0);
+  const switching = useRef(false);
+  const settled = useCallback((asked: number) => !switching.current && asked === switchCount.current, []);
+
   // "Last synced" indicator — set whenever data lands or the heartbeat fires,
   // and ticked on an interval so the relative label stays fresh.
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -261,20 +267,23 @@ export default function DashboardScreen() {
   // delivery — so the super-admin fleet map always has a live position.
   // Pings are tagged with the active delivery (if any) so the customer tracker
   // updates even before the rider opens the delivery screen.
-  const { position } = useRiderLocation({ orderId: pickTrackedOrderId(assignments), enabled: online });
+  const { position } = useRiderLocation({ orderId: pickTrackedOrderId(assignments), enabled: online && !toggling });
 
   const load = useCallback(async () => {
     setError(null);
+    const asked = switchCount.current;
     try {
       const [meRes, list] = await Promise.all([api.me(), api.assignments()]);
-      if (onlineRef.current && !meRes.online) notifySetOffline();
-      setOnline(meRes.online);
+      if (settled(asked)) {
+        if (onlineRef.current && !meRes.online) notifySetOffline();
+        setOnline(meRes.online);
+        // Start / retarget / stop background delivery tracking to match.
+        void syncDeliveryTracking(list, meRes.online);
+      }
       setMe(meRes);
       noteServerFields(meRes.deviceFields);
       setAssignments(list);
       setLastSyncedAt(Date.now());
-      // Start / retarget / stop background delivery tracking to match.
-      void syncDeliveryTracking(list, meRes.online);
       // Best-effort — an older server without gating simply shows nothing.
       api
         .kyc()
@@ -283,7 +292,7 @@ export default function DashboardScreen() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your dashboard.');
     }
-  }, []);
+  }, [settled]);
 
   // Refetch whenever the Home tab gains focus — so a freshly claimed order
   // appears the moment the rider lands back here from the pool.
@@ -303,6 +312,7 @@ export default function DashboardScreen() {
   // Heartbeat — runs only while online. Each successful ping refreshes the
   // "last synced" stamp so the indicator visibly tracks the 30s loop.
   const sendHeartbeat = useCallback(async () => {
+    const asked = switchCount.current;
     try {
       const [gps, device] = await Promise.all([
         Location.hasServicesEnabledAsync().catch(() => true),
@@ -312,7 +322,7 @@ export default function DashboardScreen() {
       setLastSyncedAt(Date.now());
       // The server set us offline (e.g. the app was away for >2 min without
       // background location): follow it instead of showing a false "Online".
-      if (res && res.online === false && onlineRef.current) {
+      if (res && res.online === false && onlineRef.current && settled(asked)) {
         notifySetOffline();
         setOnline(false);
         void stopDeliveryTracking();
@@ -320,10 +330,12 @@ export default function DashboardScreen() {
     } catch {
       // Network blip — the next tick retries.
     }
-  }, []);
+  }, [settled]);
 
+  // The switch shows the new state at once; the first heartbeat waits until the server has it.
+  const live = online && !toggling;
   useEffect(() => {
-    if (online) {
+    if (live) {
       void sendHeartbeat();
       heartbeatRef.current = setInterval(() => {
         void sendHeartbeat();
@@ -337,7 +349,7 @@ export default function DashboardScreen() {
         heartbeatRef.current = null;
       }
     };
-  }, [online, sendHeartbeat, load]);
+  }, [live, sendHeartbeat, load]);
 
   // Back in the foreground: refresh at once (heartbeat timers don't run while
   // the phone is asleep) so the toggle shows the server's real state.
@@ -366,6 +378,9 @@ export default function DashboardScreen() {
     if (toggling) return;
     // Tactile confirmation the moment the rider flips their status.
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    let askAgain = false;
+    switching.current = true;
+    switchCount.current += 1;
     setToggling(true);
     setOnline(next); // optimistic
     try {
@@ -381,8 +396,20 @@ export default function DashboardScreen() {
         void offerAfterOnline(me);
       }
     } catch (e) {
-      setOnline(!next); // revert on failure
-      if (e instanceof ApiError && e.status === 409 && (e.body as { code?: string } | null)?.code === 'training/required') {
+      const noAnswer = e instanceof ApiError && e.status === 0;
+      // Without an answer the server may or may not have it. "Offline" stays:
+      // nothing is sent any more, and the server follows after 2 minutes.
+      askAgain = noAnswer && next;
+      if (noAnswer && !next) void stopDeliveryTracking();
+      else setOnline(!next); // revert on failure
+      if (noAnswer) {
+        Alert.alert(
+          'No answer from Flavrly',
+          next
+            ? 'Check your connection, then look at the switch again.'
+            : 'This phone has stopped sharing your location. You may still be offered orders for about 2 minutes.'
+        );
+      } else if (e instanceof ApiError && e.status === 409 && (e.body as { code?: string } | null)?.code === 'training/required') {
         // Platform training gate: required safety modules must be passed first.
         Alert.alert('Training required', e.message, [
           { text: 'Later', style: 'cancel' },
@@ -406,7 +433,10 @@ export default function DashboardScreen() {
         );
       }
     } finally {
+      switching.current = false;
+      switchCount.current += 1;
       setToggling(false);
+      if (askAgain) void load();
     }
   }
 
