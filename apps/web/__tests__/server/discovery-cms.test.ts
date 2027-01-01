@@ -86,6 +86,11 @@ describe('discovery-cms config', () => {
     expect(c.footer.columns[0].title).toBe('Company');
     expect(c.footer.columns[0].links).toHaveLength(1);
   });
+
+  it('drops footer links that lead nowhere, such as the old Blog link', () => {
+    const links = [{ label: 'Blog', href: '#' }, { label: 'Blog', href: '/blog' }, { label: 'Press', href: '' }, { label: 'Help', href: 'https://example.com' }, { label: 'About', href: '/about' }];
+    expect(parseDiscoveryConfig({ footer: { columns: [{ title: 'Company', links }] } }).footer.columns[0]!.links.map((l) => l.label)).toEqual(['Help', 'About']);
+  });
 });
 
 describe('slugStr', () => {

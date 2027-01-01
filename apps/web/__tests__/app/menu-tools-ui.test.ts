@@ -35,6 +35,22 @@ it('"New item" starts in the category being viewed', () => {
   expect(open(null)).toContain('data-value="c1"');
 });
 
+it('a new dish has no mark until its name or a person decides, and a wrong green mark is warned about', () => {
+  const open = (item: object) => render(ItemDialog, { item: { ...newItem('b1', 'c1'), ...item }, categories, onClose: () => {} });
+  expect(open({ name: 'Samosa' })).not.toMatch(/aria-pressed="true"[^>]*>(Veg|Non-veg)</);
+  expect(open({ name: 'Samosa' })).toContain('Choose veg or non-veg.');
+  expect(open({ name: 'Egg Roll' })).toMatch(/aria-pressed="true"[^>]*>Non-veg</);
+  expect(open({ name: 'Egg Roll', isVeg: true })).toContain('The name says meat, fish or egg.');
+});
+
+it('the menu lists dishes that may carry the wrong mark; a category alone does not tick them', () => {
+  expect(manager()).not.toContain('wrong mark');
+  const dish = (id: string, name: string, categoryId: string) => ({ ...items[0], id, name, categoryId });
+  const html = manager({ categories: [...categories, { id: 'c3', name: 'Chicken', slug: 'k' }], items: [...items, dish('i2', 'Apollo Fish', 'c1'), dish('i3', 'House Special', 'c3'), dish('i4', 'Eggless Cake', 'c2')] });
+  expect(html).toContain('2 dishes may carry the wrong mark');
+  expect(html).toContain('Mark 1 item non-veg');
+});
+
 it('import is offered, except while Novaryq is the menu master', () => {
   for (const text of ['Upload a menu', 'Download the menu', 'Add many photos', 'Add-ons for many dishes', 'Copy to other outlets', 'History and undo', '> Import<', 'aria-label="Duplicate Samosa"']) expect(manager()).toContain(text);
   const novaryq = manager({ novaryq: { lockedIds: [], manageUrl: null, allowPriceOverride: false } });

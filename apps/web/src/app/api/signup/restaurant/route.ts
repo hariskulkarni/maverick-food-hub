@@ -11,6 +11,7 @@ import { findUserByEmail } from '@/server/user-lookup';
 import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
 import { fssaiBlocker } from '@/server/food-license';
 import { claimSignupUploads } from '@/server/signup-uploads';
+import { saysNonVeg } from '@/lib/veg-mark';
 import { validateFssai, validateIndianPhone, validateIndiaLatLng, validatePinCode } from '@/lib/onboarding/validators';
 
 const HoursDay = z.object({
@@ -199,7 +200,7 @@ export async function POST(req: NextRequest) {
             slug: itemSlug,
             description: m.description,
             price: m.price as any,
-            isVeg: m.isVeg ?? true,
+            isVeg: m.isVeg ?? !saysNonVeg(m.name),
             imageUrl: pictures.url(m.imageUrl),
             isAvailable: true,
             sortOrder: i

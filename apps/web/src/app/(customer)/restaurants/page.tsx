@@ -243,7 +243,7 @@ export default async function RestaurantsListPage({
   //   2. Restaurant.coverImageUrl — legacy column written by the older
   //      Settings → Branding form.
   //   3. Restaurant.logoUrl — last-resort identity image.
-  //   4. FOOD_FALLBACK — generic Unsplash hero so we never render a blank card.
+  //   4. FOOD_FALLBACK — the neutral placeholder.
   const cards = finalMatches.map((m) => {
     const r = cleanRow(m.restaurant) as any;
     const cfg = parseStorefrontConfig(r.storefrontConfig);

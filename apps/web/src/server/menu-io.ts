@@ -21,6 +21,7 @@ import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { inflateRawSync } from 'node:zlib';
 import { alike, nameKey, tidyName } from '@/lib/menu-names';
+import { saysNonVeg } from '@/lib/veg-mark';
 import { cleanPrice, parsePastedItems } from '@/lib/menu-paste';
 import { safeMediaUrl } from '@/lib/safe-media-url';
 import { INDIAN_MENU_CATALOG } from './indian-menu-catalog';
@@ -457,7 +458,7 @@ export class UnknownCategoryError extends Error {}
 export interface Option { kind: 'use' | 'move' | 'id' | 'row' | 'veg' | 'nonveg' | 'new' | 'skip'; value: string; name?: string; category?: string; row?: number }
 export interface Question {
   key: string;
-  kind: 'category' | 'dish' | 'id' | 'twice' | 'veg' | 'child';
+  kind: 'category' | 'dish' | 'id' | 'twice' | 'veg' | 'mark' | 'child';
   /** Rows of the file that wait for the answer. */
   rows: number[];
   /** As typed in the file; empty when the row has no category. */
@@ -784,6 +785,15 @@ export function planImport(menu: Menu, branchId: string, file: MenuFile, { mode 
     }
     if (reasons.length > 0) return note('problems', ...reasons);
     if (cur ? mode === 'add' : mode === 'update') return leave(cur ? 'Already on your menu' : into ? 'Not in this category' : 'Not on your menu');
+    const dishName = patch.name ?? cur?.name;
+    if (!cur && patch.isVeg === undefined && saysNonVeg(dishName, to?.name)) patch.isVeg = false;
+    // Only when this import is what makes the name and the mark disagree.
+    if (ask && (patch.isVeg ?? cur?.isVeg) === true && (patch.isVeg !== undefined || patch.name !== undefined) && saysNonVeg(dishName)) {
+      const mark = askFor({ key: `m:${at}`, kind: 'mark', rows: rowsOf(row), name: String(dishName), category: String(to?.name ?? menu.category.get(cur!.categoryId as string)?.name ?? ''), options: [{ kind: 'nonveg', value: 'nonveg' }, { kind: 'veg', value: 'veg' }, SKIP] });
+      if (!mark) return settle(row, 'open');
+      if (mark === 'skip') return leave(LEFT_OUT);
+      patch.isVeg = mark === 'veg';
+    }
     if (!cur && patch.isVeg === undefined && ask) {
       const veg = askFor({ key: `v:${at}`, kind: 'veg', rows: rowsOf(row), name: String(row.name), category: to!.name, options: [{ kind: 'veg', value: 'veg' }, { kind: 'nonveg', value: 'nonveg' }, SKIP] });
       if (!veg) return settle(row, 'open');

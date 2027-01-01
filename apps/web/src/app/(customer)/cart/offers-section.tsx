@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Sparkles, Tag, Percent, Gift, Check, X, ChevronRight, Crown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -102,6 +103,7 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<EligibleResponse | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
 
   // Coupon-code state (in-memory so it survives re-renders within this route).
   const [code, setCode] = useState('');
@@ -141,7 +143,10 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ branchId, cart: cartPayload })
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!cancelled) setSignedOut(r.status === 401);
+        return r.ok ? r.json() : null;
+      })
       .then((d: EligibleResponse | null) => {
         if (cancelled) return;
         setData(d);
@@ -409,7 +414,9 @@ export function OffersSection({ branchId, onSavings }: OffersSectionProps) {
       {/* Subtle subtotal hint if nothing else to show */}
       {!loading && !showAuto && !showAvailable && !showUpcoming && !appliedCode && (
         <div className="p-4 text-xs text-muted-foreground text-center">
-          No active offers right now. Subtotal: {money(subtotal)}
+          {signedOut
+            ? <><Link href="/login?role=customer&next=/cart" className="text-primary underline">Sign in</Link> to see offers and use a code.</>
+            : <>No active offers right now. Subtotal: {money(subtotal)}</>}
         </div>
       )}
     </div>

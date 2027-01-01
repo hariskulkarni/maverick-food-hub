@@ -265,7 +265,7 @@ Your manager can turn the order note off on the printed ticket. The card on the 
 
 ### What the menu shows customers
 
-In your Flavrly menu, each item has a **Vegetarian** switch and a **Spicy level**. There is no separate allergen field. Restaurants describe ingredients in the item **Description**. Vegetarian does not mean allergen-free. A veg dish can still contain milk, nuts, wheat or sesame.`
+In your Flavrly menu, each item has a **Veg or non-veg** mark and a **Spicy level**. There is no separate allergen field. Restaurants describe ingredients in the item **Description**. Vegetarian does not mean allergen-free. A veg dish can still contain milk, nuts, wheat or sesame.`
       },
       {
         kind: 'TEXT',
@@ -874,7 +874,8 @@ On the **Items** tab, press **New item**, or press the pencil icon on an existin
 - **Prep time (min)** - from 1 to 180
 - **Category**
 - **Spicy level** - Mild or one to three chillies
-- Switches for **Vegetarian**, **Available**, **Popular** and **Recommended**
+- **Veg or non-veg** - egg counts as non-veg
+- Switches for **Available**, **Popular** and **Recommended**
 
 Press **Create item** for a new item or **Save changes** for an edit.
 
@@ -892,7 +893,7 @@ The item also has an **Availability schedule** section. Checkout does not use it
 ### Good practice
 
 - Write descriptions that list key ingredients and allergens. There is no separate allergen field, so the description is where customers look.
-- Check the Vegetarian switch carefully on every item.
+- Check the veg or non-veg mark carefully on every item.
 - Keep prices and photos accurate to what you actually serve.`
       },
       {

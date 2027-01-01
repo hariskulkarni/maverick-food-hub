@@ -117,11 +117,24 @@ describe('which dish', () => {
     expect([...plan(rows, { answers: { 't:0': '1' } }).next.item.values()].at(-1)).toMatchObject({ name: 'Pakoda', price: 95 });
   });
 
-  it('a new dish without a veg mark is asked, never guessed', () => {
-    const rows = [{ category: 'Starters', name: 'Egg Roll', price: 90 }];
+  it('a new dish without a veg mark: a name with meat or egg decides, any other is asked', () => {
+    const rows = [{ category: 'Starters', name: 'Kachori', price: 90 }, { category: 'Starters', name: 'Egg Roll', price: 90 }];
     expect(plan(rows).questions).toMatchObject([{ key: 'v:0', kind: 'veg' }]);
-    expect(plan(rows).next.item.size).toBe(4);
-    expect([...plan(rows, { answers: { 'v:0': 'nonveg' } }).next.item.values()].at(-1)).toMatchObject({ name: 'Egg Roll', isVeg: false });
+    expect([...plan(rows).next.item.values()].at(-1)).toMatchObject({ name: 'Egg Roll', isVeg: false });
+    expect(plan(rows).next.item.size).toBe(5);
+    expect([...plan(rows, { answers: { 'v:0': 'nonveg' } }).next.item.values()].find((i) => i.name === 'Kachori')).toMatchObject({ isVeg: false });
+  });
+
+  it('"veg" on a dish whose name says meat is asked, for new, changed and renamed dishes, but not for one left as it was', () => {
+    const egg = [{ category: 'Starters', name: 'Egg Roll', price: 90, isVeg: true }];
+    expect(plan(egg).questions).toMatchObject([{ key: 'm:0', kind: 'mark', options: [{ value: 'nonveg' }, { value: 'veg' }, { value: 'skip' }] }]);
+    expect(plan(egg).next.item.size).toBe(4);
+    for (const [answer, isVeg] of [['nonveg', false], ['veg', true]] as const) expect([...plan(egg, { answers: { 'm:0': answer } }).next.item.values()].at(-1)).toMatchObject({ name: 'Egg Roll', isVeg });
+    expect(plan(egg, { answers: { 'm:0': 'skip' } }).next.item.size).toBe(4);
+    const renamed = plan([{ id: 'i1', name: 'Chicken Tikka' }]);
+    expect(renamed.questions).toMatchObject([{ kind: 'mark', name: 'Chicken Tikka' }]);
+    const saved = plan(egg, { answers: { 'm:0': 'veg' } }).next;
+    expect(plan([{ ...egg[0]!, price: 95 }], {}, saved).questions).toEqual([]);
   });
 
   it('says why each row matched, and counts the rows of each category', () => {

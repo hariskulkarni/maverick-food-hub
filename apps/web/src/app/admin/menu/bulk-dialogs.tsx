@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { VegChoice, sureAboutVeg } from '@/components/veg-choice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { reportApiError } from '@/lib/api-error';
 import { changedPrice, type PriceChange } from '@/lib/bulk-price';
 import { exactMoney } from '@/lib/checkout-helpers';
 import { parsePastedItems, type PastedItem } from '@/lib/menu-paste';
+import { markOf } from '@/lib/veg-mark';
 
 type Category = { id: string; name: string; slug: string };
 type Item = { id: string; name: string; price: string | number; variants?: { id: string; name: string; price: string | number }[] };
@@ -76,7 +78,7 @@ export function BulkEditDialog({ items, categories, onClose, onSaved }: { items:
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready || busy) return;
+    if (!ready || busy || !sureAboutVeg(items.map((i) => ({ name: i.name, isVeg: patch.isVeg })))) return;
     setBusy(true);
     try {
       const r = await send('/api/admin/menu/items/bulk', { ids: items.map((i) => i.id), patch });
@@ -165,8 +167,10 @@ export function BulkAddDialog({ branchId, categories, initialCategoryId, onClose
   const [taken, setTaken] = useState<string[]>([]);
 
   const all = [...categories, ...made.filter((m) => !categories.some((c) => c.id === m.id))];
+  const categoryName = categoryId === NEW ? newName : all.find((c) => c.id === categoryId)?.name;
+  const markOfRow = (r: Row) => markOf(r.isVeg, r.name, categoryName);
   const filled = rows.filter(used);
-  const missing = (r: Row) => used(r) && (!r.name.trim() || r.price === '' || r.isVeg === null);
+  const missing = (r: Row) => used(r) && (!r.name.trim() || r.price === '' || markOfRow(r) === null);
   const ready = filled.length > 0 && !filled.some(missing) && (categoryId !== NEW || newName.trim() !== '');
   const set = (key: number, change: Partial<Row>) => setRows((p) => p.map((r) => (r.key === key ? { ...r, ...change } : r)));
 
@@ -186,7 +190,7 @@ export function BulkAddDialog({ branchId, categories, initialCategoryId, onClose
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready || busy) return;
+    if (!ready || busy || !sureAboutVeg(filled)) return;
     setBusy(true);
     setTaken([]);
     try {
@@ -210,7 +214,7 @@ export function BulkAddDialog({ branchId, categories, initialCategoryId, onClose
       const r = await send('/api/admin/menu/items/bulk-add', {
         branchId,
         categoryId: target,
-        items: filled.map((i) => ({ name: i.name.trim(), price: Number(i.price), isVeg: i.isVeg, ...(i.description.trim() ? { description: i.description.trim() } : {}) })),
+        items: filled.map((i) => ({ name: i.name.trim(), price: Number(i.price), isVeg: markOfRow(i), ...(i.description.trim() ? { description: i.description.trim() } : {}) })),
       });
       if (!r) return;
       if (!r.ok) {
@@ -262,14 +266,7 @@ export function BulkAddDialog({ branchId, categories, initialCategoryId, onClose
                   <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[2fr_90px_auto_2fr_auto]">
                     <Input aria-label={`Item ${n} name`} aria-invalid={dup} maxLength={120} placeholder="Item name" value={r.name} onPaste={(e) => paste(e, r.key)} onChange={(e) => set(r.key, { name: e.target.value })} />
                     <Input aria-label={`Item ${n} price`} className="w-24 sm:w-full" type="number" inputMode="decimal" min={0} step="0.01" placeholder="₹" value={r.price} onChange={(e) => set(r.key, { price: e.target.value })} />
-                    <div role="group" aria-label={`Item ${n} veg or non-veg`} className="col-span-2 flex gap-1 sm:col-span-1">
-                      {([[true, 'Veg'], [false, 'Non-veg']] as const).map(([v, l]) => (
-                        <button key={l} type="button" aria-pressed={r.isVeg === v} onClick={() => set(r.key, { isVeg: v })}
-                          className={`h-10 flex-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${r.isVeg === v ? (v ? 'border-success bg-success/10 text-success' : 'border-destructive bg-destructive/10 text-destructive') : 'text-muted-foreground hover:bg-accent'}`}>
-                          {l}
-                        </button>
-                      ))}
-                    </div>
+                    <VegChoice className="col-span-2 sm:col-span-1" label={`Item ${n} veg or non-veg`} name={r.name} value={markOfRow(r)} onChange={(v) => set(r.key, { isVeg: v })} />
                     <Input aria-label={`Item ${n} description`} maxLength={500} placeholder="Description (optional)" value={r.description} onChange={(e) => set(r.key, { description: e.target.value })} />
                     <Button type="button" size="icon" variant="ghost" aria-label={`Remove item ${n}`} onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.key !== r.key) : blank(1)))}><X className="size-4" /></Button>
                   </div>

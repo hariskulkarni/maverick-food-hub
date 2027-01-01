@@ -6,9 +6,10 @@ import { Download, FileSpreadsheet, LayoutTemplate, Loader2, PencilLine, CheckCi
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Switch } from '@/components/ui/switch';
 import { reportApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
+import { markOf } from '@/lib/veg-mark';
+import { VegChoice } from '@/components/veg-choice';
 import { MENU_TEMPLATES, buildExampleCsv, type MenuTemplate } from '@/lib/onboarding/menu-templates';
 import type { ApplyResult } from '@/server/menu-io';
 import { send } from '../../menu/bulk-dialogs';
@@ -204,14 +205,16 @@ function CsvPath({ onApplied }: { onApplied: () => void }) {
 // ── Manual path ──────────────────────────────────────────────────────────────
 
 function ManualPath({ accent, categories, onApplied }: { accent: string; categories: string[]; onApplied: () => void }) {
-  const blank = { category: categories[0] ?? 'Main Course', name: '', description: '', price: '', isVeg: true, spicyLevel: 0, prepTimeMin: 20 };
+  const blank = { category: categories[0] ?? 'Main Course', name: '', description: '', price: '', isVeg: null as boolean | null, spicyLevel: 0, prepTimeMin: 20 };
   const [f, setF] = useState(blank);
   const [touched, setTouched] = useState(false);
   const [added, setAdded] = useState<string[]>([]);
+  const isVeg = markOf(f.isVeg, f.name, f.category);
   const errors = {
     category: f.category.trim() ? null : 'Category is required, e.g. Starters.',
     name: f.name.trim() ? null : 'Dish name is required.',
     price: Number(f.price) > 0 ? null : 'Enter a price above ₹0, e.g. 280.',
+    isVeg: isVeg === null ? 'Choose veg or non-veg. Egg counts as non-veg.' : null,
   };
   const invalid = Object.values(errors).some(Boolean);
   const { add: send, busy, dialog } = useAddDishes('/api/admin/menu/import/apply', 'Could not add the dish', (res) => {
@@ -228,7 +231,7 @@ function ManualPath({ accent, categories, onApplied }: { accent: string; categor
     if (invalid) return;
     send({
       mode: 'add',
-      rows: [{ category: f.category.trim(), name: f.name.trim(), description: f.description.trim() || undefined, price: Number(f.price), isVeg: f.isVeg, spicyLevel: f.spicyLevel, prepTimeMin: f.prepTimeMin, isAvailable: true }],
+      rows: [{ category: f.category.trim(), name: f.name.trim(), description: f.description.trim() || undefined, price: Number(f.price), isVeg, spicyLevel: f.spicyLevel, prepTimeMin: f.prepTimeMin, isAvailable: true }],
     });
   }
 
@@ -256,9 +259,9 @@ function ManualPath({ accent, categories, onApplied }: { accent: string; categor
             {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{['None', 'Mild', 'Medium', 'Hot'][n]}</option>)}
           </select>
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={f.isVeg} onCheckedChange={(v) => setF({ ...f, isVeg: v })} /> <VegDot veg={f.isVeg} /> {f.isVeg ? 'Vegetarian' : 'Non-vegetarian'}
-        </label>
+        <Field label="Veg or non-veg" required error={touched ? errors.isVeg : null}>
+          <VegChoice label="Veg or non-veg" name={f.name} value={isVeg} onChange={(v) => setF({ ...f, isVeg: v })} />
+        </Field>
         <Field label="Prep time (minutes)">
           <Input type="number" min={1} max={180} value={f.prepTimeMin} onChange={(e) => setF({ ...f, prepTimeMin: Number(e.target.value) || 20 })} />
         </Field>
@@ -268,7 +271,7 @@ function ManualPath({ accent, categories, onApplied }: { accent: string; categor
       </div>
       <div className="space-y-2">
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Live preview</div>
-        <SampleItemCard accent={accent} item={{ name: f.name || 'Paneer Butter Masala', description: f.description || 'Paneer in a buttery tomato-cashew gravy.', price: Number(f.price) || 280, isVeg: f.isVeg, category: f.category }} sample={!f.name} />
+        <SampleItemCard accent={accent} item={{ name: f.name || 'Paneer Butter Masala', description: f.description || 'Paneer in a buttery tomato-cashew gravy.', price: Number(f.price) || 280, isVeg: isVeg ?? !f.name, category: f.category }} sample={!f.name} />
         {added.length > 0 && (
           <ul className="space-y-1 text-xs">
             {added.map((n, i) => <li key={i} className="flex items-center gap-1.5 text-success"><CheckCircle2 className="size-3.5" /> {n}</li>)}
