@@ -1,6 +1,6 @@
 /**
  * Adds the "being updated" page and HTTP/2 to the https blocks of flavrly.in and portal.flavrly.in in one
- * nginx file. Everything else, and what is there already, stays byte for byte. Used by server-ops.sh web-server-*.
+ * nginx file, and lets nginx take in the rider app file before the app gets it. Everything else, and what is there already, stays byte for byte. Used by server-ops.sh web-server-*.
  *
  *   node scripts/nginx/edit-sites.cjs NGINX_VERSION PAGE_FOLDER NAME < old > new     # the plan goes to stderr
  */
@@ -66,7 +66,7 @@ const atLeast = (version, wanted) => {
 };
 
 function edit(src, version, folder) {
-  const inserts = []; // { at, text }
+  const inserts = []; // { at, text, cut: characters to take out there }
   const plan = [];
   const found = [];
   const visit = (nodes) => {
@@ -88,6 +88,14 @@ function edit(src, version, folder) {
         add.push('location = /updating.html {', '    internal;', `    root ${folder};`, '    add_header Cache-Control "no-store" always;', '}');
       }
 
+      // Passed on as it comes in, a slow upload is cut off by Node after 5 minutes, and HTTP/2 makes it slow.
+      const unbuffered = own('location').filter((l) => words(l).join('') === '=/api/platform/app-releases/upload')
+        .flatMap((l) => l.children).filter((c) => name(c) === 'proxy_request_buffering' && words(c)[0] === 'off');
+      for (const c of unbuffered) {
+        inserts.push({ at: c.args[1].end - 3, text: 'on', cut: 3 });
+        plan.push(`    line ${lineOf(src, c.start)}: proxy_request_buffering on, for the upload of the rider app`);
+      }
+
       const plain = tls.filter((l) => !words(l).includes('http2'));
       const http2 = own('http2')[0];
       if (http2 && words(http2)[0] !== 'on') throw new Error(`line ${lineOf(src, http2.start)}: HTTP/2 is switched off there on purpose`);
@@ -107,12 +115,12 @@ function edit(src, version, folder) {
         inserts.push({ at, text: /^[ \t]*(\r?\n|$)/.test(src.slice(at)) ? text : `${text}\n` });
         plan.push(`    after line ${lineOf(src, at)}:`, ...add.map((l) => `      + ${l}`));
       }
-      if (!add.length && (http2 || !plain.length)) plan.push('    nothing to change');
+      if (!add.length && !unbuffered.length && (http2 || !plain.length)) plan.push('    nothing to change');
     }
   };
   visit(parse(src));
   let out = src;
-  for (const x of inserts.sort((a, b) => b.at - a.at)) out = out.slice(0, x.at) + x.text + out.slice(x.at);
+  for (const x of inserts.sort((a, b) => b.at - a.at)) out = out.slice(0, x.at) + x.text + out.slice(x.at + (x.cut ?? 0));
   return { out, plan, found };
 }
 

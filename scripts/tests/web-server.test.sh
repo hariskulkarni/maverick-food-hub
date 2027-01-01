@@ -91,6 +91,11 @@ is "a new nginx gets its own form" "$RC:$(count '^    http2 on;$' "$MAIN"):$(gre
 samples; sed -i.bak 's|^    location / {|    error_page 502 503 /updating.html;\n&|' "$MAIN" && rm "$MAIN.bak"; ops apply
 is "half done by hand before: only the rest" "$RC:$(count 'error_page' "$MAIN"):$(count 'location = /updating.html' "$MAIN")" 0:1:1
 
+UPLOAD='    location = /api/platform/app-releases/upload { proxy_request_buffering off; proxy_pass http://127.0.0.1:3000; }'
+samples; ops apply; sed -i.bak "s|^    location / {|$UPLOAD\\n&|" "$MAIN" && rm "$MAIN.bak"; cp "$MAIN" "$T/main"; ops apply
+is "the rider app file is taken in first, and only that changes" "$RC:$(diff "$T/main" "$MAIN" | grep -c '^[<>]'):$(count 'proxy_request_buffering on; proxy_pass' "$MAIN")" 0:2:1
+cp "$MAIN" "$T/main"; cp "$PORTAL" "$T/portal"; ops apply; is "and a second time nothing changes" "$RC:$(unchanged)" 0:yes
+
 echo "== goes back"
 for bad in test site; do
   samples; touch "$T/no-$bad"; ops apply
