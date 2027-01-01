@@ -45,6 +45,24 @@ async function open(orderId: string, type: string, severity: 'LOW' | 'MEDIUM' | 
   });
 }
 
+/** Close this scan's own alerts once their reason is gone: the order was accepted, got a rider, or ended. */
+async function closeSettled(now: Date) {
+  const { PAYMENT_PENDING, RECEIVED, PREPARING, READY, PICKED_UP, OUT_FOR_DELIVERY } = OrderStatus;
+  await prisma.orderEscalation.updateMany({
+    where: {
+      status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+      OR: [
+        { type: 'PAYMENT_WEBHOOK_DELAY', order: { status: { not: PAYMENT_PENDING } } },
+        { type: 'ORDER_NOT_ACCEPTED', order: { status: { not: RECEIVED } } },
+        { type: 'KITCHEN_DELAY', order: { status: { not: PREPARING } } },
+        { type: 'NO_RIDER_AVAILABLE', order: { OR: [{ status: { not: READY } }, { assignment: { isNot: null } }] } },
+        { type: 'RIDER_NOT_MOVING', order: { status: { notIn: [PICKED_UP, OUT_FOR_DELIVERY] } } },
+      ],
+    },
+    data: { status: 'RESOLVED', resolvedAt: now, resolvedBy: 'auto' },
+  });
+}
+
 /** Longest a kitchen is expected to need before a scheduled slot. */
 const SCHEDULED_PREP_MIN = 30;
 
@@ -69,6 +87,8 @@ export async function runEscalationScan(): Promise<{ created: number; checked: n
   const now = new Date();
   let created = 0;
   let checked = 0;
+
+  await closeSettled(now);
 
   // 1) PAYMENT_PENDING orders sitting too long
   const stalePayments = await prisma.order.findMany({
