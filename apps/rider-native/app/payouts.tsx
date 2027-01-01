@@ -33,12 +33,9 @@ import {
   type Payout,
   type PayoutMethod,
 } from '../lib/api-payments';
+import { amountText, rupees } from '../lib/money';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '₹0';
-}
 
 function fmtWhen(iso: string | null): string {
   if (!iso) return '';
@@ -130,24 +127,42 @@ export default function PayoutsScreen() {
           style: 'default',
           onPress: async () => {
             setSubmitting(true);
+            const known = new Set(data?.payouts.map((p) => p.id));
+            const recorded = (payout: Payout) => {
+              setAmount('');
+              setUpiId('');
+              Alert.alert(
+                'Withdrawal requested',
+                `Your request for ${rupees(payout.amount)} is recorded (status: ${PAYOUT_STATUS_LABEL[payout.status] ?? payout.status}). The Flavrly team will process it and the status will change to Paid once the money is sent.`
+              );
+            };
             try {
               const res = await payments.requestPayout(
                 amt,
                 method,
                 method === 'UPI' ? upiId.trim() : undefined
               );
-              setAmount('');
-              setUpiId('');
               await load();
-              Alert.alert(
-                'Withdrawal requested',
-                `Your request for ${rupees(res.payout.amount)} is recorded (status: ${PAYOUT_STATUS_LABEL[res.payout.status] ?? res.payout.status}). The Flavrly team will process it and the status will change to Paid once the money is sent.`
-              );
+              recorded(res.payout);
             } catch (e) {
-              Alert.alert(
-                'Request failed',
-                e instanceof ApiError ? e.message : 'Please try again in a moment.'
-              );
+              if (e instanceof ApiError && e.status === 0) {
+                // The request may be saved and only the answer lost: the list knows.
+                const after = await payments.payouts().catch(() => null);
+                if (after) setData(after);
+                const mine = after?.payouts.find((p) => !known.has(p.id) && p.amount === amt);
+                if (mine) recorded(mine);
+                else {
+                  Alert.alert(
+                    'No answer from Flavrly',
+                    'Your request may still have been saved. Check the list below before you ask again.'
+                  );
+                }
+              } else {
+                Alert.alert(
+                  'Request failed',
+                  e instanceof ApiError ? e.message : 'Please try again in a moment.'
+                );
+              }
             } finally {
               setSubmitting(false);
             }
@@ -209,15 +224,15 @@ export default function PayoutsScreen() {
                 <TextInput
                   style={styles.amountInput}
                   value={amount}
-                  onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, ''))}
+                  onChangeText={(t) => setAmount(amountText(t))}
                   placeholder="0"
                   placeholderTextColor={colors.textMuted}
-                  keyboardType="number-pad"
-                  maxLength={7}
+                  keyboardType="decimal-pad"
+                  maxLength={12}
                 />
                 <Pressable
                   style={styles.maxBtn}
-                  onPress={() => setAmount(String(Math.floor(available)))}
+                  onPress={() => setAmount(amountText(String(available)))}
                   hitSlop={6}
                 >
                   <Text style={styles.maxBtnText}>MAX</Text>

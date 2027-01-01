@@ -56,6 +56,7 @@ import { clearSavedRoute, useRiderRoute } from '../../lib/use-rider-route';
 import { useDeliveryTracking } from '../../lib/delivery-tracking';
 import { BackgroundLocationBanner } from '../../components/background-location-banner';
 import { useMaskedCall } from '../../lib/use-masked-call';
+import { rupees } from '../../lib/money';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 
 type Step =
@@ -104,11 +105,6 @@ function milestoneIndex(step: Step): number {
     case 'delivered':
       return 4;
   }
-}
-
-function rupees(s: string): string {
-  const n = Number.parseFloat(s);
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
 }
 
 type Waypoint = {

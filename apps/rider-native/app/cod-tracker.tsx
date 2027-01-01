@@ -19,12 +19,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { payments, type CodResponse, type CodCollection, type CodStatus } from '../lib/api-payments';
+import { rupees } from '../lib/money';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '₹0';
-}
 
 function fmtWhen(iso: string | null): string {
   if (!iso) return '';

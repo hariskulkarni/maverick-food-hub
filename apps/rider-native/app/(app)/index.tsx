@@ -34,6 +34,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { api, ApiError, type Assignment, type AssignmentStatus, type KycGating, type RiderMe } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { rupees } from '../../lib/money';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 import { orderHold } from '../../lib/order-hold';
 import { OnboardingTour, useTourSeen } from '../../components/onboarding-tour';
@@ -78,11 +79,6 @@ function QuickAction({
 }
 
 const HEARTBEAT_MS = 30_000;
-
-function rupees(decimalString: string): string {
-  const n = Number.parseFloat(decimalString);
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
-}
 
 /** "just now" / "12s ago" / "3m ago" — keeps the sync indicator human-readable. */
 function relativeTime(from: number, now: number): string {
@@ -878,16 +874,5 @@ const styles = StyleSheet.create({
     fontSize: font.size.sm,
     color: colors.textMuted,
     lineHeight: 20,
-  },
-
-  signOut: {
-    marginTop: spacing.xxl,
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-  },
-  signOutText: {
-    fontSize: font.size.md,
-    color: colors.danger,
-    fontWeight: font.weight.semibold,
   },
 });
