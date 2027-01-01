@@ -18,7 +18,7 @@ import {
   type PhoneOrderSavedAddress,
 } from '@/lib/phone-order';
 import { audit } from './audit';
-import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
 import { quoteCart } from './checkout-quote';
 import { prisma } from './db';
 import { groupRootIdFor } from './group-scope';
@@ -271,7 +271,9 @@ async function price(staff: Staff, input: CartInput, customerId: string | null, 
     prisma.menuItem.findMany({ where: { id: { in: dishIds }, branchId: branch.id }, select: { name: true, availabilities: true, category: { include: { availabilities: true } } } }),
     prisma.combo.findMany({ where: { id: { in: comboIds }, branchId: branch.id }, select: { name: true, items: { select: { menuItem: { select: { name: true, isAvailable: true } } } } } }),
   ]);
-  for (const d of dishes) if (!isCategoryAvailableNow(d.category).available || !isDishAvailableNow(d.availabilities).available) problems.push(`${d.name} is not served right now.`);
+  const now = new Date();
+  const servedAt = servingTime(scheduledFor, now);
+  for (const d of dishes) if (!isCategoryAvailableNow(d.category, servedAt).available || !isDishAvailableNow(d.availabilities, servedAt).available) problems.push(notServedMessage(d.name, servedAt, now));
   for (const c of combos) {
     const gone = c.items.find((i) => !i.menuItem.isAvailable);
     if (gone) problems.push(`${c.name} cannot be ordered: ${gone.menuItem.name} is sold out.`);

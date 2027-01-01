@@ -12,6 +12,7 @@
  *  Executors are the SINGLE implementation of each action, so the direct path
  *  and the approved path run identical code (no drift).
  */
+import { PLATFORM_RESTAURANT_ID } from './2fa';
 import { Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { auth } from './auth';
@@ -109,7 +110,8 @@ export async function confidentialAction(
   const role = (session.user as { role?: string }).role;
 
   const resourceId = def.resourceId?.(payload) ?? null;
-  if (def.resourceType === 'Restaurant' && !(await prisma.restaurant.findUnique({ where: { id: resourceId ?? '' }, select: { id: true } }))) {
+  const isSettingsRow = resourceId === PLATFORM_RESTAURANT_ID;
+  if (def.resourceType === 'Restaurant' && (isSettingsRow || !(await prisma.restaurant.findUnique({ where: { id: resourceId ?? '' }, select: { id: true } })))) {
     return Response.json({ ok: false, error: 'Restaurant not found.' }, { status: 404 });
   }
 
@@ -162,6 +164,8 @@ export async function approveRequest(id: string, reviewer: { id: string; role?: 
   if (ar.status !== 'PENDING') return { ok: false as const, error: 'not_pending' };
   const def = APPROVAL_ACTIONS[ar.action];
   if (!def) return { ok: false as const, error: 'unknown_action' };
+  // A request made before this record was protected; it can still be rejected.
+  if (ar.resourceId === PLATFORM_RESTAURANT_ID) return { ok: false as const, error: 'not_found' };
 
   const claimed = await prisma.approvalRequest.updateMany({
     where: { id, status: 'PENDING' },

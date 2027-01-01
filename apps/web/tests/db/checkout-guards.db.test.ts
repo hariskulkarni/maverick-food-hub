@@ -25,6 +25,8 @@ import { prisma } from '@/server/db';
 import { POST as orderRoute } from '@/app/api/orders/route';
 import { POST as quoteRoute } from '@/app/api/checkout/quote/route';
 import { POST as cancelRoute } from '@/app/api/orders/[id]/cancel/route';
+import { addDaysToKey, istTodayKey } from '@/lib/ist';
+import { orderUnavailable } from '@/server/phone-order-rules';
 import { mappedAddress, uid } from './fixtures';
 
 const post = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) }) as never;
@@ -99,6 +101,23 @@ describe('limits hold on the server', () => {
     const at = (days: number) => s.order({ scheduledFor: new Date(Date.now() + days * DAY).toISOString() });
     expect(await at(8)).toMatchObject({ status: 400, body: { error: expect.stringContaining('7 days') } });
     expect((await at(6)).status).toBe(200);
+  });
+  it('a dish must be served at the scheduled time, not now: the same answer in quote, order and phone order', async () => {
+    const s = await setup();
+    const day = addDaysToKey(istTodayKey(), 1);
+    const at = (time: string) => ({ scheduledFor: new Date(`${day}T${time}:00+05:30`).toISOString() });
+    await prisma.menuItemAvailability.create({ data: { menuItemId: s.dish.id, dayOfWeek: new Date(`${day}T00:00:00Z`).getUTCDay(), startMin: 480, endMin: 600 } });
+    const message = (when: string) => expect.stringContaining(`Dal is not served ${when}.`);
+    expect(await s.quote()).toEqual({ error: message('right now'), line: 0 });
+    expect(await s.order()).toMatchObject({ status: 400, body: { error: message('right now') } });
+    expect(await s.quote(at('20:00'))).toEqual({ error: message('at the chosen time'), line: 0 });
+    expect(await s.order(at('20:00'))).toMatchObject({ status: 400, body: { error: message('at the chosen time') } });
+    const { total } = await s.quote(at('09:00'));
+    const placed = await s.order({ ...at('09:00'), expectedTotal: total });
+    expect(placed.status).toBe(200);
+    expect(await orderUnavailable(placed.body.orderId)).toBeNull();
+    await prisma.order.update({ where: { id: placed.body.orderId }, data: { scheduledFor: null } });
+    expect(await orderUnavailable(placed.body.orderId)).toBe('Dal is not served right now.');
   });
   it('a dish that sold out names its line in the cart', async () => {
     const s = await setup();

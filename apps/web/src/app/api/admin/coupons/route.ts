@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
         percentOff: percentOff,
         minOrderAmount: data.minOrderAmount != null ? (data.minOrderAmount as any) : null,
         maxDiscount: data.maxDiscount != null ? (data.maxDiscount as any) : null,
-        usageLimit: data.usageLimit ?? 1000,
+        usageLimit: data.usageLimit === undefined ? 1000 : data.usageLimit,
         perUserLimit: data.perUserLimit ?? 1,
         validFrom,
         validTo,

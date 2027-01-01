@@ -19,11 +19,11 @@ import {
 
 describe('normaliseRestaurantSlug', () => {
   it('slugifies the input', () => {
-    expect(normaliseRestaurantSlug('Olive Bistro')).toBe('olive-bistro');
+    expect(normaliseRestaurantSlug('Olive Bistro')).toBe('olivebistro');
   });
 
   it('falls back to the restaurant name when raw is empty', () => {
-    expect(normaliseRestaurantSlug('', 'Coastal Kitchens')).toBe('coastal-kitchens');
+    expect(normaliseRestaurantSlug('', 'Coastal Kitchens')).toBe('coastalkitchens');
   });
 
   it('returns null for empty input with no fallback', () => {

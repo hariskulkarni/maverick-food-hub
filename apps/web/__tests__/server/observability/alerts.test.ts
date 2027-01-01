@@ -14,6 +14,7 @@ const quiet: AlertSignals = {
   disk: { freePct: 60, freeGB: 50, path: '.' },
   backup: { status: 'ok', ageHours: 5 },
   mockInProduction: [],
+  brokenReleases: [],
   probesDown: [],
   sos: { open: 0, oldestMin: null },
   collectingForMin: 60,
@@ -23,6 +24,9 @@ const keys = (s: AlertSignals) => evaluateRules(s).map((a) => `${a.ruleKey}:${a.
 describe('alert rules', () => {
   it('quiet system → no alerts', () => {
     expect(evaluateRules(quiet)).toEqual([]);
+  });
+  it('an active rider app release that cannot be downloaded warns', () => {
+    expect(keys({ ...quiet, brokenReleases: ['ANDROID STABLE 1.4.0'] })).toEqual(['app_download_broken:ANDROID STABLE 1.4.0:WARNING']);
   });
   it('error-rate spike: warning then critical, ignored below the request floor', () => {
     expect(keys({ ...quiet, api5m: { count: 100, errorRate: 0.03, p95: 100 } })).toEqual(['api_error_rate:WARNING']);

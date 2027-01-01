@@ -20,7 +20,7 @@ import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './paym
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
-import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
 import { log } from './log';
 import { brand } from '@/lib/brand';
 import { assertFirstOrder, lockCustomer, recordRedemption } from './offers';
@@ -207,6 +207,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       `Restaurant is closed. ${openStatus.label}. Pick a scheduled time to pre-order.`,
     );
   }
+  const servedAt = servingTime(scheduledForGuard, nowForHours);
   // H1: the address must belong to the ordering customer. Resolving by id alone
   // let a customer place an order against another customer's addressId and read
   // that address (street, pincode, lat/lng) back from their own order, and
@@ -277,7 +278,7 @@ export async function placeOrder(input: PlaceOrderInput) {
         isActive: m.category.isActive,
         scheduleEnabled: m.category.scheduleEnabled,
         availabilities: m.category.availabilities
-      });
+      }, servedAt);
       if (!catStatus.available) {
         const reason = catStatus.reason === 'disabled'
           ? 'category is currently unavailable'
@@ -286,7 +287,7 @@ export async function placeOrder(input: PlaceOrderInput) {
             : `category "${m.category.name}" has no active schedule`;
         throw new CheckoutRejectedError(`Cannot order ${m.name}: ${reason}`);
       }
-      if (!isDishAvailableNow(m.availabilities).available) throw new CheckoutRejectedError(`${m.name} is not served right now.`);
+      if (!isDishAvailableNow(m.availabilities, servedAt).available) throw new CheckoutRejectedError(notServedMessage(m.name, servedAt, nowForHours));
       // Variant + modifier resolution. Server-authoritative: the chosen variant
       // price REPLACES the base, and modifier deltas ADD on top. Validation of
       // min/max/required + availability happens here — we never trust client

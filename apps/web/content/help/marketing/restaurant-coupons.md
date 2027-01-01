@@ -23,7 +23,7 @@ If you have no coupons yet, tap **Create coupon** in the box at the top. It crea
 2. Enter a **Code**. It is converted to capitals; only letters, numbers, hyphens and underscores are kept.
 3. Add a **Description** – this is what customers see.
 4. Choose **Flat amount** (enter **Flat off (₹)**) or **Percentage** (enter **Percent off (%)** and a **Cap (max ₹ off)**).
-5. Set **Min order (₹)**, **Per-user limit**, **Total usage limit**, **Valid from** and **Valid until**.
+5. Set **Min order (₹)**, **Per-user limit**, **Total usage limit**, **Valid from** and **Valid until**. Leave **Total usage limit** empty for no limit.
 6. Tap **Create coupon**.
 
 To edit, click the coupon's row. To stop a coupon, turn off its **Active** switch or open it and tap **Deactivate** – existing redemptions stay intact.

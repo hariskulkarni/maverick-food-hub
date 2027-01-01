@@ -213,7 +213,7 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">
-                        {it.name}
+                        <span translate="no">{it.name}</span>
                         {lockedIds.has(it.id) && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary align-middle">Novaryq</span>}
                       </div>
                       <div className="text-xs text-muted-foreground">{cat?.name} · {it.prepTimeMin} min · {money(it.price)}</div>

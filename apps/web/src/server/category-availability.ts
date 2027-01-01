@@ -117,6 +117,16 @@ export function isDishAvailableNow(schedule: ScheduleRow[] | undefined, now: Dat
   return isCategoryAvailableNow({ id: '', isActive: true, scheduleEnabled: open.length > 0, availabilities: open }, now);
 }
 
+/** When the food of an order is served: at its scheduled time, else now. Quote, order and phone order all ask for this time. */
+export const servingTime = (scheduledFor: Date | null | undefined, now: Date = new Date()): Date =>
+  scheduledFor && scheduledFor > now ? scheduledFor : now;
+
+/** What to tell the customer about a dish that is not served at `at`. */
+export function notServedMessage(name: string, at: Date, now: Date): string {
+  const message = at > now ? `${name} is not served at the chosen time.` : `${name} is not served right now.`;
+  return message;
+}
+
 /** A combo can be ordered only whole: switched on, two dishes or more (as when it was made), none of them sold out. */
 export function isComboOrderable(c: { isAvailable: boolean; items: { menuItem: { isAvailable: boolean } }[] }): boolean {
   return c.isAvailable && c.items.length >= 2 && c.items.every((i) => i.menuItem.isAvailable);

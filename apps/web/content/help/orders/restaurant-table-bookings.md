@@ -9,7 +9,7 @@ language: en
 ---
 ## What it is
 
-Customers can book a table and order for it. You turn bookings on in **Settings > Order flow**, add tables in **Admin > Tables**, and handle bookings in **Admin > Reservations**.
+Customers can book a table. You turn bookings on in **Settings > Order flow**, add tables in **Admin > Tables**, and handle bookings in **Admin > Reservations**.
 
 ## Turn bookings on
 
@@ -48,13 +48,12 @@ A booking with no deposit, or with "pay at the restaurant", arrives already **Co
 ## Deposits
 
 - If a booking has the **deposit paid** badge and you cancel it, Flavrly does not send the money back. Return it to the guest yourself.
-- When the guest orders on the booking, the discount comes off the total. A paid deposit is then taken off as well.
-- A booking can be used for one order.
+- The discount and a paid deposit do not come off by themselves. Take both off the guest's bill when they pay. The booking in **Admin > Reservations** shows the two amounts.
 
 ## Good to know
 
 - Customers must sign in and have a verified phone number to book.
 - The party must fit the table. The same table cannot be booked twice for overlapping times.
 - Dine-in orders have no delivery fee and no packaging fee.
-- Reservations and tables work on your oldest branch only, the one you added first.
+- **Reservations** lists the bookings of all your branches, with the branch name when you have more than one. **Tables** shows your oldest branch only, the one you added first.
 - If the page says reservations are off, turn on **Dine-in reservations** in [Order flow settings](help:restaurant-order-flow-settings).

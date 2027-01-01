@@ -223,7 +223,7 @@ function CouponDialog({
     maxDiscount: coupon.maxDiscount != null ? Number(coupon.maxDiscount) : 0,
     minOrderAmount: coupon.minOrderAmount != null ? Number(coupon.minOrderAmount) : 0,
     perUserLimit: coupon.perUserLimit ?? 1,
-    usageLimit: coupon.usageLimit ?? 1000,
+    usageLimit: coupon.id ? coupon.usageLimit ?? null : 1000,
     validFrom: toInputDate(coupon.validFrom),
     validTo: toInputDate(coupon.validTo),
     isActive: coupon.isActive ?? true,
@@ -312,7 +312,7 @@ function CouponDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Per-user limit" type="number" value={String(form.perUserLimit)} onChange={(v) => setForm({ ...form, perUserLimit: Math.max(1, Number(v) || 1) })} />
-            <Field label="Total usage limit" type="number" value={String(form.usageLimit)} onChange={(v) => setForm({ ...form, usageLimit: Math.max(1, Number(v) || 1) })} />
+            <Field label="Total usage limit" type="number" placeholder="No limit" value={form.usageLimit == null ? '' : String(form.usageLimit)} onChange={(v) => setForm({ ...form, usageLimit: v === '' ? null : Math.max(1, Number(v) || 1) })} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -401,15 +401,15 @@ function Th({ children, align = 'left' }: { children: React.ReactNode; align?: '
 }
 
 function Field({
-  label, value, onChange, type = 'text', required = false
+  label, value, onChange, type = 'text', required = false, placeholder
 }: {
-  label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean;
+  label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; placeholder?: string;
 }) {
   const id = useId();
   return (
     <div>
       <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
-      <Input id={id} className="mt-1" type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input id={id} className="mt-1" type={type} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

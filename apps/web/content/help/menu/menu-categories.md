@@ -48,7 +48,7 @@ Each window must end after it starts. With the schedule on, you need at least on
 
 ## Good to know
 
-- Customers cannot add items from a disabled or off-hours category, and checkout rejects them. Your storefront shows when an off-hours category opens next.
+- Customers cannot add items from a disabled or off-hours category. Checkout accepts an item only if its category is open when the food is served: now, or at the time of a scheduled order. Your storefront shows when an off-hours category opens next.
 - The kitchen still sees the category; only ordering is blocked.
 - You can undo these changes under **History and undo**. See [Menu tools](help:menu-bulk-import-export).
 - Schedule changes are recorded in the admin Activity log.

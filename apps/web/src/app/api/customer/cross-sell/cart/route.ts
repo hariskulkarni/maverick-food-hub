@@ -75,6 +75,7 @@ export async function GET(req: NextRequest) {
     seen.add(r.suggestedItem.id);
     suggestions.push({
       id: r.id,
+      kind: r.kind,
       sortOrder: r.sortOrder,
       surface: r.surface,
       note: r.note,

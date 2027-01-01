@@ -10,7 +10,7 @@ export const metadata = { title: 'Platform · Rider Shifts' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformRiderShiftsPage() {
-  await requireCapability('riders:read');
+  const { user } = await requireCapability('riders:read');
 
   const today = new Date(istTodayKey()); // shift dates are stored as UTC midnight of the India day
 
@@ -41,7 +41,7 @@ export default async function PlatformRiderShiftsPage() {
         <Stat icon={Clock} label="Total shifts" value={String(shifts.length)} tone="muted" />
       </div>
 
-      <RiderShiftsClient initial={JSON.parse(JSON.stringify(shifts.map(serializeShift)))} />
+      <RiderShiftsClient canSweep={user.role === 'SUPER_ADMIN'} initial={JSON.parse(JSON.stringify(shifts.map(serializeShift)))} />
     </div>
   );
 }

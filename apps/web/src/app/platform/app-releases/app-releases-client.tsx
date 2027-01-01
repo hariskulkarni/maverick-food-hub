@@ -33,6 +33,8 @@ export interface AdminRelease {
   fileName: string | null;
   externalUrl: string | null;
   isActive: boolean;
+  /** Active, but nobody can download it. */
+  broken: boolean;
   downloadCount: number;
 }
 
@@ -132,8 +134,9 @@ export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
                     <h2 className="text-lg font-semibold">
                       {g.platform === 'ANDROID' ? 'Android' : 'iOS'} · {g.channel === 'STABLE' ? 'Stable' : 'Beta'}
                     </h2>
+                    {active?.broken && <p className="text-xs text-destructive">Riders cannot download the app. Upload the APK file above.</p>}
                     <p className="text-xs text-muted-foreground">
-                      {active ? <>Live: v{active.versionName} (#{active.versionCode})</> : 'No active release — downloads are unavailable on this channel.'}
+                      {active?.broken ? <>v{active.versionName} (#{active.versionCode})</> : active ? <>Live: v{active.versionName} (#{active.versionCode})</> : 'No active release — downloads are unavailable on this channel.'}
                     </p>
                   </div>
                   <Button
@@ -155,7 +158,7 @@ export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold">v{r.versionName}</span>
                           <span className="text-xs text-muted-foreground">#{r.versionCode}</span>
-                          {r.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="muted">Inactive</Badge>}
+                          {r.broken ? <Badge variant="destructive">Download broken</Badge> : r.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="muted">Inactive</Badge>}
                           <Badge variant="outline">{r.hostedFile ? 'Hosted APK' : 'External link'}</Badge>
                         </div>
                         <div className="text-xs text-muted-foreground">

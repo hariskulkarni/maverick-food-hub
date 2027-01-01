@@ -1,3 +1,4 @@
+import { restaurantAddress } from '@/server/brands';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import argon2 from 'argon2';
@@ -121,10 +122,10 @@ export async function POST(req: NextRequest) {
   if (await findUserByEmail(data.ownerEmail)) return taken();
 
   // Unique restaurant slug
-  const baseSlug = slugify(data.restaurantName) || 'restaurant'; // a Hindi or Telugu name has no a-z letters
+  const baseSlug = restaurantAddress(data.restaurantName) || 'restaurant'; // a Hindi or Telugu name has no a-z letters
   let slug = baseSlug;
   let n = 0;
-  while (await prisma.restaurant.findUnique({ where: { slug } })) { n++; slug = `${baseSlug}-${n}`; }
+  while (await prisma.restaurant.findUnique({ where: { slug } })) { n++; slug = `${baseSlug}${n}`; }
 
   const branchSlug = `${slug}-${slugify(data.branchName)}`;
 

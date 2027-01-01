@@ -64,7 +64,7 @@ export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boo
           <Info className="size-4 mt-0.5 shrink-0 text-primary" />
           <span>
             This restaurant heads a group of {report.ctx.restaurants.length} restaurants. Reports show only its own
-            data — enable <span className="font-medium">group report sharing</span> to roll up every child.
+            data. To see the whole group, ask Flavrly support to turn on group report sharing.
           </span>
         </div>
       )}

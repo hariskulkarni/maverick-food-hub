@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ACTIVE_RIDER, ONLINE_RIDER } from '@/server/active-rider';
 import { prisma } from '@/server/db';
+import { EXISTING_ACCOUNT } from '@/server/erase-customer';
 import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { can } from '@/server/permissions';
 import { requireCapability } from '@/server/tenancy';
@@ -66,12 +67,12 @@ export default async function PlatformDashboard() {
     !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.order.count({ where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
     prisma.order.count({ where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
-    prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
+    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
+    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.riderProfile.count({ where: ONLINE_RIDER }),
     prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.riderApplication.count({ where: { status: 'PENDING' } }),
-    prisma.user.count({ where: { role: 'CUSTOMER' } }),
+    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER' } }),
     !canSeeOrders ? [] : prisma.order.findMany({
       orderBy: { placedAt: 'desc' },
       take: 12,

@@ -48,7 +48,7 @@ const CreateBody = z.object({
   isActive: z.boolean().optional(),
   activeFrom: z.string().datetime().optional().nullable(),
   activeTo: z.string().datetime().optional().nullable()
-});
+}).refine((z) => z.centerLat !== 0 || z.centerLng !== 0, { error: 'Set the centre of the zone on the map.', path: ['centerLat'] });
 
 export async function POST(req: NextRequest) {
   const gate = await requireCapabilityApi('ops:write');

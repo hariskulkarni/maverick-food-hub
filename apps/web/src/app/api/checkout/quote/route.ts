@@ -15,6 +15,7 @@ const Body = z.object({
     selectedVariantId: z.string().optional().nullable(),
     selectedModifierOptionIds: z.array(z.string()).max(50).optional()
   })).max(100),
+  scheduledFor: z.string().datetime().nullish(),
   couponCode: z.string().max(64).optional(),
   autoCoupon: z.boolean().optional(),
   listOffers: z.boolean().optional(),

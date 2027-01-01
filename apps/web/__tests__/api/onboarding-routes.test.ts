@@ -54,6 +54,7 @@ vi.mock('@/server/db', () => ({
     menuItem: { count: async () => 0 },
     restaurantUser: { count: async () => 0, findMany: async () => [] },
     qrCode: { findFirst: async () => null },
+    auditLog: { findFirst: async () => null },
     user: { findUnique: async ({ where }: any) => h.users[where.email] ?? null },
     $transaction: async (fn: any) => fn({
       user: { create: async ({ data }: any) => { h.created.push('user:' + data.role); return { id: 'u2', email: data.email, name: data.name }; } },

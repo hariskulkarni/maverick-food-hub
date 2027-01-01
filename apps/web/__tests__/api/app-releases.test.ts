@@ -231,6 +231,7 @@ describe('APK upload → publish → download', () => {
 
   it('a dead external link is never handed out, counted or offered as an update', async () => {
     await publish(json('/api/platform/app-releases', { ...base, downloadUrl: 'https://example.com/dead.apk', activate: true }));
+    expect((await (await listReleases()).json()).releases[0]).toMatchObject({ isActive: true, broken: true });
     const r = await download(new NextRequest('https://flavrly.in/download/rider-app'));
     expect(r.headers.get('location')).toContain('/rider-app?download=unavailable');
     expect(m.rows[0].downloadCount).toBe(0);

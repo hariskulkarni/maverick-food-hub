@@ -6,7 +6,7 @@
  */
 import { requireSuperAdmin } from '@/server/tenancy';
 import { prisma } from '@/server/db';
-import { RIDER_APP, toAdminDto } from '@/server/app-releases';
+import { RIDER_APP, toAdminDtos } from '@/server/app-releases';
 import { AppReleasesClient } from './app-releases-client';
 
 export const metadata = { title: 'Platform · Rider app releases' };
@@ -29,7 +29,7 @@ export default async function AppReleasesPage() {
           installed app compares itself against to show “Update available” / “Update required”.
         </p>
       </header>
-      <AppReleasesClient initial={rows.map(toAdminDto)} />
+      <AppReleasesClient initial={await toAdminDtos(rows)} />
     </div>
   );
 }

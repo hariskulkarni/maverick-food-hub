@@ -23,7 +23,7 @@ export interface OnbRestaurant {
   commissionPct: number; paymentFeePct: number; settlementCycle: string;
 }
 export interface OnbIntegration { provider: string; title: string; status: string }
-export interface OnbStaff { id: string; name: string | null; email: string | null; role: string; isOwner: boolean }
+export interface OnbStaff { id: string; name: string | null; email: string | null; role: string; suspended?: boolean; isOwner: boolean }
 export interface OnbMenuItem { name: string; description: string | null; price: number; isVeg: boolean; imageUrl: string | null; category: string; isAvailable: boolean }
 export interface OnbMenu { categories: string[]; itemCount: number; availableCount: number; recent: OnbMenuItem[] }
 

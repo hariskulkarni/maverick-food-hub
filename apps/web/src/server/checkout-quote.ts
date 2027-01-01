@@ -12,7 +12,7 @@ import { clampTwo } from '@/lib/utils';
 import { WALLET_MAX_PER_ORDER } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 import { previewSignupBonusForUser } from '@/server/signup-bonus';
-import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow } from '@/server/category-availability';
+import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow, notServedMessage, servingTime } from '@/server/category-availability';
 import { FIRST_ORDER_COUPON, isFirstOrderCoupon, isLegacyCouponUsable, ordersNeeded } from '@/server/coupons';
 
 export interface QuoteInput {
@@ -34,6 +34,8 @@ export interface QuoteInput {
   phoneOrder?: boolean;
   /** The phone order this cart will replace. */
   exceptOrderId?: string;
+  /** When the customer wants the food; the dishes must be served then. */
+  scheduledFor?: string | null;
 }
 
 /**
@@ -76,6 +78,7 @@ export async function quoteCart(body: QuoteInput) {
   // The subtotal feeds resolveDeliveryTerms, so any drift here would make the
   // previewed zone fee / min-order differ from what placeOrder charges/enforces.
   const hhNow = new Date();
+  const servedAt = servingTime(body.scheduledFor ? new Date(body.scheduledFor) : null, hhNow);
   const hhRules = await loadRulesForRestaurant(branch.restaurantId, hhNow);
   for (const [line, it] of body.items.entries()) {
     if (it.menuItemId) {
@@ -93,7 +96,7 @@ export async function quoteCart(body: QuoteInput) {
         return { error: m ? `Item not available: ${m.name}` : 'An item in your cart is no longer on this menu.', line };
       }
       // Staff see this next to the price instead (see price() in phone-orders).
-      if (!body.phoneOrder && !(isCategoryAvailableNow(m.category, hhNow).available && isDishAvailableNow(m.availabilities, hhNow).available)) return { error: `${m.name} is not served right now.`, line };
+      if (!body.phoneOrder && !(isCategoryAvailableNow(m.category, servedAt).available && isDishAvailableNow(m.availabilities, servedAt).available)) return { error: notServedMessage(m.name, servedAt, hhNow), line };
       {
         let selections;
         try {

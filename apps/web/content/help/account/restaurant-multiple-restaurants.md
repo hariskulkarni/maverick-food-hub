@@ -41,7 +41,8 @@ The page you are on reloads for that restaurant. An admin of the parent restaura
 - **Reports**: all branches of the restaurant. The parent sees the group when group report sharing is on.
 - **Menu**: choose the branch at the top. It starts with your oldest active branch.
 - **Combos**: your oldest active branch only.
-- **Reservations** and **Tables**: your oldest branch only, the one you added first.
+- **Reservations**: the bookings of all branches of the restaurant.
+- **Tables**: your oldest branch only, the one you added first.
 - **Pause orders**: one branch only. With several branches, use the **Accepting orders** switch of each branch in **Settings > Branches**.
 - **Delivery Zones**: choose the branch at the top.
 - **Settings > Branches**: every branch of the restaurant.

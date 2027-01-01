@@ -188,8 +188,9 @@ function ZoneDialog({ row, onClose, onSaved }: {
 
   async function submit() {
     if (form.name.trim().length < 2) return toast.error('Name is required (≥ 2 chars).');
-    const lat = Number(form.centerLat);
-    const lng = Number(form.centerLng);
+    // Number('') is 0, a place in the sea.
+    const lat = form.centerLat.trim() ? Number(form.centerLat) : NaN;
+    const lng = form.centerLng.trim() ? Number(form.centerLng) : NaN;
     const radius = Number(form.radiusKm);
     const mult = Number(form.multiplier);
     if (Number.isNaN(lat) || lat < -90 || lat > 90) return toast.error('Latitude must be between -90 and 90.');
