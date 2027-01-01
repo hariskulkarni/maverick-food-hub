@@ -102,7 +102,7 @@ export function OtpField({
             if (el.selectionStart === el.selectionEnd && el.selectionEnd !== end) el.setSelectionRange(end, end);
           }}
           // Long transition: keeps the browser's autofill colour from covering the boxes.
-          className="absolute inset-0 z-10 size-full cursor-text rounded-xl bg-transparent text-center text-2xl text-transparent caret-transparent outline-none [-webkit-text-fill-color:transparent] [transition:background-color_99999s] selection:bg-transparent disabled:cursor-not-allowed"
+          className="absolute inset-0 z-10 size-full cursor-text rounded-xl bg-transparent text-center text-2xl text-transparent caret-transparent !shadow-none outline-none [-webkit-text-fill-color:transparent] [transition:background-color_99999s] selection:bg-transparent disabled:cursor-not-allowed"
         />
         <div aria-hidden="true" className="flex justify-between gap-2 sm:gap-3">
           {Array.from({ length }, (_, i) => {

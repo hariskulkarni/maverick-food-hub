@@ -88,7 +88,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
             </p>
             <Label htmlFor="app-code">Verification code</Label>
             <div className="mt-1">
-              <OtpField id="app-code" value={code} onChange={setCode} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
+              <OtpField id="app-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
             </div>
             {devCode && (
               <p className="mt-2 rounded-lg bg-muted p-2 text-xs">

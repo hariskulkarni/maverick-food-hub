@@ -1038,8 +1038,8 @@ function SizeTile({
         {swatch}
       </div>
       <div className="min-w-0">
-        <div className={`text-xs font-semibold truncate ${active ? 'text-primary' : ''}`}>{label}</div>
-        <div className="text-[10px] text-muted-foreground leading-snug line-clamp-2">{hint}</div>
+        <div className={`text-xs font-semibold ${active ? 'text-primary' : ''}`}>{label}</div>
+        <div className="text-[10px] text-muted-foreground leading-snug">{hint}</div>
       </div>
     </button>
   );

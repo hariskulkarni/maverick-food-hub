@@ -154,7 +154,7 @@ export function DispatchInsightsClient({
 function Tile({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: string; value: string; sub?: string; tone?: 'ok' | 'warn' }) {
   return (
     <Card className={tone === 'warn' ? 'border-warning' : undefined}><CardContent className="p-4">
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">{icon}<span className="truncate">{label}</span></div>
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="shrink-0">{icon}</span><span>{label}</span></div>
       <div className={`mt-1 text-xl font-semibold ${tone === 'warn' ? 'text-warning' : ''}`}>{value}</div>
       {sub && <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>}
     </CardContent></Card>

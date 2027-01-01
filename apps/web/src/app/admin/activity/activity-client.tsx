@@ -161,7 +161,7 @@ export default function ActivityClient({ rows }: { rows: ActivityRow[] }) {
                           <button
                             type="button"
                             onClick={() => toggleExpand(r.id)}
-                            className="flex items-center gap-1 hover:text-foreground"
+                            className="flex items-center gap-1 whitespace-nowrap hover:text-foreground"
                           >
                             {isOpen ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
                             {isOpen ? 'Hide diff' : 'Show diff'}

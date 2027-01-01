@@ -156,7 +156,7 @@ export function LoginForm() {
             <div>
               <Label htmlFor="rider-code">Code sent to +91 {digits}</Label>
               <div className="mt-1">
-                <OtpField id="rider-code" value={code} onChange={setCode} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
+                <OtpField id="rider-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
               </div>
               {devCode && (
                 <p

@@ -528,7 +528,12 @@
 /* Telugu letters reach far below and above the line: tight Latin line heights cut them.
    !important: line heights are set by utility classes on each element. */
 html:lang(te) :is(h1, h2, h3, .display, .leading-none, .leading-tight, .leading-snug) { line-height: 1.6 !important; }
-html:lang(te) .truncate { line-height: 1.5; }
+/* Cut long text at the side only: signs below the line stay visible. */
+html:lang(te) .truncate { line-height: 1.5; overflow: clip visible; min-width: 0; }
+/* Long words must not push a grid wider than the phone. :where keeps every min-w-* class stronger. */
+:where(html:lang(te) .grid > *) { min-width: 0; }
+/* Telugu words are longer: a status pill or filter chip stays on one line. */
+html:lang(te) .rounded-full:is(.text-xs, .text-\[10px\], .text-\[11px\]) { white-space: nowrap; }
 /* Signs below the line: room before what follows a heading line, and inside the box that cuts gradient text. */
 html:lang(te) :is(h1, h2) > .block { padding-bottom: 0.25em; }
 html:lang(te) :is(.text-gradient-brand, .text-gradient-saffron) { padding-block: 0.25em; margin-block: -0.25em; }

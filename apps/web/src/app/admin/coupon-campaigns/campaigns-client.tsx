@@ -349,7 +349,7 @@ function Kpi({
           <Icon className="size-3.5" /> {label}
         </div>
         <div className="mt-1 text-2xl font-semibold leading-tight tabular-nums truncate">{value}</div>
-        {hint && <div className="text-[11px] text-muted-foreground mt-0.5 truncate">{hint}</div>}
+        {hint && <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>}
       </CardContent>
     </Card>
   );
