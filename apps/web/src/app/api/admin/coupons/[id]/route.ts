@@ -11,15 +11,15 @@ import { auth } from '@/server/auth';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
-import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
-import { couponNumbers, CODE_TAKEN } from '../_schema';
+import { parseOrJsonError } from '@/server/zod-helpers';
+import { codeText, couponNumbers, CODE_TAKEN, dateText, periodError } from '../_schema';
 
 const Patch = z.object({
-  code: optionalString(40),
+  code: codeText.optional(),
   description: z.string().max(500).nullable().optional(),
   ...couponNumbers,
-  validFrom: z.string().nullable().optional(),
-  validTo: z.string().nullable().optional(),
+  validFrom: dateText.nullable().optional(),
+  validTo: dateText.nullable().optional(),
   isActive: z.boolean().optional()
 });
 
@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (data instanceof Response) return data;
 
   const patch: any = {};
-  if (data.code !== undefined) patch.code = data.code.trim().toUpperCase();
+  if (data.code !== undefined) patch.code = data.code;
   if (data.description !== undefined) patch.description = data.description;
   if (data.flatOff !== undefined) patch.flatOff = data.flatOff != null ? (data.flatOff as any) : null;
   if (data.percentOff !== undefined) patch.percentOff = data.percentOff;
@@ -50,6 +50,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (data.validTo !== undefined) patch.validTo = data.validTo ? new Date(data.validTo) : null;
   if (data.isActive !== undefined) patch.isActive = data.isActive;
 
+  if (data.validFrom !== undefined || data.validTo !== undefined || data.isActive) {
+    const problem = periodError(patch.validFrom ?? before.validFrom, patch.validTo !== undefined ? patch.validTo : before.validTo);
+    if (problem) return Response.json({ error: problem, reason: 'bad_period' }, { status: 400 });
+  }
   // The edited coupon must still discount something.
   const nextFlat = patch.flatOff !== undefined ? patch.flatOff : before.flatOff;
   const nextPct = patch.percentOff !== undefined ? patch.percentOff : before.percentOff;

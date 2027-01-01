@@ -10,7 +10,7 @@
  */
 import { istStartOfDay, istTodayKey } from '@/lib/ist';
 import { prisma } from '@/server/db';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { ORDER_VALUE, orderValue, REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { CampaignsClient, type CampaignRow } from './campaigns-client';
 
@@ -91,24 +91,23 @@ export default async function CouponCampaignsPage() {
   if (offerIds.length > 0) {
     const rs = await (prisma as any).offerRedemption.findMany({
       where: { offerId: { in: offerIds }, createdAt: { gte: monthStart }, order: { status: REVENUE_STATUS_FILTER } },
-      include: { order: { select: { total: true } } }
+      include: { order: { select: ORDER_VALUE } }
     });
     redemptionsThisMonth = rs.length;
-    revenueThisMonth = rs.reduce((acc: number, r: any) => acc + Number(r.order?.total ?? 0), 0);
+    revenueThisMonth = rs.reduce((acc: number, r: any) => acc + orderValue(r.order), 0);
   }
   const activeCount = campaigns.filter((c) => c.lifecycle === 'active').length;
   const ratesWithData = campaigns.filter((c) => c.distributedCount > 0);
   const avgConversionRate =
-    ratesWithData.length > 0
-      ? ratesWithData.reduce((acc, c) => acc + c.conversionRate, 0) / ratesWithData.length
-      : 0;
+    ratesWithData.reduce((acc, c) => acc + (c.offer?.redemptions ?? 0), 0) /
+    Math.max(1, ratesWithData.reduce((acc, c) => acc + c.distributedCount, 0));
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
       <header>
         <h1 className="display text-3xl font-semibold">Coupon campaigns</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Cross-channel coupons for {restaurant.name}. Print a code on a dine-in receipt and the customer types it at online checkout — or email a QR after an online order so they bring it in next time.
+          Cross-channel coupons for {restaurant.name}. You hand out the code at the table, and the customer types it at online checkout.
         </p>
       </header>
       <CampaignsClient

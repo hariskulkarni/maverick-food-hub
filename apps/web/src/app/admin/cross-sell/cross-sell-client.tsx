@@ -125,6 +125,7 @@ export function CrossSellClient({
             <Input
               className="pl-8 h-9"
               placeholder="Search by parent or suggested item"
+              aria-label="Search by parent or suggested item"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -452,6 +453,7 @@ function CrossSellRow({ row, suggested }: { row: CrossSell; suggested: MenuItem 
         <Label className="text-[11px] text-muted-foreground">Order</Label>
         <Input
           type="number"
+          aria-label="Order"
           className="h-8 w-16 text-xs"
           value={String(sortOrder)}
           onChange={(e) => setSortOrder(Number(e.target.value) || 0)}

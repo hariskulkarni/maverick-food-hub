@@ -4,12 +4,12 @@
  *
  * Sections:
  *   1. Identity     — name, description, codePrefix (auto-uppercase + alnum-only).
- *   2. Channel      — radio cards: "Dine-in → Online" vs "Online → Dine-in".
+ *   2. Channel      — how the code reaches the customer (dine-in to online).
  *   3. Discount     — PERCENTAGE / FIXED radio with conditional maxDiscount field.
  *   4. Eligibility  — minOrderAmount, perUserLimit, maxUses.
  *   5. Validity     — validFrom, expiresAt.
  *   6. Distribution — distributedCount, used as conversion-rate denominator.
- *   7. Live preview — sample receipt/email snippet matching the channel.
+ *   7. Live preview — sample of what the restaurant can print.
  *
  * The POST endpoint creates the campaign + sibling Offer in one transaction.
  * PATCH only allows non-destructive edits (name, description, distributedCount,
@@ -17,7 +17,7 @@
  * would break the link with the existing redeemed Offer).
  */
 import { istInputValue, istInputToDate } from '@/lib/ist';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,13 +26,13 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
-import { Mail, Smartphone, Utensils, Trash2, Info, IndianRupee, Percent } from 'lucide-react';
+import { Mail, Trash2, Info, IndianRupee, Percent } from 'lucide-react';
 import { money } from '@/lib/utils';
 import { brand } from '@/lib/brand';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 import type { CampaignRow, CampaignChannel } from './campaigns-client';
+import { NOT_REDEEMABLE_HINT } from '../offers/offers-client';
 
 type DiscountType = 'PERCENTAGE' | 'FIXED';
 
@@ -226,41 +226,18 @@ export function CampaignEditor({
                 rows={2}
                 value={draft.description}
                 onChange={(e) => patch('description', e.target.value)}
-                placeholder="What the customer reads on the receipt / email"
+                placeholder="What the customer reads about the offer"
               />
             </div>
           </Section>
 
           {/* 2. Channel */}
           <Section title="Channel">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <ChannelCard
-                selected={draft.channel === 'DINE_IN_TO_ONLINE'}
-                onClick={() => isNew && patch('channel', 'DINE_IN_TO_ONLINE')}
-                disabled={!isNew}
-                emoji="🍽️→📱"
-                title="Dine-in → Online"
-                description="Printed on receipts. Customer types it at online checkout next time."
-                fromIcon={Utensils}
-                toIcon={Smartphone}
-              />
-              <ChannelCard
-                selected={draft.channel === 'ONLINE_TO_DINE_IN'}
-                onClick={() => isNew && patch('channel', 'ONLINE_TO_DINE_IN')}
-                disabled={!isNew}
-                emoji="📱→🍽️"
-                title="Online → Dine-in"
-                description="Emailed after delivery. Customer scans the QR in-restaurant."
-                fromIcon={Smartphone}
-                toIcon={Utensils}
-              />
+            <div className="text-sm">
+              {draft.channel === 'DINE_IN_TO_ONLINE'
+                ? 'You give the code to guests at the table: print the poster or write the code on the bill. They type it at online checkout next time.'
+                : NOT_REDEEMABLE_HINT}
             </div>
-            {!isNew && (
-              <div className="text-[11px] text-muted-foreground flex items-start gap-1.5">
-                <Info className="size-3.5 mt-0.5 shrink-0" />
-                <span>Channel is immutable after creation — it controls how the cart engine validates the code.</span>
-              </div>
-            )}
           </Section>
 
           {/* 3. Discount */}
@@ -357,11 +334,11 @@ export function CampaignEditor({
           {/* 6. Distribution */}
           <Section title="Distribution tracking">
             <Field
-              label="How many receipts / emails will you print or send?"
+              label="How many codes will you hand out?"
               type="number"
               value={String(draft.distributedCount)}
               onChange={(v) => patch('distributedCount', Math.max(0, Number(v) || 0))}
-              help="Used as the denominator for conversion rate. Update this after each print/email run."
+              help="Used to work out the conversion rate. Update it whenever you hand out more. Flavrly does not print or send the code for you."
             />
             {!isNew && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -385,7 +362,7 @@ export function CampaignEditor({
           </Section>
 
           {/* 7. Live preview */}
-          <Preview draft={draft} previewCode={previewCode} />
+          {draft.channel === 'DINE_IN_TO_ONLINE' && <Preview draft={draft} previewCode={previewCode} />}
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-3 border-t mt-4">
@@ -436,15 +413,17 @@ function Field({
   placeholder?: string;
   disabled?: boolean;
 }) {
+  const id = useId();
   return (
     <div>
       {label && (
-        <Label>
+        <Label htmlFor={id}>
           {label}
           {required && <span className="text-destructive"> *</span>}
         </Label>
       )}
       <Input
+        id={id}
         className={label ? 'mt-1' : ''}
         type={type}
         value={value}
@@ -454,41 +433,6 @@ function Field({
       />
       {help && <div className="text-[11px] text-muted-foreground mt-1">{help}</div>}
     </div>
-  );
-}
-
-function ChannelCard({
-  selected, onClick, disabled, emoji, title, description, fromIcon: FromIcon, toIcon: ToIcon
-}: {
-  selected: boolean;
-  onClick: () => void;
-  disabled?: boolean;
-  emoji: string;
-  title: string;
-  description: string;
-  fromIcon: any;
-  toIcon: any;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`text-left rounded-lg border p-4 transition-colors ${
-        selected ? 'border-primary bg-primary/5 ring-1 ring-primary/30' : 'hover:bg-accent'
-      } ${disabled && !selected ? 'opacity-50 cursor-not-allowed' : ''}`}
-    >
-      <div className="flex items-center gap-2">
-        <FromIcon className="size-4 text-muted-foreground" />
-        <span className="text-xs text-muted-foreground">→</span>
-        <ToIcon className="size-4 text-muted-foreground" />
-        <Badge variant={selected ? 'default' : 'muted'} className="ml-auto text-[10px]">
-          {emoji}
-        </Badge>
-      </div>
-      <div className="mt-2 font-semibold text-sm">{title}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{description}</div>
-    </button>
   );
 }
 
@@ -537,15 +481,14 @@ function StatusButton({
 }
 
 function Preview({ draft, previewCode }: { draft: Draft; previewCode: string }) {
-  const isDineToOnline = draft.channel === 'DINE_IN_TO_ONLINE';
   const headline = useMemo(() => {
     if (draft.discountValue <= 0) return 'Set a discount value to see the preview';
     if (draft.discountType === 'PERCENTAGE') {
       const cap = draft.maxDiscount > 0 ? ` (max ${money(draft.maxDiscount)})` : '';
-      return `Save ${draft.discountValue}%${cap} on your next ${isDineToOnline ? 'online order' : 'visit'}`;
+      return `Save ${draft.discountValue}%${cap} on your next online order`;
     }
-    return `Save ${money(draft.discountValue)} on your next ${isDineToOnline ? 'online order' : 'visit'}`;
-  }, [draft.discountType, draft.discountValue, draft.maxDiscount, isDineToOnline]);
+    return `Save ${money(draft.discountValue)} on your next online order`;
+  }, [draft.discountType, draft.discountValue, draft.maxDiscount]);
 
   return (
     <div className="rounded-lg border bg-muted/20 p-4">
@@ -553,11 +496,11 @@ function Preview({ draft, previewCode }: { draft: Draft; previewCode: string }) 
         <Mail className="size-4 text-primary" /> Live preview
       </div>
       <div className="mt-1 text-xs text-muted-foreground">
-        {isDineToOnline ? 'Printed at the bottom of dine-in receipts' : 'Emailed after the online order is delivered'}
+        Example of what you can print for your guests
       </div>
       <div className="mt-3 rounded-md border bg-background p-4 font-mono text-xs leading-relaxed">
         <div className="text-center font-semibold text-sm">
-          {isDineToOnline ? '— Thanks for dining with us —' : '— Thanks for ordering online —'}
+          — Thanks for dining with us —
         </div>
         <div className="text-center mt-2 text-foreground">
           {headline}
@@ -569,9 +512,7 @@ function Preview({ draft, previewCode }: { draft: Draft; previewCode: string }) 
           </span>
         </div>
         <div className="text-center mt-1 text-muted-foreground">
-          {isDineToOnline
-            ? `at ${new URL(brand.url).host} — valid for one use per customer`
-            : 'when you next visit — scan the QR on your email'}
+          {`at ${new URL(brand.url).host} — valid for one use per customer`}
         </div>
         {draft.minOrderAmount > 0 && (
           <div className="text-center mt-2 text-[10px] text-muted-foreground">
