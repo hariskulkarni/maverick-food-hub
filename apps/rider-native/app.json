@@ -37,7 +37,6 @@
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
@@ -74,7 +73,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Flavrly Rider uses the camera to capture proof-of-delivery photos at hand-over."
+          "cameraPermission": "Flavrly Rider uses the camera to capture proof-of-delivery photos at hand-over.",
+          "microphonePermission": false
         }
       ],
       "expo-notifications",
@@ -87,7 +87,13 @@
         }
       ],
       "@maplibre/maplibre-react-native",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-font",
       "expo-image",
       "expo-status-bar",
