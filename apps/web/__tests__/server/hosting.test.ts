@@ -6,6 +6,8 @@ const { db, email, sms, push } = vi.hoisted(() => ({
   db: {
     $queryRawUnsafe: vi.fn(),
     platformFlag: { findUnique: vi.fn() },
+    obsJobRun: { findFirst: vi.fn() },
+    obsAlert: { findFirst: vi.fn() },
     user: { findMany: vi.fn() },
     restaurant: { findUnique: vi.fn() },
     branch: { findUnique: vi.fn() },
@@ -58,6 +60,22 @@ describe('/api/system/health', () => {
     vi.stubEnv('INTERNAL_CRON_SECRET', 'test-secret');
     expect(await (await call({ 'x-internal-secret': 'wrong' })).json()).toEqual({ status: 'degraded' });
     expect(await (await call({ 'x-internal-secret': 'test-secret' })).json()).toMatchObject({ status: 'degraded', backup: 'never', db: 'ok' });
+    vi.unstubAllEnvs();
+  });
+  it('on the live site, stopped jobs or an open serious alert degrade it', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DEMO_MODE', '');
+    vi.stubEnv('INTERNAL_CRON_SECRET', 'test-secret');
+    db.$queryRawUnsafe.mockResolvedValue([1]);
+    db.platformFlag.findUnique.mockResolvedValue({ value: { ok: true, at: new Date().toISOString() } });
+    const body = async () => (await call({ 'x-internal-secret': 'test-secret' })).json();
+    db.obsAlert.findFirst.mockResolvedValue(null);
+    db.obsJobRun.findFirst.mockResolvedValue(null);
+    expect(await body()).toMatchObject({ status: 'degraded', attention: 'jobs_stopped' });
+    db.obsJobRun.findFirst.mockResolvedValue({ id: 'j' });
+    expect(await body()).toMatchObject({ status: 'ok', attention: null });
+    db.obsAlert.findFirst.mockResolvedValue({ id: 'a' });
+    expect(await body()).toMatchObject({ status: 'degraded', attention: 'critical_alert' });
     vi.unstubAllEnvs();
   });
   it('a dead database is down', async () => {

@@ -115,7 +115,7 @@ export default function RefundsPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
               <span className="font-medium text-foreground">If the restaurant cancels an order you paid for online</span>{' '}
-              — through Razorpay or PhonePe — we send the full payment back automatically to the method you
+              — through Razorpay — we send the full payment back automatically to the method you
               paid with. You don&apos;t need to ask. Any wallet money or points you used are given back too.
             </li>
             <li>

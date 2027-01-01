@@ -118,6 +118,7 @@ export async function quoteCart(body: QuoteInput) {
           return { error: e instanceof Error ? e.message : 'Invalid selection' };
         }
         const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
+        if (lineBasePrice + selections.modifierDelta <= 0) return { error: `${m.name} has no price yet, so it cannot be ordered.` };
         const priced = priceForItem({ id: m.id, categoryId: m.category.id, price: lineBasePrice }, hhRules, hhNow);
         const unitPrice = clampTwo(priced.effectivePrice + selections.modifierDelta);
         lines.push({ unitPrice, quantity: it.quantity });

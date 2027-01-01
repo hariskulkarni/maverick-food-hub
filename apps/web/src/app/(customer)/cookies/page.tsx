@@ -59,7 +59,7 @@ export default function CookiesPage() {
         <section>
           <h2 className="display text-xl font-semibold">3. Third-party cookies</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            Google, Razorpay, PhonePe and MSG91 may set their own cookies when you sign in or pay
+            Google, Razorpay and MSG91 may set their own cookies when you sign in or pay
             through them. Their own privacy policies apply. We do not use analytics or advertising cookies.
           </p>
         </section>

@@ -299,6 +299,8 @@ export async function placeOrder(input: PlaceOrderInput) {
       // size-level price; modifier add-ons are never discounted, so we add the
       // modifier delta AFTER the happy-hour resolver runs.
       const lineBasePrice = selections.variant ? selections.variant.price : Number(m.price);
+      // A dish saved without a price must not go out free. Gifts have their own line (freebies).
+      if (lineBasePrice + selections.modifierDelta <= 0) throw new CheckoutRejectedError(`${m.name} has no price yet, so it cannot be ordered.`);
       const priced = priceForItem(
         { id: m.id, categoryId: m.category.id, price: lineBasePrice },
         hhRules,

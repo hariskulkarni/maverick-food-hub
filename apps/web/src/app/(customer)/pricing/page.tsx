@@ -58,7 +58,7 @@ export default function PricingPage() {
           <h2 className="display text-xl font-semibold">3. How you can pay</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
-              <span className="font-medium text-foreground">Online</span> — through the restaurant&apos;s payment partner, Razorpay or PhonePe, where the restaurant offers it. The methods you see, such as UPI, cards or netbanking, depend on that partner.
+              <span className="font-medium text-foreground">Online</span> — through the restaurant&apos;s payment partner, Razorpay, where the restaurant offers it. The methods you see, such as UPI, cards or netbanking, depend on that partner.
             </li>
             <li>
               <span className="font-medium text-foreground">Direct UPI</span> — offered at some restaurants.

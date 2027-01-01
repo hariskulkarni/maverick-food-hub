@@ -81,7 +81,7 @@ export default function TermsPage() {
             </li>
             <li>
               You may pay by UPI directly to the UPI ID of {brand.name} or the restaurant shown at
-              checkout (by QR code or by opening your UPI app), online through Razorpay or PhonePe, or
+              checkout (by QR code or by opening your UPI app), online through Razorpay, or
               in cash. Checkout shows the ways to pay that the restaurant offers.
             </li>
             <li>
