@@ -11,6 +11,7 @@
  */
 import { prisma } from './db';
 import { publish } from './realtime';
+import { sendStaffMessagePush } from './rider-push';
 import type {
   RiderConversation,
   RiderConversationMessage,
@@ -167,6 +168,7 @@ export async function postMessage(
     kind: 'message:new',
     conversationId,
   } as any);
+  if (!fromRider) void sendStaffMessagePush(conversation.riderId, 'message');
 
   return message;
 }

@@ -14,6 +14,7 @@
  *  - silences longer than GAP_MS (the auto-offline window) are counted as gaps.
  */
 import { haversineKm } from '@/lib/utils';
+import { POOR_ACCURACY_M } from '@/lib/rider-device';
 
 export const MAX_SPEED_KPH = 150;
 export const JITTER_M = 15;
@@ -21,6 +22,9 @@ export const GAP_MS = 2 * 60_000;
 export const BREAK_GAP_MS = 10 * 60_000;
 /** Below this average speed a segment counts as standing still. */
 export const MOVING_KPH = 3;
+
+/** Pings good enough for a trail. Add with AND. Older pings have no accuracy and count as good. */
+export const TRAIL_POINT = { OR: [{ accuracyM: null }, { accuracyM: { lte: POOR_ACCURACY_M } }] };
 
 export interface PathPoint {
   lat: number;
@@ -105,6 +109,11 @@ export function reconstructPath(raw: PathPoint[]): PathSummary {
     startedAt: first ? first.t : null,
     endedAt: last ? last.t : null,
   };
+}
+
+/** Silences longer than GAP_MS, as [last point before, first point after]. */
+export function signalGaps(points: { t: number }[]): [number, number][] {
+  return points.slice(1).flatMap((p, i) => (p.t - points[i]!.t > GAP_MS ? [[points[i]!.t, p.t] as [number, number]] : []));
 }
 
 /** Average speed over moving time, km/h (0 when the rider never moved). */

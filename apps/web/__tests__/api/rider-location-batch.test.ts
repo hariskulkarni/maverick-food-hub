@@ -11,6 +11,7 @@ const profileUpdates: any[] = [];
 const heartbeats: any[] = [];
 let sessionRole = 'RIDER';
 let sessionUser = 'u1';
+let storedFixAt: Date | null = null;
 
 // orderId -> assignment row
 const assignments: Record<string, any> = {
@@ -35,7 +36,7 @@ vi.mock('@/server/db', () => ({
     },
     riderAssignment: { findUnique: async ({ where }: any) => assignments[where.orderId] ?? null },
     deliveryLocationPing: { createMany: async ({ data }: any) => { pings.push(...data); return { count: data.length }; } },
-    riderHeartbeat: { upsert: async (args: any) => { heartbeats.push(args); return {}; } }
+    riderHeartbeat: { findUnique: async () => (storedFixAt ? { lastLocationAt: storedFixAt } : null), upsert: async (args: any) => { heartbeats.push(args); return {}; } }
   }
 }));
 
@@ -54,6 +55,7 @@ beforeEach(() => {
   heartbeats.length = 0;
   sessionRole = 'RIDER';
   sessionUser = 'u1';
+  storedFixAt = null;
 });
 
 describe('/api/rider/location', () => {
@@ -66,6 +68,29 @@ describe('/api/rider/location', () => {
     expect((await POST(req({ points: [] }))).status).toBe(400);
     const tooMany = Array.from({ length: 51 }, () => ({ lat: 1, lng: 2 }));
     expect((await POST(req({ points: tooMany }))).status).toBe(400);
+  });
+
+  it('a queued older point never replaces a newer stored position, also right after a restart', async () => {
+    const POST = await freshRoute(); // empty memory
+    const now = Date.now();
+    storedFixAt = new Date(now - 20_000);
+    const body = await (await POST(req({ lat: 12.9, lng: 77.5, recordedAt: now - 60_000, sentAt: now }))).json();
+    expect(body.accepted).toBe(0);
+    await flush();
+    expect([published, profileUpdates, heartbeats]).toEqual([[], [], []]);
+    await POST(req({ lat: 12.91, lng: 77.51, recordedAt: now, sentAt: now }));
+    await flush();
+    expect(profileUpdates).toHaveLength(1);
+  });
+
+  it('sends GPS accuracy to platform staff only', async () => {
+    const POST = await freshRoute();
+    await POST(req({ lat: 12.91, lng: 77.51, accuracy: 240, orderId: 'o1' }));
+    for (const p of published) {
+      if (p.channel === 'platform:riders') expect(p.event.accuracyM).toBe(240);
+      else expect(JSON.stringify(p.event)).not.toMatch(/accuracy|device/i);
+    }
+    expect(published.map((p) => p.channel)).toContain('branch:b1:riders');
   });
 
   it('keeps the legacy single-ping shape working (no recordedAt)', async () => {

@@ -97,20 +97,32 @@ export async function alertUnacceptedOrder(orderId: string, waitingMin: number):
   }
 }
 
-/** The rider is at the door and nobody answers: platform staff and the restaurant can both help. */
-export async function pushCustomerUnreachableToStaff(orderId: string): Promise<void> {
+/** A rider at the door is stuck: platform staff and the restaurant can both help. */
+async function pushRiderStuckToStaff(orderId: string, template: string, tag: string, text: (code: string, branch: string) => { title: string; body: string }): Promise<void> {
   try {
     const o = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: { code: true, branchId: true, branch: { select: { name: true, restaurantId: true } } } });
-    const alert = { title: `Customer not reachable: ${o.code}`, body: `${o.branch.name}: the rider is at the door and cannot reach the customer. Please help.`, tag: `unreachable-${orderId}` };
-    const template = 'staff.customer_unreachable';
+    const alert = { ...text(o.code, o.branch.name), tag: `${tag}-${orderId}` };
     await Promise.all([
       pushToPlatformOps({ ...alert, url: '/platform/live-ops' }, template),
       pushToStaff(await branchStaffUserIds(o.branchId), { ...alert, url: '/admin/orders' }, template, o.branch.restaurantId),
     ]);
   } catch (e) {
-    log.error({ err: (e as Error).message, orderId }, 'customer-unreachable staff alert failed');
+    log.error({ err: (e as Error).message, orderId, template }, 'stuck-rider staff alert failed');
   }
 }
+
+export const pushCustomerUnreachableToStaff = (orderId: string) =>
+  pushRiderStuckToStaff(orderId, 'staff.customer_unreachable', 'unreachable', (code, branch) => ({
+    title: `Customer not reachable: ${code}`,
+    body: `${branch}: the rider is at the door and cannot reach the customer. Please help.`,
+  }));
+
+/** Too many wrong delivery codes: the rider cannot finish the order any more. */
+export const pushCodeLockedToStaff = (orderId: string) =>
+  pushRiderStuckToStaff(orderId, 'staff.delivery_code_locked', 'code-locked', (code, branch) => ({
+    title: `Delivery code locked: ${code}`,
+    body: `${branch}: the code was wrong too many times. Call the rider and the customer.`,
+  }));
 
 /** Call once a guest's table booking is confirmed. */
 export async function pushNewBookingToStaff(reservationId: string): Promise<void> {

@@ -108,11 +108,13 @@ describe('heartbeat', () => {
     expect(m.samples).toHaveLength(0);
   });
 
-  it('drops a device object carrying forbidden fields but keeps the heartbeat working', async () => {
+  it('never stores forbidden fields, and keeps the known ones beside them', async () => {
     m.profile.isOnline = true;
     const res = await heartbeat(json({ gpsEnabled: true, device: { model: 'X', imei: '356938035643809' } }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ online: true });
-    expect(m.snapshots).toHaveLength(0);
+    expect(m.snapshots).toHaveLength(1);
+    expect(m.snapshots[0]).toMatchObject({ deviceModel: 'X' });
+    expect(JSON.stringify(m.snapshots)).not.toMatch(/imei|356938/);
   });
 });

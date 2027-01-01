@@ -31,6 +31,7 @@ type EscType =
   | 'NO_RIDER_AVAILABLE'
   | 'RIDER_NOT_MOVING'
   | 'RIDER_STATIONARY'
+  | 'DELIVERY_CODE_LOCKED'
   | 'CUSTOMER_UNREACHABLE'
   | 'PAYMENT_WEBHOOK_DELAY'
   | 'COD_NOT_RECONCILED'
@@ -394,7 +395,8 @@ function iconForType(t: EscType) {
     case 'NO_RIDER_AVAILABLE':    return Bike;
     case 'RIDER_NOT_MOVING':      return Bike;
     case 'RIDER_STATIONARY':      return MapPin;
-    case 'CUSTOMER_UNREACHABLE':  return Phone;
+    case 'CUSTOMER_UNREACHABLE':
+    case 'DELIVERY_CODE_LOCKED':  return Phone;
     case 'PAYMENT_WEBHOOK_DELAY': return Wallet;
     case 'COD_NOT_RECONCILED':    return Wallet;
     case 'ROUTE_DEVIATION':       return Route;
@@ -413,6 +415,7 @@ function humanType(t: EscType) {
     RIDER_NOT_MOVING:      'Rider not moving',
     RIDER_STATIONARY:      'Rider stationary',
     CUSTOMER_UNREACHABLE:  'Customer unreachable',
+    DELIVERY_CODE_LOCKED:  'Delivery code locked',
     PAYMENT_WEBHOOK_DELAY: 'Payment webhook delay',
     COD_NOT_RECONCILED:    'COD not reconciled',
     POS_VOIDED:            'Voided in POS (Novaryq)',

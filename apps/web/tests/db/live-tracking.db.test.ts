@@ -26,7 +26,11 @@ import { POST as location } from '@/app/api/rider/location/route';
 import { runHeartbeatSweep } from '@/server/rider-heartbeat';
 import { loadFleetSnapshot } from '@/server/live-fleet';
 import { computeFleetStats } from '@/lib/live-fleet';
-import { approveAllKyc, makeRider } from './rider-fixtures';
+import { loadDeviceRows } from '@/server/rider-insights/devices';
+import { GET as exportDevices } from '@/app/api/platform/riders/devices/export/route';
+import { GET as lastKnown } from '@/app/api/platform/riders/last-known/route';
+import { GET as orderLocation } from '@/app/api/orders/[id]/location/route';
+import { approveAllKyc, makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
 
 const asRider = (userId: string) => (session = { user: { id: userId, role: 'RIDER' } });
 const post = (body: unknown) =>
@@ -138,5 +142,65 @@ describe('staying online with the phone locked (background tracking)', () => {
     expect(await res.json()).toEqual({ online: false });
     // The heartbeat itself never puts the rider back online.
     expect((await prisma.riderProfile.findUniqueOrThrow({ where: { id: profile.id } })).isOnline).toBe(false);
+  });
+});
+
+describe('phone status is for platform staff only', () => {
+  it('reaches the platform map and the device page, never the restaurant or the customer', async () => {
+    const { profile } = await onlineRider();
+    const { branch } = await makeRestaurant();
+    const { order, customer } = await makeOrder(branch.id, { status: 'OUT_FOR_DELIVERY' });
+    await makeAssignment({ orderId: order.id, riderId: profile.id, status: 'PICKED_UP' });
+    const secret = { model: 'Secretphone 9', battery: 7, charging: false, locationPermission: 'WHILE_USING', gpsOn: true, queued: 3, somethingNew: 1 };
+    await heartbeat(post({ device: secret }));
+    await location(post({ lat: 18.52, lng: 73.85, accuracy: 240, recordedAt: Date.now(), sentAt: Date.now() }));
+    await new Promise((r) => setTimeout(r, 50));
+
+    const { rider } = await snapshotRider(profile.id);
+    expect(rider).toMatchObject({ accuracyM: 240, device: { model: 'Secretphone 9', battery: 7, locationPermission: 'WHILE_USING', queued: 3 } });
+    const row = (await loadDeviceRows()).find((r) => r.riderId === profile.id);
+    expect(row).toMatchObject({ state: 'live', reason: { code: 'while_using' } });
+
+    const restaurant = await loadFleetSnapshot({ branchIds: [branch.id] });
+    expect(restaurant.riders.map((r) => r.riderId)).toEqual([profile.id]);
+    session = { user: { id: customer.id, role: 'CUSTOMER' } };
+    const seenByCustomer = await (await orderLocation(new Request('http://t/x') as any, { params: Promise.resolve({ id: order.id }) })).json();
+    expect(seenByCustomer).toEqual({ rider: { lat: 18.52, lng: 73.85 } });
+    expect(JSON.stringify([restaurant, seenByCustomer])).not.toMatch(/Secretphone|accuracy|device|battery|permission|queued/i);
+  });
+});
+
+describe('the phone status export', () => {
+  it('is for staff who may see riders, and is logged', async () => {
+    const { profile } = await onlineRider();
+    session = { user: { id: 'x', role: 'ADMIN' } };
+    expect((await exportDevices()).status).toBe(403);
+    const staff = await prisma.user.create({ data: { role: 'SUPER_ADMIN', name: 'Staff' } });
+    session = { user: { id: staff.id, role: 'SUPER_ADMIN' } };
+    const res = await exportDevices();
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    expect(await res.text()).toContain(profile.id);
+    expect(await prisma.auditLog.count({ where: { actorId: staff.id, action: 'rider.insights.export' } })).toBe(1);
+  });
+});
+
+describe('last known places', () => {
+  it('lists off-duty riders with the age of the fix, to platform staff only', async () => {
+    const [off, on, old] = [await onlineRider(), await onlineRider(), await onlineRider()];
+    for (const [r, minutesAgo, isOnline] of [[off, 30, false], [on, 1, true], [old, 91 * 24 * 60, false]] as const) {
+      await prisma.riderProfile.update({ where: { id: r.profile.id }, data: { isOnline, currentLat: 18.5, currentLng: 73.8 } });
+      await prisma.riderHeartbeat.update({ where: { riderId: r.profile.id }, data: { lastLocationAt: new Date(Date.now() - minutesAgo * 60_000) } });
+    }
+    for (const role of ['ADMIN', 'RIDER', 'CUSTOMER']) {
+      session = { user: { id: 'x', role } };
+      expect((await lastKnown()).status).toBe(403);
+    }
+    session = { user: { id: 'x', role: 'SUPER_ADMIN' } };
+    const { riders } = await (await lastKnown()).json();
+    const ids = riders.map((r: { riderId: string }) => r.riderId);
+    expect(ids).toContain(off.profile.id);
+    expect(ids).not.toContain(on.profile.id);
+    expect(ids).not.toContain(old.profile.id);
+    expect(Date.now() - Date.parse(riders.find((r: { riderId: string }) => r.riderId === off.profile.id).at)).toBeGreaterThan(29 * 60_000);
   });
 });

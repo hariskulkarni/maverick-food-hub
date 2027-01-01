@@ -4,6 +4,8 @@
  * need riders:write. Everything else is 403 (anonymous 401), and nothing is
  * read or mutated when the gate rejects.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -92,4 +94,10 @@ describe('PUT policy — riders:write', () => {
     expect((await PUT(putReq({ autoPauseOffers: true }))).status).toBe(403);
     expect(m.updateConfig).not.toHaveBeenCalled();
   });
+});
+
+it('the page offers no device-check setting while no app build can run the check', () => {
+  const page = readFileSync(path.join(process.cwd(), 'src/app/platform/rider-integrity/integrity-client.tsx'), 'utf8');
+  expect(page).not.toContain('checked={config.gateOnlineOnFailed}');
+  expect(page).toContain('checked={config.autoPauseOffers}');
 });

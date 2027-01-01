@@ -52,7 +52,12 @@ jobs:
             echo "::warning::EMERGENCY deploy of $SHA without a green CI run, started by $GITHUB_ACTOR"
             exit 0
           fi
-          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&status=success" --jq .total_count) || exit 1
+          # The list of finished runs can lag a few seconds behind the event that started this job.
+          for _ in 1 2 3 4 5 6; do
+            green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&status=success" --jq .total_count) || exit 1
+            [ "$green" -ge 1 ] && break
+            sleep 10
+          done
           if ! [ "$green" -ge 1 ]; then
             echo "::error::CI has not passed for $SHA. Wait for it or fix it. (emergency_skip_ci overrides this.)"
             exit 1

@@ -1371,7 +1371,7 @@ If the app cannot put you online, it tells you why. A common reason is a documen
 - Allow **notifications**, so you hear new orders.
 - Keep your phone charged and your internet on.
 
-Flavrly uses your location while you are online or on a delivery. It stops when you go offline or sign out. While it runs, a notification says **You're online** or **Delivery in progress**.
+Flavrly uses your location while you are online or on a delivery. It stops when you go offline or sign out. If you open a delivery you have not finished, sharing starts again until that delivery ends. While it runs, a notification says **You're online** or **Delivery in progress**. The app also sends your phone status, such as battery and location settings, so we can help you when the signal stops. A low battery or a setting alone never lowers your pay or rating. Read more at flavrly.in/rider under **What we share**.
 
 ### If you see You were set offline
 
@@ -1400,7 +1400,7 @@ Tap **Take a break** on Home and pick 15, 30 or 60 minutes. During a break you g
 - **नोटिफ़िकेशन** की अनुमति दें, ताकि नए ऑर्डर की आवाज़ सुनाई दे।
 - फ़ोन चार्ज रखें और इंटरनेट चालू रखें।
 
-Flavrly आपकी लोकेशन तब इस्तेमाल करता है जब आप ऑनलाइन हों या डिलीवरी पर हों। ऑफ़लाइन होने या साइन आउट करने पर यह बंद हो जाता है। इस दौरान **You're online** या **Delivery in progress** का नोटिफ़िकेशन दिखता है।
+Flavrly आपकी लोकेशन तब इस्तेमाल करता है जब आप ऑनलाइन हों या डिलीवरी पर हों। ऑफ़लाइन होने या साइन आउट करने पर यह बंद हो जाता है। इस दौरान **You're online** या **Delivery in progress** का नोटिफ़िकेशन दिखता है। ऐप आपके फ़ोन की स्थिति भी भेजता है, जैसे बैटरी और लोकेशन की सेटिंग, ताकि सिग्नल रुकने पर हम आपकी मदद कर सकें। सिर्फ़ कम बैटरी या किसी सेटिंग की वजह से आपकी कमाई या रेटिंग कभी कम नहीं होती। ज़्यादा जानकारी flavrly.in/rider पर **What we share** में है।
 
 ### अगर You were set offline दिखे
 

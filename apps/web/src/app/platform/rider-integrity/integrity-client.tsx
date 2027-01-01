@@ -123,7 +123,7 @@ export function RiderIntegrityClient({ canWrite }: { canWrite: boolean }) {
             <ShieldAlert className="h-5 w-5 text-primary" /> Location integrity
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Riders flagged for fake/mock GPS or failed device integrity. Fraud prevention on operational location only.
+            Riders flagged for fake/mock GPS. Fraud prevention on operational location only.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
@@ -136,7 +136,7 @@ export function RiderIntegrityClient({ canWrite }: { canWrite: boolean }) {
         <Card>
           <CardContent className="space-y-4 p-4 sm:p-6">
             <h2 className="text-sm font-semibold">Anti-fraud policy</h2>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="threshold">Mock-GPS pings per shift before flagging</Label>
                 <Input
@@ -161,18 +161,7 @@ export function RiderIntegrityClient({ canWrite }: { canWrite: boolean }) {
                   <span className="text-muted-foreground">Stop new order offers to a flagged rider until reviewed.</span>
                 </span>
               </label>
-              <label className="flex items-start gap-3">
-                <Switch
-                  checked={config.gateOnlineOnFailed}
-                  disabled={!canWrite}
-                  onCheckedChange={(v) => setConfig({ ...config, gateOnlineOnFailed: v })}
-                />
-                <span className="text-sm">
-                  <span className="font-medium">Gate going online</span>
-                  <br />
-                  <span className="text-muted-foreground">Block going online on a FAILED device-integrity verdict.</span>
-                </span>
-              </label>
+              {/* gateOnlineOnFailed has no switch: no rider app build can run the device check yet (lib/integrity.ts). */}
             </div>
             {canWrite && (
               <div>

@@ -166,7 +166,7 @@ describe('live map', () => {
   it('escapes names: Leaflet writes tooltip strings with innerHTML', () => {
     const src = readFileSync(path.join(__dirname, '../../src/components/live-rider-fleet-map.tsx'), 'utf8');
     const tips = src.match(/\.bindTooltip\([^,]+/g)!;
-    expect(tips).toHaveLength(5);
+    expect(tips).toHaveLength(6);
     for (const t of tips) expect(t).toContain('bindTooltip(escapeHtml(');
   });
 });

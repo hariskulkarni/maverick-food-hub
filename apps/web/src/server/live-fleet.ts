@@ -16,12 +16,17 @@
  * `waiting` so ops still see them (and why: GPS off / never sent a fix).
  * Pre-launch test riders are included with a "TEST" label and `isTest`, so the
  * team can watch them during testing; the fleet numbers never count them.
+ *
+ * Phone status and GPS accuracy are for platform staff: the branch scope never
+ * even reads them, so they cannot reach a restaurant's response.
  */
 import { ACTIVE_USER } from './active-rider';
 import { prisma } from './db';
 import { resolveGroupContext } from './group-scope';
+import { loadDeviceHealth } from './rider-insights/devices';
+import { RIDER_INSIGHTS_RETENTION_DAYS } from './rider-insights/retention';
 import { staffCustomerName } from '@/lib/phone-order';
-import { deriveRiderLive, isLiveAssignment, isStale, type FleetRider, type LatLng, type WaitingRider } from '@/lib/live-fleet';
+import { deriveRiderLive, isLiveAssignment, isStale, type FleetRider, type LastKnownRider, type LatLng, type WaitingRider } from '@/lib/live-fleet';
 
 const LIVE_ASSIGNMENT = ['PENDING', 'ACCEPTED', 'PICKED_UP'] as const;
 
@@ -83,12 +88,16 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
     },
   });
 
-  const heartbeats = profiles.length
-    ? await prisma.riderHeartbeat.findMany({
-        where: { riderId: { in: profiles.map((p) => p.id) } },
-        select: { riderId: true, lastSeenAt: true, lastLocationAt: true, gpsEnabled: true },
-      })
-    : [];
+  const ids = profiles.map((p) => p.id);
+  const [heartbeats, devices] = await Promise.all([
+    ids.length
+      ? prisma.riderHeartbeat.findMany({
+          where: { riderId: { in: ids } },
+          select: { riderId: true, lastSeenAt: true, lastLocationAt: true, gpsEnabled: true, lastAccuracyM: !branchScoped },
+        })
+      : [],
+    branchScoped || !ids.length ? null : loadDeviceHealth(ids),
+  ]);
   const hbById = new Map(heartbeats.map((h) => [h.riderId, h]));
 
   const riders: FleetRider[] = [];
@@ -128,10 +137,11 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
         stale: isStale(seen, now),
         gpsEnabled: hb?.gpsEnabled ?? null,
         ...(isTest ? { isTest: true } : {}),
+        ...(devices ? { device: devices.get(p.id) ?? null } : {}),
       });
       continue;
     }
-    riders.push(live);
+    riders.push(devices ? { ...live, device: devices.get(p.id) ?? null } : live);
     for (const a of p.assignments) {
       if (!isLiveAssignment(a)) continue;
       const drop: LatLng | null =
@@ -144,6 +154,26 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
     }
   }
   return { riders, customers, waiting };
+}
+
+/** An older place says nothing about where a rider is. Same as the GPS history we keep. */
+const LAST_KNOWN_MS = RIDER_INSIGHTS_RETENTION_DAYS.breadcrumbs * 86_400_000;
+
+/** Where riders who are off duty were at their last GPS fix, which is always from on duty. Platform staff only. */
+export async function loadLastKnown(): Promise<LastKnownRider[]> {
+  const riders = await prisma.riderProfile.findMany({
+    where: { isOnline: false, approvedAt: { not: null }, user: ACTIVE_USER, currentLat: { not: null }, currentLng: { not: null } },
+    select: { id: true, currentLat: true, currentLng: true, user: { select: { name: true, isTestAccount: true } } },
+  });
+  const fixes = await prisma.riderHeartbeat.findMany({
+    where: { riderId: { in: riders.map((r) => r.id) }, lastLocationAt: { gte: new Date(Date.now() - LAST_KNOWN_MS) } },
+    select: { riderId: true, lastLocationAt: true },
+  });
+  const at = new Map(fixes.map((f) => [f.riderId, f.lastLocationAt!.toISOString()]));
+  return riders.flatMap((r) => {
+    const fix = at.get(r.id);
+    return fix ? [{ riderId: r.id, name: fleetName(r.user.name, r.user.isTestAccount), lat: r.currentLat!, lng: r.currentLng!, at: fix }] : [];
+  });
 }
 
 /** Active delivery zones that have an area. `branchIds` limits it to those branches; leave it out only for platform staff. */

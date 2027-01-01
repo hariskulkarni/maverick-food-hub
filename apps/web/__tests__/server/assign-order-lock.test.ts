@@ -7,7 +7,7 @@ vi.mock('@/server/log', () => ({ log: { error: () => {}, warn: () => {} } }));
 vi.mock('@/server/payouts', () => ({ computeBasePayout: async () => ({ payout: 50, baseAmount: 40 }) }));
 vi.mock('@/server/rider-eligibility', () => ({ checkRiderEligibility: async () => ({ ok: true }) }));
 vi.mock('@/server/rider-cod', () => ({ ensureCodCollection: async (_tx: any, _o: string, r: string) => { m.cod.push(r); } }));
-vi.mock('@/server/rider-push', () => ({ sendAssignmentPush: async () => {} }));
+vi.mock('@/server/rider-push', () => ({ sendOrderLostPush: async () => {}, sendAssignmentPush: async () => {} }));
 vi.mock('@/server/dispatch/events', () => ({ recordOrderEvent: async () => true }));
 vi.mock('@/app/api/rider/batch-invitations/_helpers', () => ({ requireRider: async () => ({ ok: true, rider: { profileId: 'r2', userId: 'u2' } }) }));
 vi.mock('@/server/db', () => {

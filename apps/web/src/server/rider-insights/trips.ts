@@ -8,7 +8,7 @@
  * pings are pruned. Summaries hold no coordinates and are kept after pruning.
  */
 import { prisma } from '../db';
-import { reconstructPath, type PathPoint, type PathSummary } from './path';
+import { reconstructPath, TRAIL_POINT, type PathPoint, type PathSummary } from './path';
 
 /** Background location batches may arrive a little after hand-over. */
 export const SETTLE_MS = 10 * 60_000;
@@ -16,7 +16,7 @@ export const MAX_TRIP_POINTS = 5000;
 
 export async function loadTripPoints(riderId: string, orderId: string): Promise<PathPoint[]> {
   const rows = await prisma.deliveryLocationPing.findMany({
-    where: { riderId, orderId },
+    where: { riderId, orderId, AND: [TRAIL_POINT] },
     orderBy: { createdAt: 'asc' },
     take: MAX_TRIP_POINTS,
     select: { lat: true, lng: true, speedKph: true, createdAt: true },

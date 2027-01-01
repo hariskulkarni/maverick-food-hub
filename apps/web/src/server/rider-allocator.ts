@@ -16,7 +16,7 @@ import { checkRiderEligibility } from './rider-eligibility';
 import { computeBasePayout } from './payouts';
 import { ensureCodCollection } from './rider-cod';
 import { recordOrderEvent } from './dispatch/events';
-import { sendAssignmentPush } from './rider-push';
+import { sendAssignmentPush, sendOrderLostPush } from './rider-push';
 import { lockOrderStatus } from './rider-assignment-release';
 import { inPreferredZone, notOnBreak } from './rider-preferences';
 
@@ -288,7 +288,10 @@ export async function assignRider(orderId: string, riderId: string, opts: Assign
     await ensureCodCollection(tx, orderId, riderId);
     return assn;
   });
-  if (prevActive && prev) publish(`rider:${prev.riderId}`, { kind: 'status', orderId, status: order.status, at: new Date().toISOString() });
+  if (prevActive && prev) {
+    publish(`rider:${prev.riderId}`, { kind: 'status', orderId, status: order.status, at: new Date().toISOString() });
+    void sendOrderLostPush(prev.riderId, orderId, order.code, 'reassigned');
+  }
   publish(`rider:${riderId}`, { kind: 'assigned', orderId, riderId });
   publish(`order:${orderId}`, { kind: 'assigned', orderId, riderId });
   await recordOrderEvent({
