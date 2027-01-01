@@ -124,11 +124,13 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
 
   // include: { hours } so we can compute the open/closed status without a
   // second round-trip. Hours come back as OperatingHours[] (7 rows max).
-  const branch = await prisma.branch.findFirst({
-    where: { restaurantId: restaurant.id },
+  const branchWhere = (where: object) => prisma.branch.findFirst({
+    where: { restaurantId: restaurant.id, ...where },
     orderBy: STAFF_BRANCH_ORDER, // a paused branch is inactive, but its menu stays visible
     include: { hours: { orderBy: { dayOfWeek: 'asc' } } } as any,
   } as any) as any;
+  // A new branch without dishes must not replace the menu of a paused one.
+  const branch = (await branchWhere({ menuItems: { some: {} } })) ?? (await branchWhere({}));
   if (!branch) return notFound();
 
   const now = new Date();

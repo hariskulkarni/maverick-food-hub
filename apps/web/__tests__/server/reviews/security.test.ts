@@ -88,7 +88,7 @@ describe('reviews security', () => {
     expect(s).not.toContain('configEncrypted');
     expect(s).not.toContain('sk-ant-');
     const body = JSON.parse(s);
-    expect(Object.keys(body).sort()).toEqual(['autoPublishReviews', 'autoReply', 'google', 'llm', 'places']);
+    expect(Object.keys(body).sort()).toEqual(['autoPublishReviews', 'autoReply', 'google', 'googleConfigured', 'llm', 'places']);
     expect(Object.keys(body.places).sort()).toEqual(['configured', 'connected', 'name']);
     expect(Object.keys(body.google).sort()).toEqual(['status', 'summary']);
     expect(Object.keys(body.llm).sort()).toEqual(['status', 'summary']);

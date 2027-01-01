@@ -3,7 +3,7 @@ import { prisma } from '@/server/db';
 import { pricing, type OfferReward } from '@/server/pricing';
 import { firstOrderUsed, loadAndApplyOffers, loadOfferByCode, NOT_ORDERED } from '@/server/offers';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from '@/server/checkout-rules';
+import { chooseDiscounts, hasMapPosition, PIN_REQUIRED, radiusRefusal } from '@/server/checkout-rules';
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
@@ -209,8 +209,9 @@ export async function quoteCart(body: QuoteInput) {
         deliveryFeeOverride = terms.feeRupees;
         zone = { etaMinutes: terms.etaMinutes ?? 0, minOrderPaise: terms.minOrderPaise ?? 0 };
       }
-    } else if (await beyondServiceRadius(branch, address)) {
-      zoneBlock = { reason: 'OUT_OF_RANGE', message: OUT_OF_RANGE };
+    } else {
+      const message = await radiusRefusal(branch, address);
+      if (message) zoneBlock = { reason: 'OUT_OF_RANGE', message };
     }
   }
 

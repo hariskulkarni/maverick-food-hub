@@ -557,7 +557,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
 
       <ReviewsSection slug={slug} data={reviews} />
 
-      <StorefrontFooter footerText={cms.footer.text} social={cms.social} />
+      <StorefrontFooter footerText={cms.footer.text || restaurant.description || ''} social={cms.social} />
 
       <FoodLicenseFooter
         licenseNumber={fssaiNumber}

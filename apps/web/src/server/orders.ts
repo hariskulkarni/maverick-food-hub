@@ -41,7 +41,7 @@ import { resolveLineSelections } from './menu-selections';
 import { isFirstOrderCoupon, isLegacyCouponUsable } from './coupons';
 import { groupOrderChannel } from './group-scope';
 import { resolveDeliveryTerms } from './delivery/placement';
-import { beyondServiceRadius, chooseDiscounts, hasMapPosition, OUT_OF_RANGE, PIN_REQUIRED } from './checkout-rules';
+import { chooseDiscounts, hasMapPosition, PIN_REQUIRED, radiusRefusal } from './checkout-rules';
 import { branchOrdering } from './branch-pause';
 import { isBranchOpenAt, isScheduledTimeInsideOpenWindow } from './operating-hours';
 import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/order-state';
@@ -508,7 +508,8 @@ export async function placeOrder(input: PlaceOrderInput) {
     });
     if (terms.kind === 'reject') throw new CheckoutRejectedError(terms.message);
     if (terms.kind === 'zone') deliveryFeeOverride = terms.feeRupees;
-    if (terms.kind === 'legacy' && (await beyondServiceRadius(branch, address))) throw new CheckoutRejectedError(OUT_OF_RANGE);
+    const refusal = terms.kind === 'legacy' ? await radiusRefusal(branch, address) : null;
+    if (refusal) throw new CheckoutRejectedError(refusal);
   } else if (isDelivery) {
     // No address means nothing to check: serviceability, minimum order and fee would all be skipped.
     throw new CheckoutRejectedError('ZONE_UNAVAILABLE: a delivery address is required');

@@ -151,7 +151,7 @@ async function shop(o: { connect?: boolean; parentId?: string } = {}): Promise<S
   const id = uid();
   const owner = await prisma.user.create({ data: { role: 'ADMIN', email: `qo-${id}@test.invalid` } });
   const r = await prisma.restaurant.create({ data: { slug: `qa-${id}`, name: `QA ${id}`, ownerUserId: owner.id, commissionPct: 10, paymentFeePct: 2, parentId: o.parentId } });
-  const b = await prisma.branch.create({ data: { restaurantId: r.id, name: 'Main', slug: `qab-${id}`, line1: 'x', city: 'Pune', postalCode: '411001', taxRatePct: 0, packagingFee: 0 as never } });
+  const b = await prisma.branch.create({ data: { restaurantId: r.id, name: 'Main', slug: `qab-${id}`, line1: 'x', city: 'Pune', postalCode: '411001', latitude: 12.9, longitude: 77.6, taxRatePct: 0, packagingFee: 0 as never } });
   const c = await prisma.combo.create({ data: { branchId: b.id, name: 'Thali', slug: `t-${id}`, price: 400 as never, items: await comboDishes(b.id) } });
   const s = { id: r.id, branchId: b.id, comboId: c.id, keyId: `rzp_test_${id}`, secret: `s-${id}`, hook: `w-${id}` };
   rzp.addKey(s.keyId, s.secret);

@@ -49,7 +49,7 @@ async function tenant(): Promise<T> {
   const customer = await prisma.user.create({ data: { role: 'CUSTOMER', email: `c-${id}@test.invalid` } });
   const r = await prisma.restaurant.create({ data: { slug: `r3-${id}`, name: `R3 ${id}`, ownerUserId: owner.id } });
   const b = await prisma.branch.create({
-    data: { restaurantId: r.id, name: 'Main', slug: `r3b-${id}`, line1: 'x', city: 'y', postalCode: '560001', taxRatePct: 0, packagingFee: 0 as any, baseDeliveryFee: 0, perKmDeliveryFee: 0 },
+    data: { restaurantId: r.id, name: 'Main', slug: `r3b-${id}`, line1: 'x', city: 'y', postalCode: '560001', latitude: 12.9, longitude: 77.6, taxRatePct: 0, packagingFee: 0 as any, baseDeliveryFee: 0, perKmDeliveryFee: 0 },
   });
   const c = await prisma.combo.create({ data: { branchId: b.id, name: 'Thali', slug: `thali-${id}`, price: 300 as any, items: await comboDishes(b.id) } });
   return { addressId: await mappedAddress(customer.id), branchId: b.id, restaurantId: r.id, comboId: c.id, customerId: customer.id };

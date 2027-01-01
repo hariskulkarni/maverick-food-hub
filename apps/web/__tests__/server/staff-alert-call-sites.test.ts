@@ -32,7 +32,7 @@ beforeEach(() => {
   h.arrivals = 1;
   h.order = { id: 'o1', code: 'C1', status: 'PAYMENT_PENDING', fulfillmentType: 'PICKUP', subtotal: 300, customerId: 'u1', customer: null, branchId: 'b1', branch: { restaurantId: 'r1', restaurant: { parentId: null } } };
   const quiet = () => ({ findUnique: vi.fn(async () => null), findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 1 })), update: vi.fn(), create: vi.fn(async () => ({ id: 'x', createdAt: new Date() })), count: vi.fn(async () => 0), upsert: vi.fn() });
-  const branch = { id: 'b1', isActive: true, hours: [], taxRatePct: 0, baseDeliveryFee: 0, perKmDeliveryFee: 0, packagingFee: 0, latitude: null, longitude: null, restaurantId: 'r1', restaurant: { parentId: null, allowFreebies: false, selfPickupEnabled: true, scheduledOrdersEnabled: true, dineInEnabled: true, autoAcceptOrders: false } };
+  const branch = { id: 'b1', isActive: true, hours: [], taxRatePct: 0, baseDeliveryFee: 0, perKmDeliveryFee: 0, packagingFee: 0, latitude: 12.9, longitude: 77.6, serviceRadiusKm: 7, restaurantId: 'r1', restaurant: { parentId: null, allowFreebies: false, selfPickupEnabled: true, scheduledOrdersEnabled: true, dineInEnabled: true, autoAcceptOrders: false } };
   const models: any = {
     branch: { ...quiet(), findUniqueOrThrow: async () => branch, findUnique: async () => branch },
     combo: { ...quiet(), findFirst: async () => ({ id: 'c1', name: 'Combo', price: 300, isAvailable: true, items: [{ menuItem: { isAvailable: true } }, { menuItem: { isAvailable: true } }] }) },

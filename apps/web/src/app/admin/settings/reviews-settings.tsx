@@ -19,7 +19,7 @@ type Status = 'CONNECTED' | 'DISCONNECTED' | 'FAILED';
 interface Part { status: Status; summary: Record<string, any> | null }
 interface AutoReply { enabled: boolean; autoPostMinRating: number; draftMaxRating: number; tonePrompt: string | null }
 interface PlacesPart { configured: boolean; connected: boolean; name: string | null }
-interface ConfigResponse { autoPublishReviews: boolean; google: Part; places?: PlacesPart; llm: Part; autoReply: AutoReply }
+interface ConfigResponse { autoPublishReviews: boolean; google: Part; googleConfigured?: boolean; places?: PlacesPart; llm: Part; autoReply: AutoReply }
 
 const RATINGS = [1, 2, 3, 4, 5];
 const TONE_EXAMPLES = [
@@ -57,7 +57,7 @@ export function ReviewsSettings({ restaurantId }: { restaurantId?: string } = {}
         </div>
       </header>
       <PublishCard initial={cfg.autoPublishReviews !== false} qs={qs} />
-      <GoogleCard part={cfg.google} qs={qs} />
+      <GoogleCard part={cfg.google} configured={cfg.googleConfigured !== false} qs={qs} />
       <PlacesCard part={cfg.places ?? { configured: false, connected: false, name: null }} qs={qs} onChanged={load} />
       <LlmCard part={cfg.llm} qs={qs} onSaved={load} />
       <AutoReplyCard initial={cfg.autoReply} qs={qs} />
@@ -132,7 +132,7 @@ function CardHead({ icon, title, desc, right }: { icon: React.ReactNode; title: 
   );
 }
 
-function GoogleCard({ part, qs }: { part: Part; qs: string }) {
+function GoogleCard({ part, configured, qs }: { part: Part; configured: boolean; qs: string }) {
   const connected = part.status === 'CONNECTED';
   const locations: Array<{ id: string; title: string }> = Array.isArray(part.summary?.locations) ? part.summary!.locations : [];
   const locationId: string = part.summary?.locationId ? String(part.summary.locationId) : '';
@@ -242,10 +242,14 @@ function GoogleCard({ part, qs }: { part: Part; qs: string }) {
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button size="sm" variant={connected ? 'outline' : 'default'} className="min-h-[44px] w-full sm:w-auto"
-            onClick={() => { window.location.href = '/api/admin/integrations/google-business/connect'; }}>
-            <GoogleGLogo className="size-4" /> {connected ? 'Reconnect Google' : 'Connect Google Business'}
-          </Button>
+          {!configured ? (
+            <p className="text-xs text-muted-foreground">Google Business Profile is not set up on this platform yet.</p>
+          ) : (
+            <Button size="sm" variant={connected ? 'outline' : 'default'} className="min-h-[44px] w-full sm:w-auto"
+              onClick={() => { window.location.href = '/api/admin/integrations/google-business/connect'; }}>
+              <GoogleGLogo className="size-4" /> {connected ? 'Reconnect Google' : 'Connect Google Business'}
+            </Button>
+          )}
           {connected && !confirming && (
             <Button size="sm" variant="outline" className="min-h-[44px] w-full text-destructive hover:text-destructive sm:w-auto"
               onClick={() => setConfirming(true)}>

@@ -12,6 +12,7 @@ import { requireTenantAdmin } from '@/server/tenancy';
 import { BranchStatusCard } from './branch-status-card';
 import { StaffOrderAlerts } from '@/components/push/staff-order-alerts';
 import { NoBranchNotice } from './no-branch-notice';
+import { NoDeliveryNotice } from './no-delivery-notice';
 import { getOnboardingState } from '@/server/onboarding';
 import { SetupChecklist } from './setup-checklist';
 import {
@@ -99,6 +100,7 @@ export default async function AdminDashboardPage() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-2">
+        <NoDeliveryNotice restaurantId={restaurant.id} />
         <BranchStatusCard restaurantId={restaurant.id} />
         <StaffOrderAlerts />
       </div>

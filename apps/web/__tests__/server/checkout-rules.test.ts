@@ -3,7 +3,7 @@ const routeDistance = vi.hoisted(() => vi.fn());
 vi.mock('@/server/geo/routing', () => ({ routeDistance }));
 vi.mock('@/server/db', () => ({ prisma: {} }));
 
-import { beyondServiceRadius, chooseDiscounts } from '@/server/checkout-rules';
+import { BRANCH_NOT_ON_MAP, chooseDiscounts, OUT_OF_RANGE, PIN_REQUIRED, radiusRefusal } from '@/server/checkout-rules';
 import { stageEtaMinutes } from '@/app/(customer)/orders/[id]/stage-eta';
 
 const offer = (id: string, amountOff: number, stackable: boolean) => ({ offer: { id, name: id, stackable }, result: { amountOff, breakdown: {} } }) as any;
@@ -30,14 +30,15 @@ describe('chooseDiscounts', () => {
   });
 });
 
-describe('beyondServiceRadius', () => {
+describe('radiusRefusal', () => {
   const branch = { latitude: 17.4, longitude: 78.4, serviceRadiusKm: 5 };
-  it('refuses only a measured distance over the radius', async () => {
+  it('refuses a distance over the radius, and a branch or address that is not on the map', async () => {
     routeDistance.mockResolvedValue({ distanceKm: 6 });
-    expect(await beyondServiceRadius(branch, { latitude: 17.5, longitude: 78.5 })).toBe(true);
+    expect(await radiusRefusal(branch, { latitude: 17.5, longitude: 78.5 })).toBe(OUT_OF_RANGE);
     routeDistance.mockResolvedValue({ distanceKm: 4 });
-    expect(await beyondServiceRadius(branch, { latitude: 17.41, longitude: 78.41 })).toBe(false);
-    expect(await beyondServiceRadius(branch, { latitude: null, longitude: null })).toBe(false);
+    expect(await radiusRefusal(branch, { latitude: 17.41, longitude: 78.41 })).toBeNull();
+    expect(await radiusRefusal(branch, { latitude: null, longitude: null })).toBe(PIN_REQUIRED);
+    expect(await radiusRefusal({ ...branch, latitude: null }, { latitude: 17.41, longitude: 78.41 })).toBe(BRANCH_NOT_ON_MAP);
   });
 });
 

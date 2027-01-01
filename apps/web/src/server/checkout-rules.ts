@@ -43,15 +43,18 @@ export const hasMapPosition = (a: { latitude: number | null; longitude: number |
 
 export const OUT_OF_RANGE = 'This address is outside our delivery area.';
 
+export const BRANCH_NOT_ON_MAP = 'This restaurant cannot deliver yet, because its location is not set on the map. If it offers pickup, you can choose that.';
+
 /**
- * For a branch without delivery zones: is the address beyond its service radius (the check
- * validate-address makes)? A branch with no map position cannot be measured and lets every address through.
+ * For a branch without delivery zones: why it does not deliver to this address, or null when it does.
+ * A branch with no map position cannot be measured, so it delivers nowhere.
  */
-export async function beyondServiceRadius(
+export async function radiusRefusal(
   branch: { latitude: number | null; longitude: number | null; serviceRadiusKm: number },
   address: { latitude: number | null; longitude: number | null },
-): Promise<boolean> {
-  if (branch.latitude == null || branch.longitude == null || address.latitude == null || address.longitude == null) return false;
+): Promise<string | null> {
+  if (branch.latitude == null || branch.longitude == null) return BRANCH_NOT_ON_MAP;
+  if (address.latitude == null || address.longitude == null) return PIN_REQUIRED;
   const { distanceKm } = await routeDistance({ lat: branch.latitude, lng: branch.longitude }, { lat: address.latitude, lng: address.longitude });
-  return distanceKm > branch.serviceRadiusKm;
+  return distanceKm > branch.serviceRadiusKm ? OUT_OF_RANGE : null;
 }
