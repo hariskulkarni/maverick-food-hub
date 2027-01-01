@@ -50,7 +50,7 @@ export function IncentiveProgressCard({ incentive }: Props) {
       <View style={styles.footerRow}>
         <Text style={styles.countText}>
           <Text style={styles.countDone}>{deliveriesDone}</Text>
-          <Text style={styles.countSep}> / {targetDeliveries} deliveries</Text>
+          <Text style={styles.countSep}> of {targetDeliveries} deliveries</Text>
         </Text>
         {achieved ? (
           <View style={styles.achievedRow}>

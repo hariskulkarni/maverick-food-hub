@@ -14,6 +14,8 @@ The Flavrly Rider app is an Android app. Download it only from Flavrly:
 - On your phone, open [flavrly.in/rider-app](/rider-app) and tap **Download for Android**, or go straight to [flavrly.in/download/rider-app](/download/rider-app).
 - On a computer, open the same page and scan the QR code with your Android phone's camera.
 
+If the page shows the rider agreement, read it, tick **I have read this and I agree**, then tap **Accept and download**. The download starts only after that. If the agreement changes, you are asked again.
+
 The download card shows the version, the file size, the release date and what's new.
 
 ## Allow the install (first time only)

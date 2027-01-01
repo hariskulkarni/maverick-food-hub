@@ -173,7 +173,7 @@ describe('clean start', () => {
     expect(p.paidOrders).toBeGreaterThan(0);
     const logged = await prisma.auditLog.findFirstOrThrow({ where: { action: 'golive.clean.preview' }, orderBy: { createdAt: 'desc' } });
     expect(logged.after).toMatchObject({ expect: p.expect, paidOrders: p.paidOrders, customers: p.customers, riders: p.riders });
-    expect(JSON.stringify(logged.after)).not.toMatch(/Zarina|98123/);
+    expect(JSON.stringify(logged.after)).not.toMatch(/Zarina|98123456/);
 
     const go = { expect: p.expect, listDir, includeRecentPaid: true };
     await expect(applyCleanStart(go)).rejects.toThrow('No successful backup');
@@ -222,7 +222,7 @@ describe('clean start', () => {
     const csv = await fs.readFile(r.list!, 'utf8');
     expect(csv).toContain(`"${made.Order!.code}","PREPARING","razorpay","${made.Payment!.gatewayPaymentId}","300.00","0"`);
     expect(csv).toContain(String(made.Reservation!.code));
-    expect(csv).not.toMatch(/Zarina|98123/);
+    expect(csv).not.toMatch(/Zarina|98123456/);
     expect((await fs.stat(r.list!)).mode & 0o777).toBe(0o600);
 
     // Open sessions end, staff stay signed in

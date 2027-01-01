@@ -8,6 +8,7 @@
  * device's own viewer via Linking. An "Open full document" action is always
  * available for the highest-fidelity / shareable view.
  */
+import { docName } from '../lib/doc-name';
 import { Modal, View, Text, Image, Pressable, StyleSheet, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE } from '../lib/api';
@@ -18,13 +19,6 @@ export interface ViewableDoc {
   fileUrl: string;
   fileMimeType?: string | null;
   fileName?: string | null;
-}
-
-function prettyType(type: string): string {
-  return type
-    .replace(/_/g, ' ')
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /** Local-storage fileUrls are relative ("/rider-kyc/..."); S3 ones are absolute. */
@@ -52,7 +46,7 @@ export function DocumentViewer({
       <View style={styles.root}>
         <View style={styles.header}>
           <Text style={styles.title} numberOfLines={1}>
-            {prettyType(doc.type)}
+            {docName(doc.type)}
           </Text>
           <Pressable onPress={onClose} hitSlop={12} style={styles.closeBtn}>
             <Ionicons name="close" size={26} color={colors.white} />

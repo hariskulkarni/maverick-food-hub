@@ -12,6 +12,7 @@
  */
 import { Download, ShieldCheck, Calendar, HardDrive, Store, Smartphone, AlertCircle } from 'lucide-react';
 import { qrPngDataUrl } from '@/server/qr-image';
+import { riderAgreementAccepted } from '@/server/agreement-cookie';
 import { formatBytes, getRiderAppDownloadInfo, type RiderAppDownloadInfo } from '@/server/app-releases';
 import { CopyTextButton } from './copy-text-button';
 import { cn } from '@/lib/utils';
@@ -34,6 +35,7 @@ export async function AppDownloadCard({
 }) {
   const info = given ?? (await getRiderAppDownloadInfo());
   const a = info.android;
+  const agreed = await riderAgreementAccepted();
   const href = a?.downloadUrl ?? null;
   const size = formatBytes(a?.fileSize);
   const qr = href && variant === 'full' ? await qrPngDataUrl(href, 240) : null;
@@ -72,7 +74,7 @@ export async function AppDownloadCard({
                 >
                   <Download className="size-4" /> Download for Android{size ? ` · ${size}` : ''}
                 </a>
-                {a?.storeUrl && (
+                {agreed && a?.storeUrl && (
                   <a
                     href={a.storeUrl}
                     target="_blank"
@@ -82,7 +84,7 @@ export async function AppDownloadCard({
                     <Store className="size-4" /> Get it on Google Play
                   </a>
                 )}
-                {info.ios && (
+                {agreed && info.ios && (
                   <a
                     href={info.ios.storeUrl || info.ios.downloadUrl}
                     target="_blank"

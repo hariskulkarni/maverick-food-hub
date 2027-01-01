@@ -25,6 +25,8 @@ import Link from 'next/link';
 import { downloadPath, formatBytes, getRiderAppDownloadInfo } from '@/server/app-releases';
 import { AppDownloadCard } from '@/components/rider/app-download-card';
 import { BrandMark } from '@/components/brand-mark';
+import { riderAgreementAccepted } from '@/server/agreement-cookie';
+import { AgreementGate } from './agreement-gate';
 import { InstallGuide } from './install-guide';
 import { UsageTutorial } from './usage-tutorial';
 import { EarningsCalculator } from './earnings-calculator';
@@ -55,12 +57,14 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
   const { download } = await searchParams;
   const info = await getRiderAppDownloadInfo();
   const release = info.android;
-  const apkHref = release ? downloadPath('ANDROID', 'STABLE') : null;
+  const agreed = await riderAgreementAccepted();
+  const apkHref = release ? (agreed ? downloadPath('ANDROID', 'STABLE') : '#agreement') : null;
   const sizeLabel = formatBytes(release?.fileSize);
   const qrPng = release ? await qrPngDataUrl(release.downloadUrl, 320) : null;
 
   return (
     <main className="min-h-dvh overflow-x-hidden">
+      {download === 'accepted' && release && agreed && <meta httpEquiv="refresh" content={`1;url=${apkHref}`} />}
       {/* ─── HERO ────────────────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden">
         {/* Decorative gradient blobs */}
@@ -172,6 +176,12 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
           </div>
         </Reveal>
         <InstallGuide apkUrl={apkHref} sizeLabel={sizeLabel} sha256={release?.sha256 ?? null} versionName={release?.versionName ?? null} />
+        {release && !agreed && <AgreementGate asked={download === 'agreement'} />}
+        {download === 'accepted' && release && agreed && (
+          <p role="status" className="mt-10 rounded-2xl border border-success/30 bg-success/10 p-4 text-sm">
+            Thank you. Your download is starting. If it does not, tap the download button below.
+          </p>
+        )}
         <AppDownloadCard id="download" info={info} className="mt-10 scroll-mt-24" />
       </section>
 
