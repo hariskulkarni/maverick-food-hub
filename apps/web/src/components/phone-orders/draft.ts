@@ -12,10 +12,10 @@ export const STEPS = ['caller', 'place', 'items', 'confirm'] as const;
 export type Step = (typeof STEPS)[number];
 export const STEP_LABEL: Record<Step, string> = { caller: 'Customer', place: 'Pickup or delivery', items: 'Dishes', confirm: 'Read back' };
 
-export interface MenuItem extends CustomizableItem { description?: string | null; isAvailable: boolean }
+export interface MenuItem extends CustomizableItem { description?: string | null; isAvailable: boolean; /** Why it cannot be added at the time of this order, when it is not sold out. */ notServed?: string | null }
 export interface MenuCombo { id: string; name: string; price: number; description?: string | null; isAvailable?: boolean }
 export interface Menu {
-  branch: { id: string; name: string; open: boolean; pickup: boolean; delivery: boolean };
+  branch: { id: string; name: string; open: boolean; pickup: boolean; delivery: boolean; /** Orders for a set time are allowed. */ later?: boolean };
   categories: { id: string; name: string; items: MenuItem[] }[];
   combos: MenuCombo[];
 }

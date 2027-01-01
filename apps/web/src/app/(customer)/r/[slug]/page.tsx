@@ -30,7 +30,7 @@ import { FoodLicenseFooter } from './food-license-footer';
 import { JsonLd } from '@/components/seo/json-ld';
 import { brand } from '@/lib/brand';
 import { cleanText } from '@/lib/clean-text';
-import { dishNotServed, loadRestaurantPageData } from './page-data';
+import { dishHours, loadRestaurantPageData } from './page-data';
 import { ReviewsSection } from './reviews-section';
 import { loadPublicReviews } from '@/server/reviews/public';
 
@@ -404,7 +404,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                 isAuthed,
                 isFavorited: favItemSet.has(t.id),
                 ...choicesOf(t, happyHourRules, now),
-                notServed: dishNotServed(t, now, categories.find((c) => c.id === t.categoryId)),
+                ...dishHours(t, categories.find((c) => c.id === t.categoryId), now, canOrderForLater),
               };
               return (
                 <div key={t.id} className="space-y-2">
@@ -538,7 +538,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                       isAuthed,
                       isFavorited: favItemSet.has(m.id),
                       ...choicesOf(m, happyHourRules, now),
-                      notServed: dishNotServed(m, now),
+                      ...dishHours(m, c, now, canOrderForLater),
                     };
                   }),
                 };

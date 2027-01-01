@@ -108,7 +108,12 @@ describe('limits hold on the server', () => {
     const at = (time: string) => ({ scheduledFor: new Date(`${day}T${time}:00+05:30`).toISOString() });
     await prisma.menuItemAvailability.create({ data: { menuItemId: s.dish.id, dayOfWeek: new Date(`${day}T00:00:00Z`).getUTCDay(), startMin: 480, endMin: 600 } });
     const message = (when: string) => expect.stringContaining(`Dal is not served ${when}.`);
+    // The menu lets it into the cart when orders for later are allowed: the quote says what to do next.
+    expect(await s.quote()).toEqual({ error: 'Dal is not served right now. Choose a time when it is served at checkout.', line: 0 });
+    const setLater = (scheduledOrdersEnabled: boolean) => prisma.restaurant.updateMany({ where: { branches: { some: { id: s.branchId } } }, data: { scheduledOrdersEnabled } });
+    await setLater(false);
     expect(await s.quote()).toEqual({ error: message('right now'), line: 0 });
+    await setLater(true);
     expect(await s.order()).toMatchObject({ status: 400, body: { error: message('right now') } });
     expect(await s.quote(at('20:00'))).toEqual({ error: message('at the chosen time'), line: 0 });
     expect(await s.order(at('20:00'))).toMatchObject({ status: 400, body: { error: message('at the chosen time') } });

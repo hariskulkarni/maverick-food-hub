@@ -44,6 +44,8 @@ export interface MenuItemForCard {
   isRecommended?: boolean;
   /** Set while the dish is outside its own schedule: shown instead of the Add button. */
   notServed?: string | null;
+  /** With `notServed`: the dish may go in the cart for a time when it is served. */
+  orderLater?: boolean;
 }
 
 /** `photos`: the dishes to swipe between in the large view; without it, only this dish. */
@@ -156,6 +158,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
             )}
           </div>
           <PriceRow item={item} />
+          <LaterNote item={item} />
           {description && (
             <p className="text-sm text-muted-foreground line-clamp-2 break-words max-w-full overflow-hidden">
               {description}
@@ -171,7 +174,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
               display:block + w-100% + max-w-100% on the row and its
               direct child, so the button always spans the card width. */}
           <div className="mic-add-row">
-            {item.notServed ? (
+            {item.notServed && !item.orderLater ? (
               <p className="py-2 text-center text-sm font-medium text-muted-foreground">{item.notServed}</p>
             ) : customizable ? (
               <Button
@@ -243,6 +246,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
             )}
           </div>
           <PriceRow item={item} className="mt-1.5" />
+          <LaterNote item={item} />
           {description && (
             <p className="mt-2 text-sm text-muted-foreground line-clamp-2 break-words max-w-full">
               {description}
@@ -280,7 +284,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
 
           {/* Button — exactly w-full of the 80/112-px column. The "+ Add"
               text uses text-[11px] on phones so it never overflows. */}
-          {item.notServed ? (
+          {item.notServed && !item.orderLater ? (
             <p className="text-center text-xs font-medium text-muted-foreground">{item.notServed}</p>
           ) : customizable ? (
             <Button
@@ -385,6 +389,18 @@ function PriceRow({ item, className = '' }: { item: MenuItemForCard; className?:
     </div>
   );
 }
+
+/** Checkout asks for the time and refuses one at which the dish is not served. */
+function LaterNote({ item }: { item: MenuItemForCard }) {
+  if (!item.notServed || !item.orderLater) return null;
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      <span className="font-semibold text-warning">{item.notServed}</span>{' '}
+      <span>You can order it for later: choose a time when it is served at checkout.</span>
+    </p>
+  );
+}
+
 const MARK = 'inline-flex items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary';
 
 /** The dish photo; a button only when the dish has a photo of its own. */

@@ -117,6 +117,12 @@ export function isDishAvailableNow(schedule: ScheduleRow[] | undefined, now: Dat
   return isCategoryAvailableNow({ id: '', isActive: true, scheduleEnabled: open.length > 0, availabilities: open }, now);
 }
 
+/** A dish by its category's hours and its own: the category's answer when that is what stops it. */
+export function servedAtTime(dish: { availabilities?: ScheduleRow[] }, category: CategoryLite, at: Date): AvailabilityResult {
+  const byCategory = isCategoryAvailableNow(category, at);
+  return byCategory.available ? isDishAvailableNow(dish.availabilities, at) : byCategory;
+}
+
 /** When the food of an order is served: at its scheduled time, else now. Quote, order and phone order all ask for this time. */
 export const servingTime = (scheduledFor: Date | null | undefined, now: Date = new Date()): Date =>
   scheduledFor && scheduledFor > now ? scheduledFor : now;

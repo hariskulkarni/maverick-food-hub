@@ -24,7 +24,7 @@ const SKIP = [
   /\/\(customer\)\/(terms|privacy|cookies|refund-policy|refunds|cancellation|partner-terms|grievance|pricing|delivery)\//,
   /\/lib\/(partner-terms|legal|bill-ticket|branded-xlsx|kot-ticket|test-ticket|print-ticket|kot|food-images|msg91-otp|rider-consent|menu-paste|photo-match|veg-mark)\.ts$/,
   /\/src\/i18n\//, /\/api\/dev\//, /opengraph-image|sitemap|robots|manifest/, /onboarding\/menu-templates|seed-content|\/fixtures|indian-menu-catalog|training-defaults/,
-  /\/server\/(exports|invoice-pdf|env-check|remove-customers|system-cleanup|published-passwords|notify-templates|log|maintenance)\.ts$/,
+  /\/server\/(exports|invoice-pdf|env-check|remove-customers|system-cleanup|published-passwords|notify-templates|log|maintenance|clean-start|veg-marks)\.ts$/,
   /\/server\/(observability|jobs|novaryq|cache|notifications)\//, /\/kot\/route\.ts$/, /\.test\.tsx?$/, /\/scripts\//,
 ];
 
@@ -34,8 +34,13 @@ const DATA_PROP = /^(className|.*ClassName|class|style|id|key|href|src|type|vari
 const DATA_CALL = /^(cn|clsx|cva|twMerge|fetch|require|import|includes|startsWith|endsWith|indexOf|split|join|replace|replaceAll|match|test|get|set|has|delete|append|getItem|setItem|querySelector|querySelectorAll|getElementById|addEventListener|removeEventListener|createElement|setAttribute|getAttribute|debug|log|info|warn|audit|writeAudit|logError|toLocaleString|toLocaleDateString|toLocaleTimeString|DateTimeFormat|NumberFormat|useState_|z|enum|literal|$queryRaw|raw|push_|createHash|update|track|emit|publish|RegExp|localFont)$/;
 const TEXT_NAME = /fallback|label|text|copy|title|message|hint|error|reason|desc|note|help|name|status|state|tab|step|faq|heading|option|filter|^sub$/i;
 
+/** Names, codes, units and messages only a programmer meets, by the reason why they have no Telugu. */
+const STAYS_ENGLISH = new Set(Object.values(JSON.parse(readFileSync(path.join(__dirname, 'i18n-stays-english.json'), 'utf8')) as Record<string, string[]>).flat());
+const STYLE = /(calc|rotate|repeat|translate[XY]?|scale[XY]?)\(|\((min|max)-width|\((pointer|prefers-[a-z-]+|display-mode): |-\[[#\d]|\[[&a-z=-]+\]:|sans-serif$|, serif$|^box-shadow:|^(-?\d+(px|%)? ?){2,4}$|^(opacity|transform|fill-bar|pulse) [\d.{]|max-age=/;
+
 const human = (s: string) => {
   const words = s.replace(/\{\d+\}/g, ' ').trim();
+  if (STYLE.test(s)) return false;
   if (!/[A-Za-z]{2}/.test(words) || s.includes('{{') || /^(https?:|\/|#|\.|mailto:|tel:|data:|@)/.test(words)) return false;
   if (/^[a-z0-9_.:/@-]+$/i.test(words) && !/^[A-Z][a-z]+$/.test(words) && !/^[A-Z][a-z]+(-[a-z]+)+$/.test(words)) return false;
   if (/^[a-z/-]+; [a-z]/.test(words) || /Max-Age=/.test(words)) return false;
@@ -295,6 +300,7 @@ export function catalogue(): Record<Area, Entry[]> {
     }
   }
   for (const a of AREAS) {
+    out[a] = out[a].filter((e) => !STAYS_ENGLISH.has(e.key));
     out[a].sort((x, y) => x.where.localeCompare(y.where, 'en'));
     const have = dictionary(a);
     for (const e of out[a]) e.te = have[e.key] ?? '';

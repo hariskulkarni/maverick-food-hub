@@ -82,7 +82,7 @@ export function MenuPanel({ menu, error, lines, searchRef, onItem, onCombo, onQu
     </button>
   );
 
-  const row = (o: { id: string; name: string; price: number; detail: string | null; veg?: boolean; available: boolean; add: () => void }) => {
+  const row = (o: { id: string; name: string; price: number; detail: string | null; veg?: boolean; available: boolean; notServed?: string | null; add: () => void }) => {
     const mine = lines.filter((l) => (l.menuItemId ?? l.comboId) === o.id);
     const count = mine.reduce((n, l) => n + l.quantity, 0);
     // Several versions of a dish are changed in the order itself, where each one is named.
@@ -98,10 +98,10 @@ export function MenuPanel({ menu, error, lines, searchRef, onItem, onCombo, onQu
         >
           {o.veg !== undefined && <VegMark veg={o.veg} />}
           <span className="min-w-0 flex-1">
-            <span className={cn('block break-words text-sm font-medium', !o.available && 'text-muted-foreground line-through')} translate="no">{o.name}</span>
+            <span className={cn('block break-words text-sm font-medium', !o.available && 'text-muted-foreground', !o.available && !o.notServed && 'line-through')} translate="no">{o.name}</span>
             {o.detail && <span className="line-clamp-1 text-xs text-muted-foreground">{o.detail}</span>}
           </span>
-          <span className="shrink-0 text-sm tabular-nums">{o.available ? exactMoney(o.price) : <b className="text-muted-foreground">Sold out</b>}</span>
+          <span className="shrink-0 text-sm tabular-nums">{o.available ? exactMoney(o.price) : <b className="block max-w-36 text-right text-muted-foreground">{o.notServed ?? 'Sold out'}</b>}</span>
           {o.available && !plain && (count > 0
             ? <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{count}<span className="sr-only"> in the order</span></span>
             : <Plus className="size-5 shrink-0 text-primary" aria-hidden />)}
@@ -140,6 +140,9 @@ export function MenuPanel({ menu, error, lines, searchRef, onItem, onCombo, onQu
         {menu.categories.map((c) => chip(c.id, c.name))}
         {menu.combos.length > 0 && chip(COMBOS, 'Combos')}
       </div>
+      {menu.branch.later && items.some((i) => i.notServed) && (
+        <p className="text-sm text-muted-foreground">For a dish that is not served now, go back one step and choose a set time when it is served.</p>
+      )}
       {items.length + combos.length === 0 ? (
         <p role="status" className="rounded-xl border border-dashed bg-muted/30 p-8 text-center text-sm text-muted-foreground">
           {typed ? `No dish matches “${query.trim()}”.` : 'No dishes here yet.'}
@@ -147,7 +150,7 @@ export function MenuPanel({ menu, error, lines, searchRef, onItem, onCombo, onQu
       ) : (
         <ul ref={list} onKeyDown={onListKey} className="divide-y rounded-xl border bg-card lg:max-h-[calc(100dvh-24rem)] lg:min-h-64 lg:overflow-y-auto">
           {items.map((i) => row({
-            id: i.id, name: i.name, veg: i.isVeg, available: i.isAvailable, add: () => onItem(i), detail: needsChoices(i) ? 'Has sizes or add-ons' : i.description ?? null,
+            id: i.id, name: i.name, veg: i.isVeg, available: i.isAvailable, notServed: i.notServed, add: () => onItem(i), detail: needsChoices(i) ? 'Has sizes or add-ons' : i.description ?? null,
             price: i.variants?.length ? Math.min(...i.variants.map((v) => v.price)) : i.price,
           }))}
           {combos.map((c) => row({ id: c.id, name: c.name, price: c.price, detail: c.description || 'Combo', available: c.isAvailable !== false, add: () => onCombo(c) }))}

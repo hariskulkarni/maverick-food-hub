@@ -18,7 +18,7 @@ import {
   type PhoneOrderSavedAddress,
 } from '@/lib/phone-order';
 import { audit } from './audit';
-import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
+import { formatNextOpenLabel, isComboOrderable, notServedMessage, servedAtTime, servingTime } from './category-availability';
 import { quoteCart } from './checkout-quote';
 import { prisma } from './db';
 import { groupRootIdFor } from './group-scope';
@@ -124,8 +124,8 @@ async function knownAddress(restaurantId: string, customerId: string, addressId:
   return prisma.address.findFirst({ where: { id: addressId, userId: customerId, orders: { some: servedBy(restaurantId, customerId) } } });
 }
 
-async function pastLines(o: { id: string; customerId: string; items: { name: string; quantity: number; isFreebie: boolean }[] }): Promise<PhoneOrderPastLine[]> {
-  const again = await buildReorder(o.id, o.customerId);
+async function pastLines(o: { id: string; customerId: string; items: { name: string; quantity: number; isFreebie: boolean }[] }, at?: Date): Promise<PhoneOrderPastLine[]> {
+  const again = await buildReorder(o.id, o.customerId, at);
   return [
     ...(again?.lines ?? []).map((l) => ({
       menuItemId: l.kind === 'item' ? l.refId : null,
@@ -204,9 +204,12 @@ async function branchOf(staff: Staff, branchId: string) {
   return branch;
 }
 
-export async function phoneMenu(staff: Staff, branchId: string) {
+/** `scheduledFor`: the time the caller wants, as the address carries it; the dishes served then can be added. */
+export async function phoneMenu(staff: Staff, branchId: string, scheduledFor?: string | null) {
   const branch = await branchOf(staff, branchId);
   const now = new Date();
+  const wanted = scheduledFor ? new Date(scheduledFor) : null;
+  const at = servingTime(wanted && !Number.isNaN(wanted.getTime()) ? wanted : null, now);
   const { loadRulesForRestaurant, priceForCombo, priceForItem } = await import('./happy-hours');
   const [rules, categories, combos] = await Promise.all([
     loadRulesForRestaurant(staff.restaurantId, now),
@@ -225,14 +228,17 @@ export async function phoneMenu(staff: Staff, branchId: string) {
   ]);
   const itemPrice = (m: { id: string; categoryId: string }, price: Prisma.Decimal) => priceForItem({ id: m.id, categoryId: m.categoryId, price: Number(price) }, rules, now).effectivePrice;
   return {
-    branch: { id: branch.id, name: branch.name, open: !(await branchClosed(branch, null, now)), pickup: branch.restaurant.selfPickupEnabled, delivery: true },
+    branch: { id: branch.id, name: branch.name, open: !(await branchClosed(branch, null, now)), pickup: branch.restaurant.selfPickupEnabled, delivery: true, later: branch.restaurant.scheduledOrdersEnabled },
     categories: categories.map((c) => {
-      const served = isCategoryAvailableNow(c, now).available;
+      const hours = (m: (typeof c.menuItems)[number]) => {
+        const label = servedAtTime(m, c, at).available ? null : at > now ? 'Not served at the chosen time' : formatNextOpenLabel(servedAtTime(m, c, now), now) ?? 'Not available now';
+        return { isAvailable: m.isAvailable && !label, notServed: m.isAvailable ? label : null };
+      };
       return {
         id: c.id,
         name: c.name,
         items: c.menuItems.map((m) => ({
-          id: m.id, name: m.name, price: itemPrice(m, m.price), isVeg: m.isVeg, isAvailable: m.isAvailable && served && isDishAvailableNow(m.availabilities, now).available, description: m.description, imageUrl: m.imageUrl, spicyLevel: m.spicyLevel,
+          id: m.id, name: m.name, price: itemPrice(m, m.price), isVeg: m.isVeg, ...hours(m), description: m.description, imageUrl: m.imageUrl, spicyLevel: m.spicyLevel,
           variants: m.variants.map((v) => ({ id: v.id, name: v.name, price: itemPrice(m, v.price), isDefault: v.isDefault, isAvailable: v.isAvailable })),
           modifierGroups: m.modifierGroups.map((g) => ({
             id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, required: g.required,
@@ -273,7 +279,7 @@ async function price(staff: Staff, input: CartInput, customerId: string | null, 
   ]);
   const now = new Date();
   const servedAt = servingTime(scheduledFor, now);
-  for (const d of dishes) if (!isCategoryAvailableNow(d.category, servedAt).available || !isDishAvailableNow(d.availabilities, servedAt).available) problems.push(notServedMessage(d.name, servedAt, now));
+  for (const d of dishes) if (!servedAtTime(d, d.category, servedAt).available) problems.push(notServedMessage(d.name, servedAt, now));
   for (const c of combos) {
     const gone = c.items.find((i) => !i.menuItem.isAvailable);
     if (gone) problems.push(`${c.name} cannot be ordered: ${gone.menuItem.name} is sold out.`);
@@ -438,7 +444,7 @@ export async function phoneOrderDetail(staff: Staff, id: string): Promise<PhoneO
       fulfillmentType: o.fulfillmentType === 'PICKUP' ? 'PICKUP' : 'DELIVERY',
       addressId: o.addressId,
       address: o.address && savedAddress(o.address),
-      lines: await pastLines(o),
+      lines: await pastLines(o, servingTime(o.scheduledFor)),
       notes: o.customerNotes,
       scheduledFor: o.scheduledFor?.toISOString() ?? null,
       couponCode: o.couponRedemption?.coupon.code ?? o.offerRedemptions.find((r) => r.offer.code)?.offer.code ?? null,

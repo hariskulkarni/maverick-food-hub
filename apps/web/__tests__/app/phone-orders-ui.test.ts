@@ -91,6 +91,16 @@ describe('dishes', () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Gobi(?:(?!<\/button>).)*Sold out/);
     expect(html).toContain('Family Meal');
   });
+  it('a dish outside its hours says so, and how to order it when orders for later are allowed', () => {
+    const show = (later: boolean) => renderToStaticMarkup(createElement(MenuPanel, {
+      menu: { ...menu, branch: { ...menu.branch, later }, categories: [{ id: 'c1', name: 'Starters', items: [dish('i1', 'Idli', { isAvailable: false, notServed: 'Opens at 08:00 tomorrow' })] }] },
+      error: null, lines: [], searchRef: null, onItem: vi.fn(), onCombo: vi.fn(), onQuantity: vi.fn(), onRetry: vi.fn(),
+    }));
+    expect(show(true)).toMatch(/Opens at 08:00 tomorrow/);
+    expect(show(true)).not.toContain('Sold out');
+    expect(show(true)).toContain('choose a set time');
+    expect(show(false)).not.toContain('choose a set time');
+  });
 });
 
 describe('request', () => {
