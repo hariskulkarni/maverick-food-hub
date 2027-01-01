@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { HeartButton } from '@/components/heart-button';
 import { imageSrcSet } from '@/lib/image-loader';
-import { useNearSlides, usePlayback } from '@/components/use-playback';
+import { useNearSlides, usePlayback, useVideoGate, type Playback } from '@/components/use-playback';
+import { PauseMotionButton, PlayVideoButton } from '@/components/playback-buttons';
 import {
   HERO_WIDTH_WRAP_CLASS,
   HERO_WIDTH_INNER_CLASS,
@@ -36,7 +37,6 @@ import { HERO_FIT_CLASS, HERO_POSITION_CLASS, type HeroFit, type HeroPosition } 
 
 const DEFAULT_AUTOPLAY_MS = 5000;
 type Transition = 'slide' | 'fade' | 'zoom';
-type Playback = ReturnType<typeof usePlayback>;
 
 export interface HeroCarouselSlide {
   src: string;
@@ -72,13 +72,14 @@ function heroVideoInfo(raw: string): { kind: HeroVideoKind; id?: string; embedBa
 /** Video layer for a hero slide: <video> for direct files, <iframe> for
  *  YouTube/Vimeo, poster/image fallback when autoplay is suppressed. */
 function HeroSlideVideo({ s, active, mediaCls, alt, playback }: { s: HeroCarouselSlide; active: boolean; mediaCls: string; alt: string; playback: Playback }) {
-  const { allowed, play } = playback;
   const ref = useRef<HTMLVideoElement | null>(null);
   const stillPoster = s.poster || s.src || undefined;
   // Never use a mismatched image as the <video> poster — that flashed a wrong
   // frame before the video decoded. Explicit poster only; else black backdrop.
   const videoPoster = s.poster || undefined;
-  const autoplay = (s.videoAutoplay ?? true) && play && active;
+  const info = heroVideoInfo(s.videoSrc || '');
+  const { run, waits } = useVideoGate(playback, active, s.videoAutoplay ?? true, info.kind === 'file' ? info.fileUrl : undefined);
+  const autoplay = run && playback.visible;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -86,22 +87,24 @@ function HeroSlideVideo({ s, active, mediaCls, alt, playback }: { s: HeroCarouse
     if (autoplay) { el.play?.().catch(() => {}); } else { el.pause?.(); }
   }, [autoplay, s.videoMuted]);
 
-  const info = heroVideoInfo(s.videoSrc || '');
+  const buttons = !active ? null : waits ? <PlayVideoButton playback={playback} /> : !playback.rotates && (run || playback.choice === 'pause') && <PauseMotionButton playback={playback} />;
   const posterImg = stillPoster ? (
     /* eslint-disable-next-line @next/next/no-img-element */
     <img src={stillPoster} srcSet={imageSrcSet(stillPoster)} sizes="100vw" alt={alt} className={`absolute inset-0 h-full w-full ${mediaCls}`} />
   ) : <div className="absolute inset-0 bg-black" />;
 
   if (info.kind === 'youtube' || info.kind === 'vimeo') {
-    if (!((s.videoAutoplay ?? true) && allowed && active)) return posterImg;
+    if (!run) return <>{posterImg}{buttons}</>;
     const embed = info.kind === 'youtube'
       ? `${info.embedBase}?autoplay=1&mute=1&loop=1&controls=0&playsinline=1&modestbranding=1&rel=0&showinfo=0&playlist=${info.id}`
       : `${info.embedBase}?background=1&autoplay=1&muted=1&loop=1`;
-    return <iframe src={embed} title={alt} className="pointer-events-none absolute inset-0 h-full w-full" style={{ border: 0 }} allow="autoplay; encrypted-media; picture-in-picture" loading={active ? 'eager' : 'lazy'} />;
+    return <><iframe src={embed} title={alt} className="pointer-events-none absolute inset-0 h-full w-full" style={{ border: 0 }} allow="autoplay; encrypted-media; picture-in-picture" loading={active ? 'eager' : 'lazy'} />{buttons}</>;
   }
-  // Reduced motion, data saver or a slow connection: the picture alone, no video download.
-  if (info.kind === 'none' || (allowed === false && stillPoster)) return posterImg;
+  if (info.kind === 'none') return posterImg;
+  // Waiting for a tap: the picture alone, no video download.
+  if (waits && stillPoster) return <>{posterImg}{buttons}</>;
   return (
+    <>
     <video
       ref={(el) => {
         ref.current = el;
@@ -125,13 +128,15 @@ function HeroSlideVideo({ s, active, mediaCls, alt, playback }: { s: HeroCarouse
       muted={s.videoMuted ?? true}
       playsInline
       controls={false}
-      preload={autoplay ? 'auto' : videoPoster ? 'none' : 'metadata'}
+      preload={autoplay ? 'auto' : !videoPoster && (waits || (playback.allowed && !active)) ? 'metadata' : 'none'}
       onLoadedData={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       onCanPlay={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       aria-label={alt}
     >
       <source src={info.fileUrl} type={info.mime} />
     </video>
+    {buttons}
+    </>
   );
 }
 
@@ -177,7 +182,7 @@ export function StorefrontHeroCarousel({
   const count = slides.length;
   const touchStartX = useRef<number | null>(null);
   const section = useRef<HTMLElement | null>(null);
-  const playback = usePlayback(section);
+  const playback = usePlayback(section, index, count > 1 && autoplayMs > 0);
   const near = useNearSlides(index, count);
 
   const go = useCallback((next: number) => setIndex(((next % count) + count) % count), [count]);
@@ -286,7 +291,7 @@ export function StorefrontHeroCarousel({
           </>
         )}
         {count > 1 && (
-          <div className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1.5">
+          <div className="absolute inset-x-0 bottom-1 z-10 flex items-center justify-center">
             {slides.map((_, i) => (
               <button
                 key={i}
@@ -294,11 +299,14 @@ export function StorefrontHeroCarousel({
                 onClick={() => go(i)}
                 aria-label={`Go to slide ${i + 1}`}
                 aria-current={i === index}
-                className={`h-1.5 rounded-full shadow ring-1 ring-black/10 transition-all duration-300 ${i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/60 hover:bg-white/90'}`}
-              />
+                className="group grid h-6 min-w-6 place-items-center"
+              >
+                <span className={`h-1.5 rounded-full shadow ring-1 ring-black/10 transition-all duration-300 ${i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/60 group-hover:bg-white/90'}`} />
+              </button>
             ))}
           </div>
         )}
+        {playback.rotates && <PauseMotionButton playback={playback} />}
       </div>
     </section>
   );

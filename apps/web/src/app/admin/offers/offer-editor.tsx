@@ -15,7 +15,8 @@
  * issuedChannel and redeemChannel — the UI still shows them but greys them out.
  */
 import { istInputValue, istInputToDate } from '@/lib/ist';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { hoursToRows, rowsToHours } from '@/lib/offer-schedule';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,7 +37,7 @@ import { reportApiError } from '@/lib/api-error';
 import { ImageUploader } from '@/components/image-uploader';
 import {
   type Offer, type OfferType, type ChannelScope, type Branch, type Category, type MenuItem,
-  type FulfillmentType, type OfferSchedule,
+  type FulfillmentType,
   OFFER_TYPE_META, CREATABLE_OFFER_TYPES, isRedeemableYet, NOT_REDEEMABLE_HINT
 } from './offers-client';
 
@@ -94,14 +95,8 @@ function emptyDraft(seed: Partial<Offer> = {}): Draft {
   const type = (seed.type ?? 'PERCENTAGE') as OfferType;
   const lock = CHANNEL_LOCKS[type];
 
-  // Hydrate the day/time schedule controls from any existing schedule rows.
-  // We collapse the rows to one shared From/To window (the editor only models
-  // a single window per offer) and the set of days that share it.
-  const seedSchedules = (seed.schedules ?? []) as OfferSchedule[];
-  const scheduleDays = Array.from(new Set(seedSchedules.map((s) => s.dayOfWeek))).sort((a, b) => a - b);
-  const firstRow = seedSchedules[0];
-  const scheduleStart = firstRow ? minToTime(firstRow.startMin) : '';
-  const scheduleEnd = firstRow ? minToTime(firstRow.endMin) : '';
+  // The editor has one window per offer, shared by the chosen days.
+  const hours = rowsToHours(seed.schedules ?? []);
 
   // BOGO: normalise both the new scope-based shape and the legacy single-item
   // shape into the BogoConfig the backend expects.
@@ -135,9 +130,9 @@ function emptyDraft(seed: Partial<Offer> = {}): Draft {
     validTo: istInputValue(seed.validTo),
     imageUrl: seed.imageUrl ?? null,
     fulfillmentScope: Array.isArray(seed.fulfillmentScope) ? seed.fulfillmentScope : [],
-    scheduleDays,
-    scheduleStart,
-    scheduleEnd
+    scheduleDays: hours.days,
+    scheduleStart: hours.start,
+    scheduleEnd: hours.end
   };
 }
 
@@ -211,9 +206,14 @@ export function OfferEditor({
       toast.error('Name is required');
       return;
     }
+    const hours = hoursToRows({ days: draft.scheduleDays, start: draft.scheduleStart, end: draft.scheduleEnd });
+    if ('error' in hours) {
+      toast.error(hours.error);
+      return;
+    }
     setBusy(true);
     try {
-      const body = buildBody(draft, restaurantId);
+      const body = { ...buildBody(draft, restaurantId), schedules: hours.rows };
       const url = isNew ? '/api/admin/offers' : `/api/admin/offers/${offer.id}`;
       const r = await fetch(url, {
         method: isNew ? 'POST' : 'PATCH',
@@ -282,8 +282,9 @@ export function OfferEditor({
               />
             </div>
             <div>
-              <Label>Customer-facing description</Label>
+              <Label htmlFor="offer-description">Customer-facing description</Label>
               <Textarea
+                id="offer-description"
                 className="mt-1"
                 rows={2}
                 value={draft.description}
@@ -306,7 +307,7 @@ export function OfferEditor({
             <div>
               <Label>Offer type</Label>
               <Select value={draft.type} onValueChange={(v: any) => setType(v)}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Offer type" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {CREATABLE_OFFER_TYPES.map((t) => (
                     <SelectItem key={t} value={t}>{OFFER_TYPE_META[t].label}</SelectItem>
@@ -336,7 +337,7 @@ export function OfferEditor({
                 <div>
                   <Label>Issued channel</Label>
                   <Select value={draft.issuedChannel} onValueChange={(v: any) => patch('issuedChannel', v)}>
-                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Issued channel" className="mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ANY">Any</SelectItem>
                       <SelectItem value="ONLINE">Online</SelectItem>
@@ -347,7 +348,7 @@ export function OfferEditor({
                 <div>
                   <Label>Redeemable on</Label>
                   <Select value={draft.redeemChannel} onValueChange={(v: any) => patch('redeemChannel', v)}>
-                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Redeemable on" className="mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ANY">Any</SelectItem>
                       <SelectItem value="ONLINE">Online</SelectItem>
@@ -380,7 +381,7 @@ export function OfferEditor({
                   itemIds: next ? d.itemIds.filter((id) => menuItems.find((m) => m.id === id)?.branchId === next) : d.itemIds
                 }));
               }}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Branch" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">All branches</SelectItem>
                   {branches.map((b) => (
@@ -469,7 +470,7 @@ export function OfferEditor({
             <div>
               <Label>Active days &amp; time window</Label>
               <div className="text-[11px] text-muted-foreground mb-1.5">
-                No days selected or no times set = always active within validity.
+                No days selected = every day. No times set = all day. An end before the start runs into the next morning.
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {DAY_NAMES.map((d, i) => {
@@ -499,7 +500,7 @@ export function OfferEditor({
           </Section>
 
           {/* ── Preview ─────────────────────────────────────────────── */}
-          <PreviewPanel draft={draft} restaurantId={restaurantId} branches={branches} />
+          <PreviewPanel draft={draft} restaurantId={restaurantId} branches={branches} items={scopedItems} />
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-3 border-t mt-4">
@@ -777,7 +778,7 @@ function BogoFields({
           <div>
             <Label>Which get items</Label>
             <Select value={select} onValueChange={(v: any) => setCfg('getItemSelect', v)}>
-              <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Which get items" className="mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="LOWER">Lower price (cheapest)</SelectItem>
                 <SelectItem value="HIGHER">Higher price (priciest)</SelectItem>
@@ -867,13 +868,40 @@ function bogoPreviewLine({
 
 // ─── Preview panel ───────────────────────────────────────────────────────────
 
+/** A cart of real dishes that the draft should apply to, so the preview shows the real discount. */
+function sampleCart(draft: Draft, items: MenuItem[]) {
+  const cfg = draft.rewardConfig ?? {};
+  const qty = new Map<string, number>();
+  const add = (id: string | undefined, n: number) => { if (id && n > 0) qty.set(id, (qty.get(id) ?? 0) + n); };
+  const inScope = items.filter((i) => (!draft.itemIds.length && !draft.categoryIds.length) || draft.itemIds.includes(i.id) || draft.categoryIds.includes(i.categoryId));
+  const dish = (scope: BogoScope | undefined, itemIds: string[] = [], categoryIds: string[] = []) =>
+    inScope.find((i) => (scope === 'ITEMS' ? itemIds.includes(i.id) : scope === 'CATEGORY' ? categoryIds.includes(i.categoryId) : true))?.id;
+
+  if (draft.type === 'BUY_X_GET_Y') {
+    const buy = dish(cfg.buyScope, cfg.buyItemIds, cfg.buyCategoryIds);
+    add(buy, cfg.buyQty ?? 1);
+    add(cfg.getItemSelect === 'SAME' ? buy : dish(cfg.getScope, cfg.getItemIds, cfg.getCategoryIds), cfg.getQty ?? 1);
+  } else if (draft.type === 'COMBO_DISCOUNT') {
+    for (const row of cfg.items ?? []) add(row.id, row.qty ?? 1);
+  } else if (draft.type === 'FREE_ITEM_ABOVE') {
+    const other = inScope.find((i) => i.id !== cfg.itemId && Number(i.price) > 0);
+    add(cfg.itemId, 1);
+    if (other) add(other.id, Math.max(1, Math.ceil(Number(cfg.threshold ?? 0) / Number(other.price))));
+  } else {
+    for (const i of inScope.slice(0, 3)) add(i.id, 1);
+  }
+  return items.filter((i) => qty.has(i.id)).map((i) => ({ menuItemId: i.id, categoryId: i.categoryId, unitPrice: Number(i.price), quantity: qty.get(i.id)!, name: i.name }));
+}
+
 function PreviewPanel({
-  draft, restaurantId, branches
+  draft, restaurantId, branches, items
 }: {
   draft: Draft;
   restaurantId: string;
   branches: Branch[];
+  items: MenuItem[];
 }) {
+  const cart = sampleCart(draft, items);
   const [preview, setPreview] = useState<{ amountOff: number; reason?: string; loading: boolean }>({ amountOff: 0, loading: false });
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -887,22 +915,15 @@ function PreviewPanel({
   async function runPreview() {
     setPreview((p) => ({ ...p, loading: true }));
     try {
-      // Canned cart: 3 items, ₹500 subtotal — adjusted to match the offer's
-      // channel where possible so DINE_IN_TO_ONLINE doesn't always 0 out.
-      const cannedCart = [
-        { menuItemId: 'sample-1', categoryId: null, unitPrice: 200, quantity: 1, name: 'Sample item A' },
-        { menuItemId: 'sample-2', categoryId: null, unitPrice: 150, quantity: 1, name: 'Sample item B' },
-        { menuItemId: 'sample-3', categoryId: null, unitPrice: 150, quantity: 1, name: 'Sample item C' }
-      ];
       const channel = draft.redeemChannel === 'DINE_IN' ? 'DINE_IN' : 'ONLINE';
       // The preview API expects `cart` as a flat array, with channel/branchId as
       // sibling fields (NOT nested under cart).
       const body = {
         draft: buildBody(draft, restaurantId),
-        cart: cannedCart,
+        cart,
         channel,
         branchId: draft.branchId || branches[0]?.id || null,
-        customerOrderCount: draft.type === 'FIRST_ORDER' ? 0 : 1
+        customerOrderCount: draft.type === 'FIRST_ORDER' ? 0 : Math.max(1, draft.minCustomerOrders)
       };
       const r = await fetch('/api/admin/offers/preview', {
         method: 'POST',
@@ -932,7 +953,8 @@ function PreviewPanel({
         <Sparkles className="size-4 text-primary" /> Live preview
       </div>
       <div className="mt-1 text-xs text-muted-foreground">
-        Sample cart: 3 items, subtotal {money(500)} on the {draft.redeemChannel === 'DINE_IN' ? 'dine-in' : 'online'} channel.
+        Sample cart, subtotal {money(cart.reduce((s, l) => s + l.unitPrice * l.quantity, 0))}:{' '}
+        <span translate="no">{cart.map((l) => `${l.quantity} × ${l.name}`).join(', ') || '—'}</span>
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <div>
@@ -976,10 +998,12 @@ function Field({
   help?: string;
   placeholder?: string;
 }) {
+  const id = useId();
   return (
     <div>
-      {label && <Label>{label}{required && <span className="text-destructive"> *</span>}</Label>}
+      {label && <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>}
       <Input
+        id={id}
         className={label ? 'mt-1' : ''}
         type={type}
         value={value}
@@ -1008,7 +1032,7 @@ function ToggleCard({
         <div className="font-medium truncate">{label}</div>
         <div className="text-[10px] text-muted-foreground leading-tight truncate">{hint}</div>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} className="shrink-0" />
+      <Switch aria-label={label} checked={checked} onCheckedChange={onChange} className="shrink-0" />
     </div>
   );
 }
@@ -1060,6 +1084,7 @@ function ChipPicker({
         <Input
           className="pl-8"
           placeholder={placeholder ?? 'Search…'}
+          aria-label={label}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setOpen(true)}
@@ -1103,7 +1128,7 @@ function ItemPicker({
     <div>
       {label && <Label>{label}</Label>}
       <Select value={value || '__none__'} onValueChange={(v) => onChange(v === '__none__' ? '' : v)}>
-        <SelectTrigger className={label ? 'mt-1' : ''}>
+        <SelectTrigger aria-label={label ?? 'Item'} className={label ? 'mt-1' : ''}>
           <SelectValue placeholder="Pick item" />
         </SelectTrigger>
         <SelectContent>
@@ -1152,16 +1177,6 @@ function buildBody(draft: Draft, restaurantId: string) {
     };
   }
 
-  // Build schedule rows: one row per selected day sharing the same window.
-  // No days OR no usable time window => empty (always active).
-  const startMin = timeToMin(draft.scheduleStart);
-  const endMin = timeToMin(draft.scheduleEnd);
-  const hasWindow = startMin != null && endMin != null && endMin > startMin;
-  const schedules: { dayOfWeek: number; startMin: number; endMin: number }[] =
-    draft.scheduleDays.length > 0 && hasWindow
-      ? draft.scheduleDays.map((d) => ({ dayOfWeek: d, startMin: startMin!, endMin: endMin! }))
-      : [];
-
   return {
     name: draft.name.trim(),
     description: draft.description.trim() || null,
@@ -1169,7 +1184,6 @@ function buildBody(draft: Draft, restaurantId: string) {
     code: draft.code.trim() || null,
     imageUrl: draft.imageUrl ?? null,
     fulfillmentScope: draft.fulfillmentScope,
-    schedules,
     percentOff: draft.percentOff > 0 ? draft.percentOff : null,
     flatOff: draft.flatOff > 0 ? draft.flatOff : null,
     maxDiscount: draft.maxDiscount > 0 ? draft.maxDiscount : null,
@@ -1178,7 +1192,7 @@ function buildBody(draft: Draft, restaurantId: string) {
     restaurantId,
     branchId: draft.branchId || null,
     categoryIds: draft.categoryIds,
-    itemIds: draft.itemIds,
+    menuItemIds: draft.itemIds,
     issuedChannel: lock?.issued ?? draft.issuedChannel,
     redeemChannel: lock?.redeem ?? draft.redeemChannel,
     minCustomerOrders: draft.type === 'REPEAT_CUSTOMER' ? Math.max(1, draft.minCustomerOrders) : 0,
@@ -1191,19 +1205,4 @@ function buildBody(draft: Draft, restaurantId: string) {
     autoApply: draft.autoApply,
     stackable: draft.stackable
   };
-}
-
-/** 'HH:mm' → minutes from midnight, or null if blank/invalid. */
-function timeToMin(s: string): number | null {
-  if (!s) return null;
-  const [h, m] = s.split(':').map((v) => Number(v));
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
-  return h * 60 + m;
-}
-
-/** minutes from midnight → 'HH:mm'. */
-function minToTime(m: number): string {
-  const h = Math.floor(m / 60);
-  const min = m % 60;
-  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }

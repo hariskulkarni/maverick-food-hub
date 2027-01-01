@@ -12,6 +12,7 @@
  *  Executors are the SINGLE implementation of each action, so the direct path
  *  and the approved path run identical code (no drift).
  */
+import { Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { auth } from './auth';
 import { audit } from './audit';
@@ -79,6 +80,10 @@ export const APPROVAL_ACTIONS: Record<string, ApprovalActionDef> = {
   },
 };
 
+/** Database errors are written for programmers; people get a sentence. */
+const plainError = (e: unknown) =>
+  e instanceof Prisma.PrismaClientKnownRequestError ? 'This could not be done. The restaurant may have been deleted meanwhile.' : (e as Error).message;
+
 export function isApprovalAction(action: string): boolean {
   return Object.prototype.hasOwnProperty.call(APPROVAL_ACTIONS, action);
 }
@@ -103,18 +108,25 @@ export async function confidentialAction(
   if (!session?.user) return unauthenticated();
   const role = (session.user as { role?: string }).role;
 
+  const resourceId = def.resourceId?.(payload) ?? null;
+  if (def.resourceType === 'Restaurant' && !(await prisma.restaurant.findUnique({ where: { id: resourceId ?? '' }, select: { id: true } }))) {
+    return Response.json({ ok: false, error: 'Restaurant not found.' }, { status: 404 });
+  }
+
   // Direct execution for holders of the capability (super-admin).
   if (can(role, def.capability)) {
     try {
       const result = await def.execute(payload, { actorId: session.user.id, actorRole: role });
       return Response.json({ ok: true, executed: true, result });
     } catch (e) {
-      return Response.json({ ok: false, error: (e as Error).message }, { status: 400 });
+      return Response.json({ ok: false, error: plainError(e) }, { status: 400 });
     }
   }
 
   // Requesters (admin assist) → pending approval.
   if (canRequestApproval(role, def.capability)) {
+    const open = await prisma.approvalRequest.findFirst({ where: { action, resourceId, status: 'PENDING' }, select: { id: true, summary: true } });
+    if (open) return Response.json({ ok: true, pending: true, alreadyPending: true, approvalId: open.id, summary: open.summary }, { status: 202 });
     const summary = await def.summarize(payload);
     const ar = await prisma.approvalRequest.create({
       data: {
@@ -123,7 +135,7 @@ export async function confidentialAction(
         status: 'PENDING',
         summary,
         resourceType: def.resourceType ?? null,
-        resourceId: def.resourceId?.(payload) ?? null,
+        resourceId,
         payload: payload as any,
         requestedById: session.user.id!,
       },
@@ -172,9 +184,9 @@ export async function approveRequest(id: string, reviewer: { id: string; role?: 
     // Execution failed — release the claim (back to PENDING), record the error.
     await prisma.approvalRequest.updateMany({
       where: { id, status: 'APPROVED', executedAt: null },
-      data: { status: 'PENDING', reviewedById: null, reviewedAt: null, executionError: (e as Error).message },
+      data: { status: 'PENDING', reviewedById: null, reviewedAt: null, executionError: plainError(e) },
     }).catch(() => {});
-    return { ok: false as const, error: 'execution_failed', detail: (e as Error).message };
+    return { ok: false as const, error: 'execution_failed', detail: plainError(e) };
   }
 }
 

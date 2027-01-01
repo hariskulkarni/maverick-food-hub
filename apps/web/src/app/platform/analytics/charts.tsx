@@ -1,5 +1,6 @@
 'use client';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
+import { money } from '@/lib/utils';
 
 const COLORS = ['--primary', '--berry', '--pop', '--success', '--warning', '--muted-foreground'].map((v) => `hsl(var(${v}))`);
 
@@ -31,11 +32,11 @@ export function AnalyticsCharts({ kind, data }: { kind: 'gmv'|'peaks'|'paymix'|'
     return (
       <ResponsiveContainer width="100%" height={200}>
         <PieChart>
-          <Pie data={data} dataKey="gmv" nameKey="method" cx="50%" cy="50%" outerRadius={70} innerRadius={36} label>
+          <Pie data={data} dataKey="gmv" nameKey="method" cx="50%" cy="50%" outerRadius={70} innerRadius={36}>
             {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
           </Pie>
-          <Tooltip />
-          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Tooltip formatter={(v) => money(Number(v))} />
+          <Legend wrapperStyle={{ fontSize: 11 }} formatter={(name, e) => `${name} ${money(Number((e.payload as { value?: number })?.value ?? 0))}`} />
         </PieChart>
       </ResponsiveContainer>
     );

@@ -29,7 +29,7 @@ vi.mock('@/server/realtime-authz', () => ({ authorizeRealtimeChannel: async () =
 vi.mock('@/server/audit', () => ({ audit: m.audit }));
 vi.mock('@/server/revalidate', () => ({ revalidateRestaurantSurfaces: vi.fn() }));
 vi.mock('@/server/qr-image', () => ({ qrPngDataUrl: vi.fn(), qrScanUrl: vi.fn() }));
-vi.mock('@/server/2fa', () => ({ getPlatformSecurity: async () => m.sec, setPlatformSecurity: m.setSec }));
+vi.mock('@/server/2fa', async (orig) => ({ ipMatchesAllowlist: (await orig<typeof import('@/server/2fa')>()).ipMatchesAllowlist, getPlatformSecurity: async () => m.sec, setPlatformSecurity: m.setSec }));
 vi.mock('@/server/otp', () => ({
   getOtpMode: async () => 'demo', setOtpMode: async () => {}, realOtpDeliveryConfigured: () => false, otpDemoAllowed: () => true,
 }));
@@ -97,7 +97,11 @@ describe('security settings', () => {
       expect((await patchSecurity(send({ allowlist: [bad] }, 'PATCH'))).status).toBe(400);
     }
     expect(m.setSec).not.toHaveBeenCalled();
-    expect((await patchSecurity(send({ allowlist: ['10.0.0.0/8', '2001:db8::1'] }, 'PATCH'))).status).toBe(200);
+    m.setSec.mockClear();
+    const noOwnIp = await patchSecurity(send({ allowlist: ['10.0.0.0/8', '2001:db8::1'] }, 'PATCH'));
+    expect([noOwnIp.status, (await noOwnIp.json()).code]).toEqual([409, 'own_ip_missing']);
+    expect(m.setSec).not.toHaveBeenCalled();
+    expect((await patchSecurity(send({ allowlist: ['10.0.0.0/8', '2001:db8::1'], confirmOwnIpMissing: true }, 'PATCH'))).status).toBe(200);
   });
 });
 

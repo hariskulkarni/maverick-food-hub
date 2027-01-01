@@ -19,7 +19,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { toast } from 'sonner';
 import { money } from '@/lib/utils';
-import { formatIst, istDayKey } from '@/lib/ist';
+import { reportApiError } from '@/lib/api-error';
+import { formatIst, istDayKey, istEndOfDay, istStartOfDay } from '@/lib/ist';
 import { ArrowUpDown, Phone, Bike, CheckCircle2, AlertTriangle, PiggyBank, Ban, Loader2 } from 'lucide-react';
 
 type CodStatus = 'PENDING_COLLECTION' | 'COLLECTED' | 'PARTIAL_COLLECTED' | 'MISMATCH' | 'DEPOSIT_PENDING' | 'RECONCILED' | 'WAIVED';
@@ -46,7 +47,7 @@ interface RiderOpt {
   phone: string | null;
 }
 
-const STATUS_FILTERS = ['ALL', 'PENDING_COLLECTION', 'COLLECTED', 'DEPOSIT_PENDING', 'RECONCILED', 'MISMATCH'] as const;
+const STATUS_FILTERS = ['ALL', 'PENDING_COLLECTION', 'COLLECTED', 'PARTIAL_COLLECTED', 'MISMATCH', 'RECONCILED', 'WAIVED'] as const;
 type StatusFilter = typeof STATUS_FILTERS[number];
 
 type SortKey = 'code' | 'rider' | 'due' | 'collected' | 'status' | 'createdAt';
@@ -66,8 +67,8 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
     let r = initial.slice();
     if (riderId) r = r.filter((x) => x.riderId === riderId);
     if (status !== 'ALL') r = r.filter((x) => x.status === status);
-    if (from) { const t = new Date(from).getTime(); r = r.filter((x) => new Date(x.createdAt).getTime() >= t); }
-    if (to)   { const t = new Date(to).getTime() + 86_400_000 - 1; r = r.filter((x) => new Date(x.createdAt).getTime() <= t); }
+    if (from) { const t = istStartOfDay(from).getTime(); r = r.filter((x) => new Date(x.createdAt).getTime() >= t); }
+    if (to)   { const t = istEndOfDay(to).getTime(); r = r.filter((x) => new Date(x.createdAt).getTime() <= t); }
 
     r.sort((a, b) => {
       let av: number | string; let bv: number | string;
@@ -99,10 +100,10 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
       r.rider.user.phone ?? '',
       Number(r.amountToCollect),
       r.amountCollected == null ? '' : Number(r.amountCollected),
-      r.status,
-      r.createdAt,
-      r.collectedAt ?? '',
-      r.reconciledAt ?? '',
+      prettyStatus(r.status),
+      formatIst(new Date(r.createdAt)),
+      r.collectedAt ? formatIst(new Date(r.collectedAt)) : '',
+      r.reconciledAt ? formatIst(new Date(r.reconciledAt)) : '',
       (r.notes ?? '').replace(/\n/g, ' ')
     ]),
   });
@@ -170,8 +171,8 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
                       <div className="font-medium text-xs truncate max-w-[160px]">{r.rider.user.name ?? '—'}</div>
                       <div className="text-[11px] text-muted-foreground font-mono">{r.rider.user.phone}</div>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(r.amountToCollect)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.amountCollected == null ? '—' : money(r.amountCollected)}</td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(r.amountToCollect, { decimal: true })}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{r.amountCollected == null ? '—' : money(r.amountCollected, { decimal: true })}</td>
                     <td className="px-4 py-3"><StatusPill status={r.status} /></td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{formatIst(new Date(r.createdAt), { dateStyle: 'short', timeStyle: 'short' })}</td>
                     <td className="px-4 py-3 text-right">
@@ -215,7 +216,7 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
       body: JSON.stringify(body)
     });
     setBusy(null);
-    if (!r.ok) return toast.error(`${label} failed: ${await r.text()}`);
+    if (!r.ok) return void reportApiError(r, `${label} failed`);
     toast.success(`${label} OK`);
     onDone();
   }
@@ -250,11 +251,11 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
       <DrawerSection title="Amounts">
         <div className="p-4 grid grid-cols-2 gap-y-1.5 text-sm">
           <span className="text-muted-foreground">Order total</span>
-          <span className="text-right tabular-nums">{money(row.order.total)}</span>
+          <span className="text-right tabular-nums">{money(row.order.total, { decimal: true })}</span>
           <span className="text-muted-foreground">Amount due</span>
-          <span className="text-right tabular-nums font-semibold">{money(row.amountToCollect)}</span>
+          <span className="text-right tabular-nums font-semibold">{money(row.amountToCollect, { decimal: true })}</span>
           <span className="text-muted-foreground">Amount collected</span>
-          <span className="text-right tabular-nums">{row.amountCollected == null ? '—' : money(row.amountCollected)}</span>
+          <span className="text-right tabular-nums">{row.amountCollected == null ? '—' : money(row.amountCollected, { decimal: true })}</span>
           {row.collectedAt && (<>
             <span className="text-muted-foreground">Collected at</span>
             <span className="text-right text-xs text-muted-foreground">{formatIst(new Date(row.collectedAt))}</span>
@@ -276,7 +277,7 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
       <DrawerSection title="Order">
         <div className="p-4 text-sm space-y-1">
           <div className="font-mono text-xs">{row.order.code}</div>
-          <div className="text-xs text-muted-foreground">Order total: {money(row.order.total)}</div>
+          <div className="text-xs text-muted-foreground">Order total: {money(row.order.total, { decimal: true })}</div>
         </div>
       </DrawerSection>
 
@@ -285,7 +286,7 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
           <div>
             <Label htmlFor="cod-amount-applied-to-action" className="text-[11px] uppercase tracking-wider text-muted-foreground">Amount applied to action</Label>
             <Input id="cod-amount-applied-to-action" type="number" inputMode="decimal" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 h-9 w-40" />
-            <p className="text-[11px] text-muted-foreground mt-1">Defaults to amount due; override for partial / mismatch.</p>
+            <p className="text-[11px] text-muted-foreground mt-1">For a mismatch, enter what Flavrly received. The rest stays counted as cash the rider owes until you reconcile or waive it.</p>
           </div>
           <div>
             <Label htmlFor="cod-notes" className="text-[11px] uppercase tracking-wider text-muted-foreground">Notes</Label>
@@ -333,13 +334,15 @@ function StatusPill({ status }: { status: CodStatus }) {
   return <Badge variant={x.variant} className="text-[10px]">{x.label}</Badge>;
 }
 
-function prettyStatus(s: StatusFilter): string {
+function prettyStatus(s: CodStatus | 'ALL'): string {
   return ({
     ALL: 'All',
     PENDING_COLLECTION: 'Pending',
     COLLECTED: 'Collected',
+    PARTIAL_COLLECTED: 'Partial',
     DEPOSIT_PENDING: 'Deposit pending',
     RECONCILED: 'Reconciled',
-    MISMATCH: 'Mismatch'
-  } as Record<StatusFilter, string>)[s];
+    MISMATCH: 'Mismatch',
+    WAIVED: 'Waived'
+  })[s];
 }

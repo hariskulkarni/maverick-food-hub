@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { parseJsonBody } from '@/server/http/validate';
+import { jsonError, parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -82,7 +82,7 @@ export async function GET(_req: NextRequest) {
 
 // ─── POST (create) ──────────────────────────────────────────────────────────
 const CreateBody = z.object({
-  name:           z.string().min(2),
+  name:           z.string().trim().min(2, 'Enter at least 2 letters.'),
   slug:           optionalString(80),
   tagline:        z.string().optional().nullable(),
   description:    z.string().optional().nullable(),
@@ -102,7 +102,8 @@ export async function POST(req: NextRequest) {
   const body = input.data;
 
   // Derive slug if missing. On collision, append -2, -3… until unique.
-  const base = (body.slug ?? slugifyName(body.name)).trim() || slugifyName(body.name);
+  const base = slugifyName(body.slug ?? body.name);
+  if (base.length < 2) return jsonError('Enter a slug in English letters. One cannot be made from this name.');
   let slug = base;
   let n = 2;
   // Guard so we don't infinite-loop on a fully exhausted namespace

@@ -104,8 +104,8 @@ export function PaymentGatewaysPanel({ demo }: { demo: boolean }) {
           <section id="razorpay-setup" aria-label="Razorpay setup" className="scroll-mt-20">
             <RazorpayModes demo={demo} key={selected} restaurantId={selected} scope="platform" />
           </section>
-          <section id="gateways" aria-label="All integrations" className="scroll-mt-20">
-            <IntegrationsSection key={selected} restaurantId={selected} />
+          <section id="gateways" aria-label="Payment gateways" className="scroll-mt-20">
+            <IntegrationsSection key={selected} restaurantId={selected} only={['PHONEPE', 'RAZORPAY']} />
           </section>
         </>
       )}

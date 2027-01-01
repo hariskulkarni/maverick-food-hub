@@ -6,12 +6,13 @@ const h = vi.hoisted(() => ({
     branch: { findUniqueOrThrow: vi.fn() },
     address: { findFirst: vi.fn() },
     combo: { findFirst: vi.fn() },
-    coupon: { findUnique: vi.fn() },
+    coupon: { findUnique: vi.fn(), findMany: vi.fn() },
+    couponRedemption: { count: vi.fn() },
     menuItem: { findFirst: vi.fn() }
   },
   rules: vi.fn(),
   session: { user: { id: 'u1' } } as null | { user: { id: string } },
-  offers: { loadAndApplyOffers: vi.fn(), loadOfferByCode: vi.fn() },
+  offers: { loadAndApplyOffers: vi.fn(), loadOfferByCode: vi.fn(), couponCodeExistsElsewhere: vi.fn() },
   bonus: vi.fn()
 }));
 vi.mock('@/server/db', () => ({ prisma: h.prisma }));
@@ -192,9 +193,9 @@ it('coupon codes cannot be guessed without limit, and a quote without a code is 
   h.session = { user: { id: 'guesser' } };
   h.terms.mockResolvedValue({ kind: 'legacy' });
   const codes: number[] = [];
-  for (let i = 0; i < 21; i++) codes.push((await call({ ...body, couponCode: `C${i}` })).status);
-  expect(codes.slice(0, 20)).not.toContain(429);
-  expect(codes[20]).toBe(429);
+  for (let i = 0; i < 61; i++) codes.push((await call({ ...body, couponCode: `C${i}` })).status);
+  expect(codes.slice(0, 60)).not.toContain(429);
+  expect(codes[60]).toBe(429);
   expect((await call(body)).status).toBe(200);
   h.session = { user: { id: 'u1' } };
 });

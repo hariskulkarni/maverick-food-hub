@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
  * can approve/reject; a requester (Admin Assist) sees the status of their own.
  */
 export default async function ApprovalsPage() {
-  const session = await requireCapability('platform:view');
+  const session = await requireCapability('ops:write');
   const role = (session.user as { role?: string }).role;
   const reviewer = can(role, 'approvals:review');
 

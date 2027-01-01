@@ -30,7 +30,7 @@ interface IntegrationRow {
  * tenant admin screen would change nothing — it exists for the platform-side
  * payment-gateway panel. Omit it and behaviour is exactly as before.
  */
-export function IntegrationsSection({ restaurantId }: { restaurantId?: string } = {}) {
+export function IntegrationsSection({ restaurantId, only }: { restaurantId?: string; /** Show these providers only. */ only?: string[] } = {}) {
   const [rows, setRows] = useState<IntegrationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState<IntegrationRow | null>(null);
@@ -61,7 +61,7 @@ export function IntegrationsSection({ restaurantId }: { restaurantId?: string } 
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
-            {rows.map((row) => (
+            {rows.filter((row) => !only || only.includes(row.provider)).map((row) => (
               <IntegrationCard key={row.provider} row={row} onConfigure={() => setActive(row)}
                 setupHref={row.provider !== 'RAZORPAY' ? undefined : restaurantId ? '#razorpay-setup' : '/admin/payments/setup'} />
             ))}

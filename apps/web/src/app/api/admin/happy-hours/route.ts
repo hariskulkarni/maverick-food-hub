@@ -23,6 +23,7 @@ import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
 import { lifecycleBucket, type HappyHourRuleLite } from '@/server/happy-hours';
 import { parseOrJsonError } from '@/server/zod-helpers';
+import { dateText, periodError, priorityNumber } from '../coupons/_schema';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,9 +48,9 @@ const Body = z.object({
   fixedPrice: z.number().min(0).nullable().optional(),
   amountOff: z.number().min(0).nullable().optional(),
   minPrice: z.number().min(0).nullable().optional(),
-  validFrom: z.string(),
-  validTo: z.string().nullable().optional(),
-  priority: z.number().int().optional(),
+  validFrom: dateText.refine(Boolean, { message: 'Choose a valid date.' }),
+  validTo: dateText.nullable().optional(),
+  priority: priorityNumber.optional(),
   isActive: z.boolean().optional(),
   schedules: z.array(ScheduleRow).max(64).optional()
 })
@@ -105,6 +106,9 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
+
+  const problem = periodError(new Date(data.validFrom), data.validTo ? new Date(data.validTo) : null);
+  if (problem) return Response.json({ error: problem, reason: 'bad_period' }, { status: 400 });
 
   // Tenancy guard: ensure referenced entity belongs to this restaurant.
   if (data.scope === 'CATEGORY' && data.categoryId) {

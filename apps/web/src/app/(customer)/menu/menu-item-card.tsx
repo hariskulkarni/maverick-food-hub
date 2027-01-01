@@ -8,6 +8,7 @@ import { money } from '@/lib/utils';
 import { cleanText } from '@/lib/clean-text';
 import { imageFor } from '@/lib/food-images';
 import { useCart } from '../cart-context';
+import { MAX_PER_DISH } from '@/lib/checkout-helpers';
 import { CrossSellStrip } from './cross-sell-strip';
 import { PhotoViewer, usePhotoViewer, type DishPhoto } from './photo-viewer';
 import {
@@ -214,6 +215,7 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
                 <span className="text-base font-bold text-primary font-tabular-nums">{simpleLine.quantity}</span>
                 <button
                   className="h-full w-12 grid place-items-center text-primary hover:bg-primary/10 transition-colors"
+                  disabled={simpleLine.quantity >= MAX_PER_DISH}
                   onClick={() => setQty(simpleLine.id, simpleLine.quantity + 1)}
                   aria-label="Increase quantity"
                 >
@@ -332,7 +334,8 @@ export function MenuItemCard({ item, branchId, photos }: { item: MenuItemForCard
               <span className="text-xs font-bold text-primary font-tabular-nums">{simpleLine.quantity}</span>
               <button
                 className="h-full w-7 md:w-8 grid place-items-center text-primary hover:bg-primary/10 transition-colors"
-                onClick={() => setQty(simpleLine.id, simpleLine.quantity + 1)}
+                disabled={simpleLine.quantity >= MAX_PER_DISH}
+                  onClick={() => setQty(simpleLine.id, simpleLine.quantity + 1)}
                 aria-label="Increase quantity"
               >
                 <Plus className="size-3" />

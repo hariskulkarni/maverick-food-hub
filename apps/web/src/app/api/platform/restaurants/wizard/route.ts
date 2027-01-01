@@ -11,7 +11,6 @@
  * the new admin and kitchen users so the wizard can present them to the
  * super-admin (who will hand them off to the restaurant onboard contact).
  */
-import { hasMapPosition } from '@/lib/geo/place';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import argon2 from 'argon2';
@@ -220,11 +219,9 @@ export async function POST(req: NextRequest) {
   }
 
   // Lat / lng range guard.
-  // Without a pin both are stored as null, also when an empty field arrives as 0, 0.
-  const pin = hasMapPosition(body.branch) ? body.branch : { latitude: null, longitude: null };
-  const half = (body.branch.latitude == null) !== (body.branch.longitude == null);
-  if (half || (pin.latitude != null && !isValidLatLng(pin.latitude, pin.longitude))) {
-    return isJsonError(400, 'INVALID_COORDS', 'Latitude or longitude is out of range.');
+  const { latitude, longitude } = body.branch;
+  if (latitude == null || longitude == null || !isValidLatLng(latitude, longitude)) {
+    return isJsonError(400, 'INVALID_COORDS', 'Set the map position of the kitchen. Without it, no customer is in reach.');
   }
 
   // Email uniqueness for every staff row — we want a clean 409 instead of a
@@ -312,7 +309,7 @@ export async function POST(req: NextRequest) {
       return isJsonError(
         409,
         'DUPLICATE_RESTAURANT',
-        `A restaurant named "${existing.name}" owned by ${dupeOwnerEmail} already exists (created ${existing.createdAt.toISOString()}). To EDIT it, open /platform/restaurants/${existing.id}. To create a different outlet under the same name, append a distinguisher (e.g. "${existing.name} · Banjara Hills").`,
+        `A restaurant named "${existing.name}" owned by ${dupeOwnerEmail} already exists (created ${existing.createdAt.toISOString()}). To EDIT it, search for it on the Restaurants page. To create a different outlet under the same name, append a distinguisher (e.g. "${existing.name} · Banjara Hills").`,
         { existingRestaurantId: existing.id, existingSlug: existing.slug },
       );
     }
@@ -408,8 +405,8 @@ export async function POST(req: NextRequest) {
           state: body.branch.state ?? null,
           postalCode: body.branch.postalCode,
           country: body.branch.country ?? 'IN',
-          latitude: pin.latitude,
-          longitude: pin.longitude,
+          latitude,
+          longitude,
           serviceRadiusKm: body.branch.serviceRadiusKm,
           taxRatePct: body.branch.taxRatePct,
           baseDeliveryFee: new Prisma.Decimal(body.branch.baseDeliveryFee),

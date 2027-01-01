@@ -21,12 +21,13 @@ import { DispatchCard } from './dispatch-card';
  */
 
 export const REPORTS = [
-  { slug: 'daily-sales', title: 'Daily sales', description: 'Per-day orders, net sales, tax, delivery fee, and gross totals.' },
-  { slug: 'item-sales', title: 'Item sales', description: 'SKU-level breakdown: itemId, name, qty sold, revenue.' },
+  { slug: 'daily-sales', title: 'Daily sales', description: 'For each day: orders, discounts, net sales, tax, fees, gross sales and refunds.' },
+  { slug: 'item-sales', title: 'Item sales', description: 'How many of each dish were sold, and for how much.' },
   { slug: 'cancelled-orders', title: 'Cancelled orders', description: 'Order code, customer, reason, refunded amount.' },
   { slug: 'payment-mode', title: 'Payment mode', description: 'Count and total per payment method.' },
   { slug: 'taxes', title: 'Taxes', description: 'Daily tax collected for the chosen range.' },
   { slug: 'delivery-fees', title: 'Delivery fees', description: 'Daily delivery fee revenue and order counts.' },
+  { slug: 'orders', title: 'Orders', description: 'Every order, one per row.', files: { csv: 'orders.csv', xlsx: 'orders.xlsx' } },
 ];
 
 export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boolean }) {
@@ -111,11 +112,11 @@ export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boo
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card><CardContent className="p-5">
-          <h3 className="font-semibold mb-3">Best sellers</h3>
+          <h3 className="font-semibold mb-3">Best sellers (30 days)</h3>
           <ul className="text-sm divide-y">{bs.map((b) => <li key={b.name} className="flex justify-between py-2"><span translate="no">{b.name}</span><span>{b.qty}</span></li>)}</ul>
         </CardContent></Card>
         <Card><CardContent className="p-5">
-          <h3 className="font-semibold mb-3">Least sellers</h3>
+          <h3 className="font-semibold mb-3">Least sellers (30 days)</h3>
           <ul className="text-sm divide-y">{ls.map((b) => <li key={b.name} className="flex justify-between py-2"><span translate="no">{b.name}</span><span>{b.qty}</span></li>)}</ul>
         </CardContent></Card>
       </div>

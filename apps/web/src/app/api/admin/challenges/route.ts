@@ -16,6 +16,8 @@ import { auth } from '@/server/auth';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
+import { badPeriod } from '@/server/http/validate';
+import { badReward } from '@/server/challenges';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +27,7 @@ const ChallengeWindow = z.enum(['LIFETIME', 'MONTHLY', 'WEEKLY', 'CUSTOM']);
 const ChallengeRewardType = z.enum(['FIXED_OFF', 'PERCENT_OFF', 'FREE_DELIVERY']);
 
 const Body = z.object({
-  name: z.string().min(2).max(200),
+  name: z.string().trim().min(2, 'Enter a name.').max(200),
   description: z.string().max(2000).nullable().optional(),
   type: ChallengeType,
   target: z.number().int().positive().max(10_000),
@@ -35,8 +37,8 @@ const Body = z.object({
   rewardValue: z.number().min(0),
   rewardMaxDiscount: z.number().min(0).nullable().optional(),
   rewardValidityDays: z.number().int().min(1).max(365),
-  validFrom: z.string(),
-  validTo: z.string().nullable().optional(),
+  validFrom: z.string().refine((d) => !Number.isNaN(Date.parse(d)), 'Enter a valid date.'),
+  validTo: z.string().refine((d) => !d || !Number.isNaN(Date.parse(d)), 'Enter a valid date.').nullable().optional(),
   priority: z.number().int().optional(),
   isActive: z.boolean().optional(),
   perCustomerLimit: z.number().int().min(1).default(1),
@@ -44,11 +46,7 @@ const Body = z.object({
   totalLimit: z.number().int().min(1).nullable().optional(),
   brandId: z.string().nullable().optional(),
   restaurantId: z.string().nullable().optional()
-}).refine((d) => {
-  if (d.rewardType === 'PERCENT_OFF') return d.rewardValue > 0 && d.rewardValue <= 100;
-  if (d.rewardType === 'FIXED_OFF')   return d.rewardValue > 0;
-  return true; // FREE_DELIVERY ignores rewardValue
-}, { message: 'rewardValue does not match rewardType' });
+});
 
 type Lifecycle = 'active' | 'upcoming' | 'expired';
 
@@ -79,6 +77,8 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
+  const wrong = badReward(data.rewardType, data.rewardValue) ?? badPeriod(new Date(data.validFrom), data.validTo ? new Date(data.validTo) : null);
+  if (wrong) return wrong;
 
   const created = await (prisma as any).challenge.create({
     data: {

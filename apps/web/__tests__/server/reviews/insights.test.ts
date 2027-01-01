@@ -55,6 +55,10 @@ describe('analyzeKeywords', () => {
     expect(analyzeKeywords('Overpriced, tiny portion, the container leaked and the staff were rude', 2, keys).issues)
       .toEqual(['packaging', 'portion', 'price', 'staff']);
   });
+  it('does not count praise as an issue, nor a wait for a table as a late delivery', () => {
+    expect(analyzeKeywords('Lovely staff and great packaging. We waited 30 minutes for a table.', 4, keys).issues).toEqual([]);
+    expect(analyzeKeywords('Great food but the delivery was late.', 5, keys).issues).toEqual(['late']);
+  });
 });
 
 describe('median', () => {

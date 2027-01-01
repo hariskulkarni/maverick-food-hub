@@ -2,11 +2,11 @@ import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
-import { placeOrder, PgUnavailableError, CheckoutRejectedError } from '@/server/orders';
+import { placeOrder, PgUnavailableError, CheckoutRejectedError, TotalChangedError } from '@/server/orders';
 import { BenefitUnavailableError } from '@/server/order-benefits';
 import { MenuSelectionError } from '@/server/menu-selections';
 import { PaymentMethod, FulfillmentType, type Order } from '@prisma/client';
-import { PAYABLE_ORDER_STATUSES } from '@/lib/checkout-helpers';
+import { MAX_PER_DISH, PAYABLE_ORDER_STATUSES } from '@/lib/checkout-helpers';
 import { prisma } from '@/server/db';
 import { paymentProvider } from '@/server/payments';
 import { isOnlineMethod, startOnlinePayment, type OnlinePaymentSession } from '@/server/payments/online';
@@ -22,7 +22,7 @@ const Body = z.object({
     menuItemId: z.string().optional(),
     comboId: z.string().optional(),
     // P2-16: bounded so a huge quantity / note is a 400, not a Decimal overflow 500.
-    quantity: z.number().int().positive().max(50),
+    quantity: z.number().int().positive().max(MAX_PER_DISH),
     notes: z.string().max(300).optional(),
     // Variant (size) + modifier (add-on) selections. Server re-prices from
     // these — client-sent prices are never trusted.
@@ -35,6 +35,8 @@ const Body = z.object({
   customerNotes: z.string().max(500).optional(),
   walletApply: z.number().nonnegative().optional(),
   loyaltyApply: z.number().nonnegative().optional(),
+  /** The total on the customer's screen. Pages opened before this was added do not send it. */
+  expectedTotal: z.number().nonnegative().optional(),
   // New fulfillment fields. All optional — when absent placeOrder defaults to
   // DELIVERY, preserving the existing behaviour exactly. The server enforces
   // every business rule (reservation ownership, deposit credit, scheduling
@@ -88,7 +90,8 @@ export async function POST(req: NextRequest) {
 
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
-  const { clientRequestId, ...body } = parsed;
+  // The total is no part of the stored value: after a lost answer and a new price, pressing again must still find the order.
+  const { clientRequestId, expectedTotal, ...body } = parsed;
   // The cart is part of the stored value, so a changed cart is a new order even under the same id.
   const requestKey = clientRequestId && `${clientRequestId}.${crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 32)}`;
   const alreadyPlaced = async () =>
@@ -126,6 +129,7 @@ export async function POST(req: NextRequest) {
       customerNotes: body.customerNotes,
       walletApply: body.walletApply,
       loyaltyApply: body.loyaltyApply,
+      expectedTotal,
       fulfillmentType: body.fulfillmentType,
       scheduledFor: body.scheduledFor,
       reservationId: body.reservationId,
@@ -136,6 +140,7 @@ export async function POST(req: NextRequest) {
     // Two posts at once: the unique index, or a coupon or balance the first one used, stopped this one.
     const first = await alreadyPlaced().catch(() => null);
     if (first) return repeat(first, body.paymentRail);
+    if (err instanceof TotalChangedError) return Response.json({ error: err.message, code: 'TOTAL_CHANGED', total: err.total }, { status: 409 });
     const message = (err as Error).message || 'Failed to place order';
     // Ids only: the request body carries customer address/phone (PII).
     log.error({ err: message, branchId: (body as { branchId?: unknown } | null)?.branchId ?? null, stack: (err as Error).stack }, 'placeOrder failed');

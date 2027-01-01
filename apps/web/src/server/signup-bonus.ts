@@ -63,11 +63,13 @@ export interface BonusApplyResult {
  *  - Capped at remaining balance (`totalAmount - usedAmount - pendingAmount`)
  *  - Refused when no orders remain in the split window
  *  - Refused when grant is revoked or expired
+ *  - Refused below the configured minimum order value
  */
 export function computeBonusApply(
   grant: SignupBonusGrantLite | null,
   cartSubtotal: number,
-  now: Date = new Date()
+  now: Date = new Date(),
+  minOrderValue = 0
 ): BonusApplyResult {
   if (!grant) {
     return { appliedAmount: 0, exhausted: true, reason: 'no grant', remainingBalance: 0, remainingOrders: 0 };
@@ -84,6 +86,9 @@ export function computeBonusApply(
   const balance = remainingBalance(grant);
   if (balance <= 0) {
     return { appliedAmount: 0, exhausted: true, reason: 'no balance remaining', remainingBalance: 0, remainingOrders: grant.remainingOrders };
+  }
+  if (cartSubtotal < minOrderValue) {
+    return { appliedAmount: 0, exhausted: false, reason: 'below the minimum order value', remainingBalance: clampTwo(balance), remainingOrders: grant.remainingOrders };
   }
   // Apply min(perOrderCap, remainingBalance, cartSubtotal).
   const applied = clampTwo(Math.min(grant.perOrderCap, balance, Math.max(0, cartSubtotal)));
@@ -216,8 +221,9 @@ export async function bindSignupBonusPhone(userId: string, phone: string): Promi
 
 export async function previewSignupBonusForUser(userId: string, cartSubtotal: number): Promise<BonusApplyResult> {
   const row = await (prisma as any).signupBonusGrant.findUnique({ where: { userId } });
-  const grant: SignupBonusGrantLite | null = row ? rowToLite(row) : null;
-  return computeBonusApply(grant, cartSubtotal);
+  if (!row) return computeBonusApply(null, cartSubtotal);
+  const cfg = await prisma.signupBonusConfig.findUnique({ where: { id: 'singleton' }, select: { minOrderValue: true } });
+  return computeBonusApply(rowToLite(row), cartSubtotal, new Date(), Number(cfg?.minOrderValue ?? 0));
 }
 
 function rowToLite(r: any): SignupBonusGrantLite {

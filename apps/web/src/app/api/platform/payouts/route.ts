@@ -7,51 +7,52 @@ import { getEffectivePayoutRule } from '@/server/payouts';
 import { auth } from '@/server/auth';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { clientIp } from '@/server/http/client-ip';
+import { jsonError } from '@/server/http/validate';
 
 const Body = z.object({
   name: z.string().min(2),
   notes: z.string().optional().or(z.literal('').transform(() => undefined)),
 
   // base & distance
-  baseAmount:              z.number().min(0),
-  perKmAmount:             z.number().min(0),
-  firstKmIncluded:         z.number().min(0).default(1),
-  longDistanceThresholdKm: z.number().min(0).default(5),
-  longDistanceBonusPerKm:  z.number().min(0).default(0),
+  baseAmount:              z.number().min(0).max(10_000),
+  perKmAmount:             z.number().min(0).max(10_000),
+  firstKmIncluded:         z.number().min(0).max(1000).default(1),
+  longDistanceThresholdKm: z.number().min(0).max(1000).default(5),
+  longDistanceBonusPerKm:  z.number().min(0).max(10_000).default(0),
 
   // time-based
-  perMinuteAmount:    z.number().min(0).default(0),
+  perMinuteAmount:    z.number().min(0).max(10_000).default(0),
   lunchPeakStartMin:  z.number().int().min(0).max(1440).default(720),
   lunchPeakEndMin:    z.number().int().min(0).max(1440).default(870),
-  lunchPeakBonus:     z.number().min(0).default(10),
+  lunchPeakBonus:     z.number().min(0).max(10_000).default(10),
   dinnerPeakStartMin: z.number().int().min(0).max(1440).default(1140),
   dinnerPeakEndMin:   z.number().int().min(0).max(1440).default(1380),
-  dinnerPeakBonus:    z.number().min(0).default(10),
+  dinnerPeakBonus:    z.number().min(0).max(10_000).default(10),
   lateNightStartMin:  z.number().int().min(0).max(1440).default(1320),
-  lateNightBonus:     z.number().min(0).default(0),
-  weekendBonus:       z.number().min(0).default(0),
+  lateNightBonus:     z.number().min(0).max(10_000).default(0),
+  weekendBonus:       z.number().min(0).max(10_000).default(0),
 
   // conditions
-  rainBonus:          z.number().min(0).default(15),
-  codHandlingFee:     z.number().min(0).default(0),
+  rainBonus:          z.number().min(0).max(10_000).default(15),
+  codHandlingFee:     z.number().min(0).max(10_000).default(0),
   orderValueSharePct: z.number().min(0).max(100).default(0),
 
   // performance
-  dailyTripBonusThreshold:  z.number().int().min(0).default(0),
-  dailyTripBonusAmount:     z.number().min(0).default(0),
-  weeklyTripBonusThreshold: z.number().int().min(0).default(0),
-  weeklyTripBonusAmount:    z.number().min(0).default(0),
+  dailyTripBonusThreshold:  z.number().int().min(0).max(10_000).default(0),
+  dailyTripBonusAmount:     z.number().min(0).max(10_000).default(0),
+  weeklyTripBonusThreshold: z.number().int().min(0).max(10_000).default(0),
+  weeklyTripBonusAmount:    z.number().min(0).max(10_000).default(0),
   ratingBonusThreshold:     z.number().min(0).max(5).default(0),
-  ratingBonusAmount:        z.number().min(0).default(0),
+  ratingBonusAmount:        z.number().min(0).max(10_000).default(0),
 
   // wait time & cancellation
-  waitTimeStartMin:   z.number().int().min(0).default(10),
-  waitTimePerMin:     z.number().min(0).default(1),
+  waitTimeStartMin:   z.number().int().min(0).max(10_000).default(10),
+  waitTimePerMin:     z.number().min(0).max(10_000).default(1),
   cancellationPayPct: z.number().int().min(0).max(100).default(50),
 
   // caps
-  minimumPerDelivery: z.number().min(0).default(0),
-  maxPerDelivery:     z.number().min(0).default(0),
+  minimumPerDelivery: z.number().min(0).max(10_000).default(0),
+  maxPerDelivery:     z.number().min(0).max(10_000).default(0),
 
   // schedule
   effectiveFrom: z.string().datetime().optional(),
@@ -65,6 +66,12 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
+
+  // A maximum of 0 means "no maximum" (lib/payout-math.ts).
+  if (data.maxPerDelivery > 0 && data.minimumPerDelivery > data.maxPerDelivery) return jsonError('The minimum pay cannot be more than the maximum pay.');
+  if ((data.lunchPeakBonus > 0 && data.lunchPeakEndMin <= data.lunchPeakStartMin) || (data.dinnerPeakBonus > 0 && data.dinnerPeakEndMin <= data.dinnerPeakStartMin)) {
+    return jsonError('A peak period must end after it starts.');
+  }
 
   // A rule starts now unless it is scheduled for later; it never reaches back to trips already taken.
   const now = new Date();

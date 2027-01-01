@@ -9,12 +9,12 @@
  *     – soft-delete via DELETE; isActive toggle via PATCH
  *
  * The auto-apply rule is currently persisted as a `description` prefix —
- * "[FIRST_ORDER] Welcome offer", "[AFTER:3] Loyalty bonus", "[BIRTHDAY] …" —
+ * "[FIRST_ORDER] Welcome offer", "[AFTER:3] Loyalty bonus" —
  * because the schema doesn't yet have a `meta` JSON column. Parsing helpers
  * below keep the UI honest about that.
  */
 import { istDayKey, istEndOfDay, istStartOfDay } from '@/lib/ist';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Plus, Sparkles, Trash2, Tag, Percent, IndianRupee } from 'lucide-react';
 import { money, fmtDate } from '@/lib/utils';
@@ -47,31 +46,29 @@ type Coupon = {
   createdAt: string;
 };
 
-type Branch = { id: string; name: string; isActive: boolean };
-
 const RULES = [
   { key: 'NONE',        label: 'None',             prefix: ''               },
   { key: 'FIRST_ORDER', label: 'First order only', prefix: '[FIRST_ORDER]'  },
-  { key: 'AFTER',       label: 'After N orders',   prefix: '[AFTER:N]'      },
-  { key: 'BIRTHDAY',    label: 'On birthday',      prefix: '[BIRTHDAY]'     },
-  { key: 'CUSTOM',      label: 'Custom',           prefix: '[CUSTOM]'       }
+  { key: 'AFTER',       label: 'After N orders',   prefix: '[AFTER:N]'      }
 ] as const;
 
-export function CouponsClient({ coupons, branches }: { coupons: Coupon[]; branches: Branch[] }) {
+export function CouponsClient({ coupons, restaurant }: { coupons: Coupon[]; restaurant: { id: string; name: string } }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Partial<Coupon> | null>(null);
   const [creatingWelcome, setCreatingWelcome] = useState(false);
 
   const empty = coupons.length === 0;
+  // Codes are unique across all restaurants, so the welcome code carries a part of this restaurant's name.
+  const welcomeCode = ['WELCOME50', restaurant.name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)].filter(Boolean).join('-');
 
   async function createWelcome() {
     setCreatingWelcome(true);
     try {
-      const r = await fetch('/api/admin/coupons', {
+      const create = (code: string) => fetch('/api/admin/coupons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          code: 'WELCOME50',
+          code,
           description: '[FIRST_ORDER] Welcome offer — ₹50 off your first order',
           flatOff: 50,
           minOrderAmount: 250,
@@ -80,11 +77,14 @@ export function CouponsClient({ coupons, branches }: { coupons: Coupon[]; branch
           isActive: true
         })
       });
+      let r = await create(welcomeCode);
+      // Another restaurant starts with the same name.
+      if (r.status === 409) r = await create(`${welcomeCode}-${restaurant.id.slice(-4).toUpperCase()}`);
       if (!r.ok) {
-        await reportApiError(r, 'Could not create WELCOME50');
+        await reportApiError(r, 'Could not create coupon');
         return;
       }
-      toast.success('WELCOME50 created');
+      toast.success('Coupon created');
       router.refresh();
     } finally {
       setCreatingWelcome(false);
@@ -103,12 +103,12 @@ export function CouponsClient({ coupons, branches }: { coupons: Coupon[]; branch
             <div className="flex-1">
               <div className="font-semibold">Get your first-order coupon live in one click</div>
               <p className="text-sm text-muted-foreground">
-                <span className="font-mono font-semibold">WELCOME50</span> gives every new customer ₹50 off their first order (min ₹250). Edit it any time after.
+                <span className="font-mono font-semibold">{welcomeCode}</span> gives every new customer ₹50 off their first order (min ₹250). Edit it any time after.
               </p>
             </div>
             <Button onClick={createWelcome} disabled={creatingWelcome}>
               <Sparkles className="size-4" />
-              {creatingWelcome ? 'Creating…' : 'Create WELCOME50'}
+              {creatingWelcome ? 'Creating…' : 'Create coupon'}
             </Button>
           </CardContent>
         </Card>
@@ -182,7 +182,7 @@ export function CouponsClient({ coupons, branches }: { coupons: Coupon[]; branch
                         {c.usedCount}/{c.usageLimit ?? '∞'}
                       </td>
                       <td className="px-4 py-3 text-center" onClick={(e) => e.stopPropagation()}>
-                        <ToggleActive id={c.id} initial={c.isActive} />
+                        <ToggleActive id={c.id} code={c.code} initial={c.isActive} />
                       </td>
                     </tr>
                   );
@@ -196,7 +196,6 @@ export function CouponsClient({ coupons, branches }: { coupons: Coupon[]; branch
       {editing && (
         <CouponDialog
           coupon={editing}
-          branches={branches}
           onClose={() => setEditing(null)}
         />
       )}
@@ -206,10 +205,9 @@ export function CouponsClient({ coupons, branches }: { coupons: Coupon[]; branch
 
 // ─── dialog ────────────────────────────────────────────────────────────────
 function CouponDialog({
-  coupon, branches, onClose
+  coupon, onClose
 }: {
   coupon: Partial<Coupon>;
-  branches: Branch[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -219,7 +217,6 @@ function CouponDialog({
   const [form, setForm] = useState({
     code: coupon.code ?? '',
     description: cleanDescription(coupon.description ?? ''),
-    branchId: coupon.branchId ?? branches[0]?.id ?? '',
     kind: (coupon.percentOff ? 'PERCENT' : 'FLAT') as 'FLAT' | 'PERCENT',
     flatOff: coupon.flatOff != null ? Number(coupon.flatOff) : 50,
     percentOff: coupon.percentOff ?? 10,
@@ -244,7 +241,6 @@ function CouponDialog({
       const body: any = {
         code: form.code.trim().toUpperCase(),
         description: fullDescription,
-        branchId: form.branchId || null,
         flatOff: form.kind === 'FLAT' ? form.flatOff : null,
         percentOff: form.kind === 'PERCENT' ? form.percentOff : null,
         maxDiscount: form.kind === 'PERCENT' && form.maxDiscount > 0 ? form.maxDiscount : null,
@@ -287,24 +283,11 @@ function CouponDialog({
         <DialogHeader><DialogTitle>{isNew ? 'New coupon' : `Edit ${coupon.code}`}</DialogTitle></DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Code" required value={form.code} onChange={(v) => setForm({ ...form, code: v.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} />
-            <div>
-              <Label>Branch</Label>
-              <Select value={form.branchId} onValueChange={(v) => setForm({ ...form, branchId: v })}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {branches.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>{b.name}{!b.isActive && ' (inactive)'}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <Field label="Code" required value={form.code} onChange={(v) => setForm({ ...form, code: v.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} />
 
           <div>
-            <Label>Description</Label>
-            <Input className="mt-1" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What customers see (e.g. 'Welcome offer — ₹50 off')" />
+            <Label htmlFor="coupon-description">Description</Label>
+            <Input id="coupon-description" className="mt-1" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What customers see (e.g. 'Welcome offer — ₹50 off')" />
           </div>
 
           {/* Type chooser */}
@@ -360,7 +343,7 @@ function CouponDialog({
           </div>
 
           <div className="flex items-center gap-2 rounded-md border p-3">
-            <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: !!v })} />
+            <Switch aria-label="Active" checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: !!v })} />
             <div>
               <div className="text-sm font-medium">{form.isActive ? 'Active' : 'Disabled'}</div>
               <div className="text-xs text-muted-foreground">Inactive coupons aren't applied at checkout.</div>
@@ -387,11 +370,12 @@ function CouponDialog({
 }
 
 // ─── small bits ─────────────────────────────────────────────────────────────
-function ToggleActive({ id, initial }: { id: string; initial: boolean }) {
+function ToggleActive({ id, code, initial }: { id: string; code: string; initial: boolean }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   return (
     <Switch
+      aria-label={`Active: ${code}`}
       checked={v}
       onCheckedChange={async (next) => {
         setV(!!next);
@@ -402,7 +386,7 @@ function ToggleActive({ id, initial }: { id: string; initial: boolean }) {
         });
         if (!r.ok) {
           setV(!next);
-          toast.error('Failed to update');
+          await reportApiError(r, 'Could not save coupon');
           return;
         }
         router.refresh();
@@ -421,10 +405,11 @@ function Field({
 }: {
   label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean;
 }) {
+  const id = useId();
   return (
     <div>
-      <Label>{label}{required && <span className="text-destructive"> *</span>}</Label>
-      <Input className="mt-1" type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Input id={id} className="mt-1" type={type} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -443,8 +428,7 @@ function KindChip({ active, onClick, children }: { active: boolean; onClick: () 
 
 // ─── helpers for rule prefix encoding ───────────────────────────────────────
 function detectRule(desc: string): { key: typeof RULES[number]['key']; n: number } {
-  const m = desc.match(/^\[(FIRST_ORDER|BIRTHDAY|CUSTOM)\]/);
-  if (m) return { key: m[1] as any, n: 1 };
+  if (desc.startsWith('[FIRST_ORDER]')) return { key: 'FIRST_ORDER', n: 1 };
   const after = desc.match(/^\[AFTER:(\d+)\]/);
   if (after) return { key: 'AFTER', n: Number(after[1]) || 1 };
   return { key: 'NONE', n: 1 };
@@ -457,8 +441,6 @@ function cleanDescription(desc: string): string {
 function buildRulePrefix(rule: string, n: number): string {
   switch (rule) {
     case 'FIRST_ORDER': return '[FIRST_ORDER]';
-    case 'BIRTHDAY':    return '[BIRTHDAY]';
-    case 'CUSTOM':      return '[CUSTOM]';
     case 'AFTER':       return `[AFTER:${Math.max(1, n)}]`;
     default:            return '';
   }

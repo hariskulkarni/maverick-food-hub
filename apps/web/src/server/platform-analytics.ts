@@ -5,6 +5,7 @@
 import { istStartOfDay, istDayKey, istHour, lastIstDayKeys } from '@/lib/ist';
 import { ACTIVE_RIDER, ONLINE_RIDER, RATING_COUNT, earnedRating } from './active-rider';
 import { prisma } from './db';
+import { PLATFORM_RESTAURANT_ID } from './2fa';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
@@ -12,7 +13,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 export async function platformKpis() {
   const since30 = daysAgo(30);
   const [restaurants, pending, customers, riders, online, orders30, gmv30Agg, todayOrders, todayGmvAgg] = await Promise.all([
-    prisma.restaurant.count(),
+    prisma.restaurant.count({ where: { id: { not: PLATFORM_RESTAURANT_ID } } }),
     prisma.restaurant.count({ where: { status: 'PENDING' } }),
     prisma.user.count({ where: { role: 'CUSTOMER' } }),
     prisma.riderProfile.count({ where: ACTIVE_RIDER }),

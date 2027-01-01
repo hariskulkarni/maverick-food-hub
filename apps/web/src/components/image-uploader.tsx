@@ -35,7 +35,7 @@ interface Props {
 }
 
 const ASPECT_CLS: Record<NonNullable<Props['aspect']>, string> = {
-  square: 'aspect-square',
+  square: 'aspect-square max-w-xs',
   video:  'aspect-video',
   wide:   'aspect-[3/1]'
 };
@@ -301,7 +301,7 @@ export function ImageUploader({
       )}
       {/* Recommended size stays visible even after upload, so editors can
           double-check at a glance whether the image they picked fits the slot. */}
-      {!error && recommended && (
+      {!error && value && recommended && (
         <p className="text-[11px] text-muted-foreground">
           <span className="font-medium text-foreground">Recommended:</span> {recommended}
         </p>

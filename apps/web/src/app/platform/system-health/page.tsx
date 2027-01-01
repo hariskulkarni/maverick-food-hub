@@ -81,9 +81,12 @@ function timeAgo(d: Date | null): string {
 
 export default async function SystemHealthPage() {
   await requireSuperAdmin();
-  const [db, recentErrors, integrations, lastBackup] = await Promise.all([
+  // The same open errors as the Observability overview.
+  const open = { resolvedAt: null, lastSeenAt: { gte: new Date(Date.now() - 86_400_000) } };
+  const [db, recentErrors, errorCount, integrations, lastBackup] = await Promise.all([
     probeDb(),
-    prisma.errorLog.findMany({ orderBy: { createdAt: 'desc' }, take: 20 }),
+    prisma.obsErrorLog.findMany({ where: open, orderBy: { lastSeenAt: 'desc' }, take: 20, select: { id: true, level: true, source: true, message: true, lastSeenAt: true } }),
+    prisma.obsErrorLog.count({ where: open }),
     integrationHealth(),
     backupHealth()
   ]);
@@ -134,9 +137,9 @@ export default async function SystemHealthPage() {
         <StatusCard
           icon={Activity}
           label="Recent errors"
-          status={recentErrors.length === 0 ? 'ok' : recentErrors.length > 10 ? 'warn' : 'ok'}
-          primary={`${recentErrors.length}`}
-          sub="in the last 20 log rows"
+          status={errorCount === 0 ? 'ok' : 'warn'}
+          primary={`${errorCount}`}
+          sub="open, seen in the last 24 hours"
         />
       </div>
 
@@ -205,14 +208,14 @@ export default async function SystemHealthPage() {
         <CardContent className="p-5">
           <h2 className="font-semibold flex items-center gap-2 mb-3"><AlertTriangle className="size-4 text-warning" /> Recent errors</h2>
           {recentErrors.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No errors logged. Beautiful.</p>
+            <p className="text-sm text-muted-foreground">No open errors in the last 24 hours.</p>
           ) : (
             <ul className="divide-y text-sm">
-              {recentErrors.map((e: any) => (
+              {recentErrors.map((e) => (
                 <li key={e.id} className="py-2 flex items-start gap-3">
                   <Badge className={
-                    e.level === 'error' ? 'bg-destructive/15 text-destructive border-destructive/30 shrink-0'
-                    : e.level === 'warn' ? 'bg-warning/15 text-warning border-warning/30 shrink-0'
+                    e.level === 'ERROR' ? 'bg-destructive/15 text-destructive border-destructive/30 shrink-0'
+                    : e.level === 'WARN' ? 'bg-warning/15 text-warning border-warning/30 shrink-0'
                     : 'bg-muted shrink-0'
                   }>{e.level}</Badge>
                   <div className="min-w-0 flex-1">
@@ -220,7 +223,7 @@ export default async function SystemHealthPage() {
                     <div className="truncate">{e.message}</div>
                   </div>
                   <div className="text-xs text-muted-foreground shrink-0 flex items-center gap-1">
-                    <Clock className="size-3" />{timeAgo(e.createdAt)}
+                    <Clock className="size-3" />{timeAgo(e.lastSeenAt)}
                   </div>
                 </li>
               ))}
