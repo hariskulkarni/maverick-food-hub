@@ -56,9 +56,9 @@ export default async function RiderPayoutsPage() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-4">
-        <Stat icon={Clock}        label={`Requested · ${kpi.requestedCount}`}   value={money(kpi.requested)}  tone="warning" />
-        <Stat icon={Wallet}       label={`Processing · ${kpi.processingCount}`} value={money(kpi.processing)} tone="primary" />
-        <Stat icon={CheckCircle2} label="Paid · lifetime"                       value={money(kpi.paid)}       tone="success" />
+        <Stat icon={Clock}        label={`Requested · ${kpi.requestedCount}`}   value={money(kpi.requested, { decimal: true })}  tone="warning" />
+        <Stat icon={Wallet}       label={`Processing · ${kpi.processingCount}`} value={money(kpi.processing, { decimal: true })} tone="primary" />
+        <Stat icon={CheckCircle2} label="Paid · lifetime"                       value={money(kpi.paid, { decimal: true })}       tone="success" />
         <Stat icon={XCircle}      label="Failed"                                value={String(kpi.failed)}    tone="destructive" />
       </div>
 

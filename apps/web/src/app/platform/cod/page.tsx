@@ -57,9 +57,9 @@ export default async function PlatformCodPage() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-4">
-        <Stat icon={Coins}          label="Pending collection" value={money(kpi.pending)}        tone="warning" />
-        <Stat icon={Wallet}         label="Collected today"    value={money(kpi.collectedToday)} tone="success" />
-        <Stat icon={PiggyBank}      label="Deposit pending"    value={money(kpi.depositPending)} tone="primary" />
+        <Stat icon={Coins}          label="Pending collection" value={money(kpi.pending, { decimal: true })}        tone="warning" />
+        <Stat icon={Wallet}         label="Collected today"    value={money(kpi.collectedToday, { decimal: true })} tone="success" />
+        <Stat icon={PiggyBank}      label="Deposit pending"    value={money(kpi.depositPending, { decimal: true })} tone="primary" />
         <Stat icon={AlertTriangle}  label="Mismatches"         value={String(kpi.mismatches)}    tone="destructive" />
       </div>
 

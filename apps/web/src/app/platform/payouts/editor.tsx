@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
 import {
   Save, Calculator, ChevronDown, MapPin, Clock, CloudRain,
   Award, Timer, Gauge, Copy, RotateCcw, Sparkles, AlertCircle
@@ -126,7 +127,7 @@ export function PayoutRuleEditor({ current }: { current: any }) {
           effectiveTo:   data.effectiveTo   ? istInputToDate(data.effectiveTo).toISOString()   : null
         })
       });
-      if (!r.ok) return toast.error('Save failed: ' + (await r.text()));
+      if (!r.ok) return void reportApiError(r, 'Save failed');
       toast.success(scheduled ? 'Saved — the rule starts at the time you set.' : 'Saved — orders taken from now on use this rule.');
       router.refresh();
     } finally { setBusy(false); }

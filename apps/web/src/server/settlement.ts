@@ -30,6 +30,7 @@ import { moneyNeverArrived, paidTwice } from '@/lib/checkout-helpers';
 import { OrderStatus, type Prisma } from '@prisma/client';
 import { commissionBase, commissionOn, DEFAULT_TCS_PCT, DEFAULT_TDS_PCT, GST_ON_FEE_PCT, type SettlementTaxes } from '@/lib/platform-fees';
 import { istDayKey } from '@/lib/ist';
+import { CANCELLED_STATUSES } from '@/lib/order-actions';
 import { getSettlementTaxes } from './platform-settings';
 
 const DELIVERED = OrderStatus.DELIVERED;
@@ -316,6 +317,9 @@ function constructOf(o: { offerRedemptions?: { offer?: unknown }[]; couponRedemp
   return 'None';
 }
 
+/** Orders that ended without a delivery. One that is still on its way is not in the statement yet. */
+const ENDED: OrderStatus[] = [...CANCELLED_STATUSES, 'DELIVERY_FAILED', 'REFUND_PENDING', 'REFUND_INITIATED', 'REFUNDED'];
+
 /** An order belongs to the day it was delivered; one that never was belongs to the day it was placed. */
 export async function buildSettlementReport(restaurantId: string, from: Date, to: Date): Promise<SettlementReport> {
   const restaurant = await prisma.restaurant.findUniqueOrThrow({
@@ -332,7 +336,7 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
 
   const range = { gte: from, lte: to };
   const orders = await prisma.order.findMany({
-    where: { branchId: { in: branchIds }, OR: [{ deliveredAt: range }, { deliveredAt: null, placedAt: range }] },
+    where: { branchId: { in: branchIds }, OR: [{ deliveredAt: range }, { deliveredAt: null, placedAt: range, status: { in: [DELIVERED, ...ENDED] } }] },
     orderBy: { placedAt: 'asc' },
     select: SETTLEMENT_ORDER_SELECT,
   });

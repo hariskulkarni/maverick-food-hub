@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DetailDrawer, DrawerSection, PanelLoadError, panelLoadError } from '@/components/admin/detail-drawer';
+import { OrderTotals } from '@/components/admin/order-totals';
 import { CallLogBlock } from '@/components/admin/call-log-block';
 import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
@@ -192,14 +193,7 @@ function OrderDrawer({ id, canManage, onClose }: { id: string; /** May close, re
       width="640px"
     >
       <DrawerSection title="Totals">
-        <div className="p-4 grid grid-cols-2 gap-y-1.5 text-sm">
-          <span className="text-muted-foreground">Subtotal</span><span className="text-right tabular-nums">₹{Number(o.subtotal).toLocaleString('en-IN')}</span>
-          {Number(o.discountAmount) > 0 && <><span className="text-muted-foreground">Discount</span><span className="text-right tabular-nums text-success">−₹{Number(o.discountAmount).toLocaleString('en-IN')}</span></>}
-          <span className="text-muted-foreground">Tax</span><span className="text-right tabular-nums">₹{Number(o.taxAmount).toLocaleString('en-IN')}</span>
-          <span className="text-muted-foreground">Delivery</span><span className="text-right tabular-nums">₹{Number(o.deliveryFee).toLocaleString('en-IN')}</span>
-          <span className="border-t mt-2 pt-2 font-semibold">Total</span>
-          <span className="border-t mt-2 pt-2 text-right tabular-nums font-bold text-primary">₹{Number(o.total).toLocaleString('en-IN')}</span>
-        </div>
+        <OrderTotals order={o} />
       </DrawerSection>
 
       <DrawerSection title={`Items (${o.items.length})`}>

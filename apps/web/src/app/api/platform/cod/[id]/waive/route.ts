@@ -6,26 +6,22 @@
  * `notes` field should explain why — it shows in audit trail.
  */
 import { NextRequest } from 'next/server';
-import { z } from 'zod';
 import { paidTwice } from '@/lib/checkout-helpers';
 import { prisma } from '@/server/db';
-import { COD_CASH_HELD_STATUSES, changeCod } from '@/server/rider-cod';
+import { COD_CASH_HELD_STATUSES, CodActionBody, changeCod } from '@/server/rider-cod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { parseOrJsonError } from '@/server/zod-helpers';
 import { auth } from '@/server/auth';
 import { clientIp } from '@/server/http/client-ip';
-
-const Body = z.object({
-  amount: z.number().min(0).optional(),
-  notes: z.string().optional()
-});
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const body = Body.parse(await req.json().catch(() => ({})));
+  const body = parseOrJsonError(CodActionBody, await req.json().catch(() => ({})));
+  if (body instanceof Response) return body;
 
   const found = await prisma.codCollection.findUnique({
     where: { id },
@@ -38,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return new Response('the online payment of this order was already returned, so this cash pays for the order. Use Reconcile once Flavrly has the cash. If the restaurant’s own rider has it, leave it as it is.', { status: 409 });
   }
 
-  const after = await changeCod(prisma, id, [...COD_CASH_HELD_STATUSES, 'MISMATCH'], {
+  const after = await changeCod(prisma, id, COD_CASH_HELD_STATUSES, {
     status: 'WAIVED',
     amountCollected: (body.amount ?? before.amountCollected ?? 0) as any,
     reconciledAt: new Date(),
@@ -51,8 +47,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     actorId: session?.user?.id,
     actorRole: session?.user?.role,
     entityId: id,
-    before: { status: before.status, amountToCollect: before.amountToCollect, notes: before.notes },
-    after:  { status: after.status,  notes: after.notes },
+    before: { status: before.status, amountToCollect: before.amountToCollect, amountCollected: before.amountCollected, notes: before.notes },
+    after:  { status: after.status,  amountCollected: after.amountCollected, notes: after.notes },
     ipAddress: clientIp(req.headers)
   });
 
