@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -265,7 +265,13 @@ export function NewOrder({ draft, setDraft, missing, setMissing, onOpen, onSaved
         <aside aria-label="The order" className="hidden rounded-2xl border bg-card p-4 lg:block">
           <h3 className="font-semibold">{draft.edit ? `Changing ${draft.edit.code}` : 'The order'}</h3>
           <p className="mb-3 mt-1 break-words text-sm text-muted-foreground">
-            {[draft.callerName, digitGroups(draft.phone), draft.fulfillmentType === 'DELIVERY' ? `Delivery to ${draft.addressLine || '…'}` : draft.fulfillmentType && 'Pickup'].filter(Boolean).join(', ') || 'Start with the number.'}
+            {/* Each part is its own text, so that each is translated. */}
+            {[
+              draft.callerName && <span translate="no">{draft.callerName}</span>,
+              draft.phone && <span>{digitGroups(draft.phone)}</span>,
+              draft.fulfillmentType === 'DELIVERY' ? <span>Delivery to <span translate="no">{draft.addressLine || '…'}</span></span> : draft.fulfillmentType && <span>Pickup</span>,
+            ].filter(Boolean).map((part, i) => <Fragment key={i}>{i > 0 && ', '}{part}</Fragment>)}
+            {!draft.callerName && !draft.phone && !draft.fulfillmentType && 'Start with the number.'}
           </p>
           <div className="max-h-[calc(100dvh-26rem)] min-h-40 overflow-y-auto pr-1">{order}</div>
           {problemNote('mt-3')}

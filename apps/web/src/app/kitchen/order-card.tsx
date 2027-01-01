@@ -25,7 +25,7 @@ export function OrderCard({ order: o, now, screen, isNew, accent, accentBorder, 
 }) {
   // RECEIVED cards count from placedAt, the others from the moment they were accepted.
   const startedAt = o.acceptedAt ? new Date(o.acceptedAt).getTime() : new Date(o.placedAt).getTime();
-  const min = Math.floor((now - startedAt) / 60_000);
+  const min = Math.max(0, Math.floor((now - startedAt) / 60_000));
   const age = orderAge(o, min, screen);
   return (
     <Card

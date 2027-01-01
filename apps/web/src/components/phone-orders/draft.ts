@@ -198,6 +198,7 @@ export function readBack(d: Draft, quote: PhoneOrderQuote, branchName: string) {
     before: [`${d.callerName.trim()}, your number is ${digitGroups(d.phone)}.`, 'You ordered:'],
     dishes: d.lines.map((l) => [`${l.quantity} ${l.name}`, l.options, l.notes.trim() && `note: ${l.notes.trim()}`].filter(Boolean).join(', ')),
     after: [
+      ...(quote.gift ? [`You also get a free ${quote.gift}.`] : []),
       ...(d.notes.trim() ? [`For the kitchen: ${d.notes.trim()}.`] : []),
       d.fulfillmentType === 'DELIVERY' ? `We deliver to ${d.addressLine}.` : `You collect it from ${branchName}.`,
       `The total is ${exactMoney(quote.total)}${d.fulfillmentType === 'DELIVERY' && quote.delivery > 0 ? `, with ${exactMoney(quote.delivery)} for delivery` : ''}.`,

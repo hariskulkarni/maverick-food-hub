@@ -47,7 +47,7 @@ const past = (o: Partial<PhoneOrderPastLine>): PhoneOrderPastLine => ({
 const draft = (o: Partial<Draft> = {}): Draft => ({
   ...emptyDraft('b1'), phone: '+91 98765-43210', callerName: ' Asha ', fulfillmentType: 'PICKUP', lines: addLine([], itemLine(dish('i1', 'Spicy Paneer'))), ...o,
 });
-const quote: PhoneOrderQuote = { subtotal: 100, discount: 0, delivery: 40, packing: 0, tax: 5, total: 145, minOrderShort: 0, serviceable: true, distanceKm: 2, etaMin: 35, problems: [] };
+const quote: PhoneOrderQuote = { subtotal: 100, discount: 0, delivery: 40, packing: 0, tax: 5, total: 145, minOrderShort: 0, gift: null, serviceable: true, distanceKm: 2, etaMin: 35, problems: [] };
 const row = (o: Partial<PhoneOrderRow>): PhoneOrderRow => ({
   id: 'p1', orderId: 'o1', code: 'FL-1', branchId: 'b1', phone: '+919876543210', callerName: 'Asha', total: 145, itemsSummary: '1 Spicy Paneer', fulfillmentType: 'PICKUP',
   scheduledFor: null, stage: 'SENT', orderStatus: 'PAYMENT_PENDING', expiresAt: '2027-01-01T10:20:00Z', sendCount: 1, lastSentAt: null, openedAt: null, paidAt: null,
@@ -145,6 +145,7 @@ it('reads back number, dishes, address, total and time', () => {
   expect(r.before[0]).toBe('Asha, your number is 98765 43210.');
   expect(r.dishes).toEqual(['2 Spicy Paneer, Full, note: no onion']);
   expect(r.after.join(' ')).toMatch(/deliver to 1 Lake Road\. The total is ₹145\.00, with ₹40\.00 for delivery\. It takes about 35 minutes/);
+  expect(readBack(d, { ...quote, gift: 'Sweet Lassi' }, 'Main').after[0]).toBe('You also get a free Sweet Lassi.');
 });
 
 describe('list', () => {

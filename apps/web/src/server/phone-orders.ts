@@ -20,6 +20,7 @@ import {
 import { audit } from './audit';
 import { formatNextOpenLabel, isComboOrderable, notServedMessage, servedAtTime, servingTime } from './category-availability';
 import { quoteCart } from './checkout-quote';
+import { resolveQualifyingFreebie } from './freebies';
 import { prisma } from './db';
 import { groupRootIdFor } from './group-scope';
 import { log } from './log';
@@ -198,7 +199,7 @@ async function customerFor(phone: string, name: string) {
 async function branchOf(staff: Staff, branchId: string) {
   const branch = await prisma.branch.findFirst({
     where: { id: branchId, restaurantId: staff.restaurantId },
-    include: { hours: true, restaurant: { select: { status: true, selfPickupEnabled: true, scheduledOrdersEnabled: true } } },
+    include: { hours: true, restaurant: { select: { status: true, selfPickupEnabled: true, scheduledOrdersEnabled: true, allowFreebies: true } } },
   });
   if (!branch) throw new PhoneOrderError('Branch not found.', 'branch_not_found', 404);
   return branch;
@@ -290,20 +291,24 @@ async function price(staff: Staff, input: CartInput, customerId: string | null, 
     branchId: branch.id, items: itemsOf(input.lines), fulfillmentType: input.fulfillmentType, couponCode: input.couponCode || undefined,
     customerId, address, phoneOrder: true, exceptOrderId: replaces,
   });
-  if ('error' in q) return { subtotal: 0, discount: 0, delivery: 0, packing: 0, tax: 0, total: 0, minOrderShort: 0, serviceable: null, distanceKm: null, etaMin: null, problems: [...problems, q.error!] };
+  if ('error' in q) return { subtotal: 0, discount: 0, delivery: 0, packing: 0, tax: 0, total: 0, minOrderShort: 0, gift: null, serviceable: null, distanceKm: null, etaMin: null, problems: [...problems, q.error!] };
 
   const empty = !input.lines.length;
   const tooSmall = q.zoneBlock?.reason === 'MIN_ORDER_NOT_MET';
-  if (q.zoneBlock) problems.push(q.zoneBlock.message);
+  // Too small is said by minOrderShort, with the amount that is missing.
+  if (q.zoneBlock && !tooSmall) problems.push(`${q.zoneBlock.message[0]!.toUpperCase()}${q.zoneBlock.message.slice(1).replace(/\.$/, '')}.`);
   if (input.couponCode && !empty) {
     const offer = await prisma.offer.findFirst({ where: { code: { equals: input.couponCode.toUpperCase() } }, select: { id: true } });
     if (!q.couponApplied && !q.offerBreakdown.some((o) => o.id === offer?.id)) problems.push('This code does not apply to this order.');
   }
   if (!empty && Math.round(q.total * 100) < RAZORPAY_MIN_PAISE) problems.push(ONLINE_MIN_MESSAGE);
+  // The same rule as in placeOrder, so staff can read the free dish to the customer.
+  const gift = empty ? null : await resolveQualifyingFreebie(branch.id, q.subtotal, branch.restaurant.allowFreebies);
   const minOrder = (q.zoneBlock?.minOrderPaise ?? q.zone?.minOrderPaise ?? 0) / 100;
   return {
     subtotal: q.subtotal, discount: q.discountAmount, delivery: q.deliveryFee, packing: q.packagingFee, tax: q.taxAmount, total: q.total,
     minOrderShort: Math.max(0, Math.round((minOrder - q.subtotal) * 100) / 100),
+    gift: gift?.itemName ?? null,
     serviceable: address ? !q.zoneBlock || tooSmall : null,
     distanceKm: address ? q.distanceKm : null,
     etaMin: q.zone?.etaMinutes ?? null,
