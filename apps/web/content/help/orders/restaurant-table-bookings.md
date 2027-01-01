@@ -55,5 +55,5 @@ A booking with no deposit, or with "pay at the restaurant", arrives already **Co
 - Customers must sign in and have a verified phone number to book.
 - The party must fit the table. The same table cannot be booked twice for overlapping times.
 - Dine-in orders have no delivery fee and no packaging fee.
-- **Reservations** lists the bookings of all your branches, with the branch name when you have more than one. **Tables** shows your oldest branch only, the one you added first.
+- **Reservations** and **Tables** cover all your branches, with the branch name when you have more than one. Choose the **Branch** when you add a table. Guests book at the oldest branch that is switched on.
 - If the page says reservations are off, turn on **Dine-in reservations** in [Order flow settings](help:restaurant-order-flow-settings).

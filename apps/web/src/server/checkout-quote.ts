@@ -12,7 +12,7 @@ import { clampTwo } from '@/lib/utils';
 import { WALLET_MAX_PER_ORDER } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
 import { previewSignupBonusForUser } from '@/server/signup-bonus';
-import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow, notServedMessage, servingTime } from '@/server/category-availability';
+import { isComboOrderable, notServedMessage, servedAtTime, servingTime } from '@/server/category-availability';
 import { FIRST_ORDER_COUPON, isFirstOrderCoupon, isLegacyCouponUsable, ordersNeeded } from '@/server/coupons';
 
 export interface QuoteInput {
@@ -96,7 +96,12 @@ export async function quoteCart(body: QuoteInput) {
         return { error: m ? `Item not available: ${m.name}` : 'An item in your cart is no longer on this menu.', line };
       }
       // Staff see this next to the price instead (see price() in phone-orders).
-      if (!body.phoneOrder && !(isCategoryAvailableNow(m.category, servedAt).available && isDishAvailableNow(m.availabilities, servedAt).available)) return { error: notServedMessage(m.name, servedAt, hhNow), line };
+      const served = servedAtTime(m, m.category, servedAt);
+      if (!body.phoneOrder && !served.available) {
+        // The menu lets a dish into the cart before its hours; checkout is where the time is chosen.
+        const later = servedAt === hhNow && served.nextOpensAt && (await prisma.restaurant.findUniqueOrThrow({ where: { id: branch.restaurantId }, select: { scheduledOrdersEnabled: true } })).scheduledOrdersEnabled;
+        return { error: later ? `${m.name} is not served right now. Choose a time when it is served at checkout.` : notServedMessage(m.name, servedAt, hhNow), line };
+      }
       {
         let selections;
         try {

@@ -18,6 +18,7 @@ import { Prisma, Role } from '@prisma/client';
 import { fssaiBlocker } from '@/server/food-license';
 import { prisma } from '@/server/db';
 import { findUserByEmail, findUserByPhone } from '@/server/user-lookup';
+import { DEFAULT_COMMISSION_PCT, MAX_COMMISSION_PCT } from '@/lib/platform-fees';
 import { toIndianMobileE164 } from '@/server/phone';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
@@ -48,7 +49,7 @@ const IdentitySchema = z.object({
   coverImageUrl:  imageRef.optional().nullable(),
   contactEmail:   OptionalEmail,
   contactPhone:   OptionalString,
-  commissionPct:  z.number().min(0).max(100).default(15)
+  commissionPct:  z.number().min(0).max(MAX_COMMISSION_PCT).default(DEFAULT_COMMISSION_PCT)
 });
 
 const BrandSchema = z.discriminatedUnion('mode', [

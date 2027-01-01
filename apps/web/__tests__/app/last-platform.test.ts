@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {}, replace() {}, push() {} }), useSearchParams: () => new URLSearchParams(), usePathname: () => '/platform' }));
 
-import { validateBranch, validateRiders } from '@/app/platform/restaurants/new/wizard-client';
+import { validateBranch, validateIdentity, validateRiders } from '@/app/platform/restaurants/new/wizard-client';
 import { RestaurantsExplorer } from '@/app/platform/restaurants/explorer';
 import { RiderShiftsClient } from '@/app/platform/rider-shifts/rider-shifts-client';
 import { AppReleasesClient } from '@/app/platform/app-releases/app-releases-client';
@@ -22,6 +22,12 @@ it('the new-restaurant steps use the limits of the service', () => {
   for (const wrong of [{ serviceRadiusKm: 90 }, { serviceRadiusKm: 0.4 }, { baseDeliveryFee: 2001 }, { perKmDeliveryFee: 201 }, { packagingFee: 1001 }, { packagingFee: NaN }]) {
     expect(issues(wrong), JSON.stringify(wrong)).toHaveLength(1);
   }
+});
+
+it('the commission of a new restaurant is 0 to 50 percent', () => {
+  const issues = (commissionPct: number) => validateIdentity({ name: 'Test Kitchen', slug: 'testkitchen', cuisine: 'Indian', contactPhone: '', contactEmail: '', commissionPct } as never).filter((i) => i.startsWith('Commission'));
+  expect([0, 50].flatMap(issues)).toEqual([]);
+  for (const wrong of [-1, 50.5, NaN]) expect(issues(wrong), String(wrong)).toHaveLength(1);
 });
 
 it('a rider needs an Indian mobile number, once, however it is written', () => {

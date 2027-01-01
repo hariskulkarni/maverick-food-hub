@@ -174,6 +174,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
         )}
         {filtered.map((cat) => {
           const unavailable = cat.available === false;
+          const closed = unavailable && !cat.items.some((i) => i.orderLater);
           return (
             <section id={`cat-${cat.slug}`} key={cat.id} className="scroll-mt-32 md:scroll-mt-24">
               <div className="flex items-baseline gap-3 mb-4 flex-wrap">
@@ -195,7 +196,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
                 </div>
               )}
               {cat.items.length > 0 && (
-                <div className={`${itemGridClass} ${unavailable ? 'opacity-60 pointer-events-none select-none' : ''}`}>
+                <div className={`${itemGridClass} ${closed ? 'opacity-60 pointer-events-none select-none' : ''}`}>
                   {cat.items.map((item) => <MenuItemCard key={item.id} item={item} branchId={branchId} photos={photos} />)}
                 </div>
               )}

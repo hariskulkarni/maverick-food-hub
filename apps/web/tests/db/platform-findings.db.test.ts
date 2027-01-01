@@ -11,7 +11,7 @@ vi.mock('@/server/api-auth', async (real) => ({ ...(await real<object>()), requi
 
 import { GET as cancellations } from '@/app/api/platform/reports/cancellations/route';
 import { POST as restore } from '@/app/api/platform/restaurants/[id]/restore/route';
-import { DELETE as deleteRestaurant, PATCH as editRestaurant } from '@/app/api/platform/restaurants/[id]/route';
+import { DELETE as deleteRestaurant, GET as readRestaurant, PATCH as editRestaurant } from '@/app/api/platform/restaurants/[id]/route';
 import { POST as archive } from '@/app/api/platform/restaurants/[id]/archive/route';
 import { POST as suspend } from '@/app/api/platform/restaurants/[id]/suspend/route';
 import { POST as approve } from '@/app/api/platform/restaurants/[id]/approve/route';
@@ -27,6 +27,7 @@ import { POST as acknowledge } from '@/app/api/platform/escalations/[id]/acknowl
 import { PATCH as editQr } from '@/app/api/platform/qr/[id]/route';
 import { POST as newChallenge } from '@/app/api/admin/challenges/route';
 import { PATCH as editChallenge } from '@/app/api/admin/challenges/[id]/route';
+import { loadPlatformChallenges } from '@/app/admin/challenges/load-challenges';
 import { platformKpis } from '@/server/platform-analytics';
 import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -77,6 +78,38 @@ it('a restored restaurant gets its web address back, unless another one has it',
 it('a reserved address is refused on edit', async () => {
   const { restaurant } = await makeAccount();
   expect((await editRestaurant(send({ slug: 'admin' }), at(restaurant.id))).status).toBe(400);
+});
+
+it('a commission above 50 is refused, but one that is already stored does not stop other edits', async () => {
+  const { restaurant } = await makeAccount();
+  const edit = async (body: object) => (await editRestaurant(send(body), at(restaurant.id))).status;
+  expect([await edit({ commissionPct: 50 }), await edit({ commissionPct: 50.5 })]).toEqual([200, 400]);
+  await prisma.restaurant.update({ where: { id: restaurant.id }, data: { commissionPct: 60 } });
+  expect([await edit({ tagline: 'New', commissionPct: 60 }), await edit({ commissionPct: 55 })]).toEqual([200, 400]);
+  expect(await prisma.restaurant.findUniqueOrThrow({ where: { id: restaurant.id } })).toMatchObject({ tagline: 'New' });
+});
+
+it('the failing readiness checks are told before approval only', async () => {
+  const { restaurant } = await makeAccount();
+  const failing = async (status: 'PENDING' | 'ACTIVE') => {
+    await prisma.restaurant.update({ where: { id: restaurant.id }, data: { status } });
+    return (await (await readRestaurant(send(), at(restaurant.id))).json()).failingChecks.map((c: { key: string }) => c.key);
+  };
+  expect((await failing('PENDING')).length).toBeGreaterThan(0);
+  expect(await failing('ACTIVE')).toEqual([]);
+});
+
+it('a restaurant sees the running challenges of the platform and its brand, without totals', async () => {
+  const brand = async () => (await prisma.brand.create({ data: { name: `B ${uid()}`, slug: `b-${uid()}`.toLowerCase() } })).id;
+  const [own, other] = [await brand(), await brand()];
+  const make = async (over: object) => (await prisma.challenge.create({ data: { name: `C ${uid()}`, type: 'ORDER_COUNT', target: 5, rewardType: 'FREE_DELIVERY', rewardValue: 0, validFrom: new Date('2026-01-01'), ...over } as never })).id;
+  const shown = [await make({}), await make({ brandId: own })];
+  const hidden = [await make({ isActive: false }), await make({ validTo: new Date('2026-02-01') }), await make({ validFrom: new Date('2099-01-01') }), await make({ brandId: other })];
+  const list = await loadPlatformChallenges(own);
+  const ids = list.map((c) => c.id);
+  expect(ids).toEqual(expect.arrayContaining(shown));
+  for (const id of hidden) expect(ids).not.toContain(id);
+  expect(list.every((c) => c.counters === null && !('totalIssued' in c))).toBe(true);
 });
 
 it('a brand needs a slug that can be made, and can be reactivated', async () => {

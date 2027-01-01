@@ -32,7 +32,7 @@ export function NewOrder({ draft, setDraft, missing, setMissing, onOpen, onSaved
 }) {
   const { call, place } = useStaff();
   const patch = useCallback((p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p })), [setDraft]);
-  const { menu, error: menuError, reload } = useMenu(draft.branchId);
+  const { menu, error: menuError, reload } = useMenu(draft.branchId, draft.scheduledFor);
   const { caller, lookup, retry } = useCaller(mobileDigits(draft.phone));
   const input = useMemo(() => quoteInput(draft), [draft]);
   const quote = useQuote(input);
@@ -303,17 +303,17 @@ export function NewOrder({ draft, setDraft, missing, setMissing, onOpen, onSaved
   );
 }
 
-function useMenu(branchId: string) {
+function useMenu(branchId: string, scheduledFor: string | null) {
   const { call } = useStaff();
   const [state, setState] = useState<{ branchId: string; menu: Menu | null; error: string | null } | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
     const stop = new AbortController();
-    void call<Menu>(`/api/admin/phone-orders/menu?branchId=${encodeURIComponent(branchId)}`, { signal: stop.signal }).then((r) => {
+    void call<Menu>(`/api/admin/phone-orders/menu?${new URLSearchParams({ branchId, ...(scheduledFor ? { scheduledFor } : {}) })}`, { signal: stop.signal }).then((r) => {
       if (!stop.signal.aborted) setState({ branchId, menu: r.ok ? r.data : null, error: r.ok ? null : r.error });
     });
     return () => stop.abort();
-  }, [call, branchId, tries]);
+  }, [call, branchId, scheduledFor, tries]);
   const mine = state?.branchId === branchId ? state : null;
   return { menu: mine?.menu ?? null, error: mine?.error ?? null, reload: () => { setState(null); setTries((n) => n + 1); } };
 }

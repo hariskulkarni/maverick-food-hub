@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { requestLocale } from '@/i18n/request-locale';
 import { RIDER_AGREEMENT } from '@/lib/rider-consent';
 import { formatAgo } from '@/lib/live-fleet';
+import { SIGNAL_LOST_MS } from '@/lib/rider-device';
 import { prisma } from '@/server/db';
 import { loadDeviceHealth } from '@/server/rider-insights/devices';
 import { getRiderPortalState } from '@/server/rider-portal';
@@ -29,7 +30,7 @@ export default async function RiderSharingPage() {
     <div className="space-y-4">
       <PageHeaderStatic title="What we share" intro="What the Flavrly Rider app sends while you work, and who sees it." />
       <section className="rounded-2xl border bg-card p-4 text-sm shadow-sm sm:p-5">
-        <h2 className="font-semibold">{profile?.isOnline ? 'You are online. The app is sharing your location and phone status.' : 'You are offline. The app shares your location only if you open a delivery you have not finished.'}</h2>
+        <h2 className="font-semibold">{profile?.isOnline && !(seen && now - seen.lastSeenAt.getTime() <= SIGNAL_LOST_MS) ? 'You are online, but nothing is arriving from your phone. Open the Flavrly Rider app.' : profile?.isOnline ? 'You are online. The app is sharing your location and phone status.' : 'You are offline. The app shares your location only if you open a delivery you have not finished.'}</h2>
         <p className="mt-1 text-muted-foreground">This website never shares your location.</p>
         <p className="mt-1 text-muted-foreground">
           <span>{seen ? `Last contact ${formatAgo(seen.lastSeenAt.toISOString(), now)}` : 'No contact yet'}</span>{' · '}

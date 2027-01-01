@@ -13,6 +13,7 @@ import { AddStaffDialog } from './[id]/add-staff-dialog';
 import { BranchFssai } from './[id]/branch-fssai';
 import { showOwnerNotice } from './[id]/owner-notice';
 import { toast } from 'sonner';
+import { MAX_COMMISSION_PCT } from '@/lib/platform-fees';
 import { reportApiError } from '@/lib/api-error';
 import {
   DndContext,
@@ -278,6 +279,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [commission, setCommission] = useState(15);
+  const [maxCommission, setMaxCommission] = useState(MAX_COMMISSION_PCT); // an older, higher value must not look lower than it is
   const [saving, setSaving] = useState(false);
   const [eligibleParents, setEligibleParents] = useState<{ id: string; name: string }[]>([]);
   const [parentSel, setParentSel] = useState<string>('');
@@ -295,6 +297,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
       const j = await r.json();
       setData(j);
       setCommission(Number(j.restaurant.commissionPct ?? 15));
+      setMaxCommission(Math.max(MAX_COMMISSION_PCT, Number(j.restaurant.commissionPct ?? 0)));
       setParentSel(j.restaurant.parentId ?? '');
       const seed = {
         name: j.restaurant.name ?? '',
@@ -556,6 +559,16 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
             </>
           ) : (
             <>
+              {canManage && data.failingChecks.length > 0 && (
+                <div className="w-full rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">
+                  <p className="font-medium">Customers can see and order from this restaurant as soon as you approve it. These checks still fail:</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-4">
+                    {data.failingChecks.map((c: { key: string; label: string; detail: string }) => (
+                      <li key={c.key}><span className="font-medium">{c.label}</span> <span className="text-muted-foreground">{c.detail}</span></li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {canManage && (r.status === 'PENDING' || r.status === 'REJECTED') && (
                 <Button size="sm" onClick={() => lifecycle('approve')}><Check className="size-4" /> Approve</Button>
               )}
@@ -604,8 +617,8 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
 
       {canManage && <DrawerSection title="Commission" action={<Badge>{commission}%</Badge>}>
         <div className="p-4 space-y-3">
-          <input type="range" min={0} max={30} step={0.5} value={commission} onChange={(e) => setCommission(Number(e.target.value))} className="w-full accent-[hsl(var(--primary))]" />
-          <div className="flex items-center justify-between text-xs text-muted-foreground"><span>0%</span><span>30%</span></div>
+          <input type="range" min={0} max={maxCommission} step={0.5} aria-label="Commission" value={commission} onChange={(e) => setCommission(Number(e.target.value))} className="w-full accent-[hsl(var(--primary))]" />
+          <div className="flex items-center justify-between text-xs text-muted-foreground"><span>0%</span><span>{maxCommission}%</span></div>
           <p className="text-xs text-muted-foreground">Platform's cut on every paid order. Default is 15%.</p>
           <Button size="sm" disabled={saving || commission === Number(r.commissionPct)} onClick={saveCommission}>
             <Save className="size-3.5" /> {saving ? 'Saving…' : 'Save commission'}

@@ -100,7 +100,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <div className="font-medium">What happens next</div>
               <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
                 <li>The Flavrly team reviews your application, including your FSSAI licence. This page shows the decision.</li>
-                <li>Once approved, this page opens the setup guide: full menu, delivery zones, staff and QR code.</li>
+                <li>Once approved, customers can see your restaurant at once, and this page opens the setup guide: full menu, delivery zones, staff and QR code.</li>
                 <li>Pass the readiness check and press <b>Go live</b>.</li>
               </ol>
             </div>

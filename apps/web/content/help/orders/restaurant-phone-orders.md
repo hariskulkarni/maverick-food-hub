@@ -22,7 +22,7 @@ Nobody else can, including kitchen staff and riders. If a kitchen login needs to
 
 1. **Number.** Type or paste the customer's mobile number. If they have ordered from you before, you see their name, saved addresses and recent orders. Tap **Same again** to repeat an order. Dishes you no longer sell or that are sold out are listed, so you can tell the customer.
 2. **Pickup or delivery.** For delivery, choose a saved address or find the new one on the map. You see at once whether you deliver there and what it costs.
-3. **Dishes.** Search or choose a category, then tap a dish to add it. If a dish has sizes or add-ons, a window asks for them. Sold-out dishes are shown but cannot be added.
+3. **Dishes.** Search or choose a category, then tap a dish to add it. If a dish has sizes or add-ons, a window asks for them. Sold-out dishes are shown but cannot be added. The menu follows the time you chose under **When?**: a dish that is not served then says so and cannot be added.
 4. **Read it back.** Read the card aloud. When the customer agrees, tick **Customer confirmed**. Choose how long the link works: 10, 20, 30 or 60 minutes.
 5. **Send the link.** If your restaurant takes live payments with Razorpay, Razorpay texts the customer a payment link as soon as you save the order. You see **Text sent to** and the number. Ask the customer if it has arrived. If you see **The text was not sent**, the order is still saved: send the link yourself. To send it from your own phone, tap **Send on WhatsApp**. WhatsApp opens with the message ready. **You still have to press send in WhatsApp.** You can also use a text message, copy the link, or show the QR code to a customer at your counter.
 

@@ -12,7 +12,7 @@ const tables = ['t1', 't2'].map((id) => ({ id, name: id, capacity: 2, sortOrder:
 const rules = ['t1', 't2'].map((id) => ({ id, name: id, menuItemId: 'm1', itemName: 'Kheer', minOrderAmount: 399, stock: 5, totalGranted: 0, isActive: true, sortOrder: 0 }));
 
 describe.each([
-  ['TableDialog', () => mount(TablesClient, { dineInEnabled: true, initialTables: tables }), 2],
+  ['TableDialog', () => mount(TablesClient, { dineInEnabled: true, branches: [{ id: 'b1', name: 'Main' }], initialTables: tables }), 2],
   ['FreebieDialog', () => mount(FreebiesClient, { allowFreebies: true, initialRules: rules, menuItems: [{ id: 'm1', name: 'Kheer', isAvailable: true }] }), 4],
 ] as const)('%s', (name, open, buttonsPerRow) => {
   it('is unmounted between rows and after saving', () => {

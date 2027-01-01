@@ -656,7 +656,7 @@ function SuccessScreen({ email, onEdit }: { email: string; onEdit: () => void })
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">Our team will review it, including your FSSAI licence.</p>
         <ol className="mx-auto mt-6 max-w-md list-decimal space-y-1.5 rounded-xl border bg-card p-4 pl-9 text-left text-sm">
           <li>Sign in with <span className="break-all font-medium">{email}</span> to see whether your application is under review, approved or not approved.</li>
-          <li>Once approved, the same sign-in opens the setup guide: full menu, delivery zones, staff logins and QR code.</li>
+          <li>Once approved, customers can see your restaurant at once, and the same sign-in opens the setup guide: full menu, delivery zones, staff logins and QR code.</li>
           <li>Finish the setup guide and go live.</li>
         </ol>
         {/* Shown to everyone: the server does not say whether an address already has an account. */}

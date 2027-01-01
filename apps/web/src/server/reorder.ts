@@ -1,7 +1,7 @@
 /** Rebuilds a past order as cart lines at today's prices. */
 import { prisma } from './db';
 import { clampTwo } from '@/lib/utils';
-import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow } from './category-availability';
+import { isComboOrderable, servedAtTime } from './category-availability';
 import { loadRulesForRestaurant, priceForCombo, priceForItem } from './happy-hours';
 import { MenuSelectionError, resolveLineSelections } from './menu-selections';
 import type { CartLine } from '@/app/(customer)/cart-context';
@@ -25,8 +25,8 @@ export function optionIdsFromSummary(summary: string | null, options: { id: stri
 
 export type ReorderLine = Omit<CartLine, 'id'>;
 
-/** `skipped` holds the names of dishes that cannot be added as they were. Free gifts are left out silently. */
-export async function buildReorder(orderId: string, customerId: string): Promise<{ lines: ReorderLine[]; skipped: string[] } | null> {
+/** `at`: when the food is wanted. `skipped` holds the names of dishes that cannot be added as they were. Free gifts are left out silently. */
+export async function buildReorder(orderId: string, customerId: string, at = new Date()): Promise<{ lines: ReorderLine[]; skipped: string[] } | null> {
   const order = await prisma.order.findFirst({
     where: { id: orderId, customerId },
     select: {
@@ -64,7 +64,7 @@ export async function buildReorder(orderId: string, customerId: string): Promise
       lines.push({ ...same, kind: 'combo', refId: c.id, name: c.name, unitPrice: effectivePrice, imageUrl: c.imageUrl });
       continue;
     }
-    if (m && m.isAvailable && isCategoryAvailableNow(m.category).available && isDishAvailableNow(m.availabilities).available) {
+    if (m && m.isAvailable && servedAtTime(m, m.category, at).available) {
       const variant = m.variants.find((v) => v.name === it.selectedVariantName);
       const optionIds = optionIdsFromSummary(it.modifiersSummary, m.modifierGroups.flatMap((g) => g.options));
       const sizeKnown = variant ? true : !it.selectedVariantName && m.variants.length === 0;

@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { BadgeCheck, GraduationCap, Layers, Wallet, Banknote, Timer, RefreshCw, Loader2, AlertTriangle, ArrowRight, CloudRain } from 'lucide-react';
+import { REFERRAL_BONUS_MAX } from '@/lib/platform-fees';
+import { BadgeCheck, GraduationCap, Layers, Wallet, Banknote, Timer, Gift, RefreshCw, Loader2, AlertTriangle, ArrowRight, CloudRain } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,10 +45,13 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
   const [cod, setCod] = useState(String(initial.codLimit));
   const [daily, setDaily] = useState(String(initial.dailyGoal));
   const [weekly, setWeekly] = useState(String(initial.weeklyGoal));
+  const [referral, setReferral] = useState(String(initial.referralBonus));
   const capError = validateMaxActiveOrders(cap);
   const codError = validateCodLimit(cod);
   const dailyError = validateGoal(daily, DAILY_GOAL_MAX);
   const weeklyError = validateGoal(weekly, WEEKLY_GOAL_MAX);
+
+  const referralError = validateGoal(referral, REFERRAL_BONUS_MAX);
 
   async function refreshImpact(): Promise<void> {
     setImpactLoading(true);
@@ -77,6 +81,7 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
       setCod(String(next.codLimit));
       setDaily(String(next.dailyGoal));
       setWeekly(String(next.weeklyGoal));
+      setReferral(String(next.referralBonus));
       toast.success(success);
       return true;
     } catch {
@@ -102,6 +107,7 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
 
   const capDirty = !capError && Number(cap) !== settings.maxActiveOrders;
   const codDirty = !codError && Number(cod) !== settings.codLimit;
+  const referralDirty = !referralError && Number(referral) !== settings.referralBonus;
   const goalsDirty = !dailyError && !weeklyError && (Number(daily) !== settings.dailyGoal || Number(weekly) !== settings.weeklyGoal);
 
   return (
@@ -306,6 +312,29 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
           </div>
           <Button type="submit" className="sm:mt-5" disabled={!goalsDirty || saving !== null}>
             {saving === 'goals' && <Loader2 className="size-4 mr-2 animate-spin" />}Save goals
+          </Button>
+        </form>
+      </SettingCard>
+
+      {/* Referral bonus */}
+      <SettingCard icon={<Gift className="size-5" />} title="Rider referral bonus">
+        <p>
+          The amount a rider is promised for each friend they refer. It applies to new referrals; those already on the list
+          keep their amount. Default: ₹500.
+        </p>
+        <form
+          className="flex flex-col gap-2 sm:flex-row sm:items-start"
+          onSubmit={(e) => { e.preventDefault(); if (referralDirty) void save({ referralBonus: Number(referral) }, 'referral', 'Referral bonus saved'); }}
+        >
+          <div className="sm:w-40">
+            <label htmlFor="rs-referral" className="text-xs font-medium text-muted-foreground">Bonus per referral (₹)</label>
+            <Input id="rs-referral" type="number" inputMode="decimal" min={1} max={REFERRAL_BONUS_MAX} value={referral}
+              onChange={(e) => setReferral(e.target.value)} aria-invalid={!!referralError}
+              aria-describedby={referralError ? 'rs-referral-err' : undefined} className="mt-1" />
+            {referralError && <p id="rs-referral-err" className="mt-1 text-xs text-destructive">{referralError}</p>}
+          </div>
+          <Button type="submit" className="sm:mt-5" disabled={!referralDirty || saving !== null}>
+            {saving === 'referral' && <Loader2 className="size-4 mr-2 animate-spin" />}Save
           </Button>
         </form>
       </SettingCard>
