@@ -13,6 +13,7 @@ import { fmtDate, stepStatus } from '@/lib/utils';
 import { Printer, X, Check, Bike, RefreshCw, Wifi, WifiOff, Gift, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
+import { CancelOrderDialog } from './cancel-order-dialog';
 import { completionAction, hasRider, isCancelledStatus, needsRider, OWN_DELIVERY_CONFIRM } from '@/lib/order-actions';
 import { ACTIVE_BOARD_STATUSES } from '@/server/staff-orders';
 import { itemLabel } from '@/lib/kot';
@@ -78,6 +79,7 @@ export function OrdersBoard({
   const printers = usePrinters();
   const activeChannel = channel ?? `branch:${branchId}:orders`;
   const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [cancelling, setCancelling] = useState<{ id: string; code: string } | null>(null);
   const [alerts, setAlerts] = useState<PendingAlert[]>(() => initial.filter((o) => o.status === 'RECEIVED').map((o) => ({ orderId: o.id, code: o.code })));
   // Sync safety net — tracks last successful pull from /api/admin/orders/snapshot.
   // Triggers the amber "Synced Xs ago" pill in the header when stale.
@@ -428,6 +430,7 @@ export function OrdersBoard({
                 </div>
                 <div className="text-sm">{o.customer.name ?? o.customer.phone} · {o.address ? `${o.address.line1}, ${o.address.city}` : (o.fulfillmentType === 'PICKUP' ? 'Self-pickup' : o.fulfillmentType === 'DINE_IN' ? 'Dine-in' : 'No address')}</div>
                 <div className="text-sm text-muted-foreground">{o.items.map((i: any) => `${i.quantity}× ${itemLabel(i)}${i.notes ? ` — “${i.notes}”` : ''}`).join(', ')}</div>
+                {o.customerNotes && <p className="rounded bg-warning/10 p-2 text-sm text-warning" translate="no">⚠ {o.customerNotes}</p>}
                 <div className="text-sm">
                   Total <span className="font-semibold">{exactMoney(Number(o.total))}</span> · {PAYMENT_STATE_LABEL[orderPaymentState(o)]}
                   {o.assignment?.rider && <> · Rider: {o.assignment.rider.user.name}</>}
@@ -470,13 +473,8 @@ export function OrdersBoard({
                     <Bike className="size-3.5" /> {o.assignment.rider?.user?.name ?? 'Rider'} {o.assignment.status === 'PICKED_UP' ? 'picked it up' : o.assignment.status === 'ACCEPTED' ? 'is coming to collect it' : 'was asked and has not accepted yet'}
                   </span>
                 )}
-                {o.status === 'READY' && !hasRider(o) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy[o.id]}
-                    onClick={() => { if (confirm(`Cancel order ${o.code}? If the customer has paid, they are refunded.`)) transition(o.id, 'CANCELLED_BY_RESTAURANT', { note: 'Cancelled by restaurant' }); }}
-                  >
+                {(['ACCEPTED', 'PREPARING'].includes(o.status) || (o.status === 'READY' && !hasRider(o))) && (
+                  <Button size="sm" variant="outline" disabled={busy[o.id]} onClick={() => setCancelling({ id: o.id, code: o.code })}>
                     <X className="size-4" /> Cancel order
                   </Button>
                 )}
@@ -498,6 +496,14 @@ export function OrdersBoard({
             Show {Math.min(PAGE_SIZE, filtered.length - visible)} more
           </Button>
         </div>
+      )}
+
+      {cancelling && (
+        <CancelOrderDialog
+          code={cancelling.code}
+          onClose={() => setCancelling(null)}
+          onCancelOrder={(note) => { setCancelling(null); transition(cancelling.id, 'CANCELLED_BY_RESTAURANT', { note }); }}
+        />
       )}
     </>
   );

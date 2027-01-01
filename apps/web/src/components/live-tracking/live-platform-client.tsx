@@ -135,7 +135,8 @@ export function LivePlatformClient({ initial, branches, zones, customers: initia
       {/* Filter chips row */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filter riders by status">
-          {STATUS_TABS.map((t) => (
+          {/* A restaurant's map only ever holds riders with an order. */}
+          {STATUS_TABS.filter((t) => isSuperAdmin || t.id !== 'IDLE').map((t) => (
             <button
               key={t.id}
               type="button"

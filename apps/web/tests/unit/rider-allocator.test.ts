@@ -20,4 +20,9 @@ describe('defaultScorer', () => {
     const b = defaultScorer({ rider: { id: 'B', lat: 12.97, lng: 77.64, load: 0, rating: 4 }, branch, delivery });
     expect(a).toBeLessThan(b);
   });
+  it('ranks a rider without a position behind a far one', () => {
+    const far = defaultScorer({ rider: { id: 'A', lat: 13.4, lng: 77.9, load: 2, rating: 3 }, branch, delivery });
+    const unknown = defaultScorer({ rider: { id: 'B', lat: null, lng: null, load: 0, rating: 5 }, branch, delivery });
+    expect(far).toBeLessThan(unknown);
+  });
 });
