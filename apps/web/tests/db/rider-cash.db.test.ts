@@ -179,7 +179,7 @@ describe('missing cash stays with the rider', () => {
     const row = await cashRow(profile.id);
     for (const action of [collected, mismatch, reconcile, waive]) {
       const r = await action(req({ amount: -50 }), at(row.id));
-      expect([r.status, (await r.json()).error]).toEqual([400, 'amount: Enter 0 or more.']);
+      expect([r.status, (await r.json()).error]).toEqual([400, 'Enter 0 or more.']);
     }
   });
 });
