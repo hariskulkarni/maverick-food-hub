@@ -27,6 +27,10 @@ export const API_BASE = (process.env.EXPO_PUBLIC_API_BASE || 'https://flavrly.in
 
 let authToken: string | null = null;
 
+let screenSentAt = 0;
+/** When an open screen last got a position to the server (ms). The background task keeps its own time. */
+export const lastScreenSentAt = () => screenSentAt;
+
 /** Called by lib/auth.ts whenever the token changes (sign-in, restore, sign-out). */
 export function setAuthToken(token: string | null) {
   authToken = token;
@@ -534,6 +538,9 @@ export const api = {
           ? { recordedAt: Math.round(recordedAt), sentAt: Date.now() }
           : {}),
       },
+    }).then((r) => {
+      screenSentAt = Date.now();
+      return r;
     }),
 
   // ── Earnings, push, proof-of-delivery ─────────────────────────────────────

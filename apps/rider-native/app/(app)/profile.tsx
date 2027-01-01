@@ -504,6 +504,12 @@ export default function ProfileScreen() {
             hint="Auto-accept, batch size, break mode"
             route="/preferences"
           />
+          <ToolRow
+            icon="phone-portrait-outline"
+            label="Phone check"
+            hint="Is this phone ready for tracking and orders?"
+            route="/phone-check"
+          />
         </View>
 
         {/* Rider tools — growth & support */}

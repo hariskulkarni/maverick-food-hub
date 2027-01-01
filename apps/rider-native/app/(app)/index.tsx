@@ -44,7 +44,9 @@ import { StopList } from '../../components/stop-list';
 import { useRiderLocation } from '../../lib/use-rider-location';
 import { pickTrackedOrderId, syncDeliveryTracking } from '../../lib/delivery-tracking';
 import { hasBackgroundPermission, sendingStatus, stopDeliveryTracking } from '../../lib/background-location';
-import { noteServerFields, noticeAccepted, readDeviceContext } from '../../lib/device-context';
+import { noteServerFields, noticeAccepted, readDeviceContext, readPhoneState } from '../../lib/device-context';
+import { phoneProblems, type CheckId } from '../../lib/tracking-core';
+import { readCache, writeCache } from '../../lib/training-cache';
 import { attestDeviceIntegrity } from '../../lib/integrity';
 
 /** A square quick-action tile on the dashboard. */
@@ -201,6 +203,20 @@ async function offerBackgroundLocation(me: RiderMe | null): Promise<boolean> {
   }
 }
 
+const SEEN_KEY = 'phone_check_seen';
+/** Opens the phone check for a problem the rider has not been shown yet. */
+async function offerPhoneCheck() {
+  const problems = phoneProblems(await readPhoneState());
+  const seen = (await readCache<CheckId[]>(SEEN_KEY))?.data ?? [];
+  writeCache(SEEN_KEY, problems);
+  if (problems.some((id) => !seen.includes(id))) router.push('/phone-check');
+}
+
+/** One screen at most after going online, the most important first. */
+async function offerAfterOnline(me: RiderMe | null) {
+  if (!(await offerBackgroundLocation(me))) await offerPhoneCheck();
+}
+
 export default function DashboardScreen() {
   const { rider, signOut } = useAuth();
   const router = useRouter();
@@ -351,7 +367,7 @@ export default function DashboardScreen() {
         void attestDeviceIntegrity();
         // Keep the rider live while the phone is locked / in another app.
         await syncDeliveryTracking(assignments, true);
-        void offerBackgroundLocation(me);
+        void offerAfterOnline(me);
       }
     } catch (e) {
       setOnline(!next); // revert on failure

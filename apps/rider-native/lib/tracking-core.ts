@@ -41,3 +41,60 @@ export function standsStill(last: (LatLng & { at: number }) | null, points: LatL
   const age = now - last.at;
   return age >= 0 && age < STILL_MS && points.every((p) => haversineKm(last, p) < STILL_KM);
 }
+
+export type CheckId = 'gps' | 'permission' | 'precise' | 'battery' | 'power-saver' | 'internet' | 'notifications';
+export const CHECKS: CheckId[] = ['gps', 'permission', 'precise', 'battery', 'power-saver', 'internet', 'notifications'];
+
+/** What can stop tracking on this phone, the most important first. What the phone does not say is not a problem. */
+export function phoneProblems(s: PhoneState & { internet?: boolean }): CheckId[] {
+  const bad: Record<CheckId, boolean> = {
+    gps: s.gpsOn === false,
+    permission: s.locationPermission === 'DENIED' || s.locationPermission === 'WHILE_USING',
+    precise: s.preciseLocation === false,
+    battery: s.batteryOptimised === true,
+    'power-saver': s.powerSaver === true,
+    internet: s.internet === false,
+    notifications: s.notifications === false,
+  };
+  return CHECKS.filter((id) => bad[id]);
+}
+
+const COLOR_OS = [
+  'Open Settings, then Battery, then App battery management (or Battery usage), then Flavrly.',
+  'Turn on "Allow background activity" and "Allow auto launch".',
+];
+const MAKERS: { names: string[]; steps: string[] }[] = [
+  {
+    names: ['xiaomi', 'redmi', 'poco'],
+    steps: [
+      'Open Settings, then Apps, then Manage apps, then Flavrly. Turn on "Autostart".',
+      'On the same page open "Battery saver" and choose "No restrictions".',
+    ],
+  },
+  { names: ['oppo', 'realme'], steps: COLOR_OS },
+  {
+    names: ['oneplus'],
+    steps: [
+      'Open Settings, then Apps, then App management, then Flavrly, then Battery usage.',
+      'Turn on "Allow background activity" and "Allow auto launch".',
+    ],
+  },
+  {
+    names: ['vivo', 'iqoo'],
+    steps: [
+      'Open Settings, then Battery, then Background power consumption management, then Flavrly. Choose "Don\'t restrict background power usage".',
+      'Open Settings, then Apps, then Autostart, and turn on Flavrly.',
+    ],
+  },
+  {
+    names: ['samsung'],
+    steps: [
+      'Open Settings, then Battery, then Background usage limits, then "Never sleeping apps". Add Flavrly.',
+      'Open Settings, then Apps, then Flavrly, then Battery, and choose "Unrestricted".',
+    ],
+  },
+];
+
+/** Battery steps of the phone maker, from its model text such as "Xiaomi 2201117TI". Null for other makers. */
+export const makerSteps = (model: string): string[] | null =>
+  MAKERS.find((m) => m.names.some((n) => model.toLowerCase().startsWith(n)))?.steps ?? null;

@@ -1,6 +1,6 @@
 /** The rider phone app has no test runner of its own, so its phone-free tracking rules are tested here. */
 import { describe, expect, it } from 'vitest';
-import { LOCATION_NOTICE, savesBattery, sharesPhoneState, standsStill } from '../../../rider-native/lib/tracking-core';
+import { LOCATION_NOTICE, makerSteps, phoneProblems, savesBattery, sharesPhoneState, standsStill } from '../../../rider-native/lib/tracking-core';
 
 const HERE = { lat: 16.3, lng: 80.44 };
 /** This many metres north of HERE. */
@@ -39,5 +39,21 @@ describe('rider app: what is sent', () => {
     expect(standsStill(last, [north(10), north(80)], 110_000)).toBe(false);
     expect(standsStill(null, [HERE], 110_000)).toBe(false);
     expect(standsStill(last, [HERE], 90_000)).toBe(false);
+  });
+});
+
+describe('rider app: phone check', () => {
+  it('names the problems, the most important first', () => {
+    const all = { gpsOn: false, locationPermission: 'WHILE_USING', preciseLocation: false, batteryOptimised: true, powerSaver: true, internet: false, notifications: false } as const;
+    expect(phoneProblems(all)).toEqual(['gps', 'permission', 'precise', 'battery', 'power-saver', 'internet', 'notifications']);
+    const good = { gpsOn: true, locationPermission: 'ALWAYS', preciseLocation: true, batteryOptimised: false, powerSaver: false, internet: true, notifications: true } as const;
+    expect(phoneProblems(good)).toEqual([]);
+    expect(phoneProblems({})).toEqual([]); // the phone said nothing
+  });
+
+  it('finds the battery steps of the phone maker', () => {
+    for (const model of ['Xiaomi 2201117TI', 'POCO M4', 'OPPO CPH2385', 'vivo V2111', 'samsung SM-A515F', 'realme RMX3241', 'OnePlus CPH2467'])
+      expect(makerSteps(model), model).toHaveLength(2);
+    expect(makerSteps('Google Pixel 7')).toBeNull();
   });
 });
