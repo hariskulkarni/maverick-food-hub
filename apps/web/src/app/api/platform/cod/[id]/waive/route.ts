@@ -14,6 +14,7 @@ import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
 import { clientIp } from '@/server/http/client-ip';
+import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
   amount: z.number().min(0).optional(),
@@ -25,7 +26,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (gate instanceof Response) return gate;
   const session = await auth();
   const { id } = await params;
-  const body = Body.parse(await req.json().catch(() => ({})));
+  const body = parseOrJsonError(Body, await req.json().catch(() => ({})));
+  if (body instanceof Response) return body;
 
   const found = await prisma.codCollection.findUnique({
     where: { id },

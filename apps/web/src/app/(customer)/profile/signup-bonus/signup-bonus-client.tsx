@@ -181,6 +181,8 @@ export function SignupBonusClient({
             {ledger.map((entry) => {
               const delta = Number(entry.delta);
               const text  = describeLedger(entry, delta);
+              // The ledger counts credit used: a hold is money out, a return money back. Delivery moves nothing.
+              const change = entry.kind === 'COMMIT' ? 0 : entry.kind === 'APPLY' || entry.kind === 'RESTORE' ? -delta : delta;
               const Icon  = iconForKind(entry.kind);
               const colour =
                 entry.kind === 'COMMIT' || entry.kind === 'APPLY' ? 'text-warning' :
@@ -197,9 +199,9 @@ export function SignupBonusClient({
                     {text.detail && <div className="text-[11px] text-muted-foreground">{text.detail}</div>}
                     <div className="text-[10px] text-muted-foreground mt-0.5">{fmtDate(entry.createdAt)}</div>
                   </div>
-                  {delta !== 0 && (
-                    <div className={`font-mono text-sm tabular-nums shrink-0 ${delta < 0 ? 'text-destructive' : 'text-success'}`}>
-                      {delta < 0 ? '−' : '+'}{money(Math.abs(delta))}
+                  {change !== 0 && (
+                    <div className={`font-mono text-sm tabular-nums shrink-0 ${change < 0 ? 'text-destructive' : 'text-success'}`}>
+                      {change < 0 ? '−' : '+'}{money(Math.abs(change))}
                     </div>
                   )}
                 </div>

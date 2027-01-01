@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  resolveStartStep, nextStep, progressIndex, safeNextPath, welcomeUrl, validateDisplayName, toggleCuisine,
-  CUISINES, MAX_CUISINES, PROGRESS_STEPS,
+  resolveStartStep, nextStep, progressIndex, safeNextPath, welcomeUrl, validateDisplayName,
+  PROGRESS_STEPS,
 } from '@/lib/onboarding';
 
 vi.mock('next-auth/react', () => ({ signIn: vi.fn(), signOut: vi.fn() }));
@@ -64,16 +64,6 @@ describe('inline validations', () => {
     expect(validateDisplayName('1234')).toMatch(/letters/);
     expect(validateDisplayName('<b>Hi</b>')).toMatch(/symbols/);
     expect(validateDisplayName('x'.repeat(81))).toMatch(/under 80/);
-  });
-  it('cuisines: toggles, ignores unknown values and caps at the max', () => {
-    let s: string[] = [];
-    s = toggleCuisine(s, 'Biryani');
-    expect(s).toEqual(['Biryani']);
-    s = toggleCuisine(s, 'Biryani');
-    expect(s).toEqual([]);
-    expect(toggleCuisine([], 'Not A Cuisine')).toEqual([]);
-    const full = CUISINES.slice(0, MAX_CUISINES) as unknown as string[];
-    expect(toggleCuisine(full, CUISINES[MAX_CUISINES])).toEqual(full);
   });
   it('address: needs line 1, city and a 6-digit PIN', () => {
     const base = { label: 'Home', line1: '12 MG Road', line2: '', city: 'Guntur', state: 'AP', postalCode: '522002', country: 'IN', latitude: 16.3, longitude: 80.4 };

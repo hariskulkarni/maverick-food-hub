@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,7 +8,11 @@ import { CopyButton } from './copy-button';
 
 export const metadata = { title: 'Referrals' };
 
+/** Off until the reward is really paid: nothing reads the code or credits a wallet yet. */
+const REFERRALS_OPEN = false as boolean;
+
 export default async function ReferralsPage() {
+  if (!REFERRALS_OPEN) notFound();
   const session = await auth();
   if (!session?.user?.id) redirect('/login?next=/profile/referrals');
   let referral = await prisma.referral.findFirst({ where: { referrerId: session.user.id, referredId: null } });

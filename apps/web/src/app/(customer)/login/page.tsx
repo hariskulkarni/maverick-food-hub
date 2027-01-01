@@ -1,7 +1,8 @@
 import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { LoginClient, type LoginRole } from './login-client';
 import { prisma } from '@/server/db';
-import { isPortalHost, hostSplitActive } from '@/server/hosts';
+import { PORTAL_HOST, isPortalHost, hostSplitActive } from '@/server/hosts';
 import { safeNextPath } from '@/lib/onboarding';
 
 export const metadata = { title: 'Sign in' };
@@ -18,7 +19,7 @@ const VALID_ROLES: LoginRole[] = ['customer', 'staff', 'super'];
 export default async function LoginPage({
   searchParams
 }: {
-  searchParams: Promise<{ next?: string; role?: string }>;
+  searchParams: Promise<{ next?: string; role?: string; mode?: string }>;
 }) {
   const sp = await searchParams;
 
@@ -31,10 +32,14 @@ export default async function LoginPage({
 
   let role: LoginRole = VALID_ROLES.includes(sp.role as LoginRole)
     ? (sp.role as LoginRole)
-    : 'customer';
+    : sp.mode === 'admin' ? 'staff' : 'customer';
+  // Staff links on the customer site, and in emails: staff sign in on the portal.
+  if (surface === 'customer' && role !== 'customer') {
+    const next = safeNextPath(sp.next);
+    redirect(`https://${PORTAL_HOST}/login?role=${role}${next ? `&next=${encodeURIComponent(next)}` : ''}`);
+  }
   // Clamp the requested role to what this surface allows.
-  if (surface === 'customer') role = 'customer';
-  else if (surface === 'portal' && role === 'customer') role = 'staff';
+  if (surface === 'portal' && role === 'customer') role = 'staff';
 
   const [restaurantsLive, distinctCuisines] = await Promise.all([
     prisma.restaurant.count({ where: { status: 'ACTIVE' } }),

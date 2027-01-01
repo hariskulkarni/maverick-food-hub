@@ -18,6 +18,7 @@
 'use client';
 
 import { toast } from 'sonner';
+import { isStaffPath } from '@/server/hosts';
 
 /** Stable error codes the server emits. Mirrors `ApiAuthError` server-side. */
 export type ApiErrorCode =
@@ -68,8 +69,8 @@ export async function reportApiError(response: Response, prefix: string): Promis
       action = {
         label: 'Sign in',
         onClick: () => {
-          const next = encodeURIComponent(window.location.pathname);
-          window.location.assign(`/login?next=${next}&mode=admin`);
+          const path = window.location.pathname;
+          window.location.assign(`/login?next=${encodeURIComponent(path)}${isStaffPath(path) ? '&mode=admin' : ''}`);
         },
       };
       break;
@@ -91,18 +92,6 @@ export async function reportApiError(response: Response, prefix: string): Promis
       break;
     case 'in_use':
       title = 'Still in use';
-      break;
-    case 'too_large':
-    case 'wrong_type':
-    case 'no_file':
-    case 'empty_file':
-    case 'parse':
-    case 'bad_form':
-    case 'bad_body':
-    case 'apply_failed':
-      // These are upload/parse specifics — the server's message is the right
-      // toast text; keep the prefix as a discreet header.
-      title = `${prefix}${description ? ': ' + description : ''}`;
       break;
     default:
       // Unknown error shape. Use the raw text if there's no JSON body so we

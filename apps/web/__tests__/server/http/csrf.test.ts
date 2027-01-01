@@ -44,6 +44,11 @@ describe('csrfGuard (T-16)', () => {
     expect(run('POST', '/api/orders')).toBeNull();
   });
 
+  it('lets a payment page post the customer back', () => {
+    for (const p of ['/api/payments/rzp/callback', '/api/pay/return', '/api/payments/phonepe/return'])
+      expect(run('POST', p, { origin: 'https://pay.example', 'sec-fetch-site': 'cross-site' })).toBeNull();
+  });
+
   it('exempts Bearer requests even when cross-site', () => {
     expect(run('POST', '/api/rider/location', { authorization: 'Bearer t', 'sec-fetch-site': 'cross-site' })).toBeNull();
   });

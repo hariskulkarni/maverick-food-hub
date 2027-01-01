@@ -44,6 +44,9 @@ describe('route templates', () => {
     expect(jobNameFromPath('/api/platform/jobs/kyc-expiry/run')).toBe('kyc-expiry');
     expect(jobNameFromPath('/api/platform/jobs/branch-pause-sweep')).toBe('branch-pause-sweep');
     expect(jobNameFromPath('/api/platform/jobs/unaccepted-orders')).toBe('unaccepted-orders');
+    expect(jobNameFromPath('/api/platform/rider-heartbeat/sweep')).toBe('rider-heartbeat');
+    expect(jobNameFromPath('/api/platform/escalations/scan')).toBe('escalations-scan');
+    expect(jobNameFromPath('/api/platform/escalations')).toBeNull();
     expect(jobNameFromPath('/api/platform/jobs')).toBeNull();
     expect(jobNameFromPath('/api/platform/jobs/kyc-expiry/run/x')).toBeNull();
   });

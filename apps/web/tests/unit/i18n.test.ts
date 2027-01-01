@@ -106,6 +106,7 @@ describe('catalogues', () => {
     expect(keys('Alert.alert("Confirm", `Request ${a} to ${b}? The team pays it; follow it below.`)')).toEqual(['Confirm', 'Request {0} to {1}? The team pays it; follow it below.']);
     expect(keys('const a = <p>{`Turned ${on ? "on" : "off"} today`}</p>')).toEqual(['Turned {0} today', 'on', 'off']);
     expect(keys(`throw new HttpError(400, 'ZONE_UNAVAILABLE: We do not deliver here.')`, true)).toEqual(['We do not deliver here.']);
+    expect(keys(`function Box({ title = 'Order notifications', tone = 'x' }: P) { return <b>{title}</b>; }`)).toContain('Order notifications');
     expect(keys(`const a = <option value="PAID_LATE">Paid late</option>`)).toEqual(['Paid late']);
   });
 
