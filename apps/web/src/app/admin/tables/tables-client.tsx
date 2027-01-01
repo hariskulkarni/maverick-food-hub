@@ -121,6 +121,7 @@ function TableDialog({ editing, onDone }: { editing: TableRow | null; onDone: ()
   const [busy, setBusy] = useState(false);
 
   async function save() {
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) { toast.error('Seats must be a whole number from 1 to 100.'); return; }
     setBusy(true);
     try {
       const body = JSON.stringify({ name, capacity, sortOrder, isActive });

@@ -13,6 +13,7 @@ import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
 import { STATUS_LABELS, fmtDate } from '@/lib/utils';
 import { PAYMENT_STATE_LABEL, orderPaymentState } from '@/lib/checkout-helpers';
+import { itemOptions } from '@/lib/kot';
 import { Search, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
 
 const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED', 'REFUNDED'] as const;
@@ -207,7 +208,10 @@ function OrderDrawer({ id, canManage, onClose }: { id: string; /** May close, re
           {o.items.map((i: any) => (
             <li key={i.id} className="p-3 flex items-center gap-3">
               <span className="text-muted-foreground w-8 text-right tabular-nums">{i.quantity}×</span>
-              <span className="flex-1 truncate" translate="no">{i.name}</span>
+              <span className="min-w-0 flex-1" translate="no">
+                {i.name}
+                {itemOptions(i) && <span className="block text-xs text-muted-foreground">{itemOptions(i)}</span>}
+              </span>
               <span className="font-mono tabular-nums">₹{(Number(i.unitPrice) * i.quantity).toLocaleString('en-IN')}</span>
             </li>
           ))}

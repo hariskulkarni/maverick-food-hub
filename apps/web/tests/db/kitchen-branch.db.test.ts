@@ -6,6 +6,7 @@ vi.mock('@/server/auth', () => ({ auth: async () => h.session }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 
 import { requireOwnedOrder } from '@/app/api/admin/orders/_helpers';
+import KitchenPage from '@/app/kitchen/page';
 import { GET as kitchenOrders } from '@/app/api/kitchen/orders/route';
 import { authorizeRealtimeChannel } from '@/server/realtime-authz';
 import { branchStaffUserIds } from '@/server/safety/staff-alert';
@@ -46,6 +47,18 @@ it('keeps a kitchen login at the branch chosen for it', async () => {
   expect(await may(one, `branch:${second}:orders`)).toBe(true);
   expect(await may(one, `order:${b.id}`)).toBe(true);
   for (const c of [`branch:${first}:orders`, `order:${a.id}`, `group:${restaurantId}:orders`]) expect(await may(one, c), c).toBe(false);
+
+  // Two chosen branches out of three: the board opens a live channel for each of them, and only for them.
+  const third = (await prisma.branch.create({ data: { restaurantId, name: 'Third', slug: `b-${uid()}`, line1: 'x', city: 'Pune', postalCode: '411001' } })).id;
+  const two = await kitchen(restaurantId, second);
+  await prisma.branchUser.create({ data: { branchId: third, userId: two.id, role: 'KITCHEN' } });
+  as(two);
+  const live = ((await KitchenPage()) as any).props.children[0].props;
+  const heard = [second, third].map((id) => `branch:${id}:orders`);
+  expect(heard).toContain(live.channel);
+  expect([...live.channels].sort()).toEqual([...heard].sort());
+  for (const c of heard) expect(await may(two, c)).toBe(true);
+  expect(await may(two, `branch:${first}:orders`)).toBe(false);
 
   for (const u of [all, early]) {
     as(u);

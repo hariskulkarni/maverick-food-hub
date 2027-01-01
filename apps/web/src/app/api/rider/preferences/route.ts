@@ -117,11 +117,12 @@ export async function PATCH(req: Request) {
       .filter((z) => z.length > 0);
   }
 
-  // Break mode: when turned on we keep the supplied breakUntil; when turned off
-  // we always clear breakUntil so a stale timestamp can't linger.
+  // Break mode: turned on without an end, or turned off, always clears breakUntil
+  // so an old, passed end time can't switch the new break off.
   if (b.breakMode !== undefined) {
     const on = b.breakMode === true;
     data.breakMode = on;
+    data.breakUntil = null;
     if (on) {
       if (b.breakUntil !== undefined && b.breakUntil !== null) {
         const until = new Date(b.breakUntil as string);
@@ -130,8 +131,6 @@ export async function PATCH(req: Request) {
         }
         data.breakUntil = until;
       }
-    } else {
-      data.breakUntil = null;
     }
   } else if (b.breakUntil !== undefined) {
     // breakUntil supplied without a breakMode change — accept it as-is.

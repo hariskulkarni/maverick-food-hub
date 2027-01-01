@@ -56,13 +56,14 @@ export async function GET(req: NextRequest) {
   const candidates = await prisma.order.findMany({
     where: {
       assignment: null,
+      fulfillmentType: FulfillmentType.DELIVERY, // pickup and dine-in orders are READY too
       // Test isolation (rider-sourcing.testIsolationAllows): a test rider only
       // sees test-customer orders and a real rider never does. Filtered here
       // too so test orders can't crowd real ones out of the 60-row window.
       customer: { isTestAccount },
       OR: [
         { status: 'READY' },
-        ...(jitIds.length ? [{ id: { in: jitIds }, status: { in: PRE_READY_STATUSES }, fulfillmentType: FulfillmentType.DELIVERY }] : []),
+        ...(jitIds.length ? [{ id: { in: jitIds }, status: { in: PRE_READY_STATUSES } }] : []),
       ],
     },
     // P0-3: only the test flag of the customer — the pool DTO never exposes the customer.

@@ -28,6 +28,7 @@ import {
 
 const order = (test: boolean, id = 'o') => ({
   id,
+  fulfillmentType: 'DELIVERY' as const,
   readyAt: new Date(0),
   customer: { isTestAccount: test },
   branch: { restaurant: { id: 'r1', riderDispatchMode: 'FLEET_ONLY' as any, fleetFallbackMinutes: 10 } },
@@ -63,10 +64,10 @@ describe('test isolation rule', () => {
   });
 
   it('new-order push only targets riders on the order side', async () => {
-    h.order = { customer: { isTestAccount: false }, branch: { restaurant: { id: 'r1', riderDispatchMode: 'FLEET_ONLY' } } };
+    h.order = { fulfillmentType: 'DELIVERY', customer: { isTestAccount: false }, branch: { restaurant: { id: 'r1', riderDispatchMode: 'FLEET_ONLY' } } };
     await targetRidersForNewOrder('o1');
     expect(h.riderWhere.user).toEqual({ deletedAt: null, suspendedAt: null, isTestAccount: false });
-    h.order = { customer: { isTestAccount: true }, branch: { restaurant: { id: 'r1', riderDispatchMode: 'FLEET_ONLY' } } };
+    h.order = { fulfillmentType: 'DELIVERY', customer: { isTestAccount: true }, branch: { restaurant: { id: 'r1', riderDispatchMode: 'FLEET_ONLY' } } };
     await targetRidersForNewOrder('o2');
     expect(h.riderWhere.user).toEqual({ deletedAt: null, suspendedAt: null, isTestAccount: true });
   });

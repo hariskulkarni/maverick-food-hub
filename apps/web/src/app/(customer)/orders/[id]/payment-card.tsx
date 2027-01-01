@@ -14,6 +14,9 @@ export interface RefundView {
   bankRef: string | null;
 }
 
+/** What a cancelled order gave back besides the gateway refund. */
+export interface BenefitsReturned { wallet: number; points: number }
+
 const STATE: Record<OrderPaymentState, { text: string; tone: string }> = {
   PAID: { text: 'Paid online', tone: 'bg-success/10 text-foreground' },
   CONFIRMING: { text: 'Waiting for confirmation', tone: 'bg-warning/15 text-foreground' },
@@ -41,7 +44,7 @@ function refundProgress(r: RefundView): { title: string; detail: string } {
 }
 
 /** What was paid for this order and what is coming back. */
-export function PaymentCard({ order, refunds, noRefund }: { order: any; refunds: RefundView[]; /** Nothing is being sent back. */ noRefund: boolean }) {
+export function PaymentCard({ order, refunds, noRefund, returned }: { order: any; refunds: RefundView[]; /** Nothing is being sent back. */ noRefund: boolean; returned?: BenefitsReturned }) {
   const state = orderPaymentState(order);
   const closed = /^(CANCELLED|REFUND)/.test(order.status);
   return (
@@ -72,6 +75,9 @@ export function PaymentCard({ order, refunds, noRefund }: { order: any; refunds:
             })}
           </ul>
         )}
+
+        {returned && returned.wallet > 0 && <p className="mt-3 text-sm">{exactMoney(returned.wallet)} is back in your wallet.</p>}
+        {returned && returned.points > 0 && <p className="mt-3 text-sm">Loyalty points returned: {returned.points}</p>}
 
         {closed && state === 'PAID' && noRefund && refunds.length === 0 && (
           <p className="mt-3 text-sm text-muted-foreground">

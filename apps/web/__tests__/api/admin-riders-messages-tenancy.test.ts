@@ -23,6 +23,7 @@ vi.mock('@/server/api-auth', () => ({
 }));
 vi.mock('@/server/tenancy', () => ({ requireRestaurant: async () => ({ id: 'A', name: 'Resto A' }) }));
 vi.mock('@/server/rider-messaging', () => ({
+  messageTooLong: () => null,
   findOrCreateConversation: async () => ({ id: 'conv1' }),
   postMessage: async () => { writes.push('message'); },
   serializeConversation: (c: unknown) => c

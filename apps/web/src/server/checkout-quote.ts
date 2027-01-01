@@ -126,10 +126,14 @@ export async function quoteCart(body: QuoteInput) {
       }
     } else if (it.comboId) {
       // P2-15: branch-scoped like placeOrder (a combo id from another branch is not orderable here).
-      const c = await prisma.combo.findFirst({ where: { id: it.comboId, branchId: body.branchId }, include: { items: { select: { menuItem: { select: { isAvailable: true } } } } } });
-      if (!c || !c.isAvailable || (!body.phoneOrder && !isComboOrderable(c))) {
+      const c = await prisma.combo.findFirst({ where: { id: it.comboId, branchId: body.branchId }, include: { items: { select: { menuItem: { select: { name: true, isAvailable: true } } } } } });
+      if (!c || c.isAvailable === false) {
         return { error: 'A combo in your cart is no longer available.' };
       }
+      // Staff see this next to the price instead (see price() in phone-orders).
+      const gone = body.phoneOrder ? undefined : c.items.find((i) => !i.menuItem.isAvailable);
+      if (gone) return { error: `Combo cannot be ordered: ${gone.menuItem.name} is currently unavailable` };
+        if (!body.phoneOrder && !isComboOrderable(c)) return { error: 'A combo in your cart is no longer available.' };
       {
         const priced = priceForCombo({ id: c.id, price: Number(c.price) }, hhRules, hhNow);
         lines.push({ unitPrice: priced.effectivePrice, quantity: it.quantity });

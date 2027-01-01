@@ -6,7 +6,7 @@
  * Flavrly team (no automatic transfer).
  */
 import { useState } from 'react';
-import { Download, Loader2, Trophy, Banknote, Zap } from 'lucide-react';
+import { Download, Loader2, Trophy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -123,12 +123,12 @@ export function EarningsView() {
       </Panel>
 
       {earn.data && earn.data.recent.length > 0 && (
-        <Panel title="Recent deliveries">
+        <Panel title="Recent earnings">
           <ul className="divide-y">
             {earn.data.recent.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
-                  <div className="font-medium">#{r.orderCode}</div>
+                  <div className="font-medium">{r.extra ? r.orderCode : `#${r.orderCode}`}</div>
                   <div className="text-xs text-muted-foreground">{fmtDateTime(r.deliveredAt)}</div>
                 </div>
                 <div className="text-right">
@@ -150,7 +150,6 @@ function goalSub(value: number, goal: number | undefined, fallback: string): str
 
 function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>> }) {
   const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<'UPI' | 'BANK'>('UPI');
   const [upiId, setUpiId] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -160,7 +159,7 @@ function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>>
     const amt = Number(amount);
     if (!Number.isFinite(amt) || amt <= 0) return 'Type how much you want to withdraw.';
     if (amt > available) return `You can withdraw up to ${rupees(available)} right now.`;
-    if (method === 'UPI' && !upiId.trim()) return 'Enter the UPI ID you want the money sent to.';
+    if (!upiId.trim()) return 'Enter the UPI ID you want the money sent to.';
     return null;
   }
 
@@ -170,7 +169,7 @@ function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>>
       const amt = Number(amount);
       const res = await riderApi<{ payout: Payout }>('/api/rider/payouts', {
         method: 'POST',
-        body: { amount: amt, method, ...(method === 'UPI' ? { upiId: upiId.trim() } : {}) },
+        body: { amount: amt, method: 'UPI', upiId: upiId.trim() },
       });
       toast.success(`Withdrawal of ${rupees(res.payout.amount)} requested. The Flavrly team will process it and mark it Paid once the money is sent.`);
       setAmount('');
@@ -222,53 +221,26 @@ function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>>
                 placeholder="0"
               />
             </div>
-            <fieldset>
-              <legend className="text-sm font-medium">Send to</legend>
-              <div className="mt-1 grid grid-cols-2 gap-2">
-                {(['UPI', 'BANK'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={method === m}
-                    onClick={() => {
-                      setMethod(m);
-                      setConfirming(false);
-                    }}
-                    className={cn(
-                      'flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 text-sm font-semibold',
-                      method === m ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted',
-                    )}
-                  >
-                    {m === 'UPI' ? <Zap className="size-4" /> : <Banknote className="size-4" />}
-                    {m === 'UPI' ? 'UPI' : 'Bank account'}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            {method === 'UPI' ? (
-              <div>
-                <Label htmlFor="po-upi">UPI ID</Label>
-                <input
-                  data-bug-mask
-                  id="po-upi"
-                  className={cn(inputCls, 'mt-1')}
-                  value={upiId}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  onChange={(e) => {
-                    setUpiId(e.target.value);
-                    setConfirming(false);
-                  }}
-                  placeholder="yourname@upi"
-                />
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">We send it to the bank account on file with the Flavrly team.</p>
-            )}
+            <div>
+              <Label htmlFor="po-upi">UPI ID</Label>
+              <input
+                data-bug-mask
+                id="po-upi"
+                className={cn(inputCls, 'mt-1')}
+                value={upiId}
+                autoCapitalize="none"
+                autoCorrect="off"
+                onChange={(e) => {
+                  setUpiId(e.target.value);
+                  setConfirming(false);
+                }}
+                placeholder="yourname@upi"
+              />
+            </div>
             {confirming ? (
               <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
                 <p>
-                  Request {rupees(Number(amount))} to {method === 'UPI' ? upiId.trim() : 'your bank account'}? The Flavrly team processes the
+                  Request {rupees(Number(amount))} to {upiId.trim()}? The Flavrly team processes the
                   request and transfers the money; you can track the status here.
                 </p>
                 <div className="flex gap-2">

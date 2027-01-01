@@ -22,11 +22,11 @@ export function serializeTable<T>(t: T): any {
 
 export const tableCapacity = z.number().int().min(1, 'A table needs at least 1 seat.').max(100, 'A table can have at most 100 seats.');
 
-/** A 409 when another table of the branch already has this name. */
+/** 409 when another table of the branch, also a switched-off one, has this name. */
 export async function tableNameTaken(branchId: string, name: string, exceptId?: string): Promise<Response | null> {
   const other = await prisma.restaurantTable.findFirst({
     where: { branchId, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
-    select: { id: true }
+    select: { id: true },
   });
-  return other ? Response.json({ error: 'You already have a table with this name.', reason: 'name_taken' }, { status: 409 }) : null;
+  return other ? Response.json({ error: 'This branch already has a table with that name.' }, { status: 409 }) : null;
 }

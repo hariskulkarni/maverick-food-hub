@@ -12,6 +12,7 @@ import { requestMeta } from '@/server/http/client-ip';
 import { prisma } from '@/server/db';
 import {
   findOrCreateConversation,
+  messageTooLong,
   postMessage,
   serializeConversation,
 } from '@/server/rider-messaging';
@@ -66,6 +67,8 @@ export async function POST(req: NextRequest) {
   const text = typeof body.body === 'string' ? body.body.trim() : '';
   if (!riderId) return Response.json({ error: 'riderId is required' }, { status: 400 });
   if (!text) return Response.json({ error: 'Message cannot be empty' }, { status: 400 });
+  const tooLong = messageTooLong(text);
+  if (tooLong) return tooLong;
 
   const rider = await prisma.riderProfile.findUnique({
     where: { id: riderId },

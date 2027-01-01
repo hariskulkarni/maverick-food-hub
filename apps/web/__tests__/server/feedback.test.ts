@@ -217,6 +217,7 @@ describe('summariseRatings', () => {
     ]);
     expect(s.count).toBe(3);
     expect(s.avgFood).toBe(4.5);    // (5+4)/2
+    expect([s.foodCount, s.overallCount]).toEqual([2, 3]); // a skipped rating is not counted
     expect(s.avgDelivery).toBe(4);  // (4+5+3)/3
     expect(s.avgOverall).toBeCloseTo(4.7, 1); // (5+5+4)/3
   });

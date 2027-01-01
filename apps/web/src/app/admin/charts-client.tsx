@@ -4,6 +4,7 @@ import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContaine
 const COLORS = ['#f23e5c', '#c01e44', '#ff7aa0', '#5b8c5a', '#3a73c1', '#9b59b6'];
 
 export function ChartsClient({ kind, data }: { kind: 'sales' | 'sellers' | 'paymix' | 'peak'; data: any[] }) {
+  if (data.length === 0) return <p className="text-sm text-muted-foreground">No orders yet.</p>;
   if (kind === 'sales')
     return (
       <ResponsiveContainer width="100%" height={240}>

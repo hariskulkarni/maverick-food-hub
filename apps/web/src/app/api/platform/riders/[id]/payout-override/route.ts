@@ -21,6 +21,7 @@ import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { requestMeta } from '@/server/http/client-ip';
 import { getEffectivePayoutRule } from '@/server/payouts';
+import { badPeriod, jsonError } from '@/server/http/validate';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 // Optional, nullable Decimals — null/undefined ⇒ inherit. Zod `.nullish()`
@@ -75,6 +76,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (parsed instanceof Response) return parsed;
   const data = parsed;
 
+  const effectiveFrom = data.effectiveFrom ? new Date(data.effectiveFrom) : new Date();
+  const effectiveTo = data.effectiveTo ? new Date(data.effectiveTo) : null;
+  const bad = badPeriod(effectiveFrom, effectiveTo);
+  if (bad) return bad;
+  // A maximum of 0 means "no maximum" (lib/payout-math.ts).
+  if (data.maxPayout && data.minPayout != null && data.minPayout > data.maxPayout) {
+    return jsonError('The minimum pay cannot be more than the maximum pay.');
+  }
+
   const rider = await prisma.riderProfile.findUnique({ where: { id } });
   if (!rider) return new Response('Rider not found', { status: 404 });
 
@@ -96,8 +106,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       data: {
         riderId: id,
         isActive: true,
-        effectiveFrom: data.effectiveFrom ? new Date(data.effectiveFrom) : new Date(),
-        effectiveTo:   data.effectiveTo   ? new Date(data.effectiveTo)   : null,
+        effectiveFrom,
+        effectiveTo,
         basePay:        data.basePay        == null ? null : (data.basePay        as any),
         perKmRate:      data.perKmRate      == null ? null : (data.perKmRate      as any),
         minPayout:      data.minPayout      == null ? null : (data.minPayout      as any),

@@ -218,6 +218,9 @@ export function visibleForRole(feedback: FeedbackLite, role: ViewerRole): Redact
 
 export interface RatingSummary {
   count: number;
+  /** Feedback with a food / overall rating; the customer may skip either. */
+  foodCount: number;
+  overallCount: number;
   avgFood: number | null;
   avgDelivery: number | null;
   avgOverall: number | null;
@@ -228,7 +231,7 @@ export interface RatingSummary {
 }
 
 /** Reduce a set of feedback rows into a single rating summary. Pure — no DB. */
-export function summariseRatings(rows: FeedbackLite[]): RatingSummary {
+export function summariseRatings(rows: Pick<FeedbackLite, 'foodRating' | 'deliveryRating' | 'overallRating' | 'issueTags'>[]): RatingSummary {
   let food = 0, foodN = 0, del = 0, delN = 0, over = 0, overN = 0;
   let lowFood = 0, lowDel = 0, lowOver = 0;
   const tagCounts: Record<string, number> = {};
@@ -241,6 +244,8 @@ export function summariseRatings(rows: FeedbackLite[]): RatingSummary {
   const avg = (sum: number, n: number) => (n === 0 ? null : Math.round((sum / n) * 10) / 10);
   return {
     count: rows.length,
+    foodCount: foodN,
+    overallCount: overN,
     avgFood: avg(food, foodN),
     avgDelivery: avg(del, delN),
     avgOverall: avg(over, overN),
@@ -278,19 +283,24 @@ export async function pendingFeedbackOrdersForCustomer(customerId: string, now: 
   }));
 }
 
-/** Restaurant-level feedback rollup for /admin/feedback. */
+/** Feedback of one restaurant for its admins: the newest rows, and totals over the whole range without the delivery ratings. */
 export async function loadRestaurantFeedback(restaurantId: string, opts: { from?: Date; to?: Date; lowOnly?: boolean } = {}) {
-  const rows = await (prisma as any).orderFeedback.findMany({
-    where: {
-      order: { branch: { restaurantId } },
-      ...(opts.from || opts.to ? { createdAt: { ...(opts.from ? { gte: opts.from } : {}), ...(opts.to ? { lt: opts.to } : {}) } } : {}),
-      ...(opts.lowOnly ? { OR: [{ foodRating: { lte: 2 } }, { deliveryRating: { lte: 2 } }, { overallRating: { lte: 2 } }] } : {})
-    },
-    include: { order: { select: { code: true, total: true, branchId: true, assignment: { select: { riderId: true } } } } },
-    orderBy: { createdAt: 'desc' },
-    take: 200
-  });
-  return { rows, summary: summariseRatings(rows) };
+  const where = {
+    order: { branch: { restaurantId } },
+    ...(opts.from || opts.to ? { createdAt: { ...(opts.from ? { gte: opts.from } : {}), ...(opts.to ? { lt: opts.to } : {}) } } : {}),
+    ...(opts.lowOnly ? { OR: [{ foodRating: { lte: 2 } }, { overallRating: { lte: 2 } }] } : {})
+  };
+  const [rows, rated] = await Promise.all([
+    (prisma as any).orderFeedback.findMany({
+      where,
+      include: { order: { select: { code: true, total: true, branchId: true, assignment: { select: { riderId: true } } } } },
+      orderBy: { createdAt: 'desc' },
+      take: 200
+    }),
+    prisma.orderFeedback.findMany({ where, select: { foodRating: true, deliveryRating: true, overallRating: true, issueTags: true } })
+  ]);
+  const { avgDelivery: _avg, lowDeliveryCount: _low, ...summary } = summariseRatings(rated);
+  return { rows, summary };
 }
 
 /** Rider-side rollup — only the delivery rating + their own deliveries. */

@@ -31,8 +31,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const data = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (data instanceof Response) return data;
-  const taken = data.name ? await tableNameTaken(branch.id, data.name, id) : null;
-  if (taken) return taken;
+  if (data.name !== undefined && data.name !== existing.name) {
+    const taken = await tableNameTaken(branch.id, data.name, id);
+    if (taken) return taken;
+  }
   const patch: any = {};
   if (data.name !== undefined) patch.name = data.name;
   if (data.capacity !== undefined) patch.capacity = data.capacity;

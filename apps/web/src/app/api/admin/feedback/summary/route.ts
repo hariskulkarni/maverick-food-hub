@@ -27,13 +27,9 @@ export async function GET(req: NextRequest) {
 
   const { summary } = await loadRestaurantFeedback(restaurant.id, { from, to });
 
-  // ADMIN doesn't see delivery rating averages — strip those before sending.
-  // (The summary aggregates raw rows; we redact at the projection step.)
-  const { avgDelivery, lowDeliveryCount, ...adminSummary } = summary;
-
   return Response.json({
     from: from.toISOString(),
     to: to.toISOString(),
-    summary: adminSummary
+    summary
   });
 }

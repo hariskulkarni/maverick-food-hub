@@ -8,6 +8,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { COD_OPEN_STATUSES, changeCod } from '@/server/rider-cod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
@@ -32,16 +33,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return new Response("this is the restaurant's own rider, so the cash goes to the restaurant, not Flavrly. Use Waive to clear it.", { status: 409 });
   }
 
-  const after = await prisma.codCollection.update({
-    where: { id },
-    data: {
-      status: 'RECONCILED',
-      amountCollected: (body.amount ?? before.amountCollected ?? before.amountToCollect) as any,
-      reconciledAt: new Date(),
-      reconciledBy: session?.user?.id ?? null,
-      notes: body.notes ?? before.notes
-    }
+  const after = await changeCod(prisma, id, COD_OPEN_STATUSES, {
+    status: 'RECONCILED',
+    amountCollected: (body.amount ?? before.amountCollected ?? before.amountToCollect) as any,
+    reconciledAt: new Date(),
+    reconciledBy: session?.user?.id ?? null,
+    notes: body.notes ?? before.notes
   });
+  if (after instanceof Response) return after;
 
   await audit('cod.reconcile', {
     actorId: session?.user?.id,

@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { staffCustomerName } from '@/lib/phone-order';
 import { dashboardKpis, salesSeries, bestSellers, peakHours, paymentMixToday, customerInsights } from '@/server/analytics';
 import { money, STATUS_LABELS } from '@/lib/utils';
+import { activityText } from '@/lib/activity-text';
 import { ChartsClient } from './charts-client';
 import { ArrowRight, ScrollText, Truck, Wallet, Users, History, Network, Info } from 'lucide-react';
 import { requireTenantAdmin } from '@/server/tenancy';
@@ -198,7 +199,7 @@ export default async function AdminDashboardPage() {
           <ul className="divide-y text-sm">
             {recentActivity.map((row) => (
               <li key={row.id} className="flex items-center justify-between py-2">
-                <span className="font-mono text-xs text-muted-foreground">{row.action}</span>
+                <span>{activityText(row, 'Your team')}</span>
                 <span className="text-muted-foreground">{relativeTimeShort(row.createdAt)}</span>
               </li>
             ))}
@@ -211,6 +212,7 @@ export default async function AdminDashboardPage() {
           <h3 className="font-semibold">Latest orders</h3>
           <Link className="text-sm text-primary hover:underline flex items-center gap-1" href="/admin/orders">All orders <ArrowRight className="size-3" /></Link>
         </div>
+        {latest.length === 0 && <p className="text-sm text-muted-foreground">No orders yet.</p>}
         <ul className="divide-y text-sm">
           {latest.map((o) => (
             <li key={o.id} className="flex items-center justify-between py-2">
