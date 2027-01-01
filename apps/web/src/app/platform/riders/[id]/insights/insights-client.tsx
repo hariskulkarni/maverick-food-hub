@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatIst } from '@/lib/ist';
 import { reportApiError } from '@/lib/api-error';
+import { networkLabel } from '@/lib/rider-device';
 import type { RiderInsightsDTO } from '@/server/rider-insights/service';
 
 const InsightsMap = dynamic(() => import('./insights-map'), {
@@ -423,14 +424,6 @@ function StatsGrid({ s }: { s: WindowStats }) {
 function StatusBadge({ isOnline, signalLost }: { isOnline: boolean; signalLost: boolean }) {
   if (isOnline && signalLost) return <Badge variant="warning">Online · signal lost</Badge>;
   return <Badge variant={isOnline ? 'success' : 'muted'}>{isOnline ? 'Online' : 'Offline'}</Badge>;
-}
-
-function networkLabel(type: string | null, gen: string | null): string {
-  if (!type) return 'Network —';
-  if (type === 'CELLULAR') return gen ? `Mobile data ${gen.toUpperCase()}` : 'Mobile data';
-  if (type === 'WIFI') return 'Wi-Fi';
-  if (type === 'NONE') return 'No connection';
-  return type.charAt(0) + type.slice(1).toLowerCase();
 }
 
 function eventDot(type: string): string {

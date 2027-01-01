@@ -21,9 +21,12 @@
  *   - "Follow" keeps the selected rider centered until the map is dragged
  *   - a searched place or a click on the map lists the riders who get there soonest
  *   - orders waiting for a rider: pins and a list, leading to the existing assign dialog
+ *   - a sortable rider list beside the map, distance measuring, and keyboard shortcuts (SHORTCUTS)
+ *   - platform staff also get GPS accuracy circles and the last known place of off-duty riders
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Ruler } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useSSE } from '@/hooks/use-sse';
@@ -31,17 +34,21 @@ import { RiderPanel } from '@/components/live-tracking/rider-panel';
 import { SearchBox } from '@/components/map/search-box';
 import { FoundPlacePanel } from '@/components/map/found-place-panel';
 import { addBasemap, type Basemap } from '@/components/map/basemap';
-import { MapControls } from '@/components/map/controls';
+import { MapControls, PillButton } from '@/components/map/controls';
+import { MeasureTool } from '@/components/map/measure-tool';
 import { StyleToggle } from '@/components/map/style-toggle';
 import { zoneShape } from '@/components/map/zone-shape';
 import { glideMarker } from '@/components/map/glide-marker';
+import { RiderList } from '@/components/live-tracking/rider-list';
 import { useRiderRoute } from '@/components/live-tracking/use-rider-route';
 import { AssignRiderDialog } from '@/app/admin/orders/assign-rider-dialog';
 import { Button } from '@/components/ui/button';
 import type { LatLng, Place } from '@/lib/geo/place';
 import { groupByCell, headingOf, readViewHash, remainingLine } from '@/lib/geo/map-math';
 import type { ZoneOutline } from '@/lib/geo/zone-file';
-import { isStale, mergePolled, mergeSse, type FleetRider, type WaitingOrder, type WaitingRider } from '@/lib/live-fleet';
+import { formatAgo, isStale, mergePolled, mergeSse, type FleetRider, type LastKnownRider, type WaitingOrder, type WaitingRider } from '@/lib/live-fleet';
+import { POOR_ACCURACY_M, SIGNAL_LABEL, signalState, sortRiders, type RiderSort, type SignalState } from '@/lib/rider-device';
+import { t } from '@/i18n/t';
 
 /** A rider pin. Workflow status / leg are derived server-side (lib/live-fleet.ts). */
 export type RiderPosition = FleetRider;
@@ -53,6 +60,18 @@ const NO_POLL_DROP_MS = 10 * 60 * 1000;
 const GROUP_ABOVE = 25;
 const GROUP_BELOW_ZOOM = 15;
 const GROUP_CELL_PX = 70;
+/** They work while the focus is in the map or the rider list, so they never catch typing elsewhere on the page. */
+const SHORTCUTS: [string, string][] = [
+  ['N', 'Next rider'],
+  ['P', 'Previous rider'],
+  ['F', 'Follow the chosen rider'],
+  ['0', 'Show everything'],
+  ['M', 'Measure a distance'],
+  ['+ −', 'Zoom (map in focus)'],
+  ['← ↑ ↓ →', 'Move the map (map in focus)'],
+  ['Esc', 'Close'],
+];
+const LAST_KNOWN_EVERY_MS = 60_000;
 const NO_ORDERS: WaitingOrder[] = [];
 const NO_ZONES: ZonePin[] = [];
 
@@ -86,6 +105,8 @@ export interface VisibleLayers {
   /** Where the current orders are going, as overlapping spots. */
   heat?: boolean;
   zones?: boolean;
+  /** Platform staff only: where off-duty riders were last. */
+  lastKnown?: boolean;
 }
 
 interface Props {
@@ -106,6 +127,9 @@ interface Props {
   statusFilter?: StatusFilter;
   /** Visible-layer toggles. Default: { branches: true, customers: false, trails: false }. */
   visibleLayers?: VisibleLayers;
+  /** Order of the rider list. */
+  sort?: RiderSort;
+  onSort?: (sort: RiderSort) => void;
   /** Orders that no rider has yet. */
   waitingOrders?: WaitingOrder[];
   /** Whether this person may use the restaurant's assign dialog. Otherwise an order links to its page. */
@@ -132,12 +156,13 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-function riderIcon(name?: string, selected = false, stale = false, heading: number | null = null) {
+function riderIcon(name: string | undefined, selected: boolean, signal: SignalState, heading: number | null) {
+  const stale = signal !== 'live';
   const label = escapeHtml((name ?? '').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase() || '🛵');
   const bg = stale ? '#9ca3af' : '#16a34a';
   const glow = stale ? 'rgba(107,114,128,.35)' : 'rgba(22,163,74,.45)';
   const ring = selected ? `box-shadow:0 0 0 4px #fbbf24,0 4px 10px ${glow}` : `box-shadow:0 4px 10px ${glow}`;
-  const caption = name ? escapeHtml(name) + (stale ? ' · signal lost' : '') : stale ? 'signal lost' : '';
+  const caption = escapeHtml([name, stale && t(SIGNAL_LABEL[signal])].filter(Boolean).join(' · '));
   const arrow = heading == null || stale ? '' : `<div style="position:absolute;inset:-12px;transform:rotate(${heading}deg)"><div style="width:0;height:0;margin:0 auto;border:6px solid transparent;border-top:0;border-bottom:9px solid ${bg}"></div></div>`;
   return L.divIcon({
     html: `
@@ -149,6 +174,16 @@ function riderIcon(name?: string, selected = false, stale = false, heading: numb
     className: '',
     iconSize: [60, 50],
     iconAnchor: [30, 17]
+  });
+}
+
+/** Small and grey: an old place, not a rider at work. */
+function lastKnownIcon() {
+  return L.divIcon({
+    html: `<div style="display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#9ca3af;border:2px dashed #fff;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.3);opacity:.85">🛵</div>`,
+    className: '',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12]
   });
 }
 
@@ -229,6 +264,8 @@ export function LiveRiderFleetMap({
   customers = [],
   statusFilter = 'ALL',
   visibleLayers = { branches: true, customers: false, trails: false },
+  sort = 'help',
+  onSort = () => {},
   isSuperAdmin = false,
   waitingOrders = NO_ORDERS,
   canAssign = false,
@@ -266,6 +303,11 @@ export function LiveRiderFleetMap({
   // re-subscribing the interval every time the selection changes.
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
+  const [now, setNow] = useState(() => Date.now());
+  const [measuring, setMeasuring] = useState(false);
+  const measuringRef = useRef(measuring);
+  measuringRef.current = measuring;
+  const [showKeys, setShowKeys] = useState(false);
 
   /** Makes the pins match `positions`, the filter and the selection. The only place that touches rider pins. */
   const syncPins = useCallback(() => {
@@ -294,15 +336,16 @@ export function LiveRiderFleetMap({
       const p = positions.current.get(id)!;
       const heading = headings.current.get(id) ?? null;
       const selected = id === selectedIdRef.current;
-      const look = [p.name, selected, p.stale, heading].join('|');
+      const signal = signalState(p.seenAt ?? p.at, Date.now());
+      const look = [p.name, selected, signal, heading].join('|');
       const m = markers.current.get(id);
       if (!m) {
-        const marker = L.marker([p.lat, p.lng], { icon: riderIcon(p.name, selected, p.stale, heading), title: p.name ?? 'Rider' }).addTo(map);
+        const marker = L.marker([p.lat, p.lng], { icon: riderIcon(p.name, selected, signal, heading), title: p.name ?? 'Rider' }).addTo(map);
         marker.on('click', () => { setFollow(true); setSelectedId(id); });
         markers.current.set(id, { marker, look, at: p });
         continue;
       }
-      if (m.look !== look) { m.marker.setIcon(riderIcon(p.name, selected, p.stale, heading)); m.look = look; }
+      if (m.look !== look) { m.marker.setIcon(riderIcon(p.name, selected, signal, heading)); m.look = look; }
       if (m.at.lat !== p.lat || m.at.lng !== p.lng) {
         glideMarker(m.marker, p);
         m.at = p;
@@ -352,6 +395,7 @@ export function LiveRiderFleetMap({
     map.on('dragstart', () => setFollow(false));
     map.on('zoomend', scheduleSync);
     map.on('click', (e) => {
+      if (measuringRef.current) return;
       setFoundOrder(null);
       setFound({ lat: e.latlng.lat, lng: e.latlng.lng, label: 'Point on the map' });
     });
@@ -517,6 +561,8 @@ export function LiveRiderFleetMap({
   useEffect(() => {
     const t = setInterval(() => {
       const now = Date.now();
+      setNow(now);
+      scheduleSync(); // late turns into lost without a new position
       let changed = false;
       for (const [id, p] of Array.from(positions.current)) {
         const seen = p.seenAt ?? p.at;
@@ -533,7 +579,6 @@ export function LiveRiderFleetMap({
         }
       }
       if (changed) {
-        scheduleSync();
         setCount(positions.current.size);
         onPositionsChange?.(Array.from(positions.current.values()));
       }
@@ -590,7 +635,8 @@ export function LiveRiderFleetMap({
           const sameState = prev && prev.lat === next.lat && prev.lng === next.lng
             && prev.stale === next.stale && prev.name === next.name && prev.status === next.status
             && prev.orderId === next.orderId && prev.activeOrders === next.activeOrders
-            && prev.at === next.at && prev.seenAt === next.seenAt
+            && prev.at === next.at && prev.seenAt === next.seenAt && prev.accuracyM === next.accuracyM
+            && JSON.stringify(prev.device) === JSON.stringify(next.device)
             && prev.dest?.lat === next.dest?.lat && prev.dest?.lng === next.dest?.lng;
           if (sameState) continue;
           place(next);
@@ -629,6 +675,83 @@ export function LiveRiderFleetMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pollUrl, onPositionsChange, onCustomersChange, onWaitingChange]);
+
+  const listed = sortRiders(Array.from(positions.current.values()).filter((p) => matchesStatus(p, statusFilter)), sort, now);
+  function select(id: string) {
+    setFollow(true);
+    setSelectedId(id);
+  }
+
+  // How far off a fix may be: for the chosen rider, and for everyone whose fix is poor. Only platform rows carry it.
+  const circles = listed.filter((r) => r.accuracyM != null && (r.riderId === selectedId || r.accuracyM > POOR_ACCURACY_M));
+  const circlesKey = circles.map((r) => [r.lat, r.lng, r.accuracyM].join()).join('|');
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !circlesKey) return;
+    const layer = L.layerGroup().addTo(map);
+    for (const c of circlesKey.split('|')) {
+      const [lat, lng, radius] = c.split(',').map(Number) as [number, number, number];
+      L.circle([lat, lng], { radius, color: '#2563eb', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(layer);
+    }
+    return () => { layer.remove(); };
+  }, [circlesKey]);
+
+  // Last known places of riders who are off duty
+  const showLastKnown = isSuperAdmin && Boolean(visibleLayers.lastKnown);
+  const [lastKnown, setLastKnown] = useState<LastKnownRider[] | null>(null);
+  useEffect(() => {
+    if (!showLastKnown) return setLastKnown(null);
+    let stopped = false;
+    const load = () => fetch('/api/platform/riders/last-known', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => { if (!stopped) setLastKnown(d.riders); })
+      .catch(() => { /* the next try is a minute away; the pins that are there carry their age */ });
+    void load();
+    const timer = setInterval(() => { if (!document.hidden) void load(); }, LAST_KNOWN_EVERY_MS);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [showLastKnown]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !lastKnown) return;
+    const layer = L.layerGroup().addTo(map);
+    for (const r of lastKnown) {
+      if (positions.current.has(r.riderId)) continue; // came on duty since
+      const label = `${r.name} · ${t(SIGNAL_LABEL.off_duty)} · ${t(formatAgo(r.at, Date.now()))}`;
+      L.marker([r.lat, r.lng], { icon: lastKnownIcon(), title: label, alt: label, zIndexOffset: -500 })
+        .bindTooltip(escapeHtml(label), { direction: 'top', offset: [0, -10] })
+        .addTo(layer);
+    }
+    return () => { layer.remove(); };
+  }, [lastKnown]);
+
+  function closePanel() {
+    setSelectedId(null);
+    setTrailPings([]);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const el = e.target as HTMLElement;
+    // A dialog opened from here is outside this element but its keys still arrive.
+    if (e.ctrlKey || e.metaKey || e.altKey || !e.currentTarget.contains(el) || el.closest('input, select, textarea')) return;
+    const step = (by: number) => {
+      if (!listed.length) return;
+      const i = listed.findIndex((r) => r.riderId === selectedId);
+      select(listed[i < 0 ? (by > 0 ? 0 : listed.length - 1) : (i + by + listed.length) % listed.length]!.riderId);
+    };
+    const keys: Record<string, () => void> = {
+      n: () => step(1),
+      p: () => step(-1),
+      f: () => { if (selectedId) setFollow((v) => !v); },
+      '0': fitAll,
+      m: () => setMeasuring((v) => !v),
+      '?': () => setShowKeys((v) => !v),
+      escape: () => { if (showKeys) setShowKeys(false); else if (measuring) setMeasuring(false); else if (selectedId) closePanel(); },
+    };
+    const act = keys[e.key.toLowerCase()];
+    if (!act) return;
+    e.preventDefault();
+    act();
+  }
 
   const selectedPos = (selectedId && positions.current.get(selectedId)) || null;
   // Customer pins carry their order's id, so the drop is known here before the food is picked up.
@@ -675,10 +798,29 @@ export function LiveRiderFleetMap({
   return (
     <div className="space-y-3">
       <SearchBox onPick={goTo} onClear={() => { setFound(null); setFoundOrder(null); }} near={() => mapRef.current?.getCenter()} />
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_280px]" onKeyDown={onKeyDown}>
       <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
         {/* z-0 keeps Leaflet's own layers under the buttons and panels. */}
         <div ref={containerRef} className="z-0 h-full w-full" />
-        <MapControls mapRef={mapRef} onFit={fitAll} />
+        <MapControls mapRef={mapRef} onFit={fitAll}>
+          <PillButton onClick={() => setMeasuring((v) => !v)} title="Measure a distance" pressed={measuring}><Ruler className="size-4" /></PillButton>
+          <PillButton onClick={() => setShowKeys((v) => !v)} title="Keyboard shortcuts" pressed={showKeys}><Keyboard className="size-4" /></PillButton>
+        </MapControls>
+        {measuring && <MeasureTool mapRef={mapRef} onClose={() => setMeasuring(false)} />}
+        {showKeys && (
+          <section aria-label="Keyboard shortcuts" className="absolute left-3 top-14 z-[450] w-64 rounded-xl border bg-card p-3 text-xs shadow-lg">
+            <h3 className="mb-1.5 text-sm font-medium">Keyboard shortcuts</h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              {SHORTCUTS.map(([key, label]) => (
+                <div key={key} className="contents">
+                  <dt><kbd className="rounded border bg-muted px-1.5 font-mono">{key}</kbd></dt>
+                  <dd>{label}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-2 text-muted-foreground">Click the map or the rider list first.</p>
+          </section>
+        )}
         <StyleToggle onChange={(id) => basemapRef.current?.setStyle(id)} />
         <div className="absolute top-3 left-3 right-16 z-[400] flex flex-wrap items-center gap-2 pointer-events-none">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-medium shadow">
@@ -731,7 +873,7 @@ export function LiveRiderFleetMap({
               lng: selectedPos.lng,
               at: selectedPos.at,
               seenAt: selectedPos.seenAt,
-              stale: selectedPos.stale,
+              device: selectedPos.device,
               status: selectedPos.status,
               orderId: selectedPos.orderId
             }}
@@ -741,7 +883,7 @@ export function LiveRiderFleetMap({
             onFollow={setFollow}
             trailVisible={panelTrailOn}
             onToggleTrail={(next) => setPanelTrailOn(next)}
-            onClose={() => { setSelectedId(null); setTrailPings([]); }}
+            onClose={closePanel}
             onPings={(pings) => setTrailPings(pings)}
           />
         )}
@@ -755,11 +897,13 @@ export function LiveRiderFleetMap({
           pings={trailPings}
         />
       </div>
+      <RiderList riders={listed} sort={sort} onSort={onSort} selectedId={selectedId} onSelect={select} showDevice={isSuperAdmin} now={now} height={height} />
+      </div>
       {found && (
         <FoundPlacePanel
           place={found}
           riders={Array.from(positions.current.values())}
-          onSelectRider={(id) => { setFollow(true); setSelectedId(id); }}
+          onSelectRider={select}
           freeOnly={Boolean(foundOrder)}
           emptyText={foundOrder && canAssign ? 'This map shows only riders already on your orders. “Choose a rider” lists everyone who can take it.' : undefined}
           action={foundOrder && (canAssign ? (

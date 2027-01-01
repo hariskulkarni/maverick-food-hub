@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { batteryLevel, deviceReason, helpRank, signalState, type DeviceHealth } from '@/lib/rider-device';
+import { describe, expect, it, vi } from 'vitest';
+import { batteryLevel, deviceReason, helpRank, signalState, sortRiders, type DeviceHealth } from '@/lib/rider-device';
+import type { FleetRider } from '@/lib/live-fleet';
+
+vi.mock('leaflet', () => ({ default: {} }));
 
 const NOW = Date.parse('2027-01-01T12:00:00Z');
 const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
@@ -70,4 +73,30 @@ it('who needs help first', () => {
     { id: 'lost', state: 'lost' as const, device: ok },
   ];
   expect([...rows].sort((a, b) => helpRank(a, NOW) - helpRank(b, NOW)).map((r) => r.id)).toEqual([...rows].reverse().map((r) => r.id));
+});
+
+it('the rider list: needs help first, by work, by name', () => {
+  const r = (riderId: string, name: string, over: Partial<FleetRider>): FleetRider => ({ riderId, name, lat: 1, lng: 1, at: ago(5), seenAt: ago(5), status: 'IDLE', ...over }) as FleetRider;
+  const riders = [r('1', 'Chitra', {}), r('2', 'Anil', { status: 'PICKED_UP' }), r('3', 'Bala', { seenAt: ago(900) })];
+  const names = (s: 'help' | 'work' | 'name') => sortRiders(riders, s, NOW).map((x) => x.name);
+  expect(names('help')).toEqual(['Bala', 'Anil', 'Chitra']);
+  expect(names('work')).toEqual(['Anil', 'Bala', 'Chitra']);
+  expect(names('name')).toEqual(['Anil', 'Bala', 'Chitra']);
+});
+
+it('measured length adds up the parts; fewer than two points is nothing', async () => {
+  const { lengthKm } = await import('@/components/map/measure-tool');
+  const a = { lat: 17, lng: 78 }, b = { lat: 17.01, lng: 78 };
+  expect(lengthKm([])).toBe(0);
+  expect(lengthKm([a])).toBe(0);
+  expect(lengthKm([a, b])).toBeCloseTo(1.11, 1);
+  expect(lengthKm([a, b, a])).toBeCloseTo(2 * lengthKm([a, b]), 6);
+});
+
+it('a saved map view with anything odd falls back to the default', async () => {
+  const { readView } = await import('@/components/live-tracking/live-platform-client');
+  const fallback = readView(null, []);
+  for (const bad of ['{', '5', '[]', '{"status":"X","branchId":"gone","layers":{"trails":"yes"},"sort":"z"}']) expect(readView(bad, ['b1'])).toEqual(fallback);
+  expect(readView('{"status":"IDLE","branchId":"b1","layers":{"trails":true},"sort":"name"}', ['b1']))
+    .toEqual({ status: 'IDLE', branchId: 'b1', layers: { ...fallback.layers, trails: true }, sort: 'name' });
 });

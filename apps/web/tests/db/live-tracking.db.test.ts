@@ -27,6 +27,7 @@ import { runHeartbeatSweep } from '@/server/rider-heartbeat';
 import { loadFleetSnapshot } from '@/server/live-fleet';
 import { computeFleetStats } from '@/lib/live-fleet';
 import { loadDeviceRows } from '@/server/rider-insights/devices';
+import { GET as lastKnown } from '@/app/api/platform/riders/last-known/route';
 import { GET as orderLocation } from '@/app/api/orders/[id]/location/route';
 import { approveAllKyc, makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
 
@@ -165,5 +166,26 @@ describe('phone status is for platform staff only', () => {
     const seenByCustomer = await (await orderLocation(new Request('http://t/x') as any, { params: Promise.resolve({ id: order.id }) })).json();
     expect(seenByCustomer).toEqual({ rider: { lat: 18.52, lng: 73.85 } });
     expect(JSON.stringify([restaurant, seenByCustomer])).not.toMatch(/Secretphone|accuracy|device|battery|permission|queued/i);
+  });
+});
+
+describe('last known places', () => {
+  it('lists off-duty riders with the age of the fix, to platform staff only', async () => {
+    const [off, on, old] = [await onlineRider(), await onlineRider(), await onlineRider()];
+    for (const [r, minutesAgo, isOnline] of [[off, 30, false], [on, 1, true], [old, 91 * 24 * 60, false]] as const) {
+      await prisma.riderProfile.update({ where: { id: r.profile.id }, data: { isOnline, currentLat: 18.5, currentLng: 73.8 } });
+      await prisma.riderHeartbeat.update({ where: { riderId: r.profile.id }, data: { lastLocationAt: new Date(Date.now() - minutesAgo * 60_000) } });
+    }
+    for (const role of ['ADMIN', 'RIDER', 'CUSTOMER']) {
+      session = { user: { id: 'x', role } };
+      expect((await lastKnown()).status).toBe(403);
+    }
+    session = { user: { id: 'x', role: 'SUPER_ADMIN' } };
+    const { riders } = await (await lastKnown()).json();
+    const ids = riders.map((r: { riderId: string }) => r.riderId);
+    expect(ids).toContain(off.profile.id);
+    expect(ids).not.toContain(on.profile.id);
+    expect(ids).not.toContain(old.profile.id);
+    expect(Date.now() - Date.parse(riders.find((r: { riderId: string }) => r.riderId === off.profile.id).at)).toBeGreaterThan(29 * 60_000);
   });
 });

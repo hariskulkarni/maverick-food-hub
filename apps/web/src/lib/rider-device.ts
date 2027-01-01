@@ -4,7 +4,7 @@
  * only: this never goes into a restaurant's or a customer's response.
  * It explains silence; nothing here changes a rider's offers, pay or score.
  */
-import { RIDER_SIGNAL_STALE_MS } from '@/lib/live-fleet';
+import { RIDER_SIGNAL_STALE_MS, type FleetRider } from '@/lib/live-fleet';
 
 export const SIGNAL_LOST_MS = 5 * 60_000;
 /** A fix less accurate than this is drawn as a circle and left out of trails. */
@@ -107,4 +107,25 @@ export function helpRank(
   if (r.state === 'late') return 2;
   if (batteryLevel(r.device) === 'urgent') return 4;
   return code ? 5 : 6;
+}
+
+export type RiderSort = 'help' | 'name' | 'work';
+
+const WORK: Record<string, number> = { PICKED_UP: 0, ACCEPTED: 1, PENDING: 2, IDLE: 3 };
+
+/** The rider list beside the live map. */
+export function sortRiders(riders: FleetRider[], sort: RiderSort, now: number): FleetRider[] {
+  const rank = (r: FleetRider) =>
+    sort === 'name' ? 0
+    : sort === 'work' ? WORK[r.status ?? 'IDLE'] ?? 3
+    : helpRank({ state: signalState(r.seenAt ?? r.at, now), device: r.device }, now);
+  return [...riders].sort((a, b) => rank(a) - rank(b) || (a.name ?? '').localeCompare(b.name ?? '') || a.riderId.localeCompare(b.riderId));
+}
+
+export function networkLabel(type: string | null, gen?: string | null): string {
+  if (!type) return 'Network —';
+  if (type === 'CELLULAR') return gen ? `Mobile data ${gen.toUpperCase()}` : 'Mobile data';
+  if (type === 'WIFI') return 'Wi-Fi';
+  if (type === 'NONE') return 'No connection';
+  return type.charAt(0) + type.slice(1).toLowerCase();
 }

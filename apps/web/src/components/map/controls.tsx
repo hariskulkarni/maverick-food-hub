@@ -19,15 +19,20 @@ export interface MapControlsProps {
   onFit?: () => void;
   /** Override the recenter zoom level (default 15). */
   recenterZoom?: number;
+  /** More buttons (PillButton) under the others. */
+  children?: React.ReactNode;
 }
 
-function PillButton({
+export function PillButton({
   onClick,
   title,
+  pressed,
   children
 }: {
   onClick: () => void;
   title: string;
+  /** For a button that switches something on and off. */
+  pressed?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -36,14 +41,15 @@ function PillButton({
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="grid size-11 place-items-center rounded-full bg-white text-gray-700 shadow-md ring-1 ring-black/5 transition hover:bg-gray-50 active:scale-95"
+      aria-pressed={pressed}
+      className="grid size-11 place-items-center rounded-full bg-white text-gray-700 shadow-md ring-1 ring-black/5 transition hover:bg-gray-50 active:scale-95 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
     >
       {children}
     </button>
   );
 }
 
-export function MapControls({ mapRef, onFit, recenterZoom = 15 }: MapControlsProps) {
+export function MapControls({ mapRef, onFit, recenterZoom = 15, children }: MapControlsProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const meRef = useRef<L.CircleMarker | null>(null);
 
@@ -131,6 +137,7 @@ export function MapControls({ mapRef, onFit, recenterZoom = 15 }: MapControlsPro
             {isFullscreen ? <Shrink className="size-4" /> : <Maximize2 className="size-4" />}
           </PillButton>
         )}
+        {children}
       </div>
     </div>
   );
