@@ -9,13 +9,14 @@
 import { prisma } from '@/server/db';
 
 /**
- * Resolve the first active branch for a restaurant slug. Returns the branch +
+ * Resolve the branch the customer chose, or the first active one, for a restaurant slug. Returns the branch +
  * the dine-in config snapshot the reservation flow needs (deposit, discount,
  * default duration, whether dine-in is even enabled). Returns null when the
- * slug is unknown / inactive or the restaurant has no active branch — callers
+ * slug is unknown / inactive or the restaurant has no such active branch (a
+ * chosen one must be its own) — callers
  * turn that into a 404.
  */
-export async function resolveBranchForSlug(slug: string) {
+export async function resolveBranchForSlug(slug: string, branchId?: string | null) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug },
     select: {
@@ -30,7 +31,7 @@ export async function resolveBranchForSlug(slug: string) {
   if (!restaurant || restaurant.status !== 'ACTIVE') return null;
 
   const branch = await prisma.branch.findFirst({
-    where: { restaurantId: restaurant.id, isActive: true },
+    where: { restaurantId: restaurant.id, isActive: true, ...(branchId ? { id: branchId } : {}) },
     orderBy: { createdAt: 'asc' },
     select: { id: true, hours: true },
   });

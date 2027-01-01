@@ -5,6 +5,7 @@ import { CheckoutForm } from './checkout-form';
 import { checkoutGateway, youpiEnabledForRestaurant } from '@/server/payments';
 import { welcomeUrl } from '@/lib/onboarding';
 import { branchOrdering } from '@/server/branch-pause';
+import { customerBranches } from '@/server/customer-branch';
 import { isBranchOpenAt } from '@/server/operating-hours';
 
 export const metadata = { title: 'Checkout' };
@@ -53,6 +54,7 @@ export default async function CheckoutPage({
   if (!branch) redirect('/restaurants');
   const ordering = await branchOrdering(branch);
   const open = isBranchOpenAt(branch.hours, new Date());
+  const manyBranches = (await customerBranches(branch.restaurantId)).length > 1;
   const addresses = await prisma.address.findMany({ where: { userId: session.user.id }, orderBy: { isDefault: 'desc' } });
   const wallet = await prisma.wallet.findUnique({ where: { userId: session.user.id } });
   const loyalty = await prisma.loyaltyAccount.findUnique({ where: { userId: session.user.id } });
@@ -85,6 +87,7 @@ export default async function CheckoutPage({
   return (
     <div className="container py-8">
       <h1 className="display text-2xl font-semibold mb-4">Checkout</h1>
+      {manyBranches && <p className="-mt-2 mb-4 text-sm text-muted-foreground">Ordering from branch: <span className="font-medium text-foreground" translate="no">{branch.name}, {branch.line1}, {branch.city}</span></p>}
       <CheckoutForm
         key={branch.id}
         branchId={branch.id}

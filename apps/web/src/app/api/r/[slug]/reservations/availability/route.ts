@@ -2,9 +2,9 @@
  * GET /api/r/[slug]/reservations/availability
  *
  * Public availability check — returns the free tables at the slug's active
- * branch for a given party size + slot. No auth required: anyone browsing the
+ * branch (or its own active `branchId`) for a given party size + slot. No auth required: anyone browsing the
  * storefront can probe availability before signing in to book. The branch is
- * still resolved safely by slug (we never accept a branchId from the client).
+ * still resolved safely by slug: a branchId of another restaurant is a 404.
  *
  * Query params:
  *   partySize    (int, required)
@@ -22,7 +22,7 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const branch = await resolveBranchForSlug(slug);
+  const branch = await resolveBranchForSlug(slug, req.nextUrl.searchParams.get('branchId'));
   if (!branch) return Response.json({ error: 'Restaurant not found' }, { status: 404 });
   if (!branch.dineInEnabled) {
     return Response.json({ error: 'Reservations are not available here', dineInEnabled: false }, { status: 200 });

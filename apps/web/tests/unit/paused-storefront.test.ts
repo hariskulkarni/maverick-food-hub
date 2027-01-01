@@ -11,7 +11,7 @@ vi.mock('@/server/db', () => {
   return {
     prisma: {
       restaurant: { findUnique: async () => h.restaurant, count: async () => 0 },
-      branch: { findFirst: async ({ where }: any) => (where.isActive === undefined || where.isActive === h.branch.isActive ? h.branch : null) },
+      branch: { findMany: none, findFirst: async ({ where }: any) => (where.isActive === undefined || where.isActive === h.branch.isActive ? h.branch : null) },
       offer: { findMany: none },
       category: { findMany: none },
       combo: { findMany: none },

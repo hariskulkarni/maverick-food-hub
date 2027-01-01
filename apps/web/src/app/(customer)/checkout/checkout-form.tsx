@@ -228,7 +228,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     let cancelled = false;
     (async () => {
       try {
-        const r = await fetch(`/api/r/${fulfillment.restaurantSlug}/freebies?subtotal=${subtotal}`, { cache: 'no-store' });
+        const r = await fetch(`/api/r/${fulfillment.restaurantSlug}/freebies?subtotal=${subtotal}&branchId=${encodeURIComponent(branchId)}`, { cache: 'no-store' });
         const j = await r.json();
         if (!cancelled) {
           setFreebie(j.allowFreebies ? { qualifying: j.qualifying, nextThreshold: j.nextThreshold } : null);
@@ -238,7 +238,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       }
     })();
     return () => { cancelled = true; };
-  }, [subtotal, fulfillment.restaurantSlug]);
+  }, [subtotal, fulfillment.restaurantSlug, branchId]);
 
   if (placedStatusHref) {
     return (

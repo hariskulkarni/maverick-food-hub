@@ -36,6 +36,7 @@ import { cleanRow } from '@/lib/clean-text';
 import { publicFssai } from '@/lib/public-fssai';
 import { fssaiBlocker } from '@/server/food-license';
 import { branchOrdering, STAFF_BRANCH_ORDER } from '@/server/branch-pause';
+import { branchChoices, customerBranches, type BranchOption } from '@/server/customer-branch';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
 // Inline result type — readable enough; callers destructure what they need.
@@ -45,6 +46,8 @@ export interface RestaurantPageData {
   // — see existing `as any` casts in page.tsx).
   restaurant: any;
   branch: any;
+  /** The branches to choose from; empty unless there are two or more. */
+  branches: BranchOption[];
 
   // Storefront CMS
   cms: StorefrontConfig;
@@ -151,8 +154,16 @@ export async function loadRestaurantPageData(slug: string, query = ''): Promise<
     orderBy: STAFF_BRANCH_ORDER, // a paused branch is inactive, but its menu stays visible
     include: { hours: { orderBy: { dayOfWeek: 'asc' } } } as any,
   } as any) as any;
+  const usable = await customerBranches(restaurant.id);
+  const params = new URLSearchParams(query);
+  const wanted = params.get('branch');
+  // A branch of another restaurant, or one that is paused, empty or gone, is not served.
+  if (wanted && !usable.some((b) => b.id === wanted)) {
+    params.delete('branch');
+    redirect(`/r/${slug}${params.size ? `?${params}` : ''}`);
+  }
   // A new branch without dishes must not replace the menu of a paused one.
-  const branch = (await branchWhere({ menuItems: { some: {} } })) ?? (await branchWhere({}));
+  const branch = (wanted && (await branchWhere({ id: wanted }))) || (await branchWhere({ menuItems: { some: {} } })) || (await branchWhere({}));
   if (!branch) return notFound();
 
   const now = new Date();
@@ -316,6 +327,7 @@ export async function loadRestaurantPageData(slug: string, query = ''): Promise<
   return {
     restaurant,
     branch,
+    branches: branchChoices(usable, branch),
     cms,
     themeVars,
     heroSlides,

@@ -4,6 +4,7 @@ import { prisma } from '@/server/db';
 import { pricing } from '@/server/pricing';
 import { firstOrderUsed } from '@/server/offers';
 import { countOrders, couponAmounts, resolveDiscounts } from '@/server/discounts';
+import { customerBranches } from '@/server/customer-branch';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
 import { PIN_REQUIRED, radiusRefusal } from '@/server/checkout-rules';
 import { resolveLineSelections } from '@/server/menu-selections';
@@ -213,6 +214,8 @@ export async function quoteCart(body: QuoteInput) {
     code,
     /** The price of one of each line, in the order sent. */
     unitPrices: lines.map((l) => l.unitPrice),
-    offerList: list
+    offerList: list,
+    /** For the cart, and only when the customer could have chosen another branch. */
+    branchName: body.listOffers && !body.phoneOrder && (await customerBranches(branch.restaurantId)).length > 1 ? `${branch.name}, ${branch.line1}, ${branch.city}` : null
   };
 }
