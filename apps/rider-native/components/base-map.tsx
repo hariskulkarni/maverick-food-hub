@@ -2,9 +2,9 @@
  * The one map of the app: MapLibre with OpenFreeMap tiles, on Android and iOS,
  * with no key. Also the pins and the route line that every map draws.
  */
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import { GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
+import { GeoJSONSource, Layer, Map, Marker, type MapRef } from '@maplibre/maplibre-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, font, spacing } from '../lib/theme';
 import type { LatLng } from '../lib/geo';
@@ -14,13 +14,18 @@ export function BaseMap({
   children,
   inPage = true,
   onLongPress,
+  night,
+  mapRef,
 }: {
   children: ReactNode;
   /** False for a map that fills the screen. */
   inPage?: boolean;
   onLongPress?: (p: LatLng) => void;
+  /** The dark map. Without it the time of day decides. */
+  night?: boolean;
+  mapRef?: Ref<MapRef>;
 }) {
-  const mapStyle = useMapStyle();
+  const mapStyle = useMapStyle(night);
   if (!mapStyle) {
     return (
       <View style={styles.waiting}>
@@ -31,6 +36,7 @@ export function BaseMap({
   return (
     <View style={styles.fill}>
       <Map
+        ref={mapRef}
         style={styles.fill}
         mapStyle={mapStyle}
         // The faster view does not scroll or round its corners with the page on Android.
