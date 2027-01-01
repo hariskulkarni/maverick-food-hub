@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { validatePinCode } from '@/lib/onboarding/validators';
 import { optionalString } from '@/server/zod-helpers';
 
 // Per-user data: never cache the response anywhere (browser, proxy, CDN). This
@@ -23,7 +24,7 @@ const CreateBody = z.object({
   line2: z.string().max(200).optional().nullable(),
   city: z.string().min(1).max(60),
   state: z.string().max(60).optional().nullable(),
-  postalCode: z.string().min(3).max(12),
+  postalCode: z.string().trim().max(12),
   country: optionalString(2),
   latitude: z.number().min(-90).max(90).optional().nullable(),
   longitude: z.number().min(-180).max(180).optional().nullable(),
@@ -53,6 +54,8 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'invalid', issues: parsed.error.flatten() }, { status: 400 });
   }
   const data = parsed.data;
+  const badPin = validatePinCode(data.postalCode);
+  if (badPin) return Response.json({ error: badPin, message: badPin }, { status: 400 });
 
   const created = await prisma.$transaction(async (tx) => {
     if (data.isDefault) {

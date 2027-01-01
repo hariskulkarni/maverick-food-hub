@@ -103,14 +103,3 @@ export const CUISINES = [
 ] as const;
 export type Cuisine = (typeof CUISINES)[number];
 export const MAX_CUISINES = 5;
-
-export function isCuisine(v: string): v is Cuisine {
-  return (CUISINES as readonly string[]).includes(v);
-}
-
-/** Toggle a cuisine; refuses (returns the same list) beyond MAX_CUISINES. */
-export function toggleCuisine(selected: readonly string[], c: string): string[] {
-  if (selected.includes(c)) return selected.filter((x) => x !== c);
-  if (!isCuisine(c) || selected.length >= MAX_CUISINES) return [...selected];
-  return [...selected, c];
-}

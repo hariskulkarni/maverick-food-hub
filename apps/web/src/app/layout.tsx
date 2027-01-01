@@ -42,18 +42,15 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: brand.name, statusBarStyle: 'default' },
   icons: { icon: '/icon.svg', apple: '/icon-180.png' },
+  // No title or description here or under twitter: Next then uses those of the page being shared.
   openGraph: {
     type: 'website',
     siteName: brand.name,
-    title: brand.name,
-    description: brand.tagline,
     url: 'https://flavrly.in',
     locale: 'en_IN'
   },
   twitter: {
-    card: 'summary_large_image',
-    title: brand.name,
-    description: brand.tagline
+    card: 'summary_large_image'
   }
 };
 

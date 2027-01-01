@@ -62,7 +62,7 @@ export function EarningsCalculator() {
       {/* Sliders */}
       <div className="rounded-3xl border bg-card p-6 md:p-8 shadow-sm space-y-6">
         <SliderRow label="Distance" value={`${km} km`} hint="Restaurant → customer">
-          <input type="range" min={1} max={12} step={0.5} value={km} onChange={(e) => setKm(Number(e.target.value))}
+          <input type="range" aria-label="Distance" aria-valuetext={`${km} km`} min={1} max={12} step={0.5} value={km} onChange={(e) => setKm(Number(e.target.value))}
             className="w-full accent-primary" />
         </SliderRow>
 
