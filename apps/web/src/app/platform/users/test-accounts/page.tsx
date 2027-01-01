@@ -28,7 +28,7 @@ export default async function TestAccountsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-5 max-w-3xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-7xl">
       <header>
         <h1 className="display text-2xl sm:text-3xl font-semibold flex items-center gap-2">
           <FlaskConical className="size-6 sm:size-7 text-primary" /> Test accounts

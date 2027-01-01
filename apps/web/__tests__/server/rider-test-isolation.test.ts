@@ -58,16 +58,16 @@ describe('test isolation rule', () => {
   });
 
   it('DB filter mirrors the predicate', () => {
-    expect(riderTestSideFilter(order(true))).toEqual({ user: { isTestAccount: true } });
-    expect(riderTestSideFilter(order(false))).toEqual({ user: { isTestAccount: false } });
+    expect(riderTestSideFilter(order(true))).toEqual({ user: { deletedAt: null, suspendedAt: null, isTestAccount: true } });
+    expect(riderTestSideFilter(order(false))).toEqual({ user: { deletedAt: null, suspendedAt: null, isTestAccount: false } });
   });
 
   it('new-order push only targets riders on the order side', async () => {
     h.order = { customer: { isTestAccount: false }, branch: { restaurant: { id: 'r1', riderDispatchMode: 'FLEET_ONLY' } } };
     await targetRidersForNewOrder('o1');
-    expect(h.riderWhere.user).toEqual({ isTestAccount: false });
+    expect(h.riderWhere.user).toEqual({ deletedAt: null, suspendedAt: null, isTestAccount: false });
     h.order = { customer: { isTestAccount: true }, branch: { restaurant: { id: 'r1', riderDispatchMode: 'FLEET_ONLY' } } };
     await targetRidersForNewOrder('o2');
-    expect(h.riderWhere.user).toEqual({ isTestAccount: true });
+    expect(h.riderWhere.user).toEqual({ deletedAt: null, suspendedAt: null, isTestAccount: true });
   });
 });

@@ -17,7 +17,7 @@ export default async function ReviewsAnalyticsPage() {
   const maxDist = Math.max(1, ...Object.values(d.distribution));
   const maxTrend = Math.max(1, ...d.trend.map((t) => t.count));
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-4 sm:p-6 max-w-7xl space-y-6">
       <header>
         <h1 className="display text-2xl font-semibold">Review analytics</h1>
         <p className="text-sm text-muted-foreground">All restaurants · last 30 days · in-app feedback and Google reviews.</p>

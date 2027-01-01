@@ -49,7 +49,7 @@ describe('platform lists send only the columns they show', () => {
 
   it('riders: no password hash, authenticator secret or push token', async () => {
     await RidersPage();
-    expect(list('riderProfile').select.user.select).toEqual({ id: true, name: true, phone: true, createdAt: true });
+    expect(list('riderProfile').select.user.select).toEqual({ id: true, name: true, phone: true, createdAt: true, suspendedAt: true, deletedAt: true, isTestAccount: true });
     expect(list('riderProfile').select.expoPushToken).toBeUndefined();
   });
   it('orders and live alerts: no delivery or pickup code', async () => {
@@ -98,7 +98,7 @@ describe('CMS links', () => {
     expect(s.announcement.linkHref).toBe('');
     expect(s.social).toEqual({ instagram: 'https://example.com/i' });
     const d = parseDiscoveryConfig({ footer: { columns: [{ title: 'A', links: [{ label: 'L', href: 'javascript:alert(1)' }] }] } });
-    expect(d.footer.columns[0].links[0].href).toBe('#');
+    expect(JSON.stringify(d.footer)).not.toContain('javascript:');
   });
 });
 

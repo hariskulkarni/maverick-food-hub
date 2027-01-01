@@ -23,7 +23,7 @@ export default async function PlatformYoupiPage() {
   ]);
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
       <header>
         <h1 className="display text-2xl sm:text-3xl font-semibold">Flavrly PG</h1>
         <p className="text-sm text-muted-foreground mt-1">

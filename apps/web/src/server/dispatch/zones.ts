@@ -12,6 +12,7 @@
  */
 import { latLngToCell } from 'h3-js';
 import { AssignmentStatus, FulfillmentType, OrderStatus } from '@prisma/client';
+import { ONLINE_RIDER } from '../active-rider';
 import { prisma } from '../db';
 
 export const H3_RES = 8;
@@ -68,7 +69,7 @@ export async function runZoneSnapshot(now: Date = new Date()): Promise<{ bucketA
       take: 5000,
     }),
     prisma.riderProfile.findMany({
-      where: { isOnline: true, approvedAt: { not: null }, user: { isTestAccount: false } },
+      where: ONLINE_RIDER,
       select: {
         currentLat: true,
         currentLng: true,

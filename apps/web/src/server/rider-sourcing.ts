@@ -13,6 +13,7 @@
  * the claim endpoint, and the push-notification fan-out all funnel through it
  * so the policy can never drift between read-paths and write-paths.
  */
+import { ACTIVE_USER } from './active-rider';
 import { prisma } from './db';
 import { RiderType, RiderDispatchMode } from '@prisma/client';
 import { resolveGroupContext } from './group-scope';
@@ -125,12 +126,12 @@ export function testIsolationAllows(riderIsTest: boolean, order: Pick<OrderWithR
 }
 
 /**
- * Prisma `RiderProfile` filter for the riders on an order's side of the test
+ * Prisma `RiderProfile` filter for active riders on an order's side of the test
  * isolation — use it wherever riders are *queried* for an order (push fan-out,
  * JIT supply) so the DB filter and `testIsolationAllows` can't drift.
  */
 export function riderTestSideFilter(order: Pick<OrderWithRestaurant, 'customer'>) {
-  return { user: { isTestAccount: Boolean(order.customer?.isTestAccount) } } as const;
+  return { user: { ...ACTIVE_USER, isTestAccount: Boolean(order.customer?.isTestAccount) } } as const;
 }
 
 /**

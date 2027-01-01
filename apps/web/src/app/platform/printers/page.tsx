@@ -10,7 +10,7 @@ export default async function PlatformPrintersPage() {
   // Owner's rule: admin assistants only, as for phone orders.
   if (user.role !== 'ADMIN_ASSIST') notFound();
   return (
-    <div className="space-y-4 p-4 sm:p-6">
+    <div className="space-y-4 p-4 sm:p-6 max-w-7xl">
       <h1 className="display text-2xl font-semibold">Printers</h1>
       <AssistantPrinters />
     </div>

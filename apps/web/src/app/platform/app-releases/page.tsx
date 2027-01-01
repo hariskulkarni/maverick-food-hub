@@ -20,7 +20,7 @@ export default async function AppReleasesPage() {
     take: 200,
   });
   return (
-    <div className="max-w-6xl space-y-6 p-4 sm:p-6">
+    <div className="max-w-7xl space-y-6 p-4 sm:p-6">
       <header>
         <h1 className="display text-3xl font-semibold">Rider app releases</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">

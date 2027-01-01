@@ -5,7 +5,8 @@
  * Who is on the map:
  *   - platform scope: every rider flagged online, plus any rider still working
  *     an active order even if the online flag dropped (a delivery in progress
- *     must never disappear from ops).
+ *     must never disappear from ops). A suspended rider is there only for
+ *     such an order, labelled SUSPENDED and not counted.
  *   - branch scope (restaurant admin): riders with a live assignment on one of
  *     the given branches.
  * Each rider carries the real GPS-fix time, a "signal lost" flag and the leg
@@ -16,6 +17,7 @@
  * Pre-launch test riders are included with a "TEST" label and `isTest`, so the
  * team can watch them during testing; the fleet numbers never count them.
  */
+import { ACTIVE_USER } from './active-rider';
 import { prisma } from './db';
 import { resolveGroupContext } from './group-scope';
 import { staffCustomerName } from '@/lib/phone-order';
@@ -33,9 +35,10 @@ export interface FleetSnapshot {
   waiting: WaitingRider[];
 }
 
-/** Map label: test riders are visibly marked so nobody mistakes them for fleet. */
-export function fleetName(name: string | null | undefined, isTest: boolean): string {
+/** Map label: test and suspended riders are visibly marked so nobody mistakes them for fleet. */
+export function fleetName(name: string | null | undefined, isTest: boolean, suspended = false): string {
   const base = name?.trim() || 'Rider';
+  if (suspended) return `SUSPENDED · ${base}`;
   return isTest ? `TEST · ${base}` : base;
 }
 
@@ -50,14 +53,14 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
   const profiles = await prisma.riderProfile.findMany({
     where: branchScoped
       ? { assignments: { some: assignmentWhere } }
-      : { OR: [{ isOnline: true }, { assignments: { some: assignmentWhere } }] },
+      : { OR: [{ isOnline: true, user: ACTIVE_USER }, { assignments: { some: assignmentWhere } }] },
     select: {
       id: true,
       isOnline: true,
       currentLat: true,
       currentLng: true,
       updatedAt: true,
-      user: { select: { name: true, isTestAccount: true } },
+      user: { select: { name: true, isTestAccount: true, suspendedAt: true } },
       assignments: {
         where: assignmentWhere,
         orderBy: { assignedAt: 'desc' },
@@ -98,12 +101,14 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
     const working = p.assignments.some(isLiveAssignment);
     if (!working && (branchScoped || !p.isOnline)) continue;
     const isTest = Boolean(p.user?.isTestAccount);
+    const suspended = Boolean(p.user?.suspendedAt);
     const hb = hbById.get(p.id) ?? null;
     const live = deriveRiderLive(
       {
         id: p.id,
-        name: fleetName(p.user?.name, isTest),
+        name: fleetName(p.user?.name, isTest, suspended),
         isTest,
+        suspended,
         currentLat: p.currentLat,
         currentLng: p.currentLng,
         updatedAt: p.updatedAt,
@@ -113,6 +118,7 @@ export async function loadFleetSnapshot(opts: { branchIds?: string[] } = {}): Pr
       now,
     );
     if (!live) {
+      if (suspended) continue; // not online; live ops has the alert for the order
       // Online but nothing to plot — list them instead of dropping them.
       const seen = hb?.lastSeenAt ?? null;
       waiting.push({

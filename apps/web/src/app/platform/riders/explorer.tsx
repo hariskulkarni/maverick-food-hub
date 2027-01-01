@@ -8,12 +8,15 @@ import { Badge } from '@/components/ui/badge';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { CallLogBlock } from '@/components/admin/call-log-block';
 import { toast } from 'sonner';
+import { ratingText } from '@/lib/rider-rating-text';
 import { Search, X, Bike, Phone, Star, Wallet, Plus, Minus, Save, Loader2, MapPin, Activity } from 'lucide-react';
 import { PayoutOverridePanel } from './payout-override-panel';
 
 interface RiderRow {
   id: string;
-  user: { id: string; name: string | null; phone: string | null };
+  user: { id: string; name: string | null; phone: string | null; suspendedAt: string | null; deletedAt: string | null; isTestAccount: boolean };
+  /** Approved, not suspended, deleted or a test account (server/active-rider.ts). */
+  active: boolean;
   branch?: { name: string } | null;
   vehicleType: string;
   vehicleNumber: string | null;
@@ -21,7 +24,8 @@ interface RiderRow {
   currentLat: number | null;
   currentLng: number | null;
   currentLoad: number;
-  rating: number;
+  /** null until the first customer rating. */
+  rating: number | null;
   totalDeliveries: number;
   totalEarnings: any;
   totalTips: any;
@@ -30,21 +34,18 @@ interface RiderRow {
   training?: { missing: number; overdue: number; titles: string[] };
 }
 
-const FILTERS = ['ALL', 'ONLINE', 'OFFLINE', 'UNAPPROVED', 'TRAINING'] as const;
+const FILTERS = ['ACTIVE', 'ONLINE', 'OFFLINE', 'UNAPPROVED', 'SUSPENDED', 'TRAINING', 'ALL'] as const;
 
 export function RidersExplorer({ initial }: { initial: RiderRow[] }) {
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<typeof FILTERS[number]>('ALL');
+  const [filter, setFilter] = useState<typeof FILTERS[number]>('ACTIVE');
   const [vehicle, setVehicle] = useState<string>('ALL');
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase();
     return initial.filter((r) => {
-      if (filter === 'ONLINE' && !r.isOnline) return false;
-      if (filter === 'OFFLINE' && r.isOnline) return false;
-      if (filter === 'UNAPPROVED' && r.approvedAt) return false;
-      if (filter === 'TRAINING' && !r.training?.missing) return false;
+      if (!inFilter(r, filter)) return false;
       if (vehicle !== 'ALL' && r.vehicleType !== vehicle) return false;
       if (ql) {
         const hay = `${r.user.name ?? ''} ${r.user.phone ?? ''} ${r.vehicleNumber ?? ''}`.toLowerCase();
@@ -70,8 +71,8 @@ export function RidersExplorer({ initial }: { initial: RiderRow[] }) {
               <option value="ALL">All vehicles</option>
               {vehicles.map((v) => <option key={v} value={v}>{v}</option>)}
             </select>
-            <div className="flex items-center gap-1 ml-auto">
-              {FILTERS.map((f) => <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>{prettyFilter(f)}</Chip>)}
+            <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
+              {FILTERS.map((f) => <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>{prettyFilter(f)}{(f === 'UNAPPROVED' || f === 'SUSPENDED') && <span className="ml-1 tabular-nums">{initial.filter((r) => inFilter(r, f)).length}</span>}</Chip>)}
             </div>
           </div>
           <div className="text-xs text-muted-foreground">{filtered.length} rider{filtered.length === 1 ? '' : 's'} match</div>
@@ -96,7 +97,7 @@ function RiderCard({ r, onOpen }: { r: RiderRow; onOpen: () => void }) {
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <div className={`grid size-10 place-items-center rounded-full shrink-0 ${r.isOnline ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>
+            <div className={`grid size-10 place-items-center rounded-full shrink-0 ${r.isOnline && !r.user.suspendedAt ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>
               <Bike className="size-5" />
             </div>
             <div className="min-w-0">
@@ -113,7 +114,8 @@ function RiderCard({ r, onOpen }: { r: RiderRow; onOpen: () => void }) {
             </div>
           </div>
           <div className="text-right shrink-0">
-            <Badge variant={r.isOnline ? 'success' : 'muted'} className="text-[10px]">{r.isOnline ? 'Online' : 'Offline'}</Badge>
+            <StateBadge rider={r} />
+            {r.user.isTestAccount && <Badge variant="muted" className="text-[10px] mt-1 block">Test</Badge>}
             {!r.approvedAt && <Badge variant="warning" className="text-[10px] mt-1 block">Unapproved</Badge>}
             {!!r.training?.missing && (
               <Badge
@@ -130,7 +132,7 @@ function RiderCard({ r, onOpen }: { r: RiderRow; onOpen: () => void }) {
             ₹-prefixed Earnings number. Stack 2-up on phones, 4-up on sm+. */}
         <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
           <Mini label="Active"    value={String(r.currentLoad)} />
-          <Mini label="Rating"    value={`⭐ ${Number(r.rating ?? 0).toFixed(1)}`} />
+          <Mini label="Rating"    value={ratingText(r.rating)} />
           <Mini label="Trips"     value={String(r.totalDeliveries)} />
           <Mini label="Earnings"  value={`₹${Number(r.totalEarnings).toLocaleString('en-IN')}`} />
         </div>
@@ -195,7 +197,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       subtitle={`${p.vehicleType} ${p.vehicleNumber ?? ''} · Home base: ${p.branch?.name ?? '—'}`}
       badge={
         <div className="flex gap-1.5">
-          <Badge variant={p.isOnline ? 'success' : 'muted'} className="text-[10px]">{p.isOnline ? 'Online' : 'Offline'}</Badge>
+          <StateBadge rider={p} />
           {!p.approvedAt && <Badge variant="warning" className="text-[10px]">Unapproved</Badge>}
         </div>
       }
@@ -232,7 +234,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             4-up on sm+. */}
         <div className="grid grid-cols-2 sm:grid-cols-4 divide-x text-center">
           <Cell label="Trips"     value={String(p.totalDeliveries)} />
-          <Cell label="Rating"    value={`⭐ ${Number(p.rating ?? 0).toFixed(1)}`} />
+          <Cell label="Rating"    value={ratingText(p.rating)} />
           <Cell label="Earnings"  value={`₹${Number(p.totalEarnings).toLocaleString('en-IN')}`} />
           <Cell label="Tips (not charged)" value={`₹${Number(p.totalTips).toLocaleString('en-IN')}`} />
         </div>
@@ -306,6 +308,23 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 // helpers
+function inFilter(r: RiderRow, f: typeof FILTERS[number]): boolean {
+  const open = !r.user.suspendedAt && !r.user.deletedAt;
+  switch (f) {
+    case 'ALL': return true;
+    case 'ACTIVE': return r.active;
+    case 'ONLINE': return r.active && r.isOnline;
+    case 'OFFLINE': return r.active && !r.isOnline;
+    case 'UNAPPROVED': return open && !r.approvedAt;
+    case 'SUSPENDED': return !!r.user.suspendedAt && !r.user.deletedAt;
+    case 'TRAINING': return open && !!r.training?.missing;
+  }
+}
+function StateBadge({ rider }: { rider: Pick<RiderRow, 'isOnline' | 'user'> }) {
+  if (rider.user.deletedAt) return <Badge variant="muted" className="text-[10px]">Deleted</Badge>;
+  if (rider.user.suspendedAt) return <Badge variant="destructive" className="text-[10px]">Suspended</Badge>;
+  return <Badge variant={rider.isOnline ? 'success' : 'muted'} className="text-[10px]">{rider.isOnline ? 'Online' : 'Offline'}</Badge>;
+}
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button onClick={onClick} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${active ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent text-muted-foreground'}`}>{children}</button>;
 }
@@ -316,5 +335,5 @@ function Mini({ label, value }: { label: string; value: string }) {
   return <div className="rounded-md border bg-card p-2"><div className="text-[9px] text-muted-foreground uppercase tracking-wider">{label}</div><div className="font-medium truncate">{value}</div></div>;
 }
 function prettyFilter(f: string) {
-  return ({ ALL: 'All', ONLINE: 'Online', OFFLINE: 'Offline', UNAPPROVED: 'Unapproved', TRAINING: 'Training incomplete' } as Record<string, string>)[f];
+  return ({ ALL: 'All', ACTIVE: 'Active', SUSPENDED: 'Suspended', ONLINE: 'Online', OFFLINE: 'Offline', UNAPPROVED: 'Unapproved', TRAINING: 'Training incomplete' } as Record<string, string>)[f];
 }

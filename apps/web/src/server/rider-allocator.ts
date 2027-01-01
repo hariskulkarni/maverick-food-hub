@@ -4,6 +4,7 @@
  * straight-line distance; without it the order is the straight-line one.
  */
 
+import { ACTIVE_USER } from './active-rider';
 import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
 import { engineConfigured, engineMatrix } from './geo/engine';
@@ -74,7 +75,7 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
     where: {
       isOnline: true,
       approvedAt: { not: null },
-      user: { deletedAt: null, suspendedAt: null },
+      user: ACTIVE_USER,
       ...notOnBreak(),
       OR: [
         { branchId: order.branchId },
