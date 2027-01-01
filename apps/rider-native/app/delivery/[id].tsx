@@ -18,7 +18,7 @@
  *
  * Full-screen (pushed over the tab bar) so the rider stays focused on the job.
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -35,6 +35,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useNoBugPicture } from '../../lib/bug-log';
 import { api, ApiError, type Assignment, type FailReason } from '../../lib/api';
@@ -67,6 +68,9 @@ type Step =
   | 'locked'
   | 'closed'
   | 'delivered';
+
+/** How often an open delivery asks the server if it is still this rider's. */
+const CHECK_MS = 20_000;
 
 const MILESTONES = ['Reach restaurant', 'Pick up order', 'Reach customer', 'Hand over'];
 
@@ -319,20 +323,41 @@ export default function DeliveryScreen() {
     assignment && deriveStep(assignment) === 'at_customer' ? openUnreachSheet : undefined
   );
 
-  const load = useCallback(async () => {
+  /** The code of a confirm that got no answer: the delivery may be finished. */
+  const unsureCode = useRef<string | null>(null);
+  const onScreen = useRef(false);
+
+  /** The delivery as the server has it, null when it is no longer this rider's, undefined without an answer. */
+  const load = useCallback(async (): Promise<Assignment | null | undefined> => {
     try {
       const list = await api.assignments();
       const found = list.find((a) => a.id === id);
+      if (!found && unsureCode.current) {
+        // Gone after a confirm without an answer: delivered or cancelled? Asking again never pays twice.
+        try {
+          await api.deliver(id, unsureCode.current);
+          void clearSavedRoute(id);
+          setDelivered(true);
+          return null;
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 0) throw e;
+        }
+      }
       setLoadError(false);
       if (found) {
+        onScreen.current = true;
         setAssignment(found);
         setNotFound(false);
-      } else {
-        setNotFound(true);
+        return found;
       }
+      if (onScreen.current) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      onScreen.current = false;
+      setNotFound(true);
+      return null;
     } catch {
       // A lost signal must not take a running delivery off the screen.
       setLoadError(true);
+      return undefined;
     }
   }, [id]);
 
@@ -350,6 +375,7 @@ export default function DeliveryScreen() {
     enabled:
       !!assignment &&
       !delivered &&
+      !notFound &&
       assignment.status !== 'DELIVERED' &&
       orderHold(assignment) !== 'closed',
   });
@@ -373,20 +399,21 @@ export default function DeliveryScreen() {
     active:
       !!assignment &&
       !delivered &&
+      !notFound &&
       (assignment.status === 'ACCEPTED' || assignment.status === 'PICKED_UP') &&
       orderHold(assignment) !== 'closed',
   });
 
-  // While support is handling an unreachable customer, poll so the rider sees
-  // the outcome (delivered / closed) without having to pull to refresh.
-  const onHold = !!assignment && orderHold(assignment) === 'unreachable';
+  // Support or the restaurant can cancel the order or give it to another rider
+  // at any time; the rider must see that without touching the screen.
+  const running = !!assignment && !delivered && !notFound && !acting;
   useEffect(() => {
-    if (!onHold) return;
+    if (!running) return;
     const t = setInterval(() => {
-      load();
-    }, 30_000);
+      void load();
+    }, CHECK_MS);
     return () => clearInterval(t);
-  }, [onHold, load]);
+  }, [running, load]);
 
   // Auth guard (this screen lives outside the (app) group's guard).
   if (authLoading) return null;
@@ -394,12 +421,17 @@ export default function DeliveryScreen() {
 
   // ── Action runners ────────────────────────────────────────────────────────
   async function runStep(fn: () => Promise<unknown>) {
-    if (acting) return;
+    if (acting || !assignment) return;
+    const before = deriveStep(assignment);
     setActing(true);
     try {
       await fn();
       await load();
     } catch (e) {
+      // The screen may be behind, or the step was saved and only the answer got lost.
+      const now = await load();
+      const noAnswer = e instanceof ApiError && e.status === 0;
+      if (noAnswer && now !== undefined && (!now || deriveStep(now) !== before)) return;
       Alert.alert('Could not update', e instanceof ApiError ? e.message : 'Please try again.');
     } finally {
       setActing(false);
@@ -425,6 +457,7 @@ export default function DeliveryScreen() {
       // network is safe to retry. Retry network-level failures twice with a
       // short backoff before asking the rider to tap again.
       let lastErr: unknown = null;
+      const started = Date.now();
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           await api.deliver(assignment.id, clean);
@@ -432,7 +465,7 @@ export default function DeliveryScreen() {
           break;
         } catch (err) {
           lastErr = err;
-          if (!(err instanceof ApiError && err.status === 0) || attempt === 2) break;
+          if (!(err instanceof ApiError && err.status === 0) || attempt === 2 || Date.now() - started > 15_000) break;
           await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
         }
       }
@@ -440,6 +473,7 @@ export default function DeliveryScreen() {
       void clearSavedRoute(assignment.id);
       setDelivered(true);
     } catch (e) {
+      unsureCode.current = e instanceof ApiError && e.status === 0 ? clean : null;
       if (e instanceof ApiError && e.status === 0) {
         setOtpError(
           "Couldn't reach Flavrly. Check your connection and tap Confirm again — you won't be paid twice."
@@ -508,14 +542,15 @@ export default function DeliveryScreen() {
       setUnreachNote('');
       await load();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 0) {
-        setUnreachError(
-          "You're offline — support was NOT alerted. Check your connection and try again."
-        );
+      // Already reported (only the answer got lost), or the order moved on.
+      const now = await load();
+      if (now && deriveStep(now) !== 'at_customer') {
+        setUnreachOpen(false);
+        setUnreachNote('');
+      } else if (e instanceof ApiError && e.status === 0) {
+        setUnreachError('No answer from Flavrly. Support may not know yet. Check your connection and try again.');
       } else {
         setUnreachError(e instanceof ApiError ? e.message : 'Could not alert support. Please try again.');
-        // 409 means the order moved on (e.g. already unreachable / closed) — refresh.
-        if (e instanceof ApiError && e.status === 409) await load();
       }
     } finally {
       setActing(false);
@@ -537,11 +572,13 @@ export default function DeliveryScreen() {
       void clearSavedRoute(assignment.id);
       router.replace('/');
     } catch (e) {
-      if (e instanceof ApiError && e.status === 0) {
-        setFailError("You're offline — nothing was changed. Check your connection and try again.");
+      // Saved after all (only the answer got lost), or the order moved on.
+      const now = await load();
+      if (now && deriveStep(now) === 'closed') setFailOpen(false);
+      else if (e instanceof ApiError && e.status === 0) {
+        setFailError('No answer from Flavrly. It may not be saved yet. Check your connection and try again.');
       } else {
         setFailError(e instanceof ApiError ? e.message : 'Could not report this. Please try again.');
-        if (e instanceof ApiError && e.status === 409) await load();
       }
     } finally {
       setActing(false);
@@ -635,7 +672,7 @@ export default function DeliveryScreen() {
           <Ionicons name="cube-outline" size={40} color={colors.textMuted} />
           <Text style={styles.successTitle}>{noSignal ? 'Could not load this delivery' : 'Not an active delivery'}</Text>
           <Text style={styles.successBody}>
-            {noSignal ? 'Check your connection and try again.' : 'This delivery is no longer in progress.'}
+            {noSignal ? 'Check your connection and try again.' : 'It was finished, cancelled or given to another rider. Stop and check Home before you ride on.'}
           </Text>
           {noSignal ? (
             <Pressable style={styles.primaryBtn} onPress={() => void load()}>
@@ -867,7 +904,8 @@ export default function DeliveryScreen() {
 
           {/* Escape hatch for a delivery that can't be completed — before or
               after pickup (vehicle breakdown, restaurant closed, wrong address…). */}
-          {step === 'to_restaurant' ||
+          {step === 'accept' ||
+          step === 'to_restaurant' ||
           step === 'at_restaurant' ||
           step === 'to_customer' ||
           step === 'at_customer' ||
@@ -884,7 +922,9 @@ export default function DeliveryScreen() {
             >
               <Ionicons name="close-circle-outline" size={18} color={colors.danger} />
               <Text style={styles.unreachBtnText}>
-                {assignment.status === 'PICKED_UP' ? 'Can\u2019t deliver' : 'Can\u2019t do this pickup'}
+                {step === 'accept'
+                  ? 'Can\u2019t take this order'
+                  : assignment.status === 'PICKED_UP' ? 'Can\u2019t deliver' : 'Can\u2019t do this pickup'}
               </Text>
             </Pressable>
           ) : null}
