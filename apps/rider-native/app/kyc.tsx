@@ -359,7 +359,7 @@ function DocCard({
       setFormError(
         e instanceof ApiError
           ? e.status === 0
-            ? "You're offline — nothing was uploaded. Try again when connected."
+            ? 'No answer from Flavrly. Check your connection, then look at the status of this document before you send it again.'
             : e.message
           : 'Upload failed. Please try again.'
       );

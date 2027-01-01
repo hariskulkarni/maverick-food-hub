@@ -8,7 +8,7 @@
 import * as SecureStore from 'expo-secure-store';
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
-import { api, ApiError, setAuthToken, type Rider } from './api';
+import { api, setAuthToken, setSessionEndedHandler, type Rider } from './api';
 import { saveBackgroundToken, stopDeliveryTracking } from './background-location';
 import { noteNoticeAccepted } from './device-context';
 import { clearSavedRoute } from './use-rider-route';
@@ -134,6 +134,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await clearLocal();
   }, [clearLocal]);
 
+  // Any screen can be the first to hear that the session is over; several calls may hear it at once.
+  useEffect(() => {
+    let ending = false;
+    setSessionEndedHandler(() => {
+      if (ending) return;
+      ending = true;
+      endSession()
+        .catch(() => {})
+        .finally(() => {
+          ending = false;
+        });
+    });
+    return () => setSessionEndedHandler(() => {});
+  }, [endSession]);
+
   const consumeSessionEnded = useCallback(async () => {
     const v = await SecureStore.getItemAsync(SESSION_ENDED_KEY).catch(() => null);
     if (v) await SecureStore.deleteItemAsync(SESSION_ENDED_KEY).catch(() => {});
@@ -160,14 +175,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await saveBackgroundToken(res.token);
       setAuthToken(res.token);
       setToken(res.token);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) await endSession();
-      // Anything else (offline, 5xx, older server without the endpoint) — keep
-      // the current token and try again next foreground.
+    } catch {
+      // A session that is over signs out through the handler above. Anything
+      // else (offline, 5xx, older server without the endpoint): keep the
+      // current token and try again next foreground.
     } finally {
       refreshing.current = false;
     }
-  }, [endSession]);
+  }, []);
 
   useEffect(() => {
     if (loading || !token) return;

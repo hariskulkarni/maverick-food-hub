@@ -8,7 +8,7 @@
  * becomes a calm, branded "try again" screen rather than a dead app.
  */
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -66,7 +66,16 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 function RootNavigator() {
-  const { loading } = useAuth();
+  const { loading, token } = useAuth();
+  const router = useRouter();
+  const [group] = useSegments();
+  // Signed out or session over on any screen, not only on the tabs: back to sign-in.
+  const mustSignIn = !loading && !token && !!group && group !== '(auth)';
+  useEffect(() => {
+    if (!mustSignIn) return;
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/login');
+  }, [mustSignIn, router]);
   // Update check on launch + foreground (GET /api/app/rider/latest).
   const update = useAppUpdate();
 
