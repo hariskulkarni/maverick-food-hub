@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ClipboardPaste } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useCopiedCode } from '@/hooks/use-copied-code';
 import { useSmsCode } from '@/hooks/use-sms-code';
 import { OTP_LENGTH, codeInText } from '@/lib/customer-auth';
 
@@ -54,6 +55,7 @@ export function OtpField({
   }
 
   useSmsCode(enter, { waiting: !disabled, length });
+  useCopiedCode(enter, { waiting: !disabled, length, entered: value });
 
   function pasted(text: string) {
     const code = codeInText(text, length);
@@ -135,6 +137,9 @@ export function OtpField({
         >
           <ClipboardPaste className="size-4" aria-hidden="true" /> Paste code
         </button>
+      )}
+      {canPaste && !value && !pasteNote && (
+        <p className="text-center text-xs text-muted-foreground">Tap the code in the message to copy it, then tap Paste code.</p>
       )}
       <p role="status" className={pasteNote ? 'text-center text-sm text-muted-foreground' : 'sr-only'}>{pasteNote}</p>
     </div>
