@@ -2,7 +2,7 @@
 /**
  * Admin ⇄ rider chat. Left column = conversations + a "start new chat" rider
  * picker; right pane = the selected thread with chat bubbles and a composer.
- * The open thread is polled every ~4s for liveness; sending is disabled while
+ * The open thread is polled every ~4s and the list every 15s; sending is disabled while
  * a POST is in flight.
  */
 import imageLoader from '@/lib/image-loader';
@@ -106,7 +106,7 @@ export function AdminMessagesClient({
     }
     try {
       const r = await fetch(`/api/admin/messages/${id}`, { cache: 'no-store' });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? 'Failed to load thread');
       const { conversation } = (await r.json()) as { conversation: Conversation };
       setThread(conversation);
       setConversations((prev) =>
@@ -135,6 +135,19 @@ export function AdminMessagesClient({
     return () => clearInterval(t);
   }, [activeId, loadThread]);
 
+  // The list too, so a rider's first message and the unread counts appear by themselves.
+  useEffect(() => {
+    const t = setInterval(async () => {
+      try {
+        const r = await fetch('/api/admin/messages', { cache: 'no-store' });
+        if (!r.ok) return;
+        const list = (await r.json()) as { conversations?: Conversation[] };
+        if (list.conversations) setConversations(list.conversations);
+      } catch { /* offline: the next round tries again */ }
+    }, 15_000);
+    return () => clearInterval(t);
+  }, []);
+
   // Auto-scroll to the newest message whenever the thread changes.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -151,7 +164,7 @@ export function AdminMessagesClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ riderId: newRider?.id, body: text }),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Failed to send');
       const { conversation } = (await res.json()) as { conversation: Conversation };
       setThread(conversation);
       setConversations((prev) => [conversation, ...prev.filter((c) => c.id !== conversation.id)]);
@@ -345,6 +358,7 @@ export function AdminMessagesClient({
               <div className="flex items-end gap-2">
                 <Textarea
                   value={draft}
+                  maxLength={4000}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {

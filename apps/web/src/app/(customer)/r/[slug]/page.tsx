@@ -484,7 +484,9 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                           )}
                         </div>
                         <div className="sm:shrink-0">
-                          <ComboAddButton id={c.id} name={c.name} price={hh.effectivePrice} imageUrl={c.imageUrl ?? COMBO_IMAGES[c.slug]} branchId={branch.id} />
+                          {c.items.some((i: any) => !i.menuItem.isAvailable)
+                            ? <span className="text-sm font-semibold text-muted-foreground">Sold out</span>
+                            : <ComboAddButton id={c.id} name={c.name} price={hh.effectivePrice} imageUrl={c.imageUrl ?? COMBO_IMAGES[c.slug]} branchId={branch.id} />}
                         </div>
                       </div>
                     </CardContent>

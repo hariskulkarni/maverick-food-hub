@@ -33,6 +33,8 @@ export type ApiErrorCode =
  */
 type ErrorBody = {
   error?: string;
+  /** parseJsonBody: the messages of each refused field. */
+  fields?: Record<string, string[] | undefined>;
   code?: ApiErrorCode;
   reason?: string;
 };
@@ -49,6 +51,10 @@ export async function reportApiError(response: Response, prefix: string): Promis
   // `.clone()` so a caller that later wants `.text()` itself isn't broken
   // by us having consumed the body here.
   try { body = await response.clone().json(); } catch { /* not JSON */ }
+
+  // "Validation failed" alone does not say what to correct.
+  const refused = Object.entries(body.fields ?? {}).flatMap(([field, messages]) => (messages?.[0] ? [`${field}: ${messages[0]}`] : []));
+  if (refused.length) body.error = refused.join(', ');
 
   const key = body.code ?? body.reason ?? '';
   const description = body.error ?? undefined;

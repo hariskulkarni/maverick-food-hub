@@ -5,11 +5,10 @@
  *   • SOS alerts — ACTIVE ones rendered in urgent red; recently resolved
  *     ones shown muted for context.
  *   • Incident reports — OPEN / UNDER_REVIEW reports for dedicated riders.
- *   • A "Refresh" button re-pulls /api/admin/rider-safety so a restaurant
- *     watching this page sees new alerts without a full reload.
+ *   • Re-pulls /api/admin/rider-safety every 15 s, and on "Refresh".
  *   • Empty state when everything's clear.
  */
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -68,8 +67,8 @@ export function RiderSafetyClient({
   const [incidents, setIncidents] = useState<Incident[]>(initialIncidents);
   const [refreshing, setRefreshing] = useState(false);
 
-  async function refresh() {
-    setRefreshing(true);
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
       const r = await fetch('/api/admin/rider-safety', { cache: 'no-store' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -77,11 +76,16 @@ export function RiderSafetyClient({
       setSos(j.sosAlerts ?? []);
       setIncidents(j.incidents ?? []);
     } catch (e: any) {
-      toast.error('Failed to refresh', { description: e?.message });
+      if (!silent) toast.error('Failed to refresh', { description: e?.message });
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => refresh(true), 15_000);
+    return () => clearInterval(t);
+  }, [refresh]);
 
   const activeSos = sos.filter((a) => a.status === 'ACTIVE');
   const pastSos = sos.filter((a) => a.status !== 'ACTIVE');
@@ -109,7 +113,7 @@ export function RiderSafetyClient({
           label="Dedicated riders"
           value={riderCount}
         />
-        <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing} className="ml-auto">
+        <Button variant="outline" size="sm" onClick={() => refresh()} disabled={refreshing} className="ml-auto">
           {refreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
           Refresh
         </Button>

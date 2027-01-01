@@ -11,6 +11,7 @@ describe('order steps', () => {
   it('a delivery order is unchanged', () => {
     expect(orderSteps('DELIVERY')).toContain('OUT_FOR_DELIVERY');
     expect(customerStatusLabel('DELIVERED', 'DELIVERY')).toBe('Delivered');
+    expect([customerStatusLabel('READY', 'DELIVERY'), customerStatusLabel('READY', 'PICKUP')]).toEqual(['Food ready', 'Ready for Pickup']);
   });
   it('every rider status has a step, so the progress never falls back to the start', () => {
     for (const s of ['RIDER_ASSIGNED', 'RIDER_REACHED_RESTAURANT', 'PICKED_UP', 'RIDER_REACHED_CUSTOMER', 'DELIVERY_OTP_FAILED', 'CUSTOMER_UNREACHABLE']) expect(orderSteps('DELIVERY')).toContain(stepStatus(s));

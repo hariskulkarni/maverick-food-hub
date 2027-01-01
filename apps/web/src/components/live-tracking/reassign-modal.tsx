@@ -20,7 +20,7 @@ import { Bike, Loader2 } from 'lucide-react';
 interface Candidate {
   riderId: string;
   riderName: string;
-  distanceKm: number;
+  distanceKm: number | null;
   currentLoad: number;
   rating: number;
   score: number;
@@ -98,7 +98,7 @@ export function ReassignModal({
                 <div className="min-w-0">
                   <div className="font-medium text-sm truncate" translate="no">{c.riderName}</div>
                   <div className="text-[11px] text-muted-foreground">
-                    ~{c.distanceKm} km · load {c.currentLoad} · {c.rating.toFixed(1)}
+                    {c.distanceKm == null ? 'Distance unknown' : `~${c.distanceKm} km`} · load {c.currentLoad} · {c.rating.toFixed(1)}
                   </div>
                 </div>
               </div>

@@ -5,6 +5,7 @@ import { findFeedbackByOrder, FEEDBACK_WINDOW_MS } from '@/server/feedback';
 import { resolveGoogleReviewUrl } from '@/server/reviews/acquisition';
 import { OrderTrackerClient } from './tracker-client';
 import { moneyBack, refundBankRef, sentAgain } from '@/lib/checkout-helpers';
+import { WALLET_RESTORE_NOTE } from '@/server/order-benefits';
 import { CUSTOMER_ORDER_INCLUDE, withoutUnpaidCodes } from '@/server/customer-order-view';
 
 export const metadata = { title: 'Order' };
@@ -30,7 +31,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   // post-delivery "Review us on Google" block — shown the same at every rating.
   // Resolved up front so the block appears when the live tracker flips to DELIVERED.
   // The customer view's branch select is explicit (no restaurantId), so look it up server-side.
-  const [google, reviewRequest, refunds, payments] = await Promise.all([
+  const [google, reviewRequest, refunds, payments, walletBack, pointsBack] = await Promise.all([
     (async (): Promise<{ url: string | null }> => {
       const b = await prisma.branch.findUnique({ where: { id: o.branch.id }, select: { restaurantId: true } });
       return b ? resolveGoogleReviewUrl(b.restaurantId) : { url: null };
@@ -41,7 +42,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       orderBy: { createdAt: 'asc' },
       select: { id: true, amount: true, destination: true, status: true, createdAt: true, providerData: true, paymentId: true }
     }),
-    prisma.payment.findMany({ where: { orderId: id }, select: { id: true, status: true, extraCapturedAt: true } })
+    prisma.payment.findMany({ where: { orderId: id }, select: { id: true, status: true, extraCapturedAt: true } }),
+    prisma.walletTransaction.findFirst({ where: { orderId: id, type: 'REFUND', note: { startsWith: WALLET_RESTORE_NOTE } }, select: { amount: true } }),
+    prisma.loyaltyTransaction.findFirst({ where: { orderId: id, type: 'ADJUSTMENT', points: { gt: 0 } }, select: { points: true } })
   ]);
 
   return (
@@ -57,6 +60,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         bankRef: refundBankRef(r.providerData)
       }))}
       noRefund={moneyBack(payments, refunds) === 'NOT_REFUNDED'}
+      returned={{ wallet: Number(walletBack?.amount ?? 0), points: pointsBack?.points ?? 0 }}
       existingFeedback={feedback.id ? JSON.parse(JSON.stringify(feedback)) : null}
       deliveredAt={delivered ? delivered.toISOString() : null}
       feedbackWindowEndsAt={windowEndsAt ? windowEndsAt.toISOString() : null}

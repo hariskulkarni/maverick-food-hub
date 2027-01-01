@@ -18,3 +18,12 @@ export async function primaryBranchForCurrentRestaurant() {
 export function serializeTable<T>(t: T): any {
   return JSON.parse(JSON.stringify(t));
 }
+
+/** 409 when another table of the branch, also a switched-off one, has this name. */
+export async function tableNameTaken(branchId: string, name: string, exceptId?: string): Promise<Response | null> {
+  const other = await prisma.restaurantTable.findFirst({
+    where: { branchId, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+  return other ? Response.json({ error: 'This branch already has a table with that name.' }, { status: 409 }) : null;
+}

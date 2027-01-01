@@ -35,21 +35,18 @@ export default async function AdminFeedbackPage() {
     }
   }));
 
-  // Strip delivery aggregates from the admin-facing summary.
-  const { avgDelivery: _ad, lowDeliveryCount: _ld, ...adminSummary } = summary;
-
   return (
     <div className="p-4 sm:p-6 space-y-4">
       <header>
         <h1 className="display text-2xl font-semibold">Customer feedback</h1>
         <p className="text-sm text-muted-foreground">
-          Ratings and comments from your last 30 days of deliveries.
+          Ratings and comments from your customers.
           Delivery-side ratings live in the rider and platform views.
         </p>
       </header>
       <FeedbackClient
         initialRows={JSON.parse(JSON.stringify(projected))}
-        initialSummary={JSON.parse(JSON.stringify(adminSummary))}
+        initialSummary={JSON.parse(JSON.stringify(summary))}
       />
     </div>
   );

@@ -82,7 +82,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
           where: { customerId: userId, branchId: { in: branchIds } },
           orderBy: { placedAt: 'desc' },
           take: 5,
-          select: { id: true, code: true, status: true, total: true, placedAt: true }
+          select: { id: true, code: true, status: true, fulfillmentType: true, total: true, placedAt: true }
         }),
     branchIds.length === 0
       ? Promise.resolve(0)
@@ -187,6 +187,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
         id: o.id,
         code: o.code,
         status: o.status,
+        fulfillmentType: o.fulfillmentType,
         total: Number(o.total),
         placedAt: o.placedAt.toISOString()
       }))}
