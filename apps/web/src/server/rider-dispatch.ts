@@ -40,7 +40,7 @@ export function intensityForCount(count: number): DemandIntensity {
  */
 export async function getDemandPoints(): Promise<DemandPoint[]> {
   const orders = await prisma.order.findMany({
-    where: { status: 'READY', assignment: null },
+    where: { status: 'READY', fulfillmentType: 'DELIVERY', assignment: null },
     include: { branch: { include: { restaurant: true } } },
   });
 

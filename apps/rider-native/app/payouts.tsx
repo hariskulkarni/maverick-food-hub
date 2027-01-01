@@ -1,6 +1,6 @@
 /**
- * Payouts screen — request a withdrawal of your available balance to UPI or
- * bank, and track past requests.
+ * Payouts screen — request a withdrawal of your available balance to UPI, and
+ * track past requests.
  *
  * Wired to GET/POST /api/rider/payouts. A request is recorded as REQUESTED; the
  * Flavrly team makes the transfer and marks it PAID (or FAILED, which returns
@@ -31,7 +31,6 @@ import {
   payments,
   type PayoutsResponse,
   type Payout,
-  type PayoutMethod,
 } from '../lib/api-payments';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
@@ -71,7 +70,6 @@ export default function PayoutsScreen() {
 
   const [amount, setAmount] = useState('');
   const [upiId, setUpiId] = useState('');
-  const [method, setMethod] = useState<PayoutMethod>('UPI');
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
@@ -114,15 +112,14 @@ export default function PayoutsScreen() {
       Alert.alert('Amount too high', `You can withdraw up to ${rupees(available)} right now.`);
       return;
     }
-    if (method === 'UPI' && !upiId.trim()) {
+    if (!upiId.trim()) {
       Alert.alert('UPI ID needed', 'Enter the UPI ID you want the money sent to.');
       return;
     }
 
-    const dest = method === 'UPI' ? upiId.trim() : 'your bank account';
     Alert.alert(
       'Confirm withdrawal',
-      `Request ${rupees(amt)} to ${dest}? The Flavrly team processes withdrawal requests and transfers the money; you can track the status below.`,
+      `Request ${rupees(amt)} to ${upiId.trim()}? The Flavrly team processes withdrawal requests and transfers the money; you can track the status below.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -133,8 +130,8 @@ export default function PayoutsScreen() {
             try {
               const res = await payments.requestPayout(
                 amt,
-                method,
-                method === 'UPI' ? upiId.trim() : undefined
+                'UPI',
+                upiId.trim()
               );
               setAmount('');
               setUpiId('');
@@ -224,50 +221,17 @@ export default function PayoutsScreen() {
                 </Pressable>
               </View>
 
-              <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Pay to</Text>
-              <View style={styles.methodRow}>
-                {(['UPI', 'BANK'] as PayoutMethod[]).map((m) => {
-                  const active = method === m;
-                  return (
-                    <Pressable
-                      key={m}
-                      style={[styles.methodChip, active && styles.methodChipActive]}
-                      onPress={() => setMethod(m)}
-                    >
-                      <Ionicons
-                        name={m === 'UPI' ? 'flash-outline' : 'business-outline'}
-                        size={16}
-                        color={active ? colors.white : colors.textMuted}
-                      />
-                      <Text
-                        style={[styles.methodChipText, active && styles.methodChipTextActive]}
-                      >
-                        {m === 'UPI' ? 'UPI' : 'Bank account'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {method === 'UPI' ? (
-                <>
-                  <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>UPI ID</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={upiId}
-                    onChangeText={setUpiId}
-                    placeholder="yourname@upi"
-                    placeholderTextColor={colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                  />
-                </>
-              ) : (
-                <Text style={styles.bankNote}>
-                  Money will be sent to the bank account on file with Flavrly.
-                </Text>
-              )}
+              <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>UPI ID</Text>
+              <TextInput
+                style={styles.textInput}
+                value={upiId}
+                onChangeText={setUpiId}
+                placeholder="yourname@upi"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+              />
 
               <Pressable
                 style={({ pressed }) => [
@@ -443,30 +407,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  methodRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  methodChip: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  methodChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  methodChipText: {
-    fontSize: font.size.sm,
-    fontWeight: font.weight.semibold,
-    color: colors.textMuted,
-  },
-  methodChipTextActive: { color: colors.white },
-
   textInput: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -477,12 +417,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginTop: spacing.xs,
     backgroundColor: colors.bg,
-  },
-  bankNote: {
-    fontSize: font.size.sm,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-    lineHeight: 19,
   },
 
   submitBtn: {

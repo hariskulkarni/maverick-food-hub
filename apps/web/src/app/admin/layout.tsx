@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { LogoutButton } from '../(customer)/profile/logout-button';
 import { RestaurantSwitcher } from './restaurant-switcher';
+import { SosBanner } from './sos-banner';
 import { DemoBanner } from '@/components/demo-banner';
 import { AdminShell, type NavGroup } from '@/components/shell/admin-shell';
 import { brand } from '@/lib/brand';
@@ -127,7 +128,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       title={title}
       subtitle="Restaurant admin"
       navGroups={NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (i.href !== '/admin/integrations' || novaryqFlagOn()) && (!['/admin/phone-orders', '/admin/printers'].includes(i.href) || !kitchenOnly)) }))}
-      topBanner={<DemoBanner />}
+      topBanner={<><DemoBanner />{!kitchenOnly && <SosBanner />}</>}
       footer={
         <>
           <div className="text-xs text-muted-foreground truncate">{session.user.name ?? session.user.email}</div>

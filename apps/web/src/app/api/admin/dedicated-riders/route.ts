@@ -11,6 +11,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { CASH_BEFORE_DEDICATED_ERROR, codCashInHand } from '@/server/rider-cod';
 import { findUserByPhone } from '@/server/user-lookup';
 import { ridesFor } from '@/server/restaurant-riders';
 import { requireRestaurant } from '@/server/tenancy';
@@ -102,6 +103,10 @@ export async function POST(req: NextRequest) {
       { error: 'This rider is already dedicated to your restaurant.' },
       { status: 409 }
     );
+  }
+
+  if (profile.riderType === 'FLEET' && (await codCashInHand(prisma, profile.id)) > 0) {
+    return Response.json({ error: CASH_BEFORE_DEDICATED_ERROR }, { status: 409 });
   }
 
   const updated = await prisma.riderProfile.update({

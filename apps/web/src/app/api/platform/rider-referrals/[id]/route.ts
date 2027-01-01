@@ -16,6 +16,7 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { findUserByPhone } from '@/server/user-lookup';
 import { can } from '@/server/permissions';
 import { forbidden, requireCapabilityApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
@@ -57,6 +58,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       { ok: false, message: `Cannot move a referral from ${ref.status} to ${body.status}.` },
       { status: 400 }
     );
+  }
+
+  if (body.status === 'REWARDED') {
+    const joined = ref.refereePhone ? await findUserByPhone(ref.refereePhone, 'RIDER') : null;
+    const approved = joined && (await prisma.riderProfile.findFirst({ where: { userId: joined.id, approvedAt: { not: null } }, select: { id: true } }));
+    if (!approved) {
+      return Response.json({ ok: false, message: 'This person is not an approved rider yet, so the bonus cannot be paid.' }, { status: 409 });
+    }
   }
 
   const now = new Date();

@@ -13,11 +13,35 @@
  *
  * All helpers take a transaction client and are idempotent.
  */
-import { PaymentMethod, type Prisma } from '@prisma/client';
+import { PaymentMethod, Prisma, type CodStatus } from '@prisma/client';
 import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 
 /** Statuses where the rider is still physically holding the cash. */
 export const COD_CASH_HELD_STATUSES = ['COLLECTED', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING'] as const;
+
+/** Money still in question. RECONCILED and WAIVED are final: settlement has already counted them. */
+export const COD_OPEN_STATUSES: CodStatus[] = ['PENDING_COLLECTION', ...COD_CASH_HELD_STATUSES, 'MISMATCH'];
+
+/** Finance changes a cash record, only while it is in one of `from`. Returns the 409 answer when it is not. */
+export async function changeCod(
+  db: Pick<Prisma.TransactionClient, 'codCollection'>,
+  id: string,
+  from: CodStatus[],
+  data: Prisma.CodCollectionUncheckedUpdateInput,
+) {
+  try {
+    return await db.codCollection.update({ where: { id, status: { in: from } }, data });
+  } catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2025') throw e;
+    const now = await db.codCollection.findUnique({ where: { id }, select: { status: true } });
+    return new Response(
+      now?.status === 'PENDING_COLLECTION'
+        ? 'This cash is not collected yet. Use Mark cash collected first.'
+        : 'This cash is already settled and cannot be changed. Refresh the page.',
+      { status: 409 },
+    );
+  }
+}
 
 /**
  * What the rider was last told about the online payment of a cash order, kept as a sentence in CodCollection.notes.
@@ -98,17 +122,23 @@ export async function markCodCollectedOnDelivery(tx: Prisma.TransactionClient, o
   });
 }
 
-/** Cash the rider is holding (collected, not yet reconciled/deposited). */
+/**
+ * Flavrly's cash the rider is holding (collected, not yet reconciled/deposited).
+ * A dedicated rider hands the cash to the restaurant, so they never hold any of Flavrly's.
+ */
 export async function codCashInHand(
   db: Pick<Prisma.TransactionClient, 'codCollection'>,
   riderId: string,
 ): Promise<number> {
   const agg = await db.codCollection.aggregate({
-    where: { riderId, status: { in: [...COD_CASH_HELD_STATUSES] } },
+    where: { riderId, status: { in: [...COD_CASH_HELD_STATUSES] }, rider: { riderType: { not: 'DEDICATED' } } },
     _sum: { amountCollected: true },
   });
   return Math.round(Number(agg._sum.amountCollected ?? 0) * 100) / 100;
 }
+
+/** A dedicated rider's cash is not counted, so a rider who still holds Flavrly's cash may not become one. */
+export const CASH_BEFORE_DEDICATED_ERROR = 'This rider still holds cash that belongs to Flavrly. Settle it on the Cash on delivery page first.';
 
 /**
  * Most COD cash (₹) one fleet rider may carry before new COD orders are withheld.

@@ -4,7 +4,7 @@
  *   DELETE — hard-delete the zone.
  */
 import { NextRequest } from 'next/server';
-import { parseJsonBody } from '@/server/http/validate';
+import { badPeriod, parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireCapabilityApi } from '@/server/api-auth';
@@ -66,6 +66,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (data.isActive !== undefined) patch.isActive = data.isActive;
   if (data.activeFrom !== undefined) patch.activeFrom = data.activeFrom ? new Date(data.activeFrom) : null;
   if (data.activeTo !== undefined) patch.activeTo = data.activeTo ? new Date(data.activeTo) : null;
+
+  // Only when a date changes, so a zone saved earlier with a bad period can still be switched off.
+  if ('activeFrom' in patch || 'activeTo' in patch) {
+    const next = { ...before, ...patch };
+    const bad = badPeriod(next.activeFrom, next.activeTo);
+    if (bad) return bad;
+  }
 
   const after = await prisma.surgeZone.update({ where: { id }, data: patch });
 

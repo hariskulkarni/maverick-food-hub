@@ -35,7 +35,7 @@ vi.mock('@/server/audit', () => ({ audit: h.audit }));
 vi.mock('@/server/log', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/server/safety/sos', () => ({ runSosRound: async () => {}, SOS_RESPONSE_WAIT_MS: 1, serializeRiderSos: (a: any) => ({ id: a.id, delivery: { contactsReached: 0 } }) }));
 vi.mock('@/server/safety/staff-alert', () => ({ platformOpsUsers: async () => [], pushToStaff: async () => ({ targets: 0, sent: 0 }) }));
-vi.mock('@/server/rider-messaging', () => ({ findOrCreateConversation: async () => ({ id: 'conv1' }), postMessage: async () => {}, serializeConversation: () => ({}) }));
+vi.mock('@/server/rider-messaging', () => ({ messageTooLong: () => null, findOrCreateConversation: async () => ({ id: 'conv1' }), postMessage: async () => {}, serializeConversation: () => ({}) }));
 
 const req = (body?: unknown, method = 'POST') =>
   new NextRequest('http://x/api', body === undefined ? undefined : { method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });

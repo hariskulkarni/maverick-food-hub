@@ -10,7 +10,7 @@ export const CUSTOMER_ORDER_INCLUDE = {
   items: true,
   statusEvents: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, note: true, createdAt: true } },
   address: { select: { label: true, line1: true, line2: true, city: true, postalCode: true, latitude: true, longitude: true } },
-  branch: { select: { id: true, name: true, latitude: true, longitude: true } },
+  branch: { select: { id: true, name: true, line1: true, city: true, postalCode: true, phone: true, latitude: true, longitude: true, restaurant: { select: { name: true } } } },
   payments: { select: { id: true, method: true, status: true, amount: true, providerName: true, createdAt: true } },
   assignment: {
     select: {
