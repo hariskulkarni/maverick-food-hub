@@ -22,8 +22,10 @@ const TOPICS = {
   order: { label: 'Help with an order', type: TicketType.OTHER },
   refund: { label: 'Refund or payment', type: TicketType.REFUND_REQUEST },
   account: { label: 'My account', type: TicketType.OTHER },
+  privacy: { label: 'Privacy or my data', type: TicketType.OTHER },
   restaurant: { label: 'Restaurant partnership', type: TicketType.OTHER },
   rider: { label: 'Riding with us', type: TicketType.OTHER },
+  careers: { label: 'A job with us', type: TicketType.OTHER },
   complaint: { label: 'Complaint', type: TicketType.OTHER },
   other: { label: 'Something else', type: TicketType.OTHER }
 } as const;

@@ -1,4 +1,5 @@
 /** Defect 10 — the public /contact form creates a support ticket, validated + rate-limited. */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const created: any[] = [];
@@ -25,6 +26,12 @@ describe('POST /api/support/contact', () => {
     expect(created[0].type).toBe('REFUND_REQUEST');
     expect(created[0].message).toContain('Asha <asha@example.com>');
     expect(created[0].message).toContain('My refund has not arrived yet.');
+  });
+  it('takes every topic the form offers', async () => {
+    const form = readFileSync('src/app/(customer)/contact/contact-form.tsx', 'utf8');
+    const topics = [...form.matchAll(/^ {2}\['(\w+)', '/gm)].map((m) => m[1]);
+    expect(topics).toEqual(expect.arrayContaining(['privacy', 'careers', 'complaint']));
+    for (const topic of topics) expect((await POST(req({ ...good, topic }))).status, topic).toBe(201);
   });
   it('validates input', async () => {
     expect((await POST(req({ ...good, email: 'nope' }))).status).toBe(400);

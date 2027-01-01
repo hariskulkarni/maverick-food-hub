@@ -1,3 +1,4 @@
+import { EmailOrForm } from '@/app/(customer)/privacy/email-or-form';
 import { brand } from '@/lib/brand';
 import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalIdentity } from '@/components/legal-identity';
@@ -191,10 +192,8 @@ export default function RefundsPage() {
         <section>
           <h2 className="display text-xl font-semibold">8. Need help?</h2>
           <p className="mt-3 text-sm text-muted-foreground">
-            For any refund or cancellation question, contact{' '}
-            <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">
-              {brand.supportEmail}
-            </a>
+            For any refund or cancellation question,{' '}
+            <EmailOrForm verb="contact" email={brand.supportEmail} topic="refund" />
             {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'} You can also{' '}
             <a href="/help" className="text-primary underline">
               report a problem with an order

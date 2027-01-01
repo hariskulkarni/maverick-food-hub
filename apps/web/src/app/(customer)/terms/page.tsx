@@ -1,3 +1,4 @@
+import { EmailOrForm } from '@/app/(customer)/privacy/email-or-form';
 import { brand } from '@/lib/brand';
 import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalIdentity } from '@/components/legal-identity';
@@ -216,10 +217,8 @@ export default function TermsPage() {
               contact page
             </a>
             . You get a ticket number, and we aim to resolve every complaint within one month. For
-            questions about these Terms, email{' '}
-            <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">
-              {brand.supportEmail}
-            </a>
+            questions about these Terms,{' '}
+            <EmailOrForm email={brand.supportEmail} />
             {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'}
           </p>
         </section>

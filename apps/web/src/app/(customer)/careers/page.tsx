@@ -18,14 +18,18 @@ export default function CareersPage() {
       <section className="mt-10">
         <h2 className="display text-2xl font-semibold">How to apply</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-foreground/90">
-          Email{' '}
-          <a href={`mailto:${brand.careersEmail}`} className="text-primary underline">
-            {brand.careersEmail}
-          </a>{' '}
-          with the kind of work you are looking for, a short note about yourself, and your CV or a link to your work.
+          {brand.careersEmail ? (
+            <>
+              Email{' '}
+              <a href={`mailto:${brand.careersEmail}`} className="text-primary underline">
+                {brand.careersEmail}
+              </a>{' '}
+              with the kind of work you are looking for, a short note about yourself, and your CV or a link to your work.
+            </>
+          ) : 'Tell us the kind of work you are looking for, a little about yourself, and a link to your CV or your work.'}
         </p>
         <Button asChild className="mt-6">
-          <a href={`mailto:${brand.careersEmail}?subject=Application`}>Write to us</a>
+          <a href={brand.careersEmail ? `mailto:${brand.careersEmail}?subject=Application` : '/contact?topic=careers#message'}>Write to us</a>
         </Button>
       </section>
     </div>

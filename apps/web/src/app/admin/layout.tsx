@@ -105,7 +105,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               </ol>
             </div>
           )}
-          <p className="text-sm">Questions? Write to <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">{brand.supportEmail}</a>.</p>
+          {brand.supportEmail
+            ? <p className="text-sm">Questions? Write to <a href={`mailto:${brand.supportEmail}`} className="text-primary underline">{brand.supportEmail}</a>.</p>
+            : <p className="text-sm">Questions? <a href="/contact?topic=restaurant#message" className="text-primary underline">Send us a message</a>.</p>}
           <LogoutButton />
         </div>
       </div>
