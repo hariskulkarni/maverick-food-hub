@@ -35,7 +35,7 @@ export interface EarningsSummary {
   week?: { earnings: number; deliveries: number };
   last7Days?: { date: string; earnings: number; deliveries: number }[];
   goals?: { daily: number; weekly: number };
-  recent: { id: string; orderCode: string; deliveredAt: string | null; earnings: number; base: number }[];
+  recent: { id: string; orderCode: string; deliveredAt: string | null; earnings: number; base: number; /** A bonus or an adjustment; orderCode is its title. */ extra?: boolean }[];
 }
 
 export type PayoutStatus = 'REQUESTED' | 'PROCESSING' | 'PAID' | 'FAILED';

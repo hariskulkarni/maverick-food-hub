@@ -98,14 +98,17 @@ export async function POST(req: Request) {
     return Response.json({ error: 'Enter a withdrawal amount greater than ₹0.' }, { status: 400 });
   }
 
-  const method = body.method === 'BANK' ? 'BANK' : 'UPI';
+  // Nowhere to save an account number and IFSC yet, so a bank request could never be paid.
+  if (body.method === 'BANK') {
+    return Response.json({ error: 'Bank transfer is not available yet. Use a UPI ID.' }, { status: 400 });
+  }
   const upiId =
     typeof body.upiId === 'string' && body.upiId.trim() ? body.upiId.trim() : null;
-  if (method === 'UPI' && !upiId) {
+  if (!upiId) {
     return Response.json({ error: 'A UPI ID is required for UPI withdrawals.' }, { status: 400 });
   }
 
-  if (upiId && !VPA_RE.test(upiId)) {
+  if (!VPA_RE.test(upiId)) {
     return Response.json({ error: 'Enter a valid UPI ID like name@bank.' }, { status: 400 });
   }
 
@@ -121,8 +124,8 @@ export async function POST(req: Request) {
       data: {
         riderId: profile.id,
         amount: amountPaise / 100,
-        method,
-        upiId: upiId && encryptField(upiId),
+        method: 'UPI',
+        upiId: encryptField(upiId),
         // C6: recorded as a request; an admin settles it out-of-band and marks it
         // PAID after a real transfer. No fabricated reference, no processedAt.
         status: 'REQUESTED',

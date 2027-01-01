@@ -9,7 +9,7 @@ import imageLoader from '@/lib/image-loader';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Home, Wallet, FileCheck2, CalendarClock, GraduationCap, LifeBuoy, UserRound, LogOut, Loader2 } from 'lucide-react';
+import { Home, Wallet, FileCheck2, CalendarClock, GraduationCap, LifeBuoy, UserRound, LogOut, Loader2, Menu } from 'lucide-react';
 import { toast } from 'sonner';
 import { LanguageSwitch } from '@/i18n/provider';
 import { BrandMark } from '@/components/brand-mark';
@@ -26,8 +26,9 @@ const NAV = [
   { href: '/rider/profile', label: 'Profile', icon: UserRound },
 ] as const;
 
-/** Bottom tabs on phones: the five most-used; Help + Shifts stay reachable from Home/Profile. */
-const MOBILE_TABS = ['/rider', '/rider/earnings', '/rider/kyc', '/rider/training', '/rider/profile'];
+/** Bottom tabs on phones: the four most-used, then More with the rest. */
+const MOBILE_TABS = ['/rider', '/rider/earnings', '/rider/kyc', '/rider/training'];
+const MORE = NAV.filter((n) => !MOBILE_TABS.includes(n.href));
 
 const REFRESH_WITHIN_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -57,6 +58,8 @@ export function PortalShell({
 }) {
   const path = usePathname() ?? '/rider';
   const [signingOut, setSigningOut] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = MORE.some((n) => isActive(path, n.href));
 
   useEffect(() => {
     const left = new Date(expiresAt).getTime() - Date.now();
@@ -86,6 +89,7 @@ export function PortalShell({
           </Link>
           <div className="ml-auto flex min-w-0 items-center gap-2">
             <Link href="/rider/profile" className="flex min-h-11 min-w-0 items-center gap-2 rounded-full px-1 hover:bg-muted">
+              <span className="sr-only">Profile</span>
               {avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={imageLoader({ src: avatarUrl, width: 128 })} alt="" className="size-8 shrink-0 rounded-full object-cover" />
@@ -137,6 +141,22 @@ export function PortalShell({
       </div>
 
       <nav aria-label="Rider portal" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        {moreOpen && (
+          <ul id="rider-more" className="border-b p-2">
+            {MORE.map((n) => (
+              <li key={n.href}>
+                <Link
+                  href={n.href}
+                  onClick={() => setMoreOpen(false)}
+                  aria-current={isActive(path, n.href) ? 'page' : undefined}
+                  className={cn('flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium', isActive(path, n.href) ? 'text-primary' : 'text-muted-foreground')}
+                >
+                  <n.icon className="size-5" /> {n.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         <ul className="grid grid-cols-5">
           {NAV.filter((n) => MOBILE_TABS.includes(n.href)).map((n) => {
             const active = isActive(path, n.href);
@@ -144,6 +164,7 @@ export function PortalShell({
               <li key={n.href}>
                 <Link
                   href={n.href}
+                  onClick={() => setMoreOpen(false)}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
@@ -155,6 +176,17 @@ export function PortalShell({
               </li>
             );
           })}
+          <li>
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls="rider-more"
+              onClick={() => setMoreOpen((v) => !v)}
+              className={cn('flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium', moreActive || moreOpen ? 'text-primary' : 'text-muted-foreground')}
+            >
+              <Menu className="size-5" /> More
+            </button>
+          </li>
         </ul>
       </nav>
     </div>

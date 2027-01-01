@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { parseRange, deliverReport } from '@/server/reports/range';
+import { riderExtraCredits } from '@/server/rider-payments';
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -49,13 +50,15 @@ export async function GET(req: NextRequest) {
     ];
   });
 
+  const extras = (await riderExtraCredits(profile.id, from, to)).map((x) => [x.label, x.at.toISOString(), '0.00', x.amount.toFixed(2), x.amount.toFixed(2), '0.00']);
+
   return deliverReport({
     format,
     from,
     to,
     owner: session.user.name ?? 'Rider',
     headers: ['orderCode', 'deliveredAt', 'base', 'bonus', 'total', 'codCollected'],
-    rows,
+    rows: [...rows, ...extras].sort((a, b) => b[1].localeCompare(a[1])),
     basename: 'rider-statement'
   });
 }

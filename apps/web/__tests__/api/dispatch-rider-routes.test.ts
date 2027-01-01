@@ -98,7 +98,7 @@ describe('GET /api/rider/pool', () => {
   it('only READY orders when JIT released nothing', async () => {
     await pool({} as any);
     // Real riders only ever see real-customer orders (test isolation).
-    expect(lastPoolWhere).toEqual({ assignment: null, customer: { isTestAccount: false }, OR: [{ status: 'READY' }] });
+    expect(lastPoolWhere).toEqual({ assignment: null, fulfillmentType: 'DELIVERY', customer: { isTestAccount: false }, OR: [{ status: 'READY' }] });
   });
   it('a test rider only sees test-customer orders', async () => {
     profile = { ...profile, user: { isTestAccount: true } };
@@ -115,7 +115,7 @@ describe('GET /api/rider/pool', () => {
     jitIds = ['o2'];
     poolCandidates = [poolOrder('o1', 'READY'), poolOrder('o2', 'PREPARING')];
     const body = await (await pool({} as any)).json();
-    expect(lastPoolWhere.OR[1]).toEqual({ id: { in: ['o2'] }, status: { in: ['ACCEPTED', 'PREPARING'] }, fulfillmentType: 'DELIVERY' });
+    expect(lastPoolWhere.OR[1]).toEqual({ id: { in: ['o2'] }, status: { in: ['ACCEPTED', 'PREPARING'] } });
     expect(body.map((o: any) => [o.orderId, o.foodReady])).toEqual([['o1', true], ['o2', false]]);
   });
 });
@@ -208,7 +208,9 @@ describe('arrival taps', () => {
     expect(events).toHaveLength(0);
     expect(transitions).toHaveLength(0);
   });
-  it('reach-customer records ARRIVED_CUSTOMER', async () => {
+  it('reach-customer records ARRIVED_CUSTOMER, only after the pickup', async () => {
+    expect((await reachCustomer({} as any, p('id', 'a1'))).status).toBe(409);
+    assignment.status = 'PICKED_UP';
     await reachCustomer({} as any, p('id', 'a1'));
     expect(events[0]).toMatchObject({ type: 'ARRIVED_CUSTOMER', source: 'RIDER' });
   });

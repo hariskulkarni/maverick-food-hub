@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   await notify.sms({
     to: phone, userId: user.id, template: 'rider.approved',
-    body: `${brand.name}: You're approved to ride on the platform. Sign in at ${process.env.NEXTAUTH_URL ?? '/'}/login and toggle ONLINE to start claiming orders.`
+    body: `${brand.name}: You're approved to ride on the platform. Sign in at ${process.env.NEXTAUTH_URL ?? '/'}/rider/login and toggle ONLINE to start claiming orders.`
   });
   return Response.json({ ok: true });
 }

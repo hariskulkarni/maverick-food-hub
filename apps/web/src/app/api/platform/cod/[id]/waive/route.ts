@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { paidTwice } from '@/lib/checkout-helpers';
 import { prisma } from '@/server/db';
+import { COD_CASH_HELD_STATUSES, changeCod } from '@/server/rider-cod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
@@ -37,16 +38,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return new Response('the online payment of this order was already returned, so this cash pays for the order. Use Reconcile once Flavrly has the cash. If the restaurant’s own rider has it, leave it as it is.', { status: 409 });
   }
 
-  const after = await prisma.codCollection.update({
-    where: { id },
-    data: {
-      status: 'WAIVED',
-      amountCollected: (body.amount ?? before.amountCollected ?? 0) as any,
-      reconciledAt: new Date(),
-      reconciledBy: session?.user?.id ?? null,
-      notes: body.notes ?? before.notes
-    }
+  const after = await changeCod(prisma, id, [...COD_CASH_HELD_STATUSES, 'MISMATCH'], {
+    status: 'WAIVED',
+    amountCollected: (body.amount ?? before.amountCollected ?? 0) as any,
+    reconciledAt: new Date(),
+    reconciledBy: session?.user?.id ?? null,
+    notes: body.notes ?? before.notes
   });
+  if (after instanceof Response) return after;
 
   await audit('cod.waive', {
     actorId: session?.user?.id,

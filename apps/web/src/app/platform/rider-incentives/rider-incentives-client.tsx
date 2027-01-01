@@ -118,6 +118,7 @@ export function RiderIncentivesClient({ initial }: { initial: IncentiveRow[] }) 
                     <Button size="sm" variant="outline" onClick={() => setEditing(i)}><Pencil className="size-3.5" /> Edit</Button>
                     <Button
                       size="sm" variant="outline"
+                      aria-label="Delete"
                       className="text-destructive border-destructive/40 hover:bg-destructive/10"
                       onClick={() => setConfirmDelete(i)}
                     >
@@ -224,17 +225,17 @@ function IncentiveDialog({ row, onClose, onSaved }: {
         </DialogHeader>
         <div className="grid gap-3">
           <div>
-            <Label>Title *</Label>
-            <Input value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Weekend warrior" />
+            <Label htmlFor="inc-title">Title *</Label>
+            <Input id="inc-title" value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Weekend warrior" />
           </div>
           <div>
-            <Label>Description</Label>
-            <Textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={2} />
+            <Label htmlFor="inc-description">Description</Label>
+            <Textarea id="inc-description" value={form.description} onChange={(e) => set('description', e.target.value)} rows={2} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <Label>Period</Label>
-              <select
+              <Label htmlFor="inc-period">Period</Label>
+              <select id="inc-period"
                 value={form.period}
                 onChange={(e) => set('period', e.target.value as 'DAILY' | 'WEEKLY')}
                 className="h-10 mt-1 w-full rounded-md border bg-card px-2 text-sm"
@@ -244,22 +245,22 @@ function IncentiveDialog({ row, onClose, onSaved }: {
               </select>
             </div>
             <div>
-              <Label>Target deliveries</Label>
-              <Input type="number" min={1} step={1} value={form.targetDeliveries} onChange={(e) => set('targetDeliveries', e.target.value)} />
+              <Label htmlFor="inc-target-deliveries">Target deliveries</Label>
+              <Input id="inc-target-deliveries" type="number" min={1} step={1} value={form.targetDeliveries} onChange={(e) => set('targetDeliveries', e.target.value)} />
             </div>
             <div>
-              <Label>Bonus (₹)</Label>
-              <Input type="number" min={0} step="0.01" value={form.bonusAmount} onChange={(e) => set('bonusAmount', e.target.value)} />
+              <Label htmlFor="inc-bonus">Bonus (₹)</Label>
+              <Input id="inc-bonus" type="number" min={0} step="0.01" value={form.bonusAmount} onChange={(e) => set('bonusAmount', e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Starts at <span className="text-muted-foreground text-xs">(blank = now)</span></Label>
-              <Input type="datetime-local" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
+              <Label htmlFor="inc-starts-at">Starts at <span className="text-muted-foreground text-xs">(blank = now)</span></Label>
+              <Input id="inc-starts-at" type="datetime-local" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
             </div>
             <div>
-              <Label>Ends at <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Input type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
+              <Label htmlFor="inc-ends-at">Ends at <span className="text-muted-foreground text-xs">(optional)</span></Label>
+              <Input id="inc-ends-at" type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">
