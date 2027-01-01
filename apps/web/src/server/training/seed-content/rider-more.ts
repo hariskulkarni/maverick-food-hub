@@ -37,7 +37,7 @@ export const RIDER_MORE_MODULES: SeedModule[] = [
 The rider app is for Android phones. You download it from the Flavrly website.
 
 1. Open **flavrly.in/rider-app** in the browser on your phone.
-2. Tap **Download the Rider app**.
+2. Tap **Download the Rider app**. If you see the rider agreement, read it, tick the box and tap **Accept and download**.
 3. Open the downloaded file.
 4. If Android blocks the file, open the settings it offers and switch on **Allow from this source**. Then go back.
 5. Tap **Install**, then **Open**.
@@ -67,7 +67,7 @@ If no code comes, check the number and wait a minute. Then tap **Didn't get it? 
 राइडर ऐप Android फ़ोन के लिए है। इसे Flavrly की वेबसाइट से डाउनलोड करें।
 
 1. फ़ोन के ब्राउज़र में **flavrly.in/rider-app** खोलें।
-2. **Download the Rider app** दबाएं।
+2. **Download the Rider app** दबाएं। अगर राइडर एग्रीमेंट दिखे, तो उसे पढ़ें, बॉक्स पर टिक करें और **Accept and download** दबाएं।
 3. डाउनलोड हुई फ़ाइल खोलें।
 4. अगर Android फ़ाइल को रोके, तो वह जो सेटिंग दिखाए उसे खोलें और **Allow from this source** चालू करें। फिर वापस आएं।
 5. **Install** दबाएं, फिर **Open** दबाएं।

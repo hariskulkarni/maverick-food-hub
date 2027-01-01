@@ -94,7 +94,8 @@ export async function POST(req: NextRequest) {
     ipAddress: clientIp(req.headers),
     userAgent: req.headers.get('user-agent'),
   });
-  const res = new NextResponse(null, { status: 303, headers: { Location: '/download/rider-app', 'Cache-Control': 'no-store' } });
+  // Back to the page, which starts the download: the form-action policy blocks a form that ends on another host.
+  const res = new NextResponse(null, { status: 303, headers: { Location: '/rider-app?download=accepted#download', 'Cache-Control': 'no-store' } });
   res.cookies.set(AGREEMENT_COOKIE, version, {
     httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 365 * 86400,
   });

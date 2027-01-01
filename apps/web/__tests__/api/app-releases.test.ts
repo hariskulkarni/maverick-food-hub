@@ -266,6 +266,7 @@ describe('the rider agreement comes before the download', () => {
   it('accepting is recorded and opens the download', async () => {
     const res = await post(good);
     expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/rider-app?download=accepted#download');
     expect(m.audits).toMatchObject([{ action: 'rider.agreement.download', opts: { entityId: RIDER_AGREEMENT.version } }]);
     const file = await get(res.headers.get('set-cookie')!.split(';')[0]);
     expect(file.headers.get('location')).toBe(base.downloadUrl);
