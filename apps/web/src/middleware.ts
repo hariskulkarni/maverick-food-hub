@@ -334,6 +334,9 @@ export async function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const path = url.pathname;
 
+  // Postgres refuses a zero byte, so an id or filter with one could only end as a server error.
+  if (/%00/.test(path + url.search)) return new NextResponse('Bad request', { status: 400 });
+
   // ─── Maintenance gate ──────────────────────────────────────────────────
   // Checked before everything else: when the platform is closed, no other
   // routing decision matters.
