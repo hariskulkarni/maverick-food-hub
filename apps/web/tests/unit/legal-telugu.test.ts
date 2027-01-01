@@ -33,7 +33,7 @@ describe('legal pages in Telugu', () => {
     expect(english).toEqual([]);
     globalThis.__flavrlyI18n = te;
     locale.now = 'te';
-    expect(telugu).toContain(renderToStaticMarkup(createElement(LegalLanguageNote)).replace(/<[^>]+>/g, ''));
+    expect(telugu).toContain(renderToStaticMarkup(createElement(LegalLanguageNote)).split(/<[^>]+>/).join(''));
   });
 
   it.each(PAGES)('%s keeps every number of the English text', async (page) => {
