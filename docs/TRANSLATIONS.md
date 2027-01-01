@@ -28,6 +28,8 @@ From `apps/web`:
 
 A folder that already has files gets only the new texts, as `<area>-extra.json`. A text without a translation shows in English.
 
+`check` must say 0 missing for every web area. A name, code, unit or programmer's message that has no Telugu goes in `scripts/i18n-stays-english.json`, under its reason.
+
 ## `translate="no"`
 
 Put it on an element that shows what a person wrote: a dish, a name, a review, a message. Without it, a dish called "Water" would be translated.
