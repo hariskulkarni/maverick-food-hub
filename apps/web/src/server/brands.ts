@@ -31,6 +31,7 @@
  */
 import { hasPriceWhere } from './category-availability';
 import { prisma } from './db';
+import { realEmail, realPhone, withRealCount } from '@/lib/brand-sample';
 import { clampTwo } from '@/lib/utils';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
 
@@ -115,12 +116,12 @@ export async function getBrandBySlug(slug: string): Promise<BrandWithCuisines | 
     id: brand.id,
     slug: brand.slug,
     name: brand.name,
-    tagline: brand.tagline ?? null,
-    description: brand.description ?? null,
+    tagline: withRealCount(brand.tagline, brand.restaurants.length),
+    description: withRealCount(brand.description, brand.restaurants.length),
     logoUrl: brand.logoUrl ?? null,
     coverImageUrl: brand.coverImageUrl ?? null,
-    contactEmail: brand.contactEmail ?? null,
-    contactPhone: brand.contactPhone ?? null,
+    contactEmail: realEmail(brand.contactEmail),
+    contactPhone: realPhone(brand.contactPhone),
     status: brand.status,
     cuisines: brand.restaurants.map((r: any) => {
       const branchCount = r.branches.length;

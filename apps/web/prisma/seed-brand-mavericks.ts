@@ -609,13 +609,11 @@ async function ensureBrand() {
       data: {
         slug: 'group-of-cuisines',
         name: 'Group of Cuisines',
-        tagline: 'Seven kitchens. One umbrella. Every craving.',
+        tagline: 'Many kitchens. One umbrella. Every craving.',
         description:
-          'A multi-cuisine hospitality group running seven distinct restaurant concepts under a single operations roof.',
+          'A multi-cuisine hospitality group running several distinct restaurant concepts under a single operations roof.',
         logoUrl: BRAND_LOGO,
         coverImageUrl: BRAND_COVER,
-        contactEmail: 'hello@groupofcuisines.example',
-        contactPhone: '+919900112233',
         status: RestaurantStatus.ACTIVE
       }
     });
@@ -625,25 +623,21 @@ async function ensureBrand() {
     where: { slug: 'group-of-cuisines' },
     update: {
       name: 'Group of Cuisines',
-      tagline: 'Seven kitchens. One umbrella. Every craving.',
+      tagline: 'Many kitchens. One umbrella. Every craving.',
       description:
-        'A multi-cuisine hospitality group running seven distinct restaurant concepts under a single operations roof.',
+        'A multi-cuisine hospitality group running several distinct restaurant concepts under a single operations roof.',
       logoUrl: BRAND_LOGO,
       coverImageUrl: BRAND_COVER,
-      contactEmail: 'hello@groupofcuisines.example',
-      contactPhone: '+919900112233',
       status: RestaurantStatus.ACTIVE
     },
     create: {
       slug: 'group-of-cuisines',
       name: 'Group of Cuisines',
-      tagline: 'Seven kitchens. One umbrella. Every craving.',
+      tagline: 'Many kitchens. One umbrella. Every craving.',
       description:
-        'A multi-cuisine hospitality group running seven distinct restaurant concepts under a single operations roof.',
+        'A multi-cuisine hospitality group running several distinct restaurant concepts under a single operations roof.',
       logoUrl: BRAND_LOGO,
       coverImageUrl: BRAND_COVER,
-      contactEmail: 'hello@groupofcuisines.example',
-      contactPhone: '+919900112233',
       status: RestaurantStatus.ACTIVE
     }
   });
