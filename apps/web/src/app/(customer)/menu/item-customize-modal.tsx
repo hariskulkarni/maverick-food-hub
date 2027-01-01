@@ -194,10 +194,10 @@ export function ItemCustomizeModal({
     });
   }
 
-  // On the body: a dish card moves on hover (transform), and that would hold this window inside the card.
+  // On the body: a dish card moves on hover (transform), and that would hold this window inside the card. Above the cookie box (60), which would cover Add.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-[70] flex flex-col justify-end md:items-center md:justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
