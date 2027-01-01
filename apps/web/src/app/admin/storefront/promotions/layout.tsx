@@ -1,3 +1,4 @@
+import { PageSlot } from '@/components/page-slot';
 import { SubTabs } from '../sub-tabs';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ export default function PromotionsLayout({ children }: { children: React.ReactNo
   return (
     <div>
       <SubTabs items={ITEMS} />
-      {children}
+      <PageSlot>{children}</PageSlot>
     </div>
   );
 }

@@ -58,6 +58,7 @@ export default async function PlatformAnalyticsPage() {
                 <span className="font-semibold">{p.qty}</span>
               </li>
             ))}
+            {products.length === 0 && <li className="py-4 text-center text-muted-foreground">No data yet.</li>}
           </ul>
         </CardContent></Card>
       </div>
@@ -69,7 +70,9 @@ export default async function PlatformAnalyticsPage() {
         </CardContent></Card>
         <Card><CardContent className="p-5">
           <h3 className="font-semibold mb-3">Payment mix (30d)</h3>
-          <AnalyticsCharts kind="paymix" data={mix} />
+          {mix.length === 0
+            ? <p className="py-4 text-center text-sm text-muted-foreground">No data yet.</p>
+            : <AnalyticsCharts kind="paymix" data={mix} />}
         </CardContent></Card>
         <Card><CardContent className="p-5">
           <h3 className="font-semibold mb-3">Customer spend distribution</h3>
@@ -93,6 +96,7 @@ export default async function PlatformAnalyticsPage() {
                 <td>{money(r.earnings)}</td>
               </tr>
             ))}
+            {riders.length === 0 && <tr><td colSpan={4} className="py-4 text-center text-muted-foreground">No data yet.</td></tr>}
           </tbody>
         </table>
         </div>

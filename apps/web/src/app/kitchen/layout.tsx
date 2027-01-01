@@ -1,3 +1,4 @@
+import { PageSlot } from '@/components/page-slot';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
@@ -26,7 +27,7 @@ export default async function KitchenLayout({ children }: { children: React.Reac
             pushed it past the right edge of a 390px phone header. */}
         <LogoutButton className="w-auto shrink-0" />
       </header>
-      <main className="p-4 max-w-full">{children}</main>
+      <main className="p-4 max-w-full"><PageSlot>{children}</PageSlot></main>
     </div>
   );
 }
