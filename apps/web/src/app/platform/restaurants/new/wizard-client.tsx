@@ -542,7 +542,7 @@ export function WizardClient({ brands, unownedAdmins, defaults }: { brands: Bran
             <ArrowLeft className="size-4" /> All restaurants
           </Link>
           <h1 className="display text-3xl font-semibold leading-tight mt-1">New restaurant</h1>
-          <p className="text-sm text-muted-foreground">Stand up a new tenant — identity, brand, first branch, staff and riders.</p>
+          <p className="text-sm text-muted-foreground">Add a restaurant: details, brand, first branch, staff and riders.</p>
         </div>
         <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
           {savedAt && <span className="inline-flex items-center gap-1"><Save className="size-3.5" /> Draft saved {fmtDate(savedAt, { hour: '2-digit', minute: '2-digit' })}</span>}
