@@ -16,7 +16,8 @@ import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
-import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
+import { uniqueSlug } from '@/server/menu-io';
+import { imageRef, parseOrJsonError, priceField } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,19 +28,15 @@ const ItemBody = z.object({
 
 const Body = z.object({
   branchId: z.string(),
-  name: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(120),
   slug: z.string().max(120).optional(),
   description: z.string().max(1000).nullable().optional(),
-  price: z.number().min(0),
+  price: priceField.positive('Enter a price above ₹0.'),
   imageUrl: imageRef.optional().nullable(),
   isAvailable: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
   items: z.array(ItemBody).min(2)
 });
-
-function slugify(s: string) {
-  return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
 
 export async function GET(_req: NextRequest) {
   const gate = await requireRestaurantAdminApi();
@@ -89,7 +86,8 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'One or more menu items are missing or live under a different branch', reason: 'item_not_in_branch' }, { status: 400 });
   }
 
-  const slug = (data.slug?.trim() || slugify(data.name));
+  const used = await prisma.combo.findMany({ where: { branchId: data.branchId }, select: { slug: true } });
+  const slug = uniqueSlug(data.slug?.trim() || data.name, new Set(used.map((c) => c.slug)));
 
   try {
     const created = await prisma.combo.create({

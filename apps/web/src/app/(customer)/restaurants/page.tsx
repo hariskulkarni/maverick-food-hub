@@ -171,15 +171,6 @@ export default async function RestaurantsListPage({
     ? filterNearbyRestaurants(loc, radiusKm, active).map((m) => ({ restaurant: m.restaurant, distanceM: m.distanceM }))
     : active.map((restaurant) => ({ restaurant, distanceM: null }));
 
-  // Cuisine chips + counts are built from the NEARBY set (not the whole platform).
-  const cuisineCounts = new Map<string, number>();
-  for (const m of matches) {
-    const c = m.restaurant.cuisine;
-    if (!c) continue;
-    cuisineCounts.set(c, (cuisineCounts.get(c) ?? 0) + 1);
-  }
-  const cuisines = Array.from(cuisineCounts.entries()).sort((a, b) => b[1] - a[1]);
-
   // ── Text search (?q=) ──────────────────────────────────────────────────────
   // Matches a restaurant by its name/tagline/cuisine OR by a DISH it serves
   // (so "biryani" surfaces every restaurant with a biryani on the menu, not just
@@ -207,6 +198,15 @@ export default async function RestaurantsListPage({
       return hay.includes(queryLower) || dishRestaurantIds.has(r.id);
     });
   }
+
+  // Cuisine chips + counts are built from the nearby restaurants the search shows.
+  const cuisineCounts = new Map<string, number>();
+  for (const m of searchMatches) {
+    const c = m.restaurant.cuisine;
+    if (!c) continue;
+    cuisineCounts.set(c, (cuisineCounts.get(c) ?? 0) + 1);
+  }
+  const cuisines = Array.from(cuisineCounts.entries()).sort((a, b) => b[1] - a[1]);
 
   // Apply cuisine filter (preserving nearest-first order).
   const filteredMatches = selectedCuisine
@@ -446,7 +446,7 @@ export default async function RestaurantsListPage({
                 : 'bg-card hover:border-primary/40 hover:text-foreground text-muted-foreground'
             }`}
           >
-            All ({matches.length})
+            All ({searchMatches.length})
           </Link>
           {cuisines.map(([c, count]) => {
             const active = selectedCuisine === c;

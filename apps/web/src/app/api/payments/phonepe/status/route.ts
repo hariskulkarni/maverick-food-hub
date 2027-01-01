@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
       id: true,
       code: true,
       customerId: true,
-      branch: { select: { restaurantId: true } },
+      branchId: true, branch: { select: { restaurantId: true } },
       status: true,
       payments: {
         where: { providerName: 'phonepe' },
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
   const allowed =
     order.customerId === uid ||
     role === 'SUPER_ADMIN' ||
-    ((role === 'ADMIN' || role === 'KITCHEN') && (await userCanAccessRestaurant(uid, order.branch.restaurantId)));
+    ((role === 'ADMIN' || role === 'KITCHEN') && (await userCanAccessRestaurant(uid, order.branch.restaurantId, order.branchId)));
   if (!allowed) return new Response('Forbidden', { status: 403 });
 
   const payment = order.payments[0];

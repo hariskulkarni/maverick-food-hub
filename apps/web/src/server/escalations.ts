@@ -16,7 +16,8 @@
 import { isBranchOpenAt, type OperatingHoursRow } from './operating-hours';
 import { alertUnacceptedOrder } from './push/staff-orders';
 import { prisma } from './db';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus, type Prisma } from '@prisma/client';
+import { HELD_BY_SUSPENDED, SUSPENDED_ALERT } from './active-rider';
 
 export function envMin(key: string, fallback: number): number {
   const v = parseInt(process.env[key] ?? '', 10);
@@ -45,20 +46,22 @@ async function open(orderId: string, type: string, severity: 'LOW' | 'MEDIUM' | 
   });
 }
 
-/** Close this scan's own alerts once their reason is gone: the order was accepted, got a rider, or ended. */
+const { PAYMENT_PENDING, RECEIVED, PREPARING, READY, PICKED_UP, OUT_FOR_DELIVERY } = OrderStatus;
+const aboutSuspension = { message: { contains: SUSPENDED_ALERT } };
+
+/** This scan's own alerts whose reason is gone: the order was accepted, got a rider, or ended. */
+export const SETTLED_ALERT: Prisma.OrderEscalationWhereInput[] = [
+  { type: 'PAYMENT_WEBHOOK_DELAY', order: { status: { not: PAYMENT_PENDING } } },
+  { type: 'ORDER_NOT_ACCEPTED', order: { status: { not: RECEIVED } } },
+  { type: 'KITCHEN_DELAY', order: { status: { not: PREPARING } } },
+  { type: 'NO_RIDER_AVAILABLE', order: { OR: [{ status: { not: READY } }, { assignment: { isNot: null } }] } },
+  { type: 'RIDER_NOT_MOVING', NOT: aboutSuspension, order: { status: { notIn: [PICKED_UP, OUT_FOR_DELIVERY] } } },
+  { type: 'RIDER_NOT_MOVING', ...aboutSuspension, order: { NOT: HELD_BY_SUSPENDED } },
+];
+
 async function closeSettled(now: Date) {
-  const { PAYMENT_PENDING, RECEIVED, PREPARING, READY, PICKED_UP, OUT_FOR_DELIVERY } = OrderStatus;
   await prisma.orderEscalation.updateMany({
-    where: {
-      status: { in: ['OPEN', 'ACKNOWLEDGED'] },
-      OR: [
-        { type: 'PAYMENT_WEBHOOK_DELAY', order: { status: { not: PAYMENT_PENDING } } },
-        { type: 'ORDER_NOT_ACCEPTED', order: { status: { not: RECEIVED } } },
-        { type: 'KITCHEN_DELAY', order: { status: { not: PREPARING } } },
-        { type: 'NO_RIDER_AVAILABLE', order: { OR: [{ status: { not: READY } }, { assignment: { isNot: null } }] } },
-        { type: 'RIDER_NOT_MOVING', order: { status: { notIn: [PICKED_UP, OUT_FOR_DELIVERY] } } },
-      ],
-    },
+    where: { status: { in: ['OPEN', 'ACKNOWLEDGED'] }, OR: SETTLED_ALERT },
     data: { status: 'RESOLVED', resolvedAt: now, resolvedBy: 'auto' },
   });
 }
@@ -154,7 +157,8 @@ export async function runEscalationScan(): Promise<{ created: number; checked: n
 
   // 5) Rider assigned but not moving — proxy via last DeliveryLocationPing age
   const inFlight = await prisma.order.findMany({
-    where: { status: { in: [OrderStatus.PICKED_UP, OrderStatus.OUT_FOR_DELIVERY] } },
+    // A suspended rider's order already has its own alert (rider-suspension.ts).
+    where: { status: { in: [PICKED_UP, OUT_FOR_DELIVERY] }, NOT: HELD_BY_SUSPENDED },
     select: { id: true, code: true, outForDeliveryAt: true, assignment: { select: { riderId: true } } }
   });
   for (const o of inFlight) {

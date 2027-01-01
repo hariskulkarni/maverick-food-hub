@@ -11,7 +11,7 @@ export default async function PgOpsPage() {
   const session = await requireSuperAdmin();
   const ops = JSON.parse(JSON.stringify(await loadPlatformPgOps())) as Jsonified<PlatformPgOps>;
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
       <header>
         <Link href="/platform/youpi" className="text-xs text-primary hover:underline">← Flavrly PG</Link>
         <h1 className="display text-2xl sm:text-3xl font-semibold mt-1">Reconciliation ops</h1>

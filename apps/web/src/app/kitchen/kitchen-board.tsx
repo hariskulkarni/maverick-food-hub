@@ -366,7 +366,15 @@ export function KitchenBoard({
   // Minutes chosen on a card before cooking starts; an untouched card uses the suggested ones.
   const [prepMin, setPrepMin] = useState<Record<string, number>>({});
 
-  async function transition(id: string, next: string, note?: string) {
+  // One request per order at a time, so a double tap sends one.
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+  async function once(id: string, run: () => Promise<void>) {
+    if (busy.has(id)) return;
+    setBusy((p) => new Set(p).add(id));
+    try { await run(); } finally { setBusy((p) => { const n = new Set(p); n.delete(id); return n; }); }
+  }
+
+  const transition = (id: string, next: string, note?: string) => once(id, async () => {
     handledHereRef.current.set(id, next);
     const r = await fetch(`/api/admin/orders/${id}/transition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: next, note, prepMinutes: prepMin[id] }) });
     if (!r.ok) {
@@ -381,25 +389,17 @@ export function KitchenBoard({
     setUnacked((prev) => new Set([...prev].filter((x) => x !== id)));
     if (res?.refund === 'STARTED') toast.success('Order rejected. The customer’s refund has started.');
     if (res?.refund === 'REVIEW') toast.warning('Order rejected. Flavrly will review the customer’s refund. No money has been sent back yet.');
-  }
+  });
 
   // Single-tap "Food ready": idempotent + audited server-side; feeds the
-  // FOOD_READY dispatch event and the prep-time stats. Busy-guarded locally so
-  // a double tap sends one request.
-  const [readyBusy, setReadyBusy] = useState<Set<string>>(new Set());
-  async function foodReady(id: string) {
-    if (readyBusy.has(id)) return;
-    setReadyBusy((p) => new Set(p).add(id));
-    try {
-      const r = await fetch(`/api/admin/orders/${id}/food-ready`, { method: 'POST' });
-      const body = await r.json().catch(() => ({} as { error?: string }));
-      if (!r.ok) { toast.error(body.error ?? 'Could not mark food ready'); return; }
-      setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: 'READY', readyAt: new Date().toISOString() } : o)));
-      toast.success('Food ready — rider notified');
-    } finally {
-      setReadyBusy((p) => { const n = new Set(p); n.delete(id); return n; });
-    }
-  }
+  // FOOD_READY dispatch event and the prep-time stats.
+  const foodReady = (o: { id: string; fulfillmentType?: string | null }) => once(o.id, async () => {
+    const r = await fetch(`/api/admin/orders/${o.id}/food-ready`, { method: 'POST' });
+    const body = await r.json().catch(() => ({} as { error?: string }));
+    if (!r.ok) { toast.error(body.error ?? 'Could not mark food ready'); return; }
+    setOrders((prev) => prev.map((x) => (x.id === o.id ? { ...x, status: 'READY', readyAt: new Date().toISOString() } : x)));
+    toast.success(needsRider(o) ? 'Food ready — rider notified' : 'Food ready');
+  });
 
   return (
     <>
@@ -456,7 +456,7 @@ export function KitchenBoard({
         </div>
       )}
 
-      <div className={own.screen.columns === 'auto' ? 'grid gap-4 md:grid-cols-3' : 'space-y-6'}>
+      <div className={own.screen.columns === 'auto' ? 'grid gap-4 md:grid-cols-2 lg:grid-cols-4' : 'space-y-6'}>
       {COLUMNS.map((col) => {
         const items = visibleOrders.filter((o) => o.status === col.key);
         return (
@@ -484,29 +484,30 @@ export function KitchenBoard({
                     <PrepExtend order={o} now={now} onSaved={(estimatedReadyAt) => setOrders((prev) => prev.map((x) => (x.id === o.id ? { ...x, estimatedReadyAt } : x)))} />
                     {o.status === 'RECEIVED' && (
                       <>
-                        <Button size="sm" onClick={() => transition(o.id, 'ACCEPTED')}>Accept order</Button>
+                        <Button size="sm" disabled={busy.has(o.id)} onClick={() => transition(o.id, 'ACCEPTED')}>Accept order</Button>
                         <Button
                           size="sm"
                           variant="outline"
+                          disabled={busy.has(o.id)}
                           onClick={() => { if (confirm(`Reject order ${o.code}? If the customer has paid, they are refunded.`)) transition(o.id, 'CANCELLED_BY_RESTAURANT', 'Rejected by restaurant'); }}
                         >
                           Reject
                         </Button>
                       </>
                     )}
-                    {o.status === 'ACCEPTED' && <Button size="sm" onClick={() => transition(o.id, 'PREPARING')}>Start preparing</Button>}
+                    {o.status === 'ACCEPTED' && <Button size="sm" disabled={busy.has(o.id)} onClick={() => transition(o.id, 'PREPARING')}>Start preparing</Button>}
                     {o.status === 'PREPARING' && (
                       <Button
                         size="lg"
                         className="w-full sm:w-auto bg-success text-success-foreground hover:bg-success/90"
-                        disabled={readyBusy.has(o.id)}
-                        onClick={() => foodReady(o.id)}
+                        disabled={busy.has(o.id)}
+                        onClick={() => foodReady(o)}
                       >
                         <UtensilsCrossed className="size-4" /> Food ready
                       </Button>
                     )}
                     {completionAction(o) && (
-                      <Button size="sm" onClick={() => { if (!needsRider(o) || confirm(OWN_DELIVERY_CONFIRM)) transition(o.id, completionAction(o)!.next); }}>{completionAction(o)!.label}</Button>
+                      <Button size="sm" disabled={busy.has(o.id)} onClick={() => { if (!needsRider(o) || confirm(OWN_DELIVERY_CONFIRM)) transition(o.id, completionAction(o)!.next); }}>{completionAction(o)!.label}</Button>
                     )}
                     <PrintLink printers={printers} order={o} purpose="kitchen" size="sm"><Printer className="size-4" /> KOT</PrintLink>
                   </OrderCard>

@@ -33,7 +33,7 @@ export const ZoneBody = z
     centerLat: z.number().min(-90).max(90).nullish(),
     centerLng: z.number().min(-180).max(180).nullish(),
     radiusKm: z.number().nullish(),
-    pincodes: z.array(z.string().trim().min(1).max(12)).optional(),
+    pincodes: z.array(z.string().trim().regex(/^[1-9]\d{5}$/, "PIN codes are 6 digits and do not start with 0 (e.g. 522002).")).optional(),
     feeBrackets: z.array(FeeBracket).optional(),
     distanceTiers: z.array(DistanceTier).optional(),
     minOrder: z.number().min(0).max(99999999).nullish(),

@@ -4,6 +4,7 @@
  * straight-line distance; without it the order is the straight-line one.
  */
 
+import { ACTIVE_USER } from './active-rider';
 import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
 import { engineConfigured, engineMatrix } from './geo/engine';
@@ -22,7 +23,8 @@ import { inPreferredZone, notOnBreak } from './rider-preferences';
 export interface RiderScore {
   riderId: string;
   riderName: string;
-  distanceKm: number;
+  /** Null while the rider's position is unknown. */
+  distanceKm: number | null;
   currentLoad: number;
   rating: number;
   score: number;
@@ -32,6 +34,8 @@ export interface RiderScore {
 
 /** A preferred zone counts as being this much closer. */
 const ZONE_BONUS_KM = 2;
+/** Without a position a rider ranks as if this far away: behind everybody we can place. */
+const UNKNOWN_KM = 1000;
 
 export type RiderScorer = (input: {
   rider: { id: string; lat: number | null; lng: number | null; load: number; rating: number };
@@ -40,7 +44,7 @@ export type RiderScorer = (input: {
 }) => number;
 
 export const defaultScorer: RiderScorer = ({ rider, branch, delivery }) => {
-  let dist = 0;
+  let dist = UNKNOWN_KM;
   if (rider.lat != null && rider.lng != null && branch.lat != null && branch.lng != null) {
     dist = haversineKm({ lat: rider.lat, lng: rider.lng }, { lat: branch.lat, lng: branch.lng });
   }
@@ -71,7 +75,7 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
     where: {
       isOnline: true,
       approvedAt: { not: null },
-      user: { deletedAt: null, suspendedAt: null },
+      user: ACTIVE_USER,
       ...notOnBreak(),
       OR: [
         { branchId: order.branchId },
@@ -107,11 +111,11 @@ export async function suggestRiders(orderId: string, scorer: RiderScorer = defau
       });
       const distance = r.currentLat != null && r.currentLng != null && branchLoc.lat != null && branchLoc.lng != null
         ? haversineKm({ lat: r.currentLat, lng: r.currentLng }, { lat: branchLoc.lat as number, lng: branchLoc.lng as number })
-        : 0;
+        : null;
       return {
         riderId: r.id,
         riderName: r.user.name ?? r.user.phone ?? r.id,
-        distanceKm: Math.round(distance * 10) / 10,
+        distanceKm: distance == null ? null : Math.round(distance * 10) / 10,
         currentLoad: r.currentLoad,
         rating: r.rating,
         score: inPreferredZone(r.preferences?.preferredZones, places) ? score - ZONE_BONUS_KM : score,

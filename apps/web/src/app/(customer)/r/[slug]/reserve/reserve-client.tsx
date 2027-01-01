@@ -66,6 +66,7 @@ export interface ReserveClientProps {
   onlineDeposit: boolean;
   discountPct: number;
   defaultDurationMin: number;
+  maxDaysAhead: number;
 }
 
 type PaymentMethod = 'cod' | 'online';
@@ -76,7 +77,7 @@ function defaultDate(): string {
 }
 
 export function ReserveClient(props: ReserveClientProps) {
-  const { slug, restaurantName, isAuthedCustomer, depositAmount, onlineDeposit, discountPct, defaultDurationMin } = props;
+  const { slug, restaurantName, isAuthedCustomer, depositAmount, onlineDeposit, discountPct, defaultDurationMin, maxDaysAhead } = props;
 
   const [date, setDate] = useState<string>(defaultDate());
   const [time, setTime] = useState<string>('19:00');
@@ -91,6 +92,23 @@ export function ReserveClient(props: ReserveClientProps) {
   const [booking, setBooking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<CreatedReservation | null>(null);
+
+  // Signing in or adding a phone number leaves this page: keep what was chosen and put it back on return.
+  const draftKey = `reserve-draft:${slug}`;
+  const saveDraft = () => {
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ date, time, partySize, notes })); } catch { /* private mode */ }
+  };
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null');
+      sessionStorage.removeItem(draftKey);
+      if (!draft) return;
+      if (draft.date >= istTodayKey()) setDate(draft.date);
+      setTime(draft.time);
+      setPartySize(draft.partySize);
+      setNotes(draft.notes);
+    } catch { /* private mode */ }
+  }, [draftKey]);
 
   // Combine the date + time fields into an ISO string the API expects.
   function reservedAtIso(): string | null {
@@ -242,6 +260,7 @@ export function ReserveClient(props: ReserveClientProps) {
       const data = await res.json();
       if (res.status === 403 && data?.code === 'PHONE_VERIFICATION_REQUIRED' && typeof data.redirectTo === 'string') {
         // No verified mobile yet → the phone step, then back here.
+        saveDraft();
         window.location.href = data.redirectTo;
         return;
       }
@@ -304,7 +323,7 @@ export function ReserveClient(props: ReserveClientProps) {
               </div>
               <p className="text-xs text-muted-foreground">
                 Your deposit is redeemable on your dine-in bill — it&apos;s applied automatically when you
-                order at the table. You&apos;ll also get <strong>{success.discountPct}% off your dine-in bill</strong>.
+                order at the table.{success.discountPct > 0 && <> You&apos;ll also get <strong>{success.discountPct}% off your dine-in bill</strong>.</>}
               </p>
             </div>
           )}
@@ -344,6 +363,7 @@ export function ReserveClient(props: ReserveClientProps) {
                 type="date"
                 value={date}
                 min={istTodayKey()}
+                max={addDaysToKey(istTodayKey(), maxDaysAhead)}
                 onChange={(e) => { setDate(e.target.value); setTables(null); }}
               />
             </div>
@@ -448,10 +468,12 @@ export function ReserveClient(props: ReserveClientProps) {
                     <span className="flex items-center gap-1.5 text-muted-foreground"><Wallet className="size-4" /> {paymentMethod === 'cod' ? 'Deposit due on arrival' : 'Deposit to confirm'}</span>
                     <span className="font-semibold">{money(depositAmount)}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-success">
-                    <BadgePercent className="size-4" />
-                    <span>{discountPct}% off your dine-in bill — and your deposit is redeemable on it.</span>
-                  </div>
+                  {discountPct > 0 && (
+                    <div className="flex items-center gap-1.5 text-success">
+                      <BadgePercent className="size-4" />
+                      <span>{discountPct}% off your dine-in bill — and your deposit is redeemable on it.</span>
+                    </div>
+                  )}
                   <p className="text-[11px] text-muted-foreground">Held for {defaultDurationMin} minutes from your slot.</p>
                 </div>
 
@@ -486,7 +508,7 @@ export function ReserveClient(props: ReserveClientProps) {
                   <div className="rounded-md border bg-card p-3 text-sm">
                     <p className="text-muted-foreground">Please sign in to confirm your reservation.</p>
                     <Button asChild size="sm" className="mt-2">
-                      <Link href={`/login?role=customer&next=${encodeURIComponent(`/r/${slug}/reserve`)}`}>
+                      <Link onClick={saveDraft} href={`/login?role=customer&next=${encodeURIComponent(`/r/${slug}/reserve`)}`}>
                         Sign in to book <ArrowRight className="size-3.5" />
                       </Link>
                     </Button>

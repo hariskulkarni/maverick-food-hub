@@ -20,7 +20,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
   const a = await prisma.riderAssignment.findUnique({ where: { id } });
   if (!a || !profile || a.riderId !== profile.id) return new Response('Not found', { status: 404 });
-  if (a.status !== 'ACCEPTED' && a.status !== 'PICKED_UP') {
+  if (a.status === 'ACCEPTED') {
+    return Response.json({ error: 'Pick up the order first.' }, { status: 409 });
+  }
+  if (a.status !== 'PICKED_UP') {
     return Response.json({ error: 'This delivery is no longer active.' }, { status: 409 });
   }
 

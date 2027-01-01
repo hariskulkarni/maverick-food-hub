@@ -210,7 +210,7 @@ export function IntegrationWizard(props: Props) {
                     value={values[f.key]}
                     onChange={(e) => set(f.key, e.target.value)}
                     placeholder={f.placeholder}
-                    autoComplete="off"
+                    autoComplete={f.secret || f.type === 'password' ? 'new-password' : 'off'}
                     className={f.secret ? 'font-mono pr-9' : ''}
                   />
                   {f.secret && (

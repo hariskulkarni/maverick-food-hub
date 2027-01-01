@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { CASH_BEFORE_DEDICATED_ERROR, codCashInHand } from '@/server/rider-cod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
@@ -40,6 +41,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     select: { id: true, riderType: true, dedicatedRestaurantId: true }
   });
   if (!before) return new Response('Rider not found', { status: 404 });
+
+  if (before.riderType === 'FLEET' && data.riderType === 'DEDICATED' && (await codCashInHand(prisma, id)) > 0) {
+    return new Response(CASH_BEFORE_DEDICATED_ERROR, { status: 409 });
+  }
 
   let dedicatedRestaurantId: string | null = null;
   if (data.riderType === 'DEDICATED') {

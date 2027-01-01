@@ -1,7 +1,7 @@
 'use client';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
 
-const COLORS = ['#1f3a73', '#a35e1d', '#2f6b3a', '#4a3a6a', '#a06a1c', '#888'];
+const COLORS = ['--primary', '--berry', '--pop', '--success', '--warning', '--muted-foreground'].map((v) => `hsl(var(${v}))`);
 
 export function AnalyticsCharts({ kind, data }: { kind: 'gmv'|'peaks'|'paymix'|'dist'; data: any[] }) {
   if (kind === 'gmv')
@@ -12,7 +12,7 @@ export function AnalyticsCharts({ kind, data }: { kind: 'gmv'|'peaks'|'paymix'|'
           <XAxis dataKey="day" tickFormatter={(d) => d.slice(5)} fontSize={11} />
           <YAxis fontSize={11} />
           <Tooltip />
-          <Line type="monotone" dataKey="gmv" stroke="#a35e1d" strokeWidth={2.5} dot={{ r: 3 }} />
+          <Line type="monotone" dataKey="gmv" stroke={COLORS[0]} strokeWidth={2.5} dot={{ r: 3 }} />
         </LineChart>
       </ResponsiveContainer>
     );
@@ -23,7 +23,7 @@ export function AnalyticsCharts({ kind, data }: { kind: 'gmv'|'peaks'|'paymix'|'
           <XAxis dataKey="hour" fontSize={11} />
           <YAxis fontSize={11} />
           <Tooltip />
-          <Bar dataKey="count" fill="#4a3a6a" radius={[4,4,0,0]} />
+          <Bar dataKey="count" fill={COLORS[1]} radius={[4,4,0,0]} />
         </BarChart>
       </ResponsiveContainer>
     );
@@ -46,7 +46,7 @@ export function AnalyticsCharts({ kind, data }: { kind: 'gmv'|'peaks'|'paymix'|'
           <XAxis type="number" hide />
           <YAxis dataKey="label" type="category" fontSize={11} width={100} />
           <Tooltip />
-          <Bar dataKey="count" fill="#1f3a73" radius={[0,6,6,0]} />
+          <Bar dataKey="count" fill={COLORS[0]} radius={[0,6,6,0]} />
         </BarChart>
       </ResponsiveContainer>
     );

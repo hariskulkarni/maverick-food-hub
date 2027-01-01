@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DetailDrawer, DrawerSection, PanelLoadError, panelLoadError } from '@/components/admin/detail-drawer';
 import { reportApiError } from '@/lib/api-error';
+import { itemOptions } from '@/lib/kot';
 import Link from 'next/link';
 import {
   AlertTriangle, Clock, Bike, Phone, Wallet, RefreshCw, ArrowUpRight, Loader2, Check,
@@ -53,7 +54,7 @@ interface Escalation {
     status: string;
     customer: { id: string; name: string | null; phone: string | null };
     branch: { name: string; restaurant: { id: string; name: string } };
-    assignment?: { rider?: { id: string; user: { name: string | null; phone: string | null } | null } | null } | null;
+    assignment?: { rider?: { id: string; user: { name: string | null; phone: string | null; suspendedAt?: string | null } | null } | null } | null;
   };
 }
 
@@ -173,6 +174,7 @@ function AlertCard({
   onOpen: () => void;
 }) {
   const Icon = iconForType(esc.type);
+  const suspended = !!esc.order.assignment?.rider?.user?.suspendedAt;
   const borderCls = {
     CRITICAL: 'border-l-destructive',
     HIGH:     'border-l-warning',
@@ -208,7 +210,7 @@ function AlertCard({
                 <Badge variant="muted" className="text-[10px] uppercase tracking-wider">Acknowledged</Badge>
               )}
               <span className="font-mono text-xs font-semibold">{esc.order.code}</span>
-              <span className="text-xs text-muted-foreground">· {humanType(esc.type)}</span>
+              <span className="text-xs text-muted-foreground">· {suspended && esc.type === 'RIDER_NOT_MOVING' ? 'Rider suspended' : humanType(esc.type)}</span>
               <span className="text-xs text-muted-foreground ml-auto tabular-nums">{ageFrom(esc.createdAt)}</span>
             </div>
 
@@ -223,6 +225,7 @@ function AlertCard({
                 <span className="inline-flex items-center gap-1">
                   <Bike className="size-3.5" />
                   {esc.order.assignment.rider.user.name}
+                  {suspended && <Badge variant="destructive" className="text-[10px]">Suspended</Badge>}
                 </span>
               )}
               {esc.order.customer?.phone && (
@@ -317,7 +320,10 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           {o.items.map((i: any) => (
             <li key={i.id} className="p-3 flex items-center gap-3">
               <span className="text-muted-foreground w-8 text-right tabular-nums">{i.quantity}×</span>
-              <span className="flex-1 truncate" translate="no">{i.name}</span>
+              <span className="min-w-0 flex-1" translate="no">
+                {i.name}
+                {itemOptions(i) && <span className="block text-xs text-muted-foreground">{itemOptions(i)}</span>}
+              </span>
               <span className="font-mono tabular-nums">₹{(Number(i.unitPrice) * i.quantity).toLocaleString('en-IN')}</span>
             </li>
           ))}

@@ -6,9 +6,10 @@
  * before/after diff when both snapshots are present.
  */
 import { fmtDate } from '@/lib/utils';
+import { activityText } from '@/lib/activity-text';
+import { istDayKey, istTodayKey } from '@/lib/ist';
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Utensils, Package, Settings, ChevronDown, ChevronRight } from 'lucide-react';
 import type { ActivityRow } from './page';
 
@@ -36,48 +37,6 @@ function iconFor(action: string) {
   return Utensils;
 }
 
-/** Humanise an audit action and its before/after blob into a 1-line summary. */
-function summarise(row: ActivityRow): string {
-  const who = row.actorName ?? row.actorEmail ?? 'Someone';
-  const before = row.before as any;
-  const after = row.after as any;
-
-  if (row.action === 'menu.item.toggle') {
-    const verb = after?.isAvailable === false ? 'disabled' : 'enabled';
-    return `${who} ${verb} menu item ${row.entityId ?? ''}`.trim();
-  }
-  if (row.action === 'menu.category.toggle') {
-    const verb = after?.isActive ? 'enabled' : 'disabled';
-    return `${who} ${verb} category ${row.entityId ?? ''}`.trim();
-  }
-  if (row.action === 'menu.combo.toggle' || row.action === 'menu.combo.update') {
-    if (after?.isAvailable !== undefined && before?.isAvailable !== after?.isAvailable) {
-      return `${who} ${after?.isAvailable ? 'enabled' : 'disabled'} combo ${after?.name ?? row.entityId ?? ''}`.trim();
-    }
-    return `${who} updated combo ${after?.name ?? before?.name ?? row.entityId ?? ''}`.trim();
-  }
-  if (row.action === 'menu.combo.delete') {
-    return `${who} deleted combo ${before?.name ?? row.entityId ?? ''}`.trim();
-  }
-  if (row.action === 'menu.category.schedule.update') {
-    return `${who} updated category schedule`;
-  }
-  if (row.action === 'menu.category.schedule.disable') {
-    return `${who} disabled category schedule`;
-  }
-  if (row.action === 'menu.bulk_toggle') {
-    const n = after?.count ?? '';
-    const flip = after?.patch?.isAvailable;
-    if (flip !== undefined) return `${who} ${flip ? 'enabled' : 'disabled'} ${n} item(s) in bulk`;
-    return `${who} bulk-updated ${n} item(s)`;
-  }
-  if (row.action === 'menu.bulk_change') return `${who}: ${after?.summary ?? 'changed the menu'}`;
-  if (row.action === 'integration.connect') return `${who} connected ${row.entityId ?? 'integration'}`;
-  if (row.action === 'integration.disconnect') return `${who} disconnected ${row.entityId ?? 'integration'}`;
-  if (row.action === 'integration.test') return `${who} tested ${row.entityId ?? 'integration'}`;
-  return `${who} performed ${row.action}`;
-}
-
 function matchesKind(action: string, kind: Kind): boolean {
   if (kind === 'all') return true;
   if (kind === 'menu') return action.startsWith('menu.');
@@ -87,8 +46,9 @@ function matchesKind(action: string, kind: Kind): boolean {
 
 function withinRange(iso: string, range: Range): boolean {
   if (range === 'all') return true;
+  if (range === 'today') return istDayKey(new Date(iso)) === istTodayKey();
   const t = new Date(iso).getTime();
-  const cutoff = Date.now() - ({ today: 24, '7d': 24 * 7, '30d': 24 * 30 }[range]) * 3600 * 1000;
+  const cutoff = Date.now() - ({ '7d': 24 * 7, '30d': 24 * 30 }[range]) * 3600 * 1000;
   return t >= cutoff;
 }
 
@@ -152,11 +112,10 @@ export default function ActivityClient({ rows }: { rows: ActivityRow[] }) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm">
-                        {summarise(r)}{' '}
+                        {activityText(r, r.actorName ?? r.actorEmail ?? 'Someone')}{' '}
                         <span className="text-muted-foreground" suppressHydrationWarning>({r.actorRole ?? 'ADMIN'}, {relativeTime(r.createdAt)})</span>
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                        <Badge variant="secondary" className="font-mono text-[10px]">{r.action}</Badge>
                         {hasDiff && (
                           <button
                             type="button"

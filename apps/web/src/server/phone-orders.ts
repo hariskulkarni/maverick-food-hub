@@ -18,7 +18,7 @@ import {
   type PhoneOrderSavedAddress,
 } from '@/lib/phone-order';
 import { audit } from './audit';
-import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow } from './category-availability';
 import { quoteCart } from './checkout-quote';
 import { prisma } from './db';
 import { groupRootIdFor } from './group-scope';
@@ -243,7 +243,7 @@ export async function phoneMenu(staff: Staff, branchId: string) {
     }),
     combos: combos.map((c) => ({
       id: c.id, name: c.name, description: c.description, imageUrl: c.imageUrl, price: priceForCombo({ id: c.id, price: Number(c.price) }, rules, now).effectivePrice,
-      isAvailable: c.isAvailable && c.items.every((i) => i.menuItem.isAvailable), items: c.items.map((i) => ({ name: i.menuItem.name, quantity: i.quantity })),
+      isAvailable: isComboOrderable(c), items: c.items.map((i) => ({ name: i.menuItem.name, quantity: i.quantity })),
     })),
   };
 }
@@ -275,6 +275,7 @@ async function price(staff: Staff, input: CartInput, customerId: string | null, 
   for (const c of combos) {
     const gone = c.items.find((i) => !i.menuItem.isAvailable);
     if (gone) problems.push(`${c.name} cannot be ordered: ${gone.menuItem.name} is sold out.`);
+    else if (c.items.length < 2) problems.push(`${c.name} is sold out.`); // its dishes were deleted
   }
 
   const q = await quoteCart({

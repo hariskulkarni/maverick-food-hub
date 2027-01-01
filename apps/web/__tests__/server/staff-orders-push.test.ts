@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ order: null as any, stamps: new Set<string>(), push: vi.fn(), sms: vi.fn(), email: vi.fn() }));
-vi.mock('@/server/db', () => ({ prisma: { order: { findUnique: async () => h.order } } }));
+vi.mock('@/server/db', () => ({ prisma: { branchUser: { findMany: async () => [] }, order: { findUnique: async () => h.order } } }));
 vi.mock('@/server/log', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/server/safety/staff-alert', () => ({ pushToStaff: h.push }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: h.sms, email: h.email } }));

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { RATING_COUNT, earnedRating } from '@/server/active-rider';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
@@ -12,7 +13,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const profile = await prisma.riderProfile.findUnique({
     where: { id },
-    include: { user: { select: { id: true, name: true, phone: true } }, branch: { select: { id: true, name: true } } }
+    include: { _count: RATING_COUNT, user: { select: { id: true, name: true, phone: true, suspendedAt: true, deletedAt: true } }, branch: { select: { id: true, name: true } } }
   });
   if (!profile) return new Response('Not found', { status: 404 });
 
@@ -39,7 +40,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   ]);
 
   const { expoPushToken: _token, ...safeProfile } = profile;
-  return Response.json({ profile: safeProfile, recent, earnings30d: earningsAgg, ratingHistory });
+  return Response.json({ profile: { ...safeProfile, rating: earnedRating(profile) }, recent, earnings30d: earningsAgg, ratingHistory });
 }
 
 const PatchBody = z.object({

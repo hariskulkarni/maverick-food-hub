@@ -17,7 +17,7 @@ export interface TierRow {
   phone: string | null;
   riderType: 'FLEET' | 'DEDICATED';
   totalDeliveries: number;
-  rating: number;
+  rating: number | null;
   totalEarnings: number;
   tier: RiderTier;
 }
@@ -49,7 +49,7 @@ export function RiderTiersClient({ rows, distribution }: {
       switch (sortKey) {
         case 'tier':       av = TIER_RANK[a.tier]; bv = TIER_RANK[b.tier]; break;
         case 'deliveries': av = a.totalDeliveries; bv = b.totalDeliveries; break;
-        case 'rating':     av = a.rating; bv = b.rating; break;
+        case 'rating':     av = a.rating ?? 0; bv = b.rating ?? 0; break;
         case 'earnings':   av = a.totalEarnings; bv = b.totalEarnings; break;
         case 'name':       av = a.name ?? a.phone ?? ''; bv = b.name ?? b.phone ?? ''; break;
       }
@@ -134,7 +134,7 @@ export function RiderTiersClient({ rows, distribution }: {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">{r.totalDeliveries.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.rating.toFixed(2)}★</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{r.rating == null ? 'New' : `${r.rating.toFixed(2)}★`}</td>
                     <td className="px-4 py-3 text-right tabular-nums font-semibold">{money(r.totalEarnings)}</td>
                   </tr>
                 ))}

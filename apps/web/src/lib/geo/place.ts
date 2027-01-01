@@ -34,3 +34,7 @@ export const googleMapsUrl = (p: LatLng) => `https://www.google.com/maps/search/
 export const googleStreetViewUrl = (p: LatLng) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`;
 export const googleDirectionsUrl = (p: LatLng) =>
   `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=two-wheeler`;
+
+/** Whether a stored address or branch has a map pin. 0, 0 lies in the ocean: an empty form field once saved as a number. */
+export const hasMapPosition = <T extends { latitude: number | null; longitude: number | null }>(a: T): a is T & { latitude: number; longitude: number } =>
+  a.latitude != null && a.longitude != null && !(a.latitude === 0 && a.longitude === 0);

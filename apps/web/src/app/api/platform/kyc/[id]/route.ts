@@ -68,7 +68,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     : body.action === 'reject' ? 'REJECTED'
     : 'EXPIRED';
 
-  assertTransition(doc.status, toStatus);
+  try {
+    assertTransition(doc.status, toStatus);
+  } catch (e) {
+    if (!(e instanceof Response)) throw e;
+    return new Response('This document was already reviewed. Refresh the page to see the decision.', { status: 409 });
+  }
 
   const updated = await prisma.riderKycDocument.update({
     where: { id },

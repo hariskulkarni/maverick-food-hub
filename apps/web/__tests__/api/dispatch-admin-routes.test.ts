@@ -42,7 +42,7 @@ vi.mock('@/server/dispatch/settings', () => ({
   getJitConfig: async () => jit,
   setJitConfig: async (patch: any) => { jit = { ...jit, ...patch }; return jit; },
   JIT_DEFAULTS: { enabled: false },
-  JIT_BOUNDS: {},
+  JIT_BOUNDS: { bufferMin: [0, 15], roadFactor: [1, 2.5], speedKph: [5, 60], rangeKm: [0.5, 20], promiseSlaMin: [15, 120] },
 }));
 vi.mock('@/server/dispatch/insights', async (orig) => {
   const real: any = await orig();

@@ -17,11 +17,15 @@ const PRESETS = [
 
 const REASONS = ['Too busy', 'Out of stock', 'Equipment issue', 'Closing early', 'Other'];
 
-export function PauseControl({ branchId, initial, notOpen = null, renderedAt }: {
+export function PauseControl({ branchId, branchName, initial, notOpen = null, switchedOff = false, renderedAt }: {
   branchId: string;
+  /** Shown when the restaurant has more than one branch. */
+  branchName?: string;
   initial: Status;
   /** Why customers find it closed although it is not paused (outside opening hours, switched off). */
   notOpen?: string | null;
+  /** Switched off in Settings: nothing to pause, and the end of a pause would open it. */
+  switchedOff?: boolean;
   /** Server time of this render: the browser's first draw must use the same clock, or React error #418 follows. */
   renderedAt: number;
 }) {
@@ -83,6 +87,7 @@ export function PauseControl({ branchId, initial, notOpen = null, renderedAt }: 
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
+      {branchName && <span className="text-sm font-medium" translate="no">{branchName}</span>}
       {status.paused ? (
         <span className="inline-flex items-center gap-2 rounded-full bg-destructive/10 px-3 py-1.5 text-sm font-medium text-destructive">
           <span className="inline-block size-2 animate-pulse rounded-full bg-destructive" />
@@ -107,13 +112,14 @@ export function PauseControl({ branchId, initial, notOpen = null, renderedAt }: 
           <Button size="sm" onClick={resume} disabled={busy}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} Resume
           </Button>
-        ) : (
+        ) : !switchedOff && (
           <div className="relative">
             <Button size="sm" variant="outline" onClick={() => setOpen((v) => !v)} disabled={busy}>
               <Pause className="size-4" /> Pause orders
             </Button>
+            {/* Above the new-order bars (z-20), below the phone top bar (z-30). */}
             {open && (
-              <div className="absolute right-0 z-20 mt-2 w-64 rounded-lg border bg-popover p-3 shadow-lg">
+              <div className="absolute right-0 z-[25] mt-2 w-64 rounded-lg border bg-popover p-3 shadow-lg">
                 <label className="block text-xs font-medium text-muted-foreground">Reason</label>
                 <select
                   className="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm"

@@ -27,6 +27,7 @@ import {
 } from '@/server/happy-hours';
 import {
   isCategoryAvailableNow,
+  isComboOrderable,
   formatNextOpenLabel
 } from '@/server/category-availability';
 import { isBranchOpenAt, type BranchOpenStatus } from '@/server/operating-hours';
@@ -106,6 +107,8 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
   } as any) as any;
   if (!found || found.status !== 'ACTIVE') return notFound();
   const restaurant = cleanRow(found);
+  const cms = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);
+  restaurant.tagline = cms.branding.tagline || restaurant.tagline;
 
   // Count the brand's other active cuisines (excluding the current one) so
   // the ribbon can say "explore 5 sister cuisines". Skipped when no brand.
@@ -121,11 +124,13 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
 
   // include: { hours } so we can compute the open/closed status without a
   // second round-trip. Hours come back as OperatingHours[] (7 rows max).
-  const branch = await prisma.branch.findFirst({
-    where: { restaurantId: restaurant.id },
+  const branchWhere = (where: object) => prisma.branch.findFirst({
+    where: { restaurantId: restaurant.id, ...where },
     orderBy: STAFF_BRANCH_ORDER, // a paused branch is inactive, but its menu stays visible
     include: { hours: { orderBy: { dayOfWeek: 'asc' } } } as any,
   } as any) as any;
+  // A new branch without dishes must not replace the menu of a paused one.
+  const branch = (await branchWhere({ menuItems: { some: {} } })) ?? (await branchWhere({}));
   if (!branch) return notFound();
 
   const now = new Date();
@@ -185,7 +190,8 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
       orderBy: { sortOrder: 'asc' },
       include: { items: { include: { menuItem: true } } }
     }),
-    // Top sellers: 4 most-ordered menu items in the past 30 days for this branch
+    // Top sellers: most-ordered menu items in the past 30 days for this branch; more than are
+    // shown, as some may be sold out or off the menu by now
     prisma.orderItem.groupBy({
       by: ['menuItemId'],
       _sum: { quantity: true },
@@ -198,11 +204,11 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
         }
       },
       orderBy: { _sum: { quantity: 'desc' } },
-      take: 4
+      take: cms.topSellers.limit * 3
     })
   ]);
   const categories = categoryRows.map((c) => ({ ...cleanRow(c), menuItems: c.menuItems.map(cleanRow) }));
-  const combos = comboRows.map((c) => ({
+  const combos = comboRows.filter(isComboOrderable).map((c) => ({
     ...cleanRow(c),
     items: c.items.map((i) => ({ ...i, menuItem: cleanRow(i.menuItem) }))
   }));
@@ -233,7 +239,6 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
   const favItemSet = new Set(favItemRows.map((r) => r.menuItemId));
 
   const heroImage = restaurant.coverImageUrl || restaurant.logoUrl || FOOD_FALLBACK;
-  const cms = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);
   const heroSlides =
     cms.hero.type === 'carousel' && cms.hero.slides.length > 0
       ? cms.hero.slides

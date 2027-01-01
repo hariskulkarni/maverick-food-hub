@@ -29,13 +29,15 @@ export async function GET() {
   return Response.json({ jit: await getJitConfig(), defaults: JIT_DEFAULTS, bounds: JIT_BOUNDS }, { headers: NO_STORE });
 }
 
+const within = ([min, max]: [number, number]) => z.number().min(min, `must be from ${min} to ${max}`).max(max, `must be from ${min} to ${max}`).optional();
+
 const Body = z.object({
   enabled: z.boolean().optional(),
-  bufferMin: z.number().finite().optional(),
-  roadFactor: z.number().finite().optional(),
-  speedKph: z.number().finite().optional(),
-  rangeKm: z.number().finite().optional(),
-  promiseSlaMin: z.number().finite().optional(),
+  bufferMin: within(JIT_BOUNDS.bufferMin),
+  roadFactor: within(JIT_BOUNDS.roadFactor),
+  speedKph: within(JIT_BOUNDS.speedKph),
+  rangeKm: within(JIT_BOUNDS.rangeKm),
+  promiseSlaMin: within(JIT_BOUNDS.promiseSlaMin),
 }).strict();
 
 export async function PUT(req: NextRequest) {

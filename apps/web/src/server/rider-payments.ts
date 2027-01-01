@@ -41,6 +41,39 @@ export async function computeAvailableBalance(riderProfileId: string, db: Balanc
   return Math.max(0, Math.round((lifetime - paidOrPending - cashHeld) * 100) / 100);
 }
 
+/**
+ * Credits to a rider's lifetime earnings that belong to no trip: target bonuses, adjustments by Flavrly and
+ * referral bonuses. The first two are read from the audit log, which keeps the amount really paid even after
+ * the target is edited or deleted.
+ */
+export async function riderExtraCredits(riderId: string, from: Date, to: Date = new Date()): Promise<{ id: string; at: Date; amount: number; label: string }[]> {
+  const createdAt = { gte: from, lte: to };
+  const [logs, referrals] = await Promise.all([
+    prisma.auditLog.findMany({
+      where: {
+        createdAt,
+        OR: [
+          { action: 'rider.incentive.bonus', after: { path: ['riderId'], equals: riderId } },
+          { action: 'rider.earnings.adjust', entityId: riderId },
+        ],
+      },
+      select: { id: true, action: true, after: true, createdAt: true },
+    }),
+    prisma.riderReferral.findMany({
+      where: { referrerId: riderId, status: 'REWARDED', rewardedAt: createdAt },
+      select: { id: true, bonusAmount: true, rewardedAt: true },
+    }),
+  ]);
+  return [
+    ...logs.map((l) => {
+      const after = l.after as { bonus?: number; amount?: number };
+      const bonus = l.action === 'rider.incentive.bonus';
+      return { id: l.id, at: l.createdAt, amount: Number((bonus ? after.bonus : after.amount) ?? 0), label: bonus ? 'Target bonus' : 'Adjustment by Flavrly' };
+    }),
+    ...referrals.map((r) => ({ id: r.id, at: r.rewardedAt!, amount: Number(r.bonusAmount), label: 'Referral bonus' })),
+  ].filter((c) => c.amount !== 0);
+}
+
 /** IST calendar-day key, e.g. "2026-05-14" (P1-16: periods are IST, not server-local). */
 export function dayKey(d: Date): string {
   return istDayKey(d);

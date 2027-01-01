@@ -188,7 +188,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
   const ro = !canEdit;
 
   return (
-    <div className="max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="max-w-7xl space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link href="/platform/training-modules" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> Training library

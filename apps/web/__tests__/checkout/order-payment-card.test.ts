@@ -6,6 +6,7 @@ import { moneyNeverArrived, orderPaymentState, refundBankRef } from '@/lib/check
 import { PaymentCard, type RefundView } from '@/app/(customer)/orders/[id]/payment-card';
 import { OrderTrackerClient } from '@/app/(customer)/orders/[id]/tracker-client';
 
+vi.mock('@/app/(customer)/orders/reorder-button', () => ({ ReorderButton: () => null })); // needs the cart
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 const pay = (status: string, method = 'RAZORPAY') => ({ status, method });
@@ -129,5 +130,25 @@ describe('order page', () => {
     expect(html).toContain('no refund has been sent yet');
     expect(html).not.toContain('Refund Under Review');
     expect(page(order)).toContain('Refund Under Review');
+  });
+  it('a pickup order says where to collect it until it is handed over; every order names the restaurant', () => {
+    const branch = { name: 'Lake Road', line1: '1 Lake Road', city: 'Testville', postalCode: '500001', phone: '100', latitude: null, longitude: null, restaurant: { name: 'Test Kitchen' } };
+    const html = page({ branch, status: 'READY', payments: [pay('CAPTURED')] });
+    for (const text of ['Collect from', 'Test Kitchen', '1 Lake Road, Testville 500001', 'href="tel:100"', 'query=Test%20Kitchen%2C%201%20Lake%20Road']) expect(html).toContain(text);
+    for (const o of [{ fulfillmentType: 'DELIVERY' }, { status: 'DELIVERED' }, { status: 'CANCELLED_BY_RESTAURANT' }]) {
+      const other = page({ branch, payments: [pay('CAPTURED')], ...o });
+      expect(other).not.toContain('Collect from');
+      expect(other).toContain('Test Kitchen');
+    }
+  });
+  it('shows the size and add-ons of a dish', () => {
+    expect(page({ items: [{ id: 'i1', name: 'Lassi', quantity: 1, unitPrice: '150', selectedVariantName: 'Large', modifiersSummary: 'No sugar' }] })).toContain('Large · No sugar');
+  });
+  it('a cancelled order says what went back to the wallet and how many points', () => {
+    const card = (returned?: { wallet: number; points: number }) => renderToStaticMarkup(createElement(PaymentCard, {
+      order: { id: 'o1', status: 'CANCELLED_BY_RESTAURANT', paymentMethod: 'WALLET', payments: [] }, refunds: [], noRefund: false, returned,
+    }));
+    expect(card({ wallet: 417.5, points: 20 })).toMatch(/₹\s?417\.50 is back in your wallet.*Loyalty points returned: 20/);
+    expect(card({ wallet: 0, points: 0 })).not.toMatch(/back in your wallet|points returned/);
   });
 });

@@ -33,9 +33,9 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
     return <div className="p-4 sm:p-6">No restaurant for this account.</div>;
   }
   const primaryBranchId = scope.primaryBranchId ?? scope.branchIds[0]!;
-  const pause = await isPaused(primaryBranchId); // may reopen the branch, so read the branch after it
-  const branch = await prisma.branch.findUniqueOrThrow({ where: { id: primaryBranchId }, select: { id: true, isActive: true, hours: true } });
-  const now = await branchState(branch);
+  // Every branch of the active restaurant: a paused one must stay visible, and only these can be paused from here.
+  const branches = await prisma.branch.findMany({ where: { restaurantId: scope.activeRestaurantId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, isActive: true, hours: true } });
+  const controls = await Promise.all(branches.map(async (b) => ({ ...b, pause: await isPaused(b.id), now: await branchState(b) })));
 
   // P2-15: every ACTIVE order + the latest 100 of any status (a busy day can't
   // push a live order off the board). P2-13: customer/rider as {id,name,phone}.
@@ -58,17 +58,22 @@ export default async function AdminOrdersPage({ searchParams: _sp }: { searchPar
         <Button asChild className="ml-auto h-11"><Link href="/admin/phone-orders"><PhoneCall aria-hidden /> Phone order</Link></Button>
         <HelpButton appArea="admin.orders" />
       </div>
-      <PauseControl
-        renderedAt={Date.now()}
-        branchId={primaryBranchId}
-        notOpen={now.state === 'closed' || now.state === 'off' ? now.label : null}
-        initial={{
-          paused: pause.paused,
-          reason: pause.reason,
-          until: pause.until ? pause.until.toISOString() : undefined,
-          indefinite: pause.indefinite
-        }}
-      />
+      {controls.map(({ id, name, pause, now }) => (
+        <PauseControl
+          key={id}
+          renderedAt={Date.now()}
+          branchId={id}
+          branchName={controls.length > 1 ? name : undefined}
+          switchedOff={now.state === 'off'}
+          notOpen={now.state === 'closed' || now.state === 'off' ? now.label : null}
+          initial={{
+            paused: pause.paused,
+            reason: pause.reason,
+            until: pause.until ? pause.until.toISOString() : undefined,
+            indefinite: pause.indefinite
+          }}
+        />
+      ))}
       <OrdersBoard
         branchId={primaryBranchId}
         channel={scope.groupChannel}

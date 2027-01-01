@@ -87,7 +87,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
     // reports min-content ≈ 1326px, blowing out the layout and pushing the Add
     // button off-screen even with overflow:hidden. On mobile this is a plain
     // block container; the grid only kicks in at md+ where the sidebar appears.
-    <div className="block w-full max-w-full overflow-hidden md:grid md:gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="block w-full max-w-full overflow-x-clip md:grid md:gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
       {/* ───────── Desktop sidebar ───────── */}
       <aside className="hidden md:block md:sticky md:top-[6.5rem] self-start space-y-4 max-h-[calc(100vh-8rem)] overflow-auto scrollbar-thin pr-1">
         {showSearch && (
@@ -120,15 +120,21 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
           picker so the picker keeps its labels ('Veg' / 'Non-veg') and the
           search shrinks instead of being squeezed off-screen on phones. */}
       <div className="md:hidden -mx-4 px-4 sticky top-[3.25rem] z-20 glass border-b pb-2 pt-2 space-y-2">
-        <div className="flex gap-2 items-center">
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search dishes" placeholder="Search dishes" className="pl-9 h-9" />
+        {(showSearch || showFilters) && (
+          <div className="flex gap-2 items-center">
+            {showSearch && (
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search dishes" placeholder="Search dishes" className="pl-9 h-9" />
+              </div>
+            )}
+            {showFilters && (
+              <div className="shrink-0">
+                <DietPicker diet={diet} setDiet={setDiet} compact />
+              </div>
+            )}
           </div>
-          <div className="shrink-0">
-            <DietPicker diet={diet} setDiet={setDiet} compact />
-          </div>
-        </div>
+        )}
         <div ref={jumpRef} className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
           {filtered.map((c) => (
             <a
@@ -152,8 +158,14 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
         {filtered.length === 0 && (
           <div className="rounded-2xl border border-dashed bg-muted/30 p-12 text-center text-muted-foreground">
             <ListFilter className="size-8 mx-auto text-muted-foreground/60" />
-            <div className="mt-3 font-medium">Nothing matches your search</div>
-            <div className="text-xs mt-1">Try a different keyword or clear the filters.</div>
+            {data.some((c) => c.items.length > 0) ? (
+              <>
+                <div className="mt-3 font-medium">Nothing matches your search</div>
+                <div className="text-xs mt-1">Try a different keyword or clear the filters.</div>
+              </>
+            ) : (
+              <div className="mt-3 font-medium">No dishes are available right now.</div>
+            )}
           </div>
         )}
         {filtered.length > 0 && (

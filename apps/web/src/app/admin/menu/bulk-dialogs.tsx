@@ -199,10 +199,7 @@ export function BulkAddDialog({ branchId, categories, initialCategoryId, onClose
         const same = all.find((c) => c.name.trim().toLowerCase() === newName.trim().toLowerCase());
         if (same) target = same.id;
         else {
-          const base = newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'category';
-          let slug = base;
-          for (let i = 2; all.some((c) => c.slug === slug); i++) slug = `${base}-${i}`;
-          const r = await send('/api/admin/menu/categories', { branchId, name: newName.trim(), slug });
+          const r = await send('/api/admin/menu/categories', { branchId, name: newName.trim() });
           if (!r) return;
           if (!r.ok) { await reportApiError(r, 'Could not add the category'); return; }
           const c: Category = await r.json();

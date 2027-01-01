@@ -19,7 +19,8 @@
  * READY); this module is the side-effect-free brain behind that call.
  */
 import { notOnBreak } from './rider-preferences';
-import { AssignmentStatus, OrderStatus, Prisma } from '@prisma/client';
+import { AssignmentStatus, FulfillmentType, OrderStatus, Prisma } from '@prisma/client';
+import { ACTIVE_USER, ONLINE_RIDER } from './active-rider';
 import { prisma } from './db';
 import { haversineKm } from '@/lib/utils';
 import { publish } from './realtime';
@@ -51,7 +52,7 @@ async function shouldBatchOrder(): Promise<boolean> {
   // "Free" rider — online with no current active assignment.
   const freeRiders = await prisma.riderProfile.count({
     where: {
-      isOnline: true,
+      ...ONLINE_RIDER,
       ...notOnBreak(),
       assignments: {
         none: { status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP] } },
@@ -63,6 +64,7 @@ async function shouldBatchOrder(): Promise<boolean> {
   const unassignedOrders = await prisma.order.count({
     where: {
       status: { in: [OrderStatus.READY, OrderStatus.RECEIVED] },
+      fulfillmentType: FulfillmentType.DELIVERY,
       assignment: null,
     },
   });
@@ -96,7 +98,7 @@ export async function maybeOfferAsBatch(
       where: { id: orderId },
       include: { branch: { include: { restaurant: true } }, address: true, customer: { select: { isTestAccount: true } } },
     });
-    if (!order) return { invited: 0 };
+    if (order?.fulfillmentType !== FulfillmentType.DELIVERY) return { invited: 0 };
     if (
       order.branch.latitude == null ||
       order.branch.longitude == null ||
@@ -124,7 +126,7 @@ export async function maybeOfferAsBatch(
       where: {
         isOnline: true,
         approvedAt: { not: null },
-        user: { deletedAt: null, suspendedAt: null },
+        user: ACTIVE_USER,
         currentLat: { not: null },
         currentLng: { not: null },
         assignments: {

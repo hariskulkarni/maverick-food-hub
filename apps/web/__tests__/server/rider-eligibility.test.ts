@@ -19,6 +19,7 @@ vi.mock('@/server/group-scope', () => ({ resolveGroupContext: async (id: string)
 import { checkRiderEligibility } from '@/server/rider-eligibility';
 
 const order = (mode: string, readyAt = new Date(), testCustomer = false) => ({
+  fulfillmentType: 'DELIVERY' as const,
   readyAt,
   customer: { isTestAccount: testCustomer },
   branch: { restaurant: { id: 'rest1', riderDispatchMode: mode as any, fleetFallbackMinutes: 10 } }

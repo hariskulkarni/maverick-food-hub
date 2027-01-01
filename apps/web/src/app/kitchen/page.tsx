@@ -47,6 +47,7 @@ export default async function KitchenPage() {
       <KitchenBoard
         branchId={scope.primaryBranchId ?? scope.branchIds[0]!}
         channel={scope.groupChannel}
+        channels={scope.groupChannel.startsWith('branch:') ? scope.channels : undefined}
         multi={scope.multi}
         restaurants={scope.restaurants}
         initialSettings={await loadKitchenSettings(prisma, scope.branchIds)}

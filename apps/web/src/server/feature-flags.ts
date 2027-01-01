@@ -12,7 +12,10 @@
  * Per-restaurant integration credentials override these env defaults.
  */
 
-const NOT_CONFIGURED = 'mock (not configured)';
+/** Also for 'mock', which only writes to the log. */
+const NOT_CONFIGURED = 'Not set up: nothing is sent';
+
+const provider = (v: string) => (v && v !== 'mock' ? v : NOT_CONFIGURED);
 
 function env(...names: string[]): string {
   for (const n of names) {
@@ -24,17 +27,20 @@ function env(...names: string[]): string {
 
 export function deploymentSummary() {
   const email = env('NOTIFIER_EMAIL', 'EMAIL_PROVIDER') || ((process.env.SMTP_HOST ?? '').trim() ? 'smtp' : '');
+  const sms = provider(env('NOTIFIER_SMS', 'SMS_PROVIDER'));
+  const whatsapp = provider(env('NOTIFIER_WHATSAPP'));
   return {
+    // Codes go out by MSG91 directly and only fall back to the order-message provider (server/otp.ts deliverOtp).
+    loginCodes: env('MSG91_AUTH_KEY', 'MSG91_AUTHKEY') ? 'MSG91' : env('OTP_CHANNEL') === 'whatsapp' ? whatsapp : sms,
     deploymentMode: process.env.DEPLOYMENT_MODE ?? 'LOW_COST_SINGLE_VPS',
     storageProvider: env('STORAGE_DRIVER') === 's3' ? 's3' : 'local',
-    smsProvider: env('NOTIFIER_SMS', 'SMS_PROVIDER') || NOT_CONFIGURED,
-    emailProvider: email || NOT_CONFIGURED,
-    whatsappProvider: env('NOTIFIER_WHATSAPP') || NOT_CONFIGURED,
+    smsProvider: sms,
+    emailProvider: provider(email),
+    whatsappProvider: whatsapp,
   };
 }
 
-/** Can the platform itself send email? 'mock' only writes to the log. */
+/** Can the platform itself send email? */
 export function canSendEmail(): boolean {
-  const { emailProvider } = deploymentSummary();
-  return emailProvider !== NOT_CONFIGURED && emailProvider !== 'mock';
+  return deploymentSummary().emailProvider !== NOT_CONFIGURED;
 }

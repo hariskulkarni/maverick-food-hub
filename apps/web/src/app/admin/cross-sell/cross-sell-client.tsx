@@ -455,6 +455,7 @@ function CrossSellRow({ row, suggested }: { row: CrossSell; suggested: MenuItem 
           type="number"
           aria-label="Order"
           className="h-8 w-16 text-xs"
+          aria-label="Order"
           value={String(sortOrder)}
           onChange={(e) => setSortOrder(Number(e.target.value) || 0)}
           onBlur={() => { if (sortOrder !== row.sortOrder) persistOrder(sortOrder); }}

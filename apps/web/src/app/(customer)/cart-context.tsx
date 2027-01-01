@@ -91,6 +91,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const change = useCallback((next: (prev: CartLine[]) => CartLine[]) => {
     now.current = next(now.current);
     setLines(now.current);
+    if (!now.current.length) setNote('');
   }, []);
 
   useEffect(() => {
@@ -119,7 +120,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (fromElsewhere(now.current, line.branchId)) {
       if (!window.confirm('Your cart has dishes from another restaurant. Empty it and start a new cart?')) return false;
       change(() => []);
-      setNote('');
     }
     const had = now.current.find((l) => l.id === id)?.quantity ?? 0;
     if (had + qty > MAX_PER_DISH) toast.info(`You can order at most ${MAX_PER_DISH} of one dish.`);
@@ -132,7 +132,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const remove: CartCtx['remove'] = useCallback((id) => {
     change((prev) => prev.filter((l) => l.id !== id));
   }, [change]);
-  const clear = useCallback(() => { change(() => []); setNote(''); }, [change]);
+  const clear = useCallback(() => change(() => []), [change]);
 
   const subtotal = useMemo(() => lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0), [lines]);
   const count = useMemo(() => lines.reduce((s, l) => s + l.quantity, 0), [lines]);

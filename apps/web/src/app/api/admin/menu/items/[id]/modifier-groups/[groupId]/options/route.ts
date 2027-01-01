@@ -2,11 +2,12 @@ import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
+import { priceField } from '@/server/zod-helpers';
 import { requireOwnedGroup, serializeOption } from '../../../variants/_helpers';
 
 const Create = z.object({
-  name: z.string().min(1),
-  priceDelta: z.number().optional(),
+  name: z.string().trim().min(1),
+  priceDelta: priceField.optional(),
   isDefault: z.boolean().optional(),
   isAvailable: z.boolean().optional(),
   sortOrder: z.number().int().optional(),

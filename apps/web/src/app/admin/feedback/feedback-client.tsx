@@ -41,6 +41,8 @@ interface Row {
 
 interface Summary {
   count: number;
+  foodCount: number;
+  overallCount: number;
   avgFood: number | null;
   avgOverall: number | null;
   lowFoodCount: number;
@@ -158,9 +160,9 @@ export function FeedbackClient({ initialRows, initialSummary }: { initialRows: R
     return arr;
   }, [rows, sort, statusFilter]);
 
-  const lowPct = summary.count > 0
-    ? Math.round(((summary.lowFoodCount + summary.lowOverallCount) / (summary.count * 2)) * 100)
-    : 0;
+  // Of the ratings given: a skipped one is neither good nor bad.
+  const given = summary.foodCount + summary.overallCount;
+  const lowPct = given > 0 ? Math.round(((summary.lowFoodCount + summary.lowOverallCount) / given) * 100) : 0;
 
   return (
     <div className="space-y-4">
