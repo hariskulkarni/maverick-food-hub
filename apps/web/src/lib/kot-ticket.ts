@@ -2,6 +2,7 @@
  * The printed kitchen ticket as one HTML page. The KOT route, the live preview and the
  * test print all use this, so what the settings page shows is what the printer gets.
  */
+import { BRAND_SITE, blackLogoSvg } from './brand-print';
 import { formatIst } from './ist';
 import { FULFILLMENT_LABEL, itemOptions, type KotItemLike } from './kot';
 import type { TicketSettings } from './kitchen-settings';
@@ -61,6 +62,8 @@ export const PAPER = {
   '80': { width: 300, scale: 1, css: '' },
   A4: { width: 640, scale: 1.4, css: '\n  @page{size:A4;margin:12mm}\n  @media print{ body{margin:0 auto} }' },
 };
+/** Logo left, title right. */
+const LOGO_ROW_CSS = '\n  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}\n  .top h1{margin:0}\n  svg{flex:none}';
 const MODIFIERS = {
   normal: 'font-weight:400',
   bold: 'font-weight:700',
@@ -96,8 +99,10 @@ export function renderKotHtml(t: KotTicket, s: TicketSettings, opts: { print?: b
   const customer = [show.customerName ? t.customerName : null, show.customerPhone ? t.customerPhone : null].filter(Boolean).join(' · ');
 
   const div = (cls: string, text: string | null | undefined | false) => (text ? `\n  <div class="${cls}">${escape(text)}</div>` : '');
+  // Beside the title, so it takes no paper away from the dishes.
+  const title = show.logo ? `<div class="top">${blackLogoSvg(Math.round(22 * paper.scale))}<h1>KOT</h1></div>` : '<h1>KOT</h1>';
   const copy = (n: number) => `
-  <h1>KOT</h1>${cancelled ? div('void', 'CANCELLED') : ''}${s.copies > 1 ? div('meta', `Copy ${n} of ${s.copies}`) : ''}${div('svc', s.header)}`
+  ${title}${cancelled ? div('void', 'CANCELLED') : ''}${s.copies > 1 ? div('meta', `Copy ${n} of ${s.copies}`) : ''}${div('svc', s.header)}`
     + div('svc', show.restaurant && t.restaurantName)
     + div('meta', show.branch && t.branchName)
     + div('meta', show.placedAt ? `${t.code} · ${formatIst(t.placedAt)}` : t.code)
@@ -107,7 +112,7 @@ export function renderKotHtml(t: KotTicket, s: TicketSettings, opts: { print?: b
     + `
   <table>${rows}</table>
   ${show.orderNotes && t.customerNotes ? `<p style="font-size:${px(12)};margin-top:8px"><strong>Notes:</strong> ${escape(t.customerNotes)}</p>` : ''}${div('svc', s.footer)}
-  <div class="footer">— end of ticket —</div>
+  <div class="footer">— end of ticket${show.logo ? ` · ${escape(BRAND_SITE)}` : ''} —</div>
 `;
   // A web page cannot tell the printer how many copies to make, so each copy is its own page.
   const body = s.copies > 1
@@ -128,7 +133,7 @@ export function renderKotHtml(t: KotTicket, s: TicketSettings, opts: { print?: b
   .note{font-size:${px(12)};color:#000;font-style:italic}
   .svc{font-size:${px(14)};text-align:center;font-weight:700;margin-top:4px}
   .footer{font-size:${px(11)};text-align:center;margin-top:12px;color:#777}
-  @media print{ body{margin:0} }${paper.css}${cancelled ? `\n  .void{font-size:${px(22)};text-align:center;font-weight:700;border:3px solid #000;padding:4px;margin-bottom:8px}` : ''}${s.copies > 1 ? '\n  .copy{break-after:page}\n  .copy:last-child{break-after:auto}' : ''}
+  @media print{ body{margin:0} }${paper.css}${cancelled ? `\n  .void{font-size:${px(22)};text-align:center;font-weight:700;border:3px solid #000;padding:4px;margin-bottom:8px}` : ''}${s.copies > 1 ? '\n  .copy{break-after:page}\n  .copy:last-child{break-after:auto}' : ''}${show.logo ? LOGO_ROW_CSS : ''}
 </style>${opts.print === false ? '' : '<script src="/kot-print.js"></script>'}</head>
 <body>${body}</body></html>`;
 }

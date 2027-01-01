@@ -13,6 +13,7 @@
  */
 
 import ExcelJS from 'exceljs';
+import { addLogo, newWorkbook, styleHeader } from '@/lib/branded-xlsx';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { inflateRawSync } from 'node:zlib';
@@ -711,7 +712,8 @@ const show = (kind: Kind, v: Cell): string | number => {
 function addSheet(wb: ExcelJS.Workbook, title: string, cols: Col[], rows: Record<string, unknown>[], reasons?: string[]) {
   const ws = wb.addWorksheet(title);
   ws.columns = [...cols, ...(reasons ? [{ header: 'Reason', width: 60 } as Col] : [])].map((c) => ({ header: c.header, width: c.width ?? 16 }));
-  ws.getRow(1).font = { bold: true };
+  // The names stay in row 1 with nothing above them: this file is uploaded again. The logo is on the help sheet.
+  styleHeader(ws.getRow(1));
   ws.views = [{ state: 'frozen', ySplit: 1 }];
   rows.forEach((row, i) => {
     const raw = row.raw as Record<string, string> | undefined;
@@ -740,9 +742,10 @@ const HELP = [
 ];
 function addHelp(wb: ExcelJS.Workbook) {
   const ws = wb.addWorksheet('How to fill this in');
+  addLogo(wb, ws);
   HELP.forEach((line) => ws.addRow([line]));
   ws.getColumn(1).width = 120;
-  ws.getRow(1).font = { bold: true, size: 14 };
+  ws.getRow(2).font = { bold: true, size: 14 };
 }
 
 const toBuffer = async (wb: ExcelJS.Workbook) => Buffer.from(await wb.xlsx.writeBuffer());
@@ -751,7 +754,7 @@ const BLANK_ROWS = 25;
 
 export function menuWorkbook(menu: Menu, { categoryIds, blank = false }: { categoryIds?: string[]; blank?: boolean } = {}): Promise<Buffer> {
   const categories = categoriesOf(menu).filter((c) => !categoryIds || categoryIds.includes(c.id));
-  const wb = new ExcelJS.Workbook();
+  const wb = newWorkbook();
   const items = blank ? [] : categories.flatMap((c) => childrenOf(menu, 'item', c.id).map((i) => ({ ...i, category: c.name })));
   const of = <T extends object>(t: Table, extra: (r: Row) => T) => items.flatMap((i) => childrenOf(menu, t, i.id).map((r) => ({ ...r, itemId: i.id, category: i.category, name: (i as unknown as Row).name, ...extra(r) })));
   const groups = of('group', (g) => ({ group: g.name }));
@@ -769,7 +772,7 @@ export const exportMenuWorkbook = async (branchId: string, options?: { categoryI
 
 /** Only the rows with a problem, as they were typed, with a Reason column. Uploading it again uses the same matching. */
 export function problemWorkbook(plan: ImportPlan, file: MenuFile): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = newWorkbook();
   for (const sheet of SHEET_NAMES) {
     const bad = plan.problems.filter((p) => p.sheet === sheet).sort((a, b) => a.index - b.index);
     if (bad.length === 0 && sheet !== 'items') continue;
@@ -783,7 +786,7 @@ const TEMPLATE_FIELDS = ['category', 'name', 'description', 'price', 'isVeg', 's
 
 /** The simple one-sheet template: blank, or filled with the Indian dish list. */
 export async function buildTemplateWorkbook(prefill: boolean): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = newWorkbook();
   addSheet(wb, 'Menu', ITEM_COLS.filter((c) => TEMPLATE_FIELDS.includes(c.field)), prefill
     ? INDIAN_MENU_CATALOG.map((c) => ({ category: c.category, name: c.name, description: c.description, price: c.basePrice, isVeg: c.isVeg, spicyLevel: 1, prepTimeMin: 20, isAvailable: true }))
     : []);

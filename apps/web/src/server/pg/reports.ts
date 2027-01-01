@@ -243,6 +243,14 @@ export function csvCell(v: unknown): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** The same columns for Excel, in rupees. */
+export function pgReconciliationTable(report: PgReconReport): { headers: string[]; rows: unknown[][] } {
+  return {
+    headers: CSV_COLUMNS.map(([, h]) => h.replace('(paise)', '(₹)').replace('(UTC)', '(IST)')),
+    rows: report.rows.map((r) => CSV_COLUMNS.map(([k]) => (k.endsWith('Paise') && r[k] !== null ? (Number(r[k]) / 100).toFixed(2) : r[k]))),
+  };
+}
+
 /** RFC 4180 CSV (CRLF line endings, header row). Amounts stay integer paise. */
 export function pgReconciliationCsv(report: PgReconReport): string {
   const lines = [CSV_COLUMNS.map(([, h]) => csvCell(h)).join(',')];

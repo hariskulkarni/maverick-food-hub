@@ -58,6 +58,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
     headers: ['riderId', 'name', 'pending', 'collected', 'mismatches', 'oldestPendingDays'],
     rows,
     basename: 'cod-pending'

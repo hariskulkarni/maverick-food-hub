@@ -163,7 +163,7 @@ export default async function PlatformQrPage() {
                                     md+ where mouse precision makes h-7 fine. Was h-6
                                     which violated the 44px tap-target minimum. */}
                                 <Button asChild size="sm" variant="outline" className="h-9 md:h-7 px-2 text-[11px]">
-                                  <a href={q.qrPng} download={`qr-${q.code}.png`}>
+                                  <a href={q.qrPng} download={`flavrly-qr-${q.code}.png`}>
                                     <Download className="size-3" /> PNG
                                   </a>
                                 </Button>

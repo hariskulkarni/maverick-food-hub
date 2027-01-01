@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       if (want) {
         const menu = await loadMenu(scope.branchId);
         const plan = planImport(menu, scope.branchId, file, options);
-        return want === 'preview' ? Response.json(describeImport(menu, plan)) : xlsxResponse(await problemWorkbook(plan, file), 'rows-to-fix.xlsx');
+        return want === 'preview' ? Response.json(describeImport(menu, plan)) : xlsxResponse(await problemWorkbook(plan, file), 'flavrly-rows-to-fix.xlsx');
       }
       const summary = await applyMenuImport(scope.branchId, file, {
         ...options, actorId: scope.actorId, agreedOff: body.mode === 'replace' ? confirmOff ?? -1 : undefined,

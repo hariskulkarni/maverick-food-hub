@@ -73,8 +73,11 @@ describe('platform lists send only the columns they show', () => {
 
 describe('browser CSV downloads', () => {
   it('go through csvLine, which stops spreadsheet formulas', () => {
+    const read = (f: string) => readFileSync(path.join(__dirname, `../../src/${f}.tsx`), 'utf8');
+    expect(read('components/export-buttons')).toContain(".map(csvLine).join('\\n')");
     for (const f of ['kyc/kyc-queue-client', 'audit-log/audit-client', 'users/explorer', 'orders/explorer', 'cod/cod-client']) {
-      expect(readFileSync(path.join(__dirname, `../../src/app/platform/${f}.tsx`), 'utf8'), f).toContain(".map(csvLine).join('\\n')");
+      expect(read(`app/platform/${f}`), f).toContain('<ExportButtons ');
+      expect(read(`app/platform/${f}`), f).not.toContain('text/csv');
     }
   });
 });

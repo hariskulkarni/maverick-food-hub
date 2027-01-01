@@ -209,7 +209,7 @@ export default async function FlavrlyPgPaymentsPage({ searchParams }: { searchPa
 
       <Card>
         <CardContent className="p-4 sm:p-6 space-y-3">
-          <h2 className="font-semibold">Export reconciliation (CSV)</h2>
+          <h2 className="font-semibold">Export reconciliation</h2>
           <p className="text-xs text-muted-foreground">
             One row per payment: expected, bank-confirmed, refunds, platform commission receivable. Money goes straight to your bank,
             so there is no gateway fee or Flavrly payout.
@@ -217,7 +217,8 @@ export default async function FlavrlyPgPaymentsPage({ searchParams }: { searchPa
           <form method="get" action="/api/admin/pg/report" className="flex flex-wrap items-end gap-2">
             <label className="text-xs">From<Input type="date" name="from" required defaultValue={reportFrom} /></label>
             <label className="text-xs">To<Input type="date" name="to" required defaultValue={reportTo} /></label>
-            <Button type="submit" variant="outline">Download CSV</Button>
+            <Button type="submit" name="format" value="csv" variant="outline">Download CSV</Button>
+            <Button type="submit" name="format" value="xlsx" variant="outline">Download Excel</Button>
           </form>
         </CardContent>
       </Card>

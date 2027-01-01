@@ -84,7 +84,7 @@ export function DispatchInsightsClient({
       </header>
 
       <Card><CardContent className="p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
           <label className="text-xs font-medium text-muted-foreground">From
             <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="mt-1" />
           </label>
@@ -103,12 +103,15 @@ export function DispatchInsightsClient({
               {cities.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={load} disabled={loading} className="flex-1">
+          <div className="flex flex-wrap gap-2 sm:col-span-full sm:justify-end">
+            <Button variant="outline" onClick={load} disabled={loading}>
               {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Refresh
             </Button>
-            <Button variant="outline" asChild className="flex-1">
+            <Button variant="outline" asChild>
               <a href={`/api/platform/dispatch-insights?${qs()}&format=csv`}><Download className="size-4" /> CSV</a>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={`/api/platform/dispatch-insights?${qs()}&format=xlsx`}><Download className="size-4" /> Excel</a>
             </Button>
           </div>
         </div>

@@ -28,11 +28,13 @@ export async function requireAdminReportScope() {
   // Reports + exports carry revenue and customer PII → tenant ADMIN only (P1-4).
   const restaurant = await requireTenantAdmin();
   const report = await resolveGroupReport(restaurant.id);
-  if (!report.rollup) return { restaurant, report, branchIds: report.branchIds };
+  if (!report.rollup) return { restaurant, report, branchIds: report.branchIds, owner: restaurant.name };
   // A parent ADMIN who holds only a KITCHEN grant on a child is not its admin: leave that child out.
   const admin = await accessibleOrderScope({ adminOnly: true });
   const restaurants = report.ctx.restaurants.filter((r) => admin?.restaurantIds.includes(r.id));
   const branchIds = report.branchIds.filter((id) => admin?.branchIds.includes(id));
   const ctx = { ...report.ctx, restaurants, restaurantIds: restaurants.map((r) => r.id), branchIds };
-  return { restaurant, report: { ...report, ctx, branchIds }, branchIds };
+  /** Whose numbers a download holds. */
+  const owner = restaurants.length > 1 ? restaurants.map((r) => r.name).join(', ') : restaurant.name;
+  return { restaurant, report: { ...report, ctx, branchIds }, branchIds, owner };
 }

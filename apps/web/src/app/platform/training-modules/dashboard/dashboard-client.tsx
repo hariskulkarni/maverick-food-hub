@@ -76,12 +76,17 @@ export function TrainingDashboardClient({
             {t === 'ALL' ? 'Everyone' : AUDIENCE_LABEL[t]}
           </Link>
         ))}
-        <a
-          href={`/api/platform/training-modules/report?audience=${audience}&format=csv`}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-accent"
-        >
-          <Download className="size-3.5" /> Export CSV
-        </a>
+        <div className="ml-auto flex gap-2">
+          {(['csv', 'xlsx'] as const).map((f) => (
+            <a
+              key={f}
+              href={`/api/platform/training-modules/report?audience=${audience}&format=${f}`}
+              className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-accent"
+            >
+              <Download className="size-3.5" /> {f === 'csv' ? 'Export CSV' : 'Excel'}
+            </a>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

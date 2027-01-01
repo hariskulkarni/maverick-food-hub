@@ -45,6 +45,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
     headers: ['riderId', 'name', 'trips', 'base', 'bonus', 'tipsNotCharged', 'total'],
     rows,
     basename: 'rider-earnings'

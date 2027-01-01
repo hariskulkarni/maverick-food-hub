@@ -1,13 +1,14 @@
-import ExcelJS from 'exceljs';
-import PDFDocument from 'pdfkit';
 import { prisma } from './db';
 import { clampTwo } from '@/lib/utils';
 import { formatIst } from '@/lib/ist';
-import { itemLabel } from '@/lib/kot';
+import { FULFILLMENT_LABEL, itemLabel } from '@/lib/kot';
 import { staffCustomerName } from '@/lib/phone-order';
 import { renderBillHtml } from '@/lib/bill-ticket';
 import type { Paper } from '@/lib/printers';
+import { localLogo, renderInvoicePdf } from './invoice-pdf';
+import { HEADER_ROW, addReportHead, finishTable, newWorkbook, xlsxCell } from '@/lib/branded-xlsx';
 import { csvLine } from './reports/csv';
+import { periodText } from './reports/range';
 import { PG_PAYMENT_MODE, PG_PAYMENT_MODE_LABEL, paymentModeOf } from './payment-mode-label';
 import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 
@@ -81,39 +82,33 @@ export function ordersCsvStream(branchIds: string[], range: ExportRange): Readab
 /** Thrown when an XLSX export would exceed XLSX_MAX_ROWS. */
 export class ExportTooLargeError extends Error {}
 
-export async function ordersToXlsx(branchIds: string[], range: ExportRange): Promise<Buffer> {
+export async function ordersToXlsx(branchIds: string[], range: ExportRange, owner?: string): Promise<Buffer> {
   const total = await prisma.order.count({ where: { branchId: { in: branchIds }, placedAt: { gte: range.from, lte: range.to } } });
   if (total > XLSX_MAX_ROWS) throw new ExportTooLargeError(`That range has ${total} orders — pick a shorter range or download CSV.`);
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Restaurant Manager';
+  const wb = newWorkbook();
   const ws = wb.addWorksheet('Orders');
-  ws.columns = [
-    { header: 'Code', key: 'code', width: 14 },
-    { header: 'Placed (IST)', key: 'placed', width: 22 },
-    { header: 'Status', key: 'status', width: 14 },
-    { header: 'Customer', key: 'customer', width: 22 },
-    { header: 'Items', key: 'items', width: 50 },
-    { header: 'Total', key: 'total', width: 12 },
-    { header: 'Payment', key: 'payment', width: 12 },
-    { header: 'Payment state', key: 'paymentState', width: 18 },
-    { header: 'Source', key: 'source', width: 10 }
+  addReportHead(wb, ws, { title: 'Orders', owner, period: periodText(range.from, range.to) });
+  const columns: [header: string, width: number, numFmt?: string][] = [
+    ['Code', 16], ['Placed (IST)', 20, 'dd mmm yyyy hh:mm'], ['Status', 18], ['Customer', 24], ['Items', 50], ['Total', 13, '#,##0.00'], ['Payment', 24], ['Payment state', 20], ['Source', 12],
   ];
-  ws.getRow(1).font = { bold: true };
+  ws.addRow(columns.map(([h]) => h));
+  columns.forEach(([, width, numFmt], i) => { ws.getColumn(i + 1).width = width; if (numFmt) ws.getColumn(i + 1).numFmt = numFmt; });
   for await (const batch of orderBatches(branchIds, range, { ...EXPORT_SELECT, items: { select: { quantity: true, name: true, selectedVariantName: true, modifiersSummary: true } } })) {
     for (const o of batch) {
-      ws.addRow({
-        code: o.code,
-        placed: formatIst(o.placedAt, IST_STAMP),
-        status: o.status,
-        customer: staffCustomerName(o) ?? o.customer.phone ?? '',
-        items: o.items.map((i: { quantity: number; name: string }) => `${i.quantity}× ${itemLabel(i)}`).join(', '),
-        total: Number(o.total),
-        payment: paymentModeOf(o),
-        paymentState: PAYMENT_STATE_LABEL[orderPaymentState(o)],
-        source: sourceLabel(o)
-      });
+      ws.addRow([
+        o.code,
+        xlsxCell(o.placedAt).value,
+        o.status,
+        staffCustomerName(o) ?? o.customer.phone ?? '',
+        o.items.map((i: { quantity: number; name: string }) => `${i.quantity}× ${itemLabel(i)}`).join(', '),
+        Number(o.total),
+        paymentModeOf(o),
+        PAYMENT_STATE_LABEL[orderPaymentState(o)],
+        sourceLabel(o),
+      ]);
     }
   }
+  finishTable(ws, HEADER_ROW, columns.length);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -129,8 +124,6 @@ export interface InvoiceOrder {
 
 /** SAC for restaurant and takeaway food services. */
 const FOOD_SAC = '996331';
-/** The built-in PDF fonts have no rupee sign. */
-const rs = (n: number) => `${n < 0 ? '-' : ''}Rs. ${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Title, seller details and money lines of an invoice. The lines always add up to the total. */
 export function invoiceContent(o: InvoiceOrder): { title: string; seller: string[]; lines: [label: string, amount: number][]; total: number } {
@@ -176,10 +169,15 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
 async function billedOrder(orderId: string) {
   const o = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
-    include: { items: true, customer: true, phoneOrder: { select: { callerName: true } }, address: true, branch: { include: { restaurant: { select: { name: true, legalName: true, gstin: true } } } }, payments: true }
+    include: { items: true, customer: true, phoneOrder: { select: { callerName: true } }, address: true, branch: { include: { restaurant: { select: { name: true, legalName: true, gstin: true, logoUrl: true } } } }, payments: true, reservation: { select: { table: { select: { name: true } } } } }
   });
   return moneyNeverArrived(o) ? null : o;
 }
+
+const billItemName = (i: Parameters<typeof itemLabel>[0] & { isFreebie: boolean }) => itemLabel(i) + (i.isFreebie ? ' (free gift)' : '');
+const deliverTo = (o: { address: { line1: string; city: string; postalCode: string } | null }) => o.address && `Deliver to: ${o.address.line1}, ${o.address.city} ${o.address.postalCode}`;
+const serviceOf = (o: { fulfillmentType: string; reservation: { table: { name: string } | null } | null }) =>
+  [FULFILLMENT_LABEL[o.fulfillmentType] ?? o.fulfillmentType, o.reservation?.table && `Table ${o.reservation.table.name}`].filter(Boolean).join(' · ');
 
 /** The invoice as a receipt for a saved printer. */
 export async function billHtml(orderId: string, paper: Paper, copies: number, print: boolean): Promise<string | null> {
@@ -188,11 +186,13 @@ export async function billHtml(orderId: string, paper: Paper, copies: number, pr
   return renderBillHtml({
     ...invoiceContent(o),
     restaurantName: o.branch.restaurant.name,
+    branchName: o.branch.name,
+    service: serviceOf(o),
     code: o.code,
     placedAt: o.placedAt,
     customer: [staffCustomerName(o), o.customer.phone].filter(Boolean).join(' · '),
-    address: o.address && `${o.address.line1}, ${o.address.city} ${o.address.postalCode}`,
-    items: o.items.map((i) => ({ name: itemLabel(i) + (i.isFreebie ? ' (free gift)' : ''), quantity: i.quantity, amount: Number(i.unitPrice) * i.quantity })),
+    address: deliverTo(o),
+    items: o.items.map((i) => ({ name: billItemName(i), quantity: i.quantity, amount: Number(i.unitPrice) * i.quantity })),
     payment: PAYMENT_STATE_LABEL[orderPaymentState(o)],
   }, paper, copies, print);
 }
@@ -201,49 +201,20 @@ export async function billHtml(orderId: string, paper: Paper, copies: number, pr
 export async function invoicePdf(orderId: string): Promise<Buffer | null> {
   const o = await billedOrder(orderId);
   if (!o) return null;
-  const content = invoiceContent(o);
-  const doc = new PDFDocument({ size: 'A4', margin: 50 });
-  const chunks: Buffer[] = [];
-  doc.on('data', (c) => chunks.push(c as Buffer));
-  const done = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(chunks))));
-
-  doc.fontSize(20).text(o.branch.restaurant.name);
-  doc.fontSize(10).fillColor('#666');
-  for (const line of content.seller) doc.text(line);
-  doc.moveDown();
-  doc.fillColor('#000').fontSize(14).text(`${content.title}: ${o.code}`);
-  doc.fontSize(10).fillColor('#666').text(`Placed: ${formatIst(o.placedAt)}`);
-  doc.moveDown();
-  doc.fillColor('#000').fontSize(11).text(`Customer: ${staffCustomerName(o) ?? ''}  ${o.customer.phone ?? ''}`);
-  if (o.address) doc.text(`Deliver to: ${o.address.line1}, ${o.address.city} ${o.address.postalCode}`);
-  doc.moveDown();
-
-  /** One table row: the first cell wraps, the others stay on its first line. */
-  const row = (cells: [text: string, x: number, width: number][]) => {
-    if (doc.y > 750) doc.addPage();
-    const y = doc.y;
-    const [first, ...rest] = cells;
-    for (const [text, x, width] of rest) doc.text(text, x, y, { width, align: 'right', lineBreak: false });
-    doc.text(first![0], first![1], y, { width: first![2] });
-  };
-  const item = (name: string, qty: string, price: string, amount: string) => row([[name, 50, 250], [qty, 305, 40], [price, 350, 95], [amount, 450, 95]]);
-  const right = (label: string, amount: number) => row([[label, 250, 190], [rs(amount), 450, 95]]);
-
-  doc.font('Helvetica-Bold');
-  item('Item', 'Qty', 'Price', 'Amount');
-  doc.font('Helvetica');
-  for (const i of o.items) {
-    item(itemLabel(i) + (i.isFreebie ? ' (free gift)' : ''), String(i.quantity), rs(Number(i.unitPrice)), rs(Number(i.unitPrice) * i.quantity));
-  }
-  doc.moveDown();
-  for (const [label, amount] of content.lines) right(label, amount);
-  doc.font('Helvetica-Bold');
-  right('Total', content.total);
-  doc.font('Helvetica');
-  doc.moveDown();
+  const { restaurant } = o.branch;
   const mode = paymentModeOf(o);
-  doc.fontSize(10).fillColor('#666').text(`Payment: ${mode === PG_PAYMENT_MODE ? PG_PAYMENT_MODE_LABEL : mode}`, 50);
-
-  doc.end();
-  return done;
+  return renderInvoicePdf({
+    ...invoiceContent(o),
+    restaurantName: restaurant.name,
+    branchName: o.branch.name,
+    restaurantLogo: await localLogo(restaurant.logoUrl),
+    code: o.code,
+    placedAt: o.placedAt,
+    orderType: serviceOf(o),
+    payment: mode === PG_PAYMENT_MODE ? PG_PAYMENT_MODE_LABEL : mode,
+    paymentState: PAYMENT_STATE_LABEL[orderPaymentState(o)],
+    customer: [staffCustomerName(o), o.customer.phone].filter((s): s is string => !!s),
+    address: deliverTo(o),
+    items: o.items.map((i) => ({ name: billItemName(i), quantity: i.quantity, price: Number(i.unitPrice), amount: Number(i.unitPrice) * i.quantity })),
+  });
 }

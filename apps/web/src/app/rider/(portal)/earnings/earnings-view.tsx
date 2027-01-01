@@ -37,12 +37,17 @@ export function EarningsView() {
         title="Earnings & payouts"
         intro="Your delivery earnings, withdrawals and incentive progress."
         action={
-          <a
-            href="/api/rider/reports/statement?format=csv"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold hover:bg-muted"
-          >
-            <Download className="size-4" /> Statement (CSV)
-          </a>
+          <div className="flex flex-wrap gap-2">
+            {([['csv', 'Statement (CSV)'], ['xlsx', 'Excel']] as const).map(([format, text]) => (
+              <a
+                key={format}
+                href={`/api/rider/reports/statement?format=${format}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold hover:bg-muted"
+              >
+                <Download className="size-4" /> {text}
+              </a>
+            ))}
+          </div>
         }
       />
 

@@ -46,6 +46,8 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
     headers: ['code', 'restaurant', 'customer', 'cancelledBy', 'reason', 'refundedAmount'],
     rows,
     basename: 'cancellations'
