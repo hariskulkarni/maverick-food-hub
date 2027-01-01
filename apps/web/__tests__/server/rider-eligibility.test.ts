@@ -6,7 +6,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     riderProfile: { findUnique: async () => m.rider },
     riderAssignment: { count: async () => m.active },
-    codCollection: { aggregate: async () => ({ _sum: { amountCollected: m.cash, amountToCollect: 0 } }) }
+    codCollection: { aggregate: async () => ({ _sum: { amountCollected: m.cash, amountToCollect: 0 } }), findMany: async () => [{ status: 'COLLECTED', amountToCollect: m.cash, amountCollected: m.cash }] }
   }
 }));
 vi.mock('@/server/rider-kyc-gate', () => ({

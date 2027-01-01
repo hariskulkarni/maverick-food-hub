@@ -59,6 +59,7 @@ export const QuestionSchema = z
       .object({ hi: questionText, te: questionText })
       .optional(),
   })
+  .refine((q) => new Set(q.options).size === q.options.length, { message: 'The answers must differ from each other.', path: ['options'] })
   .refine((q) => q.correctIndex < q.options.length, { message: 'Correct answer must be one of the options', path: ['correctIndex'] });
 
 /** Module settings accepted by create + update (all optional on update). */

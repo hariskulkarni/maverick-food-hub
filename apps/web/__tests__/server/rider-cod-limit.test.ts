@@ -8,8 +8,8 @@ import { codLimitAllows, DEFAULT_RIDER_COD_LIMIT } from '@/server/rider-cod';
 
 const db = {
   codCollection: {
-    aggregate: async ({ where }: any) =>
-      where.status === 'PENDING_COLLECTION' ? { _sum: { amountToCollect: m.pending } } : { _sum: { amountCollected: m.held } },
+    aggregate: async () => ({ _sum: { amountToCollect: m.pending } }),
+    findMany: async () => [{ status: 'COLLECTED', amountToCollect: m.held, amountCollected: m.held }],
   },
 } as any;
 

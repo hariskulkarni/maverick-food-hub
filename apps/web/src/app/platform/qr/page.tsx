@@ -51,7 +51,7 @@ export default async function PlatformQrPage() {
       const orders = qrs.reduce((s, q) => s + q.orderCount, 0);
       const hasRestaurantQr = qrs.some((q) => q.type === 'RESTAURANT' && q.isActive);
       // Map branch -> first active branch QR (so we don't double-mint).
-      const branchQrIds = new Set(qrs.filter((q) => q.type === 'BRANCH' && q.branchId).map((q) => q.branchId!));
+      const branchQrIds = new Set(qrs.filter((q) => q.type === 'BRANCH' && q.branchId && q.isActive).map((q) => q.branchId!));
       return { restaurant: r, qrs, scans, orders, hasRestaurantQr, branchQrIds };
     }),
   );
@@ -191,10 +191,10 @@ export default async function PlatformQrPage() {
               )}
 
               {/* Branch-level mint shortcuts */}
-              {g.restaurant.branches.length > 0 && (
+              {g.restaurant.branches.some((b) => !g.branchQrIds.has(b.id)) && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pt-1">
                   <span>Mint a branch QR:</span>
-                  {g.restaurant.branches.map((b) => (
+                  {g.restaurant.branches.filter((b) => !g.branchQrIds.has(b.id)).map((b) => (
                     <MintBranchQrButton key={b.id} restaurantId={g.restaurant.id} branchId={b.id} branchName={b.name} />
                   ))}
                 </div>

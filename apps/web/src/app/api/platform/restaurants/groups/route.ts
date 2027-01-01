@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { requireSuperAdminApi } from '@/server/api-auth';
 
 /**
@@ -12,7 +13,7 @@ export async function GET(_req: NextRequest) {
   if (gate instanceof Response) return gate;
 
   const tops = await prisma.restaurant.findMany({
-    where: { parentId: null },
+    where: { parentId: null, id: { not: PLATFORM_RESTAURANT_ID } },
     orderBy: { name: 'asc' },
     select: {
       id: true, name: true, slug: true, status: true,

@@ -35,19 +35,20 @@ export async function POST(req: NextRequest) {
     return forbidden('Only a super admin can publish a module or make it required.');
   }
 
+  if (data.isActive) return Response.json({ error: 'Add at least one lesson before publishing.' }, { status: 400 });
+
   const created = await prisma.trainingModule.create({
     data: {
       title: data.title,
       summary: data.summary ?? null,
       category: data.category,
       audience: data.audience,
-      contentBody: data.summary?.trim() || data.title,
+      contentBody: '', // filled from the lessons, see applyModuleContent
       heroImageUrl: data.heroImageUrl ?? null,
       durationMin: data.durationMin ?? 10,
       order: data.order ?? 0,
       isRequired: data.isRequired ?? false,
-      // New modules start unpublished so learners never see an empty module.
-      isActive: data.isActive ?? false,
+      isActive: false, // learners never see an empty module
       blocksShift: data.blocksShift ?? false,
       passMarkPct: data.passMarkPct ?? 80,
       maxAttempts: data.maxAttempts ?? null,

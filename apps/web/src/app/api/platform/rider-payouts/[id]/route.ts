@@ -43,15 +43,27 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // P1-6: conditional settle — only a still-open payout can move, so a late
   // FAILED can never overwrite PAID (which would make paid money withdrawable
   // again) and two admins can't both settle the same request.
-  const res = await prisma.riderPayout.updateMany({
-    where: { id, status: { in: ['REQUESTED', 'PROCESSING'] } },
-    data: {
-      status: data.status,
-      processedAt: new Date(),
-      reference: data.reference ?? before.reference,
-      note: data.note ?? before.note
+  const res = await prisma.$transaction(async (tx) => {
+    if (data.status === 'PAID') {
+      // One bank transfer pays one request. The lock makes two people with the same UTR wait for each other.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'rider-payout-utr:' + data.reference!.toUpperCase()}))`;
+      const used = await tx.riderPayout.findFirst({
+        where: { id: { not: id }, status: 'PAID', reference: { equals: data.reference!, mode: 'insensitive' } },
+        select: { id: true },
+      });
+      if (used) return null;
     }
+    return tx.riderPayout.updateMany({
+      where: { id, status: { in: ['REQUESTED', 'PROCESSING'] } },
+      data: {
+        status: data.status,
+        processedAt: new Date(),
+        reference: data.reference ?? before.reference,
+        note: data.note ?? before.note
+      }
+    });
   });
+  if (!res) return Response.json({ error: 'This UTR is already used for another payout. Check the number in your bank or UPI app.' }, { status: 409 });
   if (res.count === 0) {
     const now = await prisma.riderPayout.findUnique({ where: { id }, select: { status: true } });
     return new Response(`Payout already ${now?.status ?? before.status}`, { status: 409 });

@@ -185,6 +185,8 @@ export function canRequestApproval(role: Role | string | null | undefined, capab
  */
 const RAW_PAGE_GATES: ReadonlyArray<{ prefix: string; capability: Capability }> = [
   { prefix: '/platform/iam', capability: 'iam:manage' },
+  // Only Admin Assist can ask for an approval (APPROVAL_REQUESTER_ROLES), and only they and SUPER_ADMIN hold ops:write.
+  { prefix: '/platform/approvals', capability: 'ops:write' },
   // SUPER_ADMIN-only surfaces
   { prefix: '/platform/users', capability: 'platform:admin' },
   { prefix: '/platform/analytics', capability: 'platform:admin' },

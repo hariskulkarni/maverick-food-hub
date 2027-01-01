@@ -1,12 +1,12 @@
 /**
  * GET /api/rider/cod — this rider's cash-on-delivery collections.
  *
- * `cashInHand` is the money the rider is currently holding: amounts collected
- * (full or partial) that haven't been reconciled / deposited yet.
+ * `cashInHand` is the money the rider still has to hand over, missing amounts
+ * included (see codCashOwed).
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
-import { COD_CASH_HELD_STATUSES } from '@/server/rider-cod';
+import { codCashOwed } from '@/server/rider-cod';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,10 +27,7 @@ export async function GET() {
     include: { order: { select: { code: true } } },
   });
 
-  // Cash still on the rider: collected (full/partial) but not yet reconciled.
-  const cashInHand = collections
-    .filter((c) => (COD_CASH_HELD_STATUSES as readonly string[]).includes(c.status))
-    .reduce((s, c) => s + Number(c.amountCollected ?? 0), 0);
+  const cashInHand = collections.reduce((s, c) => s + codCashOwed(c), 0);
 
   return Response.json({
     cashInHand: Math.round(cashInHand * 100) / 100,

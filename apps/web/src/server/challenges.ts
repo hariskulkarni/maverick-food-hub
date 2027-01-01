@@ -43,6 +43,7 @@
  *   - Cancelled/refunded/payment-failed orders never reach this module —
  *     the hook only fires on the DELIVERED transition.
  */
+import { jsonError } from './http/validate';
 import { addDaysToKey, istDayKey, istParts } from '@/lib/ist';
 import type { ChallengeType, ChallengeWindow, ChallengeRewardType, Prisma } from '@prisma/client';
 import { prisma } from './db';
@@ -51,6 +52,13 @@ import { audit } from './audit';
 import { clampTwo } from '@/lib/utils';
 
 // ── Public types ─────────────────────────────────────────────────────────
+
+/** 400 when a reward gives nothing, or more than the whole price; null when it is fine. */
+export function badReward(type: string, value: number): Response | null {
+  if (type === 'FREE_DELIVERY') return null; // has no amount
+  if (!(value > 0)) return jsonError('The reward must be more than 0.');
+  return type === 'PERCENT_OFF' && value > 100 ? jsonError('The reward cannot be more than 100%.') : null;
+}
 
 export interface ChallengeLite {
   id: string;

@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { buildSettlementReport, SETTLEMENT_DAYS, type SettlementReport } from '@/server/settlement';
 import { getSettlementTaxes } from '@/server/platform-settings';
@@ -20,7 +21,7 @@ const money = (n: number) => wholeRupees(n, { decimal: true });
 export default async function SettlementsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireSuperAdmin();
   const sp = await searchParams;
-  const restaurants = await prisma.restaurant.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  const restaurants = await prisma.restaurant.findMany({ where: { id: { not: PLATFORM_RESTAURANT_ID } }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
 
   const taxes = await getSettlementTaxes();
   const restaurantId = sp.restaurantId || restaurants[0]?.id || '';

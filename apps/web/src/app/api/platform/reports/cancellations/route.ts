@@ -2,8 +2,8 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
+import { CANCELLED_STATUSES } from '@/server/reports/revenue';
 
-const CANCELLED_STATUSES = ['CANCELLED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN'] as const;
 
 export const GET = reportRoute(async (req: NextRequest) => {
   const gate = await requireSuperAdminApi();
@@ -12,10 +12,10 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   const orders = await prisma.order.findMany({
     where: {
-      status: { in: CANCELLED_STATUSES as any },
+      // A refund moves the order on to REFUND_*, so the cancellation stamp counts; old rows without it go by status.
       OR: [
         { cancelledAt: { gte: from, lte: to } },
-        { placedAt: { gte: from, lte: to } }
+        { cancelledAt: null, status: { in: CANCELLED_STATUSES }, placedAt: { gte: from, lte: to } }
       ]
     },
     select: {

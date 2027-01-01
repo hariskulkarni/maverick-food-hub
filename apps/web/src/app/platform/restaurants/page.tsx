@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/server/db';
+import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { requireCapability } from '@/server/tenancy';
 import { can, canRequestApproval } from '@/server/permissions';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,7 +19,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
   const q = sp.q ?? '';
   const cuisine = sp.cuisine ?? '';
 
-  const where: any = {};
+  const where: any = { id: { not: PLATFORM_RESTAURANT_ID } }; // our own settings row is not a restaurant
   if (['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'].includes(status)) where.status = status;
   if (cuisine) where.cuisine = cuisine;
   if (q) {
@@ -44,7 +45,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
       // pending/active/etc. groups apart; createdAt is the final tiebreaker.
       orderBy: [{ sortOrder: 'asc' }, { status: 'asc' }, { createdAt: 'desc' }]
     }),
-    prisma.restaurant.groupBy({ by: ['status'], _count: true }),
+    prisma.restaurant.groupBy({ by: ['status'], where: { id: { not: PLATFORM_RESTAURANT_ID } }, _count: true }),
     prisma.restaurant.findMany({ where: { cuisine: { not: null } }, distinct: ['cuisine'], select: { cuisine: true } }),
     // Group tree: top-level restaurants that actually have children.
     prisma.restaurant.findMany({
@@ -112,6 +113,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
         initial={JSON.parse(JSON.stringify(withFssai))}
         cuisines={cuisines.map((c) => c.cuisine!).filter(Boolean)}
         filters={{ status, q, cuisine }}
+        canOpen={can(user.role, 'ops:read')}
         canManage={can(user.role, 'restaurants:write')}
         canRequest={canRequestApproval(user.role, 'restaurants:write')}
       />

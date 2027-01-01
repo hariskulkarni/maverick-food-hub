@@ -35,7 +35,7 @@ interface PayoutRow {
   rider: { name: string | null; phone: string | null };
 }
 
-const STATUS_FILTERS = ['ALL', 'REQUESTED', 'PROCESSING', 'PAID', 'FAILED'] as const;
+const STATUS_FILTERS = ['ALL', 'REQUESTED', 'PAID', 'FAILED'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {
@@ -95,7 +95,7 @@ export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {
                         <div className="font-medium text-xs truncate max-w-[160px]">{r.rider.name ?? '—'}</div>
                         <div className="text-[11px] text-muted-foreground font-mono">{r.rider.phone}</div>
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(r.amount)}</td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(r.amount, { decimal: true })}</td>
                       <td className="px-4 py-3 text-xs">
                         <div>{r.method}</div>
                         {r.upiId && <div className="text-[11px] text-muted-foreground font-mono">{r.upiId}</div>}
@@ -183,7 +183,7 @@ function SettleDialog({ row, target, onClose, onDone }: {
         <DialogHeader>
           <DialogTitle>Mark payout {target.toLowerCase()}</DialogTitle>
           <DialogDescription>
-            {money(row.amount)} to {row.rider.name ?? row.rider.phone ?? 'rider'} via {row.method}
+            {money(row.amount, { decimal: true })} to {row.rider.name ?? row.rider.phone ?? 'rider'} via {row.method}
             {row.upiId ? ` (${row.upiId})` : ''}. This is final and cannot be undone.
           </DialogDescription>
         </DialogHeader>

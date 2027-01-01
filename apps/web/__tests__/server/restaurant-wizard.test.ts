@@ -97,7 +97,10 @@ describe('isValidLatLng', () => {
   it('accepts plausible coordinates', () => {
     expect(isValidLatLng(12.9352, 77.6245)).toBe(true);
     expect(isValidLatLng(-89.9, 179.9)).toBe(true);
-    expect(isValidLatLng(0, 0)).toBe(true);
+  });
+
+  it('rejects 0,0: an empty field, not a kitchen', () => {
+    expect(isValidLatLng(0, 0)).toBe(false);
   });
 
   it('rejects out-of-range coordinates', () => {

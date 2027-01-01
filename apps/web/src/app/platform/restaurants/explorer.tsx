@@ -43,7 +43,7 @@ export function deleteWithOrdersWarning(count?: number): string {
   return `${orders} Permanently deleting it erases its order and payment history too.\n\nProceed anyway?`;
 }
 
-export function RestaurantsExplorer({ initial, cuisines, filters, canManage, canRequest }: { canManage: boolean; canRequest: boolean; initial: any[]; cuisines: string[]; filters: { status: string; q: string; cuisine: string } }) {
+export function RestaurantsExplorer({ initial, cuisines, filters, canOpen, canManage, canRequest }: { /** May read the details (ops:read). */ canOpen: boolean; canManage: boolean; canRequest: boolean; initial: any[]; cuisines: string[]; filters: { status: string; q: string; cuisine: string } }) {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(filters.q);
@@ -104,6 +104,7 @@ export function RestaurantsExplorer({ initial, cuisines, filters, canManage, can
       });
       if (!r.ok) throw new Error(await r.text());
       toast.success('Outlet sequence saved');
+      router.refresh();
     } catch (e: any) {
       toast.error('Could not save sequence', { description: String(e?.message ?? e).slice(0, 200) });
       // Revert to the server-truth order so the UI doesn't keep showing a
@@ -133,9 +134,9 @@ export function RestaurantsExplorer({ initial, cuisines, filters, canManage, can
             <div className="relative w-full sm:flex-1 sm:w-auto min-w-0 sm:min-w-[240px] max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, slug, or tagline" className="pl-9" disabled={reorderMode} />
-              {q && <button onClick={() => setQ('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-4" /></button>}
+              {q && <button aria-label="Clear search" onClick={() => setQ('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-4" /></button>}
             </div>
-            <select value={cuisine} onChange={(e) => setCuisine(e.target.value)} className="h-9 rounded-md border bg-card px-2 text-sm min-w-[160px]" disabled={reorderMode}>
+            <select aria-label="Cuisine" value={cuisine} onChange={(e) => setCuisine(e.target.value)} className="h-9 rounded-md border bg-card px-2 text-sm min-w-[160px]" disabled={reorderMode}>
               <option value="">All cuisines</option>
               {cuisines.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -159,7 +160,7 @@ export function RestaurantsExplorer({ initial, cuisines, filters, canManage, can
             >
               <ArrowUpDown className="size-4" /> {reorderMode ? 'Done' : 'Reorder'}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => router.refresh()} disabled={reorderMode}><RefreshCw className="size-4" /></Button>
+            <Button variant="outline" size="sm" onClick={() => router.refresh()} disabled={reorderMode} aria-label="Refresh"><RefreshCw className="size-4" /></Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground mr-1">Status:</span>
@@ -187,7 +188,7 @@ export function RestaurantsExplorer({ initial, cuisines, filters, canManage, can
         </DndContext>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {initial.map((r) => <RestaurantCard key={r.id} r={r} onOpen={() => setActiveId(r.id)} />)}
+          {initial.map((r) => <RestaurantCard key={r.id} r={r} onOpen={canOpen ? () => setActiveId(r.id) : undefined} />)}
           {initial.length === 0 && (
             <div className="md:col-span-2 rounded-xl border border-dashed bg-muted/30 p-12 text-center text-muted-foreground">No restaurants match these filters.</div>
           )}
@@ -230,7 +231,7 @@ function EmailUnconfirmed() {
   );
 }
 
-function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
+function RestaurantCard({ r, onOpen }: { r: any; onOpen?: () => void }) {
   return (
     <Card className="overflow-hidden card-lift">
       <CardContent className="p-0">
@@ -244,7 +245,7 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
               <Image src={r.logoUrl} alt="" fill sizes="48px" className="object-cover" />
             </div>
           )}
-          <div className="absolute top-3 right-3"><StatusBadge status={r.status} /></div>
+          <div className="absolute top-3 right-3 flex rounded-full bg-card"><StatusBadge status={r.status} /></div>
         </div>
         <div className={`p-4 ${r.logoUrl ? 'pt-7' : ''}`}>
           <div className="flex items-start justify-between gap-2">
@@ -252,7 +253,7 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
               <div className="font-semibold truncate" translate="no">{r.name}</div>
               <div className="text-[11px] text-muted-foreground truncate">{r._count.branches} branch{r._count.branches === 1 ? '' : 'es'} · {r.cuisine ?? 'No cuisine set'}</div>
             </div>
-            <Button size="sm" variant="outline" onClick={onOpen}>Open <ArrowUpRight className="size-3.5" /></Button>
+            {onOpen && <Button size="sm" variant="outline" onClick={onOpen}>Open <ArrowUpRight className="size-3.5" /></Button>}
           </div>
           {r.fssaiIssue && (
             <p className={`mt-2 flex items-start gap-1.5 text-xs font-medium ${r.status === 'ACTIVE' ? 'text-destructive' : 'text-warning'}`}>
@@ -331,10 +332,15 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
     const r = await fetch(`/api/platform/restaurants/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     if (!r.ok) return reportApiError(r, 'Not done');
     const d = await r.json().catch(() => ({} as any));
-    if (r.status === 202) toast.info('Sent for approval', { description: d.summary });
+    if (r.status === 202) toast.info(d.alreadyPending ? 'Already waiting for approval' : 'Sent for approval', { description: d.summary });
     else if (d.ownerNotice) showOwnerNotice(d.ownerNotice);
     else toast.success('Done');
     load(); onChanged();
+  }
+
+  function suspendRestaurant() {
+    const name = data?.restaurant?.name ?? 'this restaurant';
+    if (window.confirm(`Suspend "${name}"?\n\nCustomers can no longer see it or order from it. You can press Reactivate later.`)) lifecycle('suspend');
   }
 
   async function archiveRestaurant() {
@@ -344,7 +350,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
     if (!res.ok) return toast.error('Archive failed: ' + (await res.text()));
     if (res.status === 202) {
       const d = await res.json().catch(() => ({} as any));
-      toast.info('Sent for approval', { description: d.summary ?? 'A super-admin must approve this archive.' });
+      toast.info(d.alreadyPending ? 'Already waiting for approval' : 'Sent for approval', { description: d.summary ?? 'A super-admin must approve this archive.' });
       onChanged(); return;
     }
     toast.success('Restaurant archived'); load(); onChanged();
@@ -352,7 +358,10 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
   async function restoreRestaurant() {
     const res = await fetch(`/api/platform/restaurants/${id}/restore`, { method: 'POST' });
     if (!res.ok) return toast.error('Restore failed: ' + (await res.text()));
-    toast.success('Restored \u2014 it is Suspended; click Reactivate to go live.'); load(); onChanged();
+    const { addressTaken } = await res.json().catch(() => ({} as any));
+    if (addressTaken) toast.warning('Restored, but another restaurant now uses the old web address.', { description: 'Set a new slug under Restaurant identity before you press Reactivate.' });
+    else toast.success('Restored \u2014 it is Suspended; click Reactivate to go live.');
+    load(); onChanged();
   }
   async function permanentlyDelete() {
     const name = data?.restaurant?.name ?? '';
@@ -362,10 +371,11 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
     let res = await fetch(`/api/platform/restaurants/${id}`, { method: 'DELETE' });
     if (res.status === 409) {
       const info = await res.json().catch(() => ({} as any));
+      if (info.error === 'has_financial_history') return toast.error('It cannot be deleted permanently, because its payment records must be kept. It stays archived and hidden.');
       if (!window.confirm(deleteWithOrdersWarning(info.orderCount))) return;
       res = await fetch(`/api/platform/restaurants/${id}?force=1`, { method: 'DELETE' });
     }
-    if (!res.ok) return toast.error('Delete failed: ' + (await res.text()));
+    if (!res.ok) return void reportApiError(res, 'Delete failed');
     toast.success('Restaurant permanently deleted');
     onClose(); onChanged();
   }
@@ -438,7 +448,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
       width="680px"
       footer={
         <div className="flex flex-wrap items-center gap-2">
-          <a href={`/r/${r.slug}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"><ExternalLink className="size-3.5" /> Preview public page</a>
+          {r.status === 'ACTIVE' && <a href={`/r/${r.slug}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"><ExternalLink className="size-3.5" /> Preview public page</a>}
         </div>
       }
     >
@@ -535,23 +545,25 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
       {(canManage || canRequest) && <DrawerSection title="Lifecycle">
         <div className="p-4 flex flex-wrap gap-2">
           {!canManage && <p className="w-full text-xs text-muted-foreground">Suspend and Archive are sent to a super admin for approval. Nothing changes until they approve.</p>}
-          {emailUnconfirmed && r.status === 'PENDING' && <div className="w-full"><EmailUnconfirmed /></div>}
+          {emailUnconfirmed && (r.status === 'PENDING' || r.status === 'REJECTED') && <div className="w-full"><EmailUnconfirmed /></div>}
           {r.deletedAt ? (
             <>
-              <div className="w-full text-xs text-destructive flex items-center gap-2"><AlertTriangle className="size-3.5" /> Archived — hidden from customers. Restore it, or permanently delete.</div>
+              <div className="w-full text-xs text-destructive flex items-center gap-2"><AlertTriangle className="size-3.5" /> Archived — hidden from customers.</div>
               {canManage && <Button size="sm" onClick={restoreRestaurant}><RotateCcw className="size-4" /> Restore</Button>}
-              {canManage && <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/5" onClick={permanentlyDelete}><Trash2 className="size-4" /> Permanently delete</Button>}
+              {canManage && (data.hasMoneyRecords
+                ? <p className="w-full text-xs text-muted-foreground">It cannot be deleted permanently, because its payment records must be kept. It stays archived and hidden.</p>
+                : <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/5" onClick={permanentlyDelete}><Trash2 className="size-4" /> Permanently delete</Button>)}
             </>
           ) : (
             <>
+              {canManage && (r.status === 'PENDING' || r.status === 'REJECTED') && (
+                <Button size="sm" onClick={() => lifecycle('approve')}><Check className="size-4" /> Approve</Button>
+              )}
               {canManage && r.status === 'PENDING' && (
-                <>
-                  <Button size="sm" onClick={() => lifecycle('approve')}><Check className="size-4" /> Approve</Button>
                   <Button size="sm" variant="outline" onClick={() => { const reason = prompt('Reason for rejection?'); if (reason) lifecycle('reject', { reason }); }}><X className="size-4" /> Reject</Button>
-                </>
               )}
               {r.status === 'ACTIVE' && (
-                <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/5" onClick={() => lifecycle('suspend')}><Pause className="size-4" /> Suspend</Button>
+                <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/5" onClick={suspendRestaurant}><Pause className="size-4" /> Suspend</Button>
               )}
               {canManage && r.status === 'SUSPENDED' && (
                 <Button size="sm" onClick={() => lifecycle('approve')}><Play className="size-4" /> Reactivate</Button>
