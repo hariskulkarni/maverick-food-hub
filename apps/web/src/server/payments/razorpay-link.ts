@@ -11,6 +11,7 @@ import { log } from '../log';
 import { decimalToPaise } from '../pg/money';
 import { orderUnavailable } from '../phone-order-rules';
 import { checkoutGateway } from './index';
+import { inTestMode } from './mode';
 import { OnlinePaymentError, type OnlinePaymentSession } from './online';
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './razorpay';
 import { RazorpayApiError, razorpayRequest } from './razorpay-api';
@@ -27,9 +28,9 @@ const LinkData = z.object({ shortUrl: z.string(), expireAt: z.number() });
 export async function startRazorpayDoorPayment(orderId: string): Promise<OnlinePaymentSession> {
   const order = await prisma.order.findUniqueOrThrow({
     where: { id: orderId },
-    select: { id: true, code: true, total: true, branch: { select: { restaurantId: true } }, payments: { where: { providerName: 'razorpay' }, select: { id: true } } },
+    select: { id: true, code: true, total: true, isTest: true, branch: { select: { restaurantId: true } }, payments: { where: { providerName: 'razorpay' }, select: { id: true } } },
   });
-  const owner = await resolveRazorpayForNew(order.branch.restaurantId);
+  const owner = await resolveRazorpayForNew(order.branch.restaurantId, order.isTest);
   if (!owner) throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);
   const amount = decimalToPaise(order.total);
   if (amount < RAZORPAY_MIN_PAISE) throw new OnlinePaymentError(ONLINE_MIN_MESSAGE);
@@ -168,9 +169,9 @@ export async function checkPaymentLink(paymentId: string, source: string): Promi
 }
 
 /** The account whose payment links Razorpay texts to customers. Live keys only: texts in test mode are not documented. */
-export async function linkTextAccount(restaurantId: string): Promise<RazorpayOwner | null> {
-  if ((await checkoutGateway(restaurantId)) !== 'RAZORPAY') return null;
-  const owner = await resolveRazorpayForNew(restaurantId);
+export async function linkTextAccount(restaurantId: string, forOrder?: boolean): Promise<RazorpayOwner | null> {
+  if ((forOrder ?? (await inTestMode())) || (await checkoutGateway(restaurantId, false)) !== 'RAZORPAY') return null;
+  const owner = await resolveRazorpayForNew(restaurantId, false);
   return owner?.creds.keyId.startsWith('rzp_live_') ? owner : null;
 }
 

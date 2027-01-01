@@ -41,6 +41,8 @@ export async function enqueueNovaryqPush(tx: Tx, orderId: string, branchId: stri
   if (!link) return false;
   const cfg = await loadNovaryqConfig(link.restaurantId);
   if (!cfg?.enabled) return false;
+  // A test order must not reach the restaurant's real till.
+  if (await tx.order.findFirst({ where: { id: orderId, isTest: true }, select: { id: true } })) return false;
   const r = await tx.novaryqOrderSync.createMany({ data: [{ orderId, restaurantId: link.restaurantId }], skipDuplicates: true });
   return r.count === 1;
 }

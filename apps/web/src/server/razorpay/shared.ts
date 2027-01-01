@@ -4,7 +4,7 @@ import { prisma } from '../db';
 import { log } from '../log';
 import { checkAndStamp, recipientsForRestaurant } from '../alerts';
 import { notify } from '../notifications';
-import { resolveRazorpayForPayment } from '../payments/razorpay-creds';
+import { ownerRestaurantId, resolveRazorpayForPayment } from '../payments/razorpay-creds';
 import { pushToPlatformOps } from '../safety/staff-alert';
 
 /** Razorpay's id for the money itself (pay_...). Old rows kept it in providerRef. */
@@ -46,7 +46,7 @@ export async function alertOperators(a: {
       { title: 'A payment needs attention', body: a.subject, url: '/platform/orders', tag: `razorpay-${a.kind}-${a.entityId}` },
       `alert.razorpay.${a.kind}`,
     );
-    const owner = a.ownerId && a.ownerId !== 'platform' ? a.ownerId : null;
+    const owner = a.ownerId && ownerRestaurantId(a.ownerId);
     const recipients = new Set(await recipientsForRestaurant(owner));
     if (a.restaurantId && a.restaurantId !== owner) for (const to of await recipientsForRestaurant(a.restaurantId)) recipients.add(to);
     let sent = false;

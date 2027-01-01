@@ -122,10 +122,12 @@ export async function startOnlinePayment(
   if (order.source === 'PHONE') {
     const refusal = await phonePayRefusal(order.id);
     if (refusal) throw new OnlinePaymentError(refusal, 409);
-    if (opts.rail === 'youpi' || !(await phonePaymentsAvailable(order.branch.restaurantId))) {
+    if (opts.rail === 'youpi' || !(await phonePaymentsAvailable(order.branch.restaurantId, order.isTest))) {
       throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);
     }
   }
+
+  if (order.isTest && opts.rail === 'youpi') throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);
 
   // A retry of an order whose earlier attempt was Flavrly PG stays on Flavrly PG.
   // Flavrly PG never supersedes or re-mints blindly: createPgAttempt decides (contract D8).
@@ -136,7 +138,7 @@ export async function startOnlinePayment(
 
   let provider: PaymentProvider;
   try {
-    provider = await paymentProvider(order.branch.restaurantId);
+    provider = await paymentProvider(order.branch.restaurantId, { test: order.isTest });
   } catch (e) {
     log.error({ err: (e as Error).message, orderId: order.id }, 'no payment gateway for order');
     throw new OnlinePaymentError('Online payment is not available for this restaurant right now.', 503);

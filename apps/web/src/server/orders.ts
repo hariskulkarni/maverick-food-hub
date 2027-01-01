@@ -20,6 +20,7 @@ import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './paym
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
+import { inTestMode } from './payments/mode';
 import { isCategoryAvailableNow, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
 import { log } from './log';
 import { brand } from '@/lib/brand';
@@ -145,6 +146,8 @@ export interface PlaceOrderInput {
   scheduledFor?: Date | string | null;
   /** DINE_IN only — the confirmed reservation this order redeems. */
   reservationId?: string | null;
+  /** The payment mode of the page the customer ordered from. Another mode now refuses the order. */
+  expectTest?: boolean;
   /** Unique per customer: a second order with the same value is refused by the database. */
   clientRequestId?: string;
   /**
@@ -155,6 +158,11 @@ export interface PlaceOrderInput {
 }
 
 export async function placeOrder(input: PlaceOrderInput) {
+  // Read once: everything about this order follows `isTest`, also when the switch is turned meanwhile.
+  const isTest = await inTestMode();
+  if (input.expectTest !== undefined && input.expectTest !== isTest) {
+    throw new CheckoutRejectedError(isTest ? 'Flavrly is in test mode now and takes no real orders. Load the page again.' : 'Flavrly takes real orders again. Load the page again before you order.');
+  }
   const directUpiAwaitingBank = isDirectUpiPrepayment(input.paymentMethod, input.paymentRail);
   // Every online order (Flavrly PG, PhonePe, Razorpay) waits in PAYMENT_PENDING — hidden from the
   // kitchen, KOT, riders, auto-accept and GMV — until a server-verified capture moves it to RECEIVED
@@ -569,7 +577,8 @@ export async function placeOrder(input: PlaceOrderInput) {
 
     const o = await tx.order.create({
       data: {
-        code: genOrderCode(),
+        code: genOrderCode(isTest),
+        isTest,
         clientRequestId: input.clientRequestId,
         source: input.phone ? OrderSource.PHONE : OrderSource.ONLINE,
         branchId: branch.id,

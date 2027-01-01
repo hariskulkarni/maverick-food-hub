@@ -86,7 +86,7 @@ describe('Test Mode', () => {
     expect(await checks()).toEqual({ keys: true, payment: true, webhook: true, refund: true, refundWebhook: true, link: true });
     expect(await books()).toEqual(before);
     // The real side does not know these keys exist.
-    expect(await resolveRazorpayForNew(s.id)).toBeNull();
+    expect(await resolveRazorpayForNew(s.id, false)).toBeNull();
     expect((await listRazorpayOwners()).some((o) => o.creds.keyId === s.keyId)).toBe(false);
   });
 

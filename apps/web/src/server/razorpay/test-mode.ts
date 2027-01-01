@@ -4,6 +4,7 @@
  *
  * Test money stays out of the books by construction: its own credential row, its own webhook URL and its own
  * table, with no reference to orders. Nothing here reads or writes Order, Payment or Refund.
+ * Whole orders in test mode are something else: see payments/mode.ts. They use the same keys and webhook URL.
  */
 import crypto from 'node:crypto';
 import { readBodyCapped } from '@/server/pg/webhook-auth';
@@ -16,10 +17,8 @@ import { prisma } from '../db';
 import { secretMatches } from '../http/secret-compare';
 import { log } from '../log';
 import { RazorpayApiError, razorpayRequest, type RazorpayCreds } from '../payments/razorpay-api';
-import { maskKeyId, RAZORPAY_WEBHOOK_EVENTS, razorpayWebhookUrl, readRazorpayRow } from '../payments/razorpay-creds';
+import { maskKeyId, RAZORPAY_WEBHOOK_EVENTS, razorpayWebhookUrl, readRazorpayRow, TEST_OWNER } from '../payments/razorpay-creds';
 
-/** Start of the account id in a test webhook URL. */
-export const TEST_OWNER = 'test_';
 const PROVIDER = 'RAZORPAY_TEST' as const;
 const LINK_MS = 20 * 60_000; // Razorpay's minimum life is 15 minutes
 const MAX_BODY = 256 * 1024;
@@ -226,8 +225,8 @@ export async function refundTestPayment(restaurantId: string, id: string, amount
 const Named = z.object({ entity: z.object({ id: z.string(), order_id: z.string().nullish(), payment_id: z.string().nullish() }).passthrough() });
 const Event = z.object({ event: z.string(), payload: z.record(z.string(), z.unknown()) });
 
-/** POST /api/payments/rzp/webhook/test_<restaurantId> */
-export async function handleRazorpayTestWebhook(req: Request, restaurantId: string): Promise<Response> {
+/** POST /api/payments/rzp/webhook/test_<restaurantId>. Null: signed, but not about a payment of this screen. */
+export async function handleRazorpayTestWebhook(req: Request, restaurantId: string): Promise<Response | null> {
   const raw = (await readBodyCapped(req, MAX_BODY))?.toString('utf8');
   if (raw === undefined) return Response.json({ error: 'Invalid signature' }, { status: 400 });
   const signature = req.headers.get('x-razorpay-signature');
@@ -242,7 +241,7 @@ export async function handleRazorpayTestWebhook(req: Request, restaurantId: stri
     /* ignored below */
   }
   const parsed = Event.safeParse(body);
-  if (!parsed.success) return Response.json({ ok: true, ignored: true });
+  if (!parsed.success) return null;
   const of = (kind: string) => Named.safeParse(parsed.data.payload[kind]).data?.entity;
   const [payment, order, link, refund] = ['payment', 'order', 'payment_link', 'refund'].map(of);
   const orderId = payment?.order_id ?? order?.id;
@@ -253,7 +252,7 @@ export async function handleRazorpayTestWebhook(req: Request, restaurantId: stri
     ...(payId ? [{ gatewayPaymentId: payId }] : []),
   ];
   const row = or.length ? await prisma.razorpayTestPayment.findFirst({ where: { restaurantId, keyId: keys.keyId, OR: or } }) : null;
-  if (!row) return Response.json({ ok: true, ignored: true });
+  if (!row) return null;
   const now = new Date();
   const saved = await prisma.razorpayTestPayment.update({
     where: { id: row.id },

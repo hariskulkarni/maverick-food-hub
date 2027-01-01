@@ -50,6 +50,7 @@ async function riderAssignment(assignmentId: string, userId: string) {
           id: true,
           code: true,
           total: true,
+          isTest: true,
           paymentMethod: true,
           branch: { select: { restaurantId: true } },
           payments: {
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     // The rider never supplies the amount — it is always the order total.
     const paySession =
-      (await checkoutGateway(order.branch.restaurantId)) === 'RAZORPAY'
+      (await checkoutGateway(order.branch.restaurantId, order.isTest)) === 'RAZORPAY'
         ? await startRazorpayDoorPayment(order.id)
         : await startOnlinePayment(order.id, {
             method: PaymentMethod.PHONEPE,

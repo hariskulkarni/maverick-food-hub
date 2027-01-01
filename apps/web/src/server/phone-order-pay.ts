@@ -62,7 +62,7 @@ export async function payView(t: string): Promise<PayView> {
   const state: PayState = p.closedReason ?? (paid ? 'PAID' : isChanging(p) ? 'CHANGED' : !isUnpaid(o.status) ? 'CANCELLED' : confirming ? 'PAYING' : p.expiresAt <= now ? 'EXPIRED' : gone ? 'UNAVAILABLE' : 'OPEN');
   const [branch, payable] = await Promise.all([
     prisma.branch.findUniqueOrThrow({ where: { id: o.branchId }, select: { phone: true, restaurant: { select: { name: true, logoUrl: true, contactPhone: true } } } }),
-    state === 'OPEN' ? phonePaymentsAvailable(p.restaurantId) : false,
+    state === 'OPEN' ? phonePaymentsAvailable(p.restaurantId, o.isTest) : false,
   ]);
   const secret = state === 'NOT_MINE'; // the person said it is not theirs: show nothing about it
   const charge = (label: string, amount: unknown) => ({ label, amount: Number(amount) });

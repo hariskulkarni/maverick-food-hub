@@ -16,9 +16,9 @@ import { log } from '../log';
 import { backoffMs, newLeaseOwner } from '../pg/job-lease';
 import { secretMatches } from '../http/secret-compare';
 import { RazorpayApiError, razorpayRequest } from './razorpay-api';
-import { RAZORPAY_PLATFORM_OWNER, razorpayOwnerById, resolveRazorpayForPayment, type RazorpayOwner } from './razorpay-creds';
+import { RAZORPAY_PLATFORM_OWNER, razorpayOwnerById, resolveRazorpayForPayment, TEST_OWNER, type RazorpayOwner } from './razorpay-creds';
 import { isLinkRow, reconcileRazorpayPayment } from './razorpay-reconcile';
-import { handleRazorpayTestWebhook, TEST_OWNER } from '../razorpay/test-mode';
+import { handleRazorpayTestWebhook } from '../razorpay/test-mode';
 
 const MAX_ATTEMPTS = 8; // about an hour with the shared backoff
 const LEASE_MS = 2 * 60_000;
@@ -65,7 +65,10 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : nul
 
 /** Shared by the per-account URL and the old platform URL. */
 export async function handleRazorpayWebhook(req: Request, ownerId: string): Promise<Response> {
-  if (ownerId.startsWith(TEST_OWNER)) return handleRazorpayTestWebhook(req, ownerId.slice(TEST_OWNER.length));
+  if (ownerId.startsWith(TEST_OWNER)) {
+    const answered = await handleRazorpayTestWebhook(req.clone(), ownerId.slice(TEST_OWNER.length));
+    if (answered) return answered; // otherwise it is about an order placed in test mode
+  }
   const raw = (await readBodyCapped(req, MAX_BODY))?.toString('utf8');
   if (raw === undefined) return Response.json({ error: 'Invalid signature' }, { status: 400 });
   const signature = req.headers.get('x-razorpay-signature');

@@ -15,7 +15,7 @@ export type SafetyIssue = { code: 'incentive' | 'review_change' | 'phone' | 'ema
 const INCENTIVE = /\b(discount|coupon|voucher|promo\s*code|cash\s*back|cashback|\d{1,3}\s*%\s*off|free\s+(meal|dessert|drink|item|order|delivery|dish|starter)|complimentary|on\s+the\s+house|gift\s*card|reward\s*points?|loyalty\s*points?|next\s+order\s+(is\s+)?(on\s+us|free))\b/i;
 const REVIEW_CHANGE = /\b(update|edit|change|remove|delete|revise|take\s+down|reconsider)\b[^.!?]{0,40}\b(review|rating|stars?)\b/i;
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-const ORDER_REF = /\b(order\s*(id|no\.?|number|#)\s*[:#]?\s*[A-Z0-9-]{3,}|ORD-[A-Z0-9]{3,})\b/i;
+const ORDER_REF = /\b(order\s*(id|no\.?|number|#)\s*[:#]?\s*[A-Z0-9-]{3,}|(?:ORD|TEST)-[A-Z0-9]{3,})\b/i;
 
 function hasPhone(text: string): boolean {
   // 10+ digits, allowing spaces/dashes/brackets/+ between them.

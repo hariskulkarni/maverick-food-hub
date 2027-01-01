@@ -37,6 +37,8 @@ const Body = z.object({
   loyaltyApply: z.number().nonnegative().optional(),
   /** The total on the customer's screen. Pages opened before this was added do not send it. */
   expectedTotal: z.number().nonnegative().optional(),
+  /** The page showed the test mode notice. Pages opened before a switch to test mode do not send it. */
+  testMode: z.boolean().optional(),
   // New fulfillment fields. All optional — when absent placeOrder defaults to
   // DELIVERY, preserving the existing behaviour exactly. The server enforces
   // every business rule (reservation ownership, deposit credit, scheduling
@@ -91,7 +93,7 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   // The total is no part of the stored value: after a lost answer and a new price, pressing again must still find the order.
-  const { clientRequestId, expectedTotal, ...body } = parsed;
+  const { clientRequestId, expectedTotal, testMode, ...body } = parsed;
   // The cart is part of the stored value, so a changed cart is a new order even under the same id.
   const requestKey = clientRequestId && `${clientRequestId}.${crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 32)}`;
   const alreadyPlaced = async () =>
@@ -127,6 +129,7 @@ export async function POST(req: NextRequest) {
       paymentMethod: body.paymentMethod,
       paymentRail: body.paymentRail,
       customerNotes: body.customerNotes,
+      expectTest: testMode ?? false,
       walletApply: body.walletApply,
       loyaltyApply: body.loyaltyApply,
       expectedTotal,

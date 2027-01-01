@@ -51,8 +51,9 @@ export function clampTwo(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-export function genOrderCode(): string {
-  return 'ORD-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+/** The TEST prefix reaches every screen, ticket, message and the installed rider app without a change there. */
+export function genOrderCode(test = false): string {
+  return (test ? 'TEST-' : 'ORD-') + Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
 /**

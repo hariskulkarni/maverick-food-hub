@@ -1372,6 +1372,8 @@ model Order {
   // Minted once per checkout by the browser, so a retried POST /api/orders returns the first order.
   clientRequestId String?
   source     OrderSource @default(ONLINE)
+  // Placed in payment test mode: paid with Razorpay test keys and left out of money reports, payouts and rewards.
+  isTest     Boolean     @default(false)
   addressId  String?
   status     OrderStatus @default(RECEIVED)
 

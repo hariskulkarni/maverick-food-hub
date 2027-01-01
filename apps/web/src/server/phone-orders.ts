@@ -397,7 +397,7 @@ async function toRow(p: LoadedPhoneOrder, razorpayTexts?: boolean): Promise<Phon
     fulfillmentType: o.fulfillmentType, scheduledFor: o.scheduledFor?.toISOString() ?? null, stage, orderStatus: o.status,
     expiresAt: p.expiresAt.toISOString(), sendCount: p.sendCount, lastSentAt: p.lastSentAt?.toISOString() ?? null, openedAt: p.openedAt?.toISOString() ?? null, paidAt: paidAt?.toISOString() ?? null,
     link, message, whatsappUrl: whatsappUrl(phone, message), smsUrl: smsUrl(phone, message), 
-    canAutoSend: { sms: senders.sms || (razorpayTexts ?? !!(await linkTextAccount(p.restaurantId))), whatsapp: senders.whatsapp },
+    canAutoSend: { sms: senders.sms || (!o.isTest && (razorpayTexts ?? !!(await linkTextAccount(p.restaurantId, false)))), whatsapp: senders.whatsapp },
     text: linkTextState(o.payments, now.getTime()),
     takenBy: { name: taker?.name ?? 'Staff', role: taker?.role === Role.ADMIN_ASSIST ? 'ADMIN_ASSIST' : 'ADMIN' },
     canEdit: live && !confirming, canCancel: live && !confirming, refund,
@@ -418,7 +418,7 @@ export async function listPhoneOrders(staff: Staff): Promise<PhoneOrderRow[]> {
     orderBy: { createdAt: 'desc' },
     take: 200,
   });
-  const texts = !!(await linkTextAccount(staff.restaurantId));
+  const texts = !!(await linkTextAccount(staff.restaurantId, false));
   const look = () => lookForLinkPayments(rows);
   try {
     after(look);
@@ -684,7 +684,7 @@ type Channel = 'SMS' | 'WHATSAPP';
 async function deliver(p: LoadedPhoneOrder, channel: Channel): Promise<boolean> {
   const row = await toRow(p);
   const restaurantName = p.order.branch.restaurant.name;
-  const razorpay = channel === 'SMS' ? await linkTextAccount(p.restaurantId) : null;
+  const razorpay = channel === 'SMS' ? await linkTextAccount(p.restaurantId, p.order.isTest) : null;
   if (razorpay) {
     return textPaymentLink(razorpay, {
       orderId: p.orderId, code: row.code, total: p.order.total, restaurantName, phone: row.phone, expiresAt: p.expiresAt,
@@ -732,7 +732,7 @@ async function sendNow(staff: Staff, p: LoadedPhoneOrder, channels: Channel[]): 
 async function sendOnSave(staff: Staff, id: string): Promise<PhoneOrderRow> {
   try {
     const p = await loadOwn(staff, id);
-    const channels: Channel[] = [...((await linkTextAccount(p.restaurantId)) ? ['SMS' as const] : []), ...(phoneOrderSenders().whatsapp ? ['WHATSAPP' as const] : [])];
+    const channels: Channel[] = [...((await linkTextAccount(p.restaurantId, p.order.isTest)) ? ['SMS' as const] : []), ...(phoneOrderSenders().whatsapp ? ['WHATSAPP' as const] : [])];
     if (channels.length) await sendNow(staff, p, channels);
   } catch (e) {
     log.error({ phoneOrderId: id, err: (e as Error).name }, 'phone order: saved, but the link was not sent');
@@ -744,7 +744,7 @@ async function sendOnSave(staff: Staff, id: string): Promise<PhoneOrderRow> {
 export async function sendPhoneOrder(staff: Staff, id: string, channel: Channel): Promise<PhoneOrderRow> {
   const p = await loadOwn(staff, id);
   assertSendable(p);
-  const texts = channel === 'SMS' && !!(await linkTextAccount(p.restaurantId));
+  const texts = channel === 'SMS' && !!(await linkTextAccount(p.restaurantId, p.order.isTest));
   if (!texts && !phoneOrderSenders()[channel === 'SMS' ? 'sms' : 'whatsapp']) throw new PhoneOrderError('Automatic sending is not set up. Send the link from your own phone.', 'not_configured');
   const gone = await orderUnavailable(p.orderId);
   if (gone) throw new PhoneOrderError(`${gone} Change the order first.`, 'unavailable');
