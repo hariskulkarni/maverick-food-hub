@@ -12,6 +12,7 @@
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { getRiderEarningsGoals } from '@/server/platform-settings';
+import { riderExtraCredits } from '@/server/rider-payments';
 import { istDayKey, istStartOfDay, istStartOfWeek } from '@/lib/ist';
 
 export const runtime = 'nodejs';
@@ -64,8 +65,15 @@ export async function GET() {
     // Trips cancelled after pickup: paid, but not a delivery.
     prisma.riderAssignment.findMany({ where: { riderId: profile.id, cancelPaidAt: { gte: new Date(Math.min(+weekStart, +sevenDaysStart)) } }, select: { cancelPaidAt: true, earningsAmt: true, tipAmt: true } }),
   ]);
-  const cancelPay = (since: Date) => cancelled.reduce((s, c) => (c.cancelPaidAt! >= since ? s + earned(c) : s), 0);
-  const withCancelPay = (sum: { earningsAmt: unknown; tipAmt: unknown }, since: Date) => Math.round((earned(sum) + cancelPay(since)) * 100) / 100;
+  const paidAt = (r: (typeof recent)[number]) => (r.deliveredAt ?? r.cancelPaidAt)!;
+  const periodStart = Math.min(+weekStart, +sevenDaysStart);
+  // The list shows the last 20 entries, so a bonus older than a full list of trips is not needed.
+  const listStart = recent.length < 20 ? 0 : Math.min(...recent.map((r) => +paidAt(r)));
+  const extras = await riderExtraCredits(profile.id, new Date(Math.min(periodStart, listStart)));
+  // Paid, but not a delivery.
+  const other = [...cancelled.map((c) => ({ at: c.cancelPaidAt!, amount: earned(c) })), ...extras];
+  const withOther = (sum: { earningsAmt: unknown; tipAmt: unknown }, since: Date) =>
+    Math.round((earned(sum) + other.reduce((s, c) => (c.at >= since ? s + c.amount : s), 0)) * 100) / 100;
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(sevenDaysStart.getTime() + i * 24 * 60 * 60 * 1000);
     return { date: istDayKey(d), earnings: 0, deliveries: 0 };
@@ -78,9 +86,9 @@ export async function GET() {
       day.deliveries += 1;
     }
   }
-  for (const c of cancelled) {
-    const day = days.find((x) => x.date === istDayKey(c.cancelPaidAt!));
-    if (day) day.earnings = Math.round((day.earnings + earned(c)) * 100) / 100;
+  for (const c of other) {
+    const day = days.find((x) => x.date === istDayKey(c.at));
+    if (day) day.earnings = Math.round((day.earnings + c.amount) * 100) / 100;
   }
 
   return Response.json({
@@ -90,17 +98,23 @@ export async function GET() {
       totalDeliveries: profile.totalDeliveries,
       rating: profile.rating,
     },
-    today: { earnings: withCancelPay(todayAgg._sum, todayStart), deliveries: todayAgg._count._all },
-    week: { earnings: withCancelPay(weekAgg._sum, weekStart), deliveries: weekAgg._count._all },
+    today: { earnings: withOther(todayAgg._sum, todayStart), deliveries: todayAgg._count._all },
+    week: { earnings: withOther(weekAgg._sum, weekStart), deliveries: weekAgg._count._all },
     goals,
     last7Days: days,
-    recent: recent.map((r) => ({
-      id: r.id,
-      orderCode: r.cancelPaidAt ? `${r.order.code} (cancelled)` : r.order.code,
-      deliveredAt: (r.deliveredAt ?? r.cancelPaidAt)?.toISOString() ?? null,
-      earnings: earned(r),
-      base: Number(r.baseEarningsAmt),
-      tip: 0,
-    })),
+    recent: [
+      ...recent.map((r) => ({
+        id: r.id,
+        orderCode: r.cancelPaidAt ? `${r.order.code} (cancelled)` : r.order.code,
+        deliveredAt: paidAt(r)?.toISOString() ?? null,
+        earnings: earned(r),
+        base: Number(r.baseEarningsAmt),
+        tip: 0,
+      })),
+      // `orderCode` is the line's title in the app; `extra` says it is not an order.
+      ...extras.map((x) => ({ id: x.id, orderCode: x.label, deliveredAt: x.at.toISOString(), earnings: x.amount, base: 0, tip: 0, extra: true })),
+    ]
+      .sort((a, b) => (b.deliveredAt ?? '').localeCompare(a.deliveredAt ?? ''))
+      .slice(0, 20),
   });
 }

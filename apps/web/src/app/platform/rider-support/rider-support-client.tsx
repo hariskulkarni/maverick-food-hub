@@ -4,7 +4,7 @@
  * row click opens a drawer with the full message thread, a reply box, and a
  * status selector. Replies POST to /api/platform/rider-support/:id.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -145,6 +145,7 @@ export function RiderSupportClient({ initial }: { initial: Ticket[] }) {
 
       {selected && (
         <TicketDrawer
+          key={selected.id}
           ticket={selected}
           onClose={() => setActiveId(null)}
           onUpdated={(t) => {
@@ -158,7 +159,7 @@ export function RiderSupportClient({ initial }: { initial: Ticket[] }) {
 }
 
 function TicketDrawer({
-  ticket,
+  ticket: listed,
   onClose,
   onUpdated,
 }: {
@@ -166,8 +167,19 @@ function TicketDrawer({
   onClose: () => void;
   onUpdated: (t: Ticket) => void;
 }) {
+  // The list carries only the newest message of each ticket; the whole thread is loaded here.
+  const [thread, setThread] = useState<Ticket | null>(null);
+  const [threadFailed, setThreadFailed] = useState(false);
+  const ticket = thread ?? listed;
   const [reply, setReply] = useState('');
   const [status, setStatus] = useState<TicketStatus>(ticket.status);
+  useEffect(() => {
+    fetch(`/api/platform/rider-support/${listed.id}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      // A reply sent meanwhile has already put a newer thread here.
+      .then((d) => setThread((now) => now ?? d.ticket))
+      .catch(() => setThreadFailed(true));
+  }, [listed.id]);
   const [sending, setSending] = useState(false);
   const [savingStatus, setSavingStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -186,6 +198,7 @@ function TicketDrawer({
     toast.success('Reply sent');
     setReply('');
     setStatus(updated.status);
+    setThread(updated);
     onUpdated(updated);
   }
 
@@ -211,6 +224,7 @@ function TicketDrawer({
     if (!r.ok) return toast.error(`Update failed: ${await r.text()}`);
     const { ticket: updated } = await r.json();
     toast.success('Status updated');
+    setThread(updated);
     onUpdated(updated);
   }
 
@@ -295,8 +309,11 @@ function TicketDrawer({
         </div>
       </DrawerSection>
 
-      <DrawerSection title={`Conversation (${ticket.messages.length})`}>
+      <DrawerSection title={`Conversation (${ticket.messageCount})`}>
         <div className="p-4 space-y-3">
+          {!thread && (threadFailed
+            ? <p role="alert" className="text-xs text-destructive">Could not load the earlier messages. Close the ticket and open it again.</p>
+            : ticket.messageCount > ticket.messages.length && <p className="text-xs text-muted-foreground">Loading earlier messages…</p>)}
           {ticket.messages.length === 0 && (
             <p className="text-xs text-muted-foreground">No messages yet.</p>
           )}

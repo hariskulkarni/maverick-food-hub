@@ -15,7 +15,7 @@
  */
 import { ACTIVE_USER } from './active-rider';
 import { prisma } from './db';
-import { RiderType, RiderDispatchMode } from '@prisma/client';
+import { FulfillmentType, RiderType, RiderDispatchMode } from '@prisma/client';
 import { resolveGroupContext } from './group-scope';
 import { notOnBreak } from './rider-preferences';
 import { haversineKm } from '@/lib/utils';
@@ -86,6 +86,7 @@ export async function resolveDedicatedGroup(
  * `branch.restaurant`. Orders passed in must have that relation included.
  */
 export interface OrderWithRestaurant {
+  fulfillmentType: FulfillmentType;
   readyAt: Date | null;
   /** The ordering customer; `isTestAccount` marks a pre-launch test order. */
   customer: { isTestAccount: boolean } | null;
@@ -146,6 +147,8 @@ export function riderCanClaimOrder(
   order: OrderWithRestaurant,
   now: Date = new Date()
 ): boolean {
+  // The customer collects every other kind of order themselves.
+  if (order.fulfillmentType !== FulfillmentType.DELIVERY) return false;
   if (!testIsolationAllows(profile.isTestAccount, order)) return false;
   const restaurant = order.branch.restaurant;
   const isDedicated = profile.riderType === RiderType.DEDICATED;
@@ -231,6 +234,7 @@ export async function targetRidersForNewOrder(
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     select: {
+      fulfillmentType: true,
       customer: { select: { isTestAccount: true } },
       branch: {
         select: {
@@ -243,7 +247,7 @@ export async function targetRidersForNewOrder(
       },
     },
   });
-  if (!order) return [];
+  if (order?.fulfillmentType !== FulfillmentType.DELIVERY) return [];
   // Test isolation (testIsolationAllows): push only riders on the order's side.
   const testSide = riderTestSideFilter(order);
 

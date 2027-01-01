@@ -115,19 +115,19 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[200px] max-w-full">
-              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Rider</Label>
-              <select value={riderId} onChange={(e) => setRiderId(e.target.value)} className="h-9 mt-1 w-full rounded-md border bg-card px-2 text-sm">
+              <Label htmlFor="cod-rider" className="text-[11px] uppercase tracking-wider text-muted-foreground">Rider</Label>
+              <select id="cod-rider" value={riderId} onChange={(e) => setRiderId(e.target.value)} className="h-9 mt-1 w-full rounded-md border bg-card px-2 text-sm">
                 <option value="">All riders</option>
                 {riders.map((r) => <option key={r.id} value={r.id}>{r.name ?? r.phone}</option>)}
               </select>
             </div>
             <div>
-              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">From</Label>
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
+              <Label htmlFor="cod-from" className="text-[11px] uppercase tracking-wider text-muted-foreground">From</Label>
+              <Input id="cod-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
             </div>
             <div>
-              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">To</Label>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
+              <Label htmlFor="cod-to" className="text-[11px] uppercase tracking-wider text-muted-foreground">To</Label>
+              <Input id="cod-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 mt-1 w-[160px] max-w-full" />
             </div>
             <div className="ml-auto flex items-center gap-2">
               <ExportButtons name="cod" title="Cash on delivery" table={exportTable} />
@@ -200,6 +200,7 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
   const [notes, setNotes] = useState(row.notes ?? '');
   const [amount, setAmount] = useState<string>(row.amountCollected != null ? String(Number(row.amountCollected)) : String(Number(row.amountToCollect)));
   const [busy, setBusy] = useState<string | null>(null);
+  const settled = row.status === 'RECONCILED' || row.status === 'WAIVED';
 
   async function run(action: 'mark-collected' | 'mark-mismatch' | 'reconcile' | 'waive', label: string) {
     setBusy(action);
@@ -228,6 +229,7 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
       badge={<StatusPill status={row.status} />}
       width="620px"
       footer={
+        settled ? <p className="text-sm text-muted-foreground">This cash is settled and can no longer be changed.</p> : (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button size="sm" variant="success" disabled={busy !== null} onClick={() => run('mark-collected', 'Mark cash collected')}>
             {busy === 'mark-collected' ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Mark cash collected
@@ -238,10 +240,11 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
           <Button size="sm" variant="default" disabled={busy !== null} onClick={() => run('reconcile', 'Reconcile')}>
             {busy === 'reconcile' ? <Loader2 className="size-3.5 animate-spin" /> : <PiggyBank className="size-3.5" />} Reconcile
           </Button>
-          <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run('waive', 'Waive')} className="text-destructive border-destructive/40 hover:bg-destructive/10">
+          <Button size="sm" variant="outline" disabled={busy !== null || row.status === 'PENDING_COLLECTION'} onClick={() => run('waive', 'Waive')} className="text-destructive border-destructive/40 hover:bg-destructive/10">
             {busy === 'waive' ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />} Waive
           </Button>
         </div>
+        )
       }
     >
       <DrawerSection title="Amounts">
@@ -280,13 +283,13 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
       <DrawerSection title="Adjust">
         <div className="p-4 space-y-3">
           <div>
-            <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Amount applied to action</Label>
-            <Input type="number" inputMode="decimal" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 h-9 w-40" />
+            <Label htmlFor="cod-amount-applied-to-action" className="text-[11px] uppercase tracking-wider text-muted-foreground">Amount applied to action</Label>
+            <Input id="cod-amount-applied-to-action" type="number" inputMode="decimal" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 h-9 w-40" />
             <p className="text-[11px] text-muted-foreground mt-1">Defaults to amount due; override for partial / mismatch.</p>
           </div>
           <div>
-            <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">Notes</Label>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why? (audit log will capture this)" className="mt-1" />
+            <Label htmlFor="cod-notes" className="text-[11px] uppercase tracking-wider text-muted-foreground">Notes</Label>
+            <Textarea id="cod-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why? (audit log will capture this)" className="mt-1" />
           </div>
         </div>
       </DrawerSection>

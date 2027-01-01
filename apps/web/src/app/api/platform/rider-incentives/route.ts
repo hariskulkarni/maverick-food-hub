@@ -4,7 +4,7 @@
  *   POST — create a slab.
  */
 import { NextRequest } from 'next/server';
-import { parseJsonBody } from '@/server/http/validate';
+import { badPeriod, parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
@@ -56,6 +56,11 @@ export async function POST(req: NextRequest) {
   if (!input.ok) return input.response;
   const data = input.data;
 
+  const startsAt = data.startsAt ? new Date(data.startsAt) : new Date();
+  const endsAt = data.endsAt ? new Date(data.endsAt) : null;
+  const bad = badPeriod(startsAt, endsAt);
+  if (bad) return bad;
+
   const created = await prisma.riderIncentive.create({
     data: {
       title: data.title,
@@ -63,8 +68,8 @@ export async function POST(req: NextRequest) {
       period: data.period,
       targetDeliveries: data.targetDeliveries,
       bonusAmount: data.bonusAmount as any,
-      startsAt: data.startsAt ? new Date(data.startsAt) : new Date(),
-      endsAt: data.endsAt ? new Date(data.endsAt) : null,
+      startsAt,
+      endsAt,
       isActive: data.isActive ?? true
     }
   });

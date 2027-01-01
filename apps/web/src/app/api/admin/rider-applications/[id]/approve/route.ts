@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     to: app.phone,
     userId: user.id,
     template: 'rider.approved',
-    body: `${brand.name}: You're approved to ride for ${restaurant.name}. Sign in at ${process.env.NEXTAUTH_URL ?? '/'}/login`
+    body: `${brand.name}: You're approved to ride for ${restaurant.name}. Sign in at ${process.env.NEXTAUTH_URL ?? '/'}/rider/login`
   });
 
   return Response.json({ ok: true });

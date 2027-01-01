@@ -4,7 +4,7 @@
  * DELETE /api/rider/shifts/[id] (same slots and rules as the app). Starting
  * and finishing a shift happens in the app, where you go online.
  */
-import { addDaysToKey, istTodayKey } from '@/lib/ist';
+import { addDaysToKey, istInputValue, istTodayKey } from '@/lib/ist';
 import { useState } from 'react';
 import { CalendarClock, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,6 +26,12 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   CANCELLED: { label: 'Cancelled', cls: 'bg-muted text-muted-foreground' },
 };
 
+/** Start times still ahead on that day; the last slot can only be an end. */
+function startSlots(day: string) {
+  const now = istInputValue(new Date());
+  return TIME_SLOTS.slice(0, -1).filter((t) => `${day}T${t}` > now);
+}
+
 function upcomingDays() {
   return Array.from({ length: 7 }, (_, i) => {
     const key = addDaysToKey(istTodayKey(), i);
@@ -34,7 +40,7 @@ function upcomingDays() {
       label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtDate(key, { weekday: 'short' }),
       sub: fmtDate(key, { day: 'numeric', month: 'short' }),
     };
-  });
+  }).filter((d) => startSlots(d.key).length > 0);
 }
 function prettyDate(s: string): string {
   return fmtDate(s.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' });
@@ -143,15 +149,16 @@ export function ShiftsView() {
 function BookForm({ onBooked }: { onBooked: () => Promise<void> }) {
   const days = upcomingDays();
   const [date, setDate] = useState(days[0].key);
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState('14:00');
+  const [wantedStart, setStartTime] = useState('10:00');
+  const [wantedEnd, setEndTime] = useState('14:00');
+  const starts = startSlots(date);
+  const startTime = starts.includes(wantedStart) ? wantedStart : (starts[0] ?? wantedStart);
+  const endTime = wantedEnd > startTime ? wantedEnd : TIME_SLOTS.find((t) => t > startTime)!;
   const [zone, setZone] = useState('');
   const [busy, setBusy] = useState(false);
-  const valid = endTime > startTime;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid) return toast.error('End time must be after start time.');
     setBusy(true);
     try {
       await riderApi('/api/rider/shifts', { method: 'POST', body: { date, startTime, endTime, zoneName: zone.trim() || null } });
@@ -192,7 +199,7 @@ function BookForm({ onBooked }: { onBooked: () => Promise<void> }) {
           <div>
             <Label htmlFor="sh-start">Start</Label>
             <select id="sh-start" className={cn(inputCls, 'mt-1')} value={startTime} onChange={(e) => setStartTime(e.target.value)}>
-              {TIME_SLOTS.map((t) => (
+              {starts.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
@@ -210,12 +217,11 @@ function BookForm({ onBooked }: { onBooked: () => Promise<void> }) {
             </select>
           </div>
         </div>
-        {!valid && <p className="text-sm text-destructive">End time must be after start time.</p>}
         <div>
           <Label htmlFor="sh-zone">Preferred zone (optional)</Label>
           <input id="sh-zone" className={cn(inputCls, 'mt-1')} value={zone} onChange={(e) => setZone(e.target.value)} maxLength={80} placeholder="e.g. Brodipet" />
         </div>
-        <Button type="submit" className="min-h-11 w-full" disabled={busy || !valid}>
+        <Button type="submit" className="min-h-11 w-full" disabled={busy}>
           {busy && <Loader2 className="animate-spin" />} Book this slot
         </Button>
       </form>
