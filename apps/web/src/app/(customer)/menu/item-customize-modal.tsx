@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Plus, Minus, Flame } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/utils';
@@ -193,7 +194,8 @@ export function ItemCustomizeModal({
     });
   }
 
-  return (
+  // On the body: a dish card moves on hover (transform), and that would hold this window inside the card.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
       onClick={onClose}
@@ -398,6 +400,7 @@ export function ItemCustomizeModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
