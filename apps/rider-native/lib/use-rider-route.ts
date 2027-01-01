@@ -3,7 +3,7 @@
  * signal drops, follows the rider along it, and asks for a new one after they leave it.
  * Positions used here stay on the phone, except the start point sent with a route request.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { ApiError } from './api';
 import type { LatLng } from './geo';
@@ -19,7 +19,7 @@ import {
   type Progress,
   type Track,
 } from './guidance';
-import type { RoutePlan } from './route';
+import { decodePolyline, type RoutePlan } from './route';
 import { readCache, writeCache } from './training-cache';
 
 const CACHE_KEY = 'active_route';
@@ -184,6 +184,8 @@ export function useRiderRoute({
   }, [routeKey, rider, needsRoute, track, tick]);
 
   const destination = route?.plan.destination ?? to;
+  const onward = route?.plan.onward?.routes[0];
+  const onwardLine = useMemo(() => (onward?.polyline ? decodePolyline(onward.polyline) : null), [onward]);
   return {
     rider,
     track,
@@ -192,6 +194,8 @@ export function useRiderRoute({
     /** Metres to the pin once the rider is at the stop. */
     atStopM: routeKey ? atStop(rider, destination) : null,
     eta: routeKey ? routeEta(route?.plan ?? null, route?.from ?? null, progress?.track === track ? progress : null, rider, to) : null,
+    /** Before pickup: from the restaurant to the customer. */
+    onward: onward ? { km: onward.distanceKm, estimate: route?.plan.onward?.source !== 'road', line: onwardLine } : null,
     /** The last request did not bring a road route. */
     failed: !!routeKey && failedKey === routeKey,
     guiding: guiding && !!track,

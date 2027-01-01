@@ -18,7 +18,7 @@
  *
  * Full-screen (pushed over the tab bar) so the rider stays focused on the job.
  */
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, type ComponentRef } from 'react';
 import {
   View,
   Text,
@@ -28,6 +28,7 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Modal,
@@ -293,6 +294,11 @@ export default function DeliveryScreen() {
   const [otp, setOtp] = useState('');
   useNoBugPicture(otp.length > 0);
   const [otpError, setOtpError] = useState<string | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const otpInput = useRef<ComponentRef<typeof TextInput>>(null);
+  /** The code box inside its card, and the card inside the page. */
+  const otpY = useRef(0);
+  const otpCardY = useRef(0);
   // The server refused the code for good, also when the order itself could not take the locked state.
   const [codeLocked, setCodeLocked] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -443,6 +449,15 @@ export default function DeliveryScreen() {
     const clean = otp.replace(/\D+/g, '');
     if (clean.length < 4) {
       setOtpError('Enter the 4-digit code the customer gives you.');
+      // The code box is far below the map: without this the button seems to do nothing.
+      const show = () => scroll.current?.scrollTo({ y: Math.max(0, otpCardY.current + otpY.current - 160) });
+      show();
+      // Once more with the keyboard open: only then is there room to scroll that far.
+      const once = Keyboard.addListener('keyboardDidShow', () => {
+        once.remove();
+        setTimeout(show, 100);
+      });
+      otpInput.current?.focus();
       return;
     }
     setActing(true);
@@ -714,7 +729,7 @@ export default function DeliveryScreen() {
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <PlaceSearch
             place={foundPlace}
             onPlace={pickPlace}
@@ -735,6 +750,7 @@ export default function DeliveryScreen() {
             rider={riderPos}
             found={foundPlace}
             line={route.track?.line}
+            onward={route.onward?.line}
             onLongPress={markPlace}
           />
           {goal ? <RouteCard route={route} label={goal.label} target={target} /> : null}
@@ -836,7 +852,7 @@ export default function DeliveryScreen() {
 
           {/* Final step: OTP entry (also while on hold — the customer may turn up) */}
           {step === 'at_customer' || step === 'unreachable' ? (
-            <View style={styles.otpBlock}>
+            <View style={styles.otpBlock} onLayout={(e) => { otpCardY.current = e.nativeEvent.layout.y; }}>
               {/* Proof-of-delivery photo (optional) */}
               <Pressable
                 style={styles.photoButton}
@@ -872,6 +888,8 @@ export default function DeliveryScreen() {
                 </View>
               ) : null}
               <TextInput
+                ref={otpInput}
+                onLayout={(e) => { otpY.current = e.nativeEvent.layout.y; }}
                 style={[styles.otpInput, otpError ? styles.otpInputError : null]}
                 value={otp}
                 onChangeText={(t) => {

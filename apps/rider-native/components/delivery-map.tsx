@@ -29,6 +29,7 @@ export function DeliveryMap({
   rider,
   found = null,
   line = null,
+  onward = null,
   fullScreen = false,
   onLongPress,
 }: {
@@ -39,6 +40,8 @@ export function DeliveryMap({
   found?: FoundPlace | null;
   /** Road line to the next stop. */
   line?: LatLng[] | null;
+  /** Road line from the restaurant to the customer, before pickup. */
+  onward?: LatLng[] | null;
   /** Fills its parent and follows the rider from the start, for guidance. */
   fullScreen?: boolean;
   /** The rider pressed and held a point. */
@@ -69,6 +72,19 @@ export function DeliveryMap({
     setFollowing(false);
     camera.current?.easeTo({ center: [found.lng, found.lat], zoom: 15 });
   }, [found, fullScreen]);
+
+  // The route arrives after the map: bring all of it into view, once for each stop and not for a new way to the same one.
+  const end = line?.[line.length - 1];
+  const stop = end ? `${end.lat.toFixed(3)},${end.lng.toFixed(3)}` : '';
+  useEffect(() => {
+    if (!stop || fullScreen || following) return;
+    const bounds = boundsOf([...points, ...(line ?? []), ...(onward ?? [])]);
+    if (!bounds) return;
+    if (camera.current) camera.current.fitBounds(bounds, { padding: PADDING, bearing: 0, duration: 600 });
+    else setInitialView({ bounds, padding: PADDING });
+    // `stop` stands for the line.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stop]);
 
   if (points.length === 0) {
     return (
@@ -105,7 +121,7 @@ export function DeliveryMap({
 
   function showAll() {
     setFollowing(false);
-    const bounds = boundsOf([...points, ...(line ?? [])]);
+    const bounds = boundsOf([...points, ...(line ?? []), ...(onward ?? [])]);
     if (bounds) camera.current?.fitBounds(bounds, { padding: PADDING, bearing: 0, duration: 600 });
   }
 
@@ -120,6 +136,7 @@ export function DeliveryMap({
             if (!e.nativeEvent.trackUserLocation) setFollowing(false);
           }}
         />
+        {onward ? <RouteLine line={onward} onward /> : null}
         {line ? <RouteLine line={line} /> : null}
         {pickup ? <Pin at={pickup} title="Pickup" icon="restaurant" color={colors.primary} /> : null}
         {drop ? <Pin at={drop} title="Drop-off" icon="home" color={colors.success} /> : null}

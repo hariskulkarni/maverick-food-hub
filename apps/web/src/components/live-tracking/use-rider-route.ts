@@ -6,14 +6,15 @@ import type { FleetRider, LatLng } from '@/lib/live-fleet';
 
 export interface RiderRoute { next: Leg; onward: Leg | null }
 
-const REFRESH_MS = 30_000;
 const OFF_ROUTE_M = 100;
 
 /**
- * Road route of the selected rider: to the next stop, then on to the customer when that stop is the restaurant.
- * Asked again every 30 s, or within 10 s once the rider has left the line.
+ * Road route of a rider: to the next stop, then on to the customer when that stop is the restaurant.
+ * Asked again every `refreshMs`, or within 10 s once the rider has left the line.
  */
-export function useRiderRoute(rider: FleetRider | null, drop: LatLng | null): RiderRoute | null {
+export function useRiderRoute(rider: FleetRider | null, drop: LatLng | null, refreshMs: number): RiderRoute | null {
+  const refresh = useRef(refreshMs);
+  refresh.current = refreshMs;
   const [route, setRoute] = useState<{ key: string; value: RiderRoute } | null>(null);
   const at = useRef<LatLng | null>(rider);
   at.current = rider;
@@ -32,7 +33,7 @@ export function useRiderRoute(rider: FleetRider | null, drop: LatLng | null): Ri
       const from = at.current;
       if (!from || busy || document.hidden) return;
       const offRoute = line !== null && remainingLine(line, from).offM > OFF_ROUTE_M;
-      if (!offRoute && Date.now() - askedAt < REFRESH_MS) return;
+      if (!offRoute && Date.now() - askedAt < refresh.current) return;
       busy = true;
       askedAt = Date.now();
       const [leg, after] = await Promise.all([fetchLeg(from, next), onward?.estimate === false || !onwardTo ? onward : fetchLeg(next, onwardTo)]);

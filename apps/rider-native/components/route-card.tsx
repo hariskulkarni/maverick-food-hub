@@ -55,7 +55,7 @@ export function RouteCard({
   label: string;
   target: NavTarget;
 }) {
-  const { eta, track, failed, atStopM } = route;
+  const { eta, track, failed, atStopM, onward } = route;
   return (
     <View style={styles.card}>
       {atStopM != null ? (
@@ -72,6 +72,11 @@ export function RouteCard({
             {failed && track ? <Text style={styles.note}>No new route now. This is the last one.</Text> : null}
           </View>
         </View>
+      ) : null}
+      {onward ? (
+        <Text style={styles.onward}>
+          Then {onward.estimate ? 'about ' : ''}{distanceText(onward.km * 1000)} to the customer
+        </Text>
       ) : null}
       <GoogleMapsButton target={target} />
       {track && track.steps.length > 0 && route.rider ? (
@@ -101,6 +106,7 @@ const styles = StyleSheet.create({
   },
   eta: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   note: { marginTop: 2, fontSize: font.size.sm, color: colors.text },
+  onward: { fontSize: font.size.md, color: colors.text },
   atStop: {
     flexDirection: 'row',
     alignItems: 'center',

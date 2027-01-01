@@ -17,7 +17,7 @@
  *   - clicking a pin opens a 360px <RiderPanel/> over the map
  *   - branch + customer + trail + delivery-zone layers can be toggled on/off
  *   - status filter (idle / on-delivery / awaiting-pickup) hides pins
- *   - the selected rider's road route to the next stop and the customer, with times (use-rider-route.ts)
+ *   - the road route of every rider on a delivery, to the next stop and the customer, with times (use-rider-route.ts)
  *   - "Follow" keeps the selected rider centered until the map is dragged
  *   - a searched place or a click on the map lists the riders who get there soonest
  *   - orders waiting for a rider: pins and a list, leading to the existing assign dialog
@@ -40,7 +40,7 @@ import { StyleToggle } from '@/components/map/style-toggle';
 import { zoneShape } from '@/components/map/zone-shape';
 import { glideMarker } from '@/components/map/glide-marker';
 import { RiderList } from '@/components/live-tracking/rider-list';
-import { useRiderRoute } from '@/components/live-tracking/use-rider-route';
+import { useRiderRoute, type RiderRoute } from '@/components/live-tracking/use-rider-route';
 import { AssignRiderDialog } from '@/app/admin/orders/assign-rider-dialog';
 import { Button } from '@/components/ui/button';
 import type { LatLng, Place } from '@/lib/geo/place';
@@ -754,24 +754,12 @@ export function LiveRiderFleetMap({
   }
 
   const selectedPos = (selectedId && positions.current.get(selectedId)) || null;
-  // Customer pins carry their order's id, so the drop is known here before the food is picked up.
-  const route = useRiderRoute(selectedPos, customers.find((c) => c.id === selectedPos?.orderId) ?? null);
-
-  // The route still ahead: solid to the next stop, lighter from there to the customer. No line for an estimate.
-  const selLat = selectedPos?.lat;
-  const selLng = selectedPos?.lng;
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !route || selLat == null || selLng == null) return;
-    const layer = L.layerGroup().addTo(map);
-    const draw = (line: LatLng[], color: string) => {
-      L.polyline(line, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(layer);
-      L.polyline(line, { color, weight: 5, interactive: false }).addTo(layer);
-    };
-    if (route.onward?.line) draw(route.onward.line, '#93b4f5');
-    if (route.next.line) draw(remainingLine(route.next.line, { lat: selLat, lng: selLng }).line, '#2563eb');
-    return () => { layer.remove(); };
-  }, [route, selLat, selLng]);
+  const [routes, setRoutes] = useState<Record<string, RiderRoute | null>>({});
+  const onRoute = useCallback((id: string, route: RiderRoute | null) => setRoutes((all) => ({ ...all, [id]: route })), []);
+  // Paths for everybody on a delivery, without a click. shortcut: the first 10 riders and the selected one, as each asks the
+  // road engine again every minute; raise it together with the limit of /api/geo/route.
+  const onTheRoad = listed.filter((r) => r.dest && signalState(r.seenAt ?? r.at, now) !== 'lost').slice(0, 10);
+  if (selectedPos?.dest && !onTheRoad.some((r) => r.riderId === selectedPos.riderId)) onTheRoad.push(selectedPos);
 
   function fitAll() {
     const map = mapRef.current;
@@ -802,6 +790,10 @@ export function LiveRiderFleetMap({
       <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
         {/* z-0 keeps Leaflet's own layers under the buttons and panels. */}
         <div ref={containerRef} className="z-0 h-full w-full" />
+        {/* Customer pins carry their order's id, so the drop is known here before the food is picked up. */}
+        {onTheRoad.map((r) => (
+          <RiderPath key={r.riderId} mapRef={mapRef} rider={r} drop={customers.find((c) => c.id === r.orderId) ?? null} selected={r.riderId === selectedId} onRoute={onRoute} />
+        ))}
         <MapControls mapRef={mapRef} onFit={fitAll}>
           <PillButton onClick={() => setMeasuring((v) => !v)} title="Measure a distance" pressed={measuring}><Ruler className="size-4" /></PillButton>
           <PillButton onClick={() => setShowKeys((v) => !v)} title="Keyboard shortcuts" pressed={showKeys}><Keyboard className="size-4" /></PillButton>
@@ -878,7 +870,7 @@ export function LiveRiderFleetMap({
               orderId: selectedPos.orderId
             }}
             isSuperAdmin={isSuperAdmin}
-            route={route}
+            route={routes[selectedPos.riderId] ?? null}
             following={follow}
             onFollow={setFollow}
             trailVisible={panelTrailOn}
@@ -897,7 +889,7 @@ export function LiveRiderFleetMap({
           pings={trailPings}
         />
       </div>
-      <RiderList riders={listed} sort={sort} onSort={onSort} selectedId={selectedId} onSelect={select} showDevice={isSuperAdmin} now={now} height={height} />
+      <RiderList riders={listed} routes={routes} sort={sort} onSort={onSort} selectedId={selectedId} onSelect={select} showDevice={isSuperAdmin} now={now} height={height} />
       </div>
       {found && (
         <FoundPlacePanel
@@ -932,6 +924,36 @@ export function LiveRiderFleetMap({
       {assigning && <AssignRiderDialog orderId={assigning} onClose={() => { setAssigning(null); onOrdersChanged?.(); }} />}
     </div>
   );
+}
+
+/** The route still ahead of one rider: solid to the next stop, lighter from there to the customer. No line for an estimate. */
+function RiderPath({ mapRef, rider, drop, selected, onRoute }: {
+  mapRef: React.RefObject<L.Map | null>;
+  rider: FleetRider;
+  drop: LatLng | null;
+  selected: boolean;
+  onRoute: (riderId: string, route: RiderRoute | null) => void;
+}) {
+  const route = useRiderRoute(rider, drop, selected ? 30_000 : 60_000);
+  const { riderId, lat, lng } = rider;
+  useEffect(() => {
+    onRoute(riderId, route);
+    return () => onRoute(riderId, null);
+  }, [onRoute, riderId, route]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !route) return;
+    const layer = L.layerGroup().addTo(map);
+    const weight = selected ? 5 : 3;
+    const draw = (line: LatLng[], color: string) => {
+      L.polyline(line, { color: '#fff', weight: weight + 4, opacity: 0.9, interactive: false }).addTo(layer);
+      L.polyline(line, { color, weight, interactive: false }).addTo(layer);
+    };
+    if (route.onward?.line) draw(route.onward.line, '#93b4f5');
+    if (route.next.line) draw(remainingLine(route.next.line, { lat, lng }).line, '#2563eb');
+    return () => { layer.remove(); };
+  }, [mapRef, route, lat, lng, selected]);
+  return null;
 }
 
 function UpdatedAgo({ at }: { at: number }) {

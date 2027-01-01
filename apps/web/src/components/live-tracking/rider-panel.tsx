@@ -15,13 +15,11 @@ import { Bike, LocateFixed, Phone, Route, X, MapPin, Package, ShieldAlert, ListC
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { kmText } from '@/lib/geo/map-math';
-import type { Leg } from '@/lib/geo/fetch-leg';
 import type { RiderRoute } from './use-rider-route';
 import { formatAgo } from '@/lib/live-fleet';
 import { deviceReason, SIGNAL_LABEL, signalState, type DeviceHealth } from '@/lib/rider-device';
 import { DeviceFacts, ReasonLine } from './device-status';
-import { SIGNAL_DOT } from './rider-list';
+import { LegLine, SIGNAL_DOT } from './rider-list';
 import { ReassignModal } from './reassign-modal';
 
 export interface RiderPanelRider {
@@ -168,8 +166,8 @@ export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, tr
       <div className="space-y-2 border-b px-4 py-2.5">
         {route && (
           <div className="text-sm" aria-live="polite">
-            <LegLine leg={route.next} to={rider.status === 'PICKED_UP' ? 'to the customer' : 'to the restaurant'} />
-            {route.onward && <LegLine leg={route.onward} to="then to the customer" />}
+            <LegLine big leg={route.next} to={rider.status === 'PICKED_UP' ? 'to the customer' : 'to the restaurant'} />
+            {route.onward && <LegLine big leg={route.onward} to="then to the customer" />}
           </div>
         )}
         <Button type="button" variant={following ? 'default' : 'outline'} className="h-11 w-full" aria-pressed={following} onClick={() => onFollow(!following)}>
@@ -277,15 +275,6 @@ export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, tr
           }}
         />
       )}
-    </div>
-  );
-}
-
-function LegLine({ leg, to }: { leg: Leg; to: string }) {
-  return (
-    <div>
-      <span className="text-lg font-bold">{Math.max(1, Math.round(leg.min))} min</span>
-      <span className="text-muted-foreground"> {to} · {kmText(leg.km)}{leg.estimate && ' · estimate, straight line'}</span>
     </div>
   );
 }

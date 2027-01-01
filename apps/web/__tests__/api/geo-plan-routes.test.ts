@@ -79,6 +79,13 @@ describe('POST /api/rider/route', () => {
     expect((await (await post(riderRoute, { assignmentId: 'a1', ...here })).json()).destination).toEqual({ lat: 16.3, lng: 80.44, label: 'Kitchen, Main' });
     expect((await (await post(riderRoute, { assignmentId: 'a2', ...here })).json()).destination).toEqual({ lat: 16.32, lng: 80.45, label: 'Door 1, Guntur' });
   });
+  it('before pickup also gives the way on to the customer', async () => {
+    as('RIDER', 'r1');
+    const before = await (await post(riderRoute, { assignmentId: 'a1', ...here })).json();
+    expect(before.onward.routes[0].distanceKm).toBeGreaterThan(0);
+    expect(before.onward.destination).not.toEqual(before.destination);
+    expect(await (await post(riderRoute, { assignmentId: 'a2', ...here })).json()).not.toHaveProperty('onward');
+  });
   it('hides orders of another rider and finished ones', async () => {
     as('RIDER', 'r1');
     for (const id of ['b1', 'old', 'nope']) expect((await post(riderRoute, { assignmentId: id, ...here })).status, id).toBe(404);

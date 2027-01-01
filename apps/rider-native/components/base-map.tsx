@@ -90,10 +90,12 @@ export function Pin({
   );
 }
 
-export function RouteLine({ line }: { line: LatLng[] }) {
+/** `onward` is the lighter line of the part after the next stop. */
+export function RouteLine({ line, onward = false }: { line: LatLng[]; onward?: boolean }) {
+  const id = onward ? 'onward' : 'route';
   return (
     <GeoJSONSource
-      id="route"
+      id={id}
       data={{
         type: 'Feature',
         properties: {},
@@ -101,16 +103,16 @@ export function RouteLine({ line }: { line: LatLng[] }) {
       }}
     >
       <Layer
-        id="route-edge"
+        id={`${id}-edge`}
         type="line"
         layout={{ 'line-cap': 'round', 'line-join': 'round' }}
         paint={{ 'line-color': '#ffffff', 'line-width': 10 }}
       />
       <Layer
-        id="route-line"
+        id={`${id}-line`}
         type="line"
         layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-        paint={{ 'line-color': '#1d4ed8', 'line-width': 6 }}
+        paint={{ 'line-color': onward ? '#93b4f5' : '#1d4ed8', 'line-width': 6 }}
       />
     </GeoJSONSource>
   );
