@@ -25,7 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
   Trophy, Gift, Copy, Check, Sparkles, Target, Clock, ChevronRight,
-  Award, Info
+  Award, Info, Store
 } from 'lucide-react';
 import { money, fmtDate } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -68,6 +68,9 @@ type RewardRow = {
     maxDiscount: string | number | null;
     validTo: string | null;
     type: string;
+    rewardConfig: { freeDelivery?: boolean } | null;
+    /** null: a reward of Flavrly, good at every restaurant. */
+    restaurant: { name: string } | null;
   };
   challenge: {
     id: string;
@@ -269,6 +272,10 @@ function RewardCard({ reward }: { reward: RewardRow }) {
               ? `Expires ${fmtDate(reward.offer.validTo, { dateStyle: 'medium' })}`
               : 'No expiry'}
           </div>
+          <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+            <Store className="size-3 shrink-0" />
+            {reward.offer.restaurant ? `Works only at ${reward.offer.restaurant.name}` : 'Works at every restaurant on Flavrly'}
+          </div>
         </div>
 
         <div className="text-[11px] text-muted-foreground italic">
@@ -334,5 +341,5 @@ function describeOffer(o: RewardRow['offer']): string {
   if (o.flatOff != null) {
     return `${money(Number(o.flatOff))} off`;
   }
-  return o.type === 'FREE_DELIVERY' ? 'Free delivery' : 'Discount';
+  return o.rewardConfig?.freeDelivery ? 'Free delivery' : 'Discount';
 }

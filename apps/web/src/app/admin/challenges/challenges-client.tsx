@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dialog';
 import {
   Plus, Trophy, Search, Pause, Play, Store, PencilLine, Users, TrendingUp, Gift,
-  Eye, Target, Clock, AlertCircle, Award
+  Eye, Target, Clock, AlertCircle, Award, Wallet
 } from 'lucide-react';
 import { money, fmtDate } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -350,6 +350,13 @@ function ChallengeCard({
                   (challenge.validTo ? ' → ' + fmtDate(challenge.validTo, { dateStyle: 'medium' }) : ' → no end')
                 }
                 icon={Clock}
+              />
+              <Detail
+                label="Who pays the reward"
+                value={challenge.restaurantId
+                  ? 'The restaurant. The code works only there.'
+                  : 'Flavrly. The code works at every restaurant, and the restaurant is paid in full.'}
+                icon={Wallet}
               />
               {(canManage || !counters) && (
                 <Detail
