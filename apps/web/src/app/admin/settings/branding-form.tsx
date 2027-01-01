@@ -1,7 +1,7 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -77,7 +77,7 @@ export function BrandingForm({ restaurant, initialConfig }: { restaurant: Restau
         <div className="relative h-32 bg-muted">
           {f.coverImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={f.coverImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={imageLoader({ src: f.coverImageUrl, width: 1080 })} alt="" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
             <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">
               <ImageIcon className="size-6" />
@@ -88,7 +88,7 @@ export function BrandingForm({ restaurant, initialConfig }: { restaurant: Restau
             {f.logoUrl && (
               <div className="size-12 rounded-lg overflow-hidden border-2 border-white bg-card shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={f.logoUrl} alt="" className="h-full w-full object-cover" />
+                <img src={imageLoader({ src: f.logoUrl, width: 256 })} alt="" className="h-full w-full object-cover" />
               </div>
             )}
             <div>

@@ -408,6 +408,7 @@
  "Wallet balance is lower than the amount you tried to apply": "మీరు వాడాలనుకున్న మొత్తం కంటే వాలెట్ బ్యాలెన్స్ తక్కువగా ఉంది",
  "Wallet restored": "వాలెట్ డబ్బు తిరిగి వచ్చింది",
  "We cannot reach this rider by phone.": "ఈ రైడర్‌ను ఫోన్‌లో అందుకోలేకపోతున్నాం.",
+ "We cannot read this photo. Please use a JPEG or PNG.": "ఈ ఫోటోను తెరవలేకపోతున్నాం. JPEG లేదా PNG ఫోటో వాడండి.",
  "We cannot take a phone order for this number. Please use another number.": "ఈ నంబర్‌కు ఫోన్ ఆర్డర్ తీసుకోలేం. వేరే నంబర్ వాడండి.",
  "We could not accept this form. Reload the page and fill it in without autofill.": "ఈ ఫారమ్‌ను తీసుకోలేకపోయాం. పేజీని రీలోడ్ చేసి, ఆటోఫిల్ లేకుండా మీరే నింపండి.",
  "We could not connect the call. Try again in a moment.": "కాల్ కనెక్ట్ కాలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",

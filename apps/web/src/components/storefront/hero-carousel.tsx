@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { HeartButton } from '@/components/heart-button';
 import { imageSrcSet } from '@/lib/image-loader';
+import { useNearSlides, usePlayback } from '@/components/use-playback';
 import {
   HERO_WIDTH_WRAP_CLASS,
   HERO_WIDTH_INNER_CLASS,
   HERO_HEIGHT_CLASS,
   type HeroWidth,
   type HeroHeight,
+  heroSizes,
 } from '@/server/storefront-cms';
 import { HERO_FIT_CLASS, HERO_POSITION_CLASS, type HeroFit, type HeroPosition } from '@/server/storefront-cms';
 
@@ -34,6 +36,7 @@ import { HERO_FIT_CLASS, HERO_POSITION_CLASS, type HeroFit, type HeroPosition } 
 
 const DEFAULT_AUTOPLAY_MS = 5000;
 type Transition = 'slide' | 'fade' | 'zoom';
+type Playback = ReturnType<typeof usePlayback>;
 
 export interface HeroCarouselSlide {
   src: string;
@@ -65,29 +68,17 @@ function heroVideoInfo(raw: string): { kind: HeroVideoKind; id?: string; embedBa
   const mime = ext === 'webm' ? 'video/webm' : (ext === 'ogg' || ext === 'ogv') ? 'video/ogg' : ext === 'mov' ? 'video/quicktime' : 'video/mp4';
   return { kind: 'file', fileUrl: v, mime };
 }
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const on = () => setReduced(mq.matches);
-    on();
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
-  }, []);
-  return reduced;
-}
 
 /** Video layer for a hero slide: <video> for direct files, <iframe> for
  *  YouTube/Vimeo, poster/image fallback when autoplay is suppressed. */
-function HeroSlideVideo({ s, active, mediaCls, alt }: { s: HeroCarouselSlide; active: boolean; mediaCls: string; alt: string }) {
-  const reduced = useReducedMotion();
+function HeroSlideVideo({ s, active, mediaCls, alt, playback }: { s: HeroCarouselSlide; active: boolean; mediaCls: string; alt: string; playback: Playback }) {
+  const { allowed, play } = playback;
   const ref = useRef<HTMLVideoElement | null>(null);
   const stillPoster = s.poster || s.src || undefined;
   // Never use a mismatched image as the <video> poster — that flashed a wrong
   // frame before the video decoded. Explicit poster only; else black backdrop.
   const videoPoster = s.poster || undefined;
-  const autoplay = (s.videoAutoplay ?? true) && !reduced && active;
+  const autoplay = (s.videoAutoplay ?? true) && play && active;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -102,13 +93,14 @@ function HeroSlideVideo({ s, active, mediaCls, alt }: { s: HeroCarouselSlide; ac
   ) : <div className="absolute inset-0 bg-black" />;
 
   if (info.kind === 'youtube' || info.kind === 'vimeo') {
-    if (!autoplay) return posterImg;
+    if (!((s.videoAutoplay ?? true) && allowed && active)) return posterImg;
     const embed = info.kind === 'youtube'
       ? `${info.embedBase}?autoplay=1&mute=1&loop=1&controls=0&playsinline=1&modestbranding=1&rel=0&showinfo=0&playlist=${info.id}`
       : `${info.embedBase}?background=1&autoplay=1&muted=1&loop=1`;
     return <iframe src={embed} title={alt} className="pointer-events-none absolute inset-0 h-full w-full" style={{ border: 0 }} allow="autoplay; encrypted-media; picture-in-picture" loading={active ? 'eager' : 'lazy'} />;
   }
-  if (info.kind === 'none') return posterImg;
+  // Reduced motion, data saver or a slow connection: the picture alone, no video download.
+  if (info.kind === 'none' || (allowed === false && stillPoster)) return posterImg;
   return (
     <video
       ref={(el) => {
@@ -133,7 +125,7 @@ function HeroSlideVideo({ s, active, mediaCls, alt }: { s: HeroCarouselSlide; ac
       muted={s.videoMuted ?? true}
       playsInline
       controls={false}
-      preload={active ? 'auto' : 'metadata'}
+      preload={autoplay ? 'auto' : videoPoster ? 'none' : 'metadata'}
       onLoadedData={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       onCanPlay={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       aria-label={alt}
@@ -184,14 +176,17 @@ export function StorefrontHeroCarousel({
   const [paused, setPaused] = useState(false);
   const count = slides.length;
   const touchStartX = useRef<number | null>(null);
+  const section = useRef<HTMLElement | null>(null);
+  const playback = usePlayback(section);
+  const near = useNearSlides(index, count);
 
   const go = useCallback((next: number) => setIndex(((next % count) + count) % count), [count]);
 
   useEffect(() => {
-    if (paused || count <= 1 || autoplayMs <= 0) return;
+    if (!playback.rotate || paused || count <= 1 || autoplayMs <= 0) return;
     const id = window.setInterval(() => setIndex((i) => (i + 1) % count), autoplayMs);
     return () => window.clearInterval(id);
-  }, [paused, count, autoplayMs]);
+  }, [playback.rotate, paused, count, autoplayMs]);
 
   const onTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -216,7 +211,7 @@ export function StorefrontHeroCarousel({
   const stageCls = HERO_HEIGHT_CLASS[height] ?? HERO_HEIGHT_CLASS['wide'];
 
   return (
-    <section className={`relative ${wrapCls}`} aria-label={`${alt} highlights`} aria-roledescription="carousel">
+    <section ref={section} className={`relative ${wrapCls}`} aria-label={`${alt} highlights`} aria-roledescription="carousel">
       <div
         className={`relative w-full overflow-hidden bg-muted ${innerCls}`}
         onMouseEnter={() => setPaused(true)}
@@ -238,17 +233,17 @@ export function StorefrontHeroCarousel({
             return (
               <div
                 key={i}
-                className="absolute inset-0 h-full w-full transition-all duration-700 ease-smooth"
+                className="absolute inset-0 h-full w-full transition-[transform,opacity] duration-700 ease-smooth motion-reduce:transition-none"
                 style={style}
                 role="group"
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${count}`}
                 aria-hidden={!active}
               >
-                {s.mediaType === 'video' && s.videoSrc ? (
-                  <HeroSlideVideo s={s} active={active} mediaCls={`${HERO_FIT_CLASS[imageFit]} ${HERO_POSITION_CLASS[imagePosition]}`} alt={`${alt} — ${s.headline ?? `promotion ${i + 1}`}`} />
+                {!near(i) ? null : s.mediaType === 'video' && s.videoSrc ? (
+                  <HeroSlideVideo playback={playback} s={s} active={active} mediaCls={`${HERO_FIT_CLASS[imageFit]} ${HERO_POSITION_CLASS[imagePosition]}`} alt={`${alt} — ${s.headline ?? `promotion ${i + 1}`}`} />
                 ) : (
-                  <ImageWithFallback src={s.src} alt={`${alt} — ${s.headline ?? `promotion ${i + 1}`}`} fill priority={i === 0} sizes="100vw" className={`${HERO_FIT_CLASS[imageFit]} ${HERO_POSITION_CLASS[imagePosition]}`} />
+                  <ImageWithFallback src={s.src} alt={`${alt} — ${s.headline ?? `promotion ${i + 1}`}`} fill priority={i === 0} sizes={heroSizes(height)} className={`${HERO_FIT_CLASS[imageFit]} ${HERO_POSITION_CLASS[imagePosition]}`} />
                 )}
                 {hasCaption && (
                   <>

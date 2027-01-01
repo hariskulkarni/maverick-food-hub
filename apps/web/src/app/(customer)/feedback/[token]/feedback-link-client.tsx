@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Star, CheckCircle2, Send } from 'lucide-react';
@@ -53,7 +54,7 @@ export function FeedbackLinkClient({ ctx, initialRating = 0 }: { ctx: FeedbackCo
       <div className="mb-5 flex items-center gap-3">
         {ctx.restaurant.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={ctx.restaurant.logoUrl} alt="" className="size-12 shrink-0 rounded-xl border object-cover" />
+          <img src={imageLoader({ src: ctx.restaurant.logoUrl, width: 256 })} alt="" className="size-12 shrink-0 rounded-xl border object-cover" />
         ) : null}
         <div className="min-w-0">
           <h1 className="text-xl font-bold leading-tight" translate="no">{ctx.restaurant.name}</h1>

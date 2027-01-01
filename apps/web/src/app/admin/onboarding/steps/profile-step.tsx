@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Check } from 'lucide-react';
@@ -130,14 +131,14 @@ export function ProfileStep({ data, draft, saveDraft, complete }: StepProps) {
             <div className="relative h-32 bg-muted">
               {f.coverImageUrl
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={f.coverImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                ? <img src={imageLoader({ src: f.coverImageUrl, width: 1080 })} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 : <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${f.accentColor}, ${f.secondaryColor})` }} />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
               <div className="absolute bottom-2 left-3 right-3 flex items-end gap-2 text-white">
                 <div className="size-12 shrink-0 overflow-hidden rounded-lg border-2 border-white bg-white">
                   {f.logoUrl
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={f.logoUrl} alt="" className="h-full w-full object-contain" />
+                    ? <img src={imageLoader({ src: f.logoUrl, width: 256 })} alt="" className="h-full w-full object-contain" />
                     : <div className="grid h-full place-items-center text-lg font-bold" style={{ color: f.accentColor }}>{(f.name || 'R').charAt(0)}</div>}
                 </div>
                 <div className="min-w-0">

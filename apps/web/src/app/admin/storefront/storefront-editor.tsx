@@ -1,4 +1,5 @@
 'use client';
+import imageLoader from '@/lib/image-loader';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -296,7 +297,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                   </div>
                   {(s.mediaType ?? 'image') !== 'video' && s.src && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={s.src} alt={`Slide ${i + 1}`} className="h-24 w-full object-cover rounded-md border" onError={(e) => ((e.currentTarget.style.display = 'none'))} />
+                    <img src={imageLoader({ src: s.src, width: 828 })} loading="lazy" alt={`Slide ${i + 1}`} className="h-24 w-full object-cover rounded-md border" onError={(e) => ((e.currentTarget.style.display = 'none'))} />
                   )}
                 </div>
               ))}
@@ -426,7 +427,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
             </Field>
             {cfg.about.imageSrc && (
               /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={cfg.about.imageSrc} alt="About" className="h-32 w-full max-w-md object-cover rounded-md border" onError={(e) => ((e.currentTarget.style.display = 'none'))} />
+              <img src={imageLoader({ src: cfg.about.imageSrc, width: 828 })} loading="lazy" alt="About" className="h-32 w-full max-w-md object-cover rounded-md border" onError={(e) => ((e.currentTarget.style.display = 'none'))} />
             )}
           </>
         )}
@@ -469,7 +470,7 @@ export function StorefrontEditor({ initialConfig, categories, slug, coverImageUr
                   <Input placeholder="Alt text (optional)" value={b.alt ?? ''} onChange={(e) => setBlock(i, { alt: e.target.value })} className="h-9" />
                   {b.src && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={b.src} alt="" className="h-28 w-full object-cover rounded-md border" onError={(e) => ((e.currentTarget.style.display = 'none'))} />
+                    <img src={imageLoader({ src: b.src, width: 828 })} loading="lazy" alt="" className="h-28 w-full object-cover rounded-md border" onError={(e) => ((e.currentTarget.style.display = 'none'))} />
                   )}
                 </>
               )}

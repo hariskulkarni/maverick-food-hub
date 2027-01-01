@@ -11,7 +11,7 @@
  * lifting (dish counts, primary city, branch counts) happens in a single
  * round-trip — see `src/server/brands.ts`.
  */
-import Image from 'next/image';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getBrandBySlug } from '@/server/brands';
@@ -54,7 +54,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
     <div>
       {/* ───────────────────────── Brand Hero ───────────────────────── */}
       <section className="gradient-hero relative h-44 md:h-64 lg:h-80 overflow-hidden border-b">
-        <Image
+        <ImageWithFallback
           src={heroImage}
           alt={brand.name}
           fill
@@ -73,7 +73,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         {/* Floating brand logo */}
         {brand.logoUrl && (
           <div className="absolute left-4 md:left-10 bottom-[-32px] md:bottom-[-44px] size-20 md:size-28 rounded-2xl overflow-hidden border-4 border-background shadow-2xl bg-card z-10">
-            <Image
+            <ImageWithFallback
               src={brand.logoUrl}
               alt={`${brand.name} logo`}
               fill

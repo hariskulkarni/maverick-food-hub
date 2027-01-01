@@ -1,5 +1,6 @@
 'use client';
 
+import imageLoader from '@/lib/image-loader';
 import { fmtDate } from '@/lib/utils';
 import { useState } from 'react';
 import { Percent, Tag, Gift, Crown, Sparkles, Copy, Check, Clock } from 'lucide-react';
@@ -144,7 +145,7 @@ function OfferCard({ offer }: { offer: OfferCardData }) {
               even during a FOUC / soft-nav window where Tailwind hasn't applied,
               instead of painting at full intrinsic size. */}
           <img
-            src={offer.imageUrl}
+            src={imageLoader({ src: offer.imageUrl, width: 828 })} loading="lazy"
             alt={offer.name}
             className="absolute inset-0 h-full w-full object-cover"
             style={{ position: 'absolute', inset: 0, height: '100%', width: '100%', objectFit: 'cover' }}

@@ -134,6 +134,11 @@ const nextConfig = {
         headers: securityHeaders
       },
       {
+        // Next sends public files with max-age=0: every visit asked for them again.
+        source: '/:file(hero\\.mp4|hero-poster\\.jpg|banners/.*|tutorials/.*)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }]
+      },
+      {
         source: '/api/events',
         headers: [
           { key: 'Cache-Control', value: 'no-cache, no-transform' },

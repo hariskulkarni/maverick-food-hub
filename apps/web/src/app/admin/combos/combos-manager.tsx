@@ -9,6 +9,7 @@
  *     – New combo button opens the ComboEditor dialog
  *     – Empty state CTA suggesting "Family Bundle — 2 mains + 1 starter + 1 dessert"
  */
+import imageLoader from '@/lib/image-loader';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -212,7 +213,7 @@ export function CombosManager({
                   <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted border">
                     {c.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                      <img src={imageLoader({ src: c.imageUrl, width: 256 })} loading="lazy" alt="" className="absolute inset-0 h-full w-full object-cover" />
                     ) : (
                       <div className="absolute inset-0 grid place-items-center text-muted-foreground/40">
                         <Package className="size-5" />

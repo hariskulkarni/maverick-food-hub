@@ -1,8 +1,7 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { prisma } from '@/server/db';
 import { ImageWithFallback } from '@/components/image-with-fallback';
-import { LOGO_FIT_CLASS, LOGO_SHAPE_RADIUS_CLASS, HERO_WIDTH_WRAP_CLASS, HERO_WIDTH_INNER_CLASS, HERO_HEIGHT_CLASS, HERO_FIT_CLASS, HERO_POSITION_CLASS } from '@/server/storefront-cms';
+import { LOGO_FIT_CLASS, LOGO_SHAPE_RADIUS_CLASS, HERO_WIDTH_WRAP_CLASS, HERO_WIDTH_INNER_CLASS, HERO_HEIGHT_CLASS, heroSizes, HERO_FIT_CLASS, HERO_POSITION_CLASS } from '@/server/storefront-cms';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -247,7 +246,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
               on-brand gradient placeholder instead of the browser's broken-image
               glyph. The dead-link case happens most often with the local-
               storage driver when uploads were made on a different host. */}
-          <ImageWithFallback src={heroImage} alt={restaurant.name} fill priority sizes="100vw" className={`${HERO_FIT_CLASS[cms.hero.imageFit]} ${HERO_POSITION_CLASS[cms.hero.imagePosition]}`} />
+          <ImageWithFallback src={heroImage} alt={restaurant.name} fill priority sizes={heroSizes(cms.hero.height)} className={`${HERO_FIT_CLASS[cms.hero.imageFit]} ${HERO_POSITION_CLASS[cms.hero.imagePosition]}`} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10" />
           <div className="absolute top-4 right-4 z-10">
             <HeartButton
@@ -258,6 +257,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
               label={favRestaurant ? 'Remove restaurant from favorites' : 'Add restaurant to favorites'}
             />
           </div>
+          <div className="absolute inset-x-0 bottom-0 container flex items-end gap-4 py-6 text-white reveal">
           {restaurant.logoUrl && (() => {
             // Storefront CMS: how the logo fills its badge. Defaults to
             // `contain` so a transparent brand mark (the common case) isn't
@@ -266,7 +266,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
             const d = cms.branding.logoDisplay;
             return (
               <div
-                className={`absolute left-4 md:left-8 bottom-[-32px] md:bottom-[-40px] size-20 md:size-24 overflow-hidden border-4 border-background shadow-xl ${LOGO_SHAPE_RADIUS_CLASS[d.shape]}`}
+                className={`size-20 shrink-0 md:size-24 overflow-hidden border-4 border-background shadow-xl ${LOGO_SHAPE_RADIUS_CLASS[d.shape]}`}
                 // Inline style for two CMS-driven values that have too many
                 // discrete possibilities to enumerate as Tailwind utilities.
                 style={{ background: d.background || 'transparent', padding: `${d.padding}px` }}
@@ -283,8 +283,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
               </div>
             );
           })()}
-          <div className="absolute inset-x-0 bottom-0 container py-6 text-white reveal">
-            <div className={restaurant.logoUrl ? 'md:pl-32' : ''}>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="display text-3xl md:text-5xl font-semibold tracking-tight" translate="no">{restaurant.name}</h1>
                 {restaurant.cuisine && (
@@ -302,7 +301,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
       <div className="sticky top-0 z-30 glass border-b">
         <div className="container py-3 flex items-center gap-4 md:gap-6 text-xs md:text-sm overflow-x-auto no-scrollbar whitespace-nowrap [&>*]:shrink-0">
           {_ib.showOpen && (
-          <div className={`flex items-center gap-1.5 font-medium ${restaurant.logoUrl ? 'md:ml-32' : ''} ${openStatus.isOpen ? '' : 'text-muted-foreground'}`}>
+          <div className={`flex items-center gap-1.5 font-medium ${openStatus.isOpen ? '' : 'text-muted-foreground'}`}>
             <span className="relative inline-flex">
               <span className={`size-2 rounded-full ${openStatus.isOpen ? 'bg-success' : 'bg-muted-foreground/60'}`} />
               {openStatus.isOpen && <span className="absolute inset-0 size-2 rounded-full bg-success pulse-soft" />}
@@ -448,7 +447,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
                 return (
                   <Card key={c.id} className="w-full max-w-full overflow-hidden group card-lift">
                     <div className="relative h-32 md:h-44 w-full bg-muted overflow-hidden">
-                      <Image
+                      <ImageWithFallback
                         src={c.imageUrl || COMBO_IMAGES[c.slug] || FOOD_FALLBACK}
                         alt={c.name}
                         fill
