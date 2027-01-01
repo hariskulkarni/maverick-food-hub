@@ -142,7 +142,7 @@ export function NotificationsTable() {
                       <Badge variant="muted">{r.channel}</Badge>
                       {r.user?.role && <Badge variant="outline" className="text-[10px]">{r.user.role}</Badge>}
                     </div>
-                    <div className="mt-1 text-xs text-muted-foreground truncate">
+                    <div className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
                       to <span className="font-mono">{r.to}</span>
                       {r.user?.name && <> · {r.user.name}</>}
                       <> · {formatRelative(r.createdAt)}</>

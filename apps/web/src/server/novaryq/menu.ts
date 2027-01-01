@@ -5,9 +5,10 @@
  * reconcile fallback.
  */
 import type { Prisma } from '@prisma/client';
+import { nameWords } from '@/lib/menu-names';
 import { prisma } from '../db';
 import { log } from '../log';
-import { applyMenuImport, type MenuRow } from '../menu-io';
+import { applyMenuImport, previewImport, type ImportOptions, type MenuRow } from '../menu-io';
 import { NovaryqApiError, novaryqRequest, type NovaryqCredentials } from './client';
 import { loadNovaryqConfig, novaryqFlagOn } from './config';
 
@@ -145,7 +146,7 @@ export async function checkLocationCurrency(creds: NovaryqCredentials, locationI
   return { ok: true, currency: 'INR', itemCount: menu.items.length };
 }
 
-export const normalizeName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+export const normalizeName = (s: string) => nameWords(s).join('');
 
 // ── Availability ─────────────────────────────────────────────────────────────
 
@@ -204,16 +205,16 @@ async function requireConfig(restaurantId: string) {
 }
 
 /** Links (or with null unlinks) a Flavrly item of this restaurant to a Novaryq item code. */
-export async function linkItem(restaurantId: string, menuItemId: string, itemCode: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
-  const item = await prisma.menuItem.findFirst({ where: { id: menuItemId, branch: { restaurantId } }, select: { id: true } });
+export async function linkItem(restaurantId: string, menuItemId: string, itemCode: string | null, db: Prisma.TransactionClient = prisma): Promise<{ ok: true } | { ok: false; error: string }> {
+  const item = await db.menuItem.findFirst({ where: { id: menuItemId, branch: { restaurantId } }, select: { id: true } });
   if (!item) return { ok: false, error: 'Menu item not found' };
   if (!itemCode) {
-    await prisma.novaryqItemLink.deleteMany({ where: { restaurantId, menuItemId } });
+    await db.novaryqItemLink.deleteMany({ where: { restaurantId, menuItemId } });
     return { ok: true };
   }
   const code = itemCode.trim();
   if (!code || code.length > 64) return { ok: false, error: 'Enter a Novaryq item code (max 64 characters).' };
-  await prisma.novaryqItemLink.upsert({
+  await db.novaryqItemLink.upsert({
     where: { menuItemId },
     create: { restaurantId, menuItemId, novaryqItemCode: code },
     update: { novaryqItemCode: code },
@@ -308,32 +309,48 @@ async function syncModifierGroups(tx: Prisma.TransactionClient, menuItemId: stri
   return groups.length;
 }
 
-/** Imports the location's Novaryq menu into the branch (create/update categories + items + modifier groups) and links every item. */
-export async function importNovaryqMenu(restaurantId: string, branchId: string) {
+/**
+ * The location's Novaryq menu as import rows, and the item each row came from. A linked dish is found by
+ * its link, so one renamed or moved in Novaryq is updated and not added again.
+ */
+async function novaryqRows(restaurantId: string, branchId: string) {
   const loc = await requireLocation(restaurantId, branchId);
   const cfg = await requireConfig(restaurantId);
   const menu = await fetchNovaryqMenu(cfg, loc.novaryqLocationId);
-  const priced = menu.items.filter((i) => i.price !== null && i.price >= 0);
-  const rows: MenuRow[] = priced.map((i) => ({
-    category: i.categoryName || 'Novaryq menu',
-    name: i.name,
-    price: i.price!,
-    isAvailable: i.available,
-  }));
-  const summary = rows.length ? await applyMenuImport(branchId, rows, { label: 'Imported from Novaryq' }) : { created: 0, updated: 0, skipped: 0, categoriesCreated: 0 };
+  const links = await prisma.novaryqItemLink.findMany({ where: { restaurantId, menuItem: { branchId } }, select: { menuItemId: true, novaryqItemCode: true } });
+  const sources = menu.items.filter((i) => i.price !== null && i.price >= 0).flatMap((item) => {
+    const row: MenuRow = { category: item.categoryName || 'Novaryq menu', name: item.name, price: item.price!, isAvailable: item.available };
+    const linked = links.filter((l) => l.novaryqItemCode === item.itemCode);
+    if (linked.length === 0) return [{ item, row }];
+    // Linked to several dishes on purpose: each stays in its own category.
+    return linked.map((l) => ({ item, row: { ...row, id: l.menuItemId, ...(linked.length > 1 ? { category: undefined } : {}) } }));
+  });
+  return { sources, rows: sources.map((s) => s.row), skippedUnpriced: menu.items.filter((i) => i.price === null || i.price < 0).length };
+}
 
-  const branchItems = await prisma.menuItem.findMany({ where: { branchId }, select: { id: true, name: true, category: { select: { name: true } } } });
-  const byKey = new Map(branchItems.map((b) => [`${b.category.name.toLowerCase()}::${b.name.toLowerCase()}`, b.id]));
+/** What importNovaryqMenu would do, with the rows that need a choice. */
+export async function previewNovaryqMenu(restaurantId: string, branchId: string, answers: Record<string, string>) {
+  return previewImport(branchId, (await novaryqRows(restaurantId, branchId)).rows, { ask: true, answers });
+}
+
+/** Imports the location's Novaryq menu into the branch (create/update categories + items + modifier groups) and links every item, all together or not at all. */
+export async function importNovaryqMenu(restaurantId: string, branchId: string, options: Pick<ImportOptions, 'ask' | 'answers'> & { check?: string; actorId?: string } = {}) {
+  const { sources, rows, skippedUnpriced } = await novaryqRows(restaurantId, branchId);
   let linked = 0;
   let modifierGroups = 0;
-  for (const i of priced) {
-    const menuItemId = byKey.get(`${(i.categoryName || 'Novaryq menu').toLowerCase()}::${i.name.toLowerCase()}`);
-    if (!menuItemId || !(await linkItem(restaurantId, menuItemId, i.itemCode)).ok) continue;
-    linked++;
-    modifierGroups += await prisma.$transaction((tx) => syncModifierGroups(tx, menuItemId, i.modifierGroups));
-  }
-  await prisma.novaryqItemLink.updateMany({ where: { restaurantId, menuItem: { branchId } }, data: { lastSyncedAt: new Date() } });
-  return { ...summary, linked, modifierGroups, skippedUnpriced: menu.items.length - priced.length };
+  const summary = rows.length ? await applyMenuImport(branchId, rows, {
+    ...options, label: 'Imported from Novaryq',
+    also: async (tx, { dishOf }) => {
+      for (const [index, { item }] of sources.entries()) {
+        const menuItemId = dishOf.get(index);
+        if (!menuItemId || !(await linkItem(restaurantId, menuItemId, item.itemCode, tx)).ok) continue;
+        linked++;
+        modifierGroups += await syncModifierGroups(tx, menuItemId, item.modifierGroups);
+      }
+      await tx.novaryqItemLink.updateMany({ where: { restaurantId, menuItem: { branchId } }, data: { lastSyncedAt: new Date() } });
+    },
+  }) : { created: 0, updated: 0, skipped: 0, categoriesCreated: 0 };
+  return { ...summary, linked, modifierGroups, skippedUnpriced };
 }
 
 // ── Reconcile (fallback for missed webhooks) ─────────────────────────────────

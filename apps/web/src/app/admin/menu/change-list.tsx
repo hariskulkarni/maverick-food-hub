@@ -6,7 +6,10 @@ import type { Entry } from '@/server/menu-history';
 
 export interface Problem { row?: number; category: string; name: string; reasons: string[] }
 type Group = Entry['kind'] | 'unchanged' | 'left' | 'problem';
-interface Line { group: Group; name: string; category: string; notes?: string[]; entry?: Entry }
+interface Line { group: Group; name: string; category: string; notes?: string[]; entry?: Entry; row?: number; why?: Entry['why'] }
+const WHY: Record<NonNullable<Entry['why']>, string> = {
+  id: 'Found by its ID', name: 'Same name in this category', only: 'The only dish with this name', chosen: 'Your choice', new: 'Not on your menu yet',
+};
 
 const GROUPS: [Group, string, 'success' | 'default' | 'warning' | 'destructive' | 'muted'][] = [
   ['problem', 'Problems', 'destructive'], ['new', 'New', 'success'], ['changed', 'Changed', 'default'], ['off', 'Switched off', 'warning'],
@@ -16,14 +19,14 @@ const PAGE = 50;
 
 /** What a bulk action would do: a count for each kind of change, which also filters the list, and old and new values. */
 export function ChangeList({ entries, problems = [], left = [], unchanged = [] }: {
-  entries: Entry[]; problems?: Problem[]; left?: Problem[]; unchanged?: { category: string; name: string }[];
+  entries: Entry[]; problems?: Problem[]; left?: Problem[]; unchanged?: { category: string; name: string; row?: number; why?: Entry['why'] }[];
 }) {
   const [group, setGroup] = useState<Group | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const noted = (g: Group, list: Problem[]): Line[] => list.map((p) => ({ group: g, name: p.name || '(no name)', category: p.category, notes: [...(p.row ? [`Row ${p.row}`] : []), ...p.reasons] }));
   const lines: Line[] = [
     ...noted('problem', problems),
-    ...entries.map((e) => ({ group: e.kind, name: e.name, category: e.type === 'category' ? 'Category' : e.category, entry: e })),
+    ...entries.map((e) => ({ group: e.kind, name: e.name, category: e.type === 'category' ? 'Category' : e.category, entry: e, row: e.row, why: e.why })),
     ...noted('left', left),
     ...unchanged.map((u) => ({ group: 'unchanged' as const, ...u })),
   ];
@@ -52,9 +55,10 @@ export function ChangeList({ entries, problems = [], left = [], unchanged = [] }
             return (
               <li key={i} className="space-y-1 px-3 py-2">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 break-words"><span className="font-medium" translate="no">{l.name}</span>{l.category && <span className="text-xs text-muted-foreground"> · {l.category}</span>}</span>
+                  <span className="min-w-0 break-words"><span className="font-medium" translate="no">{l.name}</span>{l.category && <span className="text-xs text-muted-foreground" translate={l.entry?.type === 'category' ? undefined : 'no'}> · {l.category}</span>}</span>
                   <Badge variant={variant} className="shrink-0 text-[10px]">{label}</Badge>
                 </div>
+                {l.why && <p className="text-xs text-muted-foreground">{l.row !== undefined && <>Row {l.row} · </>}{WHY[l.why]}</p>}
                 {l.entry?.edited && <p className="text-xs font-medium text-warning">Changed again since. Those later changes to the same details are lost.</p>}
                 {l.notes?.map((n) => <p key={n} className={`text-xs ${l.group === 'problem' ? 'text-destructive' : 'text-muted-foreground'}`}>{n}</p>)}
                 {l.entry?.lines.map((d, n) => (

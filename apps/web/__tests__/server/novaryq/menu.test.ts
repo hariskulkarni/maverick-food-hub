@@ -76,7 +76,10 @@ vi.mock('@/server/db', () => {
   return { prisma, db: prisma };
 });
 vi.mock('@/server/menu-io', () => ({
-  applyMenuImport: vi.fn(async (_b: string, rows: any) => { h.importRows = rows; return { created: rows.length, updated: 0, skipped: 0, categoriesCreated: 1 }; }),
+  applyMenuImport: vi.fn(async (_b: string, rows: any, o: any) => {
+    h.importRows = rows;
+    await o.also((await import('@/server/db')).prisma, { dishOf: new Map(h.branchItems.map((b, i) => [i, b.id])) });
+    return { created: rows.length, updated: 0, skipped: 0, categoriesCreated: 1 }; }),
 }));
 vi.mock('@/server/novaryq/config', async (orig) => ({ ...(await orig<any>()), loadNovaryqConfig: vi.fn(async () => h.cfg) }));
 

@@ -4,10 +4,12 @@ import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Copy, RefreshCw, RotateCcw, Wand2, Download, Link2, Unlink, CheckCircle2, Circle, ExternalLink } from 'lucide-react';
+import { ImportReview } from '../menu/import-review';
 
 type Health = 'off' | 'not_connected' | 'healthy' | 'degraded' | 'failing';
 interface Overview {
@@ -358,11 +360,13 @@ export function effectiveBranchId(branches: Array<{ id: string }>, chosen: strin
 
 function ItemMapping({ branches }: { branches: Overview['branches'] }) {
   const api = useApi();
+  const rid = useContext(Scope);
   const [chosenBranchId, setBranchId] = useState('');
   const branchId = effectiveBranchId(branches, chosenBranchId);
   const [data, setData] = useState<Mapping | null>(null);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const load = useCallback(async () => {
     if (!branchId) return;
     setBusy(true);
@@ -378,12 +382,11 @@ function ItemMapping({ branches }: { branches: Overview['branches'] }) {
     const r = await api(`${API}/items`, { method: 'PUT', body: JSON.stringify({ menuItemId, itemCode }) });
     if (r.ok) load(); else toast.error(r.data.error ?? 'Failed');
   };
-  const post = async (path: string, confirmText?: string) => {
-    if (confirmText && !confirm(confirmText)) return;
+  const autoMatch = async () => {
     setBusy(true);
-    const r = await api(`${API}/${path}`, { method: 'POST', body: JSON.stringify({ branchId }) });
+    const r = await api(`${API}/items/auto-match`, { method: 'POST', body: JSON.stringify({ branchId }) });
     setBusy(false);
-    if (r.ok) { toast.success(path === 'import' ? `Imported: ${r.data.created} new, ${r.data.updated} updated, ${r.data.linked} linked` : `Linked ${r.data.linked} items`); load(); }
+    if (r.ok) { toast.success(`Linked ${r.data.linked} items`); load(); }
     else toast.error(r.data.error ?? 'Failed');
   };
 
@@ -405,13 +408,23 @@ function ItemMapping({ branches }: { branches: Overview['branches'] }) {
           <Input className="sm:flex-1" placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => post('items/auto-match')} disabled={busy || !data?.suggestions.length}>
+          <Button size="sm" variant="outline" onClick={autoMatch} disabled={busy || !data?.suggestions.length}>
             <Wand2 className="size-4" /> Auto-match by name ({data?.suggestions.length ?? 0})
           </Button>
-          <Button size="sm" variant="outline" onClick={() => post('import', 'Import the Novaryq menu into this branch? Items (matched by category + name) and their add-on groups are created or updated, and items are linked.')} disabled={busy}>
+          <Button size="sm" variant="outline" onClick={() => setImporting(true)} disabled={busy}>
             <Download className="size-4" /> Import Novaryq menu
           </Button>
         </div>
+        {importing && (
+          <Dialog open onOpenChange={(o) => !o && setImporting(false)}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader><DialogTitle>Import Novaryq menu</DialogTitle></DialogHeader>
+              <p className="text-sm text-muted-foreground">Add-on groups from Novaryq are updated too, and every dish is linked.</p>
+              <ImportReview<{ created: number; updated: number; linked: number }> url={`${API}/import${rid ? `?restaurantId=${encodeURIComponent(rid)}` : ''}`} body={{ branchId }} saveSame="Link the dishes"
+                onDone={(d) => { toast.success(`Imported: ${d.created} new, ${d.updated} updated, ${d.linked} linked`); setImporting(false); load(); }} />
+            </DialogContent>
+          </Dialog>
+        )}
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
