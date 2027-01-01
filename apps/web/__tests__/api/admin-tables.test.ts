@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
   restaurantTable: { findFirst: vi.fn(), create: vi.fn(async ({ data }: any) => data), update: vi.fn(async ({ data }: any) => data) },
-  branch: { findFirstOrThrow: async () => ({ id: 'b1' }) },
+  branch: { findFirst: async () => ({ id: 'b1' }) },
 }));
 vi.mock('@/server/db', () => ({ prisma: db }));
 vi.mock('@/server/api-auth', () => ({ requireRestaurantAdminApi: async () => ({ user: { id: 'u1' } }) }));

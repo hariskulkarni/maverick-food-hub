@@ -16,8 +16,10 @@ import { reportApiError } from '@/lib/api-error';
 import { Plus, Pencil, Power, Armchair } from 'lucide-react';
 import { HelpButton } from '@/components/help/help-button';
 
+interface Branch { id: string; name: string }
 interface TableRow {
   id: string;
+  branchId: string;
   name: string;
   capacity: number;
   sortOrder: number;
@@ -25,8 +27,8 @@ interface TableRow {
 }
 
 export function TablesClient({
-  dineInEnabled, initialTables
-}: { dineInEnabled: boolean; initialTables: TableRow[] }) {
+  dineInEnabled, branches, initialTables
+}: { dineInEnabled: boolean; branches: Branch[]; initialTables: TableRow[] }) {
   const router = useRouter();
   const [editing, setEditing] = useState<TableRow | null>(null);
   const [open, setOpen] = useState(false);
@@ -65,7 +67,7 @@ export function TablesClient({
             <Button onClick={openNew}><Plus className="size-4" /> Add table</Button>
           </DialogTrigger>
           {/* Mounted per opening: the form copies its row into state once. */}
-          {open && <TableDialog editing={editing} onDone={() => { setOpen(false); router.refresh(); }} />}
+          {open && <TableDialog editing={editing} branches={branches} onDone={() => { setOpen(false); router.refresh(); }} />}
         </Dialog>
       </header>
 
@@ -92,6 +94,7 @@ export function TablesClient({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-medium" translate="no">{t.name}</span>
+                    {branches.length > 1 && <Badge variant="muted" translate="no">{branches.find((b) => b.id === t.branchId)?.name}</Badge>}
                     {!t.isActive && <Badge variant="muted">Inactive</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground">Seats {t.capacity} · order {t.sortOrder}</div>
@@ -113,11 +116,12 @@ export function TablesClient({
   );
 }
 
-function TableDialog({ editing, onDone }: { editing: TableRow | null; onDone: () => void }) {
+function TableDialog({ editing, branches, onDone }: { editing: TableRow | null; branches: Branch[]; onDone: () => void }) {
   const [name, setName] = useState(editing?.name ?? '');
   const [capacity, setCapacity] = useState(editing?.capacity ?? 2);
   const [sortOrder, setSortOrder] = useState(editing?.sortOrder ?? 0);
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
+  const [branchId, setBranchId] = useState(editing?.branchId ?? branches[0]!.id);
   const [busy, setBusy] = useState(false);
 
   async function save() {
@@ -127,7 +131,7 @@ function TableDialog({ editing, onDone }: { editing: TableRow | null; onDone: ()
       const body = JSON.stringify({ name, capacity, sortOrder, isActive });
       const r = editing
         ? await fetch(`/api/admin/tables/${editing.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body })
-        : await fetch('/api/admin/tables', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        : await fetch('/api/admin/tables', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ branchId, name, capacity, sortOrder, isActive }) });
       if (!r.ok) { await reportApiError(r, 'Save failed'); return; }
       toast.success(editing ? 'Table updated' : 'Table added');
       onDone();
@@ -142,6 +146,15 @@ function TableDialog({ editing, onDone }: { editing: TableRow | null; onDone: ()
         <DialogTitle>{editing ? 'Edit table' : 'Add table'}</DialogTitle>
       </DialogHeader>
       <div className="space-y-4">
+        {/* A table stays in its branch: its bookings belong there. */}
+        {!editing && branches.length > 1 && (
+          <div className="space-y-1.5">
+            <Label htmlFor="table-branch" className="text-xs font-medium text-muted-foreground">Branch</Label>
+            <select id="table-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-10 w-full rounded-md border bg-card px-2 text-sm">
+              {branches.map((b) => <option key={b.id} value={b.id} translate="no">{b.name}</option>)}
+            </select>
+          </div>
+        )}
         <div className="space-y-1.5">
           <Label className="text-xs font-medium text-muted-foreground">Name</Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="T1, Window 4, Patio A" />

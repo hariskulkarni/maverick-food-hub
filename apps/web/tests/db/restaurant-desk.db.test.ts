@@ -16,6 +16,8 @@ import { GET as suggest } from '@/app/api/admin/orders/[id]/suggest-riders/route
 import { POST as assign } from '@/app/api/admin/orders/[id]/assign/route';
 import { GET as bookings } from '@/app/api/admin/reservations/route';
 import { PATCH as changeBooking } from '@/app/api/admin/reservations/[id]/route';
+import { GET as tables, POST as addTable } from '@/app/api/admin/tables/route';
+import { DELETE as removeTable, PATCH as changeTable } from '@/app/api/admin/tables/[id]/route';
 import { POST as addStaff } from '@/app/api/admin/onboarding/staff/route';
 import { DELETE as removeStaff } from '@/app/api/admin/onboarding/staff/[userId]/route';
 import { POST as addCoupon } from '@/app/api/admin/coupons/route';
@@ -50,6 +52,25 @@ it('the assign list leaves out a rider who is full, and the refusal speaks to th
   const refused = await assign(req({ riderId: full.profile.id }), p('id', order.id));
   expect(refused.status).toBe(409);
   expect((await refused.json()).error).toMatch(/^This rider already has/);
+});
+
+it('tables of every branch are listed, added and changed, and never those of another restaurant', async () => {
+  const [mine, other] = [await shop(), await shop()];
+  const second = await prisma.branch.create({ data: { restaurantId: mine.restaurant.id, slug: `b-${uid()}`, name: 'Second', line1: 'x', city: 'Pune', postalCode: '411001' } });
+  const foreign = await prisma.restaurantTable.create({ data: { branchId: other.branch.id, name: 'T1', capacity: 4 } });
+  as(mine.owner.id);
+  const add = (branchId?: string) => addTable(req({ name: 'T1', capacity: 4, branchId }));
+  expect((await add()).status).toBe(200);
+  const inSecond = await add(second.id); // the same name is free in another branch
+  expect(inSecond.status).toBe(200);
+  expect((await add(second.id)).status).toBe(409);
+  expect((await add(other.branch.id)).status).toBe(404);
+  const list = (await (await tables()).json()).tables as { branchId: string }[];
+  expect(list.map((t) => t.branchId)).toEqual([mine.branch.id, second.id]);
+  const { id } = await inSecond.json();
+  expect((await changeTable(req({ capacity: 6 }, 'PATCH'), p('id', id))).status).toBe(200);
+  expect((await changeTable(req({ capacity: 6 }, 'PATCH'), p('id', foreign.id))).status).toBe(404);
+  expect((await removeTable(req(undefined, 'DELETE'), p('id', foreign.id))).status).toBe(404);
 });
 
 it('bookings of every branch are listed and can be handled, and never those of another restaurant', async () => {

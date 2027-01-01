@@ -4,17 +4,6 @@
  */
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { requireRestaurant } from '@/server/tenancy';
-
-/** The admin's primary (oldest) branch. Tables are scoped to this branch. */
-export async function primaryBranchForCurrentRestaurant() {
-  const restaurant = await requireRestaurant();
-  const branch = await prisma.branch.findFirstOrThrow({
-    where: { restaurantId: restaurant.id },
-    orderBy: { createdAt: 'asc' }
-  });
-  return { restaurant, branch };
-}
 
 export function serializeTable<T>(t: T): any {
   return JSON.parse(JSON.stringify(t));
