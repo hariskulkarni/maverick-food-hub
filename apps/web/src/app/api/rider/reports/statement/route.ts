@@ -1,10 +1,10 @@
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
-import { parseRange, deliverReport } from '@/server/reports/range';
+import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { riderExtraCredits } from '@/server/rider-payments';
 
-export async function GET(req: NextRequest) {
+export const GET = reportRoute(async (req: NextRequest) => {
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
@@ -61,4 +61,4 @@ export async function GET(req: NextRequest) {
     rows: [...rows, ...extras].sort((a, b) => b[1].localeCompare(a[1])),
     basename: 'rider-statement'
   });
-}
+});

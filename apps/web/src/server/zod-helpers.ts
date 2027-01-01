@@ -103,6 +103,10 @@ export const optionalUrl = z
     'Must be a full http(s) URL'
   );
 
+/** A price in rupees that fits its Decimal(10,2) column. */
+export const MAX_PRICE = 99_999_999.99;
+export const priceField = z.number().min(0, 'A price cannot be below ₹0.').max(MAX_PRICE, 'The price is too high.');
+
 /** Optional phone (free-form, capped at 40 chars; '' → undefined). */
 export const optionalPhone = optionalString(40);
 
@@ -123,6 +127,9 @@ export const optionalPhone = optionalString(40);
  *
  *     { error: "contactEmail: Invalid email", reason: "bad_body" }
  *
+ * A message we wrote as a full sentence ("Please enter your name.") stands alone;
+ * anything else needs the field name to make sense.
+ *
  * Only the FIRST issue is surfaced in `error` — a toast can't display ten
  * issues anyway. The full issue list is included as `issues` so the panel
  * can render a verbose breakdown if it ever wants to.
@@ -140,9 +147,11 @@ export function parseOrJsonError<T extends z.ZodTypeAny>(
   const result = schema.safeParse(body);
   if (result.success) return result.data as z.infer<T>;
   const issue = result.error.issues[0];
-  const message = issue
-    ? `${issue.path.join('.') || 'field'}: ${issue.message}`
-    : 'Invalid request body';
+  const message = !issue
+    ? 'Invalid request body'
+    : issue.message.endsWith('.')
+    ? issue.message
+    : `${issue.path.join('.') || 'field'}: ${issue.message}`;
   return Response.json(
     { error: message, reason: 'bad_body', issues: result.error.issues },
     { status: 400 }

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       id: true,
       code: true,
       customerId: true,
-      branch: { select: { restaurantId: true } },
+      branchId: true, branch: { select: { restaurantId: true } },
       status: true,
       payments: {
         where: { providerName: 'youpi' },
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
   if (session.user.role === 'CUSTOMER') {
     if (order.customerId !== session.user.id) return new Response('Not found', { status: 404 }); // uniform: no order-existence oracle
   } else if (session.user.role !== 'SUPER_ADMIN') {
-    const ok = await userCanAccessRestaurant(session.user.id, order.branch.restaurantId);
+    const ok = await userCanAccessRestaurant(session.user.id, order.branch.restaurantId, order.branchId);
     if (!ok) return new Response('Not found', { status: 404 }); // uniform: no order-existence oracle
   }
 

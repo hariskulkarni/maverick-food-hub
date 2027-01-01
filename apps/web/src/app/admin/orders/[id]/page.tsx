@@ -7,14 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { PhoneBadge } from '@/components/phone-orders/phone-badge';
-import { money, STATUS_LABELS } from '@/lib/utils';
+import { STATUS_LABELS } from '@/lib/utils';
 import { Phone, Star, MessageSquare } from 'lucide-react';
 import { findFeedbackByOrder, visibleForRole } from '@/server/feedback';
 import { accessibleOrderScope, requireTenantAdmin } from '@/server/tenancy';
 import { STAFF_USER_SELECT } from '@/server/staff-orders';
 import { itemOptions, FULFILLMENT_LABEL } from '@/lib/kot';
 import { OrderPrintLinks } from '@/components/printers/print-link';
-import { PAYMENT_STATE_LABEL, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
+import { PAYMENT_STATE_LABEL, exactMoney, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { formatIst } from '@/lib/ist';
 import { staffCustomerName } from '@/lib/phone-order';
 
@@ -63,6 +63,9 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
             {formatIst(o.placedAt)} · {FULFILLMENT_LABEL[o.fulfillmentType] ?? o.fulfillmentType}
             {o.reservation?.table?.name ? ` · Table ${o.reservation.table.name}` : ''}
           </p>
+          {o.scheduledFor && <p className="text-sm font-medium">Scheduled for {formatIst(o.scheduledFor)}</p>}
+          {o.fulfillmentType === 'PICKUP' && o.pickupCode && <p className="text-sm font-medium">Pickup code: {o.pickupCode}</p>}
+          {o.cancelReason && <p className="text-sm">Why it was cancelled: {o.cancelReason}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild><Link href="/admin/orders">← All orders</Link></Button>
@@ -82,16 +85,22 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
                   {itemOptions(i) && <span className="block text-xs font-medium">{itemOptions(i)}</span>}
                   {i.notes ? <em className="block text-xs text-muted-foreground">{i.notes}</em> : null}
                 </span>
-                <span>{money(Number(i.unitPrice) * i.quantity)}</span>
+                <span>{exactMoney(Number(i.unitPrice) * i.quantity)}</span>
               </li>
             ))}
           </ul>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-            <Row label="Subtotal" value={money(o.subtotal as any)} />
-            <Row label="Tax" value={money(o.taxAmount as any)} />
-            <Row label="Delivery" value={money(o.deliveryFee as any)} />
-            {Number(o.discountAmount) > 0 && <Row label="Discount" value={'−' + money(o.discountAmount as any)} />}
-            <Row label="Total" value={money(o.total as any)} bold />
+          {o.customerNotes && <p className="mt-3 rounded bg-warning/10 p-2 text-sm text-warning" translate="no">⚠ {o.customerNotes}</p>}
+          <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 sm:gap-x-6">
+            <Row label="Subtotal" value={exactMoney(Number(o.subtotal))} />
+            <Less label="Discount" amount={o.discountAmount} />
+            <Less label="Wallet" amount={o.walletApplied} />
+            <Less label="Loyalty" amount={o.loyaltyApplied} />
+            <Less label="Signup bonus" amount={o.signupBonusApplied} />
+            <Row label="Tax" value={exactMoney(Number(o.taxAmount))} />
+            {Number(o.packagingFee) > 0 && <Row label="Restaurant Packaging" value={exactMoney(Number(o.packagingFee))} />}
+            {(o.fulfillmentType === 'DELIVERY' || Number(o.deliveryFee) > 0) && <Row label="Delivery" value={exactMoney(Number(o.deliveryFee))} />}
+            <Less label="Table deposit" amount={o.reservationDepositApplied} />
+            <Row label="Total" value={exactMoney(Number(o.total))} bold />
             <Row label="Payment" value={PAYMENT_STATE_LABEL[orderPaymentState(o)]} />
           </div>
         </CardContent></Card>
@@ -167,4 +176,8 @@ function Rating({ label, value }: { label: string; value: number | null }) {
 
 function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   return <div className={`flex justify-between ${bold ? 'font-semibold' : ''}`}><span className="text-muted-foreground">{label}</span><span>{value}</span></div>;
+}
+
+function Less({ label, amount }: { label: string; amount: { toString(): string } }) {
+  return Number(amount) > 0 ? <Row label={label} value={'−' + exactMoney(Number(amount))} /> : null;
 }

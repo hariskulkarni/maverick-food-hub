@@ -196,7 +196,12 @@ export function readFile(file: string, source: string, server: boolean): Found[]
     if (ts.isVariableDeclaration(n)) return void (n.initializer && visit(n.initializer, TEXT_NAME.test(n.name.getText(sf)) ? 'text' : 'maybe'));
     if (ts.isReturnStatement(n)) return void (n.expression && visit(n.expression, where === 'no' ? 'no' : 'maybe'));
     if (ts.isArrowFunction(n) || ts.isFunctionLike(n)) {
-      const body = (n as ts.FunctionLikeDeclaration).body;
+      const { body, parameters } = n as ts.FunctionLikeDeclaration;
+      // Texts a component shows when it is given none: ({ title = 'Order notifications' }) => …
+      for (const p of parameters) if (ts.isObjectBindingPattern(p.name)) for (const e of p.name.elements) if (e.initializer) {
+        const name = (e.propertyName ?? e.name).getText(sf);
+        visit(e.initializer, !server && !DATA_PROP.test(name) && TEXT_PROP.test(name) ? 'text' : 'no');
+      }
       return void (body && visit(body, where === 'element' ? 'element' : 'maybe'));
     }
     const pass: Where = ts.isArrayLiteralExpression(n) || ts.isObjectLiteralExpression(n) || ts.isSpreadElement(n) || ts.isAwaitExpression(n) || ts.isBlock(n) ? where : 'maybe';

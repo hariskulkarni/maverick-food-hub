@@ -114,7 +114,7 @@ async function collectMatches(
               name: true,
               menuItems: {
                 where: { isAvailable: true },
-                select: { name: true, slug: true, imageUrl: true, price: true, isVeg: true }
+                select: { name: true, slug: true, imageUrl: true, price: true, isVeg: true, variants: { select: { price: true, isAvailable: true } } }
               }
             }
           }
@@ -141,6 +141,9 @@ async function collectMatches(
         if (!itemMatchesCategory(category, it.name, cat.name)) continue;
         if (veg === 'veg' && !it.isVeg) continue;
         if (veg === 'nonveg' && it.isVeg) continue;
+        // A dish with sizes is sold at the price of its sizes; without any price it cannot be ordered.
+        const prices = (it.variants.length ? it.variants.filter((v) => v.isAvailable) : [it]).map((p) => Number(p.price)).filter((p) => p > 0);
+        if (prices.length === 0) continue;
         out.push({
           restaurant: {
             id: s.r.id,
@@ -156,7 +159,7 @@ async function collectMatches(
             name: it.name,
             slug: it.slug,
             imageUrl: it.imageUrl,
-            price: Number(it.price),
+            price: Math.min(...prices),
             isVeg: it.isVeg
           }
         });
@@ -171,16 +174,19 @@ async function categoryOffers(category: DiscoveryCategory): Promise<CategoryOffe
   const now = new Date();
   const raw = await (prisma as any).offer
     .findMany({
-      where: { isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
+      where: {
+        isActive: true,
+        challengeReward: { is: null }, // a reward code belongs to the customer who earned it
+        validFrom: { lte: now },
+        OR: [{ validTo: null }, { validTo: { gt: now } }],
+        AND: [{ OR: [{ restaurantId: null }, { restaurant: { status: 'ACTIVE' } }] }]
+      },
       orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
       take: 40
     })
     .catch(() => []);
   return (raw as any[])
-    .filter((o) => {
-      const hay = `${o.name ?? ''} ${o.description ?? ''}`.toLowerCase();
-      return category.match.some((m) => hay.includes(m));
-    })
+    .filter((o) => itemMatchesCategory(category, o.name ?? '', o.description))
     .slice(0, 8)
     .map((o) => ({
       id: o.id,

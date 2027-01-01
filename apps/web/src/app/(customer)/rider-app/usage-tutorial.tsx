@@ -58,7 +58,7 @@ export function UsageTutorial() {
       {/* Phone preview */}
       <div className="lg:sticky lg:top-24">
         <div className="relative mx-auto max-w-[360px]">
-          <div className="relative aspect-[9/19.5] rounded-[2.5rem] border-[8px] border-foreground/80 bg-card shadow-2xl overflow-hidden">
+          <div aria-hidden className="relative aspect-[9/19.5] rounded-[2.5rem] border-[8px] border-foreground/80 bg-card shadow-2xl overflow-hidden">
             <div className="absolute top-2 left-1/2 -translate-x-1/2 h-5 w-24 rounded-full bg-foreground/80 z-10" />
             <div key={active} className="absolute inset-0 slide-in-r">
               {active === 0 && <LoginMockup />}
@@ -133,9 +133,9 @@ function LoginMockup() {
         <div className="text-[10px] uppercase tracking-wider text-white/70">Phone number</div>
         <div className="display text-xl font-bold tracking-wider mt-1">+91 ••••• •••••</div>
       </div>
-      <button className="mt-4 w-full rounded-xl bg-white text-primary font-bold text-sm py-3 shadow-lg">
+      <span className="mt-4 block w-full rounded-xl bg-white text-primary text-center font-bold text-sm py-3 shadow-lg">
         Send verification code
-      </button>
+      </span>
     </PhoneFrame>
   );
 }
@@ -173,8 +173,8 @@ function AcceptMockup() {
         <div className="flex justify-between"><span className="opacity-80">Pickup</span><span className="font-bold">Distance to the restaurant</span></div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 w-full">
-        <button className="rounded-xl bg-white/20 text-white text-sm font-semibold py-3">Dismiss</button>
-        <button className="rounded-xl bg-white text-warning text-sm font-bold py-3 shadow-lg">View order</button>
+        <span className="rounded-xl bg-white/20 text-white text-center text-sm font-semibold py-3">Dismiss</span>
+        <span className="rounded-xl bg-white text-warning text-center text-sm font-bold py-3 shadow-lg">View order</span>
       </div>
     </PhoneFrame>
   );

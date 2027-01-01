@@ -49,6 +49,20 @@ for n in '' 0 '3;5'; do ops customers-remove "$n"; is "customers: '$n' is refuse
 stub npx 'echo "$*" >> "$T/npx"; echo "will be removed: 35"; exit 1'
 ops customers-remove 35; is "customers: passes the number, keeps the exit code" "$RC:$(cat "$T/npx")" "1:tsx scripts/remove-customers.ts --apply --expect 35"
 is "customers: no numbers in the log" "$(grep -c '[0-9]' <<<"$OUT")" 0
+cp "$REPO_ROOT/deploy/pg-env.sh" "$APP/deploy/"
+export BACKUP_DIR="$T/backups"; mkdir -p "$BACKUP_DIR/daily"
+: > "$T/npx"; ops clean-start-apply 35; is "clean start: no backup to set aside stops it" "$RC:$(grep -c '' "$T/npx")" 1:0
+echo dump > "$BACKUP_DIR/daily/rm-$(date +%F).dump.gz"
+for n in '' 0 '3;5'; do ops clean-start-apply "$n"; is "clean start: '$n' is refused" "$RC:$(grep -c '' "$T/npx")" 1:0; done
+ops clean-start-apply 35 --other; is "clean start: an unknown option is refused" "$RC:$(grep -c '' "$T/npx")" 1:0
+stub npx 'echo "$*" >> "$T/npx"; echo "clean-start: DONE: 35 orders"; echo "Failing row contains (Asha)"; echo "clean-start: bye"; exit 1'
+ops clean-start-apply 35 --keep-paid-records; is "clean start: passes number and option, keeps the exit code" "$RC:$(cat "$T/npx")" "1:tsx scripts/clean-start.ts --apply --expect 35 --keep-paid-records"
+is "clean start: only its own lines in the log, no numbers" "$OUT" $'backup done\nclean-start: DONE: [n] orders\nclean-start: bye'
+is "clean start: the backup is set aside" "$(cat "$BACKUP_DIR"/before-clean-start-*/rm-*.dump.gz | sort -u)" dump
+echo 'exit 3' > "$APP/deploy/backup.sh"; : > "$T/npx"
+ops clean-start-apply 35; is "clean start: a failed backup stops it" "$RC:$(grep -c '' "$T/npx")" 1:0
+ops clean-start-preview; is "clean start: the preview never applies" "$(cat "$T/npx")" "tsx scripts/clean-start.ts"
+unset BACKUP_DIR
 is "node-22: a failed download changes nothing" "$(HOME="$T/home" PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/server-ops.sh" node-22 2>&1 | grep -c 'Nothing was changed')" 1
 
 echo "== maps"

@@ -454,8 +454,8 @@ export function WizardClient({ brands, unownedAdmins, defaults }: { brands: Bran
           state: state.branch.state || null,
           postalCode: state.branch.postalCode,
           country: state.branch.country || 'IN',
-          latitude: Number(state.branch.latitude),
-          longitude: Number(state.branch.longitude),
+          latitude: state.branch.latitude.trim() === '' ? null : Number(state.branch.latitude),
+          longitude: state.branch.longitude.trim() === '' ? null : Number(state.branch.longitude),
           fssaiLicenseNumber: state.branch.fssaiLicenseNumber.replace(/\s+/g, ''),
           fssaiExpiresOn: state.branch.fssaiExpiresOn,
           hours: state.branch.defaultHours

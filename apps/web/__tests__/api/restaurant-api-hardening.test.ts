@@ -19,6 +19,7 @@ vi.mock('@/server/alerts', () => ({ sendIntegrationAlert: async () => {}, maskCr
 vi.mock('@/server/exports', () => ({ invoicePdf: async () => Buffer.from('pdf') }));
 vi.mock('@/server/db', () => ({
   prisma: {
+    branchUser: { findMany: async () => [] },
     restaurantUser: { findMany: async () => [{ restaurantId: 'A', role: h.grant.role, restaurant: { id: 'A', name: 'A', parentId: null, status: h.grant.status } }] },
     restaurant: { findMany: async () => [] },
     branch: { findFirst: async () => ({ id: 'b1', restaurantId: 'A' }), findMany: async () => [{ id: 'b1', name: 'B', restaurantId: 'A' }] },

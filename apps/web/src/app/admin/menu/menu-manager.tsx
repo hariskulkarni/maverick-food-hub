@@ -109,7 +109,11 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
           <Button variant="outline" onClick={() => setTool({ name: 'addons', itemIds: items.filter((i) => i.categoryId === inCategory).map((i) => i.id) })}>
             <Plus className="size-4" /> Add-ons
           </Button>
-          <Button onClick={() => setEditing(newItem(branchId, inCategory))}>
+          <Button onClick={() => {
+            if (categories.length > 0) { setEditing(newItem(branchId, inCategory)); return; }
+            toast.info('Add a category first', { description: 'Every dish belongs to a category.' });
+            setTab('categories');
+          }}>
             <Plus className="size-4" /> New item
           </Button>
         </div>
@@ -183,10 +187,10 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
                * conflicts with the actual selection affordance.
                */
               <Card key={it.id} className={`tap-press ${isSel ? 'ring-2 ring-primary/50' : ''}`}>
-                <CardContent className="p-3 flex items-center gap-3">
+                <CardContent className="p-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                   <label
                     htmlFor={checkboxId}
-                    className="flex flex-1 min-w-0 items-center gap-2 sm:gap-3 cursor-pointer select-none"
+                    className="flex basis-full sm:basis-0 flex-1 min-w-0 items-center gap-2 sm:gap-3 cursor-pointer select-none"
                   >
                     <input
                       id={checkboxId}
@@ -294,7 +298,7 @@ function BulkActionBar({
   /**
    * Hard-delete the selected items with full cascade. The server severs
    * OrderItem references (snapshotted invoice data stays intact), drops
-   * ComboItem rows, drops FreebieRule rows, then deletes the MenuItems —
+   * ComboItem rows (and switches those combos off), drops FreebieRule rows, then deletes the MenuItems —
    * all in one transaction. The response includes counts of what was
    * cascaded so the toast can be honest about the side effects.
    */
@@ -303,6 +307,7 @@ function BulkActionBar({
     const yes = confirm(
       `Delete ${count} selected item${count === 1 ? '' : 's'}?\n\n` +
       `Past orders that contain these items will be preserved (invoices snapshot the name and price). ` +
+      `Combos with these items are switched off. ` +
       `You can bring the items back in History, but not the combos, free gifts and offers they were in.`
     );
     if (!yes) return;
@@ -323,7 +328,7 @@ function BulkActionBar({
       const sideEffects: string[] = [];
       const c = body.cascaded ?? {};
       if (c.orderItems > 0) sideEffects.push(`${c.orderItems} past order${c.orderItems === 1 ? '' : 's'} kept intact`);
-      if (c.combos > 0) sideEffects.push(`${c.combos} combo membership${c.combos === 1 ? '' : 's'} removed`);
+      if (c.combos > 0) sideEffects.push(`${c.combos} combo${c.combos === 1 ? '' : 's'} switched off`);
       if (c.freebieRules > 0) sideEffects.push(`${c.freebieRules} freebie rule${c.freebieRules === 1 ? '' : 's'} removed`);
       toast.success(
         `Deleted ${body.deleted} item${body.deleted === 1 ? '' : 's'}`,
@@ -434,7 +439,7 @@ function DeleteItem({ id, name }: { id: string; name?: string }) {
    * Delete handler. The server performs a cascade-clean delete:
    *   • Past orders (OrderItem) keep their snapshotted name/price/modifiers,
    *     we just sever the FK.
-   *   • Combo memberships referencing this item are removed.
+   *   • Combos with this item lose it and are switched off.
    *   • Freebie rules gifting this item are removed.
    *   • The MenuItem itself is deleted.
    * All in one transaction, so a half-state can't happen.
@@ -449,7 +454,7 @@ function DeleteItem({ id, name }: { id: string; name?: string }) {
     if (!confirm(
       `Delete ${label}? This can't be undone.\n\n` +
       `Past orders keep their item details (invoices snapshot the name and price). ` +
-      `Combo memberships and freebie rules that reference this item will also be removed.`
+      `Combos with this item are switched off, and free gift rules for it are removed.`
     )) return;
 
     setBusy(true);
@@ -460,7 +465,7 @@ function DeleteItem({ id, name }: { id: string; name?: string }) {
         const c = body.cascaded ?? {};
         const sideEffects: string[] = [];
         if (c.orderItems > 0) sideEffects.push(`${c.orderItems} past order${c.orderItems === 1 ? '' : 's'} kept intact`);
-        if (c.combos > 0) sideEffects.push(`${c.combos} combo membership${c.combos === 1 ? '' : 's'} removed`);
+        if (c.combos > 0) sideEffects.push(`${c.combos} combo${c.combos === 1 ? '' : 's'} switched off`);
         if (c.freebieRules > 0) sideEffects.push(`${c.freebieRules} freebie rule${c.freebieRules === 1 ? '' : 's'} removed`);
         toast.success(
           `Deleted ${body.name ?? label}`,
@@ -507,9 +512,8 @@ function DeleteItem({ id, name }: { id: string; name?: string }) {
 
 export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; categories: any[]; onClose: () => void; novaryq?: { manageUrl: string | null; allowPriceOverride: boolean } | null }) {
   const router = useRouter();
-  const [data, setData] = useState({
+  const [start] = useState({
     name: item.name ?? '',
-    slug: item.slug ?? '',
     description: item.description ?? '',
     price: Number(item.price ?? 0),
     categoryId: item.categoryId ?? categories[0]?.id ?? '',
@@ -521,6 +525,7 @@ export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; 
     isRecommended: item.isRecommended ?? false,
     imageUrl: item.imageUrl ?? ''
   });
+  const [data, setData] = useState(start);
   const [busy, setBusy] = useState(false);
   const isNew = !item.id;
   const isVeg = markOf(data.isVeg, data.name, categories.find((c) => c.id === data.categoryId)?.name);
@@ -541,11 +546,14 @@ export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; 
             if (!sureAboutVeg([{ name: data.name, isVeg }])) return;
             setBusy(true);
             try {
-              if (!data.slug) data.slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+              const all = { ...data, isVeg, imageUrl: data.imageUrl || null };
+              // An edit sends only what was changed here, so it cannot undo what someone else changed meanwhile.
+              const was: Record<string, unknown> = { ...start, imageUrl: start.imageUrl || null };
+              const body = isNew ? { ...all, branchId: item.branchId } : Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== was[k]));
               const url = isNew ? '/api/admin/menu/items' : `/api/admin/menu/items/${item.id}`;
               let r: Response;
               try {
-                r = await fetch(url, { method: isNew ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, isVeg, branchId: item.branchId }) });
+                r = await fetch(url, { method: isNew ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
               } catch (err) {
                 toast.error('Save failed', { description: 'Network problem — check your connection and retry.' });
                 return;
@@ -572,7 +580,7 @@ export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; 
                 <Input className="mt-1" value={data.description} onChange={(e) => setData({ ...data, description: e.target.value })} placeholder="What's in it? Any allergens?" />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Price (₹)" type="number" value={String(data.price)} onChange={(v) => setData({ ...data, price: Number(v) })} required disabled={!!novaryq && !novaryq.allowPriceOverride} />
+                <Field label="Price (₹)" type="number" step="0.01" min={isNew ? 0.01 : 0} value={data.price === 0 && isNew ? '' : String(data.price)} onChange={(v) => setData({ ...data, price: Number(v) })} required disabled={!!novaryq && !novaryq.allowPriceOverride} />
                 <Field label="Prep time (min)" type="number" step={1} min={1} max={180} inputMode="numeric" value={String(data.prepTimeMin)} onChange={(v) => setData({ ...data, prepTimeMin: v === '' ? 0 : Math.min(180, Math.max(1, Math.round(Number(v) || 0))) })} />
               </div>
               <div>
@@ -704,7 +712,7 @@ function ScheduleSection({ itemId }: { itemId: string }) {
       {open && (
         <div className="border-t p-3 space-y-2">
           <p className="text-xs text-muted-foreground">
-            Override branch hours for this item. Leave all days off to fall back to branch hours.
+            Override branch hours for this item. Leave all days off to fall back to branch hours. A closing time before the opening time is after midnight.
           </p>
           {days.map((h) => (
             <div key={h.dayOfWeek} className="grid grid-cols-[60px_1fr] sm:grid-cols-[60px_auto_1fr_auto_1fr] items-center gap-2 text-sm">
@@ -720,7 +728,7 @@ function ScheduleSection({ itemId }: { itemId: string }) {
                   <Input type="time" value={minutesToTime(h.closeMin)} onChange={(e) => updateDay(h.dayOfWeek, { closeMin: timeToMinutes(e.target.value) })} className="h-9" />
                 </>
               ) : (
-                <div className="text-xs text-muted-foreground sm:col-span-3">Item not offered.</div>
+                <div className="text-xs text-muted-foreground sm:col-span-3">{days.every((d) => d.closed) ? 'Same hours as the restaurant.' : 'Item not offered.'}</div>
               )}
             </div>
           ))}

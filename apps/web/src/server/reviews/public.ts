@@ -82,7 +82,7 @@ export async function loadPublicReviews(
   restaurantId: string,
   opts: { page?: number; pageSize?: number } = {},
 ): Promise<PublicReviewsPage> {
-  const page = Math.max(1, Math.floor(opts.page ?? 1) || 1);
+  const page = Math.min(1000, Math.max(1, Math.floor(opts.page ?? 1) || 1));
   const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(opts.pageSize ?? 10) || 10));
   const take = page * pageSize + 1;
 

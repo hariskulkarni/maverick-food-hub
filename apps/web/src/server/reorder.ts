@@ -1,7 +1,7 @@
 /** Rebuilds a past order as cart lines at today's prices. */
 import { prisma } from './db';
 import { clampTwo } from '@/lib/utils';
-import { isCategoryAvailableNow, isDishAvailableNow } from './category-availability';
+import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow } from './category-availability';
 import { loadRulesForRestaurant, priceForCombo, priceForItem } from './happy-hours';
 import { MenuSelectionError, resolveLineSelections } from './menu-selections';
 import type { CartLine } from '@/app/(customer)/cart-context';
@@ -59,7 +59,7 @@ export async function buildReorder(orderId: string, customerId: string): Promise
     const same = { quantity: it.quantity, notes: it.notes ?? undefined, branchId: order.branchId };
     const m = it.menuItem;
     const c = it.combo;
-    if (c && c.isAvailable && c.items.every((p) => p.menuItem.isAvailable)) {
+    if (c && isComboOrderable(c)) {
       const { effectivePrice } = priceForCombo({ id: c.id, price: Number(c.price) }, rules, now);
       lines.push({ ...same, kind: 'combo', refId: c.id, name: c.name, unitPrice: effectivePrice, imageUrl: c.imageUrl });
       continue;

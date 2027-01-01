@@ -69,8 +69,8 @@ const BranchSchema = z.object({
   state:            OptionalString,
   postalCode:       NonEmptyString,
   country:          z.string().default('IN'),
-  latitude:         z.number(),
-  longitude:        z.number(),
+  latitude:         z.number().nullable(),
+  longitude:        z.number().nullable(),
   serviceRadiusKm:  z.number().min(0.5).max(50).default(7),
   taxRatePct:       z.number().min(0).max(40).default(5),
   baseDeliveryFee:  z.number().min(0).max(2000).default(40),
@@ -219,7 +219,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Lat / lng range guard.
-  if (!isValidLatLng(body.branch.latitude, body.branch.longitude)) {
+  const { latitude, longitude } = body.branch;
+  if (latitude == null || longitude == null || !isValidLatLng(latitude, longitude)) {
     return isJsonError(400, 'INVALID_COORDS', 'Set the map position of the kitchen. Without it, no customer is in reach.');
   }
 
@@ -404,8 +405,8 @@ export async function POST(req: NextRequest) {
           state: body.branch.state ?? null,
           postalCode: body.branch.postalCode,
           country: body.branch.country ?? 'IN',
-          latitude: body.branch.latitude,
-          longitude: body.branch.longitude,
+          latitude,
+          longitude,
           serviceRadiusKm: body.branch.serviceRadiusKm,
           taxRatePct: body.branch.taxRatePct,
           baseDeliveryFee: new Prisma.Decimal(body.branch.baseDeliveryFee),

@@ -19,17 +19,18 @@ import { findPhonePePayment, reconcilePhonePePayment } from '@/server/payments/r
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-async function handle(req: NextRequest) {
-  const url = new URL(req.url);
-  const ref = url.searchParams.get('ref') ?? '';
-  const origin = url.origin;
+/** The path only: behind nginx the address this process sees is not the public one. */
+const go = (to: string) => new Response(null, { status: 303, headers: { Location: to, 'Cache-Control': 'no-store' } });
 
-  if (!ref) return Response.redirect(`${origin}/orders`, 303);
+async function handle(req: NextRequest) {
+  const ref = new URL(req.url).searchParams.get('ref') ?? '';
+
+  if (!ref) return go('/orders');
 
   const payment = await findPhonePePayment(ref);
   if (!payment) {
     log.warn({ ref }, 'PhonePe return: unknown merchant order id');
-    return Response.redirect(`${origin}/orders`, 303);
+    return go('/orders');
   }
 
   // Best-effort: the landing page polls too, so a slow gateway here just means
@@ -40,10 +41,7 @@ async function handle(req: NextRequest) {
     log.warn({ err: (e as Error).message, ref }, 'PhonePe return: reconcile failed');
   }
 
-  return Response.redirect(
-    `${origin}/checkout/payment-status?orderId=${encodeURIComponent(payment.orderId)}&ref=${encodeURIComponent(ref)}`,
-    303,
-  );
+  return go(`/checkout/payment-status?orderId=${encodeURIComponent(payment.orderId)}&ref=${encodeURIComponent(ref)}`);
 }
 
 export const GET = handle;

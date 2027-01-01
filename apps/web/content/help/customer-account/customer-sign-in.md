@@ -24,7 +24,7 @@ Open **Profile** to see your wallet and loyalty balance, recent orders and saved
 
 - **My orders** — your past and current orders.
 - **Addresses** — see [Manage your addresses](help:customer-manage-addresses).
-- **Favorites**, **Rewards**, **My reviews**, **Signup Bonus** and **Referrals**.
+- **Favorites**, **Rewards**, **My reviews** and **Signup Bonus**.
 - **Security & sessions** — your recent logins and active devices.
 
 ## Security & sessions

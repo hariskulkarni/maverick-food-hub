@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { validatePinCode } from '@/lib/onboarding/validators';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
 import { addressHasActiveOrder, changesLocation, ADDRESS_IN_USE_MESSAGE } from '@/server/address-guard';
 
@@ -47,6 +48,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const data = parsed;
+  const badPin = data.postalCode === undefined ? null : validatePinCode(data.postalCode);
+  if (badPin) return Response.json({ error: badPin, message: badPin }, { status: 400 });
   if (changesLocation(existing as unknown as Record<string, unknown>, data as Record<string, unknown>) && (await addressHasActiveOrder(id))) {
     return Response.json({ error: 'address_in_use', message: ADDRESS_IN_USE_MESSAGE }, { status: 409 });
   }

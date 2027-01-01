@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { toast } from 'sonner';
 import { CustomerPhoneFlow } from '@/components/auth/customer/customer-phone-flow';
-import { OTP_LENGTH } from '@/lib/customer-auth';
+import { OTP_LENGTH, isValidIndianMobile } from '@/lib/customer-auth';
 import { CodeSendError, resendCodeOnWhatsApp, sendLoginCode, signInWithCode, type SentCode } from '@/lib/login-code';
 import { welcomeUrl } from '@/lib/onboarding';
 
@@ -36,7 +36,7 @@ export function CustomerLoginClient({ slug, googleEnabled = false }: { slug: str
   const resendIn = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
   async function sendOtp(onWhatsApp = false) {
-    if (!/^\+?\d{10,15}$/.test(phone)) {
+    if (!isValidIndianMobile(phone)) {
       return setError('Enter your 10-digit mobile number.');
     }
     setError(null);

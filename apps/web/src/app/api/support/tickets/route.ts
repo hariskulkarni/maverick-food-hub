@@ -50,12 +50,12 @@ export async function POST(req: NextRequest) {
   if (body.orderId) {
     const order = await prisma.order.findFirst({
       where: { OR: [{ id: body.orderId }, { code: body.orderId }] },
-      select: { id: true, customerId: true, branch: { select: { restaurantId: true } }, assignment: { select: { riderId: true } } }
+      select: { id: true, customerId: true, branchId: true, branch: { select: { restaurantId: true } }, assignment: { select: { riderId: true } } }
     });
     const theirs = order && (
       customerId ? session.user.role === Role.SUPER_ADMIN || order.customerId === customerId
       : riderId ? order.assignment?.riderId === riderId
-      : !!restaurantId && (await userCanAccessRestaurant(session.user.id, order.branch.restaurantId))
+      : !!restaurantId && (await userCanAccessRestaurant(session.user.id, order.branch.restaurantId, order.branchId))
     );
     if (theirs) {
       orderId = order.id;

@@ -10,6 +10,7 @@
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { addsInOneTap } from '@/server/category-availability';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,8 @@ export async function GET(req: NextRequest) {
   const where: any = {
     parentItemId: parent,
     isActive: true,
-    surface: { contains: surface }
+    surface: { contains: surface },
+    suggestedItem: addsInOneTap
   };
   if (kind) where.kind = kind;
 
@@ -54,9 +56,8 @@ export async function GET(req: NextRequest) {
     orderBy: { sortOrder: 'asc' }
   });
 
-  // Only surface suggestions that are themselves available.
   const suggestions = rows
-    .filter((r: any) => r.suggestedItem && r.suggestedItem.isAvailable)
+    .filter((r: any) => r.suggestedItem)
     .map((r: any) => ({
       id: r.id,
       sortOrder: r.sortOrder,

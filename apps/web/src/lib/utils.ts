@@ -136,10 +136,11 @@ const STEP_OF: Record<string, string> = {
 };
 /** The progress step a status belongs to: a rider at the door is still on the way. */
 export const stepStatus = (status: string): string => STEP_OF[status] ?? status;
-/** What the customer reads for a status: a pickup order is collected, not delivered. */
+/** What the customer reads for a status: a pickup order is collected, not delivered, and a delivery is not theirs to pick up. */
 export const customerStatusLabel = (status: string, fulfillmentType?: string | null): string =>
   status === 'DELIVERED' && fulfillmentType === 'PICKUP' ? 'Collected'
   : status === 'DELIVERED' && fulfillmentType === 'DINE_IN' ? 'Served'
   : status === 'READY' && fulfillmentType === 'DINE_IN' ? 'Ready'
+  : status === 'READY' && fulfillmentType === 'DELIVERY' ? 'Food ready'
   : STATUS_LABELS[status] ?? status;
 export type ActiveStatus = (typeof STATUS_PROGRESSION)[number];

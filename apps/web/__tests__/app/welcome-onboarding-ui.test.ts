@@ -20,7 +20,7 @@ import { EditProfile } from '@/app/(customer)/profile/edit-profile';
 import InviteOnlyPage from '@/app/(customer)/login/invite-only/page';
 import type { OnboardingStep } from '@/lib/onboarding';
 
-const user: WelcomeUser = { name: 'Priya Iyer', favoriteCuisines: ['Biryani'], addressCount: 0, onboarded: false };
+const user: WelcomeUser = { name: 'Priya Iyer', addressCount: 0, onboarded: false };
 const render = (initialStep: OnboardingStep, u: WelcomeUser | null = user, googleEnabled = true) =>
   renderToStaticMarkup(createElement(WelcomeClient, { initialStep, next: '/restaurants', googleEnabled, selfSignupOpen: true, user: u }));
 
@@ -45,13 +45,12 @@ describe('welcome steps', () => {
     expect(html).toContain('Send code');
     expect(html).toContain('aria-live="assertive"');
   });
-  it('about: optional name + cuisine chips as toggle buttons, skippable', () => {
+  it('about: optional name, skippable, and no question whose answer is not used', () => {
     const html = render('about');
     expect(html).toMatch(/<label[^>]*for="ob-name"/);
     expect(html).toContain('value="Priya Iyer"');
-    expect(html).toMatch(/aria-pressed="true"[^>]*>.*Biryani/);
+    expect(html).not.toContain('Biryani');
     expect(html).toContain('Skip for now');
-    expect(html).toContain('<legend');
   });
   it('address: add-or-skip choice; existing addresses short-circuit', () => {
     expect(render('address')).toContain('Add delivery address');

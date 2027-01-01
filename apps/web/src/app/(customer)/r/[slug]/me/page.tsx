@@ -17,6 +17,9 @@ import { prisma } from '@/server/db';
 import { Role } from '@prisma/client';
 import { MeClient } from './me-client';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { isCategoryAvailableNow } from '@/server/category-availability';
+import { loadRulesForRestaurant, priceForItem } from '@/server/happy-hours';
+import { dishNotServed } from '../page-data';
 
 // Customer account dashboard reads live per-user data (addresses, orders) — keep
 // it dynamic so a second device never paints a cached, stale view.
@@ -82,7 +85,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
           where: { customerId: userId, branchId: { in: branchIds } },
           orderBy: { placedAt: 'desc' },
           take: 5,
-          select: { id: true, code: true, status: true, total: true, placedAt: true }
+          select: { id: true, code: true, status: true, fulfillmentType: true, total: true, placedAt: true }
         }),
     branchIds.length === 0
       ? Promise.resolve(0)
@@ -121,9 +124,15 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
   const items = mostOrderedIds.length
     ? await prisma.menuItem.findMany({
         where: { id: { in: mostOrderedIds } },
-        select: { id: true, name: true, price: true, imageUrl: true, isVeg: true, branchId: true }
+        include: {
+          category: { include: { availabilities: true } },
+          availabilities: true,
+          variants: { select: { price: true } },
+          modifierGroups: { select: { options: { select: { priceDelta: true } } } }
+        }
       })
     : [];
+  const happyHourRules = items.length ? await loadRulesForRestaurant(restaurant.id, now) : [];
   const itemMap = new Map(items.map((i) => [i.id, i]));
   const mostOrdered = mostOrderedRows.flatMap((r) => {
     const m = r.menuItemId ? itemMap.get(r.menuItemId) : null;
@@ -131,11 +140,15 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
     return [{
       id: m.id,
       name: m.name,
-      price: Number(m.price),
+      price: priceForItem({ id: m.id, categoryId: m.categoryId, price: Number(m.price) }, happyHourRules, now).effectivePrice,
       imageUrl: m.imageUrl,
       isVeg: m.isVeg,
       branchId: m.branchId,
-      timesOrdered: r._sum.quantity ?? 0
+      timesOrdered: r._sum.quantity ?? 0,
+      notServed: !m.isAvailable || !m.category.isActive
+        ? 'Sold out'
+        : dishNotServed(m, now) ?? (isCategoryAvailableNow(m.category).available ? null : 'Not available now'),
+      hasChoices: m.variants.length > 0 || m.modifierGroups.length > 0
     }];
   });
 
@@ -187,6 +200,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
         id: o.id,
         code: o.code,
         status: o.status,
+        fulfillmentType: o.fulfillmentType,
         total: Number(o.total),
         placedAt: o.placedAt.toISOString()
       }))}

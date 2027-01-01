@@ -623,6 +623,6 @@ export const PROVIDER_LIST: ProviderDef[] = [
   TwilioWhatsApp,
   MetaWhatsApp,
   ZohoSmtp, BrevoSmtp, SMTP,
-  S3,
+  // S3 is left out: uploads use the storage of the platform, never that of a restaurant.
   LlmReviews
 ];

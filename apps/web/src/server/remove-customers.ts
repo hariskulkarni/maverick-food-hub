@@ -5,7 +5,7 @@ import { eraseCustomer } from './erase-customer';
 import { ACCOUNT_DELETED_REASON } from './offers';
 
 /** Finished: nothing left to deliver, pay or refund. */
-const DONE = ADDRESS_FREE_STATUSES.filter((s) => s !== OrderStatus.REFUND_PENDING && s !== OrderStatus.REFUND_INITIATED);
+export const DONE = ADDRESS_FREE_STATUSES.filter((s) => s !== OrderStatus.REFUND_PENDING && s !== OrderStatus.REFUND_INITIATED);
 
 const isCustomer: Prisma.UserWhereInput = {
   role: Role.CUSTOMER,

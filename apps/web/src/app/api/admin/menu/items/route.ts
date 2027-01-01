@@ -2,16 +2,17 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
-import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
+import { nameKey } from '@/lib/menu-names';
+import { uniqueSlug } from '@/server/menu-io';
+import { imageRef, parseOrJsonError, priceField } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, categoryInBranch, notFound } from '../_tenant';
 
 const Body = z.object({
   branchId: z.string(),
   categoryId: z.string(),
-  name: z.string().min(1),
-  slug: z.string().min(1),
+  name: z.string().trim().min(1),
   description: z.string().optional().nullable(),
-  price: z.number().nonnegative(),
+  price: priceField,
   isVeg: z.boolean(),
   spicyLevel: z.number().int().min(0).max(3).optional(),
   prepTimeMin: z.number().int().min(1).max(180).optional(),
@@ -33,18 +34,20 @@ export async function POST(req: NextRequest) {
   if (restaurantId instanceof Response) return restaurantId;
   if (!(await branchOwned(data.branchId, restaurantId))) return notFound('Branch');
   if (!(await categoryInBranch(data.categoryId, data.branchId))) return notFound('Category');
+  const taken = () => Response.json(
+    { error: `A dish named "${data.name}" already exists in this branch. Edit that one or use a different name.` },
+    { status: 409 }
+  );
+  const existing = await prisma.menuItem.findMany({ where: { branchId: data.branchId }, select: { name: true, slug: true } });
+  if (existing.some((i) => nameKey(i.name) === nameKey(data.name))) return taken();
+  // Made here and not from the name alone: a Telugu name has no Latin letters to make a slug of.
+  const slug = uniqueSlug(data.name, new Set(existing.map((i) => i.slug)));
   try {
-    const item = await prisma.menuItem.create({ data: { ...data, price: data.price as any } });
+    const item = await prisma.menuItem.create({ data: { ...data, slug, price: data.price as any } });
     return Response.json(item);
   } catch (e) {
-    // @@unique([branchId, slug]): the slug comes from the name, so a second
-    // dish with the same name used to surface as a bare 500.
-    if ((e as { code?: string })?.code === 'P2002') {
-      return Response.json(
-        { error: `A dish named "${data.name}" already exists in this branch. Edit that one or use a different name.` },
-        { status: 409 }
-      );
-    }
+    // @@unique([branchId, slug]): the same dish was added twice at the same moment.
+    if ((e as { code?: string })?.code === 'P2002') return taken();
     throw e;
   }
 }

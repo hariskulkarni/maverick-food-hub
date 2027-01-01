@@ -13,6 +13,7 @@ import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import {
   findOrCreateConversation,
+  messageTooLong,
   postMessage,
   serializeConversation,
 } from '@/server/rider-messaging';
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
 
   let body: { party?: unknown; body?: unknown };
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return Response.json({ error: 'Invalid request body' }, { status: 400 });
   }
@@ -89,6 +90,8 @@ export async function POST(req: Request) {
   if (!text) {
     return Response.json({ error: 'Message cannot be empty' }, { status: 400 });
   }
+  const tooLong = messageTooLong(text);
+  if (tooLong) return tooLong;
 
   let restaurantId: string | null = null;
   if (party === 'ADMIN') {

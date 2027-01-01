@@ -296,7 +296,8 @@ function DigestCard({ s, qs, save }: { s: Settings; qs: string; save: SaveFn }) 
       const r = await fetch(`/api/admin/reviews/digest/test${qs}`, { method: 'POST' });
       if (!r.ok) { await reportApiError(r, 'Could not send the test digest'); return; }
       const d = await r.json();
-      toast.success(`Test digest sent to ${d.recipients} email recipient${d.recipients === 1 ? '' : 's'}.`);
+      if (!d.sent) { toast.error('The test digest could not be sent. Email is not working right now.'); return; }
+      toast.success(`Test digest sent to ${d.sent} email recipient${d.sent === 1 ? '' : 's'}.`);
     } finally {
       setBusy(false);
     }

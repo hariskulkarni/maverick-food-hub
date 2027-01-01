@@ -105,7 +105,9 @@ export function HeartButton({
       onClick={toggle}
       disabled={pending}
       aria-pressed={favorited}
-      aria-label={label ?? (favorited ? 'Remove from favorites' : 'Add to favorites')}
+      aria-label={label ?? (restaurantId
+        ? favorited ? 'Remove restaurant from favorites' : 'Add restaurant to favorites'
+        : favorited ? 'Remove from favorites' : 'Add to favorites')}
       className={cn(
         'inline-flex items-center justify-center rounded-full transition-colors tap-press disabled:opacity-70',
         sizeCls,
