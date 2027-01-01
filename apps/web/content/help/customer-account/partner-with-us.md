@@ -18,7 +18,7 @@ The last step of the form shows the standard commission and fees before you subm
 ## Become a rider
 
 1. Go to [Become a rider](/signup/rider).
-2. Choose the **Restaurant you want to ride for**, enter your name and mobile number, choose your vehicle (Bike, Scooter, Bicycle or Car) and add your vehicle number. You can also note your availability or preferred zones.
+2. If you like, choose a **Favourite restaurant**. It is only a hint for our team: you get orders from every restaurant. Enter your name and mobile number, choose your vehicle (Bike, Scooter, Bicycle or Car) and add your vehicle number. You can also note your availability or preferred zones.
 3. Tap **Apply**. Once the team approves you, you can see ready orders from restaurants in a shared pool and pick the ones that fit your route.
 
 Riders are paid per delivery. Peak-hour and rain bonuses may be added on top. Learn more about the rider app on the [rider app page](/rider-app).

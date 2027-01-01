@@ -19,6 +19,9 @@ import { BulkAddDialog, BulkEditDialog, send } from './bulk-dialogs';
 import { CategoriesEditor } from './categories-editor';
 import { MenuTools, type Tool } from './menu-tools';
 import { reportApiError } from '@/lib/api-error';
+import { markOf } from '@/lib/veg-mark';
+import { VegChoice, sureAboutVeg } from '@/components/veg-choice';
+import { WrongMarks } from './wrong-marks';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -36,7 +39,7 @@ function timeToMinutes(s: string) {
 export interface NovaryqLock { lockedIds: string[]; manageUrl: string | null; allowPriceOverride: boolean }
 
 /** What "New item" starts with: the category being viewed, if there is one. */
-export const newItem = (branchId: string, categoryId: string | null) => ({ branchId, categoryId: categoryId ?? undefined, isAvailable: true, isVeg: true, prepTimeMin: 20, price: 0 });
+export const newItem = (branchId: string, categoryId: string | null) => ({ branchId, categoryId: categoryId ?? undefined, isAvailable: true, prepTimeMin: 20, price: 0 });
 
 export function MenuManager({ branchId, categories, items, novaryq }: { branchId: string; categories: any[]; items: any[]; novaryq?: NovaryqLock }) {
   const [editing, setEditing] = useState<any | null>(null);
@@ -86,6 +89,7 @@ export function MenuManager({ branchId, categories, items, novaryq }: { branchId
   return (
     <>
     <MenuTools branchId={branchId} categories={categories} items={items} canImport={canImport} open={tool} onOpen={setTool} />
+    <WrongMarks items={items} categories={categories} />
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList>
         <TabsTrigger value="items">Items ({items.length})</TabsTrigger>
@@ -509,7 +513,7 @@ export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; 
     description: item.description ?? '',
     price: Number(item.price ?? 0),
     categoryId: item.categoryId ?? categories[0]?.id ?? '',
-    isVeg: item.isVeg ?? true,
+    isVeg: (item.isVeg ?? null) as boolean | null,
     spicyLevel: item.spicyLevel ?? 0,
     prepTimeMin: item.prepTimeMin ?? 20,
     isAvailable: item.isAvailable ?? true,
@@ -519,6 +523,7 @@ export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; 
   });
   const [busy, setBusy] = useState(false);
   const isNew = !item.id;
+  const isVeg = markOf(data.isVeg, data.name, categories.find((c) => c.id === data.categoryId)?.name);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -533,13 +538,14 @@ export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; 
           className="space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!sureAboutVeg([{ name: data.name, isVeg }])) return;
             setBusy(true);
             try {
               if (!data.slug) data.slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
               const url = isNew ? '/api/admin/menu/items' : `/api/admin/menu/items/${item.id}`;
               let r: Response;
               try {
-                r = await fetch(url, { method: isNew ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, branchId: item.branchId }) });
+                r = await fetch(url, { method: isNew ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, isVeg, branchId: item.branchId }) });
               } catch (err) {
                 toast.error('Save failed', { description: 'Network problem — check your connection and retry.' });
                 return;
@@ -596,13 +602,17 @@ export function ItemDialog({ item, categories, onClose, novaryq }: { item: any; 
             </div>
           </div>
 
+          <div>
+            <Label>Veg or non-veg</Label>
+            <VegChoice className="mt-1" label="Veg or non-veg" name={data.name} value={isVeg} onChange={(v) => setData({ ...data, isVeg: v })} />
+            {isVeg === null && <p className="mt-1 text-xs text-muted-foreground">Choose veg or non-veg. Egg counts as non-veg.</p>}
+          </div>
           <div className="grid grid-cols-2 gap-3">
-            <ToggleField label="Vegetarian" value={data.isVeg} onChange={(v) => setData({ ...data, isVeg: v })} />
             <ToggleField label="Available" value={data.isAvailable} onChange={(v) => setData({ ...data, isAvailable: v })} disabled={!!novaryq} />
             <ToggleField label="Popular" value={data.isPopular} onChange={(v) => setData({ ...data, isPopular: v })} />
             <ToggleField label="Recommended" value={data.isRecommended} onChange={(v) => setData({ ...data, isRecommended: v })} />
           </div>
-          <Button type="submit" className="w-full" disabled={busy || !data.name.trim()}>
+          <Button type="submit" className="w-full" disabled={busy || !data.name.trim() || isVeg === null}>
             {busy ? 'Saving…' : isNew ? 'Create item' : 'Save changes'}
           </Button>
         </form>

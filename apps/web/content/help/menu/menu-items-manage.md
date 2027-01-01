@@ -24,9 +24,14 @@ The item dialog has:
 - **Photo**, **Name** (required) and **Description** (a good place to mention allergens).
 - **Price (₹)** and **Prep time (min)** – between 1 and 180 minutes.
 - **Category** and **Spicy level** (Mild or one to three chillies).
-- Switches for **Vegetarian**, **Available**, **Popular** and **Recommended**.
+- **Veg or non-veg**. Egg counts as non-veg. When the name says meat, fish or egg, Non-veg is chosen for you, and you are asked before it is saved as veg.
+- Switches for **Available**, **Popular** and **Recommended**.
 
 To change an item later, tap the pencil (**Edit**) on its row, make changes and tap **Save changes**. Sizes and add-ons are added from the same dialog once the item exists – see [Sizes, variants and add-ons](help:menu-variants-add-ons).
+
+## Dishes with the wrong mark
+
+When dishes marked veg have meat, fish or egg in their name or category, a red box at the top of the menu lists them. Untick any that really are vegetarian, then tap **Mark … non-veg**.
 
 ## Copy an item
 

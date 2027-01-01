@@ -122,7 +122,7 @@ export function ReviewBody({ preview, chosen, onChoose, busy, waiting, agreed, o
 
 const KINDS: [Question['kind'], string][] = [
   ['category', 'Which category?'], ['id', 'The ID and the name are of different dishes'], ['twice', 'In the file more than once, with different details'],
-  ['dish', 'Is it a dish you already have?'], ['child', 'Is it a size or an add-on you already have?'], ['veg', 'New dish: veg or non-veg?'],
+  ['dish', 'Is it a dish you already have?'], ['child', 'Is it a size or an add-on you already have?'], ['mark', 'Marked veg, but the name says meat, fish or egg'], ['veg', 'New dish: veg or non-veg?'],
 ];
 
 type Chosen = (q: Question) => string | undefined;

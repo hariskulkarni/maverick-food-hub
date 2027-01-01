@@ -10,12 +10,14 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
 
+const ANY = 'any';
+
 export function RiderSignupForm({ restaurants }: { restaurants: { id: string; name: string; cuisine: string | null }[] }) {
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const decoy = useRef<HTMLInputElement>(null);
   const [data, setData] = useState({
-    restaurantId: restaurants[0]?.id ?? '',
+    restaurantId: ANY,
     name: '',
     phone: '',
     vehicleType: 'BIKE',
@@ -28,7 +30,7 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
       <Card><CardContent className="p-6 text-center">
         <h2 className="display text-2xl font-semibold">Application received.</h2>
         <p className="mt-2 text-muted-foreground">
-          We've forwarded your details to the restaurant team. To see if you are approved, check your status or sign in at
+          We have your details, and our team will look at them. To see if you are approved, check your status or sign in at
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, so the login page gets its own stricter script policy */}
           <a href="/rider/login" className="text-primary underline ml-1">/rider/login</a> with <strong>{data.phone}</strong>.
         </p>
@@ -44,7 +46,7 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
             e.preventDefault();
             setBusy(true);
             try {
-              const r = await fetch('/api/signup/rider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, faxNumber: decoy.current?.value }) });
+              const r = await fetch('/api/signup/rider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, restaurantId: data.restaurantId === ANY ? undefined : data.restaurantId, faxNumber: decoy.current?.value }) });
               if (!r.ok) { await reportApiError(r, 'Application not sent'); return; }
               setSubmitted(true);
             } catch (e) { toast.error((e as Error).message); }
@@ -52,14 +54,15 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
           }}
         >
           <div>
-            <Label>Restaurant you want to ride for</Label>
+            <Label htmlFor="rider-restaurant">Favourite restaurant (optional)</Label>
             <Select value={data.restaurantId} onValueChange={(v) => setData({ ...data, restaurantId: v })}>
-              <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="rider-restaurant" className="mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
+                <SelectItem value={ANY}>No preference</SelectItem>
                 {restaurants.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}{r.cuisine ? ` · ${r.cuisine}` : ''}</SelectItem>)}
               </SelectContent>
             </Select>
-            {restaurants.length === 0 && <p className="mt-2 text-xs text-destructive">No active restaurants on the platform yet.</p>}
+            <p className="mt-1 text-xs text-muted-foreground">This only tells our team what you like. You will get orders from every restaurant.</p>
           </div>
           <Field label="Your name" value={data.name} onChange={(v) => setData({ ...data, name: v })} required />
           <Field label="Mobile number" value={data.phone} onChange={(v) => setData({ ...data, phone: v })} placeholder="+919876500099" required />
@@ -83,7 +86,7 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
             <Textarea className="mt-1" rows={3} value={data.notes} onChange={(e) => setData({ ...data, notes: e.target.value })} />
           </div>
           <DecoyField ref={decoy} />
-          <Button type="submit" disabled={busy || restaurants.length === 0} className="w-full" size="lg">
+          <Button type="submit" disabled={busy} className="w-full" size="lg">
             {busy ? 'Submitting…' : 'Apply'}
           </Button>
         </form>

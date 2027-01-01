@@ -69,8 +69,8 @@ export function CustomerAuthShell({
             </ul>
             {stats && !restaurant && (
               <dl className="mt-10 grid max-w-md grid-cols-2 gap-3">
-                <Stat label="Restaurants live" value={String(stats.restaurantsLive)} />
-                <Stat label="Cuisines" value={String(stats.cuisinesCount)} />
+                {stats.restaurantsLive > 0 && <Stat label="Restaurants live" value={String(stats.restaurantsLive)} />}
+                {stats.cuisinesCount > 0 && <Stat label="Cuisines" value={String(stats.cuisinesCount)} />}
               </dl>
             )}
           </div>

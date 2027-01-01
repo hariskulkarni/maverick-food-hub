@@ -46,7 +46,7 @@ export function CuisineCard({
       {/* Chunky corners on mobile (premium feel), tighter on desktop. */}
       <div className="relative overflow-hidden rounded-2xl md:rounded-xl border bg-card card-lift h-full">
         {/* Cover image with hover-zoom. */}
-        <div className="relative aspect-[16/9] md:h-52 bg-muted overflow-hidden">
+        <div className="relative aspect-[16/9] md:aspect-auto md:h-52 bg-muted overflow-hidden">
           <ImageWithFallback
             src={heroImage}
             alt={name}

@@ -183,7 +183,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
             name: restaurant.name,
             description: restaurant.tagline || `${restaurant.name} on ${brand.name}`,
             url: `${SITE}/r/${slug}`,
-            image: heroImage,
+            ...(heroImage ? { image: heroImage } : {}),
             ...(restaurant.cuisine ? { servesCuisine: restaurant.cuisine } : {}),
             address: {
               '@type': 'PostalAddress',
@@ -419,12 +419,12 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
       )}
 
       {/* ───────── Combos + Menu ─────────
-          max-w-full + overflow-x-hidden as a belt for the html/body braces:
+          overflow-x-hidden as a belt for the html/body braces:
           even if some sub-component overshoots, this section can't make the
           page scroll right on phones.
           When the branch is closed we dim this whole section so the menu reads
           as "browsable but inactive". The amber banner above explains why. */}
-      <section className={`container py-10 max-w-full overflow-x-hidden transition-opacity ${closedMenuClass}`} aria-disabled={isClosed}>
+      <section className={`container py-10 overflow-x-hidden transition-opacity ${closedMenuClass}`} aria-disabled={isClosed}>
         {cms.combos.enabled && combos.length > 0 && (
           <div className="mb-12">
             <div className="mb-5 reveal">
