@@ -86,9 +86,9 @@ async function ftsSearch(q: string, o: Required<SearchOpts>): Promise<SearchHit[
     )
     SELECT r.id, r.slug, r.title, r.summary, r."appArea", r.rank,
            c.slug AS "categorySlug", c.title AS "categoryTitle",
-           ts_headline(CASE WHEN r.language = 'hi' THEN 'simple'::regconfig ELSE 'english'::regconfig END,
+           ts_headline(CASE WHEN r.language = 'en' THEN 'english'::regconfig ELSE 'simple'::regconfig END,
                        r.title, q.query, ${TITLE_HL_OPTS}) AS "titleHl",
-           ts_headline(CASE WHEN r.language = 'hi' THEN 'simple'::regconfig ELSE 'english'::regconfig END,
+           ts_headline(CASE WHEN r.language = 'en' THEN 'english'::regconfig ELSE 'simple'::regconfig END,
                        regexp_replace(r.body, '\\((help:|https?:|/)[^)]*\\)|[#*\`>\\[\\]]', ' ', 'g'),
                        q.query, ${HEADLINE_OPTS}) AS snippet
     FROM ranked r CROSS JOIN q
@@ -145,7 +145,13 @@ function isMissingTrgm(e: unknown): boolean {
   return s.includes('42883') || /function (word_)?similarity/i.test(s);
 }
 
+/** In Telugu, a search that finds nothing is tried on the English articles: many are not translated yet. */
 export async function searchArticles(rawQuery: string | null | undefined, opts: SearchOpts): Promise<SearchResult> {
+  const found = await searchOne(rawQuery, opts);
+  return opts.language === 'te' && !found.hits.length && found.mode !== 'empty' ? searchOne(rawQuery, { ...opts, language: 'en' }) : found;
+}
+
+async function searchOne(rawQuery: string | null | undefined, opts: SearchOpts): Promise<SearchResult> {
   const query = normalizeQuery(rawQuery);
   if (!query || opts.audiences.length === 0) return { query, mode: 'empty', hits: [] };
   const o = { limit: Math.min(Math.max(opts.limit ?? 20, 1), 50), ...opts } as Required<SearchOpts>;
@@ -200,7 +206,7 @@ export async function refreshSearchVector(articleId: string): Promise<void> {
       setweight(to_tsvector(cfg.c, coalesce(a.title, '')), 'A') ||
       setweight(to_tsvector(cfg.c, coalesce(a.summary, '') || ' ' || array_to_string(a.tags, ' ')), 'B') ||
       setweight(to_tsvector(cfg.c, coalesce(a.body, '')), 'C')
-    FROM (SELECT CASE WHEN language = 'hi' THEN 'simple'::regconfig ELSE 'english'::regconfig END AS c
+    FROM (SELECT CASE WHEN language = 'en' THEN 'english'::regconfig ELSE 'simple'::regconfig END AS c
           FROM "HelpArticle" WHERE id = ${articleId}) cfg
     WHERE a.id = ${articleId}`;
 }

@@ -186,7 +186,7 @@ export function PayClient() {
           <img src={view.restaurant.logoUrl} alt="" width={56} height={56} referrerPolicy="no-referrer" className="size-14 shrink-0 rounded-xl border bg-white object-cover" />
         )}
         <div className="min-w-0">
-          <h1 className="break-words text-xl font-bold leading-tight">{view.restaurant.name}</h1>
+          <h1 className="break-words text-xl font-bold leading-tight" translate="no">{view.restaurant.name}</h1>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><PhoneCall className="size-4 shrink-0" aria-hidden /> You ordered this by phone</p>
         </div>
       </header>
@@ -218,7 +218,7 @@ export function PayClient() {
           <TimeLeft expiresAt={view.expiresAt} skew={skew} />
           <div className="space-y-3">
             <Button className="h-16 w-full text-lg font-bold" disabled={busy} onClick={() => void pay()}>
-              {busy ? <><Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> Opening payment…</> : `${local === 'idle' ? 'Pay' : 'Try again: pay'} ${exactMoney(view.total)}`}
+              {busy ? <><Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> Opening payment…</> : local === 'idle' ? `Pay ${exactMoney(view.total)}` : `Try again: pay ${exactMoney(view.total)}`}
             </Button>
             {view.methods.length > 0 && <p className="text-center text-sm text-muted-foreground">{view.methods.join(', ')}</p>}
             <p className="text-center text-sm">The restaurant starts cooking after you pay.</p>

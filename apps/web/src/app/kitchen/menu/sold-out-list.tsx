@@ -42,7 +42,7 @@ export function SoldOutList({ items: initial }: { items: Item[] }) {
           <ul className="divide-y">
             {shown.filter((i) => i.group === g).map((i) => (
               <li key={i.id} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm">
-                <span className={i.isAvailable ? '' : 'text-muted-foreground line-through'}>{i.name}</span>
+                <span className={i.isAvailable ? '' : 'text-muted-foreground line-through'} translate="no">{i.name}</span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   {i.isAvailable ? 'On sale' : 'Sold out'}
                   <Switch aria-label={`${i.name} on sale`} checked={i.isAvailable} disabled={busyId === i.id} onCheckedChange={(v) => toggle(i, v)} />

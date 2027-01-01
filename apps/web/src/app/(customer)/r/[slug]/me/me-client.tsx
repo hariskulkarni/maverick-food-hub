@@ -190,7 +190,7 @@ function HeroGreeting({ restaurant, user, initials }: { restaurant: RestaurantPr
             )}
             <div className="min-w-0">
               <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">My account at</div>
-              <div className="display text-lg md:text-xl font-semibold truncate">{restaurant.name}</div>
+              <div className="display text-lg md:text-xl font-semibold truncate" translate="no">{restaurant.name}</div>
             </div>
           </div>
           {/* Customer avatar with initials — symmetric with the tenant logo. */}
@@ -283,7 +283,7 @@ function MostOrderedCard({ items }: { items: MostOrderedProp[] }) {
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${it.isVeg ? 'bg-success' : 'bg-destructive'}`} />
                   </span>
-                  <h3 className="font-semibold text-sm truncate">{it.name}</h3>
+                  <h3 className="font-semibold text-sm truncate" translate="no">{it.name}</h3>
                 </div>
                 <div className="text-base font-semibold text-foreground">{money(it.price)}</div>
                 <div className="text-[11px] text-muted-foreground flex items-center gap-1 min-w-0">
@@ -339,7 +339,7 @@ function OffersCard({ coupons }: { coupons: CouponProp[] }) {
                       {c.percentOff != null && <Badge variant="secondary">{c.percentOff}% off</Badge>}
                       {c.flatOff != null && <Badge variant="secondary">{money(c.flatOff)} off</Badge>}
                     </div>
-                    {c.description && <div className="text-xs text-muted-foreground mt-1 line-clamp-2">{c.description}</div>}
+                    {c.description && <div className="text-xs text-muted-foreground mt-1 line-clamp-2" translate="no">{c.description}</div>}
                     {c.minOrderAmount != null && (
                       <div className="text-[11px] text-muted-foreground mt-0.5">Min order {money(c.minOrderAmount)}</div>
                     )}

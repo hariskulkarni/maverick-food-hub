@@ -334,7 +334,7 @@ export function AddressesClient({ addresses, editId = null, next = null }: Props
                       </div>
                     )}
                     {a.instructions && (
-                      <div className="mt-1 text-xs italic text-muted-foreground">{a.instructions}</div>
+                      <div className="mt-1 text-xs italic text-muted-foreground" translate="no">{a.instructions}</div>
                     )}
                   </div>
                 </div>

@@ -10,6 +10,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Home, Wallet, FileCheck2, CalendarClock, GraduationCap, LifeBuoy, UserRound, LogOut, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { LanguageSwitch } from '@/i18n/provider';
 import { BrandMark } from '@/components/brand-mark';
 import { cn } from '@/lib/utils';
 import { SESSION_ENDED_URL } from '../_lib/api';
@@ -92,8 +93,9 @@ export function PortalShell({
                   {riderName.trim().charAt(0).toUpperCase() || 'R'}
                 </span>
               )}
-              <span className="hidden max-w-[12rem] truncate text-sm font-medium sm:inline">{riderName}</span>
+              <span className="hidden max-w-[12rem] truncate text-sm font-medium sm:inline" translate="no">{riderName}</span>
             </Link>
+            <LanguageSwitch />
             <button
               type="button"
               onClick={onSignOut}

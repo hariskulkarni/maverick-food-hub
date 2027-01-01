@@ -74,8 +74,8 @@ export default async function PayoutRulesPage() {
               {history.map((h) => (
                 <tr key={h.id} className={h.id === rule?.id ? 'bg-success/5' : ''}>
                   <td className="px-4 py-3">
-                    <div className="font-medium">{h.name}</div>
-                    {h.notes && <div className="text-[11px] text-muted-foreground line-clamp-1">{h.notes}</div>}
+                    <div className="font-medium" translate="no">{h.name}</div>
+                    {h.notes && <div className="text-[11px] text-muted-foreground line-clamp-1" translate="no">{h.notes}</div>}
                   </td>
                   <td className="px-4 py-3 font-mono text-xs">
                     ₹{Number(h.baseAmount).toFixed(0)} + ₹{Number(h.perKmAmount).toFixed(0)}/km

@@ -111,7 +111,7 @@ export default async function PlatformQrPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <div className="font-semibold text-base">{g.restaurant.name}</div>
+                    <div className="font-semibold text-base" translate="no">{g.restaurant.name}</div>
                     {!g.hasRestaurantQr && (
                       <Badge variant="muted" className="border-warning/40 bg-warning/10 text-warning">No restaurant QR</Badge>
                     )}

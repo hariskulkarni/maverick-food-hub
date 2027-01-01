@@ -137,7 +137,7 @@ export default async function DineInLandingPage() {
                     {r.name}
                   </div>
                 </Link>
-                {r.tagline && <p className="mt-1 text-xs md:text-sm text-muted-foreground line-clamp-2">{r.tagline}</p>}
+                {r.tagline && <p className="mt-1 text-xs md:text-sm text-muted-foreground line-clamp-2" translate="no">{r.tagline}</p>}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                   {r.city && (

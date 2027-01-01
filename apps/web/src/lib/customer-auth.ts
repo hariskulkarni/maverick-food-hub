@@ -51,42 +51,11 @@ export function formatIndianMobile(input: string): string {
   return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
 }
 
-/** Keep only digits, capped at the OTP length. */
-export function sanitizeOtp(input: string): string {
-  return input.replace(/\D/g, '').slice(0, OTP_LENGTH);
-}
-
-/**
- * Apply one keystroke or paste into the segmented OTP field.
- * `index` is the box the input landed in; `raw` is what that box received
- * (one character, or a whole pasted / autofilled code).
- * Returns the new code and which box should take focus next.
- */
-export function applyOtpInput(code: string, index: number, raw: string, length = OTP_LENGTH): { code: string; focus: number } {
-  const digits = raw.replace(/\D/g, '');
-  if (!digits) return { code, focus: index };
-  // A whole code (paste, SMS autofill) replaces everything; part of one fills from the box it landed in.
-  const chars = code.padEnd(length, ' ').split('');
-  let i = digits.length === length ? 0 : Math.max(0, Math.min(index, length - 1));
-  for (const ch of digits) {
-    if (i >= length) break;
-    chars[i] = ch;
-    i += 1;
-  }
-  const next = chars.join('').replace(/\s+$/, '');
-  return { code: next, focus: Math.min(i, length - 1) };
-}
-
-/** Backspace in box `index`: clear it, or step back and clear the previous one. */
-export function applyOtpBackspace(code: string, index: number, length = OTP_LENGTH): { code: string; focus: number } {
-  const chars = code.padEnd(length, ' ').split('');
-  if (chars[index] && chars[index] !== ' ') {
-    chars[index] = ' ';
-    return { code: chars.join('').replace(/\s+$/, ''), focus: index };
-  }
-  const prev = Math.max(0, index - 1);
-  chars[prev] = ' ';
-  return { code: chars.join('').replace(/\s+$/, ''), focus: prev };
+/** The code in a message or in copied text: a number of exactly `length` digits ("654-321" too), else null. */
+export function codeInText(text: string | null | undefined, length = OTP_LENGTH): string | null {
+  const digits = (text ?? '').split(/\D+/).filter(Boolean);
+  const all = digits.join('');
+  return digits.find((n) => n.length === length) ?? (all.length === length ? all : null);
 }
 
 /** True once every box holds a digit. */

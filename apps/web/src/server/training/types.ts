@@ -25,7 +25,7 @@ export const TRAINING_CATEGORIES = [
 ] as const;
 export type TrainingCategoryV2 = (typeof TRAINING_CATEGORIES)[number];
 
-export const TRAINING_LANGUAGES = ['en', 'hi'] as const;
+export const TRAINING_LANGUAGES = ['en', 'hi', 'te'] as const;
 export type TrainingLanguage = (typeof TRAINING_LANGUAGES)[number];
 
 export interface LessonTranslation {
@@ -55,7 +55,7 @@ export interface LessonInput {
   mediaUrl?: string | null;
   /** CHECKLIST items. */
   checklistItems?: string[];
-  translations?: { hi?: LessonTranslation };
+  translations?: { hi?: LessonTranslation; te?: LessonTranslation };
 }
 
 /** Authoring / seed shape for one multiple-choice question (single answer). */
@@ -66,7 +66,7 @@ export interface QuestionInput {
   /** 0-based index into `options`. */
   correctIndex: number;
   explanation?: string | null;
-  translations?: { hi?: QuestionTranslation };
+  translations?: { hi?: QuestionTranslation; te?: QuestionTranslation };
 }
 
 /** One starter module in the Flavrly seed library. */
@@ -90,7 +90,7 @@ export interface SeedModule {
   retakeCooldownMin: number;
   /** Days a learner has to finish a required module before it shows as overdue. */
   dueDays: number;
-  translations?: { hi?: ModuleTranslation };
+  translations?: { hi?: ModuleTranslation; te?: ModuleTranslation };
   lessons: LessonInput[];
   questions: QuestionInput[];
 }

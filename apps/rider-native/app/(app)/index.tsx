@@ -406,7 +406,7 @@ export default function DashboardScreen() {
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Text style={styles.greeting}>Welcome back,</Text>
-            <Text style={styles.name}>{firstName}</Text>
+            <Text translate="no" style={styles.name}>{firstName}</Text>
             {me ? (
               <View style={styles.riderTypeBadge}>
                 <Ionicons

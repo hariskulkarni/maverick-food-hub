@@ -10,7 +10,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { apiRequest } from './api';
 
-export type HelpLang = 'en' | 'hi';
+export type HelpLang = 'en' | 'hi' | 'te';
+export const HELP_LANGS: { code: HelpLang; short: string; read: string }[] = [
+  { code: 'en', short: 'EN', read: 'Read in English' },
+  { code: 'te', short: 'తె', read: 'తెలుగులో చదవండి' },
+  { code: 'hi', short: 'हिं', read: 'हिंदी में पढ़ें' },
+];
 
 export type Inline =
   | { t: 'text' | 'bold' | 'italic' | 'code'; v: string }

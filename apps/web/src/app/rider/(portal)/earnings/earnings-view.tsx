@@ -102,7 +102,7 @@ export function EarningsView() {
                     </div>
                     <span className="text-sm font-semibold">{rupees(i.bonusAmount)} bonus</span>
                   </div>
-                  {i.description && <p className="mt-1 text-xs text-muted-foreground">{i.description}</p>}
+                  {i.description && <p className="mt-1 text-xs text-muted-foreground" translate="no">{i.description}</p>}
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                     <div className={cn('h-full rounded-full', i.achieved ? 'bg-success' : 'bg-primary')} style={{ width: `${pct}%` }} />
                   </div>

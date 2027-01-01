@@ -35,6 +35,8 @@ interface LessonDraft {
   hiTitle: string;
   hiBody: string;
   hiChecklist: string;
+  /** Languages this form does not show: kept when saving. */
+  other: object;
 }
 interface QuestionDraft {
   key: string;
@@ -46,6 +48,8 @@ interface QuestionDraft {
   hiPrompt: string;
   hiOptions: string[];
   hiExplanation: string;
+  /** Languages this form does not show: kept when saving. */
+  other: object;
 }
 
 const KIND_META: Record<Kind, { label: string; icon: typeof FileText }> = {
@@ -63,14 +67,14 @@ function toLessonDraft(l: EditorModule['lessons'][number]): LessonDraft {
   const hi = (l.translations as any)?.hi ?? {};
   return {
     key: key(), id: l.id, kind: l.kind as Kind, title: l.title, body: l.body, mediaUrl: l.mediaUrl ?? '',
-    checklist: (l.checklistItems ?? []).join('\n'), hiTitle: hi.title ?? '', hiBody: hi.body ?? '', hiChecklist: (hi.checklistItems ?? []).join('\n'),
+    checklist: (l.checklistItems ?? []).join('\n'), hiTitle: hi.title ?? '', hiBody: hi.body ?? '', hiChecklist: (hi.checklistItems ?? []).join('\n'), other: l.translations ?? {},
   };
 }
 function toQuestionDraft(q: EditorModule['questions'][number]): QuestionDraft {
   const hi = (q.translations as any)?.hi ?? {};
   return {
     key: key(), id: q.id, prompt: q.prompt, options: [...q.options], correctIndex: q.correctIndex, explanation: q.explanation ?? '',
-    hiPrompt: hi.prompt ?? '', hiOptions: q.options.map((_, i) => hi.options?.[i] ?? ''), hiExplanation: hi.explanation ?? '',
+    hiPrompt: hi.prompt ?? '', hiOptions: q.options.map((_, i) => hi.options?.[i] ?? ''), hiExplanation: hi.explanation ?? '', other: q.translations ?? {},
   };
 }
 
@@ -123,7 +127,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
       maxAttempts: s.maxAttempts.trim() === '' ? null : num(s.maxAttempts, 3),
       retakeCooldownMin: num(s.retakeCooldownMin, 0),
       dueDays: num(s.dueDays, 7),
-      translations: { hi: { title: s.hiTitle.trim() || undefined, summary: s.hiSummary.trim() || undefined } },
+      translations: { ...(saved.translations as object | null), hi: { title: s.hiTitle.trim() || undefined, summary: s.hiSummary.trim() || undefined } },
       lessons: lessons.map((l) => ({
         id: l.id,
         kind: l.kind,
@@ -131,7 +135,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
         body: l.body,
         mediaUrl: l.kind === 'IMAGE' || l.kind === 'VIDEO' ? l.mediaUrl.trim() || null : null,
         checklistItems: l.kind === 'CHECKLIST' ? lines(l.checklist) : undefined,
-        translations: { hi: { title: l.hiTitle.trim() || undefined, body: l.hiBody.trim() || undefined, checklistItems: lines(l.hiChecklist).length ? lines(l.hiChecklist) : undefined } },
+        translations: { ...l.other, hi: { title: l.hiTitle.trim() || undefined, body: l.hiBody.trim() || undefined, checklistItems: lines(l.hiChecklist).length ? lines(l.hiChecklist) : undefined } },
       })),
       questions: questions.map((q) => ({
         id: q.id,
@@ -140,6 +144,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
         correctIndex: q.correctIndex,
         explanation: q.explanation.trim() || null,
         translations: {
+          ...q.other,
           hi: {
             prompt: q.hiPrompt.trim() || undefined,
             options: q.hiOptions.some((o) => o.trim()) ? q.hiOptions.map((o) => o.trim()) : undefined,
@@ -280,7 +285,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
                   const Icon = KIND_META[k].icon;
                   return (
                     <Button key={k} type="button" size="sm" variant="outline" onClick={() => {
-                      const d: LessonDraft = { key: key(), kind: k, title: '', body: '', mediaUrl: '', checklist: '', hiTitle: '', hiBody: '', hiChecklist: '' };
+                      const d: LessonDraft = { key: key(), kind: k, title: '', body: '', mediaUrl: '', checklist: '', hiTitle: '', hiBody: '', hiChecklist: '', other: {} };
                       setLessons((ls) => [...ls, d]); setOpenLesson(d.key); setDirty(true);
                     }}>
                       <Plus className="size-3.5" /><Icon className="size-3.5" /> {KIND_META[k].label}
@@ -362,7 +367,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="flex items-center gap-2 font-semibold"><HelpCircle className="size-4" /> Quiz ({questions.length} questions)</h2>
               <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => {
-                setQuestions((qs) => [...qs, { key: key(), prompt: '', options: ['', '', ''], correctIndex: 0, explanation: '', hiPrompt: '', hiOptions: ['', '', ''], hiExplanation: '' }]);
+                setQuestions((qs) => [...qs, { key: key(), prompt: '', options: ['', '', ''], correctIndex: 0, explanation: '', hiPrompt: '', hiOptions: ['', '', ''], hiExplanation: '', other: {} }]);
                 setDirty(true);
               }}>
                 <Plus className="size-3.5" /> Question

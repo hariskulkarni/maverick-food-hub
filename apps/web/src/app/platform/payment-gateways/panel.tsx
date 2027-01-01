@@ -91,7 +91,7 @@ export function PaymentGatewaysPanel({ demo }: { demo: boolean }) {
               <Info className="size-4 mt-0.5 shrink-0" />
               <div>
                 This is a child outlet. If you leave its gateway disconnected it automatically
-                transacts on <strong>{parent.name}</strong>’s credentials, and money settles to
+                transacts on <strong translate="no">{parent.name}</strong>’s credentials, and money settles to
                 that account. Connect one here only if this outlet needs to settle separately.
               </div>
             </div>

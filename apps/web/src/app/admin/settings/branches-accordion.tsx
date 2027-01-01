@@ -32,7 +32,7 @@ export function BranchesAccordion({ branches }: { branches: BranchData[] }) {
               className="flex w-full items-center justify-between gap-3 rounded-lg p-4 text-left transition-colors hover:bg-accent sm:p-5"
             >
               <div className="min-w-0">
-                <div className="truncate font-medium">{b.name}</div>
+                <div className="truncate font-medium" translate="no">{b.name}</div>
                 <div className="truncate text-xs text-muted-foreground">{address}</div>
               </div>
               <div className="flex shrink-0 items-center gap-3">

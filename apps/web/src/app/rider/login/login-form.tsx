@@ -11,7 +11,9 @@ import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { useSmsCode } from '@/hooks/use-sms-code';
+import { OtpField } from '@/components/auth/customer/otp-field';
+import { OTP_LENGTH } from '@/lib/customer-auth';
+import { listenForSmsCode } from '@/lib/sms-code';
 import { errorMessage } from '../_lib/api';
 import { inputCls } from '../_components/bits';
 import { ApplicationStatus } from './application-status';
@@ -57,7 +59,6 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const phone = `+91${digits}`;
-  useSmsCode(setCode, { waiting: step === 'code' && !busy, min: 4, max: 8 });
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -70,6 +71,7 @@ export function LoginForm() {
     if (digits.length !== 10 || busy) return;
     setBusy(true);
     setError(null);
+    listenForSmsCode();
     const r = await postJson('/api/rider/auth/request-otp', { phone });
     setBusy(false);
     if (r.ok) {
@@ -91,12 +93,11 @@ export function LoginForm() {
     }
   }
 
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    if (code.length < 4 || busy) return;
+  async function verify(typed = code) {
+    if (typed.length !== OTP_LENGTH || busy) return;
     setBusy(true);
     setError(null);
-    const r = await postJson('/api/rider/web/session', { phone, code });
+    const r = await postJson('/api/rider/web/session', { phone, code: typed });
     if (r.ok) {
       router.replace('/rider');
       router.refresh();
@@ -141,7 +142,7 @@ export function LoginForm() {
             </Button>
           </form>
         ) : (
-          <form onSubmit={verify} className="space-y-4">
+          <form onSubmit={(e) => { e.preventDefault(); void verify(); }} className="space-y-4">
             <button
               type="button"
               onClick={() => {
@@ -154,16 +155,9 @@ export function LoginForm() {
             </button>
             <div>
               <Label htmlFor="rider-code">Code sent to +91 {digits}</Label>
-              <input
-                id="rider-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                className={cn(inputCls, 'mt-1 text-center text-xl tracking-[0.4em]')}
-                maxLength={8}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                autoFocus
-              />
+              <div className="mt-1">
+                <OtpField id="rider-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
+              </div>
               {devCode && (
                 <p
                   role="status"
@@ -175,7 +169,7 @@ export function LoginForm() {
               )}
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={code.length < 4 || busy}>
+            <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={code.length < OTP_LENGTH || busy}>
               {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Verify and sign in
             </Button>
             <button

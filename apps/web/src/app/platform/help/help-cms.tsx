@@ -42,7 +42,7 @@ interface Category {
 interface Article {
   id: string;
   slug: string;
-  language: 'en' | 'hi';
+  language: 'en' | 'hi' | 'te';
   title: string;
   summary: string;
   body: string;
@@ -267,7 +267,7 @@ function ArticleEditor({ article, categories, onClose }: { article: Article | nu
   const [current, setCurrent] = useState<Article | null>(article);
   const [form, setForm] = useState({
     slug: article?.slug ?? '',
-    language: article?.language ?? ('en' as 'en' | 'hi'),
+    language: article?.language ?? ('en' as 'en' | 'hi' | 'te'),
     title: article?.title ?? '',
     summary: article?.summary ?? '',
     body: article?.body ?? '',
@@ -389,9 +389,10 @@ function ArticleEditor({ article, categories, onClose }: { article: Article | nu
             </select>
           </Field>
           <Field label="Language">
-            <select value={form.language} onChange={(e) => set('language', e.target.value as 'en' | 'hi')} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+            <select value={form.language} onChange={(e) => set('language', e.target.value as 'en' | 'hi' | 'te')} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
               <option value="en">English</option>
               <option value="hi">Hindi</option>
+              <option value="te">Telugu</option>
             </select>
           </Field>
           <Field label="Audience" className="md:col-span-2">

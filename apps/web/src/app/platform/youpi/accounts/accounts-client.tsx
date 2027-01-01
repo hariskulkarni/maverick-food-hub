@@ -107,7 +107,7 @@ export function AccountsClient({ currentUserId, restaurants, pendingVpa, account
               {pendingVpa.map((p) => (
                 <li key={p.restaurantId} className="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <div className="min-w-0">
-                    <div className="font-medium">{p.restaurantName}</div>
+                    <div className="font-medium" translate="no">{p.restaurantName}</div>
                     <div className="text-xs text-muted-foreground break-all">
                       Current: {p.currentReceivingVpa ?? '—'} → Requested: <span className="font-mono">{p.pendingReceivingVpa}</span> · {when(p.requestedAt)}
                     </div>
@@ -173,7 +173,7 @@ export function AccountsClient({ currentUserId, restaurants, pendingVpa, account
                 <li key={a.id} className="py-3 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 text-sm">
-                      <div className="font-medium">{a.restaurantName}</div>
+                      <div className="font-medium" translate="no">{a.restaurantName}</div>
                       <div className="text-xs text-muted-foreground break-all">
                         <span className="font-mono">{a.vpa}</span> · merchant <span className="font-mono">{a.gatewayMerchantId}</span>
                       </div>

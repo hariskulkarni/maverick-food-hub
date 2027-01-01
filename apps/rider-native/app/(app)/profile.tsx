@@ -22,6 +22,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { api, API_BASE, ApiError, type KycDoc, type KycGating, type RiderMe } from '../../lib/api';
 import { growth, type TierName } from '../../lib/api-growth';
 import { useAuth } from '../../lib/auth';
+import { LanguageSwitch } from '../../components/language-switch';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 import { DocumentViewer, type ViewableDoc } from '../../components/document-viewer';
 import { TierBadge } from '../../components/tier-badge';
@@ -326,7 +327,7 @@ export default function ProfileScreen() {
                   maxLength={80}
                 />
               ) : (
-                <Text style={styles.name}>{name}</Text>
+                <Text translate="no" style={styles.name}>{name}</Text>
               )}
               <Text style={styles.phone}>{rider?.phone ?? 'No phone on file'}</Text>
               {me ? (
@@ -392,6 +393,9 @@ export default function ProfileScreen() {
         </View>
 
         {/* KYC */}
+        <Text style={styles.sectionLabel}>LANGUAGE</Text>
+        <LanguageSwitch />
+
         <Text style={styles.sectionLabel}>MY DOCUMENTS</Text>
         {gating && !gating.canGoOnline && gating.message ? (
           <View style={styles.gateCard}>

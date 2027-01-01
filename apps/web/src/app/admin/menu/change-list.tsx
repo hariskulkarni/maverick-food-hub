@@ -52,7 +52,7 @@ export function ChangeList({ entries, problems = [], left = [], unchanged = [] }
             return (
               <li key={i} className="space-y-1 px-3 py-2">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 break-words"><span className="font-medium">{l.name}</span>{l.category && <span className="text-xs text-muted-foreground"> · {l.category}</span>}</span>
+                  <span className="min-w-0 break-words"><span className="font-medium" translate="no">{l.name}</span>{l.category && <span className="text-xs text-muted-foreground"> · {l.category}</span>}</span>
                   <Badge variant={variant} className="shrink-0 text-[10px]">{label}</Badge>
                 </div>
                 {l.entry?.edited && <p className="text-xs font-medium text-warning">Changed again since. Those later changes to the same details are lost.</p>}

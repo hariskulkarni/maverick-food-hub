@@ -218,7 +218,7 @@ export function ItemCustomizeModal({
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${item.isVeg ? 'bg-success' : 'bg-destructive'}`} />
                 </span>
-                <h3 className="display text-lg font-semibold truncate">{item.name}</h3>
+                <h3 className="display text-lg font-semibold truncate" translate="no">{item.name}</h3>
                 {(item.spicyLevel ?? 0) >= 2 && (
                   <span className="inline-flex items-center text-destructive" title={`Spicy ${item.spicyLevel}/3`}>
                     <Flame className="size-3.5" />
@@ -267,7 +267,7 @@ export function ItemCustomizeModal({
                         >
                           {checked && <span className="size-2 rounded-full bg-primary" />}
                         </span>
-                        <span className="truncate text-sm font-medium">{v.name}</span>
+                        <span className="truncate text-sm font-medium" translate="no">{v.name}</span>
                         {!v.isAvailable && <span className="text-[11px] text-muted-foreground">Unavailable</span>}
                       </span>
                       <span className="shrink-0 text-sm font-semibold font-tabular-nums">{money(v.price)}</span>
@@ -332,7 +332,7 @@ export function ItemCustomizeModal({
                               ? <span className="size-2 rounded-full bg-primary-foreground" />
                               : <span className="text-[10px] font-bold leading-none">✓</span>)}
                           </span>
-                          <span className="truncate text-sm font-medium">{o.name}</span>
+                          <span className="truncate text-sm font-medium" translate="no">{o.name}</span>
                           {!o.isAvailable && <span className="text-[11px] text-muted-foreground">Unavailable</span>}
                         </span>
                         {o.priceDelta !== 0 && (

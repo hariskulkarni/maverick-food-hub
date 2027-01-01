@@ -192,7 +192,7 @@ export function AddonsDialog({ branchId, categories, items, initialItemIds, onCl
                       <summary className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm">
                         <input type="checkbox" className="size-5 shrink-0 accent-primary" aria-label={`All dishes in ${c.name}`} checked={on === mine.length}
                           ref={(el) => { if (el) el.indeterminate = on > 0 && on < mine.length; }} onClick={(e) => e.stopPropagation()} onChange={(e) => toggle(mine.map((i) => i.id), e.target.checked)} />
-                        <span className="min-w-0 flex-1 break-words font-medium">{c.name}</span>
+                        <span className="min-w-0 flex-1 break-words font-medium" translate="no">{c.name}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">{on} of {mine.length}</span>
                       </summary>
                       {mine.map((i) => (

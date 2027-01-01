@@ -376,7 +376,7 @@ function Bubble({ message }: { message: Message }) {
         >
           {fromRider ? message.senderName ?? 'Rider' : message.senderName ?? 'Platform Ops'}
         </div>
-        <p className="whitespace-pre-wrap">{message.body}</p>
+        <p className="whitespace-pre-wrap" translate="no">{message.body}</p>
         <div
           className={`mt-1 text-[10px] ${
             fromRider ? 'text-muted-foreground' : 'text-primary-foreground/70'

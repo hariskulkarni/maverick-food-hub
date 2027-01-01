@@ -25,7 +25,7 @@ export function AssignRiderDialog({ orderId, onClose }: { orderId: string; onClo
           {candidates?.map((c) => (
             <li key={c.riderId} className="flex items-center justify-between py-3">
               <div>
-                <div className="font-medium">{c.riderName}</div>
+                <div className="font-medium" translate="no">{c.riderName}</div>
                 <div className="text-xs text-muted-foreground">~{c.distanceKm} km · load {c.currentLoad} · ⭐ {c.rating.toFixed(1)}</div>
               </div>
               <Button

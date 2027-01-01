@@ -56,7 +56,7 @@ export function FeedbackLinkClient({ ctx, initialRating = 0 }: { ctx: FeedbackCo
           <img src={ctx.restaurant.logoUrl} alt="" className="size-12 shrink-0 rounded-xl border object-cover" />
         ) : null}
         <div className="min-w-0">
-          <h1 className="text-xl font-bold leading-tight">{ctx.restaurant.name}</h1>
+          <h1 className="text-xl font-bold leading-tight" translate="no">{ctx.restaurant.name}</h1>
           <p className="text-sm text-muted-foreground">
             {ctx.order ? `How was your order ${ctx.order.code}?` : 'How was your visit?'}
           </p>

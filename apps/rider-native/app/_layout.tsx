@@ -25,6 +25,7 @@ import { AuthProvider, useAuth } from '../lib/auth';
 // task exists when the OS relaunches the app in the background to deliver GPS.
 import '../lib/background-location';
 import '../lib/crash-reporter'; // uncaught JS errors / crashes → observability beacon
+import { useLang } from '../lib/i18n';
 import { logError } from '../lib/bug-log';
 import { colors, spacing, radius, font } from '../lib/theme';
 import { useAppUpdate } from '../lib/app-update';
@@ -98,12 +99,14 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // Another language: draw every screen again.
+  const lang = useLang();
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <StatusBar style="dark" />
-        <RootNavigator />
-        <BugReport />
+        <RootNavigator key={lang} />
+        <BugReport key={`bug-${lang}`} />
       </AuthProvider>
     </SafeAreaProvider>
   );

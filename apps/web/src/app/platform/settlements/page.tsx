@@ -58,7 +58,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
         <>
           {/* Identity strip */}
           <div className="text-xs text-muted-foreground flex flex-wrap gap-x-6 gap-y-1">
-            <span><strong className="text-foreground">{report.restaurant.name}</strong></span>
+            <span><strong className="text-foreground" translate="no">{report.restaurant.name}</strong></span>
             {report.restaurant.gstin && <span>GSTIN: {report.restaurant.gstin}</span>}
             {report.restaurant.pan && <span>PAN: {report.restaurant.pan}</span>}
             <span>Commission: {report.restaurant.commissionPct}%</span>

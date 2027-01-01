@@ -227,7 +227,7 @@ function StripSection({
                   )}
                 </div>
                 <div className="p-2 flex flex-col flex-1 min-w-0">
-                  <div className="text-xs font-medium leading-snug line-clamp-2 flex-1 break-words">{s.name}</div>
+                  <div className="text-xs font-medium leading-snug line-clamp-2 flex-1 break-words" translate="no">{s.name}</div>
                   <div className="mt-1.5 flex items-center justify-between gap-1">
                     <div className="text-xs font-semibold">{money(s.price)}</div>
                     {/* White "sticker" Add button matching MenuItemCard — primary

@@ -84,8 +84,8 @@ export default async function QrPosterPage({ params }: { params: Promise<{ id: s
         <div className="h-full flex flex-col items-center justify-between p-12 text-center">
           {/* Top: brand + campaign name */}
           <div className="w-full">
-            <div className="text-xs uppercase tracking-[0.3em] text-zinc-500">{restaurant.name}</div>
-            <h1 className="mt-3 text-4xl font-bold leading-tight">{campaign.name}</h1>
+            <div className="text-xs uppercase tracking-[0.3em] text-zinc-500" translate="no">{restaurant.name}</div>
+            <h1 className="mt-3 text-4xl font-bold leading-tight" translate="no">{campaign.name}</h1>
             <p className="mt-3 text-xl font-medium text-zinc-800">{discountHeadline}</p>
           </div>
 

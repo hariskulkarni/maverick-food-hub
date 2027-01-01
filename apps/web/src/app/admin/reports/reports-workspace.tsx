@@ -71,7 +71,7 @@ export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boo
       <p className="text-sm text-muted-foreground">
         {report.rollup
           ? <>Downloads cover <span className="font-medium">your whole group</span>: {report.ctx.restaurants.map((r) => r.name).join(', ')}.</>
-          : <>Downloads cover <span className="font-medium">{restaurant.name}</span> only{ids.length > 1 ? `, all ${ids.length} outlets together` : ''}.</>}
+          : <>Downloads cover <span className="font-medium" translate="no">{restaurant.name}</span> only{ids.length > 1 ? `, all ${ids.length} outlets together` : ''}.</>}
       </p>
       <ReportRangePicker apiBase="/api/admin/reports" reports={REPORTS} />
 
@@ -112,11 +112,11 @@ export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boo
       <div className="grid gap-4 md:grid-cols-2">
         <Card><CardContent className="p-5">
           <h3 className="font-semibold mb-3">Best sellers</h3>
-          <ul className="text-sm divide-y">{bs.map((b) => <li key={b.name} className="flex justify-between py-2"><span>{b.name}</span><span>{b.qty}</span></li>)}</ul>
+          <ul className="text-sm divide-y">{bs.map((b) => <li key={b.name} className="flex justify-between py-2"><span translate="no">{b.name}</span><span>{b.qty}</span></li>)}</ul>
         </CardContent></Card>
         <Card><CardContent className="p-5">
           <h3 className="font-semibold mb-3">Least sellers</h3>
-          <ul className="text-sm divide-y">{ls.map((b) => <li key={b.name} className="flex justify-between py-2"><span>{b.name}</span><span>{b.qty}</span></li>)}</ul>
+          <ul className="text-sm divide-y">{ls.map((b) => <li key={b.name} className="flex justify-between py-2"><span translate="no">{b.name}</span><span>{b.qty}</span></li>)}</ul>
         </CardContent></Card>
       </div>
 
@@ -141,7 +141,7 @@ export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boo
           </thead>
           <tbody>
             {rp.map((r) => (
-              <tr key={r.riderId} className="border-t"><td className="py-2">{r.name}</td><td>{r.completed}</td><td>{r.failed}</td><td>{r.avgDeliveryMin}</td><td>{r.rating.toFixed(1)}</td></tr>
+              <tr key={r.riderId} className="border-t"><td className="py-2" translate="no">{r.name}</td><td>{r.completed}</td><td>{r.failed}</td><td>{r.avgDeliveryMin}</td><td>{r.rating.toFixed(1)}</td></tr>
             ))}
           </tbody>
         </table>

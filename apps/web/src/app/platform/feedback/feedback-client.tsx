@@ -128,7 +128,7 @@ export function FeedbackClient({ initial }: { initial: { overall: SummaryBucket;
                       )}
                       {sortedRestaurants.map((r) => (
                         <tr key={r.restaurantId} className="hover:bg-muted/30">
-                          <td className="px-4 py-3 font-medium">{r.name}</td>
+                          <td className="px-4 py-3 font-medium" translate="no">{r.name}</td>
                           <td className="px-4 py-3 text-right tabular-nums">{r.count}</td>
                           <td className="px-4 py-3 text-right tabular-nums">{fmtAvg(r.avgFood)}</td>
                           <td className="px-4 py-3 text-right tabular-nums">{fmtAvg(r.avgDelivery)}</td>
@@ -153,7 +153,7 @@ export function FeedbackClient({ initial }: { initial: { overall: SummaryBucket;
                   )}
                   {topLow.filter((r) => r.lowOverallCount > 0).map((r) => (
                     <li key={r.restaurantId} className="flex items-center justify-between">
-                      <span className="truncate">{r.name}</span>
+                      <span className="truncate" translate="no">{r.name}</span>
                       <Badge variant="destructive" className="text-[10px]">{r.lowOverallCount}</Badge>
                     </li>
                   ))}
@@ -194,7 +194,7 @@ export function FeedbackClient({ initial }: { initial: { overall: SummaryBucket;
                     )}
                     {sortedRiders.map((r) => (
                       <tr key={r.riderId} className="hover:bg-muted/30">
-                        <td className="px-4 py-3 font-medium">{r.name}</td>
+                        <td className="px-4 py-3 font-medium" translate="no">{r.name}</td>
                         <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{r.phone ?? '—'}</td>
                         <td className="px-4 py-3 text-right tabular-nums">{r.count}</td>
                         <td className="px-4 py-3 text-right tabular-nums">{fmtAvg(r.avgDelivery)}</td>

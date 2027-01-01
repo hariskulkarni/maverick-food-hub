@@ -40,7 +40,7 @@ export function OrderCard({ order: o, now, screen, isNew, accent, accentBorder, 
         <div className="flex items-center justify-between">
           <div>
             <div className="font-mono font-semibold text-base">{o.code}</div>
-            {screen.showCustomer && <div className="text-xs text-muted-foreground">{o.customer.name}</div>}
+            {screen.showCustomer && <div className="text-xs text-muted-foreground" translate="no">{o.customer.name}</div>}
           </div>
           <div className={cn('shrink-0 whitespace-nowrap text-sm font-medium', age === 'red' && 'text-destructive', age === 'yellow' && 'rounded bg-warning px-1.5 text-warning-foreground')}>
             {age !== 'ok' && <AlertTriangle className="inline size-4 mr-1" />}

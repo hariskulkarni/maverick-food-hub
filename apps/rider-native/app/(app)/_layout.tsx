@@ -24,6 +24,7 @@ import { useBatchInvitations } from '../../lib/use-batch-invitations';
 import { IncomingOrderPopup } from '../../components/incoming-order-popup';
 import { BatchInvitationModal } from '../../components/batch-invitation-modal';
 import { api, ApiError } from '../../lib/api';
+import { t } from '../../lib/i18n';
 import { colors } from '../../lib/theme';
 
 const ONLINE_POLL_MS = 15_000;
@@ -115,7 +116,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: t('Home'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home" color={color as string} size={size} />
           ),
@@ -124,7 +125,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="pool"
         options={{
-          title: 'Orders',
+          title: t('Orders'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="bicycle" color={color as string} size={size} />
           ),
@@ -133,7 +134,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="activity"
         options={{
-          title: 'Activity',
+          title: t('Activity'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="time" color={color as string} size={size} />
           ),
@@ -142,7 +143,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="earnings"
         options={{
-          title: 'Earnings',
+          title: t('Earnings'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="wallet" color={color as string} size={size} />
           ),
@@ -151,7 +152,7 @@ export default function AppLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t('Profile'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" color={color as string} size={size} />
           ),

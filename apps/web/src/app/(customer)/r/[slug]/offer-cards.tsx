@@ -170,7 +170,7 @@ function OfferCard({ offer }: { offer: OfferCardData }) {
           <div className="text-sm font-semibold opacity-90">OFF</div>
         </div>
 
-        <div className="mt-3 font-semibold text-base leading-snug line-clamp-1">{offer.name}</div>
+        <div className="mt-3 font-semibold text-base leading-snug line-clamp-1" translate="no">{offer.name}</div>
         {subtitle && (
           <div className="mt-1 text-xs opacity-90 leading-snug line-clamp-2">{subtitle}</div>
         )}

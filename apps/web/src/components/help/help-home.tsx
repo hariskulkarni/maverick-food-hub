@@ -8,6 +8,8 @@ import { useEffect, useState } from 'react';
 import { Search, ChevronRight, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import type { CategoryDto } from '@/server/help/articles';
+import { useLocale } from '@/i18n/provider';
+import type { HelpLanguageCode } from './languages';
 import { Highlighted } from './help-markdown-view';
 
 interface Hit {
@@ -28,7 +30,7 @@ export function HelpHome({
 }: {
   categories: CategoryDto[];
   basePath: string;
-  lang: 'en' | 'hi';
+  lang: HelpLanguageCode;
   searchPlaceholder?: string;
   /** Help API root — '/api/rider/help' for the rider portal (rider audience). */
   apiBase?: string;
@@ -66,7 +68,8 @@ export function HelpHome({
     };
   }, [q, lang, apiBase]);
 
-  const suffix = lang === 'hi' ? '?lang=hi' : '';
+  // Without ?lang= an article opens in the reader's own language.
+  const suffix = lang === useLocale() ? '' : `?lang=${lang}`;
 
   return (
     <div className="space-y-6">

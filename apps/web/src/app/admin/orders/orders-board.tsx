@@ -405,7 +405,7 @@ export function OrdersBoard({
         )}
         {filtered.slice(0, visible).map((o) => (
           <Card key={o.id}>
-            <CardContent className="p-5 grid gap-4 md:grid-cols-[1fr_auto] items-start">
+            <CardContent className="p-5 grid gap-4 md:grid-cols-[minmax(18rem,1fr)_auto] items-start">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href={`/admin/orders/${o.id}`} className="font-semibold hover:text-primary">{o.code}</Link>

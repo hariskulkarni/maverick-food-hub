@@ -28,7 +28,7 @@ export async function BranchStatusCard({ restaurantId }: { restaurantId: string 
       <ul className="mt-2 divide-y text-sm">
         {rows.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <span className="font-medium">{b.name}</span>
+            <span className="font-medium" translate="no">{b.name}</span>
             <span className={`rounded-full px-3 py-1 text-xs font-medium ${TONE[b.now.state]}`}>{b.now.label}</span>
           </li>
         ))}

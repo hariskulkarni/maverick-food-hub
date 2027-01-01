@@ -279,7 +279,7 @@ export default function SupportScreen() {
                       {t.lastMessage ? (
                         <Text style={styles.ticketPreview} numberOfLines={1}>
                           {t.lastMessage.fromRider ? 'You: ' : 'Support: '}
-                          {t.lastMessage.body}
+                          <Text translate="no">{t.lastMessage.body}</Text>
                         </Text>
                       ) : (
                         <Text style={styles.ticketPreview}>No messages yet</Text>

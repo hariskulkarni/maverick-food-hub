@@ -9,10 +9,10 @@ import Link from 'next/link';
 import { ClipboardList, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
-import { useSmsCode } from '@/hooks/use-sms-code';
+import { OtpField } from '@/components/auth/customer/otp-field';
+import { OTP_LENGTH } from '@/lib/customer-auth';
+import { listenForSmsCode } from '@/lib/sms-code';
 import { errorMessage, fmtDate } from '../_lib/api';
-import { inputCls } from '../_components/bits';
 
 interface AppStatus {
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -38,11 +38,11 @@ export function ApplicationStatus({ phone }: { phone: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AppStatus | null>(null);
-  useSmsCode(setCode, { waiting: stage === 'code' && !busy, min: 4, max: 8 });
 
   async function start() {
     setBusy(true);
     setError(null);
+    listenForSmsCode();
     const r = await post('/api/rider/web/application/request-otp', { phone });
     setBusy(false);
     if (r.ok) {
@@ -51,11 +51,11 @@ export function ApplicationStatus({ phone }: { phone: string }) {
     } else setError(errorMessage(r.status, r.data));
   }
 
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
+  async function verify(typed = code) {
+    if (typed.length !== OTP_LENGTH || busy) return;
     setBusy(true);
     setError(null);
-    const r = await post('/api/rider/web/application/verify', { phone, code });
+    const r = await post('/api/rider/web/application/verify', { phone, code: typed });
     setBusy(false);
     if (r.ok) {
       setResult(r.data as AppStatus);
@@ -80,22 +80,16 @@ export function ApplicationStatus({ phone }: { phone: string }) {
         </>
       )}
       {stage === 'code' && (
-        <form onSubmit={verify} className="mt-3 space-y-3">
+        <form onSubmit={(e) => { e.preventDefault(); void verify(); }} className="mt-3 space-y-3">
           <div>
             <p className="mb-2 text-sm text-muted-foreground">
               If there is an application for {phone}, we&apos;ve sent it a code. No code? You may not have applied with this number:{' '}
               <Link href="/signup/rider" className="font-medium text-primary underline underline-offset-2">apply here</Link>.
             </p>
             <Label htmlFor="app-code">Verification code</Label>
-            <input
-              id="app-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              className={cn(inputCls, 'mt-1 text-center tracking-[0.3em]')}
-              maxLength={8}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-            />
+            <div className="mt-1">
+              <OtpField id="app-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
+            </div>
             {devCode && (
               <p className="mt-2 rounded-lg bg-muted p-2 text-xs">
                 Demo mode — your code is <span data-bug-mask className="font-mono font-semibold">{devCode}</span>
@@ -103,7 +97,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
             )}
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="min-h-11 w-full" disabled={busy || code.length < 4}>
+          <Button type="submit" className="min-h-11 w-full" disabled={busy || code.length < OTP_LENGTH}>
             {busy && <Loader2 className="animate-spin" />} Show status
           </Button>
         </form>

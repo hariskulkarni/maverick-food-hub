@@ -74,7 +74,7 @@ export default async function ReviewsAnalyticsPage() {
                   <div className="font-medium">
                     {l.rating}★ <span className="text-xs text-muted-foreground uppercase">{l.source}</span>
                   </div>
-                  {l.comment && <p className="text-muted-foreground break-words">{l.comment}</p>}
+                  {l.comment && <p className="text-muted-foreground break-words" translate="no">{l.comment}</p>}
                 </div>
                 <div className="text-xs text-muted-foreground sm:text-right shrink-0 space-y-0.5">
                   <div>{l.at.slice(0, 10)}</div>

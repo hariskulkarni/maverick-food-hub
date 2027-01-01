@@ -144,7 +144,7 @@ export function PhotosDialog({ branchId, categories, items, onClose }: { branchI
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={encodeURI(p.preview)} alt="" className="size-14 shrink-0 rounded-md object-cover" />
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="truncate text-xs text-muted-foreground">{p.file.name}</div>
+                      <div className="truncate text-xs text-muted-foreground" translate="no">{p.file.name}</div>
                       {/* A native list: with hundreds of dishes, phones scroll it better. */}
                       <select aria-label={`Dish for ${p.file.name}`} disabled={busy} value={p.itemId} onChange={(e) => set(p.key, { itemId: e.target.value })} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
                         <option value="">No dish, leave out</option>

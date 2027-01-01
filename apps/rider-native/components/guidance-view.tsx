@@ -77,7 +77,7 @@ export function GuidanceView({
   useEffect(() => {
     let live = true;
     void Promise.all([readCache<GuidePrefs>(PREFS_KEY), getTrainingLang()]).then(([c, lang]) => {
-      if (live) setPrefs(c?.data ?? { muted: false, lang });
+      if (live) setPrefs(c?.data ?? { muted: false, lang: lang === 'hi' ? 'hi' : 'en' }); // no Telugu voice yet
     });
     return () => {
       live = false;

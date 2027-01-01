@@ -52,7 +52,7 @@ export function TeamTraining() {
                 <tbody className="divide-y">
                   {report.learners.map((l) => (
                     <tr key={l.userId}>
-                      <td className="px-4 py-3 font-medium">{l.name}</td>
+                      <td className="px-4 py-3 font-medium" translate="no">{l.name}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{l.audience === 'KITCHEN' ? 'Kitchen' : 'Admin'}</td>
                       <td className="px-4 py-3 tabular-nums">{l.requiredCertified}/{l.requiredTotal}</td>
                       <td className="px-4 py-3">

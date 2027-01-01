@@ -217,7 +217,7 @@ function AlertCard({
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <ShieldAlert className="size-3.5" />
-                <span className="truncate max-w-[240px]">{esc.order.branch.restaurant.name}</span>
+                <span className="truncate max-w-[240px]" translate="no">{esc.order.branch.restaurant.name}</span>
               </span>
               {esc.order.assignment?.rider?.user?.name && (
                 <span className="inline-flex items-center gap-1">
@@ -317,7 +317,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           {o.items.map((i: any) => (
             <li key={i.id} className="p-3 flex items-center gap-3">
               <span className="text-muted-foreground w-8 text-right tabular-nums">{i.quantity}×</span>
-              <span className="flex-1 truncate">{i.name}</span>
+              <span className="flex-1 truncate" translate="no">{i.name}</span>
               <span className="font-mono tabular-nums">₹{(Number(i.unitPrice) * i.quantity).toLocaleString('en-IN')}</span>
             </li>
           ))}

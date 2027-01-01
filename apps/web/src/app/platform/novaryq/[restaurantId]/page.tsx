@@ -28,7 +28,7 @@ export default async function PlatformNovaryqRestaurantPage({ params }: { params
         <ArrowLeft className="size-4" /> All restaurants
       </Link>
       <header className="space-y-2">
-        <h1 className="display text-2xl sm:text-3xl font-semibold">{r.name}</h1>
+        <h1 className="display text-2xl sm:text-3xl font-semibold" translate="no">{r.name}</h1>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant={r.status === 'ACTIVE' ? 'success' : 'muted'}>{String(r.status).toLowerCase()}</Badge>
           <span>/r/{r.slug}</span>

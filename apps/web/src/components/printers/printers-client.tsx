@@ -112,7 +112,7 @@ export function PrintersClient({ restaurantId }: { restaurantId: string }) {
                     <div className="flex items-start gap-3">
                       <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <h3 className="break-words font-semibold">{p.name}</h3>
+                        <h3 className="break-words font-semibold" translate="no">{p.name}</h3>
                         <p className={`text-sm font-medium ${TONE[state.tone]}`}>{state.text}</p>
                       </div>
                     </div>

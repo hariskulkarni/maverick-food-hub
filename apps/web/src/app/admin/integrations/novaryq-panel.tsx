@@ -325,7 +325,7 @@ function Locations({ ov, onSaved }: { ov: Overview; onSaved: () => void }) {
           {ov.branches.map((b) => (
             <li key={b.id} className="py-3 flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="sm:w-48 min-w-0">
-                <div className="font-medium text-sm truncate">{b.name}</div>
+                <div className="font-medium text-sm truncate" translate="no">{b.name}</div>
                 {b.location ? <Badge variant="success">Linked · {b.location.currency}</Badge> : <Badge variant="muted">Not linked</Badge>}
               </div>
               <Input
@@ -421,7 +421,7 @@ function ItemMapping({ branches }: { branches: Overview['branches'] }) {
               {rows.map((i) => (
                 <tr key={i.id}>
                   <td className="p-2 align-top">
-                    <div className="font-medium">{i.name}</div>
+                    <div className="font-medium" translate="no">{i.name}</div>
                     <div className="text-xs text-muted-foreground">{i.category} · ₹{i.price.toFixed(2)}{i.isAvailable ? '' : ' · unavailable'}</div>
                   </td>
                   <td className="p-2 align-top">

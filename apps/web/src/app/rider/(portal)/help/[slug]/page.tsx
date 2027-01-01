@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { HelpArticleView } from '@/components/help/help-article-view';
 import { AppDownloadCard } from '@/components/rider/app-download-card';
 import { audiencesForRole, parseLanguage } from '@/server/help/audience';
+import { requestLocale } from '@/i18n/request-locale';
 import { getArticle } from '@/server/help/articles';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,7 @@ export default async function RiderHelpArticlePage({
   searchParams: Promise<{ lang?: string }>;
 }) {
   const { slug } = await params;
-  const lang = parseLanguage((await searchParams).lang);
+  const lang = parseLanguage((await searchParams).lang ?? (await requestLocale()));
   const article = /^[a-z0-9-]{1,80}$/.test(slug) ? await getArticle(slug, audiencesForRole('RIDER'), lang, { countView: true }) : null;
   if (!article) notFound();
   return (

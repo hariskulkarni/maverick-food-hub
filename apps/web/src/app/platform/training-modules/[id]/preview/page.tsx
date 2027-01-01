@@ -9,6 +9,7 @@ import { requireCapability } from '@/server/tenancy';
 import { prisma } from '@/server/db';
 import { loadModuleForEditor } from '@/server/training/authoring';
 import { normalizeLang, localizeLesson, localizeModuleText, localizeQuestion, localizedExplanation, availableLanguages } from '@/server/training/content';
+import { HELP_LANGUAGE_NAME } from '@/components/help/languages';
 import { ModuleViewer, type PreviewData } from '@/components/training/module-viewer';
 import { Badge } from '@/components/ui/badge';
 
@@ -65,11 +66,11 @@ export default async function TrainingModulePreviewPage({
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         <Eye className="size-4" /> Preview as learner · nothing is recorded
         {!m.isActive && <Badge variant="muted">Draft</Badge>}
-        {preview.module.languages.includes('hi') && (
-          <a href={`?lang=${lang === 'hi' ? 'en' : 'hi'}`} className="ml-auto font-medium text-primary">
-            {lang === 'hi' ? 'View in English' : 'हिन्दी में देखें'}
+        {preview.module.languages.filter((l) => l !== lang).map((l) => (
+          <a key={l} href={`?lang=${l}`} translate="no" className="ml-auto font-medium text-primary">
+            {HELP_LANGUAGE_NAME[l as keyof typeof HELP_LANGUAGE_NAME]}
           </a>
-        )}
+        ))}
       </div>
       <ModuleViewer key={lang} apiBase="" moduleId={m.id} backHref={`/platform/training-modules/${m.id}`} preview={JSON.parse(JSON.stringify(preview))} />
     </div>

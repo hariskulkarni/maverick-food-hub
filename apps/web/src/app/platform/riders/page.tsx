@@ -84,11 +84,11 @@ export default async function PlatformRidersPage() {
               <Card key={a.id}>
                 <CardContent className="p-5 flex flex-wrap items-start gap-4">
                   <div className="flex-1 w-full min-w-0 sm:min-w-[260px]">
-                    <div className="font-semibold text-lg">{a.name}</div>
+                    <div className="font-semibold text-lg" translate="no">{a.name}</div>
                     <div className="text-sm text-muted-foreground">{a.phone} · {a.vehicleType} {a.vehicleNumber ?? ''}</div>
                     {a.preferredZone && <div className="text-xs text-muted-foreground">Zone preference: {a.preferredZone}</div>}
                     {a.restaurant && <div className="text-xs text-muted-foreground">Hint: wants to ride for {a.restaurant.name}</div>}
-                    {a.notes && <p className="mt-2 text-sm">{a.notes}</p>}
+                    {a.notes && <p className="mt-2 text-sm" translate="no">{a.notes}</p>}
                     <div className="text-[11px] text-muted-foreground mt-2">Applied {new Date(a.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</div>
                   </div>
                   <PlatformRiderActions id={a.id} />

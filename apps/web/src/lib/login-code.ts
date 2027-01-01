@@ -4,6 +4,7 @@
  */
 import { signIn } from 'next-auth/react';
 import { OTP_LENGTH } from './customer-auth';
+import { listenForSmsCode } from './sms-code';
 import { loadMsg91Widget, msg91Enabled, resendWidgetOtpOnWhatsApp, sendWidgetOtp, toMsg91Identifier, verifyWidgetOtp, widgetHasWhatsApp, widgetOtpLength } from './msg91-otp';
 
 export interface SentCode {
@@ -25,6 +26,7 @@ const post = (url: string, body: unknown) =>
 /** Text a code through the MSG91 widget. */
 export async function sendWidgetCode(phone: string): Promise<SentCode> {
   await loadMsg91Widget();
+  listenForSmsCode();
   await sendWidgetOtp(toMsg91Identifier(phone));
   return { via: 'widget', length: widgetOtpLength(), devCode: null, whatsapp: widgetHasWhatsApp() ? 'available' : undefined };
 }
@@ -40,6 +42,7 @@ export async function sendLoginCode(phone: string): Promise<SentCode> {
     if (!probe.ok) throw new CodeSendError(probe.data.error || 'Could not issue the code. Please try again.', Number(probe.data.retryAfter) || 0);
     return { via: 'server', length: OTP_LENGTH, devCode: probe.data.devCode ?? null };
   }
+  listenForSmsCode();
   const r = await post('/api/auth/otp', { phone });
   const data = await r.json();
   if (!r.ok) throw new CodeSendError(data?.error || 'Could not send the code. Please try again.', Number(data?.retryAfter) || 0);

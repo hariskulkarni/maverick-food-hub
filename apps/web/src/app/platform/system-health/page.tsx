@@ -257,7 +257,7 @@ function StatusCard({
           <Icon className="size-4" /> {label} {dot}
         </div>
         <div className="text-xl font-bold mt-1">{primary}</div>
-        <div className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</div>
+        <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>
       </CardContent>
     </Card>
   );

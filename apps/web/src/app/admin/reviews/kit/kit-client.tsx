@@ -143,7 +143,7 @@ export function KitClient(p: Props) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={p.restaurant.logoUrl} alt="" className="mb-2 size-14 rounded-lg object-cover" />
             )}
-            <div className="text-xs uppercase tracking-[0.25em] text-zinc-500">{p.restaurant.name}</div>
+            <div className="text-xs uppercase tracking-[0.25em] text-zinc-500" translate="no">{p.restaurant.name}</div>
             <div className={cn('mt-3 font-bold leading-tight', format === 'tent' ? 'text-3xl' : 'text-xl')}>{KIT_COPY.title}</div>
             <p className={cn('mt-2 text-zinc-700', format === 'tent' ? 'text-base' : 'text-sm')}>{KIT_COPY.body}</p>
           </div>

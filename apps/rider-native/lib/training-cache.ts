@@ -5,6 +5,7 @@
  * have already loaded. Writes and reads never throw.
  */
 import { Directory, File, Paths } from 'expo-file-system';
+import { getLang } from './i18n';
 import type { TrainingLang } from './api-growth';
 
 const DIR_NAME = 'training-cache';
@@ -52,10 +53,10 @@ export const cacheKeys = {
   lang: () => 'lang',
 };
 
-/** Content language chosen in the training screens (default English). */
+/** Content language chosen in the training screens (default: the language of the app). */
 export async function getTrainingLang(): Promise<TrainingLang> {
   const c = await readCache<TrainingLang>(cacheKeys.lang());
-  return c?.data === 'hi' ? 'hi' : 'en';
+  return c?.data ?? getLang();
 }
 
 export function setTrainingLang(lang: TrainingLang): void {

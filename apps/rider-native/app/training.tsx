@@ -30,6 +30,12 @@ const STATE_LABEL: Record<string, string> = {
   RECERT_REQUIRED: 'Re-certify',
 };
 
+const TRAINING_LANGS: { code: TrainingLang; name: string }[] = [
+  { code: 'en', name: 'English' },
+  { code: 'te', name: 'తెలుగు' },
+  { code: 'hi', name: 'हिन्दी' },
+];
+
 export default function TrainingScreen() {
   const [lang, setLang] = useState<TrainingLang>('en');
   const [data, setData] = useState<TrainingResponse | null>(null);
@@ -97,7 +103,7 @@ export default function TrainingScreen() {
 
   const required = useMemo(() => (data?.modules ?? []).filter((m) => m.isRequired), [data]);
   const optional = useMemo(() => (data?.modules ?? []).filter((m) => !m.isRequired), [data]);
-  const hasHindi = (data?.modules ?? []).some((m) => m.languages?.includes('hi'));
+  const langs = TRAINING_LANGS.filter((l) => l.code === 'en' || data?.modules?.some((m) => m.languages?.includes(l.code)));
 
   const completed = data?.completedCount ?? 0;
   const total = data?.totalCount ?? 0;
@@ -174,11 +180,11 @@ export default function TrainingScreen() {
             </View>
           ) : null}
 
-          {hasHindi ? (
+          {langs.length > 1 ? (
             <View style={styles.langRow}>
-              {(['en', 'hi'] as TrainingLang[]).map((l) => (
-                <Pressable key={l} onPress={() => switchLang(l)} style={[styles.langChip, lang === l && styles.langChipOn]}>
-                  <Text style={[styles.langText, lang === l && styles.langTextOn]}>{l === 'en' ? 'English' : 'हिन्दी'}</Text>
+              {langs.map(({ code, name }) => (
+                <Pressable key={code} onPress={() => switchLang(code)} style={[styles.langChip, lang === code && styles.langChipOn]}>
+                  <Text translate="no" style={[styles.langText, lang === code && styles.langTextOn]}>{name}</Text>
                 </Pressable>
               ))}
             </View>

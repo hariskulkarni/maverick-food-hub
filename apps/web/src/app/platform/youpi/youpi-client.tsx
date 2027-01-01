@@ -151,7 +151,7 @@ export function YoupiAdminClient({
               {rows.map((r) => (
                 <li key={r.id} className="py-3 flex flex-wrap items-center gap-3 justify-between">
                   <div className="min-w-0">
-                    <div className="font-medium truncate">{r.restaurantName}</div>
+                    <div className="font-medium truncate" translate="no">{r.restaurantName}</div>
                     <div className="text-xs text-muted-foreground">Requested {when(r.requestedAt)}</div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

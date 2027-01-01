@@ -138,7 +138,7 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
             >
               <span className={`h-1.5 w-1.5 rounded-full ${item.isVeg ? 'bg-success' : 'bg-destructive'}`} />
             </span>
-            <h3 className="font-semibold truncate">{item.name}</h3>
+            <h3 className="font-semibold truncate" translate="no">{item.name}</h3>
             {item.spicyLevel >= 2 && (
               <span className="inline-flex items-center text-destructive shrink-0" title={`Spicy ${item.spicyLevel}/3`}>
                 <Flame className="size-3.5" />
@@ -234,7 +234,7 @@ export function MenuItemCard({ item, branchId }: { item: MenuItemForCard; branch
             >
               <span className={`h-1.5 w-1.5 rounded-full ${item.isVeg ? 'bg-success' : 'bg-destructive'}`} />
             </span>
-            <h3 className="font-semibold truncate group-hover:text-primary transition-colors">{item.name}</h3>
+            <h3 className="font-semibold truncate group-hover:text-primary transition-colors" translate="no">{item.name}</h3>
             {item.spicyLevel >= 2 && (
               <span className="inline-flex items-center text-destructive shrink-0" title={`Spicy ${item.spicyLevel}/3`}>
                 <Flame className="size-3.5" />

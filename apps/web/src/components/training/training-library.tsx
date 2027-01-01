@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
-import { useTrainingLang, type TrainingLang } from './use-training-lang';
+import { TRAINING_LANGS, useTrainingLang, type TrainingLang } from './use-training-lang';
 
 interface LibraryModule {
   id: string;
@@ -95,7 +95,7 @@ export function TrainingLibrary({ apiBase, moduleBase }: { apiBase: string; modu
 
   const required = lib.modules.filter((m) => m.isRequired);
   const optional = lib.modules.filter((m) => !m.isRequired);
-  const hasHindi = lib.modules.some((m) => m.languages.includes('hi'));
+  const languages = new Set(lib.modules.flatMap((m) => m.languages));
 
   return (
     <div className="space-y-5">
@@ -127,16 +127,16 @@ export function TrainingLibrary({ apiBase, moduleBase }: { apiBase: string; modu
             {t === 'library' ? `Library (${lib.completedCount}/${lib.totalCount})` : `Certificates (${certs?.length ?? 0})`}
           </button>
         ))}
-        {hasHindi && (
+        {languages.size > 1 && (
           <div className="ml-auto flex gap-1">
-            {(['en', 'hi'] as TrainingLang[]).map((l) => (
+            {(Object.keys(TRAINING_LANGS) as TrainingLang[]).filter((l) => languages.has(l)).map((l) => (
               <button
                 key={l}
                 type="button"
                 onClick={() => setLang(l)}
                 className={cn('rounded-full border px-3 py-1 text-xs font-medium', lang === l ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground')}
               >
-                {l === 'en' ? 'English' : 'हिन्दी'}
+                {TRAINING_LANGS[l]}
               </button>
             ))}
           </div>

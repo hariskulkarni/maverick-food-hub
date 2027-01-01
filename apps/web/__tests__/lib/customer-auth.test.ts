@@ -5,9 +5,7 @@ import {
   nationalFromE164,
   isValidIndianMobile,
   formatIndianMobile,
-  sanitizeOtp,
-  applyOtpInput,
-  applyOtpBackspace,
+  codeInText,
   isCompleteOtp,
 } from '@/lib/customer-auth';
 
@@ -53,32 +51,13 @@ describe('phone helpers', () => {
 });
 
 describe('OTP helpers', () => {
-  it('sanitizes to six digits', () => {
-    expect(sanitizeOtp('12a3 45678')).toBe('123456');
-  });
-
-  it('types one digit at a time and advances focus', () => {
-    let s = applyOtpInput('', 0, '4');
-    expect(s).toEqual({ code: '4', focus: 1 });
-    s = applyOtpInput(s.code, 1, '2');
-    expect(s).toEqual({ code: '42', focus: 2 });
-  });
-
-  it('fills every box from a paste or SMS autofill, starting where it landed', () => {
-    expect(applyOtpInput('', 0, '123456')).toEqual({ code: '123456', focus: 5 });
-    expect(applyOtpInput('', 0, 'Code: 654-321')).toEqual({ code: '654321', focus: 5 });
-    expect(applyOtpInput('142857', 2, '654321')).toEqual({ code: '654321', focus: 5 });
-    expect(applyOtpInput('9', 1, '87654321')).toEqual({ code: '987654', focus: 5 });
-  });
-
-  it('ignores non-digit keystrokes', () => {
-    expect(applyOtpInput('12', 2, 'x')).toEqual({ code: '12', focus: 2 });
-  });
-
-  it('backspace clears the current box, then steps back', () => {
-    expect(applyOtpBackspace('123', 2)).toEqual({ code: '12', focus: 2 });
-    expect(applyOtpBackspace('12', 2)).toEqual({ code: '1', focus: 1 });
-    expect(applyOtpBackspace('', 0)).toEqual({ code: '', focus: 0 });
+  it('finds the code in a message or copied text, and only one of the right length', () => {
+    expect(codeInText('622381')).toBe('622381');
+    expect(codeInText('Code: 654-321')).toBe('654321');
+    expect(codeInText('12 34', 4)).toBe('1234');
+    expect(codeInText('Hello, 6223 is the code to log into your InfoT Portal account.', 4)).toBe('6223');
+    expect(codeInText('Order 9876543210: 622381 is your code.\n\n@flavrly.in #622381')).toBe('622381');
+    for (const bad of [null, undefined, '', 'no code', '12345', '1234567', '+91 98765 43210']) expect(codeInText(bad)).toBeNull();
   });
 
   it('knows when the code is complete', () => {
@@ -88,8 +67,6 @@ describe('OTP helpers', () => {
   });
 
   it('follows a 4-digit length', () => {
-    expect(applyOtpInput('', 0, '123456', 4)).toEqual({ code: '1234', focus: 3 });
-    expect(applyOtpBackspace('1234', 3, 4)).toEqual({ code: '123', focus: 3 });
     expect(isCompleteOtp('1234', 4)).toBe(true);
     expect(isCompleteOtp('123456', 4)).toBe(false);
   });

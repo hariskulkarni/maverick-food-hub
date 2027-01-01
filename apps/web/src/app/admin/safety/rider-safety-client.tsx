@@ -267,7 +267,7 @@ export function RiderSafetyClient({
                           </Badge>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground max-w-[320px]">
-                          <span className="line-clamp-2">{i.description}</span>
+                          <span className="line-clamp-2" translate="no">{i.description}</span>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                           {fmt(i.createdAt)}

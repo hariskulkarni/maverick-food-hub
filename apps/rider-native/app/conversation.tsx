@@ -252,6 +252,7 @@ export default function ConversationScreen() {
                         </Text>
                       ) : null}
                       <Text
+                        translate="no"
                         style={[styles.bubbleText, mine && styles.bubbleTextMine]}
                       >
                         {m.body}

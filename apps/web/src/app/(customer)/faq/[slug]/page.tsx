@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { HelpArticlePage } from '@/components/help/help-pages';
 import { getArticle } from '@/server/help/articles';
 import { parseLanguage } from '@/server/help/audience';
+import { requestLocale } from '@/i18n/request-locale';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const slug = (await params).slug;
   const a = /^[a-z0-9-]{1,80}$/.test(slug)
-    ? await getArticle(slug, ['CUSTOMER', 'ALL'], parseLanguage((await searchParams).lang), { countView: false })
+    ? await getArticle(slug, ['CUSTOMER', 'ALL'], parseLanguage((await searchParams).lang ?? (await requestLocale())), { countView: false })
     : null;
   return a ? { title: `${a.title} · Help`, description: a.summary } : { title: 'Help' };
 }

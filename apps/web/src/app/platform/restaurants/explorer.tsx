@@ -249,7 +249,7 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
         <div className={`p-4 ${r.logoUrl ? 'pt-7' : ''}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="font-semibold truncate">{r.name}</div>
+              <div className="font-semibold truncate" translate="no">{r.name}</div>
               <div className="text-[11px] text-muted-foreground truncate">{r._count.branches} branch{r._count.branches === 1 ? '' : 'es'} · {r.cuisine ?? 'No cuisine set'}</div>
             </div>
             <Button size="sm" variant="outline" onClick={onOpen}>Open <ArrowUpRight className="size-3.5" /></Button>
@@ -260,7 +260,7 @@ function RestaurantCard({ r, onOpen }: { r: any; onOpen: () => void }) {
             </p>
           )}
           {r.ownerEmailUnconfirmed && <EmailUnconfirmed />}
-          {r.tagline && <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{r.tagline}</p>}
+          {r.tagline && <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2" translate="no">{r.tagline}</p>}
           <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
             <Mini label="Owner"      value={r.owner?.name || r.owner?.email || '—'} />
             <Mini label="Commission" value={`${r.commissionPct}%`} />
@@ -609,7 +609,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
               <ul className="rounded-md border divide-y">
                 {r.children.map((c: any) => (
                   <li key={c.id} className="flex items-center justify-between px-3 py-2">
-                    <span>{c.name}</span><StatusBadge status={c.status} />
+                    <span translate="no">{c.name}</span><StatusBadge status={c.status} />
                   </li>
                 ))}
               </ul>
@@ -617,7 +617,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
             </>
           ) : r.parent ? (
             <>
-              <div className="flex items-center gap-2"><Network className="size-4 text-primary" /> Child of <strong>{r.parent.name}</strong></div>
+              <div className="flex items-center gap-2"><Network className="size-4 text-primary" /> Child of <strong translate="no">{r.parent.name}</strong></div>
               <div className="flex flex-wrap gap-2">
                 <select value={parentSel} onChange={(e) => setParentSel(e.target.value)} className="h-9 rounded-md border bg-card px-2 text-sm flex-1 w-full min-w-0 sm:min-w-[180px]">
                   {eligibleParents.filter((p) => p.id !== r.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -643,7 +643,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
 
       <DrawerSection title="Owner & team" action={canManage && <AddStaffDialog restaurantId={r.id} onAdded={() => { void load(); onChanged(); }} />}>
         <div className="p-4 space-y-2 text-sm">
-          <div className="flex flex-wrap items-center gap-2"><Users className="size-4 text-muted-foreground" /><strong>{r.owner.name}</strong> · <span className="text-muted-foreground break-all">{r.owner.email}</span>
+          <div className="flex flex-wrap items-center gap-2"><Users className="size-4 text-muted-foreground" /><strong translate="no">{r.owner.name}</strong> · <span className="text-muted-foreground break-all">{r.owner.email}</span>
             {canManage && <a href={`/platform/users?open=${r.owner.id}`} className="inline-flex min-h-11 items-center text-xs text-primary underline">Manage sign-in</a>}
           </div>
           {r.members.length > 0 && (
@@ -666,7 +666,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
             <li key={b.id} className="p-3 flex items-start gap-3">
               <MapPin className="size-4 text-muted-foreground mt-0.5 shrink-0" />
               <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">{b.name}</div>
+                <div className="font-medium truncate" translate="no">{b.name}</div>
                 <div className="text-[11px] text-muted-foreground truncate">{b.line1}, {b.city} {b.postalCode}</div>
                 <div className="text-[10px] text-muted-foreground">Service radius {b.serviceRadiusKm}km · Tax {b.taxRatePct}% · {b.isActive ? 'Active' : 'Paused'}</div>
                 {canManage && <BranchFssai restaurantId={r.id} branch={b} onSaved={() => { void load(); onChanged(); }} />}
@@ -690,7 +690,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
                   {it.imageUrl && <Image src={it.imageUrl} alt="" fill sizes="40px" className="object-cover" />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{it.name}</div>
+                  <div className="font-medium truncate" translate="no">{it.name}</div>
                   <div className="text-[11px] text-muted-foreground">{it.soldQty} sold · ₹{it.price}</div>
                 </div>
               </li>

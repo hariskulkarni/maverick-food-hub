@@ -170,7 +170,7 @@ export function TopOffersCarousel({
                   <Icon className="size-4" />
                 </div>
                 <div className="display mt-2 text-lg font-bold leading-none">{offerValue(o)}</div>
-                <div className="mt-1 truncate text-xs font-medium text-foreground">{o.name}</div>
+                <div className="mt-1 truncate text-xs font-medium text-foreground" translate="no">{o.name}</div>
                 {o.code ? (
                   <div className="mt-2 inline-block rounded-md border border-dashed border-primary/40 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-primary">
                     {o.code}

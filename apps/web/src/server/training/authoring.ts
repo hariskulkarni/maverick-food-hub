@@ -13,7 +13,7 @@ const httpUrl = z
   .max(2048)
   .refine((v) => /^https?:\/\//i.test(v) || v.startsWith('/'), 'Must be an http(s) URL or a site path');
 
-const hiLesson = z
+const lessonText = z
   .object({
     title: z.string().max(200).optional(),
     body: z.string().max(20000).optional(),
@@ -29,7 +29,7 @@ export const LessonSchema = z
     body: z.string().max(20000).default(''),
     mediaUrl: httpUrl.nullable().optional(),
     checklistItems: z.array(z.string().max(300)).max(40).optional(),
-    translations: z.object({ hi: hiLesson }).optional(),
+    translations: z.object({ hi: lessonText, te: lessonText }).optional(),
   })
   .superRefine((l, ctx) => {
     if ((l.kind === 'IMAGE' || l.kind === 'VIDEO') && !l.mediaUrl) {
@@ -40,6 +40,14 @@ export const LessonSchema = z
     }
   });
 
+const questionText = z
+  .object({
+    prompt: z.string().max(500).optional(),
+    options: z.array(z.string().max(200)).max(6).optional(),
+    explanation: z.string().max(1000).optional(),
+  })
+  .optional();
+
 export const QuestionSchema = z
   .object({
     id: z.string().max(64).optional(),
@@ -48,20 +56,14 @@ export const QuestionSchema = z
     correctIndex: z.number().int().min(0),
     explanation: z.string().max(1000).nullable().optional(),
     translations: z
-      .object({
-        hi: z
-          .object({
-            prompt: z.string().max(500).optional(),
-            options: z.array(z.string().max(200)).max(6).optional(),
-            explanation: z.string().max(1000).optional(),
-          })
-          .optional(),
-      })
+      .object({ hi: questionText, te: questionText })
       .optional(),
   })
   .refine((q) => q.correctIndex < q.options.length, { message: 'Correct answer must be one of the options', path: ['correctIndex'] });
 
 /** Module settings accepted by create + update (all optional on update). */
+const moduleText = z.object({ title: z.string().max(160).optional(), summary: z.string().max(500).optional() }).optional();
+
 export const ModuleSettingsSchema = z.object({
   title: z.string().trim().min(2).max(160),
   summary: z.string().max(500).nullable().optional(),
@@ -78,7 +80,7 @@ export const ModuleSettingsSchema = z.object({
   retakeCooldownMin: z.number().int().min(0).max(10080),
   dueDays: z.number().int().min(0).max(365),
   translations: z
-    .object({ hi: z.object({ title: z.string().max(160).optional(), summary: z.string().max(500).optional() }).optional() })
+    .object({ hi: moduleText, te: moduleText })
     .nullable()
     .optional(),
 });
@@ -96,12 +98,14 @@ type Tx = Prisma.TransactionClient | PrismaClient;
 
 const cleanTranslations = (t: unknown) => {
   if (!t || typeof t !== 'object') return undefined;
-  const hi = (t as any).hi;
-  if (!hi || typeof hi !== 'object') return undefined;
-  const entries = Object.entries(hi).filter(([, v]) =>
-    Array.isArray(v) ? v.some((x) => typeof x === 'string' && x.trim()) : typeof v === 'string' && v.trim(),
-  );
-  return entries.length ? { hi: Object.fromEntries(entries) } : undefined;
+  const out: Record<string, object> = {};
+  for (const lang of ['hi', 'te']) {
+    const entries = Object.entries((t as any)[lang] ?? {}).filter(([, v]) =>
+      Array.isArray(v) ? v.some((x) => typeof x === 'string' && x.trim()) : typeof v === 'string' && v.trim(),
+    );
+    if (entries.length) out[lang] = Object.fromEntries(entries);
+  }
+  return Object.keys(out).length ? out : undefined;
 };
 
 /**

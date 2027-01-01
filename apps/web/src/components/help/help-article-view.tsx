@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import type { ArticleDto } from '@/server/help/articles';
+import { READ_IN } from './languages';
 import { HelpMarkdownView } from './help-markdown-view';
 import { ContactSupport } from './contact-support';
 
@@ -30,7 +31,7 @@ export function HelpArticleView({
   /** Help API root — '/api/rider/help' for the rider portal. */
   apiBase?: string;
 }) {
-  const otherLang = article.availableLanguages.find((l) => l !== article.language);
+  const otherLangs = article.availableLanguages.filter((l) => l !== article.language);
   return (
     <article className="space-y-6">
       {showBack && (
@@ -44,11 +45,11 @@ export function HelpArticleView({
         <p className="mt-2 text-muted-foreground">{article.summary}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span>Updated {fmtDate(article.updatedAt, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-          {otherLang && (
-            <Link href={`${basePath}/${article.slug}${otherLang === 'hi' ? '?lang=hi' : ''}`} className="inline-flex items-center gap-1 text-primary underline">
-              <Languages className="size-3.5" aria-hidden /> {otherLang === 'hi' ? 'हिंदी में पढ़ें' : 'Read in English'}
+          {otherLangs.map((l) => (
+            <Link key={l} href={`${basePath}/${article.slug}?lang=${l}`} translate="no" className="inline-flex items-center gap-1 text-primary underline">
+              <Languages className="size-3.5" aria-hidden /> {READ_IN[l]}
             </Link>
-          )}
+          ))}
         </div>
       </header>
 
@@ -62,7 +63,7 @@ export function HelpArticleView({
           <ul className="mt-2 space-y-1">
             {article.related.map((r) => (
               <li key={r.slug}>
-                <Link href={`${basePath}/${r.slug}${article.language === 'hi' ? '?lang=hi' : ''}`} className="text-sm text-primary underline underline-offset-2">
+                <Link href={`${basePath}/${r.slug}?lang=${article.language}`} className="text-sm text-primary underline underline-offset-2">
                   {r.title}
                 </Link>
               </li>

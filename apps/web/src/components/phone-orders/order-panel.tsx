@@ -37,7 +37,7 @@ function Line({ line, onQuantity, onNote }: { line: DraftLine; onQuantity: (key:
     <li className="space-y-2 py-3 first:pt-0">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="break-words text-sm font-medium">{line.name}</div>
+          <div className="break-words text-sm font-medium" translate="no">{line.name}</div>
           {line.options && <div className="break-words text-xs text-muted-foreground">{line.options}</div>}
           <div className="text-xs tabular-nums text-muted-foreground">{exactMoney(line.unitPrice * line.quantity)}</div>
         </div>

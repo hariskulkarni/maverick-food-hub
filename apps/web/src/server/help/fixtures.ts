@@ -4,6 +4,7 @@
  *   content/help/categories.json
  *   content/help/<category-slug>/<slug>.md      (English)
  *   content/help/<category-slug>/<slug>.hi.md   (Hindi)
+ *   content/help/<category-slug>/<slug>.te.md   (Telugu)
  *
  * Each .md file has a small "key: value" front-matter block (see
  * parseFixture). Used by the seed script (prisma/seed-help.ts) and the
@@ -55,11 +56,11 @@ export function parseFixture(text: string, fileName: string, categorySlug: strin
     const kv = line.match(/^([A-Za-z]+):\s*(.*)$/);
     if (kv) meta[kv[1]] = kv[2].trim();
   }
-  const fileMatch = fileName.match(/^([a-z0-9-]+?)(?:\.(hi|en))?\.md$/);
+  const fileMatch = fileName.match(/^([a-z0-9-]+?)(?:\.(hi|te|en))?\.md$/);
   if (!fileMatch) throw new Error(`${categorySlug}/${fileName}: bad file name`);
   const slug = fileMatch[1];
   const language = (meta.language || fileMatch[2] || 'en') as HelpLanguage;
-  if (language !== 'en' && language !== 'hi') throw new Error(`${slug}: bad language "${language}"`);
+  if (!['en', 'hi', 'te'].includes(language)) throw new Error(`${slug}: bad language "${language}"`);
   const audience = list(meta.audience) as HelpAudience[];
   if (!audience.length || audience.some((a) => !ALL_AUDIENCES.includes(a))) {
     throw new Error(`${slug}: bad audience "${meta.audience ?? ''}"`);

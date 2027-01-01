@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { LanguageSwitch } from '@/i18n/provider';
 import { MobileNavBar } from './mobile-nav-bar';
 
 /**
@@ -111,7 +112,12 @@ export function AdminShell({
             </nav>
           )
         }
-        footer={footer}
+        footer={
+          <>
+            <LanguageSwitch className="px-3" />
+            {footer}
+          </>
+        }
       />
 
       <div className="flex-1 md:grid md:grid-cols-[240px_1fr]">
@@ -130,7 +136,10 @@ export function AdminShell({
               ))}
             </nav>
           )}
-          {footer && <div className="p-3 border-t">{footer}</div>}
+          <div className="border-t p-3">
+            <LanguageSwitch className="px-3" />
+            {footer}
+          </div>
         </aside>
 
         {/* min-w-0 on the grid child: required so its content (long table

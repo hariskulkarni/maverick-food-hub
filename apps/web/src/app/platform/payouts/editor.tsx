@@ -456,7 +456,7 @@ function ScenarioRow({ label, breakdown }: { label: string; breakdown: any }) {
         <div className="border-t px-3 py-2.5 text-xs space-y-1">
           {parts.map((p) => (
             <div key={p.name} className="flex justify-between">
-              <span className="text-muted-foreground">{p.name}</span>
+              <span className="text-muted-foreground" translate="no">{p.name}</span>
               <span className={`font-mono ${p.val < 0 ? 'text-destructive' : ''}`}>{p.val < 0 ? '−' : ''}₹{Math.abs(p.val).toFixed(2)}</span>
             </div>
           ))}

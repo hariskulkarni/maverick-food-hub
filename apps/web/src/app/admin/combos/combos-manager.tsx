@@ -221,7 +221,7 @@ export function CombosManager({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <div className="font-semibold truncate">{c.name}</div>
+                      <div className="font-semibold truncate" translate="no">{c.name}</div>
                       {!c.isAvailable && <Badge variant="muted" className="text-[10px]">Inactive</Badge>}
                       {unavailableMembers.length > 0 && (
                         <Badge variant="destructive" className="text-[10px]" title={unavailableMembers.map((m) => m.menuItem.name).join(', ')}>
@@ -231,7 +231,7 @@ export function CombosManager({
                       )}
                     </div>
                     {c.description && (
-                      <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{c.description}</div>
+                      <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5" translate="no">{c.description}</div>
                     )}
                     <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-2 flex-wrap">
                       <Badge variant="secondary" className="text-[10px]" title={itemsText}>

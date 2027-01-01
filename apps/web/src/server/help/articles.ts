@@ -42,6 +42,7 @@ export interface ArticleDto {
 
 const summarySelect = {
   slug: true,
+  language: true,
   title: true,
   summary: true,
   appArea: true,
@@ -55,7 +56,14 @@ function toSummary(r: SummaryRow): ArticleSummaryDto {
 }
 
 function visibleWhere(audiences: HelpAudience[], language: HelpLanguage): Prisma.HelpArticleWhereInput {
-  return { status: 'PUBLISHED', language, audience: { hasSome: audiences } };
+  return { status: 'PUBLISHED', language: language === 'te' ? { in: readable(language) } : language, audience: { hasSome: audiences } };
+}
+
+/** A Telugu reader gets the English article where there is no Telugu one yet. */
+const readable = (language: HelpLanguage): HelpLanguage[] => (language === 'te' ? ['te', 'en'] : [language]);
+function preferred<T extends { slug: string; language: HelpLanguage }>(rows: T[], language: HelpLanguage): T[] {
+  const translated = new Set(rows.filter((r) => r.language === language).map((r) => r.slug));
+  return rows.filter((r) => r.language === language || !translated.has(r.slug));
 }
 
 export async function listCategories(audiences: HelpAudience[], language: HelpLanguage): Promise<CategoryDto[]> {
@@ -68,7 +76,7 @@ export async function listCategories(audiences: HelpAudience[], language: HelpLa
     }),
   ]);
   const byCat = new Map<string | null, ArticleSummaryDto[]>();
-  for (const a of articles) {
+  for (const a of preferred(articles, language)) {
     const key = a.category?.slug ?? null;
     byCat.set(key, [...(byCat.get(key) ?? []), toSummary(a)]);
   }
@@ -93,10 +101,11 @@ export async function listArticles(opts: {
   const rows = await prisma.helpArticle.findMany({
     where,
     orderBy: [{ sortOrder: 'asc' }, { viewCount: 'desc' }],
-    take: Math.min(opts.limit ?? 50, 200),
+    // Both languages of an article come back: cut to the limit after choosing one.
+    take: Math.min(opts.limit ?? 50, 200) * readable(opts.language).length,
     select: summarySelect,
   });
-  return rows.map(toSummary);
+  return preferred(rows, opts.language).slice(0, Math.min(opts.limit ?? 50, 200)).map(toSummary);
 }
 
 /**
@@ -118,10 +127,10 @@ export async function getArticle(
   if (!a) return null;
 
   const related = a.relatedSlugs.length
-    ? await prisma.helpArticle.findMany({
+    ? preferred(await prisma.helpArticle.findMany({
         where: { slug: { in: a.relatedSlugs }, ...visibleWhere(audiences, a.language) },
         select: summarySelect,
-      })
+      }), a.language)
     : [];
   if (countView) {
     await prisma.helpArticle.update({ where: { id: a.id }, data: { viewCount: { increment: 1 } } }).catch(() => {});

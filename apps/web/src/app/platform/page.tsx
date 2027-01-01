@@ -300,7 +300,7 @@ export default async function PlatformDashboard() {
                       {r.logoUrl && <Image src={r.logoUrl} alt="" fill sizes="40px" className="object-cover" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate">{r.restaurantName}</div>
+                      <div className="font-medium truncate" translate="no">{r.restaurantName}</div>
                       <div className="text-xs text-muted-foreground">{r.orders.toLocaleString('en-IN')} orders</div>
                     </div>
                     {r.gmv !== null && <div className="text-right">
@@ -327,7 +327,7 @@ export default async function PlatformDashboard() {
                 <div key={r.riderId} className="rounded-lg border bg-card p-3 flex items-center gap-3">
                   <div className="grid size-8 place-items-center rounded-full bg-success/15 text-success font-bold text-sm shrink-0">{i + 1}</div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-medium truncate text-sm">{r.name}</div>
+                    <div className="font-medium truncate text-sm" translate="no">{r.name}</div>
                     <div className="text-[11px] text-muted-foreground">{r.trips} trips</div>
                   </div>
                   <div className="text-right">

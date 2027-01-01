@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Menu, User, X } from 'lucide-react';
+import { LanguageSwitch } from '@/i18n/provider';
 import { BrandMark } from '@/components/brand-mark';
 import { CartButton } from '@/app/(customer)/cart-button';
 import { NavBackButton } from '@/components/nav-back-button';
@@ -110,6 +111,7 @@ function MarketingNav({
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
+        <LanguageSwitch />
         {/* Desktop sign-in pill — always visible. */}
         <Link
           href={isAuthed ? accountHref(role) : '/login?role=staff'}
@@ -250,6 +252,7 @@ function TenantNav({
       </Link>
 
       <div className="ml-auto flex items-center gap-2">
+        <LanguageSwitch />
         {/* CartButton: kept on desktop, hidden on mobile — the bottom nav owns the Cart tab. */}
         <div className="hidden md:block">
           <CartButton />
