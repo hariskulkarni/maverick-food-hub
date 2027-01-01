@@ -59,7 +59,7 @@ export function ReviewAcquisitionCard({ restaurantId }: { restaurantId?: string 
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/reviews/acquisition${qs}`, { cache: 'no-store' });
-    if (!r.ok) return;
+    if (!r.ok) { await reportApiError(r, 'Could not load these settings'); return; }
     const d: Resp = await r.json();
     setData(d);
     setCfg(d.config);

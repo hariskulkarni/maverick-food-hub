@@ -63,11 +63,12 @@ export type Challenge = {
   restaurant: { name: string } | null;
   brand: { name: string } | null;
   lifecycle: 'active' | 'upcoming' | 'expired';
+  /** null: a platform challenge on a restaurant's page, whose totals are not the restaurant's business. */
   counters: {
     totalIssued: number;
     completedCount: number;
     participantCount: number;
-  };
+  } | null;
 };
 
 type TabKey = 'active' | 'upcoming' | 'expired' | 'all';
@@ -108,11 +109,11 @@ export function ChallengesClient({
   }), [challenges]);
 
   const totalParticipants = useMemo(
-    () => challenges.reduce((s, c) => s + c.counters.participantCount, 0),
+    () => challenges.reduce((s, c) => s + (c.counters?.participantCount ?? 0), 0),
     [challenges]
   );
   const totalCompleted = useMemo(
-    () => challenges.reduce((s, c) => s + c.counters.completedCount, 0),
+    () => challenges.reduce((s, c) => s + (c.counters?.completedCount ?? 0), 0),
     [challenges]
   );
   const completionRate = totalParticipants > 0 ? Math.round((totalCompleted / totalParticipants) * 100) : 0;
@@ -316,7 +317,8 @@ function ChallengeCard({
     }
   }
 
-  const issued = challenge.counters.totalIssued;
+  const counters = challenge.counters;
+  const issued = counters?.totalIssued ?? 0;
   const limit = challenge.totalLimit ?? null;
   const issuedPct = limit ? Math.min(100, Math.round((issued / Math.max(1, limit)) * 100)) : null;
 
@@ -340,7 +342,7 @@ function ChallengeCard({
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
               <Detail label="Target" value={targetSummary(challenge)} icon={Target} />
               <Detail label="Reward" value={rewardSummary(challenge)} icon={Gift} />
-              <Detail label="Participants" value={`${challenge.counters.participantCount} in progress · ${challenge.counters.completedCount} completed`} icon={Users} />
+              {counters && <Detail label="Participants" value={`${counters.participantCount} in progress · ${counters.completedCount} completed`} icon={Users} />}
               <Detail
                 label="Validity"
                 value={
@@ -349,7 +351,7 @@ function ChallengeCard({
                 }
                 icon={Clock}
               />
-              {canManage && (
+              {(canManage || !counters) && (
                 <Detail
                   label="Runs at"
                   value={challenge.restaurant?.name ?? (challenge.brand ? `${challenge.brand.name} restaurants` : 'All restaurants')}
@@ -359,7 +361,7 @@ function ChallengeCard({
             </dl>
 
             {/* Issued / limit progress bar */}
-            <div className="space-y-1 pt-1">
+            {counters && <div className="space-y-1 pt-1">
               <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
                 <span>Issued</span>
                 <span className="tabular-nums">
@@ -372,7 +374,7 @@ function ChallengeCard({
                   style={{ width: limit ? `${issuedPct}%` : (issued > 0 ? '100%' : '0%') }}
                 />
               </div>
-            </div>
+            </div>}
           </div>
           {canManage && <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-col sm:items-stretch [&>button]:min-h-11 [&>button]:flex-1 sm:[&>button]:min-h-0">
             <Button size="sm" variant="outline" onClick={onObserve} aria-label={`Observe ${challenge.name}`}>

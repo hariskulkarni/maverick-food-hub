@@ -13,7 +13,7 @@ import {
   whatToSay,
   type Said
 } from '../../../rider-native/lib/guidance';
-import { boundsOf, isNight, plusCode, saveBounds, SAVE_ZOOMS, slimStyle, tileCount } from '../../../rider-native/lib/map-core';
+import { boundsOf, isNight, nightMap, plusCode, saveBounds, SAVE_ZOOMS, slimStyle, tileCount } from '../../../rider-native/lib/map-core';
 import * as appRoute from '../../../rider-native/lib/route';
 import * as webRoute from '@/lib/geo/route';
 import { decodePlusCode } from '@/lib/geo/plus-code';
@@ -253,6 +253,18 @@ describe('map', () => {
     expect(isNight(Date.parse('2026-12-31T18:31:00+05:30'))).toBe(true);
     expect(isNight(Date.parse('2026-12-31T05:59:00+05:30'))).toBe(true);
     expect(isNight(Date.parse('2026-12-31T06:01:00+05:30'))).toBe(false);
+  });
+
+  it('keeps the day or night map the rider chose for that part of the day', () => {
+    const noon = Date.parse('2026-12-31T12:00:00+05:30');
+    const evening = Date.parse('2026-12-31T19:00:00+05:30');
+    expect([nightMap(null, noon), nightMap(null, evening)]).toEqual([false, true]);
+    const darkAtNoon = { night: true, clock: false };
+    expect(nightMap(darkAtNoon, noon)).toBe(true);
+    const dayInTheEvening = { night: false, clock: true };
+    expect(nightMap(dayInTheEvening, evening)).toBe(false);
+    expect(nightMap(dayInTheEvening, noon + 86_400_000)).toBe(false);
+    expect(nightMap(dayInTheEvening, evening + 86_400_000)).toBe(false);
   });
 
   it('frames one point without zooming all the way in', () => {

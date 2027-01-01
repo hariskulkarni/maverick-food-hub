@@ -6,7 +6,7 @@
  * this module just defines the typed request/response shapes and the `safety`
  * call surface the Safety Centre screens use.
  */
-import { apiRequest, getAuthToken, API_BASE, ApiError } from './api';
+import { apiRequest, upload } from './api';
 import { filePart } from './file-part';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -159,16 +159,7 @@ export const safety = {
   uploadIncidentPhoto: async (fileUri: string): Promise<{ url: string }> => {
     const form = new FormData();
     form.append('photo', filePart(fileUri, 'incident.jpg', 'image/jpeg'));
-    const headers: Record<string, string> = {};
-    const token = getAuthToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-    // No Content-Type header — fetch sets the multipart boundary itself.
-    const res = await fetch(`${API_BASE}/api/rider/incidents/photo`, { method: 'POST', headers, body: form });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new ApiError(text || `Photo upload failed (${res.status})`, res.status, text);
-    }
-    return res.json();
+    return upload('/api/rider/incidents/photo', form);
   },
 
   /** File a new incident report. */

@@ -7,10 +7,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Incentive } from '../lib/api-payments';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
-}
+import { rupees } from '../lib/money';
 
 interface Props {
   incentive: Incentive;

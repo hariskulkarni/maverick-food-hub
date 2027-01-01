@@ -22,15 +22,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError, type PoolOrder, type RiderMe } from '../../lib/api';
+import { rupees } from '../../lib/money';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 import { useOrderAlerts } from '../../lib/use-order-alerts';
 import { NewOrderBanner } from '../../components/new-order-banner';
 import { openNavigation, canNavigate, type NavTarget } from '../../lib/maps-nav';
 import { resyncDeliveryTracking } from '../../lib/delivery-tracking';
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
-}
 
 function PoolCard({
   order,
@@ -141,6 +138,8 @@ function PoolCard({
   );
 }
 
+const RELOAD_MS = 10_000;
+
 export default function PoolScreen() {
   const router = useRouter();
   const [orders, setOrders] = useState<PoolOrder[]>([]);
@@ -175,8 +174,11 @@ export default function PoolScreen() {
         await load();
         if (!cancelled) setLoading(false);
       })();
+      // New orders must come in while the rider just looks at this list.
+      const timer = setInterval(() => void load(), RELOAD_MS);
       return () => {
         cancelled = true;
+        clearInterval(timer);
       };
     }, [load])
   );
@@ -187,33 +189,47 @@ export default function PoolScreen() {
     setRefreshing(false);
   }, [load]);
 
+  function claimed(order: PoolOrder) {
+    // Start background tracking right away when it is already allowed (the
+    // disclosure, if needed, appears on the delivery screen).
+    void resyncDeliveryTracking();
+    // Won the race — drop it from the pool and jump to Home where it's now
+    // the rider's active delivery.
+    setOrders((prev) => prev.filter((o) => o.orderId !== order.orderId));
+    Alert.alert('Order claimed', `${order.code} is now your active delivery.`, [
+      { text: 'View on Home', onPress: () => router.navigate('/') },
+      { text: 'Stay here', style: 'cancel' },
+    ]);
+  }
+
   async function claim(order: PoolOrder) {
     if (claimingId) return;
     setClaimingId(order.orderId);
     try {
       await api.claimOrder(order.orderId);
-      // Start background tracking right away when it is already allowed (the
-      // disclosure, if needed, appears on the delivery screen).
-      void resyncDeliveryTracking();
-      // Won the race — drop it from the pool and jump to Home where it's now
-      // the rider's active delivery.
-      setOrders((prev) => prev.filter((o) => o.orderId !== order.orderId));
-      Alert.alert('Order claimed', `${order.code} is now your active delivery.`, [
-        { text: 'View on Home', onPress: () => router.navigate('/') },
-        { text: 'Stay here', style: 'cancel' },
-      ]);
+      claimed(order);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409 && !(e.body as { code?: string } | null)?.code) {
+      // Claimed after all, and only the answer got lost?
+      const unsure = e instanceof ApiError && (e.status === 0 || e.status === 409);
+      if (unsure && (await api.assignments().catch(() => [])).some((a) => a.orderId === order.orderId)) {
+        claimed(order);
+      } else if (e instanceof ApiError && e.status === 409 && !(e.body as { code?: string } | null)?.code) {
         // Lost the race — another rider got it. Quietly remove the stale card.
         setOrders((prev) => prev.filter((o) => o.orderId !== order.orderId));
         Alert.alert('Just missed it', 'Another rider claimed that order first.');
-      } else if (e instanceof ApiError && e.status === 400) {
+      } else if (e instanceof ApiError && e.status === 0) {
+        Alert.alert('No answer from Flavrly', 'Check your connection, then look on Home: the order is there if you got it.');
+      } else if (e instanceof ApiError && e.status === 400 && /be online/.test(e.message)) {
+        setOnline(false);
         Alert.alert(
           'You need to be online',
           'Switch yourself online on the Home tab, then claim.'
         );
       } else {
-        Alert.alert('Could not claim', e instanceof ApiError ? e.message : 'Please try again.');
+        // The other 400: cancelled, or not released to riders any more.
+        const gone = e instanceof ApiError && e.status === 400;
+        Alert.alert('Could not claim', gone ? 'This order is no longer available' : e instanceof ApiError ? e.message : 'Please try again.');
+        void load(); // an order that is gone leaves the list
       }
     } finally {
       setClaimingId(null);

@@ -1,20 +1,27 @@
 /**
  * Map of a job: pickup and drop pins, the road line to the next stop and the rider.
- * Two buttons: follow me (the map turns with the direction of travel) and show the
- * whole route. Moving the map by hand stops following.
+ * Buttons: follow me, the whole route, zoom, north up or direction of travel up, day or
+ * night. Moving the map by hand stops following. The size suits gloves.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Camera, NativeUserLocation, type CameraRef } from '@maplibre/maplibre-react-native';
+import { Camera, NativeUserLocation, type CameraRef, type MapRef } from '@maplibre/maplibre-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, font, shadow } from '../lib/theme';
 import type { FoundPlace } from '../lib/api-dispatch';
 import type { LatLng } from '../lib/geo';
-import { boundsOf } from '../lib/map-core';
+import { boundsOf, isNight, nightMap, type NightChoice } from '../lib/map-core';
+import { readCache, writeCache } from '../lib/training-cache';
 import { BaseMap, Pin, RouteLine } from './base-map';
 
-const PADDING = { top: 40, right: 64, bottom: 40, left: 40 };
+const PADDING = { top: 40, right: 72, bottom: 40, left: 72 };
 const FOLLOW_ZOOM = 16.5;
+const PREFS_KEY = 'map_prefs';
+
+interface MapPrefs {
+  northUp: boolean;
+  night: NightChoice | null;
+}
 
 export function DeliveryMap({
   pickup = null,
@@ -38,7 +45,13 @@ export function DeliveryMap({
   onLongPress?: (p: LatLng) => void;
 }) {
   const camera = useRef<CameraRef>(null);
+  const map = useRef<MapRef>(null);
   const [following, setFollowing] = useState(fullScreen);
+  const [prefs, setPrefs] = useState<MapPrefs>({ northUp: false, night: null });
+  const night = nightMap(prefs.night, Date.now());
+  useEffect(() => {
+    void readCache<MapPrefs>(PREFS_KEY).then((c) => c && setPrefs(c.data));
+  }, []);
   const points = [pickup, drop, found, rider].filter((p): p is LatLng => p != null);
   // Fixed at the start: a later change must not pull the map away from the rider's hand.
   const [initialView, setInitialView] = useState(startView);
@@ -69,8 +82,25 @@ export function DeliveryMap({
 
   function followMe() {
     if (!rider) return;
-    camera.current?.jumpTo({ center: [rider.lng, rider.lat], zoom: FOLLOW_ZOOM });
+    camera.current?.jumpTo({ center: [rider.lng, rider.lat], zoom: FOLLOW_ZOOM, ...(prefs.northUp ? { bearing: 0 } : {}) });
     setFollowing(true);
+  }
+
+  function change(patch: Partial<MapPrefs>) {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    writeCache(PREFS_KEY, next);
+  }
+
+  function turnMap() {
+    const northUp = !prefs.northUp;
+    change({ northUp });
+    if (northUp) camera.current?.setStop({ bearing: 0, duration: 300, easing: 'ease' }).catch(() => {});
+  }
+
+  async function zoomBy(steps: number) {
+    const zoom = await map.current?.getZoom().catch(() => null);
+    if (zoom != null) camera.current?.zoomTo(zoom + steps, { duration: 250 });
   }
 
   function showAll() {
@@ -81,11 +111,11 @@ export function DeliveryMap({
 
   return (
     <View style={fullScreen ? styles.fill : styles.wrap}>
-      <BaseMap inPage={!fullScreen} onLongPress={onLongPress}>
+      <BaseMap inPage={!fullScreen} onLongPress={onLongPress} night={night} mapRef={map}>
         <Camera
           ref={camera}
           initialViewState={initialView}
-          trackUserLocation={following && rider ? 'course' : undefined}
+          trackUserLocation={following && rider ? (prefs.northUp ? 'default' : 'course') : undefined}
           onTrackUserLocationChange={(e) => {
             if (!e.nativeEvent.trackUserLocation) setFollowing(false);
           }}
@@ -97,7 +127,22 @@ export function DeliveryMap({
         {/* A position means the rider has allowed location, which this needs. */}
         {rider ? <NativeUserLocation mode={following ? 'course' : 'default'} /> : null}
       </BaseMap>
-      <View style={styles.buttons}>
+      <View style={[styles.buttons, styles.left]}>
+        <MapButton icon="add" label="Zoom in" onPress={() => void zoomBy(1)} />
+        <MapButton icon="remove" label="Zoom out" onPress={() => void zoomBy(-1)} />
+        <MapButton
+          icon={prefs.northUp ? 'compass' : 'compass-outline'}
+          label="Keep north at the top"
+          active={prefs.northUp}
+          onPress={turnMap}
+        />
+        <MapButton
+          icon={night ? 'sunny-outline' : 'moon-outline'}
+          label={night ? 'Day map' : 'Night map'}
+          onPress={() => change({ night: { night: !night, clock: isNight(Date.now()) } })}
+        />
+      </View>
+      <View style={[styles.buttons, styles.right]}>
         <MapButton icon="scan-outline" label="Show the whole route" onPress={showAll} />
         {rider ? (
           <MapButton icon="navigate" label="Follow me" active={following} onPress={followMe} />
@@ -134,18 +179,20 @@ function MapButton({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   wrap: {
-    height: 280,
+    height: 320,
     borderRadius: radius.lg,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.md,
   },
-  buttons: { position: 'absolute', right: spacing.sm, bottom: spacing.lg, gap: spacing.sm },
+  buttons: { position: 'absolute', bottom: spacing.lg, gap: spacing.sm },
+  left: { left: spacing.sm },
+  right: { right: spacing.sm },
   button: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,

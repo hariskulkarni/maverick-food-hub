@@ -25,6 +25,16 @@ export function isNight(now: number): boolean {
   return hour >= 18.5 || hour < 6;
 }
 
+/** What the rider chose with the day and night button, and what the clock said at that moment. */
+export interface NightChoice {
+  night: boolean;
+  clock: boolean;
+}
+
+/** A choice made by day holds by day, one made in the evening holds in the evening; otherwise the clock decides. */
+export const nightMap = (choice: NightChoice | null, now: number): boolean =>
+  choice && choice.clock === isNight(now) ? choice.night : isNight(now);
+
 interface StyleLike {
   layers: { type: string; 'source-layer'?: string }[];
   sources: Record<string, unknown>;

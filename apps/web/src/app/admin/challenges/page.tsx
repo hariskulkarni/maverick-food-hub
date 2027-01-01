@@ -1,14 +1,14 @@
-/** Restaurant-admin view of the challenges tied to their own restaurant (read-only). */
+/** Restaurant-admin view of the challenges that count orders of their restaurant: its own and the platform's (read-only). */
 import { requireTenantAdmin } from '@/server/tenancy';
 import { ChallengesClient } from './challenges-client';
-import { loadChallenges } from './load-challenges';
+import { loadChallenges, loadPlatformChallenges } from './load-challenges';
 
 export const metadata = { title: 'Admin · Challenges' };
 export const dynamic = 'force-dynamic';
 
 export default async function ChallengesPage() {
   const restaurant = await requireTenantAdmin();
-  const { challenges, rewardsThisMonth } = await loadChallenges({ restaurantId: restaurant.id });
+  const [{ challenges, rewardsThisMonth }, platform] = await Promise.all([loadChallenges({ restaurantId: restaurant.id }), loadPlatformChallenges(restaurant.brandId)]);
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -21,7 +21,7 @@ export default async function ChallengesPage() {
         </p>
       </header>
       <ChallengesClient
-        challenges={challenges}
+        challenges={[...challenges, ...platform]}
         rewardsThisMonth={rewardsThisMonth}
       />
     </div>

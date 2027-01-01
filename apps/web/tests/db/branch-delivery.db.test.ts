@@ -16,7 +16,9 @@ it('takes fee, time and range from the zones, and from the branch only without z
   await prisma.branch.update({ where: { id: branch.id }, data: { latitude: null, longitude: null } });
   expect((await eta(branch.id, 18.53)).error).toBe('branch_no_geo');
   await prisma.branch.update({ where: { id: branch.id }, data: { latitude: 18.52, longitude: 73.85, serviceRadiusKm: 0.1, baseDeliveryFee: 40 } });
-  expect(await eta(branch.id, 18.53)).toMatchObject({ withinRadius: false, serviceRadiusKm: 0.1 });
+  expect(await eta(branch.id, 18.53)).toMatchObject({ withinRadius: false, serviceRadiusKm: 0.1, breakdown: { prepMin: 18 } });
+  await prisma.restaurantPrepStat.create({ data: { restaurantId: branch.restaurantId, hourBucket: -1, samples: 30, p50Min: 40, p60Min: 41.6, p90Min: 50 } });
+  expect((await eta(branch.id, 18.53)).breakdown.prepMin).toBe(42);
   await prisma.deliveryZone.create({
     data: { branchId: branch.id, name: 'Near', type: 'CIRCLE', centerLat: 18.52, centerLng: 73.85, radiusKm: 3, feeBrackets: [{ minSubtotal: 0, charge: 3000 }], etaMinutes: 30 },
   });

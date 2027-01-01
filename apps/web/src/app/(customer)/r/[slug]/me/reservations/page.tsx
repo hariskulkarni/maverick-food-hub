@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { money, fmtDate } from '@/lib/utils';
 import { CancelBookingButton } from './cancel-booking-button';
+import { movedOrNotFound } from '../../page-data';
 import { CalendarClock, Users, Armchair, Wallet, ArrowLeft, Plus, CalendarOff } from 'lucide-react';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -38,7 +39,8 @@ export default async function MyReservationsPage({ params }: { params: Promise<{
     where: { slug },
     select: { id: true, name: true, status: true, dineInEnabled: true },
   });
-  if (!restaurant || restaurant.status !== 'ACTIVE') return notFound();
+  if (!restaurant) return movedOrNotFound(slug, '/me/reservations');
+  if (restaurant.status !== 'ACTIVE') return notFound();
 
   const session = await auth();
   if (!session?.user?.id) redirect(`/r/${slug}/login`);

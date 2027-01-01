@@ -34,6 +34,7 @@ import {
 } from '../lib/api-growth';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
+import { rupees } from '../lib/money';
 
 const STATUS_STYLE: Record<ReferralStatus, { bg: string; fg: string; label: string }> = {
   PENDING: { bg: '#fdf4e3', fg: colors.warning, label: 'Pending' },
@@ -59,10 +60,6 @@ const STEPS = [
     body: 'The Flavrly team checks each referral. When your friend qualifies, the bonus is credited to you.',
   },
 ];
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
-}
 
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', {

@@ -4,6 +4,7 @@ import { prisma } from '@/server/db';
 import { CustomerAuthShell } from '@/components/auth/customer/customer-auth-shell';
 import { CustomerAuthLegal } from '@/components/auth/customer/customer-phone-flow';
 import { CustomerLoginClient } from './login-client';
+import { movedOrNotFound } from '../page-data';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -21,7 +22,8 @@ export default async function RestaurantCustomerLoginPage({
     where: { slug },
     select: { id: true, slug: true, name: true, logoUrl: true, status: true }
   });
-  if (!restaurant || restaurant.status !== 'ACTIVE') return notFound();
+  if (!restaurant) return movedOrNotFound(slug, '/login');
+  if (restaurant.status !== 'ACTIVE') return notFound();
 
   return (
     <CustomerAuthShell

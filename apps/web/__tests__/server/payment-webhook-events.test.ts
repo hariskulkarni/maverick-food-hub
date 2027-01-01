@@ -10,8 +10,8 @@ describe('integration provider registry — OTP (2Factor)', () => {
     expect(apiKey?.required).toBe(true);
   });
 
-  it('lists 2Factor in the provider catalog (so it shows in the CMS/settings)', () => {
-    expect(PROVIDER_LIST.some((p) => p.key === 'TWOFACTOR')).toBe(true);
+  it('offers a restaurant no account that Flavrly never sends with', () => {
+    expect(PROVIDER_LIST.filter((p) => ['TWOFACTOR', 'MSG91', 'S3'].includes(p.key))).toEqual([]);
   });
 
   it('Razorpay webhook secret field guides on URL + refund events', () => {

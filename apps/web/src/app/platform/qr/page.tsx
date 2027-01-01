@@ -3,13 +3,13 @@
  *
  * Lists EVERY active restaurant on the platform (not just ones that happen to
  * already have a QR row). Each restaurant card shows:
- *   • its QR codes (RESTAURANT / BRANCH / TABLE / CAMPAIGN) with scans + CVR,
+ *   • its QR codes (RESTAURANT / BRANCH / TABLE / CAMPAIGN) with scans,
  *   • a "Generate restaurant QR" action when none exists yet,
  *   • per-branch "Branch QR" mint buttons,
  *   • per-row enable/disable + delete (for cleaning legacy entries).
  *
  * The top "Generate missing" sweep mints a RESTAURANT QR for every restaurant
- * that lacks one in a single click. Conversion = orderCount / scanCount.
+ * that lacks one in a single click.
  */
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
@@ -17,7 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { StatChip } from '@/components/admin/stat-chip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { QrCode, Activity, MousePointerClick, TrendingUp, Download, AlertTriangle, Building2 } from 'lucide-react';
+import { QrCode, Activity, MousePointerClick, Download, AlertTriangle, Building2 } from 'lucide-react';
 import { qrPngDataUrl, qrScanUrl } from '@/server/qr-image';
 import { BulkEnsureButton, EnsureRestaurantButton, MintBranchQrButton, QrRowActions } from './qr-actions';
 
@@ -48,24 +48,21 @@ export default async function PlatformQrPage() {
         }),
       );
       const scans = qrs.reduce((s, q) => s + q.scanCount, 0);
-      const orders = qrs.reduce((s, q) => s + q.orderCount, 0);
       const hasRestaurantQr = qrs.some((q) => q.type === 'RESTAURANT' && q.isActive);
       // Map branch -> first active branch QR (so we don't double-mint).
       const branchQrIds = new Set(qrs.filter((q) => q.type === 'BRANCH' && q.branchId && q.isActive).map((q) => q.branchId!));
-      return { restaurant: r, qrs, scans, orders, hasRestaurantQr, branchQrIds };
+      return { restaurant: r, qrs, scans, hasRestaurantQr, branchQrIds };
     }),
   );
 
   const totals = groups.reduce(
     (a, g) => ({
       scans: a.scans + g.scans,
-      orders: a.orders + g.orders,
       active: a.active + g.qrs.filter((q) => q.isActive).length,
       missing: a.missing + (g.hasRestaurantQr ? 0 : 1),
     }),
-    { scans: 0, orders: 0, active: 0, missing: 0 },
+    { scans: 0, active: 0, missing: 0 },
   );
-  const cvr = totals.scans > 0 ? (totals.orders / totals.scans) * 100 : 0;
 
   // Sort: restaurants missing a RESTAURANT QR first (so the gap is obvious), then by name.
   groups.sort((a, b) => {
@@ -83,8 +80,7 @@ export default async function PlatformQrPage() {
           <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
             Every restaurant on the platform with the QR codes it has minted.
             <span className="block mt-1">
-              <strong>Scans</strong> counts how many times a customer scanned the code; <strong>orders</strong> is
-              the orders placed in sessions that originated from that scan; <strong>CVR</strong> = orders ÷ scans.
+              <strong>Scans</strong> counts how many times a customer scanned the code.
             </span>
           </p>
         </div>
@@ -92,7 +88,6 @@ export default async function PlatformQrPage() {
           <StatChip icon={Building2} label="Restaurants" value={groups.length.toLocaleString()} tone="primary" />
           <StatChip icon={Activity} label="Active QRs" value={totals.active.toLocaleString()} tone="primary" />
           <StatChip icon={MousePointerClick} label="Total scans" value={totals.scans.toLocaleString()} tone="primary" />
-          <StatChip icon={TrendingUp} label="Conversion" value={`${cvr.toFixed(1)}%`} tone="success" />
           {totals.missing > 0 && (
             <StatChip icon={AlertTriangle} label="Missing QR" value={totals.missing.toLocaleString()} tone="warning" />
           )}
@@ -124,7 +119,7 @@ export default async function PlatformQrPage() {
                     <EnsureRestaurantButton restaurantId={g.restaurant.id} />
                   )}
                   <div className="text-xs text-muted-foreground">
-                    <span className="font-mono">{g.scans.toLocaleString()}</span> scans · <span className="font-mono">{g.orders.toLocaleString()}</span> orders
+                    <span className="font-mono">{g.scans.toLocaleString()}</span> scans
                   </div>
                 </div>
               </div>
@@ -144,15 +139,12 @@ export default async function PlatformQrPage() {
                         <th className="text-left px-3 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">Type</th>
                         <th className="text-left px-3 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">Branch / Campaign</th>
                         <th className="text-right px-3 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">Scans</th>
-                        <th className="text-right px-3 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">Orders</th>
-                        <th className="text-right px-3 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">CVR</th>
                         <th className="text-left px-3 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">Status</th>
                         <th className="text-right px-3 py-2 font-medium text-xs uppercase tracking-wider text-muted-foreground">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {g.qrs.map((q) => {
-                        const conv = q.scanCount > 0 ? (q.orderCount / q.scanCount) * 100 : 0;
                         const branch = q.branchId ? g.restaurant.branches.find((b) => b.id === q.branchId) : null;
                         return (
                           <tr key={q.id}>
@@ -178,8 +170,6 @@ export default async function PlatformQrPage() {
                               {!branch && !q.campaignName ? <span className="text-muted-foreground">—</span> : null}
                             </td>
                             <td className="px-3 py-2 text-right font-mono text-xs align-top">{q.scanCount.toLocaleString()}</td>
-                            <td className="px-3 py-2 text-right font-mono text-xs align-top">{q.orderCount.toLocaleString()}</td>
-                            <td className="px-3 py-2 text-right font-mono text-xs align-top">{conv.toFixed(1)}%</td>
                             <td className="px-3 py-2 align-top">{q.isActive ? <Badge variant="success">Active</Badge> : <Badge variant="muted">Disabled</Badge>}</td>
                             <td className="px-3 py-2 text-right align-top"><QrRowActions qrId={q.id} isActive={q.isActive} /></td>
                           </tr>

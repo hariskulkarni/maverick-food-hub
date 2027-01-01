@@ -11,14 +11,12 @@
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { toIndianMobileE164 } from '@/server/phone';
+import { getRiderReferralBonus } from '@/server/platform-settings';
 import { rateLimit } from '@/server/http/rate-limit';
 import { genReferralCode, newReferralRowCode } from '@/server/rider-growth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-/** Flat demo bonus per qualified referral. */
-const REFERRAL_BONUS = 500;
 
 export async function GET() {
   const session = await auth();
@@ -121,6 +119,7 @@ export async function POST(req: Request) {
     return Response.json({ error: 'This person is already a Flavrly rider.' }, { status: 409 });
   }
 
+  const bonusAmount = await getRiderReferralBonus();
   const outcome = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'rider-referral:' + normalized}))`;
     const dupe = await tx.riderReferral.findFirst({ where: { refereePhone: normalized }, select: { referrerId: true } });
@@ -132,7 +131,7 @@ export async function POST(req: Request) {
         refereePhone: normalized,
         refereeName: refereeName || null,
         status: 'PENDING',
-        bonusAmount: REFERRAL_BONUS,
+        bonusAmount,
       },
       select: {
         id: true,

@@ -406,9 +406,6 @@ const Fast2Sms: ProviderDef = {
   docsUrl: 'https://docs.fast2sms.com/',
   fields: [
     { key: 'apiKey',    label: 'API key',     type: 'password', required: true, secret: true, hint: 'From Fast2SMS dashboard → Dev API.' },
-    { key: 'senderId',  label: 'Sender ID',   type: 'text',     hint: 'Optional. Only used on the DLT route.' },
-    { key: 'route',     label: 'Route',       type: 'text',     placeholder: 'q', hint: 'q = quick, dlt = DLT-registered.' },
-    { key: 'messageId', label: 'DLT msg ID',  type: 'text',     hint: 'Required when route=dlt.' }
   ],
   buildSummary: (c) => ({ senderId: c.senderId || null, route: c.route || 'q', apiKey: maskSecret(c.apiKey) }),
   async test(c) {
@@ -619,7 +616,8 @@ export const PROVIDERS: Record<ProviderKey, ProviderDef> = {
 export const PROVIDER_LIST: ProviderDef[] = [
   PhonePe,
   Razorpay,
-  TwoFactor, Msg91, Fast2Sms, TextLocal, TwilioSMS,
+  // 2Factor and MSG91 are left out: login codes and DLT texts go out from the platform account, never that of a restaurant.
+  Fast2Sms, TextLocal, TwilioSMS,
   TwilioWhatsApp,
   MetaWhatsApp,
   ZohoSmtp, BrevoSmtp, SMTP,

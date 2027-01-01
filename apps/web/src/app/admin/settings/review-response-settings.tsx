@@ -49,7 +49,7 @@ export function ReviewResponseSettings({ qs }: { qs: string }) {
   const [s, setS] = useState<Settings | null>(null);
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/reviews/response-settings${qs}`, { cache: 'no-store' });
-    if (r.ok) setS(await r.json());
+    if (r.ok) setS(await r.json()); else await reportApiError(r, 'Could not load these settings');
   }, [qs]);
   useEffect(() => { load(); }, [load]);
 
@@ -153,7 +153,7 @@ function TemplatesCard({ qs }: { qs: string }) {
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/reviews/templates${qs}`, { cache: 'no-store' });
-    if (r.ok) setList((await r.json()).templates);
+    if (r.ok) setList((await r.json()).templates); else await reportApiError(r, 'Could not load these settings');
   }, [qs]);
   useEffect(() => { load(); }, [load]);
 

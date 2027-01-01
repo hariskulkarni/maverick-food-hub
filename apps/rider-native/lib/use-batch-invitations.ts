@@ -13,7 +13,8 @@
  * since the dispatcher sends them serially per rider).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type BatchInvitation } from './api';
+import { Alert } from 'react-native';
+import { api, ApiError, type BatchInvitation } from './api';
 
 const POLL_MS = 3_000;
 
@@ -82,6 +83,12 @@ export function useBatchInvitations(enabled: boolean): BatchInvitationsApi {
   const accept = useCallback(async (id: string) => {
     try {
       await api.acceptBatchInvitation(id);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 0) {
+        Alert.alert('No answer from Flavrly', 'Check your connection, then look on Home: the order is there if you got it.');
+      } else {
+        Alert.alert('You did not get this order', e instanceof ApiError ? e.message : 'Please try again.');
+      }
     } finally {
       // Whether the API said 409 or 200, the modal should close — either we
       // got the order or the chance has passed. The next poll will reconcile.

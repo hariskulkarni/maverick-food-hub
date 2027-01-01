@@ -70,7 +70,9 @@ export function SosButton({ assignmentId }: SosButtonProps) {
             } catch (e) {
               Alert.alert(
                 'Could not send SOS',
-                `Nobody was alerted. ${e instanceof ApiError ? e.message : ''}`.trim(),
+                e instanceof ApiError && e.status === 0
+                  ? 'No answer from Flavrly, so support may not know. Call 112 if you are in danger, then try SOS again.'
+                  : `Nobody was alerted. ${e instanceof ApiError ? e.message : ''}`.trim(),
                 [{ text: 'Close', style: 'cancel' }, { text: 'Call 112', onPress: call112 }]
               );
             } finally {

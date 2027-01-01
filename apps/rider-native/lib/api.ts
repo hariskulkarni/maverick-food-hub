@@ -17,6 +17,8 @@ import type { DeviceContext } from './device-context';
 import { logRequest } from './bug-log';
 import { CODE_LENGTH } from './code-in';
 import { filePart } from './file-part';
+import type { AppLang } from './i18n';
+import { sessionOver } from './session-over';
 
 /**
  * EAS build profiles set EXPO_PUBLIC_API_BASE (e.g. demo-preview →
@@ -26,6 +28,10 @@ import { filePart } from './file-part';
 export const API_BASE = (process.env.EXPO_PUBLIC_API_BASE || 'https://flavrly.in').replace(/\/+$/, '');
 
 let authToken: string | null = null;
+
+let screenSentAt = 0;
+/** When an open screen last got a position to the server (ms). The background task keeps its own time. */
+export const lastScreenSentAt = () => screenSentAt;
 
 /** Called by lib/auth.ts whenever the token changes (sign-in, restore, sign-out). */
 export function setAuthToken(token: string | null) {
@@ -50,26 +56,41 @@ export interface RequestOptions {
   noAuth?: boolean;
 }
 
-async function request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (!opts.noAuth && authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
-  }
+/** A stalled connection must end: without a limit the phone waits for ever. */
+const WAIT_MS = 20_000;
+const UPLOAD_WAIT_MS = 90_000;
+
+let onSessionEnded: () => void = () => {};
+/** lib/auth.ts signs out here when the server no longer knows this session. */
+export function setSessionEndedHandler(handler: () => void) {
+  onSessionEnded = handler;
+}
+
+/**
+ * Status 0 means "no answer", not "it failed": the server may have done the
+ * work. After an action that matters, ask for the state again before telling
+ * the rider anything.
+ */
+async function send<T>(path: string, init: { method: string; headers?: Record<string, string>; body?: string | FormData; noAuth?: boolean }, waitMs: number): Promise<T> {
+  const token = init.noAuth ? null : authToken;
+  const headers: Record<string, string> = { ...init.headers };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
 
   let res: Response;
+  let text: string;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), waitMs);
   try {
-    res = await fetch(`${API_BASE}${path}`, {
-      method: opts.method ?? 'GET',
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    });
+    res = await fetch(`${API_BASE}${path}`, { method: init.method, headers, body: init.body, signal: stop.signal });
+    text = await res.text();
   } catch {
-    // Network-level failure (no connectivity, server unreachable).
-    logRequest(opts.method ?? 'GET', path, 0);
+    // Network-level failure (no connectivity, server unreachable, no answer in time).
+    logRequest(init.method, path, 0);
     throw new ApiError('Network error — check your connection.', 0, null);
+  } finally {
+    clearTimeout(timer);
   }
 
-  const text = await res.text();
   let body: unknown = null;
   if (text) {
     try {
@@ -80,7 +101,12 @@ async function request<T = unknown>(path: string, opts: RequestOptions = {}): Pr
   }
 
   if (!res.ok) {
-    logRequest(opts.method ?? 'GET', path, res.status, res.headers.get('x-request-id'));
+    logRequest(init.method, path, res.status, res.headers.get('x-request-id'));
+    if (token && sessionOver(res.status, body)) {
+      // Not for an old call that answers after the next rider has signed in.
+      if (token === authToken) onSessionEnded();
+      throw new ApiError('Your session has ended. Please sign in again.', 401, body);
+    }
     let msg: string;
     const looksLikeHtml =
       typeof body === 'string' && /^\s*<(?:!doctype|html)/i.test(body);
@@ -106,6 +132,24 @@ async function request<T = unknown>(path: string, opts: RequestOptions = {}): Pr
   }
 
   return body as T;
+}
+
+function request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
+  return send<T>(
+    path,
+    {
+      method: opts.method ?? 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      noAuth: opts.noAuth,
+    },
+    WAIT_MS
+  );
+}
+
+/** Multipart upload. No Content-Type header: fetch sets the boundary itself. */
+export function upload<T>(path: string, form: FormData): Promise<T> {
+  return send<T>(path, { method: 'POST', body: form }, UPLOAD_WAIT_MS);
 }
 
 /**
@@ -164,6 +208,21 @@ export interface RiderMe {
   dedicatedRestaurant: { id: string; name: string } | null;
   /** Profile photo — relative to API_BASE for local storage, absolute for S3, or null. */
   avatarUrl: string | null;
+  /** 2: the server knows the phone settings in `device`. Older servers do not say. */
+  deviceFields?: number;
+  /** The rider agreement of today. Absent on older servers. */
+  agreement?: { version: string; accepted: boolean };
+}
+
+/** GET /api/rider/consent: the agreement in every language of the app. */
+export interface RiderAgreement {
+  version: string;
+  text: Record<
+    'en' | 'te',
+    { title: string; intro: string; sections: { title: string; points: string[] }[]; accept: string }
+  >;
+  accepted: boolean;
+  acceptedAt: string | null;
 }
 
 /** What POST /api/rider/online returns — the updated rider profile row. */
@@ -530,15 +589,18 @@ export const api = {
           ? { recordedAt: Math.round(recordedAt), sentAt: Date.now() }
           : {}),
       },
+    }).then((r) => {
+      screenSentAt = Date.now();
+      return r;
     }),
 
   // ── Earnings, push, proof-of-delivery ─────────────────────────────────────
   /** Lifetime + today's earnings and recent delivered runs. */
   earnings: () => request<EarningsSummary>('/api/rider/earnings'),
 
-  /** Register this device's Expo push token so new-order pings reach the rider. */
-  registerPushToken: (token: string) =>
-    request<{ ok: true }>('/api/rider/push-token', { method: 'POST', body: { token } }),
+  /** Register this device's Expo push token, and the language its pushes should be in. */
+  registerPushToken: (token: string, language: AppLang) =>
+    request<{ ok: true }>('/api/rider/push-token', { method: 'POST', body: { token, language } }),
 
   /**
    * Device attestation (Google Play Integrity, Android). Posts the integrity
@@ -561,19 +623,7 @@ export const api = {
   ): Promise<{ url: string }> => {
     const form = new FormData();
     form.append('photo', filePart(fileUri, 'delivery.jpg', 'image/jpeg'));
-    const headers: Record<string, string> = {};
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    // No Content-Type header — fetch sets the multipart boundary itself.
-    const res = await fetch(`${API_BASE}/api/rider/assignments/${assignmentId}/photo`, {
-      method: 'POST',
-      headers,
-      body: form,
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new ApiError(text || `Photo upload failed (${res.status})`, res.status, text);
-    }
-    return res.json();
+    return upload(`/api/rider/assignments/${assignmentId}/photo`, form);
   },
 
   /**
@@ -584,19 +634,7 @@ export const api = {
   uploadAvatar: async (fileUri: string): Promise<{ avatarUrl: string }> => {
     const form = new FormData();
     form.append('photo', filePart(fileUri, 'avatar.jpg', 'image/jpeg'));
-    const headers: Record<string, string> = {};
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    // No Content-Type header — fetch sets the multipart boundary itself.
-    const res = await fetch(`${API_BASE}/api/rider/avatar`, {
-      method: 'POST',
-      headers,
-      body: form,
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new ApiError(text || `Avatar upload failed (${res.status})`, res.status, text);
-    }
-    return res.json();
+    return upload('/api/rider/avatar', form);
   },
 
   // ── Rider ⇄ staff messaging ───────────────────────────────────────────────
@@ -627,8 +665,10 @@ export const api = {
   kyc: () => request<KycResponse>('/api/rider/kyc'),
 
   /** Record that the rider accepted a privacy notice (versions: web lib/rider-consent.ts). */
-  recordConsent: (kind: 'kyc' | 'location', version: string) =>
+  recordConsent: (kind: 'kyc' | 'location' | 'agreement', version: string) =>
     request<{ ok: true }>('/api/rider/consent', { method: 'POST', body: { kind, version } }),
+
+  agreement: () => request<{ agreement: RiderAgreement }>('/api/rider/consent'),
 
   /** Ask for the account and documents to be deleted. */
   requestAccountDeletion: () =>
@@ -651,20 +691,7 @@ export const api = {
     if (input.expiresOn) form.append('expiresOn', input.expiresOn);
     if (input.issuedOn) form.append('issuedOn', input.issuedOn);
     form.append('file', filePart(input.file.uri, input.file.name, input.file.mimeType));
-    const headers: Record<string, string> = {};
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    let res: Response;
-    try {
-      res = await fetch(`${API_BASE}/api/rider/kyc`, { method: 'POST', headers, body: form });
-    } catch {
-      throw new ApiError('Network error — check your connection.', 0, null);
-    }
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      const clean = text && text.trim().length <= 300 && !/^\s*</.test(text) ? text.trim() : '';
-      throw new ApiError(clean || `Upload failed (${res.status})`, res.status, text);
-    }
-    return res.json();
+    return upload('/api/rider/kyc', form);
   },
 
   /** Self-service profile edit — name / email. */
@@ -675,18 +702,7 @@ export const api = {
     ),
 
   /** Raw CSV text of the rider's earnings statement, for in-app export/sharing. */
-  fetchStatementText: async (): Promise<string> => {
-    const headers: Record<string, string> = {};
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    const res = await fetch(`${API_BASE}/api/rider/reports/statement?format=csv`, {
-      headers,
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new ApiError(text || `Could not fetch statement (${res.status})`, res.status, text);
-    }
-    return res.text();
-  },
+  fetchStatementText: () => request<string>('/api/rider/reports/statement?format=csv'),
 
   // ── Batch invitations (mid-delivery "add this order to your route?") ──────
   /** Currently-pending batch invitations for this rider. */

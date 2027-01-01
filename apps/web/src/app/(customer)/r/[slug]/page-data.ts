@@ -14,7 +14,6 @@ import { publishedRatingWhere } from '@/server/reviews/published';
 import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
-import { bannersForSlug } from '@/lib/storefront-banners';
 import { FOOD_FALLBACK } from '@/lib/food-images';
 import {
   parseStorefrontConfig,
@@ -28,7 +27,7 @@ import {
 import {
   isCategoryAvailableNow,
   isComboOrderable,
-  isDishAvailableNow,
+  servedAtTime,
   formatNextOpenLabel
 } from '@/server/category-availability';
 import { isBranchOpenAt, type BranchOpenStatus } from '@/server/operating-hours';
@@ -98,13 +97,18 @@ export interface RestaurantPageData {
   canOrderForLater: boolean;
 }
 
-/** Set while a dish is outside its own schedule, or has no price anywhere (checkout refuses it). */
-export const dishNotServed = (dish: any, now: Date, category?: any): string | null => {
+/**
+ * `notServed`: what to show while the dish is outside its hours, or has no price anywhere (checkout refuses it).
+ * `orderLater`: it may still go in the cart, for a time when it is served.
+ */
+export const dishHours = (dish: any, category: any, now: Date, canOrderForLater = false): { notServed: string | null; orderLater: boolean } => {
   const prices = [dish.price, ...(dish.variants ?? []).map((v: any) => v.price), ...(dish.modifierGroups ?? []).flatMap((g: any) => g.options.map((o: any) => o.priceDelta))];
-  if (!prices.some((p) => Number(p) > 0)) return 'Not available now';
-  const categoryStatus = category && isCategoryAvailableNow(category, now);
-  const status = categoryStatus && !categoryStatus.available ? categoryStatus : isDishAvailableNow(dish.availabilities, now);
-  return status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now';
+  if (!prices.some((p) => Number(p) > 0)) return { notServed: 'Not available now', orderLater: false };
+  const status = servedAtTime(dish, category, now);
+  return {
+    notServed: status.available ? null : formatNextOpenLabel(status, now) ?? 'Not available now',
+    orderLater: canOrderForLater && !status.available && !!status.nextOpensAt,
+  };
 };
 
 /** An address that lost its hyphens still opens from old links and printed QR codes. */
@@ -114,7 +118,7 @@ export async function movedOrNotFound(slug: string, rest = ''): Promise<never> {
   notFound();
 }
 
-export async function loadRestaurantPageData(slug: string): Promise<RestaurantPageData> {
+export async function loadRestaurantPageData(slug: string, query = ''): Promise<RestaurantPageData> {
   // Include the umbrella brand (slug + name) so we can render the "Part of …"
   // ribbon without a second round-trip. `brand` is nullable — most restaurants
   // are solo and have no brandId set.
@@ -122,7 +126,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
     where: { slug },
     include: { brand: { select: { slug: true, name: true } } }
   } as any) as any;
-  if (!found) return movedOrNotFound(slug);
+  if (!found) return movedOrNotFound(slug, query);
   if (found.status !== 'ACTIVE') return notFound();
   const restaurant = cleanRow(found);
   const cms = parseStorefrontConfig((restaurant as { storefrontConfig?: unknown }).storefrontConfig);
@@ -270,7 +274,7 @@ export async function loadRestaurantPageData(slug: string): Promise<RestaurantPa
             videoLoop: cms.hero.coverVideoLoop ?? true,
             videoMuted: cms.hero.coverVideoMuted ?? true,
           }]
-        : (bannersForSlug(slug) ?? []).map((src) => ({ src }));
+        : [];
   const dishCount = categories.reduce((s, c) => s + c.menuItems.length, 0);
 
   // Floating categories FAB entries — projected from the same `categories`

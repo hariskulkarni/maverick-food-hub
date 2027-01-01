@@ -49,7 +49,9 @@ export async function syncDeliveryTracking(list: Assignment[], online: boolean):
 /** Re-read assignments from the server and sync (used when a delivery ends). */
 export async function resyncDeliveryTracking(): Promise<void> {
   try {
-    await syncDeliveryTracking(await api.assignments(), true);
+    // The rider may be offline by now: then nothing is tracked.
+    const [me, list] = await Promise.all([api.me(), api.assignments()]);
+    await syncDeliveryTracking(list, me.online);
   } catch {
     // Offline — the server will answer orderActive:false to the task instead.
   }

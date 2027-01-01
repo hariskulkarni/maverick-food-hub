@@ -2,13 +2,14 @@
  *   PATCH  /api/admin/tables/[id] — edit a table (name, capacity, sortOrder, isActive)
  *   DELETE /api/admin/tables/[id] — soft-delete (sets isActive = false)
  *
- * The table must belong to the signed-in admin's primary branch. ADMIN only.
+ * The table must belong to the signed-in admin's restaurant. ADMIN only.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
-import { primaryBranchForCurrentRestaurant, serializeTable, tableCapacity, tableNameTaken } from '../_helpers';
+import { requireRestaurant } from '@/server/tenancy';
+import { serializeTable, tableCapacity, tableNameTaken } from '../_helpers';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -23,16 +24,16 @@ const PatchBody = z.object({
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
-  const { branch } = await primaryBranchForCurrentRestaurant();
+  const restaurant = await requireRestaurant();
   const { id } = await params;
 
-  const existing = await prisma.restaurantTable.findFirst({ where: { id, branchId: branch.id } });
+  const existing = await prisma.restaurantTable.findFirst({ where: { id, branch: { restaurantId: restaurant.id } } });
   if (!existing) return Response.json({ error: 'Table not found', reason: 'not_found' }, { status: 404 });
 
   const data = parseOrJsonError(PatchBody, await req.json().catch(() => null));
   if (data instanceof Response) return data;
   if (data.name !== undefined && data.name !== existing.name) {
-    const taken = await tableNameTaken(branch.id, data.name, id);
+    const taken = await tableNameTaken(existing.branchId, data.name, id);
     if (taken) return taken;
   }
   const patch: any = {};
@@ -48,10 +49,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
-  const { branch } = await primaryBranchForCurrentRestaurant();
+  const restaurant = await requireRestaurant();
   const { id } = await params;
 
-  const existing = await prisma.restaurantTable.findFirst({ where: { id, branchId: branch.id } });
+  const existing = await prisma.restaurantTable.findFirst({ where: { id, branch: { restaurantId: restaurant.id } } });
   if (!existing) return Response.json({ error: 'Table not found', reason: 'not_found' }, { status: 404 });
 
   // Soft-delete: tables are referenced by reservations (FK Restrict), so we

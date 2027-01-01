@@ -22,6 +22,7 @@ import {
   Search, X, RefreshCw, Radar, Loader2, Check, AlertTriangle, FileText,
   IdCard, Car, ShieldCheck, FileSpreadsheet, CreditCard, ExternalLink, ArrowUpDown, BadgeCheck
 } from 'lucide-react';
+import { reportApiError } from '@/lib/api-error';
 
 type DocType = 'AADHAAR' | 'DRIVING_LICENSE' | 'VEHICLE_INSURANCE' | 'VEHICLE_RC' | 'PAN_CARD';
 type DocStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
@@ -123,7 +124,7 @@ export function KycQueueClient({ filters }: { filters: Filters }) {
       const j = await r.json();
       setDocs((j.documents ?? []).map((d: any) => ({ ...d, rider: { id: d.rider.id, name: d.rider.user.name, phone: d.rider.user.phone } })));
       setCounts(j.counts ?? { PENDING: 0, APPROVED: 0, REJECTED: 0, EXPIRED: 0 });
-    }
+    } else await reportApiError(r, 'Could not load the documents');
     setLoading(false);
   }, [status, type, q]);
 

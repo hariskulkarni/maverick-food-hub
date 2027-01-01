@@ -6,6 +6,8 @@
  * collected (location, plus on-duty device/network/battery info and online
  * status history), why, when, how long it is kept, and how to stop; only "Continue" triggers the system
  * permission request. "Not now" keeps foreground-only tracking.
+ *
+ * With `view` it is the "What we share" page of Profile: the same text, nothing to accept.
  */
 import { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert, Linking, Platform } from 'react-native';
@@ -16,10 +18,9 @@ import * as Location from 'expo-location';
 import { ScreenHeader } from '../components/screen-header';
 import { api } from '../lib/api';
 import { startDeliveryTracking, startOnlineTracking } from '../lib/background-location';
+import { noteNoticeAccepted } from '../lib/device-context';
+import { LOCATION_NOTICE } from '../lib/tracking-core';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
-
-/** Must match RIDER_CONSENT.location.version on the server; change both when this text changes. */
-const NOTICE_VERSION = '2026-12-29';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -38,7 +39,7 @@ function Point({ icon, title, body }: { icon: IconName; title: string; body: str
 }
 
 export default function LocationDisclosureScreen() {
-  const { orderId } = useLocalSearchParams<{ orderId?: string }>();
+  const { orderId, view } = useLocalSearchParams<{ orderId?: string; view?: string }>();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -49,7 +50,7 @@ export default function LocationDisclosureScreen() {
     setBusy(true);
     try {
       // Stored with version and time. Tracking still works if this one call fails; it is asked again next time.
-      await api.recordConsent('location', NOTICE_VERSION).catch(() => {});
+      await api.recordConsent('location', LOCATION_NOTICE).then(() => noteNoticeAccepted(true)).catch(() => {});
       const fg = await Location.requestForegroundPermissionsAsync();
       if (fg.status !== 'granted') {
         Alert.alert(
@@ -86,15 +87,15 @@ export default function LocationDisclosureScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScreenHeader title="Location while you're online" />
+      <ScreenHeader title={view ? 'What we share' : "Location while you're online"} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
           <Ionicons name="navigate-circle" size={48} color={colors.primary} />
           <Text style={styles.heroTitle}>Flavrly uses your location in the background while you&apos;re online</Text>
           <Text style={styles.heroBody}>
             Flavrly collects your phone&apos;s location to offer you nearby orders and to enable live order
-            tracking, even when the app is closed, in the background, or the screen is locked, but only while
-            you are online or on an active delivery. Go offline and it stops.
+            tracking, even when the app is closed, in the background, or the screen is locked. It does this while
+            you are online, also between orders, and on a delivery you accepted. Go offline and it stops. If you open a delivery you have not finished, it starts again until that delivery ends.
           </Text>
         </View>
 
@@ -102,12 +103,12 @@ export default function LocationDisclosureScreen() {
           <Point
             icon="locate-outline"
             title="What we collect"
-            body="Your location about every 30 seconds while you are online and waiting for orders, and your precise GPS location and speed about every 15 seconds or 30 metres while you are on a delivery."
+            body="Your location about once or twice a minute while you are online and waiting for orders, and your precise GPS location and speed about every 15 seconds or 30 metres while you are on a delivery."
           />
           <Point
             icon="phone-portrait-outline"
             title="Device and network info"
-            body="While you are online we also send your phone model, Android/iOS version, Flavrly app version, network type (Wi-Fi or mobile data, and 4G/5G when your phone reports it) and battery level and charging status, plus the times you go online or offline or lose signal. This helps support fix tracking and connection problems. We never read your IMEI, the other apps on your phone, or your calls."
+            body="While you are online we also send your phone model, Android/iOS version, Flavrly app version, network type (Wi-Fi or mobile data, and 4G/5G when your phone reports it) and battery level and charging status, plus the times you go online or offline or lose signal. We also send the phone settings that can stop tracking: the location permission and whether it is precise, the location switch, power saver, battery limits for Flavrly, whether notifications are allowed, and how many positions are waiting on your phone. This helps support fix tracking and connection problems. Only Flavrly staff see it, not restaurants or customers. We never read your IMEI, the other apps on your phone, or your calls."
           />
           <Point
             icon="people-outline"
@@ -117,12 +118,12 @@ export default function LocationDisclosureScreen() {
           <Point
             icon="shield-checkmark-outline"
             title="Keeping deliveries fair"
-            body="To prevent fraud, Flavrly checks that the location you share is genuine (not a fake-GPS / mock location) and that you are using the official Flavrly app on a standard device. We receive only a pass/fail result of that app check — never the list of apps on your phone, your calls, or anything about your personal phone use."
+            body="To prevent fraud, Flavrly checks that the location you share is genuine (not a fake-GPS / mock location). We never receive the list of apps on your phone, your calls, or anything about your personal phone use."
           />
           <Point
             icon="time-outline"
             title="When"
-            body="In the background only from the moment you go online until you go offline (and during any delivery you accept, until it is delivered, cancelled or closed by support). You can keep using Google Maps or lock your phone; tracking continues. It never runs while you are offline."
+            body="In the background only from the moment you go online until you go offline (and during any delivery you accept, until it is delivered, cancelled or closed by support). You can keep using Google Maps or lock your phone; tracking continues. An unfinished delivery is duty: if you open it while you are offline, sharing starts again until it ends."
           />
           {Platform.OS === 'android' ? (
             <Point
@@ -140,16 +141,18 @@ export default function LocationDisclosureScreen() {
           <Point
             icon="stop-circle-outline"
             title="How to stop"
-            body={`Your route history is kept for 90 days and device info for 30 days, then deleted. It stops by itself when you go offline or sign out. You can also change Location to "While using the app" in your phone settings; tracking then pauses whenever Flavrly is not on screen, and you may be set offline after 2 minutes away from the app.`}
+            body={`Your route history is kept for 90 days and device info for 30 days, then deleted. It stops by itself when you go offline or sign out, and starts again only if you open an unfinished delivery. You can also change Location to "While using the app" in your phone settings; tracking then pauses whenever Flavrly is not on screen, and you may be set offline after 2 minutes away from the app.`}
           />
         </View>
 
-        <Text style={styles.next}>
-          On the next screen, choose &quot;{settingName}&quot; for Flavrly&apos;s location.
-        </Text>
+        {view ? null : (
+          <Text style={styles.next}>
+            On the next screen, choose &quot;{settingName}&quot; for Flavrly&apos;s location.
+          </Text>
+        )}
       </ScrollView>
 
-      <View style={styles.actions}>
+      {view ? null : <View style={styles.actions}>
         <Pressable
           style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}
           onPress={onContinue}
@@ -161,7 +164,7 @@ export default function LocationDisclosureScreen() {
         <Pressable style={styles.secondaryBtn} onPress={() => router.back()} disabled={busy} accessibilityRole="button">
           <Text style={styles.secondaryBtnText}>Not now</Text>
         </Pressable>
-      </View>
+      </View>}
     </SafeAreaView>
   );
 }

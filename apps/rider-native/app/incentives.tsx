@@ -21,10 +21,7 @@ import { payments, type Incentive } from '../lib/api-payments';
 import { IncentiveProgressCard } from '../components/incentive-progress-card';
 import { ScreenHeader } from '../components/screen-header';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
-
-function rupees(n: number): string {
-  return Number.isFinite(n) ? `₹${Math.round(n)}` : '₹0';
-}
+import { rupees } from '../lib/money';
 
 export default function IncentivesScreen() {
   const [incentives, setIncentives] = useState<Incentive[] | null>(null);

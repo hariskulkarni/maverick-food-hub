@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { PublicReview, PublicReviewsPage } from '@/server/reviews/public';
 import { ReviewCard } from '../reviews-section';
+import { reportApiError } from '@/lib/api-error';
 
 export function ReviewsList({ slug, initial }: { slug: string; initial: PublicReviewsPage }) {
   const [reviews, setReviews] = useState<PublicReview[]>(initial.reviews);
@@ -19,7 +20,7 @@ export function ReviewsList({ slug, initial }: { slug: string; initial: PublicRe
         setReviews((p) => [...p, ...j.reviews]);
         setPage(j.page);
         setHasMore(j.hasMore);
-      }
+      } else await reportApiError(res, 'Could not load more reviews');
     } finally {
       setLoading(false);
     }

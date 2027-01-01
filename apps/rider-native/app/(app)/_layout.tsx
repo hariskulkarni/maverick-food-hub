@@ -23,14 +23,14 @@ import { usePoolWatcher } from '../../lib/use-pool-watcher';
 import { useBatchInvitations } from '../../lib/use-batch-invitations';
 import { IncomingOrderPopup } from '../../components/incoming-order-popup';
 import { BatchInvitationModal } from '../../components/batch-invitation-modal';
-import { api, ApiError } from '../../lib/api';
+import { api } from '../../lib/api';
 import { t } from '../../lib/i18n';
 import { colors } from '../../lib/theme';
 
 const ONLINE_POLL_MS = 15_000;
 
 export default function AppLayout() {
-  const { token, loading, endSession } = useAuth();
+  const { token, loading } = useAuth();
   const router = useRouter();
 
   // Register for push notifications once authenticated. Called unconditionally
@@ -52,22 +52,9 @@ export default function AppLayout() {
         .then((me) => {
           if (!cancelled) setOnline(me.online);
         })
-        .catch((e) => {
-          // /api/rider/me only 403s (or 401s) when the token is invalid,
-          // expired, or the account is no longer a rider — it has no legitimate
-          // business-logic rejection. So an auth failure here means the saved
-          // session is dead: sign out so the gate bounces to a clean re-login
-          // instead of stranding the rider on a dashboard where every action
-          // returns "Forbidden". Any other error (network blip, 5xx) is
-          // transient — keep the last-known state.
-          if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-            // endSession (not signOut): the server already dropped the session,
-            // so skip the logout call and flag the login screen to explain why.
-            endSession().catch(() => {});
-            return;
-          }
-          /* swallow — keep last-known state */
-        });
+        // Lost signal or a restart of the server: keep the last known state. A session
+        // that is over signs out through lib/api.ts.
+        .catch(() => {});
     };
     ping();
     const id = setInterval(ping, ONLINE_POLL_MS);
@@ -75,7 +62,7 @@ export default function AppLayout() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [token, loading, endSession]);
+  }, [token, loading]);
 
   // Watch the pool for brand-new orders. Returns the freshest one + an ack.
   const { newOrder, ack } = usePoolWatcher(!!token && !loading && online);

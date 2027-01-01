@@ -3,7 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { LATE_MONEY_MS } from '@/lib/phone-order';
 import { branchOrdering } from './branch-pause';
-import { isCategoryAvailableNow, isComboOrderable, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
+import { isComboOrderable, notServedMessage, servedAtTime, servingTime } from './category-availability';
 import { prisma } from './db';
 import { isBranchOpenAt } from './operating-hours';
 import { checkoutGateway } from './payments';
@@ -62,7 +62,7 @@ export async function orderUnavailable(orderId: string, now = new Date()): Promi
   for (const { name, selectedVariantName, modifiersSummary, menuItem: m, combo: c } of o.items) {
     if (c ? !isComboOrderable(c) : !m?.isAvailable) return `${name} is sold out.`;
     if (!m) continue;
-    if (!isCategoryAvailableNow(m.category, at).available || !isDishAvailableNow(m.availabilities, at).available) return notServedMessage(name, at, now);
+    if (!servedAtTime(m, m.category, at).available) return notServedMessage(name, at, now);
     const size = m.variants.find((v) => v.name === selectedVariantName);
     if (size && !size.isAvailable) return `${name} (${size.name}) is sold out.`;
     const options = m.modifierGroups.flatMap((g) => g.options);

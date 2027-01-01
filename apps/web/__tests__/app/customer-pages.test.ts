@@ -44,6 +44,15 @@ describe('the dish card', () => {
     expect(text({ variants: [size(180)] })).not.toContain('from');
     expect(text({})).toMatch(/₹500/);
   });
+  it('outside its hours says when it is served, and can be added only for later', () => {
+    const closed = text({ notServed: 'Opens at 08:00 tomorrow' });
+    expect(closed).toContain('Opens at 08:00 tomorrow');
+    expect(closed).not.toMatch(/\bADD\b/i);
+    const later = text({ notServed: 'Opens at 08:00 tomorrow', orderLater: true });
+    expect(later).toContain('Opens at 08:00 tomorrow');
+    expect(later).toContain('choose a time when it is served at checkout');
+    expect(later).toMatch(/\bADD\b/i);
+  });
   it('carries the marks the restaurant set', () => {
     expect(text({ isPopular: true })).toContain('Popular');
     expect(text({ isRecommended: true })).toContain('Recommended');

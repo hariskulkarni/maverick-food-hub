@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * CMS hub Integrations tab. Reuses the real, encrypted-secret integration
- * wizard (payment gateways like Razorpay, WhatsApp providers, SMS, SMTP,
- * storage, maps) and the live notifications log — plus quick links to the
+ * wizard (payment gateways like Razorpay, WhatsApp providers, SMS, SMTP)
+ * and the live notifications log — plus quick links to the
  * order-flow and branding settings. No duplicated logic; these are the same
  * components powering /admin/settings.
  */
@@ -18,7 +18,7 @@ export default async function CmsIntegrationsTab() {
   return (
     <div className="p-4 sm:p-6 space-y-8 max-w-5xl">
       <section className="space-y-3">
-        <SectionHeader icon={Plug} title="Integrations" subtitle="Connect payment gateways, WhatsApp & SMS messaging, email (SMTP), storage and maps with a guided wizard. Secrets stay encrypted in the database." />
+        <SectionHeader icon={Plug} title="Integrations" subtitle="Connect payment gateways, WhatsApp, SMS and email with a guided wizard. Secrets stay encrypted in the database." />
         <IntegrationsSection />
       </section>
 
