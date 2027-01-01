@@ -16,6 +16,7 @@ import { stuckOrders, type StuckSummary } from './q-business';
 import { dbConnections, diskFree, notifierConfig, isProductionInstance } from './q-infra';
 import { getMaintenance } from '../maintenance';
 import { isMaintenanceExemptPath } from '../maintenance-paths';
+import { msg91WidgetEnabled } from '../msg91-widget';
 import { backupHealth, BACKUP_STALE_HOURS, type BackupStatus } from './backup';
 import { RIDER_APP, workingSource } from '../app-releases';
 import { jobSchedules, computeJobHealth, overdueAfterMin, type JobHealth } from './jobs';
@@ -80,6 +81,8 @@ export interface AlertSignals {
   db: { total: number; max: number } | null;
   disk: { freePct: number; freeGB: number; path: string } | null;
   mockInProduction: string[]; // channels
+  /** Sign-in codes go out through the MSG91 widget, without our own SMS provider. */
+  codesByWidget: boolean;
   /** Active rider app releases that cannot be downloaded, e.g. "ANDROID STABLE 1.4.0". */
   brokenReleases: string[];
   probesDown: Array<{ target: string; label: string; detail: string | null }>;
@@ -238,7 +241,8 @@ export function evaluateRules(s: AlertSignals, t = THRESHOLDS): AlertCandidate[]
     out.push({
       rule: 'mock_notifier',
       ruleKey: 'mock_notifier',
-      severity: 'CRITICAL',
+      // A channel the owner has not set up is a gap. Without any way to send sign-in codes nobody can order.
+      severity: s.mockInProduction.includes('SMS') && !s.codesByWidget ? 'CRITICAL' : 'WARNING',
       title: `Mock notifier active in production: ${s.mockInProduction.join(', ')}`,
       detail: 'Customers and riders are NOT receiving these messages. Configure a real provider (NOTIFIER_SMS / NOTIFIER_EMAIL / NOTIFIER_WHATSAPP).',
       value: s.mockInProduction.length,
@@ -425,6 +429,7 @@ export async function gatherSignals(): Promise<AlertSignals> {
     db: db ? { total: db.total, max: db.max } : null,
     disk: disk ? { freePct: disk.freePct, freeGB: disk.freeGB, path: disk.path } : null,
     mockInProduction: [...mockChannels],
+    codesByWidget: msg91WidgetEnabled(),
     brokenReleases,
     probesDown: probes.map((p) => ({ target: p.target, label: p.label, detail: p.detail })),
     sos: { open: sosOpen, oldestMin: sos ? Math.round((now.getTime() - sos.triggeredAt.getTime()) / 60_000) : null },

@@ -4,10 +4,13 @@
  * Public callers get ONLY `{ ok, status: 'ok' | 'degraded', time }` (no versions,
  * no counts, no alert text). A super-admin with a 2FA session additionally gets
  * the detail block (DB latency, firing alerts, release, uptime).
+ * "degraded" = the database, our own jobs or something critical nobody has acknowledged (needsAttention).
+ * Warnings, such as a channel that is not set up, are in the detail only.
  * HTTP 503 only when the database is unreachable.
  */
 import { prisma } from '@/server/db';
 import { requireObservabilityApi } from '@/server/observability/access';
+import { needsAttention } from '@/server/observability/attention';
 import { memo } from '@/server/observability/route-helpers';
 import { appRelease } from '@/server/observability/store';
 
@@ -28,12 +31,13 @@ async function compute() {
         .findMany({ where: { state: 'FIRING' }, select: { severity: true, title: true, ruleKey: true, firstFiredAt: true } })
         .catch(() => [])
     : [];
-  const critical = firing.filter((a) => a.severity === 'CRITICAL');
+  const attention = dbOk ? await needsAttention().catch(() => 'unknown' as const) : null;
   return {
     dbOk,
-    status: dbOk && critical.length === 0 ? ('ok' as const) : ('degraded' as const),
+    status: dbOk && attention === null ? ('ok' as const) : ('degraded' as const),
     detail: {
       db: { ok: dbOk, latencyMs: dbLatencyMs },
+      attention,
       alerts: firing.map((a) => ({ severity: a.severity, title: a.title, ruleKey: a.ruleKey, since: a.firstFiredAt.toISOString() })),
       release: appRelease(),
       uptimeSec: Math.round(process.uptime()),

@@ -27,6 +27,8 @@
 #   bash scripts/server-ops.sh maps-status       # read-only: does the road engine run and answer, does the site use it
 #   ... server-ops.sh maps-install-roads SHA256 < flavrly-roads.tar   # install or refresh the road engine; the site uses it only once it answers
 #   bash scripts/server-ops.sh maps-remove       # the site goes back to estimates, then the road engine is removed
+#   bash scripts/server-ops.sh web-server-preview  # read-only: what web-server-apply would change in the nginx settings
+#   bash scripts/server-ops.sh web-server-apply    # the "being updated" page and HTTP/2 for both sites; goes back by itself when a check fails
 #
 # Never prints secret values: env checks report only whether a name is set, and the names themselves
 # only when run at a terminal on the server (not in the GitHub log).
@@ -294,12 +296,12 @@ maps_check() {
   echo "== room for the road engine"; bash "$MAPS_ROADS" check
 }
 
-maps_sudo() { sudo -n true 2>/dev/null || { echo "ERROR: the deploy user has no passwordless sudo. Nothing was changed."; exit 3; }; }
+need_sudo() { sudo -n true 2>/dev/null || { echo "ERROR: the deploy user has no passwordless sudo. Nothing was changed."; exit 3; }; }
 
 maps_install_roads() {
   local dir rc=0
   [[ "$1" =~ ^[0-9a-f]{64}$ ]] || { echo "ERROR: give the checksum of the bundle. Nothing was changed."; exit 1; }
-  maps_sudo
+  need_sudo
   bash "$MAPS_ROADS" check || exit 1
   dir="$(mktemp -d -p /var/tmp flavrly-roads.XXXXXX)"
   # shellcheck disable=SC2064
@@ -318,15 +320,118 @@ maps_install_roads() {
 }
 
 maps_remove() {
-  maps_sudo
+  need_sudo
   # First the site, then the engine.
   if [ -n "$(env_val_public VALHALLA_URL)" ]; then change_env VALHALLA_URL "" || exit 1; fi
   sudo -n bash "$MAPS_ROADS" uninstall
   maps_status
 }
 
+WEB_BACKUPS="${WEB_BACKUPS:-/var/backups/flavrly-nginx}"
+# As root where the deploy user may; else as itself, which is enough for most of the preview.
+as_root() { if sudo -n true 2>/dev/null; then sudo -n "$@"; else "$@"; fi; }
+# What a site answers through the nginx of this server, e.g. "200 2" (HTTP/2).
+site_answer() {
+  local path=/; [ "$1" != portal.flavrly.in ] || path=/login
+  curl -sS -o /dev/null -w '%{http_code} %{http_version}' --http2 --max-time 15 --resolve "$1:443:127.0.0.1" "https://$1$path" 2>/dev/null || true
+}
+# Waits until both sites answer with one of the given answers: a reload takes a moment.
+sites_answer() {
+  local try site
+  for try in 1 2 3 4 5; do
+    [ "$try" = 1 ] || sleep 2
+    for site in flavrly.in portal.flavrly.in; do [[ "$(site_answer "$site")" =~ ^($1)$ ]] || continue 2; done
+    return 0
+  done
+  return 1
+}
+nginx_reload() {
+  local out
+  out="$(sudo -n nginx -t 2>&1)" || { grep -F '[emerg]' <<<"$out" || true; return 1; }
+  sudo -n systemctl reload nginx
+}
+
+# $1 = preview | apply, $2 = an empty private folder. Every failing step ends it by hand: it runs without set -e.
+web_server() {
+  local tmp="$2" version user file site n=0 backup bad=0
+  local -a changed=()
+  PATH="$PATH:/usr/sbin:/sbin"
+  version="$(nginx -v 2>&1 | sed -nE 's#^nginx version: [^/]*/([0-9]+\.[0-9]+\.[0-9]+).*#\1#p')"
+  echo "nginx ${version:-not found}"
+  grep -q with-http_v2_module <<<"$(nginx -V 2>&1)" || { echo "ERROR: this nginx has no HTTP/2. Nothing was changed."; return 1; }
+  if sudo -n true 2>/dev/null; then echo "rights: yes"; else echo "rights: NO, the deploy user has no passwordless sudo, so web-server-apply cannot run"; fi
+
+  if as_root nginx -T > "$tmp/all" 2>/dev/null; then
+    sed -nE 's/^# configuration file (.*):$/\1/p' "$tmp/all" > "$tmp/names"
+  elif [ "$1" = apply ]; then
+    echo "ERROR: the settings do not pass the test of nginx as they are. Nothing was changed."; return 1
+  else
+    echo "could not ask nginx for its files, so this looks in the usual folders"
+    ls -d /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf > "$tmp/names" 2>/dev/null || true
+  fi
+  while IFS= read -r file; do readlink -f "$file"; done < "$tmp/names" | sort -u > "$tmp/files"
+  : > "$tmp/plan"
+  while IFS= read -r file; do
+    n=$((n + 1))
+    as_root cat "$file" > "$tmp/$n.old" 2>/dev/null </dev/null || { echo "could not read $file"; bad=1; continue; }
+    grep -qF flavrly.in "$tmp/$n.old" || continue
+    node "$APP_DIR/scripts/nginx/edit-sites.cjs" "$version" "$APP_DIR/deploy" "$file" < "$tmp/$n.old" > "$tmp/$n.new" 2>> "$tmp/plan" || { bad=1; continue; }
+    cmp -s "$tmp/$n.old" "$tmp/$n.new" || { changed+=("$n"); echo "$file" > "$tmp/$n.name"; }
+  done < "$tmp/files"
+  cat "$tmp/plan"
+  for site in flavrly.in portal.flavrly.in; do
+    grep -q "^  site $site:" "$tmp/plan" || { echo "ERROR: no https block found for $site"; bad=1; }
+  done
+  user="$(sed -nE 's/^[[:space:]]*user[[:space:]]+([a-z0-9_-]+).*;.*/\1/p' "$tmp/all" | head -1)"; user="${user:-www-data}"
+  if ! sudo -n true 2>/dev/null; then echo "not checked: can $user read the page"
+  elif sudo -n -u "$user" cat "$APP_DIR/deploy/updating.html" > /dev/null 2>&1; then echo "$user can read the page"
+  else echo "ERROR: $user cannot read $APP_DIR/deploy/updating.html"; bad=1; fi
+  for site in flavrly.in portal.flavrly.in; do echo "$site answers now (status, HTTP version): $(site_answer "$site")"; done
+  [ "$bad" = 0 ] || { echo "ERROR: see above. Nothing was changed."; return 1; }
+  if [ "$1" = preview ]; then
+    [[ "$version" =~ ^1\.([0-9]|1[0-9]|2[0-4])\.|^1\.25\.0$ ]] && echo "note: in this nginx version HTTP/2 counts for every site on the same address and port"
+    echo "files to change: ${#changed[@]}. Nothing was changed."; return 0
+  fi
+
+  if [ "${#changed[@]}" = 0 ]; then
+    sites_answer '200 2' || { echo "ERROR: the settings are in place, but a site does not answer 200 over HTTP/2. Nothing was changed."; return 1; }
+    echo "DONE: everything was in place already."; return 0
+  fi
+  sites_answer '200 .*' || { echo "ERROR: a site does not answer 200 as it is. Nothing was changed."; return 1; }
+  backup="$WEB_BACKUPS/$(date +%Y%m%d-%H%M%S)"
+  sudo -n mkdir -p "$backup" || { echo "ERROR: could not make $backup. Nothing was changed."; return 1; }
+  for n in "${changed[@]}"; do
+    file="$(cat "$tmp/$n.name")"
+    { sudo -n cp -p "$file" "$backup/$n-${file##*/}" && sudo -n cmp -s "$tmp/$n.old" "$backup/$n-${file##*/}"; } || { echo "ERROR: could not save a copy of $file. Nothing was changed."; return 1; }
+  done
+  echo "copies saved in $backup"
+  # cp onto the file: owner, rights and a link to it stay.
+  for n in "${changed[@]}"; do sudo -n cp "$tmp/$n.new" "$(cat "$tmp/$n.name")" || bad=1; done
+  if [ "$bad" = 0 ] && nginx_reload && sites_answer '200 2'; then
+    echo "DONE: both sites answer 200 over HTTP/2, and the page is ready for the next update."; return 0
+  fi
+  echo "A check failed; going back."
+  bad=0
+  for n in "${changed[@]}"; do file="$(cat "$tmp/$n.name")"; sudo -n cp "$backup/$n-${file##*/}" "$file" || { echo "ERROR: could not put $file back. Its copy is in $backup"; bad=1; }; done
+  if [ "$bad" = 0 ] && nginx_reload && sites_answer '200 .*'; then echo "ERROR: not done. The old settings are back and both sites answer 200."
+  else echo "ERROR: the sites are not healthy. Look at it on the server now: sudo nginx -t"; fi
+  return 4
+}
+# Into a file first, so that a lost connection cannot stop it halfway.
+web_server_run() {
+  local tmp rc=0
+  tmp="$(mktemp -d)"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$tmp'" EXIT
+  web_server "$1" "$tmp" > "$tmp/log" 2>&1 || rc=$?
+  hide < "$tmp/log"
+  return "$rc"
+}
+
 load_node || true
 case "${1:-}" in
+  web-server-preview) web_server_run preview ;;
+  web-server-apply) need_sudo; web_server_run apply ;;
   maps-check) maps_check 2>&1 | hide ;;
   maps-status) maps_status 2>&1 | hide ;;
   maps-install-roads) maps_install_roads "${2:-}" ;;
@@ -354,5 +459,5 @@ case "${1:-}" in
   cleanup-stale-orders-dryrun) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply)  load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply-paid) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply --include-paid) 2>&1 | mask | hide_codes ;;
-  *) sed -n '2,31p' "$0"; exit 1 ;;
+  *) sed -n '2,33p' "$0"; exit 1 ;;
 esac
