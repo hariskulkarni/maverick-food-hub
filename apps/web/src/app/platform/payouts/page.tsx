@@ -48,11 +48,11 @@ export default async function PayoutRulesPage() {
         <div className="flex gap-3">
           <StatChip icon={Activity} label="Deliveries · 30d"     value={stats._count.toLocaleString()} tone="primary" />
           <StatChip icon={Coins}    label="Avg rider payout"     value={`₹${avg.toFixed(0)}`}          tone="success" />
-          <StatChip icon={Coins}    label="Total paid · 30d"     value={`₹${sum.toLocaleString('en-IN')}`} tone="primary" />
+          <StatChip icon={Coins}    label="Rider earnings · 30d" value={`₹${sum.toLocaleString('en-IN')}`} tone="primary" />
         </div>
       </header>
 
-      <PayoutRuleEditor current={JSON.parse(JSON.stringify(rule ?? {}))} />
+      <PayoutRuleEditor ruleNames={history.map((h) => h.name)} current={JSON.parse(JSON.stringify(rule ?? {}))} />
 
       <section>
         <h3 className="font-semibold flex items-center gap-2 mb-3"><History className="size-4 text-primary" /> Rule history</h3>

@@ -26,6 +26,7 @@ import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
 import { lifecycleBucket, priceForItem, type HappyHourRuleLite } from '@/server/happy-hours';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
+import { dateText, periodError, priorityNumber } from '../../coupons/_schema';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,9 +53,9 @@ const Patch = z.object({
   fixedPrice: z.number().min(0).nullable().optional(),
   amountOff: z.number().min(0).nullable().optional(),
   minPrice: z.number().min(0).nullable().optional(),
-  validFrom: z.string().optional(),
-  validTo: z.string().nullable().optional(),
-  priority: z.number().int().optional(),
+  validFrom: dateText.refine(Boolean, { message: 'Choose a valid date.' }).optional(),
+  validTo: dateText.nullable().optional(),
+  priority: priorityNumber.optional(),
   isActive: z.boolean().optional(),
   schedules: z.array(ScheduleRow).max(64).optional()
 });
@@ -170,6 +171,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (data.validTo !== undefined) patch.validTo = data.validTo ? new Date(data.validTo) : null;
   if (data.priority !== undefined) patch.priority = data.priority;
   if (data.isActive !== undefined) patch.isActive = data.isActive;
+  if (data.validFrom !== undefined || data.validTo !== undefined || data.isActive) {
+    const problem = periodError(patch.validFrom ?? before.validFrom, patch.validTo !== undefined ? patch.validTo : before.validTo);
+    if (problem) return Response.json({ error: problem, reason: 'bad_period' }, { status: 400 });
+  }
   patch.updatedById = session?.user?.id ?? null;
 
   const schedulesChanged = data.schedules !== undefined;

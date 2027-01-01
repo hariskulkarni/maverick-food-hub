@@ -86,6 +86,7 @@ export default async function CheckoutPage({
     <div className="container py-8">
       <h1 className="display text-2xl font-semibold mb-4">Checkout</h1>
       <CheckoutForm
+        key={branch.id}
         branchId={branch.id}
         initialNotes={(sp.notes ?? '').slice(0, 500)}
         addresses={JSON.parse(JSON.stringify(addresses))}

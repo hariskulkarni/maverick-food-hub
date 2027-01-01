@@ -9,11 +9,11 @@ import { isIP } from 'node:net';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireSuperAdminApi } from '@/server/api-auth';
-import { getPlatformSecurity, setPlatformSecurity } from '@/server/2fa';
+import { getPlatformSecurity, ipMatchesAllowlist, setPlatformSecurity } from '@/server/2fa';
 import { getOtpMode, setOtpMode, realOtpDeliveryConfigured, otpDemoAllowed } from '@/server/otp';
 import { audit } from '@/server/audit';
 import { dataRetentionEnabled, previewDataRetention, setDataRetentionEnabled } from '@/server/data-retention';
-import { requestMeta } from '@/server/http/client-ip';
+import { clientIp, requestMeta } from '@/server/http/client-ip';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export async function GET() {
@@ -45,7 +45,9 @@ const PatchBody = z.object({
     .optional(),
   lockoutMinutes: z.number().int().min(1).max(1440).optional(),
   otpMode: z.enum(['demo', 'production']).optional(),
-  dataRetention: z.boolean().optional()
+  dataRetention: z.boolean().optional(),
+  /** The person saw that the allowlist leaves out their own address and saves it anyway. */
+  confirmOwnIpMissing: z.boolean().optional()
 });
 
 export async function PATCH(req: NextRequest) {
@@ -67,7 +69,15 @@ export async function PATCH(req: NextRequest) {
   }
   const [before, otpModeBefore] = await Promise.all([getPlatformSecurity(), getOtpMode()]);
   // Send only the fields in this request: setPlatformSecurity deletes a key passed as undefined.
-  const { allowlist, lockoutMinutes } = body;
+  const { allowlist, lockoutMinutes, confirmOwnIpMissing } = body;
+  const ownIp = clientIp(req.headers) ?? '';
+  const changed = !!allowlist && allowlist.join() !== (before.allowlist ?? []).join();
+  if (changed && allowlist.length > 0 && !confirmOwnIpMissing && !(ownIp && ipMatchesAllowlist(ownIp, allowlist))) {
+    return Response.json(
+      { code: 'own_ip_missing', error: `Your own address ${ownIp || '?'} is not in the IP allowlist. You could not sign in again from here.` },
+      { status: 409 }
+    );
+  }
   if (allowlist || lockoutMinutes) {
     await setPlatformSecurity({ ...(allowlist && { allowlist }), ...(lockoutMinutes && { lockoutMinutes }) });
   }

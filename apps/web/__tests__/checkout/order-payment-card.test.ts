@@ -26,6 +26,7 @@ describe('orderPaymentState', () => {
     const back = { paymentMethod: 'COD', payments: [pay('PENDING', 'COD'), pay('REFUNDED', 'RAZORPAY')] };
     expect(orderPaymentState({ status: 'DELIVERED', ...back })).toBe('CASH'); // paid twice, the online payment went back
     expect(orderPaymentState({ status: 'REFUNDED', ...back })).toBe('REFUNDED');
+    expect(orderPaymentState({ status: 'REFUNDED', paymentMethod: 'RAZORPAY', payments: [pay('CAPTURED')] })).toBe('REFUNDED'); // partly to the wallet
     expect(orderPaymentState({ status: 'ACCEPTED', paymentMethod: 'WALLET', payments: [] })).toBe('WALLET');
     expect(orderPaymentState({ status: 'REFUNDED', paymentMethod: 'PHONEPE', payments: [pay('REFUNDED', 'PHONEPE')] })).toBe('REFUNDED');
   });

@@ -64,7 +64,7 @@ describe('platformNovaryqConsole', () => {
     expect((await platformNovaryqConsole({ view: 'attention' })).rows.map((r) => r.id)).toEqual(['r1', 'r2']);
     expect((await platformNovaryqConsole({ view: 'not_set_up' })).rows.map((r) => r.id)).toEqual(['r3']);
     await platformNovaryqConsole({ q: 'dosa' });
-    expect(h.restaurantWhere).toEqual({ OR: [{ name: { contains: 'dosa', mode: 'insensitive' } }, { slug: { contains: 'dosa', mode: 'insensitive' } }] });
+    expect(h.restaurantWhere).toEqual({ id: { not: '__platform__' }, OR: [{ name: { contains: 'dosa', mode: 'insensitive' } }, { slug: { contains: 'dosa', mode: 'insensitive' } }] });
   });
 
   it('with the platform switch off every restaurant reads as off', async () => {

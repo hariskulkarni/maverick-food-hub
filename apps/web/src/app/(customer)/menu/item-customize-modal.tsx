@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { X, Plus, Minus, Flame } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/utils';
+import { MAX_PER_DISH } from '@/lib/checkout-helpers';
 
 export interface ModalVariant {
   id: string;
@@ -378,6 +379,7 @@ export function ItemCustomizeModal({
               <button
                 type="button"
                 className="h-11 w-11 grid place-items-center text-primary hover:bg-primary/10 transition-colors"
+                disabled={qty >= MAX_PER_DISH}
                 onClick={() => setQty((q) => q + 1)}
                 aria-label="Increase quantity"
               >

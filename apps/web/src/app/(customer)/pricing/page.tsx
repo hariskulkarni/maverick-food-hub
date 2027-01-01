@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { brand } from '@/lib/brand';
 import { POLICIES_UPDATED } from '@/lib/legal';
 import { DEFAULT_COMMISSION_PCT, DEFAULT_PAYMENT_FEE_PCT, GST_ON_FEE_PCT } from '@/lib/platform-fees';
+import { LegalLanguageNote } from '@/components/legal-language-note';
 
 export const metadata = {
   title: 'Pricing & Charges',
@@ -14,6 +15,7 @@ export default function PricingPage() {
       <div className="text-xs font-semibold uppercase tracking-wider text-primary">Legal</div>
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">Pricing &amp; Charges</h1>
       <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
+      <LegalLanguageNote />
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         The order summary at checkout lists every charge before you pay, and the same breakdown stays on

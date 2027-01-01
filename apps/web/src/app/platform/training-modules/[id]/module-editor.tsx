@@ -15,7 +15,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ImageUploader } from '@/components/image-uploader';
@@ -379,7 +378,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
                 <li key={q.key} className="space-y-3 rounded-lg border p-3">
                   <div className="flex items-start gap-2">
                     <span className="pt-2.5 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
-                    <Input value={q.prompt} onChange={(e) => editQuestion(q.key, { prompt: e.target.value })} placeholder="Question" className="flex-1" />
+                    <Input value={q.prompt} onChange={(e) => editQuestion(q.key, { prompt: e.target.value })} placeholder="Question" aria-label="Question" className="flex-1" />
                     <IconBtn label="Move up" onClick={() => { setQuestions((qs) => move(qs, i, -1)); setDirty(true); }}><ArrowUp className="size-4" /></IconBtn>
                     <IconBtn label="Move down" onClick={() => { setQuestions((qs) => move(qs, i, 1)); setDirty(true); }}><ArrowDown className="size-4" /></IconBtn>
                     <IconBtn label="Delete question" onClick={() => { setQuestions((qs) => qs.filter((x) => x.key !== q.key)); setDirty(true); }}><Trash2 className="size-4 text-destructive" /></IconBtn>
@@ -388,7 +387,7 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
                     {q.options.map((opt, oi) => (
                       <div key={oi} className="flex items-center gap-2">
                         <input type="radio" name={`correct-${q.key}`} checked={q.correctIndex === oi} onChange={() => editQuestion(q.key, { correctIndex: oi })} aria-label={`Option ${oi + 1} is correct`} />
-                        <Input value={opt} onChange={(e) => editQuestion(q.key, { options: q.options.map((o, j) => (j === oi ? e.target.value : o)) })} placeholder={`Option ${oi + 1}`} className="h-9 flex-1" />
+                        <Input value={opt} onChange={(e) => editQuestion(q.key, { options: q.options.map((o, j) => (j === oi ? e.target.value : o)) })} placeholder={`Option ${oi + 1}`} aria-label={`Option ${oi + 1}`} className="h-9 flex-1" />
                         {q.options.length > 2 && (
                           <IconBtn label="Remove option" onClick={() => editQuestion(q.key, {
                             options: q.options.filter((_, j) => j !== oi),
@@ -460,10 +459,10 @@ export function ModuleEditor({ initial, canEdit }: { initial: EditorModule; canE
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 space-y-1">
-      <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</Label>
+    <label className="block min-w-0 space-y-1">
+      <span className="block text-[11px] font-medium uppercase leading-none tracking-wider text-muted-foreground">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }
 

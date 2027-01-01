@@ -155,7 +155,6 @@ export default function ContactPage() {
         <LegalIdentity className="mt-4" />
       </section>
 
-      {/* The site footer is hidden on phones, so the policies are linked here too. */}
       <nav aria-label="Policies" className="mt-12 border-t pt-6">
         <ul className="flex flex-wrap gap-x-6 text-sm">
           {[

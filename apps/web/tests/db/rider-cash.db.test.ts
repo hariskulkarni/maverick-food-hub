@@ -23,7 +23,7 @@ vi.mock('@/server/platform-settings', () => ({
 }));
 
 import { prisma } from '@/server/db';
-import { codCashInHand } from '@/server/rider-cod';
+import { codCashInHand, codLimitAllows } from '@/server/rider-cod';
 import { applyIncentivesForDelivery, computeAvailableBalance } from '@/server/rider-payments';
 import { assignRider, suggestRiders } from '@/server/rider-allocator';
 import { maybeOfferAsBatch } from '@/server/batch-dispatch';
@@ -40,6 +40,9 @@ import { POST as waive } from '@/app/api/platform/cod/[id]/waive/route';
 import { POST as reconcile } from '@/app/api/platform/cod/[id]/reconcile/route';
 import { POST as collected } from '@/app/api/platform/cod/[id]/mark-collected/route';
 import { POST as mismatch } from '@/app/api/platform/cod/[id]/mark-mismatch/route';
+import { PATCH as settlePayout } from '@/app/api/platform/rider-payouts/[id]/route';
+import { POST as publishPayRule } from '@/app/api/platform/payouts/route';
+import { GET as riderCash } from '@/app/api/rider/cod/route';
 import { PATCH as dispatch } from '@/app/api/platform/riders/[id]/dispatch/route';
 import { PATCH as adjust } from '@/app/api/platform/riders/[id]/route';
 import { PATCH as advanceReferral } from '@/app/api/platform/rider-referrals/[id]/route';
@@ -119,6 +122,77 @@ describe('settled cash is final', () => {
     expect((await mismatch(req({ amount: 300 }), at(row.id))).status).toBe(200);
     expect((await waive(req(), at(row.id))).status).toBe(200);
   });
+});
+
+describe('missing cash stays with the rider', () => {
+  it('a part payment, a mismatch or a count of 0 never raises what the rider can withdraw; only the received part, a full settlement or a waiver does', async () => {
+    const { user, profile } = await makeRider();
+    const { restaurant } = await makeRestaurant();
+    await prisma.riderProfile.update({ where: { id: profile.id }, data: { totalEarnings: 5000 } });
+    const row = await cashRow(profile.id, 'COLLECTED', 1038.5);
+    const now = async () => [await computeAvailableBalance(profile.id), await codCashInHand(prisma, profile.id)];
+    expect(await now()).toEqual([3961.5, 1038.5]);
+
+    expect((await collected(req({ amount: 0 }), at(row.id))).status).toBe(400);
+    expect((await collected(req({ amount: 2000 }), at(row.id))).status).toBe(400);
+    expect((await collected(req({ amount: 100 }), at(row.id))).status).toBe(200);
+    expect(await now()).toEqual([3961.5, 1038.5]);
+
+    expect((await mismatch(req(), at(row.id))).status).toBe(400); // how much arrived must be said
+    expect((await mismatch(req({ amount: 1038.5 }), at(row.id))).status).toBe(409);
+    expect((await mismatch(req({ amount: 100 }), at(row.id))).status).toBe(200);
+    expect(await now()).toEqual([4061.5, 938.5]);
+
+    // The same figure on the rider's screen, in the limit for new cash orders, and for becoming dedicated or leaving.
+    asRider(user.id);
+    expect((await (await riderCash()).json()).cashInHand).toBe(938.5);
+    asAdmin();
+    expect(await codLimitAllows(prisma, profile.id, 2100)).toMatchObject({ ok: false, outstanding: 938.5 });
+    expect((await dispatch(req({ riderType: 'DEDICATED', dedicatedRestaurantId: restaurant.id }), at(profile.id))).status).toBe(409);
+    expect((await deletionBlockers(profile.id)).join()).toMatch(/cash/);
+
+    // Only the amount due settles it, and the audit log keeps the amounts.
+    for (const amount of [100, 99_999]) expect((await reconcile(req({ amount }), at(row.id))).status).toBe(409);
+    expect((await reconcile(req({ amount: 1038.5 }), at(row.id))).status).toBe(200);
+    expect(await now()).toEqual([5000, 0]);
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { entityId: row.id }, orderBy: { createdAt: 'desc' } });
+    expect([Number((log.before as any).amountCollected), Number((log.after as any).amountCollected)]).toEqual([100, 1038.5]);
+
+    const lost = await cashRow(profile.id, 'COLLECTED', 500);
+    await mismatch(req({ amount: 0 }), at(lost.id));
+    expect(await now()).toEqual([4500, 500]);
+    expect((await waive(req(), at(lost.id))).status).toBe(200);
+    expect(await now()).toEqual([5000, 0]);
+  });
+
+  it('an order paid online at the door is no mismatch and reconciles with no cash', async () => {
+    const { profile } = await makeRider();
+    const row = await cashRow(profile.id, 'COLLECTED', 400);
+    await prisma.codCollection.update({ where: { id: row.id }, data: { amountCollected: 0 } });
+    expect((await mismatch(req({ amount: 0 }), at(row.id))).status).toBe(409);
+    expect(await codCashInHand(prisma, profile.id)).toBe(0);
+    expect((await reconcile(req({ amount: 0 }), at(row.id))).status).toBe(200);
+  });
+
+  it('a wrong amount answers with a reason', async () => {
+    const { profile } = await makeRider();
+    const row = await cashRow(profile.id);
+    for (const action of [collected, mismatch, reconcile, waive]) {
+      const r = await action(req({ amount: -50 }), at(row.id));
+      expect([r.status, (await r.json()).error]).toEqual([400, 'Enter 0 or more.']);
+    }
+  });
+});
+
+it('one UTR settles one withdrawal, also when two people press at once', async () => {
+  const { profile } = await makeRider();
+  const ask = () => prisma.riderPayout.create({ data: { riderId: profile.id, amount: 100, method: 'UPI' } });
+  const utr = `utr${Date.now()}`;
+  const pay = async (id: string, reference: string) => (await settlePayout(req({ status: 'PAID', reference }), at(id))).status;
+  const [a, b, c] = [await ask(), await ask(), await ask()];
+  expect((await Promise.all([pay(a.id, utr), pay(b.id, utr.toUpperCase())])).sort()).toEqual([200, 409]);
+  expect(await pay(c.id, utr)).toBe(409);
+  expect(await pay(c.id, `${utr}9`)).toBe(200);
 });
 
 describe("a dedicated rider's cash belongs to the restaurant", () => {
@@ -243,6 +317,15 @@ describe('super admin forms', () => {
     expect(await save({ basePay: 10, effectiveFrom: late, effectiveTo: early })).toBe(400);
     expect(await save({ minPayout: 90, maxPayout: 50 })).toBe(400);
     expect(await save({ minPayout: 90, maxPayout: 0 })).toBe(200);
+  });
+
+  it('a pay rule that can never work, or is far too large, is refused', async () => {
+    const rules = await prisma.deliveryPayoutRule.count();
+    const rule = { name: 'Test rule', baseAmount: 30, perKmAmount: 5 };
+    for (const b of [{ minimumPerDelivery: 100, maxPerDelivery: 20 }, { lunchPeakStartMin: 900, lunchPeakEndMin: 700 }, { baseAmount: 1e12 }]) {
+      expect((await publishPayRule(req({ ...rule, ...b }))).status).toBe(400);
+    }
+    expect(await prisma.deliveryPayoutRule.count()).toBe(rules);
   });
 
   it('dispatch numbers outside the limits are refused with the limits', async () => {

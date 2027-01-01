@@ -77,7 +77,9 @@ it('settlement statement: the same with and without unpaid orders, and real canc
   await addUnpaid();
   const after = await buildSettlementReport(acc.restaurant.id, FROM, TO);
   expect(after).toEqual(before);
-  expect(after.lines.map((l) => l.code).sort()).toEqual([o.online, o.cash, o.wallet, o.paidCancelled, o.refunded, o.cashCancelled, o.cashFailed].map((x) => x!.code).sort());
+  // o.wallet is still running: neither delivered nor cancelled.
+  expect(after.summary).toMatchObject({ deliveredOrders: 2, cancelledOrders: 4 });
+  expect(after.lines.map((l) => l.code).sort()).toEqual([o.online, o.cash, o.paidCancelled, o.refunded, o.cashCancelled, o.cashFailed].map((x) => x!.code).sort());
   expect(after.summary.netPayout).not.toBe(0);
 });
 

@@ -31,14 +31,15 @@ export type LegacyCouponRow = {
   branch?: { restaurantId: string } | null;
 };
 
-export function isLegacyCouponUsable(c: LegacyCouponRow, ctx: { restaurantId: string; now?: Date }): boolean {
+/** Why the coupon cannot be used at this restaurant now, for the customer. Null: it can. */
+export function couponRefusal(c: LegacyCouponRow, ctx: { restaurantId: string; now?: Date }): string | null {
   const now = ctx.now ?? new Date();
-  if (!c.isActive) return false;
-  if (c.validFrom && c.validFrom > now) return false;
-  if (c.validTo && c.validTo <= now) return false;
-  if (c.usageLimit && c.usedCount >= c.usageLimit) return false;
-  if (c.branchId) {
-    if (!c.branch || c.branch.restaurantId !== ctx.restaurantId) return false;
-  }
-  return true;
+  if (!c.isActive) return 'This code is no longer active.';
+  if (c.validFrom && c.validFrom > now) return 'Offer not active yet';
+  if (c.validTo && c.validTo <= now) return 'Offer expired';
+  if (c.usageLimit && c.usedCount >= c.usageLimit) return 'This offer has been fully claimed';
+  if (c.branchId && c.branch?.restaurantId !== ctx.restaurantId) return 'Not valid here';
+  return null;
 }
+
+export const isLegacyCouponUsable = (c: LegacyCouponRow, ctx: { restaurantId: string; now?: Date }): boolean => couponRefusal(c, ctx) === null;

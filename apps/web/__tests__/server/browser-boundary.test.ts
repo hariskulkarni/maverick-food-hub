@@ -99,7 +99,7 @@ describe('CMS links', () => {
     expect(s.announcement.linkHref).toBe('');
     expect(s.social).toEqual({ instagram: 'https://example.com/i' });
     const d = parseDiscoveryConfig({ footer: { columns: [{ title: 'A', links: [{ label: 'L', href: 'javascript:alert(1)' }] }] } });
-    expect(JSON.stringify(d.footer)).not.toContain('javascript:');
+    expect(JSON.stringify(d.footer)).not.toContain('"L"'); // a link that goes nowhere is left out
   });
 });
 

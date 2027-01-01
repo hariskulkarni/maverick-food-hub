@@ -98,7 +98,7 @@ export function FeedbackClient({ initial }: { initial: { overall: SummaryBucket;
 
         {/* ── Overview tab ─────────────────────────────────────────── */}
         <TabsContent value="overview">
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardContent className="p-0">
                 <div className="p-4 border-b flex items-center gap-2">

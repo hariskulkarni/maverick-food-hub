@@ -3,7 +3,7 @@ import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
 import { istStartOfDay } from '@/lib/ist';
-import { Coins, Wallet, AlertTriangle, PiggyBank } from 'lucide-react';
+import { Coins, Wallet, AlertTriangle } from 'lucide-react';
 import { CodClient } from './cod-client';
 
 export const metadata = { title: 'Platform · COD' };
@@ -13,7 +13,7 @@ export default async function PlatformCodPage() {
   await requireCapability('finance:read');
   const startOfToday = istStartOfDay();
 
-  const [collections, riders, pendingAgg, collectedTodayAgg, depositPendingAgg, mismatchCount] = await Promise.all([
+  const [collections, riders, pendingAgg, collectedTodayAgg, mismatchCount] = await Promise.all([
     prisma.codCollection.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
@@ -35,17 +35,12 @@ export default async function PlatformCodPage() {
       where: { collectedAt: { gte: startOfToday }, status: { in: ['COLLECTED', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING', 'RECONCILED'] } },
       _sum: { amountCollected: true }
     }),
-    prisma.codCollection.aggregate({
-      where: { status: 'DEPOSIT_PENDING' },
-      _sum: { amountCollected: true }
-    }),
     prisma.codCollection.count({ where: { status: 'MISMATCH' } })
   ]);
 
   const kpi = {
     pending: Number(pendingAgg._sum.amountToCollect ?? 0),
     collectedToday: Number(collectedTodayAgg._sum.amountCollected ?? 0),
-    depositPending: Number(depositPendingAgg._sum.amountCollected ?? 0),
     mismatches: mismatchCount
   };
 
@@ -56,10 +51,9 @@ export default async function PlatformCodPage() {
         <p className="text-sm text-muted-foreground mt-1">Track money in rider hands, deposits to the company account, and reconcile mismatches.</p>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Stat icon={Coins}          label="Pending collection" value={money(kpi.pending)}        tone="warning" />
-        <Stat icon={Wallet}         label="Collected today"    value={money(kpi.collectedToday)} tone="success" />
-        <Stat icon={PiggyBank}      label="Deposit pending"    value={money(kpi.depositPending)} tone="primary" />
+      <div className="grid gap-4 md:grid-cols-3">
+        <Stat icon={Coins}          label="Pending collection" value={money(kpi.pending, { decimal: true })}        tone="warning" />
+        <Stat icon={Wallet}         label="Collected today"    value={money(kpi.collectedToday, { decimal: true })} tone="success" />
         <Stat icon={AlertTriangle}  label="Mismatches"         value={String(kpi.mismatches)}    tone="destructive" />
       </div>
 

@@ -20,7 +20,9 @@ import { parseStorefrontConfig } from '@/server/storefront-cms';
 import { cleanRow } from '@/lib/clean-text';
 import { loadRatings, type RatingSummary } from '@/server/reviews/ratings';
 import { log } from '@/server/log';
+import { publicOfferWhere } from '@/server/offers';
 import { brand } from '@/lib/brand';
+import { matchesSearch, searchWords } from '@/lib/search-words';
 import type { Metadata } from 'next';
 
 // SEO is super-admin editable (/platform/discovery-cms → SEO tab).
@@ -35,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description,
-      images: cfg.seo.ogImage ? [cfg.seo.ogImage] : undefined,
+      images: [cfg.seo.ogImage || '/opengraph-image'],
     },
   };
 }
@@ -113,12 +115,12 @@ export default async function RestaurantsListPage({
   // Default sort comes from the CMS unless the customer explicitly chose one.
   const sort: SortKey = sp.sort === 'name' ? 'name' : sp.sort === 'newest' ? 'newest' : cms.restaurantsNearby.defaultSort;
   const query = typeof sp.q === 'string' ? sp.q.trim() : '';
-  const queryLower = query.toLowerCase();
+  const words = searchWords(query);
 
   const now = new Date();
   const offerLimit = cms.topOffers.limit;
   const pinnedOfferIds = cms.topOffers.pinnedOfferIds;
-  const offerWhere = { challengeReward: { is: null }, isActive: true, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }], AND: [{ OR: [{ restaurantId: null }, { restaurant: { status: 'ACTIVE' } }] }] };
+  const offerWhere = publicOfferWhere(now);
   const [active, radiusKm, rawOffers, rawPinned, ratings] = await Promise.all([
     prisma.restaurant.findMany({
       where: { status: 'ACTIVE' },
@@ -181,7 +183,7 @@ export default async function RestaurantsListPage({
       const items = await prisma.menuItem.findMany({
         where: {
           isAvailable: true,
-          name: { contains: query, mode: 'insensitive' },
+          AND: words.map((same) => ({ OR: same.map((w) => ({ name: { contains: w, mode: 'insensitive' as const } })) })),
           branch: { restaurant: { status: 'ACTIVE' } }
         },
         select: { branch: { select: { restaurantId: true } } },
@@ -193,8 +195,7 @@ export default async function RestaurantsListPage({
     }
     searchMatches = matches.filter((m) => {
       const r = m.restaurant;
-      const hay = `${r.name} ${r.tagline ?? ''} ${r.cuisine ?? ''}`.toLowerCase();
-      return hay.includes(queryLower) || dishRestaurantIds.has(r.id);
+      return matchesSearch(`${r.name} ${r.tagline ?? ''} ${r.cuisine ?? ''}`, words) || dishRestaurantIds.has(r.id);
     });
   }
 

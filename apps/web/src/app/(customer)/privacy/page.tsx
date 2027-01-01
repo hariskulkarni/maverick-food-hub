@@ -3,6 +3,7 @@ import { POLICIES_UPDATED } from '@/lib/legal';
 import { LegalIdentity } from '@/components/legal-identity';
 import { BUG_RETENTION_DAYS as BUG_DAYS } from '@/lib/bug-report';
 import { RIDER_INSIGHTS_RETENTION_DAYS as RIDER_DAYS } from '@/server/rider-insights/retention';
+import { LegalLanguageNote } from '@/components/legal-language-note';
 
 export const metadata = {
   title: 'Privacy Policy',
@@ -30,6 +31,7 @@ export default function PrivacyPage() {
       <div className="text-xs font-semibold uppercase tracking-wider text-primary">Legal</div>
       <h1 className="display mt-2 text-3xl md:text-4xl font-semibold">Privacy Policy</h1>
       <p className="mt-2 text-sm text-muted-foreground">Last updated: {POLICIES_UPDATED}</p>
+      <LegalLanguageNote />
 
       <p className="mt-6 text-[15px] leading-relaxed text-foreground/90">
         This Privacy Policy explains how {brand.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects,

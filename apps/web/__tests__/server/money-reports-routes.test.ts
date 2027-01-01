@@ -76,6 +76,6 @@ it('an offer the customer has used up does not hide the next best one', async ()
   const r = await loadAndApplyOffers({
     cart: [{ menuItemId: 'm1', unitPrice: 500, quantity: 1 }], subtotal: 500, channel: 'ONLINE', branchId: 'b1', restaurantId: 'r1', customerId: 'c1', now: new Date(),
   }, { autoOnly: true });
-  expect(r.evaluations.every((e) => e.result.eligible)).toBe(true);
+  expect(r.evaluations.map((e) => [e.offer.id, e.result.eligible]).sort()).toEqual([['best', false], ['next', true]]);
   expect(r.winners.map((w) => w.offer.id)).toEqual(['next']);
 });

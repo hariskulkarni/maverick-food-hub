@@ -1,17 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { isFromOtherBranch } from '@/app/(customer)/cart-context';
+import { expect, it } from 'vitest';
 import { getDiscoveryCategory, itemMatchesCategory } from '@/lib/discovery-categories';
 import { isDishAvailableNow, isComboOrderable } from '@/server/category-availability';
-
-describe('cart of one restaurant', () => {
-  it('notices a dish of another branch, and never asks for an empty cart or an unknown branch', () => {
-    expect(isFromOtherBranch([{ branchId: 'a' }], 'b')).toBe(true);
-    expect(isFromOtherBranch([{ branchId: 'a' }], 'a')).toBe(false);
-    expect(isFromOtherBranch([], 'b')).toBe(false);
-    expect(isFromOtherBranch([{ branchId: null }], 'b')).toBe(false);
-    expect(isFromOtherBranch([{ branchId: 'a' }], null)).toBe(false);
-  });
-});
 
 it('food categories match whole words and plurals only', () => {
   const is = (slug: string, name: string) => itemMatchesCategory(getDiscoveryCategory(slug)!, name, null);

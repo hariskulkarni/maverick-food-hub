@@ -14,8 +14,9 @@ import { prisma } from '@/server/db';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { requireRestaurant } from '@/server/tenancy';
 import { audit } from '@/server/audit';
-import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
-import { couponNumbers } from '../coupons/_schema';
+import { parseOrJsonError } from '@/server/zod-helpers';
+import { couponNumbers, dateText, optionalCode, priorityNumber } from '../coupons/_schema';
+import { offerError, ScheduleRow } from './_schema';
 import { clientIp } from '@/server/http/client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -34,17 +35,11 @@ const OfferType = z.enum([
 
 const ChannelScope = z.enum(['ANY', 'ONLINE', 'DINE_IN']);
 const FulfillmentType = z.enum(['DELIVERY', 'PICKUP', 'DINE_IN']);
-const ScheduleRow = z.object({
-  dayOfWeek: z.number().int().min(0).max(6),
-  startMin: z.number().int().min(0).max(1440),
-  endMin: z.number().int().min(0).max(1440)
-});
-
 const Body = z.object({
   name: z.string().min(1).max(200),
   description: z.string().max(1000).nullable().optional(),
   type: OfferType,
-  code: optionalString(40).nullable(),
+  code: optionalCode.optional(),
   ...couponNumbers,
   rewardConfig: z.any().nullable().optional(),
   // Presentation + targeting (BOGO + promo banners)
@@ -61,9 +56,9 @@ const Body = z.object({
   issuedChannel: ChannelScope.optional(),
   redeemChannel: ChannelScope.optional(),
   minCustomerOrders: z.number().int().min(0).optional(),
-  validFrom: z.string().optional().nullable(),
-  validTo: z.string().nullable().optional(),
-  priority: z.number().int().optional(),
+  validFrom: dateText.optional().nullable(),
+  validTo: dateText.nullable().optional(),
+  priority: priorityNumber.optional(),
   autoApply: z.boolean().optional(),
   stackable: z.boolean().optional(),
   isActive: z.boolean().optional()
@@ -134,7 +129,14 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const code = data.code ? data.code.trim().toUpperCase() : null;
+  const code = data.code ?? null;
+  const validFrom = data.validFrom ? new Date(data.validFrom) : new Date();
+  const validTo = data.validTo ? new Date(data.validTo) : null;
+  const problem = offerError({
+    type: data.type, code, autoApply: data.autoApply ?? false, isActive: data.isActive ?? true,
+    percentOff: data.percentOff, flatOff: data.flatOff, rewardConfig: data.rewardConfig, validFrom, validTo
+  });
+  if (problem) return Response.json({ error: problem, reason: 'bad_offer' }, { status: 400 });
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -156,8 +158,8 @@ export async function POST(req: NextRequest) {
           issuedChannel: data.issuedChannel ?? 'ANY',
           redeemChannel: data.redeemChannel ?? 'ANY',
           minCustomerOrders: data.minCustomerOrders ?? 0,
-          validFrom: data.validFrom ? new Date(data.validFrom) : new Date(),
-          validTo: data.validTo ? new Date(data.validTo) : null,
+          validFrom,
+          validTo,
           usageLimit: data.usageLimit ?? null,
           perUserLimit: data.perUserLimit ?? 1,
           priority: data.priority ?? 0,

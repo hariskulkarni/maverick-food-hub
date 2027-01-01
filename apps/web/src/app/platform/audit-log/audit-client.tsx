@@ -8,8 +8,7 @@
  *   – CSV export of currently-loaded rows
  *
  * Data is fetched server-side (page.tsx) on initial load and via URL push
- * when filters change. We keep ≤200 rows on screen — large investigations
- * should narrow the filters or hit the API directly.
+ * when filters change. 200 rows at first; Load older adds the next 200.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -22,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
 import { Search, RefreshCw, X, ArrowUpRight, ArrowUpDown } from 'lucide-react';
 import { fmtDate } from '@/lib/utils';
+import { formatIst } from '@/lib/ist';
+import { LoadOlder } from '@/components/admin/load-older';
 
 type Role = 'CUSTOMER' | 'ADMIN' | 'KITCHEN' | 'RIDER' | 'SUPER_ADMIN';
 
@@ -46,14 +47,13 @@ type Facets = { actions: string[]; entityTypes: string[] };
 
 const QUICK_ACTIONS = [
   'restaurant.approve', 'restaurant.suspend',
-  'rider.approve', 'rider.suspend',
+  'rider.approve',
   'order.cancel', 'order.refund',
   'coupon.create', 'coupon.update', 'coupon.delete',
-  'wallet.credit', 'wallet.debit',
-  'menu.price.change'
+  'wallet.credit', 'wallet.debit'
 ];
 
-export function AuditClient({ initial, filters, facets }: { initial: Row[]; filters: Filters; facets: Facets }) {
+export function AuditClient({ initial, total, filters, facets }: { initial: Row[]; total: number; filters: Filters; facets: Facets }) {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ]                 = useState(filters.q);
@@ -95,8 +95,8 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
   const activeRow = activeId ? initial.find((r) => r.id === activeId) ?? null : null;
 
   const allActions = useMemo(() => {
-    const set = new Set<string>([...QUICK_ACTIONS, ...facets.actions]);
-    return Array.from(set);
+    // The common ones first, but only what the log really holds.
+    return [...QUICK_ACTIONS.filter((a) => facets.actions.includes(a)), ...facets.actions.filter((a) => !QUICK_ACTIONS.includes(a))];
   }, [facets.actions]);
 
   function clearFilters() {
@@ -106,7 +106,7 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
   const exportTable = () => ({
     headers: ['Time', 'Actor ID', 'Actor name', 'Actor role', 'Action', 'Entity type', 'Entity ID', 'IP', 'User agent'],
     rows: sorted.map((r) => [
-      new Date(r.createdAt).toISOString(),
+      formatIst(new Date(r.createdAt), { dateStyle: 'medium', timeStyle: 'medium' }),
       r.actorId ?? '',
       r.actor?.name ?? r.actor?.email ?? r.actor?.phone ?? '',
       r.actorRole ?? r.actor?.role ?? '',
@@ -143,9 +143,9 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
               </SelectContent>
             </Select>
             <div className="flex flex-wrap items-center gap-1">
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
+              <Input type="date" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
               <span className="text-xs text-muted-foreground">→</span>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
+              <Input type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
             </div>
             <div className="ml-auto flex flex-wrap justify-end gap-2">
               {hasFilters && <Button variant="outline" size="sm" onClick={clearFilters}><X className="size-4" /> Clear</Button>}
@@ -162,7 +162,7 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
               </Chip>
             ))}
           </div>
-          <div className="text-xs text-muted-foreground">{sorted.length} {sorted.length === 1 ? 'event' : 'events'}</div>
+          <div className="text-xs text-muted-foreground">{sorted.length < total ? `${sorted.length} of ${total} events` : `${sorted.length} ${sorted.length === 1 ? 'event' : 'events'}`}</div>
         </CardContent>
       </Card>
 
@@ -225,6 +225,8 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
           </div>
         </CardContent>
       </Card>
+
+      <LoadOlder shown={initial.length} total={total} step={200} />
 
       {activeRow && (
         <DetailDrawer

@@ -81,7 +81,7 @@ export default async function OffersPage() {
       <header>
         <h1 className="display text-3xl font-semibold">Offers</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Build, target and track promotions for {restaurant.name}. Offers stack with the legacy coupon engine — the pricing layer always picks the best combination.
+          Build, target and track promotions for {restaurant.name}. An order gets either a coupon or offers, whichever saves the customer more. Only offers marked Stackable add up.
         </p>
       </header>
       <OffersClient

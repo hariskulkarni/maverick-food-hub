@@ -91,14 +91,14 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           Mobile-first layout note:
             - The MobileBottomNav is fixed at the viewport bottom on screens < md.
             - That nav is ~56px tall + iOS safe-area-inset, so on mobile we
-              reserve scroll-clearance via padding-bottom on <main>. The
+              leave room below the page (BuiltCredit's bottom margin). The
               StickyCartBar floats above the nav when the cart is non-empty
               and is accounted for visually (it overlays content, not pushes it).
-            - Tablet/desktop: nav hidden, footer + top-nav remain primary.
+            - Tablet/desktop: nav hidden, top-nav remains primary.
             - Belt-and-braces: width clamp on <main> too so a sticky child can
               never escape its bounds.
         */}
-        <main className="flex-1 pb-[88px] md:pb-0 w-full max-w-full overflow-x-hidden"><PageSlot>{children}</PageSlot></main>
+        <main className="flex-1 pb-8 md:pb-0 w-full max-w-full overflow-x-hidden"><PageSlot>{children}</PageSlot></main>
 
         {/* Mobile-only chrome — both components self-hide on routes that
             shouldn't carry the nav (admin, kitchen, rider, platform, login,
@@ -111,7 +111,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         <SwRegister />
         <InstallPrompt />
 
-        {/* ─────────────── Footer (hidden on mobile, replaced by bottom nav) ───────────────
+        {/* ─────────────── Footer ───────────────
             Content is super-admin editable (/platform/discovery-cms → Footer). */}
         {cms.footer.enabled && <SiteFooter footer={withPolicyLinks(cms.footer)} year={year} />}
       </div>

@@ -9,6 +9,7 @@ import { requireCapabilityApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
 import { auth } from '@/server/auth';
 import { clientIp } from '@/server/http/client-ip';
+import { jsonError } from '@/server/http/validate';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,10 +26,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   });
   if (!before) return new Response('Not found', { status: 404 });
 
-  const updated = await prisma.orderEscalation.update({
-    where: { id },
-    data: { status: 'ACKNOWLEDGED' }
-  });
+  // Only an open alert: a solved one must not become active again from an old tab.
+  const { count } = await prisma.orderEscalation.updateMany({ where: { id, status: 'OPEN' }, data: { status: 'ACKNOWLEDGED' } });
+  if (!count) return jsonError('This alert is already acknowledged or solved. Refresh the page.', 409);
+  const updated = await prisma.orderEscalation.findUniqueOrThrow({ where: { id } });
 
   await audit('order.escalation.acknowledge', {
     actorId: session?.user?.id,

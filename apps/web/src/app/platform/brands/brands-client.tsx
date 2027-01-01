@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -129,7 +130,7 @@ function BrandRowCard({ brand }: { brand: BrandRow }) {
               ? <Image src={brand.coverImageUrl} alt="" fill sizes="600px" className="object-cover" />
               : <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-warning/10 to-success/10" />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-            <div className="absolute top-3 right-3"><StatusBadge status={brand.status} /></div>
+            <div className="absolute top-3 right-3 flex rounded-full bg-card"><StatusBadge status={brand.status} /></div>
             {brand.logoUrl && (
               <div className="absolute -bottom-5 left-4 size-12 rounded-xl overflow-hidden border-2 border-card bg-card">
                 <Image src={brand.logoUrl} alt="" fill sizes="48px" className="object-cover" />
@@ -196,7 +197,7 @@ function CreateBrandDialog({ onClose, onCreated }: { onClose: () => void; onCrea
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) return void (await reportApiError(r, 'Failed to create brand'));
       const created = await r.json();
       onCreated(created.id);
     } catch (e) {

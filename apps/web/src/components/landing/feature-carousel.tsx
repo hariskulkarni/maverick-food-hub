@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { DISCOVERY_BANNERS } from '@/lib/discovery-banners';
 import imageLoader, { imageSrcSet } from '@/lib/image-loader';
-import { useNearSlides, usePlayback } from '@/components/use-playback';
+import { useNearSlides, usePlayback, useVideoGate, type Playback } from '@/components/use-playback';
+import { PauseMotionButton, PlayVideoButton } from '@/components/playback-buttons';
 import {
   HERO_WIDTH_WRAP_CLASS,
   HERO_WIDTH_INNER_CLASS,
@@ -94,8 +95,6 @@ function videoInfo(raw: string): { kind: VideoKind; id?: string; embedBase?: str
   return { kind: 'file', fileUrl: v, mime };
 }
 
-type Playback = ReturnType<typeof usePlayback>;
-
 /**
  * Crisp media layer of a slide: <img> for image slides, a muted-autoplay-loop
  * <video> for uploaded/direct files, or a background <iframe> for YouTube /
@@ -111,7 +110,6 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
   kenBurns: boolean;
   onError: () => void;
 }) {
-  const { allowed, play } = playback;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isVideo = s.mediaType === 'video' && !!s.videoSrc;
   // The still image shown for inactive slides / reduced-motion / non-autoplay.
@@ -121,7 +119,9 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
   // decoded. Only an explicit poster is used; otherwise the video shows its own
   // first frame over a black backdrop.
   const videoPoster = s.poster || undefined;
-  const autoplay = (s.videoAutoplay ?? true) && play && isActive;
+  const info = videoInfo(isVideo ? (s.videoSrc as string) : '');
+  const { run, waits } = useVideoGate(playback, isActive, s.videoAutoplay ?? true, info.kind === 'file' ? info.fileUrl : undefined);
+  const autoplay = run && playback.visible;
 
   // React doesn't reliably reflect `muted` to the DOM property (which browsers
   // require for autoplay). Force it via the ref + (re)start on activation.
@@ -149,15 +149,16 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
 
   if (!isVideo) return imgEl(s.src);
 
-  const info = videoInfo(s.videoSrc as string);
+  const buttons = !isActive ? null : waits ? <PlayVideoButton playback={playback} /> : !playback.rotates && (run || playback.choice === 'pause') && <PauseMotionButton playback={playback} />;
 
   if (info.kind === 'youtube' || info.kind === 'vimeo') {
-    // Not active / reduced-motion → show the poster still instead of the embed.
-    if (!((s.videoAutoplay ?? true) && allowed && isActive)) return stillPoster ? imgEl(stillPoster) : <div className="absolute inset-0 bg-black" />;
+    // Not active or not running → show the poster still instead of the embed.
+    if (!run) return <>{stillPoster ? imgEl(stillPoster) : <div className="absolute inset-0 bg-black" />}{buttons}</>;
     const embed = info.kind === 'youtube'
       ? `${info.embedBase}?autoplay=1&mute=1&loop=1&controls=0&playsinline=1&modestbranding=1&rel=0&showinfo=0&playlist=${info.id}`
       : `${info.embedBase}?background=1&autoplay=1&muted=1&loop=1`;
     return (
+      <>
       <iframe
         src={embed}
         title={s.alt || 'Hero video'}
@@ -166,14 +167,17 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
         allow="autoplay; encrypted-media; picture-in-picture"
         loading={isActive ? 'eager' : 'lazy'}
       />
+      {buttons}
+      </>
     );
   }
 
-  // Reduced motion, data saver or a slow connection: the picture alone, no video download.
-  if (allowed === false && stillPoster) return imgEl(stillPoster);
+  // Waiting for a tap: the picture alone, no video download.
+  if (waits && stillPoster) return <>{imgEl(stillPoster)}{buttons}</>;
 
   // Direct file (mp4/webm/ogg/mov)
   return (
+    <>
     <video
       ref={(el) => {
         videoRef.current = el;
@@ -198,7 +202,7 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
       muted={s.videoMuted ?? true}
       playsInline
       controls={false}
-      preload={autoplay ? 'auto' : videoPoster ? 'none' : 'metadata'}
+      preload={autoplay ? 'auto' : !videoPoster && (waits || (playback.allowed && !isActive)) ? 'metadata' : 'none'}
       onLoadedData={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       onCanPlay={(e) => { if (autoplay) e.currentTarget.play?.().catch(() => {}); }}
       onError={onError}
@@ -206,6 +210,8 @@ function SlideMedia({ s, isActive, objectFit, objectPosition, kenBurns, onError,
     >
       <source src={info.fileUrl} type={info.mime} />
     </video>
+    {buttons}
+    </>
   );
 }
 
@@ -255,7 +261,7 @@ export function FeatureCarousel({
   const count = slides.length;
   const touchStartX = useRef<number | null>(null);
   const section = useRef<HTMLElement | null>(null);
-  const playback = usePlayback(section);
+  const playback = usePlayback(section, index, count > 1 && autoplayMs > 0);
   const near = useNearSlides(index, count);
 
   const go = useCallback((next: number) => {
@@ -388,7 +394,7 @@ export function FeatureCarousel({
 
           {/* Pagination dots — shared across both modes. */}
           {count > 1 && (
-            <div className="absolute inset-x-0 bottom-3 z-30 flex items-center justify-center gap-1.5">
+            <div className="absolute inset-x-0 bottom-1 z-30 flex items-center justify-center">
               {slides.map((s, i) => (
                 <button
                   key={s.src + i}
@@ -396,13 +402,16 @@ export function FeatureCarousel({
                   onClick={() => go(i)}
                   aria-label={`Go to slide ${i + 1}`}
                   aria-current={i === index}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
-                  }`}
-                />
+                  className="group grid h-6 min-w-6 place-items-center"
+                >
+                  <span className={`h-1.5 rounded-full transition-all duration-300 ${
+                    i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/55 group-hover:bg-white/80'
+                  }`} />
+                </button>
               ))}
             </div>
           )}
+          {playback.rotates && <PauseMotionButton playback={playback} />}
         </div>
       </div>
     </section>
