@@ -232,7 +232,7 @@ clean_start() {
     bash "$APP_DIR/deploy/backup.sh" >/dev/null 2>&1 || { echo "ERROR: the backup failed. Nothing was changed."; exit 1; }
     keep="$dir/before-clean-start-$(date +%Y%m%d-%H%M%S)"
     # Second names for the same files: the nightly backup replaces and rotates the first ones.
-    { mkdir -p -m 700 "$keep" && ln "$dir/daily/"*"-$(date +%F)".* "$keep/"; } || { echo "ERROR: could not set the backup aside. Nothing was changed."; exit 1; }
+    { (umask 077; mkdir -p "$keep") && ln "$dir/daily/"*"-$(date +%F)".* "$keep/"; } || { echo "ERROR: could not set the backup aside. Nothing was changed."; exit 1; }
     echo "backup done"
     export BACKUP_DIR="$dir"
     set -- --apply --expect "$@"

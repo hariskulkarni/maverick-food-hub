@@ -128,8 +128,13 @@ const webhook = (event: string, payload: Record<string, unknown>) => {
   return webhookRoute(new Request('http://x', { method: 'POST', body, headers }), { params: Promise.resolve({ credentialId: made.Restaurant!.id as string }) });
 };
 
+/** Primary keys of every table. Other test files use the same database, so the rows made here go at the end. */
+const keyOf = (m: (typeof models)[number]) => `concat_ws('|', ${(m.primaryKey?.fields ?? m.fields.filter((f) => f.isId).map((f) => f.name)).map((f) => `"${f}"`).join(', ')})`;
+const old: Record<string, string[]> = {};
+
 const cwd = process.cwd();
 beforeAll(async () => {
+  for (const m of models) old[m.name] = (await prisma.$queryRawUnsafe<{ k: string }[]>(`SELECT ${keyOf(m)} AS k FROM "${m.name}"`)).map((r) => r.k);
   home = await fs.mkdtemp(path.join(os.tmpdir(), 'clean-start-'));
   listDir = path.join(home, 'backups');
   delete process.env.PRIVATE_UPLOADS_DIR;
@@ -140,6 +145,10 @@ afterAll(async () => {
   process.chdir(cwd);
   await rzp.close();
   await prisma.platformFlag.deleteMany({ where: { key: 'last-backup' } });
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL session_replication_role = replica`; // no order between tables, no append-only trigger
+    for (const m of models) await tx.$executeRawUnsafe(`DELETE FROM "${m.name}" WHERE NOT (${keyOf(m)} = ANY($1::text[]))`, old[m.name]);
+  }, { timeout: 60_000 });
   await fs.rm(home, { recursive: true, force: true });
   await prisma.$disconnect();
 });
