@@ -16,7 +16,7 @@
 import { mockProvider } from './mock';
 import { razorpayProvider } from './razorpay';
 import { RAZORPAY_PLATFORM_OWNER, resolveRazorpayForNew } from './razorpay-creds';
-import { phonepeProvider, resolvePhonePeConfig, PHONEPE_PROVIDER_NAME } from './phonepe';
+import { phonepeProvider, phonePeConfigFromStored, resolvePhonePeConfig, sandboxOnLiveSite, PHONEPE_PROVIDER_NAME } from './phonepe';
 import { youpiProvider, resolveYoupiConfig, YOUPI_PROVIDER_NAME } from './youpi';
 import { getConfigInherited } from '../integrations';
 import { mayUsePlatformGateway } from './platform-scope';
@@ -144,7 +144,8 @@ export async function resolveGatewayKey(restaurantId?: string | null): Promise<G
     // Inherited lookups so a child outlet in a restaurant group routes through
     // the parent brand's gateway without being connected individually.
     const pp = await getConfigInherited(restaurantId, 'PHONEPE').catch(() => null);
-    const phonePe = pp?.config.clientId && pp.config.clientSecret ? pp : null;
+    const ppConfig = phonePeConfigFromStored(pp?.config);
+    const phonePe = ppConfig && !sandboxOnLiveSite(ppConfig) ? pp : null;
     try {
       const rp = await getConfigInherited(restaurantId, 'RAZORPAY');
       if (rp?.config.keyId && rp.config.keySecret) {
@@ -159,7 +160,10 @@ export async function resolveGatewayKey(restaurantId?: string | null): Promise<G
   }
   const which = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
   if (which && restaurantId && !(await mayUsePlatformGateway(restaurantId))) return null;
-  if (which === 'phonepe' && process.env.PHONEPE_CLIENT_ID) return 'PHONEPE';
+  if (which === 'phonepe') {
+    const cfg = await resolvePhonePeConfig(null);
+    if (cfg && !sandboxOnLiveSite(cfg)) return 'PHONEPE';
+  }
   if (which === 'razorpay' && process.env.RAZORPAY_KEY_ID) return 'RAZORPAY';
   return null;
 }

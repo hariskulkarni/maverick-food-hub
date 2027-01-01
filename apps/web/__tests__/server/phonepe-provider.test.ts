@@ -329,6 +329,7 @@ describe('gateway selection', () => {
     process.env.PAYMENT_PROVIDER = 'phonepe';
     expect(await resolveGatewayKey()).toBeNull();
     process.env.PHONEPE_CLIENT_ID = 'X';
+    process.env.PHONEPE_CLIENT_SECRET = 'Y';
     expect(await resolveGatewayKey()).toBe('PHONEPE');
   });
 

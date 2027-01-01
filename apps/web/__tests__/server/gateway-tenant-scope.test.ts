@@ -40,7 +40,7 @@ describe('gateway tenant scope', () => {
         const c = rows[`${where.restaurantId_provider.restaurantId}:${where.restaurantId_provider.provider}`];
         return c ? { status: 'CONNECTED', configEncrypted: JSON.stringify(c) } : null;
       });
-    const phonePe = { clientId: 'A', clientSecret: 'B' };
+    const phonePe = { clientId: 'A', clientSecret: 'B', env: 'PRODUCTION' };
 
     it('uses Razorpay', async () => {
       connect({ 'group:PHONEPE': phonePe, 'group:RAZORPAY': rzpKeys });
