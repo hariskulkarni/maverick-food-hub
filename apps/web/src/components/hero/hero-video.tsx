@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { PauseMotionButton } from '@/components/playback-buttons';
 import { usePlayback } from '@/components/use-playback';
 
 /**
@@ -19,7 +20,9 @@ import { usePlayback } from '@/components/use-playback';
 export function HeroVideo() {
   const box = useRef<HTMLDivElement | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
-  const { allowed, play } = usePlayback(box);
+  const playback = usePlayback(box);
+  const { allowed } = playback;
+  const play = allowed === true && playback.visible && playback.choice === null;
 
   useEffect(() => {
     if (play) video.current?.play().catch(() => {});
@@ -27,6 +30,7 @@ export function HeroVideo() {
   }, [play]);
 
   return (
+    <>
     <div ref={box} className="absolute inset-0" aria-hidden>
       {allowed && (
         <video
@@ -43,5 +47,7 @@ export function HeroVideo() {
         </video>
       )}
     </div>
+    {allowed && <PauseMotionButton playback={playback} place="right-3 top-3" />}
+    </>
   );
 }

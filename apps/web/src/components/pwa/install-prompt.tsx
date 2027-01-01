@@ -11,15 +11,18 @@
  *
  * Self-hides when:
  *   - already running standalone (installed), or
- *   - the user dismissed it within the last ~14 days (localStorage flag).
+ *   - the user dismissed it within the last ~14 days (localStorage flag), or
+ *   - the customer is ordering: it would cover the cart bar and Place order.
  *
  * Placement avoids the fixed MobileBottomNav (~56px + safe-area) on mobile and
  * floats bottom-right on desktop. SSR-safe: all window/navigator/localStorage
  * access happens inside effects.
  */
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Download, Share, X } from 'lucide-react';
 import { COOKIE_CHOICE_EVENT, hasCookieChoice } from '@/components/cookie-consent';
+import { useCart } from '@/app/(customer)/cart-context';
 
 /** Minimal type for the non-standard `beforeinstallprompt` event. */
 interface BeforeInstallPromptEvent extends Event {
@@ -62,7 +65,11 @@ function wasRecentlyDismissed(): boolean {
   }
 }
 
+/** Restaurant pages, the cart and checkout have their own button at the bottom; so has every page once the cart has a dish. */
+export const isOrdering = (path: string, cartCount: number) => cartCount > 0 || /^\/(cart|checkout|r)(\/|$)/.test(path);
+
 export function InstallPrompt() {
+  const ordering = isOrdering(usePathname() ?? '/', useCart().count);
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIos, setShowIos] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -126,7 +133,7 @@ export function InstallPrompt() {
 
   if (dismissed) return null;
   const visible = Boolean(deferred) || showIos;
-  if (!visible || !cookieDone) return null;
+  if (!visible || !cookieDone || ordering) return null;
 
   return (
     <div

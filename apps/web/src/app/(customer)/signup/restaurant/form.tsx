@@ -14,7 +14,7 @@
  * lands in the guided setup at /admin/onboarding.
  */
 import imageLoader from '@/lib/image-loader';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DecoyField } from '../decoy-field';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
@@ -578,10 +578,12 @@ function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted:
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 function Field({ label, children, required, className = '', hint, error }: { label: string; children: React.ReactNode; required?: boolean; className?: string; hint?: string; error?: string }) {
+  const id = useId();
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <Label className="text-xs font-medium text-muted-foreground">{label}{required && <span className="text-destructive ml-0.5">*</span>}</Label>
-      {children}
+      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">{label}{required && <span className="text-destructive ml-0.5">*</span>}</Label>
+      {/* The first child is the box the label belongs to. */}
+      {Children.map(children, (c, i) => (i === 0 && isValidElement<{ id?: string }>(c) ? cloneElement(c, { id }) : c))}
       {error ? <p className="text-[11px] text-destructive" role="alert">{error}</p> : hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
     </div>
   );

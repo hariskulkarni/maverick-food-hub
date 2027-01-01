@@ -12,6 +12,7 @@ import {
 } from '@/lib/platform-fees';
 import { clampTwo, money } from '@/lib/utils';
 import { LegalIdentity } from '@/components/legal-identity';
+import { LegalLanguageNote } from '@/components/legal-language-note';
 
 export const metadata = {
   title: 'Partner Terms for Restaurants',
@@ -44,6 +45,7 @@ export default function PartnerTermsPage() {
         <Link href="/terms" className="text-primary underline">Terms of Service</Link> also apply.
       </p>
       <LegalIdentity />
+      <LegalLanguageNote />
 
       <div className="mt-10 space-y-10 text-[15px] leading-relaxed text-foreground/90">
         <section>

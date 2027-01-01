@@ -141,7 +141,7 @@ export function MenuClient({ data, branchId, showSearch = true, showFilters = tr
                   : 'bg-card text-muted-foreground border-border hover:text-foreground'
               }`}
             >
-              {c.name} <span className="opacity-70">·{c.items.length}</span>
+              {c.name} <span>·{c.items.length}</span>
             </a>
           ))}
         </div>

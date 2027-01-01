@@ -5,8 +5,8 @@ import { LegalIdentity } from '@/components/legal-identity';
 import type { DiscoveryConfig } from '@/server/discovery-cms';
 
 /**
- * SiteFooter — the site-wide marketing footer (hidden on mobile, where the
- * bottom nav takes over). Content is fully CMS-driven from the Discovery CMS
+ * SiteFooter — the site-wide marketing footer, on phones too: it holds the only
+ * links to the policies. Content is fully CMS-driven from the Discovery CMS
  * (super-admin → /platform/discovery-cms → Footer): tagline, blurb, link
  * columns, social links and the legal bar.
  */
@@ -71,8 +71,8 @@ export function SiteFooter({ footer, year }: { footer: FooterCfg; year: number }
   const socials = (Object.keys(SOCIAL_ICONS) as (keyof FooterCfg['social'])[]).filter((k) => footer.social[k]);
 
   return (
-    <footer role="contentinfo" className="hidden md:block border-t bg-muted/30 mt-12">
-      <div className="container grid gap-10 py-14 lg:grid-cols-12">
+    <footer role="contentinfo" className="border-t bg-muted/30 md:mt-12">
+      <div className="container grid gap-8 py-8 md:gap-10 md:py-14 lg:grid-cols-12">
         {/* Brand column */}
         <div className="lg:col-span-4">
           <BrandMark className="text-xl" />
@@ -99,7 +99,7 @@ export function SiteFooter({ footer, year }: { footer: FooterCfg; year: number }
 
         {/* Link columns */}
         {footer.columns.length > 0 && (
-          <div className="grid grid-cols-2 gap-10 lg:col-span-8 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-8 md:gap-10 lg:col-span-8 lg:grid-cols-4">
             {footer.columns.map((col, i) => (
               <div key={`${col.title}-${i}`} className="text-sm">
                 <p className="font-semibold mb-3">{col.title}</p>

@@ -13,7 +13,7 @@ import {
   wantsJsonMaintenanceResponse,
 } from '@/server/maintenance-paths';
 import { PLATFORM_ROLES, pageGateFor, can } from '@/server/permissions';
-import { PUBLIC_HOST, PORTAL_HOST, isPortalHost, hostSplitActive, isStaffPath } from '@/server/hosts';
+import { PUBLIC_HOST, PORTAL_HOST, isPortalHost, normalizeHost, hostSplitActive, isStaffPath } from '@/server/hosts';
 import { clientIp, ipLimitKey } from '@/server/http/client-ip';
 import { csrfGuard, isWebhookPath } from '@/server/http/csrf';
 import { isAuthRateLimitPath, isSharedIpAuthPath } from '@/server/http/rate-limit-paths';
@@ -333,6 +333,12 @@ const ROLE_GATES: { prefix: string; roles: string[] }[] = [
 export async function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const path = url.pathname;
+
+  // One address for customers: sign-in and cart are kept per host. Only page visits move;
+  // API calls (payment returns, webhooks) and anything that sends data stay where they arrived.
+  if (normalizeHost(req.headers.get('host')) === `www.${PUBLIC_HOST}` && (req.method === 'GET' || req.method === 'HEAD') && !path.startsWith('/api/')) {
+    return NextResponse.redirect(`https://${PUBLIC_HOST}${path}${url.search}`, 301);
+  }
 
   // ─── Maintenance gate ──────────────────────────────────────────────────
   // Checked before everything else: when the platform is closed, no other
