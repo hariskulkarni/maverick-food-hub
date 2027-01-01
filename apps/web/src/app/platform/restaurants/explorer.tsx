@@ -497,7 +497,7 @@ function RestaurantDrawer({ id, emailUnconfirmed, canManage, canRequest, onClose
               <input
                 type="text"
                 value={ident.slug}
-                onChange={(e) => setIdent((s) => ({ ...s, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))}
+                onChange={(e) => setIdent((s) => ({ ...s, slug: e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '') }))}
                 maxLength={64}
                 className="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm font-mono focus:outline-none focus:border-primary"
                 placeholder="combo-nation"

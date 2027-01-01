@@ -98,7 +98,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
  *   • name           — display name (required ≥ 1 char, max 120)
  *   • tagline        — short hook under the name (max 240)
  *   • cuisine        — one-line cuisine label (max 60)
- *   • slug           — URL slug → /r/<slug>; lowercase a-z 0-9 and dashes only;
+ *   • slug           — URL slug → /r/<slug>; lowercase a-z and 0-9 only;
  *                      must stay unique across restaurants. Changing it BREAKS
  *                      any printed QR codes / saved links — the UI surfaces a
  *                      confirm before sending.
