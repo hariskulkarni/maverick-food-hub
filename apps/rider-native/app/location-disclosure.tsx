@@ -95,7 +95,7 @@ export default function LocationDisclosureScreen() {
           <Text style={styles.heroBody}>
             Flavrly collects your phone&apos;s location to offer you nearby orders and to enable live order
             tracking, even when the app is closed, in the background, or the screen is locked. It does this while
-            you are online, also between orders, and on a delivery you accepted. Go offline and it stops.
+            you are online, also between orders, and on a delivery you accepted. Go offline and it stops. If you open a delivery you have not finished, it starts again until that delivery ends.
           </Text>
         </View>
 
@@ -118,12 +118,12 @@ export default function LocationDisclosureScreen() {
           <Point
             icon="shield-checkmark-outline"
             title="Keeping deliveries fair"
-            body="To prevent fraud, Flavrly checks that the location you share is genuine (not a fake-GPS / mock location) and that you are using the official Flavrly app on a standard device. We receive only a pass/fail result of that app check — never the list of apps on your phone, your calls, or anything about your personal phone use."
+            body="To prevent fraud, Flavrly checks that the location you share is genuine (not a fake-GPS / mock location). We never receive the list of apps on your phone, your calls, or anything about your personal phone use."
           />
           <Point
             icon="time-outline"
             title="When"
-            body="In the background only from the moment you go online until you go offline (and during any delivery you accept, until it is delivered, cancelled or closed by support). You can keep using Google Maps or lock your phone; tracking continues. It never runs while you are offline."
+            body="In the background only from the moment you go online until you go offline (and during any delivery you accept, until it is delivered, cancelled or closed by support). You can keep using Google Maps or lock your phone; tracking continues. An unfinished delivery is duty: if you open it while you are offline, sharing starts again until it ends."
           />
           {Platform.OS === 'android' ? (
             <Point
@@ -141,7 +141,7 @@ export default function LocationDisclosureScreen() {
           <Point
             icon="stop-circle-outline"
             title="How to stop"
-            body={`Your route history is kept for 90 days and device info for 30 days, then deleted. It stops by itself when you go offline or sign out. You can also change Location to "While using the app" in your phone settings; tracking then pauses whenever Flavrly is not on screen, and you may be set offline after 2 minutes away from the app.`}
+            body={`Your route history is kept for 90 days and device info for 30 days, then deleted. It stops by itself when you go offline or sign out, and starts again only if you open an unfinished delivery. You can also change Location to "While using the app" in your phone settings; tracking then pauses whenever Flavrly is not on screen, and you may be set offline after 2 minutes away from the app.`}
           />
         </View>
 
