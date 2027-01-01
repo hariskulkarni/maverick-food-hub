@@ -9,7 +9,7 @@ import { splitPgPaymentModes } from '@/server/payment-mode-label';
 export const dynamic = 'force-dynamic';
 
 export const GET = reportRoute(async (req: NextRequest) => {
-  const { branchIds } = await requireAdminReportScope();
+  const { branchIds, owner } = await requireAdminReportScope();
   const { from, to, format } = parseRange(new URL(req.url));
 
   const where: Prisma.OrderWhereInput = {
@@ -29,6 +29,9 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   return deliverReport({
     format,
+    from,
+    to,
+    owner,
     headers: ['method', 'count', 'amount'],
     rows: out,
     basename: 'payment-mode'

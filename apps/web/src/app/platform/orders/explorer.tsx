@@ -1,8 +1,7 @@
 'use client';
-import { istDayKey } from '@/lib/ist';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { csvLine } from '@/server/reports/csv';
+import { ExportButtons } from '@/components/export-buttons';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -13,7 +12,7 @@ import { ClosePanel } from './close-panel';
 import { RefundPanel, RefundStatus } from './refund-panel';
 import { STATUS_LABELS, fmtDate } from '@/lib/utils';
 import { PAYMENT_STATE_LABEL, orderPaymentState } from '@/lib/checkout-helpers';
-import { Search, Download, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
+import { Search, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
 
 const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED', 'REFUNDED'] as const;
 const PAYMENTS = ['ALL', 'RAZORPAY', 'COD', 'WALLET', 'UPI'] as const;
@@ -57,22 +56,15 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, status, payment, restaurantId, period]);
 
-  function exportCsv() {
-    const head = ['Code', 'Status', 'Restaurant', 'Branch', 'Customer', 'Phone', 'Payment', 'Payment state', 'Total', 'Rider', 'Placed at'];
-    const rows = initial.map((o) => [
+  const exportTable = () => ({
+    headers: ['Code', 'Status', 'Restaurant', 'Branch', 'Customer', 'Phone', 'Payment', 'Payment state', 'Total', 'Rider', 'Placed at'],
+    rows: initial.map((o) => [
       o.code, o.status, o.branch.restaurant.name, o.branch.name,
       o.customer.name ?? '', o.customer.phone ?? '', o.paymentMethod, PAYMENT_STATE_LABEL[orderPaymentState(o)],
       Number(o.total), o.assignment?.rider?.user?.name ?? '',
       new Date(o.placedAt).toISOString()
-    ]);
-    const csv = [head, ...rows].map(csvLine).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `orders-${istDayKey()}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+    ]),
+  });
 
   return (
     <>
@@ -93,7 +85,7 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
                 <Chip key={p.k} active={period === p.k} onClick={() => setPeriod(p.k)}>{p.l}</Chip>
               ))}
             </div>
-            <Button variant="outline" size="sm" onClick={exportCsv}><Download className="size-4" /> CSV</Button>
+            <ExportButtons name="orders" title="Orders" table={exportTable} />
             <Button variant="outline" size="sm" onClick={() => router.refresh()}><RefreshCw className="size-4" /></Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">

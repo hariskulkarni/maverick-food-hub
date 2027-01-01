@@ -17,7 +17,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   return new Response(ordersCsvStream(branchIds, { from, to }), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="orders-${istDayKey()}.csv"`,
+      'Content-Disposition': `attachment; filename="flavrly-orders-${istDayKey()}.csv"`,
       'Cache-Control': 'no-store',
     },
   });

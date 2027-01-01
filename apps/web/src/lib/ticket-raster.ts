@@ -58,6 +58,16 @@ function draw(root: HTMLElement, win: Window & typeof globalThis, widthDots: num
     }
   }
 
+  // The logo. Drawn from its paths, so it is as sharp as the printer can be.
+  for (const svg of root.querySelectorAll('svg')) {
+    const r = svg.getBoundingClientRect();
+    ctx.save();
+    ctx.translate(r.left, r.top);
+    ctx.scale(r.width / svg.viewBox.baseVal.width, r.height / svg.viewBox.baseVal.height);
+    for (const p of svg.querySelectorAll('path')) ctx.fill(new Path2D(p.getAttribute('d')!), p.getAttribute('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero');
+    ctx.restore();
+  }
+
   for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
     const css = win.getComputedStyle(el);
     const r = el.getBoundingClientRect();

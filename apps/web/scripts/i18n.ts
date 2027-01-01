@@ -22,9 +22,9 @@ const dictionaryFile = (a: Area) => (a === 'rider-app' ? path.join(RIDER, 'lib/i
 /** Stays English: legal pages, printed paper, sample data, SMS and email templates, developer-only text. */
 const SKIP = [
   /\/\(customer\)\/(terms|privacy|cookies|refund-policy|refunds|cancellation|partner-terms|grievance|pricing|delivery)\//,
-  /\/lib\/(partner-terms|legal|bill-ticket|kot-ticket|test-ticket|print-ticket|kot|food-images|msg91-otp|rider-consent|menu-paste|photo-match)\.ts$/,
+  /\/lib\/(partner-terms|legal|bill-ticket|branded-xlsx|kot-ticket|test-ticket|print-ticket|kot|food-images|msg91-otp|rider-consent|menu-paste|photo-match)\.ts$/,
   /\/src\/i18n\//, /\/api\/dev\//, /opengraph-image|sitemap|robots|manifest/, /onboarding\/menu-templates|seed-content|\/fixtures|indian-menu-catalog|training-defaults/,
-  /\/server\/(exports|env-check|remove-customers|system-cleanup|published-passwords|notify-templates|log|maintenance)\.ts$/,
+  /\/server\/(exports|invoice-pdf|env-check|remove-customers|system-cleanup|published-passwords|notify-templates|log|maintenance)\.ts$/,
   /\/server\/(observability|jobs|novaryq|cache|notifications)\//, /\/kot\/route\.ts$/, /\.test\.tsx?$/, /\/scripts\//,
 ];
 

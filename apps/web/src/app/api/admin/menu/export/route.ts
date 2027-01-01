@@ -12,6 +12,6 @@ export async function GET(req: NextRequest) {
   return withBranch(q.get('branchId'), async ({ branchId }) => {
     const blank = q.get('blank') === '1';
     const categoryIds = q.get('categories')?.split(',').filter(Boolean);
-    return xlsxResponse(await exportMenuWorkbook(branchId, { categoryIds, blank }), blank ? 'menu-to-fill-in.xlsx' : 'menu.xlsx');
+    return xlsxResponse(await exportMenuWorkbook(branchId, { categoryIds, blank }), blank ? 'flavrly-menu-to-fill-in.xlsx' : 'flavrly-menu.xlsx');
   });
 }

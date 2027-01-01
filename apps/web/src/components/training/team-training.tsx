@@ -21,13 +21,17 @@ export function TeamTraining() {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Users className="size-5" /> Your team</h2>
         {report && report.learners.length > 0 && (
-          <button
-            type="button"
-            onClick={() => window.location.assign('/api/staff/training/team?format=csv')}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-accent"
-          >
-            <Download className="size-3.5" /> Export CSV
-          </button>
+          <div className="ml-auto flex gap-2">
+            {(['csv', 'xlsx'] as const).map((f) => (
+              <a
+                key={f}
+                href={`/api/staff/training/team?format=${f}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-xs font-semibold hover:bg-accent"
+              >
+                <Download className="size-3.5" /> {f === 'csv' ? 'Export CSV' : 'Excel'}
+              </a>
+            ))}
+          </div>
         )}
       </div>
       {error ? (

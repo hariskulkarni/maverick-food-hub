@@ -11,17 +11,16 @@
  * when filters change. We keep ≤200 rows on screen — large investigations
  * should narrow the filters or hit the API directly.
  */
-import { istDayKey } from '@/lib/ist';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { csvLine } from '@/server/reports/csv';
+import { ExportButtons } from '@/components/export-buttons';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DetailDrawer, DrawerSection } from '@/components/admin/detail-drawer';
-import { Search, Download, RefreshCw, X, ArrowUpRight, ArrowUpDown } from 'lucide-react';
+import { Search, RefreshCw, X, ArrowUpRight, ArrowUpDown } from 'lucide-react';
 import { fmtDate } from '@/lib/utils';
 
 type Role = 'CUSTOMER' | 'ADMIN' | 'KITCHEN' | 'RIDER' | 'SUPER_ADMIN';
@@ -104,9 +103,9 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
     setQ(''); setActorId(''); setAction(''); setEntityType(''); setFrom(''); setTo('');
   }
 
-  function exportCsv() {
-    const head = ['Time', 'Actor ID', 'Actor name', 'Actor role', 'Action', 'Entity type', 'Entity ID', 'IP', 'User agent'];
-    const rows = sorted.map((r) => [
+  const exportTable = () => ({
+    headers: ['Time', 'Actor ID', 'Actor name', 'Actor role', 'Action', 'Entity type', 'Entity ID', 'IP', 'User agent'],
+    rows: sorted.map((r) => [
       new Date(r.createdAt).toISOString(),
       r.actorId ?? '',
       r.actor?.name ?? r.actor?.email ?? r.actor?.phone ?? '',
@@ -116,15 +115,8 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
       r.entityId ?? '',
       r.ipAddress ?? '',
       r.userAgent ?? ''
-    ]);
-    const csv = [head, ...rows].map(csvLine).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `audit-log-${istDayKey()}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+    ]),
+  });
 
   const hasFilters = !!(q || actorId || action || entityType || from || to);
 
@@ -150,14 +142,14 @@ export function AuditClient({ initial, filters, facets }: { initial: Row[]; filt
                 {facets.entityTypes.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
               </SelectContent>
             </Select>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
               <span className="text-xs text-muted-foreground">→</span>
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
             </div>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap justify-end gap-2">
               {hasFilters && <Button variant="outline" size="sm" onClick={clearFilters}><X className="size-4" /> Clear</Button>}
-              <Button variant="outline" size="sm" onClick={exportCsv}><Download className="size-4" /> CSV</Button>
+              <ExportButtons name="audit-log" title="Audit log" table={exportTable} />
               <Button variant="outline" size="sm" onClick={() => router.refresh()}><RefreshCw className="size-4" /> Refresh</Button>
             </div>
           </div>

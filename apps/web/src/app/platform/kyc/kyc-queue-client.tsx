@@ -6,10 +6,9 @@
  *   – Inline image/PDF preview, approve/reject/expire flows
  *   – Optional bulk-approve for selected pending rows
  */
-import { istDayKey } from '@/lib/ist';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { csvLine } from '@/server/reports/csv';
+import { ExportButtons } from '@/components/export-buttons';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -20,7 +19,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from 'sonner';
 import { fmtDate, relTime } from '@/lib/utils';
 import {
-  Search, X, RefreshCw, Download, Radar, Loader2, Check, AlertTriangle, FileText,
+  Search, X, RefreshCw, Radar, Loader2, Check, AlertTriangle, FileText,
   IdCard, Car, ShieldCheck, FileSpreadsheet, CreditCard, ExternalLink, ArrowUpDown, BadgeCheck
 } from 'lucide-react';
 
@@ -183,9 +182,9 @@ export function KycQueueClient({ filters }: { filters: Filters }) {
     load();
   }
 
-  function exportCsv() {
-    const head = ['Submitted', 'Rider', 'Phone', 'Type', 'Status', 'Number', 'Expires', 'Reviewed by', 'Reviewed at', 'Rejection reason'];
-    const rows = sorted.map((d) => [
+  const exportTable = () => ({
+    headers: ['Submitted', 'Rider', 'Phone', 'Type', 'Status', 'Number', 'Expires', 'Reviewed by', 'Reviewed at', 'Rejection reason'],
+    rows: sorted.map((d) => [
       new Date(d.submittedAt).toISOString(),
       d.rider.name ?? '',
       d.rider.phone ?? '',
@@ -196,15 +195,8 @@ export function KycQueueClient({ filters }: { filters: Filters }) {
       d.reviewedBy ?? '',
       d.reviewedAt ?? '',
       d.rejectionReason ?? ''
-    ]);
-    const csv = [head, ...rows].map(csvLine).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `kyc-${istDayKey()}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+    ]),
+  });
 
   const hasFilters = !!(q || status || type);
 
@@ -238,9 +230,9 @@ export function KycQueueClient({ filters }: { filters: Filters }) {
                 {TYPE_OPTIONS.map((o) => <SelectItem key={o.value || '__all'} value={o.value || '__all'}>{o.label}</SelectItem>)}
               </SelectContent>
             </Select>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap justify-end gap-2">
               {hasFilters && <Button variant="outline" size="sm" onClick={clearFilters}><X className="size-4" /> Clear</Button>}
-              <Button variant="outline" size="sm" onClick={exportCsv}><Download className="size-4" /> CSV</Button>
+              <ExportButtons name="kyc" title="Rider documents" table={exportTable} />
               <Button variant="outline" size="sm" onClick={() => { setLoading(true); load(); }}><RefreshCw className="size-4" /> Refresh</Button>
             </div>
           </div>

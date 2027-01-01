@@ -97,7 +97,7 @@ export function QrSection({ restaurantId, initial }: { restaurantId: string; ini
                         />
                         {/* Touch target: matches /platform/qr — h-9 on phones, h-7 on md+. */}
                         <Button asChild size="sm" variant="outline" className="h-9 md:h-7 px-2 text-[11px]">
-                          <a href={q.qrPng} download={`qr-${q.code}.png`}>
+                          <a href={q.qrPng} download={`flavrly-qr-${q.code}.png`}>
                             <Download className="size-3" /> PNG
                           </a>
                         </Button>

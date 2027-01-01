@@ -58,7 +58,7 @@ export function ZonesClient({ restaurantId, branches }: { restaurantId: string; 
     const url = URL.createObjectURL(new Blob([JSON.stringify(shapes, null, 2)], { type: 'application/geo+json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `delivery-zones-${branch.name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').toLowerCase()}.geojson`;
+    a.download = `flavrly-delivery-zones-${branch.name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').toLowerCase()}.geojson`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

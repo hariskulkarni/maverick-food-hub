@@ -104,7 +104,7 @@ export function ImportFlow({ branchId, categories, initialCategoryId, onSaved }:
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'rows-to-fix.xlsx';
+    a.download = 'flavrly-rows-to-fix.xlsx';
     a.click();
     URL.revokeObjectURL(url);
   }

@@ -25,6 +25,7 @@ const SIZE_LABEL = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' };
 const MODIFIER_LABEL = { normal: 'Normal', bold: 'Bold', boxed: 'In a box' };
 const ORDER_LABEL = { ordered: 'As ordered', category: 'By menu category' };
 const SHOW_LABEL: Record<keyof TicketSettings['show'], string> = {
+  logo: 'Flavrly logo',
   restaurant: 'Restaurant name',
   branch: 'Branch name',
   orderType: 'Order type (delivery, pickup, dine-in)',
@@ -173,7 +174,7 @@ export function KitchenSettingsForm({ restaurantId, restaurantName, initial }: {
             <legend className="text-sm font-medium">Show on the ticket</legend>
             {(Object.keys(SHOW_LABEL) as (keyof TicketSettings['show'])[]).map((k) => (
               <SwitchRow key={k} label={SHOW_LABEL[k]} on={ticket.show[k]} onChange={(on) => setTicket({ show: { ...ticket.show, [k]: on } })}
-                hint={k === 'orderNotes' ? 'Customers often write allergies here. Recommended: on.' : k === 'customerPhone' ? 'Recommended: off. The kitchen does not need it, and tickets get left lying around.' : undefined} />
+                hint={k === 'logo' ? 'Small and black, beside the title. It uses hardly any paper.' : k === 'orderNotes' ? 'Customers often write allergies here. Recommended: on.' : k === 'customerPhone' ? 'Recommended: off. The kitchen does not need it, and tickets get left lying around.' : undefined} />
             ))}
             <Hint>The order code, dishes, quantities, options and notes on a dish always print.</Hint>
           </fieldset>

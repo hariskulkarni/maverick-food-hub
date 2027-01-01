@@ -48,6 +48,7 @@ const DEFAULTS = {
     paper: '80' as (typeof PAPERS)[number],
     textSize: 'M' as (typeof TICKET_TEXT_SIZES)[number],
     show: {
+      logo: true,
       restaurant: true,
       branch: true,
       orderType: true,

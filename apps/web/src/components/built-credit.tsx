@@ -1,5 +1,5 @@
 /**
- * BuiltCredit — hardcoded "Designed & Built by Imaginariumx" attribution
+ * BuiltCredit — hardcoded "Built and powered by Imaginarium X" attribution
  * shown at the bottom of every page.
  *
  *   • Mounted ONCE in the root layout (apps/web/src/app/layout.tsx) so it
@@ -29,14 +29,14 @@ export function BuiltCredit() {
         border-t border-border/40 bg-background/60
       "
     >
-      Designed &amp; Built by{' '}
+      Built and powered by{' '}
       <a
         href="https://imaginariumx.ca"
         target="_blank"
         rel="noopener noreferrer"
         className="font-medium text-foreground hover:text-primary transition-colors underline-offset-2 hover:underline"
       >
-        Imaginariumx
+        Imaginarium X
       </a>
     </div>
   );

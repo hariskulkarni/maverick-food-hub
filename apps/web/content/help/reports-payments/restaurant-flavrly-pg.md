@@ -49,5 +49,5 @@ The money is in your bank account, so you send the refund from there.
 ## Good to know
 
 - **Unmatched bank credits** are payments that belong to no order yet. The Flavrly team checks them.
-- **Export reconciliation (CSV)** downloads one row per payment for the dates you choose.
+- **Export reconciliation** downloads one row per payment for the dates you choose, as CSV or Excel.
 - Kitchen logins cannot open this page.

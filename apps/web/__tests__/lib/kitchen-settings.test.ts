@@ -20,7 +20,8 @@ const T: KotTicket = {
 };
 const html = (s: Partial<TicketSettings> = {}, t: Partial<KotTicket> = {}) => renderKotHtml({ ...T, ...t }, { ...D.ticket, ...s });
 
-// What the KOT route printed before these settings existed. Do not update it to make a test pass.
+// What the KOT route printed before these settings existed, and still prints with the logo off.
+// Do not update it to make a test pass.
 const BEFORE = `<!doctype html>
 <html><head><meta charset="utf-8"><title>KOT FL-1</title>
 <style>
@@ -102,8 +103,18 @@ describe('kitchen settings', () => {
 });
 
 describe('kitchen ticket', () => {
-  it('with standard settings is exactly the ticket from before', () => {
-    expect(html()).toBe(BEFORE);
+  it('with the logo off is exactly the ticket from before', () => {
+    expect(html({ show: { ...D.ticket.show, logo: false } })).toBe(BEFORE);
+  });
+
+  it('has a pure black Flavrly logo beside the title on every copy, also for settings saved before the logo existed', () => {
+    const old = parseKitchenSettings({ ticket: { copies: 2, show: { branch: false } } }).ticket;
+    expect(old.show).toMatchObject({ logo: true, branch: false });
+    const out = html(old);
+    expect(out.match(/<div class="top"><svg [^>]*aria-label="Flavrly"/g)).toHaveLength(2);
+    expect(out.match(/<svg[^]*?<\/svg>/)![0]).not.toMatch(/fill="|stroke|opacity|gradient/);
+    expect(out).toContain('flavrly.in');
+    expect(parseKitchenSettings({ ticket: { show: { logo: false } } }).ticket.show.logo).toBe(false);
   });
 
   it('hides the fields that are off, but never the order number, dishes, options or notes on a dish', () => {
