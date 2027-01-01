@@ -127,7 +127,9 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
         where: { id: { in: mostOrderedIds }, ...hasPriceWhere },
         include: {
           category: { include: { availabilities: true } },
-          availabilities: true
+          availabilities: true,
+          variants: { select: { id: true } },
+          modifierGroups: { select: { id: true } }
         }
       })
     : [];
