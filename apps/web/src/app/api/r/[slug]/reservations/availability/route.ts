@@ -9,10 +9,9 @@
  * Query params:
  *   partySize    (int, required)
  *   reservedAt   (ISO datetime, required)
- *   durationMin  (int, optional — defaults to the restaurant's setting)
  */
 import { NextRequest } from 'next/server';
-import { findAvailableTables } from '@/server/reservations';
+import { bookingTimeProblem, findAvailableTables } from '@/server/reservations';
 import { resolveBranchForSlug } from '../_helpers';
 
 export const runtime = 'nodejs';
@@ -40,19 +39,10 @@ export async function GET(
   if (!reservedAt || Number.isNaN(reservedAt.getTime())) {
     return Response.json({ error: 'reservedAt must be a valid ISO datetime' }, { status: 400 });
   }
-  if (reservedAt.getTime() <= Date.now()) {
-    return Response.json({ error: 'reservedAt must be in the future', tables: [] }, { status: 200 });
-  }
-
-  const durationRaw = sp.get('durationMin');
-  let durationMin = branch.reservationDurationMin;
-  if (durationRaw != null && durationRaw !== '') {
-    const d = Number(durationRaw);
-    if (!Number.isInteger(d) || d < 15 || d > 600) {
-      return Response.json({ error: 'durationMin must be an integer between 15 and 600' }, { status: 400 });
-    }
-    durationMin = d;
-  }
+  // The restaurant sets how long a table is held, never the caller.
+  const durationMin = branch.reservationDurationMin;
+  const problem = bookingTimeProblem(branch.hours, reservedAt, durationMin);
+  if (problem) return Response.json({ error: problem, tables: [] }, { status: 400 });
 
   const tables = await findAvailableTables({
     branchId: branch.branchId,

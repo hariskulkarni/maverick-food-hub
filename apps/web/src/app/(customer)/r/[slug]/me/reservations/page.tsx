@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { money, fmtDate } from '@/lib/utils';
+import { CancelBookingButton } from './cancel-booking-button';
 import { CalendarClock, Users, Armchair, Wallet, ArrowLeft, Plus, CalendarOff } from 'lucide-react';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -51,7 +52,7 @@ export default async function MyReservationsPage({ params }: { params: Promise<{
     ? await prisma.reservation.findMany({
         where: { customerId: session.user.id, branchId: { in: branchIds } },
         orderBy: { reservedAt: 'desc' },
-        include: { table: { select: { name: true } } },
+        include: { table: { select: { name: true } }, order: { select: { id: true } } },
       })
     : [];
 
@@ -114,6 +115,9 @@ export default async function MyReservationsPage({ params }: { params: Promise<{
                       </dl>
                       {r.customerNotes && (
                         <p className="text-xs text-muted-foreground border-t pt-2">Note: {r.customerNotes}</p>
+                      )}
+                      {r.status === 'CONFIRMED' && when > new Date() && !r.order && (
+                        <CancelBookingButton slug={slug} id={r.id} code={r.code} depositPaid={r.depositPaid && Number(r.depositAmount) > 0} />
                       )}
                     </CardContent>
                   </Card>
