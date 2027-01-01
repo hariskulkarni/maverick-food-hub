@@ -29,6 +29,8 @@ export interface RoutePlan {
   /** Best first. Always at least one. */
   routes: RouteOption[];
   destination: LatLng & { label?: string };
+  /** Before pickup: the way from the restaurant to the customer. */
+  onward?: RoutePlan;
 }
 
 export interface PlannedStop extends LatLng {

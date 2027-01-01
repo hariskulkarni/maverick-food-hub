@@ -96,8 +96,9 @@ export default function DeliveryMapInner({ branch, delivery, rider, polyline }: 
   const line = useMemo(() => (polyline ? decodePolyline(polyline) : null), [polyline]);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !line || !rider) return;
-    const ahead = remainingLine(line, rider).line;
+    if (!map || !line) return;
+    // No live position: the whole way is still better than an empty map.
+    const ahead = rider ? remainingLine(line, rider).line : line;
     const layer = L.layerGroup([
       L.polyline(ahead, { color: '#fff', weight: 8, opacity: 0.9, interactive: false }),
       L.polyline(ahead, { color: '#2563eb', weight: 5, interactive: false }),

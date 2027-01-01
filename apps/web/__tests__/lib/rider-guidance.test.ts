@@ -1,4 +1,6 @@
 /** The rider phone app has no test runner of its own, so its phone-free map logic is tested here. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   advance,
@@ -13,7 +15,7 @@ import {
   whatToSay,
   type Said
 } from '../../../rider-native/lib/guidance';
-import { boundsOf, isNight, nightMap, plusCode, saveBounds, SAVE_ZOOMS, slimStyle, tileCount } from '../../../rider-native/lib/map-core';
+import { NIGHT_ROADS, boundsOf, isNight, nightMap, plusCode, saveBounds, SAVE_ZOOMS, slimStyle, tileCount } from '../../../rider-native/lib/map-core';
 import * as appRoute from '../../../rider-native/lib/route';
 import * as webRoute from '@/lib/geo/route';
 import { decodePlusCode } from '@/lib/geo/plus-code';
@@ -234,6 +236,15 @@ describe('map', () => {
     expect(slimStyle(style).layers).toEqual([style.layers[2]]);
     expect(slimStyle(style).sources).toBe(style.sources);
     expect(slimStyle(style, ['t']).sources.openmaptiles).toEqual({ type: 'vector', tiles: ['t'], minzoom: 0, maxzoom: 14 });
+  });
+  it('night roads stand out from the background, the same in the app and on the website', async () => {
+    const web = readFileSync(join(__dirname, '../../src/components/map/basemap.ts'), 'utf8');
+    const app = readFileSync(join(__dirname, '../../../rider-native/lib/map-core.ts'), 'utf8');
+    const table = (s: string) => s.slice(s.indexOf('const NIGHT_ROADS'), s.indexOf('};', s.indexOf('const NIGHT_ROADS')));
+    expect(table(web)).toBe(table(app));
+    const minor = { id: 'highway_minor', type: 'line', paint: { 'line-color': '#181818', 'line-width': 2 } };
+    const day = { id: 'road_minor', type: 'line', paint: { 'line-color': '#fff' } };
+    expect(slimStyle({ sources: {}, layers: [minor, day] }).layers).toEqual([{ ...minor, paint: { ...NIGHT_ROADS.highway_minor, 'line-width': 2 } }, day]);
   });
 
   it('writes a plus code that the web app reads back', () => {

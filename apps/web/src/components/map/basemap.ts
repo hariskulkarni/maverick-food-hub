@@ -32,6 +32,23 @@ export function storeMapStyle(id: MapStyleId) {
   try { window.localStorage.setItem(STORAGE_KEY, id); } catch { /* private mode: the choice lasts for this visit */ }
 }
 
+/**
+ * The free night style draws its roads almost black on black. These colours make the streets and their names readable. The day style has other layer names.
+ * The rider app has the same table in lib/map-core.ts (tested).
+ */
+export const NIGHT_ROADS: Record<string, Record<string, unknown>> = {
+  highway_path: { 'line-color': '#434b5c' },
+  highway_minor: { 'line-color': '#4d566a', 'line-opacity': 1 },
+  highway_major_casing: { 'line-color': '#262c38' },
+  highway_major_inner: { 'line-color': '#76829b' },
+  highway_major_subtle: { 'line-color': '#5b6579' },
+  highway_motorway_casing: { 'line-color': '#262c38' },
+  highway_motorway_inner: { 'line-color': '#98a4bd' },
+  highway_motorway_subtle: { 'line-color': '#5b6579' },
+  highway_name_other: { 'text-color': '#d3d9e4' },
+  highway_name_motorway: { 'text-color': '#d3d9e4' },
+};
+
 /** Country and state lines are left out: free data does not draw India's borders the way Indian law asks. */
 export function withoutBoundaries(style: StyleSpecification): StyleSpecification {
   return { ...style, layers: style.layers.filter((l) => !('source-layer' in l) || l['source-layer'] !== 'boundary') };
@@ -41,6 +58,10 @@ function hasWebGL(): boolean {
   const gl = document.createElement('canvas').getContext('webgl2');
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return Boolean(gl);
+}
+
+export function withReadableRoads(style: StyleSpecification): StyleSpecification {
+  return { ...style, layers: style.layers.map((l) => (NIGHT_ROADS[l.id] ? ({ ...l, paint: { ...l.paint, ...NIGHT_ROADS[l.id] } } as typeof l) : l)) };
 }
 
 export interface Basemap { setStyle: (id: MapStyleId) => void }
@@ -80,7 +101,7 @@ export function addBasemap(map: L.Map): Basemap {
       ]);
       if (mine !== turn) return;
       drop();
-      const vector = maplibreGL({ style: withoutBoundaries(style), attributionControl: { customAttribution: OFM } });
+      const vector = maplibreGL({ style: withoutBoundaries(withReadableRoads(style)), attributionControl: { customAttribution: OFM } });
       layer = vector.addTo(map);
       let loaded = false;
       let errors = 0;

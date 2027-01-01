@@ -89,6 +89,7 @@ describe('answers of the server in Telugu', () => {
 });
 
 it('every document name on the profile has a Telugu text', () => {
+  expect(te).toHaveProperty('Customer'); // the route card: "3 min to customer"
   for (const t of ['AADHAAR', 'DRIVING_LICENSE', 'VEHICLE_RC', 'VEHICLE_INSURANCE', 'PAN_CARD']) expect(te).toHaveProperty(docName(t));
 });
 

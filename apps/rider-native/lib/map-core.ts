@@ -35,19 +35,38 @@ export interface NightChoice {
 export const nightMap = (choice: NightChoice | null, now: number): boolean =>
   choice && choice.clock === isNight(now) ? choice.night : isNight(now);
 
+/**
+ * The free night style draws its roads almost black on black. These colours make the streets and their names readable. The day style has other layer names.
+ * The website has the same table in components/map/basemap.ts (tested).
+ */
+export const NIGHT_ROADS: Record<string, Record<string, unknown>> = {
+  highway_path: { 'line-color': '#434b5c' },
+  highway_minor: { 'line-color': '#4d566a', 'line-opacity': 1 },
+  highway_major_casing: { 'line-color': '#262c38' },
+  highway_major_inner: { 'line-color': '#76829b' },
+  highway_major_subtle: { 'line-color': '#5b6579' },
+  highway_motorway_casing: { 'line-color': '#262c38' },
+  highway_motorway_inner: { 'line-color': '#98a4bd' },
+  highway_motorway_subtle: { 'line-color': '#5b6579' },
+  highway_name_other: { 'text-color': '#d3d9e4' },
+  highway_name_motorway: { 'text-color': '#d3d9e4' },
+};
+
 interface StyleLike {
-  layers: { type: string; 'source-layer'?: string }[];
+  layers: { id?: string; type: string; 'source-layer'?: string; paint?: object }[];
   sources: Record<string, unknown>;
 }
 
 /**
- * The map style without country and state borders and without 3D buildings (slow on
+ * The map style with readable night roads, without country and state borders and without 3D buildings (slow on
  * cheap phones). `tiles` replaces the tile address with the one a saved area was downloaded from.
  */
 export function slimStyle<T extends StyleLike>(style: T, tiles?: string[]): T {
   return {
     ...style,
-    layers: style.layers.filter((l) => l['source-layer'] !== 'boundary' && l.type !== 'fill-extrusion'),
+    layers: style.layers
+      .filter((l) => l['source-layer'] !== 'boundary' && l.type !== 'fill-extrusion')
+      .map((l) => (NIGHT_ROADS[l.id ?? ''] ? { ...l, paint: { ...l.paint, ...NIGHT_ROADS[l.id ?? ''] } } : l)),
     sources: tiles
       ? { ...style.sources, openmaptiles: { type: 'vector', tiles, minzoom: 0, maxzoom: 14 } }
       : style.sources,
