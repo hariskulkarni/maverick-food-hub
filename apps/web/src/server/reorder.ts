@@ -1,5 +1,6 @@
 /** Rebuilds a past order as cart lines at today's prices. */
 import { prisma } from './db';
+import { hasPrice } from '@/lib/dish-price';
 import { clampTwo } from '@/lib/utils';
 import { isComboOrderable, servedAtTime } from './category-availability';
 import { loadRulesForRestaurant, priceForCombo, priceForItem } from './happy-hours';
@@ -64,7 +65,7 @@ export async function buildReorder(orderId: string, customerId: string, at = new
       lines.push({ ...same, kind: 'combo', refId: c.id, name: c.name, unitPrice: effectivePrice, imageUrl: c.imageUrl });
       continue;
     }
-    if (m && m.isAvailable && servedAtTime(m, m.category, at).available) {
+    if (m && m.isAvailable && hasPrice(m) && servedAtTime(m, m.category, at).available) {
       const variant = m.variants.find((v) => v.name === it.selectedVariantName);
       const optionIds = optionIdsFromSummary(it.modifiersSummary, m.modifierGroups.flatMap((g) => g.options));
       const sizeKnown = variant ? true : !it.selectedVariantName && m.variants.length === 0;

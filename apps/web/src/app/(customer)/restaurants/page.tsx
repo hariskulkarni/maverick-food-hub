@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { hasPriceWhere } from '@/server/category-availability';
 import { prisma } from '@/server/db';
 import { auth } from '@/server/auth';
 import { Card, CardContent } from '@/components/ui/card';
@@ -183,6 +184,7 @@ export default async function RestaurantsListPage({
       const items = await prisma.menuItem.findMany({
         where: {
           isAvailable: true,
+          ...hasPriceWhere,
           AND: words.map((same) => ({ OR: same.map((w) => ({ name: { contains: w, mode: 'insensitive' as const } })) })),
           branch: { restaurant: { status: 'ACTIVE' } }
         },

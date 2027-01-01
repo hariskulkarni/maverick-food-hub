@@ -18,7 +18,7 @@ import {
   type PhoneOrderSavedAddress,
 } from '@/lib/phone-order';
 import { audit } from './audit';
-import { formatNextOpenLabel, isComboOrderable, notServedMessage, servedAtTime, servingTime } from './category-availability';
+import { formatNextOpenLabel, hasPriceWhere, isComboOrderable, notServedMessage, servedAtTime, servingTime } from './category-availability';
 import { quoteCart } from './checkout-quote';
 import { resolveQualifyingFreebie } from './freebies';
 import { prisma } from './db';
@@ -220,6 +220,7 @@ export async function phoneMenu(staff: Staff, branchId: string, scheduledFor?: s
       include: {
         availabilities: true,
         menuItems: {
+          where: hasPriceWhere,
           orderBy: { sortOrder: 'asc' },
           include: { availabilities: true, variants: { orderBy: { sortOrder: 'asc' } }, modifierGroups: { orderBy: { sortOrder: 'asc' }, include: { options: { orderBy: { sortOrder: 'asc' } } } } },
         },

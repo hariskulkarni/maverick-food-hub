@@ -29,6 +29,7 @@
  *   - For "shared kitchen" branches, an order belongs to whichever
  *     `Order.branchId` it was placed against. We do NOT double-count.
  */
+import { hasPriceWhere } from './category-availability';
 import { prisma } from './db';
 import { clampTwo } from '@/lib/utils';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
@@ -106,7 +107,7 @@ export async function getBrandBySlug(slug: string): Promise<BrandWithCuisines | 
     ? new Map<string, number>()
     : new Map((await prisma.menuItem.groupBy({
         by: ['branchId'],
-        where: { branchId: { in: branchIds }, isAvailable: true },
+        where: { branchId: { in: branchIds }, isAvailable: true, ...hasPriceWhere },
         _count: { _all: true }
       })).map((r) => [r.branchId, r._count._all]));
 

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/server/auth';
+import { hasPriceWhere } from '@/server/category-availability';
 import { prisma } from '@/server/db';
 import { FavoritesClient, type FavoriteRestaurantCard, type FavoriteItemCard } from './client';
 
@@ -17,7 +18,7 @@ export default async function FavoritesPage() {
       orderBy: { createdAt: 'desc' }
     }),
     prisma.favoriteItem.findMany({
-      where: { userId: session.user.id },
+      where: { userId: session.user.id, menuItem: hasPriceWhere },
       include: {
         menuItem: {
           select: {

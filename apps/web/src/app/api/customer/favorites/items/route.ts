@@ -7,6 +7,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
+import { hasPriceWhere } from '@/server/category-availability';
 import { prisma } from '@/server/db';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
@@ -16,7 +17,7 @@ export async function GET() {
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
   const favorites = await prisma.favoriteItem.findMany({
-    where: { userId: session.user.id },
+    where: { userId: session.user.id, menuItem: hasPriceWhere },
     include: {
       menuItem: {
         select: {
