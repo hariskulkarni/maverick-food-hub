@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Off-server backups in Google Drive, from the owner's Mac to the nightly run and back. rclone, age, gh and
 # Postgres are replaced by stubs; nothing leaves this computer. Run: bash scripts/tests/backup-drive.test.sh
-# shellcheck disable=SC2016  # the stubs expand their own variables
+# shellcheck disable=SC2010,SC2016,SC2034  # the stubs expand their own variables; the file names are known
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)" || exit 1
 T="$(mktemp -d)" || exit 1
@@ -9,7 +9,8 @@ trap 'rm -rf "${T:?}"' EXIT
 FAILS=0
 is() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (got '$2', want '$3')"; FAILS=$((FAILS + 1)); fi; }
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
-mode() { ls -ld "$1" | cut -c1-10; }   # shellcheck disable=SC2012
+# shellcheck disable=SC2012  # one known file
+mode() { ls -ld "$1" | cut -c1-10; }
 has() { grep -c -- "$1" "$2" 2>/dev/null; }
 
 export T HOME="$T/home"
