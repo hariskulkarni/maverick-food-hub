@@ -120,6 +120,14 @@ describe('catalogues', () => {
     expect(problem({ key: 'It is {0} so.', where: 'x | {0} = <a> "Terms" })', te: 'కాదు' })).toBe('lost slot {0}');
   });
 
+  it('lets braces stand that the English text shows too', () => {
+    const e = { key: '{name} becomes the guest, {dish} the dish.', where: 'x', te: '{dish} చోట ఐటమ్, {name} చోట గెస్ట్.' };
+    expect(problem(e)).toBeUndefined();
+    expect(problem({ ...e, te: '{nam} చోట గెస్ట్, {dish} చోట ఐటమ్.' })).toBe('broken slot');
+    expect(problem({ ...e, te: '{name చోట గెస్ట్, {dish} చోట ఐటమ్.' })).toBe('broken slot');
+    expect(problem({ key: 'Pay {0} now', where: 'x', te: '{0} {name}' })).toBe('broken slot');
+  });
+
   // `npx tsx scripts/i18n.ts check` compares with the source too; that takes half a minute.
   it('has no broken translation', () => {
     const files = [...['shared', 'customer', 'staff', 'admin', 'platform', 'rider-web', 'server'].map((a) => `../../src/i18n/te/${a}.json`), '../../../rider-native/lib/i18n/te.json'];

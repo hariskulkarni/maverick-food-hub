@@ -313,6 +313,8 @@ export function catalogue(): Record<Area, Entry[]> {
 const dictionary = (a: Area): Record<string, string> => (existsSync(dictionaryFile(a)) ? JSON.parse(readFileSync(dictionaryFile(a), 'utf8')) : {});
 
 /* ───────────── checking a translation ───────────── */
+/** Braces meant to be read, such as {name} in a help text: allowed only when the English has the same ones. */
+const shownBraces = (s: string) => [...s.matchAll(/\{[a-z]+\}/g)].map((m) => m[0]).sort().join();
 const slotsOf = (s: string) => [...new Set([...s.matchAll(/\{(\d+)(?:\|[^{}]*)?\}/g)].map((m) => m[1]!))].sort();
 /** Slots that only carry an English plural ('' or 's', 'dish' or 'dishes') may go; every other slot must stay. */
 const plural = (where: string, slot: string) =>
@@ -328,7 +330,8 @@ export function problem(e: Entry): string | undefined {
   const lost = want.filter((s) => !have.includes(s) && !plural(e.where, s) && !emphasis(e.where, s));
   if (extra.length) return `unknown slot {${extra[0]}}`;
   if (lost.length) return `lost slot {${lost[0]}}`;
-  if (/[{}]/.test(e.te.replace(/\{\d+(\|[^|{}]*\|[^|{}]*)?\}/g, ''))) return 'broken slot';
+  const rest = e.te.replace(/\{\d+(\|[^|{}]*\|[^|{}]*)?\}/g, '');
+  if (/[{}]/.test(shownBraces(rest) === shownBraces(e.key) ? rest.replace(/\{[a-z]+\}/g, '') : rest)) return 'broken slot';
   return undefined;
 }
 

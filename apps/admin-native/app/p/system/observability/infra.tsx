@@ -60,7 +60,7 @@ export default function Infra() {
             <StatTile label="Database size" value={d.db.sizeMB === null ? '—' : bytes(d.db.sizeMB * MB)} sub={`${pct(d.db.cacheHitRatio)} read from memory`} />
             <StatTile label="Memory" value={bytes(m.rssMB * MB)} sub={`${m.heapUsedMB} of ${m.heapTotalMB} MB in use`} tone={m.rssMB > 900 ? 'warning' : 'neutral'} icon="hardware-chip" />
             <StatTile label="Server delay" value={lag ? `${lag.p99Ms} ms` : '—'} sub={lag ? `P50 ${lag.p50Ms} ms, most ${lag.maxMs} ms` : 'Not measured yet'} tone={lag && lag.p99Ms > 200 ? 'warning' : 'neutral'} icon="time" />
-            <StatTile label="Website running" value={lasted(d.process.uptimeSec)} sub={`${d.process.release ?? 'no version'} · ${d.process.nodeVersion}`} />
+            <StatTile label="Website running" value={lasted(d.process.uptimeSec)} sub={[d.process.release, d.process.nodeVersion].filter(Boolean).join(' · ')} />
           </Tiles>
           <Card>
             <Head>Services of other companies</Head>

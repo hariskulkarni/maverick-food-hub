@@ -62,7 +62,7 @@ export default function TrainingDashboard() {
     <Screen title="Who has finished" back load={load} scroll={false}
       top={<><Chips value={who} onChange={(v) => { setWho(v); setOpen(null); }} items={[...LEARNERS, { id: 'ALL', label: 'Everyone' }]} /><Chips value={side} onChange={setSide} items={[{ id: 'people', label: 'People' }, { id: 'modules', label: 'Modules' }]} /></>}>
       {side === 'people' ? (
-        <FlashList {...shared} key="people" data={people} keyExtractor={(l) => l.userId} ItemSeparatorComponent={Gap} ListEmptyComponent={<Empty icon="people-outline" title="Nobody matches" />}
+        <FlashList key="people" {...shared} data={people} keyExtractor={(l) => l.userId} ItemSeparatorComponent={Gap} ListEmptyComponent={<Empty icon="people-outline" title="Nobody matches" />}
           renderItem={({ item: l }) => (
             <Card onPress={() => setOpen(l.userId)} label={`${l.name}, ${l.requiredCertified} / ${l.requiredTotal}`}>
               <Txt v="heading" translate="no">{l.name}</Txt>
@@ -75,7 +75,7 @@ export default function TrainingDashboard() {
             </Card>
           )} />
       ) : (
-        <FlashList {...shared} key="modules" data={d?.modules ?? []} keyExtractor={(m) => m.id} ItemSeparatorComponent={Gap} ListEmptyComponent={<Empty icon="school-outline" title="No published modules here" />}
+        <FlashList key="modules" {...shared} data={d?.modules ?? []} keyExtractor={(m) => m.id} ItemSeparatorComponent={Gap} ListEmptyComponent={<Empty icon="school-outline" title="No published modules here" />}
           renderItem={({ item: m }) => (
             <Card onPress={() => router.push(`/p/content/training/${m.id}`)} label={m.title}>
               <Txt v="heading" translate="no">{m.title}</Txt>

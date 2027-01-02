@@ -65,7 +65,10 @@ export async function api<T = unknown>(path: string, o: ApiOptions = {}): Promis
   if (res.ok) return body as T;
   const b = (body && typeof body === 'object' ? body : {}) as { error?: unknown; message?: unknown; detail?: unknown; code?: unknown };
   if (!o.anonymous && (res.status === 401 || b.code === 'tenant/other-restaurant')) onSignedOut();
-  const said = [b.message, b.detail, b.error].find((x): x is string => typeof x === 'string' && /\s/.test(x));
+  // "Validation failed" says nothing; the reasons stand beside it.
+  const fields = (b as { fields?: Record<string, unknown> }).fields;
+  const reasons = fields && typeof fields === 'object' ? Object.entries(fields).flatMap(([name, why]) => (Array.isArray(why) ? why.map((w) => `${name}: ${String(w)}`) : [])) : [];
+  const said = [reasons.length ? reasons.slice(0, 3).join('. ') : undefined, b.message, b.detail, b.error].find((x): x is string => typeof x === 'string' && /\s/.test(x));
   const fallback = res.status === 401 ? 'Your session is over. Sign in again.'
     : res.status === 403 ? 'Your account may not do this.'
     : res.status === 404 ? 'This no longer exists.'
