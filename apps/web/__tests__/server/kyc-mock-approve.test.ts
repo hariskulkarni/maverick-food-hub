@@ -6,11 +6,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 let outcome: any = { status: 'PASS', provider: 'mock' };
 let updateData: any = null;
+let ageProblem: string | null = null;
 
 vi.mock('@/server/kyc-verifiers', () => ({ runLiveVerification: async () => outcome }));
 vi.mock('@/server/db', () => ({
-  prisma: { riderKycDocument: { update: async ({ data }: any) => { updateData = data; return {}; } } }
+  prisma: { riderKycDocument: { update: async ({ data }: any) => { updateData = data; return {}; }, findUniqueOrThrow: async () => ({ riderId: 'r1' }) } }
 }));
+vi.mock('@/server/rider-birth-date', () => ({ confirmRiderAge: async () => ageProblem }));
 vi.mock('@/server/audit', () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
 
 import { liveVerifyAndPersist } from '@/server/kyc';
@@ -37,5 +39,8 @@ describe('C13: mock PASS does not auto-approve', () => {
     outcome = { status: 'PASS', provider: 'karza', nameMatch: true };
     await liveVerifyAndPersist('d1', { type: 'PAN_CARD', number: 'ABCDE1234F' } as any);
     expect(updateData.status).toBe('APPROVED');
+    ageProblem = 'Enter the date of birth.';
+    await liveVerifyAndPersist('d1', { type: 'PAN_CARD', number: 'ABCDE1234F' } as any);
+    expect(updateData.status).toBeUndefined();
   });
 });

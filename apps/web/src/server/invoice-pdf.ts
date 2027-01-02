@@ -190,7 +190,9 @@ export async function renderInvoicePdf(d: InvoiceDocument): Promise<Buffer> {
   put('Total', 300, y + 5, 120, { size: 12, bold: true, color: C.primary });
   put(rs(d.total), 400, y + 5, 145, { size: 12, bold: true, color: C.primary, align: 'right' });
 
-  const particulars = [brand.name, BRAND_SITE, ...(brand.supportEmail ? [brand.supportEmail] : []), ...legalLines().map((l) => `${l.label}: ${l.value}`)].join(' · ');
+  const particulars = [brand.name, BRAND_SITE, ...(brand.supportEmail ? [brand.supportEmail] : []),
+    // The website names the grievance officer; here it would push the footer off the page.
+    ...legalLines().filter((l) => l.label !== 'Grievance officer').map((l) => `${l.label}: ${l.value}`)].join(' · ');
   const { count } = doc.bufferedPageRange();
   for (let p = 0; p < count; p++) {
     doc.switchToPage(p);

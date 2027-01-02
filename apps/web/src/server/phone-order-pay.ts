@@ -1,4 +1,5 @@
 /** Phone orders, the caller's side: whoever holds the link may see, pay or refuse this one order, and nothing else. */
+import { realPhone } from '@/lib/brand-sample';
 import { OrderStatus, type Payment } from '@prisma/client';
 import { itemOptions } from '@/lib/kot';
 import type { MoneyBackState, PayState, PayView } from '@/lib/phone-order';
@@ -69,7 +70,7 @@ export async function payView(t: string): Promise<PayView> {
   return {
     state,
     message: refund ? REFUND[refund] : gone ? `${gone} Please call the restaurant.` : MESSAGE[state] ?? null,
-    restaurant: { name: branch.restaurant.name, logoUrl: branch.restaurant.logoUrl, phone: branch.phone ?? branch.restaurant.contactPhone },
+    restaurant: { name: branch.restaurant.name, logoUrl: branch.restaurant.logoUrl, phone: realPhone(branch.phone) ?? realPhone(branch.restaurant.contactPhone) },
     code: o.code,
     firstName: secret ? '' : p.callerName.split(/\s+/)[0]!,
     items: secret ? [] : o.items.map((i) => ({ name: i.name, quantity: i.quantity, options: itemOptions(i) || null, total: Number(i.unitPrice) * i.quantity })),

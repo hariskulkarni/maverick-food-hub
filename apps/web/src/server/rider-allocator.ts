@@ -67,6 +67,7 @@ export class RiderAssignError extends Error {
 const STAFF_MESSAGE: Partial<Record<IneligibleCode, string>> = {
   on_break: 'This rider is on a break. Choose another rider.',
   kyc_incomplete: 'This rider’s documents are missing or have expired. Choose another rider.',
+  agreement_required: 'This rider has not accepted the rider agreement yet. Choose another rider.',
   at_capacity: 'This rider already has as many deliveries as allowed. Choose another rider.',
   cod_limit: 'This rider already holds too much cash from orders. Choose another rider.',
 };

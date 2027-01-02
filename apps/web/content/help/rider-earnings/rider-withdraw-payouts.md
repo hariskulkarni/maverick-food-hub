@@ -1,6 +1,6 @@
 ---
 title: Request a payout of your earnings
-summary: Request a withdrawal of your balance to UPI or your bank account. Flavrly processes each request and you follow it from Requested to Paid in Payout history.
+summary: Request a withdrawal of your balance to your UPI ID. Flavrly pays within 3 working days. It processes each request and you follow it from Requested to Paid in Payout history.
 audience: RIDER
 appArea: rider.payouts
 tags: payout, withdraw, upi, bank, balance, payout history
@@ -11,7 +11,7 @@ language: en
 
 The **Payouts** screen is where you ask for the money you've earned to be sent to you. Open it from **Earnings > PAYMENTS > Payouts**.
 
-Payouts aren't instant. Each request is processed by the Flavrly team, who make the transfer and update its status.
+Payouts aren't instant. The Flavrly team makes each transfer and updates its status. **We pay within 3 working days.** Sunday is not a working day.
 
 ## Your balance
 
@@ -22,7 +22,7 @@ Payouts aren't instant. Each request is processed by the Flavrly team, who make 
 ## How to request a withdrawal
 
 1. Under **REQUEST A WITHDRAWAL**, type an **Amount**, or tap **MAX** to fill in your full balance.
-2. Under **Pay to**, choose **UPI** and enter your **UPI ID**, or choose **Bank account** to use the bank account on file with Flavrly.
+2. Under **Pay to**, enter your **UPI ID** and read it once more. Withdrawals go to UPI only.
 3. Tap **Request withdrawal**, then **Request** to confirm.
 
 You'll see **Withdrawal requested** with the amount and its status.
@@ -42,5 +42,5 @@ Pull down on the screen to refresh the statuses.
 
 ## Good to know
 
-- The app doesn't promise a payout date. If a request stays at **Requested** or **Processing** for longer than you expect, raise a **Payment** ticket in **Help & Support**. See [Raise and follow a support ticket](help:rider-support-tickets).
+- If a request is still **Requested** or **Processing** after 3 working days, raise a **Payment** ticket in **Help & Support**. See [Raise and follow a support ticket](help:rider-support-tickets).
 - Cash you still carry from COD orders is held back from your balance until you hand it in and the Flavrly team has settled it.

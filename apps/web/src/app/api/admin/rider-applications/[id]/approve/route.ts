@@ -6,11 +6,13 @@ import { Role } from '@prisma/client';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { toIndianMobileE164 } from '@/server/phone';
 import { findUserByPhone } from '@/server/user-lookup';
-import { ridesFor, PHONE_TAKEN_BY_ACCOUNT } from '@/server/restaurant-riders';
+import { ridesFor, setRiderVehicle, PHONE_TAKEN_BY_ACCOUNT } from '@/server/restaurant-riders';
 import { notify } from '@/server/notifications';
 import { brand } from '@/lib/brand';
+import { riderAgeProblem } from '@/lib/rider-age';
+import { saveBirthDate } from '@/server/rider-birth-date';
 
-const Body = z.object({ branchId: z.string() });
+const Body = z.object({ branchId: z.string(), dateOfBirth: z.string().max(10).optional() });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const restaurant = await tenantAdminOrError();
@@ -27,6 +29,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const branch = await prisma.branch.findFirst({ where: { id: branchId, restaurantId: restaurant.id } });
   if (!branch) return new Response('Branch not in your restaurant', { status: 403 });
 
+  const dateOfBirth = input.data.dateOfBirth || app.dateOfBirth?.toISOString().slice(0, 10);
+  const ageProblem = riderAgeProblem(dateOfBirth);
+  if (ageProblem || !dateOfBirth) return new Response(ageProblem, { status: 400 });
+
   // H24: the application form is public and proves nothing about the phone, so
   // approving one never changes an existing account's role, name or rider
   // profile. Only a new number, or a rider who already belongs to this
@@ -38,10 +44,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (user) {
     const own = await prisma.riderProfile.findFirst({ where: { userId: user.id, ...ridesFor(restaurant.id) }, select: { id: true } });
     if (user.role !== Role.RIDER || !own) return new Response(PHONE_TAKEN_BY_ACCOUNT, { status: 409 });
-    await prisma.riderProfile.update({ where: { id: own.id }, data: vehicle });
+    await setRiderVehicle(own.id, vehicle);
+    await saveBirthDate(own.id, dateOfBirth);
   } else {
     user = await prisma.user.create({ data: { phone, name: app.name, role: Role.RIDER } });
-    await prisma.riderProfile.create({ data: { userId: user.id, ...vehicle } });
+    await prisma.riderProfile.create({ data: { userId: user.id, ...vehicle, agreementVersion: app.agreementVersion, agreementAt: app.agreementAt, agreementLanguage: app.agreementLanguage, birthDate: { create: { dateOfBirth: new Date(`${dateOfBirth}T00:00:00Z`) } } } });
   }
   await prisma.riderApplication.update({
     where: { id },

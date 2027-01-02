@@ -8,6 +8,11 @@ import { toIndianMobileE164 } from '@/server/phone';
 import { findUserByPhone } from '@/server/user-lookup';
 import { notify } from '@/server/notifications';
 import { brand } from '@/lib/brand';
+import { riderAgeProblem } from '@/lib/rider-age';
+import { z } from 'zod';
+
+/** Staff may correct the date from the ID document. */
+const Body = z.object({ dateOfBirth: z.string().max(10).optional() });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSuperAdminApi();
@@ -16,6 +21,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const app = await prisma.riderApplication.findUnique({ where: { id } });
   if (!app) return new Response('Not found', { status: 404 });
   if (app.status !== 'PENDING') return new Response('Already reviewed', { status: 409 });
+
+  const body = Body.safeParse(await req.json().catch(() => ({})));
+  const dateOfBirth = (body.data?.dateOfBirth || app.dateOfBirth?.toISOString().slice(0, 10)) ?? null;
+  const ageProblem = riderAgeProblem(dateOfBirth);
+  if (ageProblem) return new Response(ageProblem, { status: 400 });
 
   // The application form is public and proves nothing about the phone, so
   // approving one only ever creates a new account. It never changes one.
@@ -26,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const user = await prisma.user.create({ data: { phone, name: app.name, role: Role.RIDER } });
   await prisma.riderProfile.create({
-    data: { userId: user.id, branchId: null, vehicleType: app.vehicleType, vehicleNumber: app.vehicleNumber, approvedById: session.user.id, approvedAt: new Date() }
+    data: { userId: user.id, branchId: null, vehicleType: app.vehicleType, vehicleNumber: app.vehicleNumber, approvedById: session.user.id, approvedAt: new Date(), agreementVersion: app.agreementVersion, agreementAt: app.agreementAt, agreementLanguage: app.agreementLanguage, birthDate: { create: { dateOfBirth: new Date(`${dateOfBirth}T00:00:00Z`) } } }
   });
   await prisma.riderApplication.update({ where: { id }, data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: session.user.id } });
 

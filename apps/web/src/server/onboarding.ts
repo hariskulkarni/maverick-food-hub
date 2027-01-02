@@ -65,7 +65,7 @@ export async function loadReadinessSnapshot(restaurantId: string): Promise<Readi
     orderBy: { createdAt: 'asc' },
     select: {
       id: true, name: true, line1: true, city: true, postalCode: true, latitude: true, longitude: true,
-      serviceRadiusKm: true, fssaiLicenseNumber: true, fssaiExpiresOn: true,
+      serviceRadiusKm: true, fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiCheckedOn: true,
       hours: { select: { openMin: true, closeMin: true } },
       _count: { select: { deliveryZones: { where: { isActive: true } } } },
     },
@@ -85,7 +85,7 @@ export async function loadReadinessSnapshot(restaurantId: string): Promise<Readi
     branches: branches.map((b) => ({
       id: b.id, name: b.name, line1: b.line1, city: b.city, postalCode: b.postalCode,
       latitude: b.latitude, longitude: b.longitude, serviceRadiusKm: b.serviceRadiusKm,
-      fssaiLicenseNumber: b.fssaiLicenseNumber, fssaiExpiresOn: b.fssaiExpiresOn,
+      fssaiLicenseNumber: b.fssaiLicenseNumber, fssaiExpiresOn: b.fssaiExpiresOn, fssaiCheckedOn: b.fssaiCheckedOn,
       hourRows: b.hours.length,
       // Same convention as server/operating-hours.ts: 0/0 = closed, overnight windows count as open.
       openDays: b.hours.filter((h) => !(h.openMin === 0 && h.closeMin === 0)).length,

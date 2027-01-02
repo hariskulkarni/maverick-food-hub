@@ -10,7 +10,7 @@ export interface OnbBranch {
   line1: string; city: string; state: string | null; postalCode: string; phone: string | null;
   latitude: number | null; longitude: number | null; serviceRadiusKm: number;
   baseDeliveryFee: number; perKmDeliveryFee: number;
-  fssaiLicenseNumber: string | null; fssaiLicenseType: string | null; fssaiExpiresOn: string | null; fssaiLicenseImageUrl: string | null;
+  fssaiLicenseNumber: string | null; fssaiLicenseType: string | null; fssaiExpiresOn: string | null; fssaiCheckedOn: string | null; fssaiLicenseImageUrl: string | null;
   hours: OnbHours[];
   zones: OnbZone[];
 }

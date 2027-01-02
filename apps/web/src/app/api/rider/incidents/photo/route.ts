@@ -7,7 +7,7 @@
  * `photoUrl` on POST /api/rider/incidents.
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { storage } from '@/server/storage';
 import { publicPicture } from '@/server/public-picture';
@@ -22,7 +22,7 @@ const MAX_BYTES = 8 * 1024 * 1024; // 8 MB
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id }, select: { id: true } });
   if (!profile) return new Response('No rider profile', { status: 404 });

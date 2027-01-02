@@ -23,7 +23,7 @@ You can change:
 - The map pin, or **Latitude** and **Longitude** as a fallback. Open **Pin your location on the map** and paste your address, a Google Maps link or coordinates in **Find your branch**, then drag the pin to your entrance.
 - **Delivery radius (km)**, **Tax rate (%)**, **Base delivery fee (₹)**, **Per-km delivery fee (₹)** and **Packaging fee (₹)**.
 - **Operating hours** for each day. A closed day shows "No orders accepted on this day."
-- Food licence details: **Licence number**, **Licence type** (Registration, State or Central), licensee name, premises address, issue, renewal and expiry dates, and a photo of the certificate.
+- Food licence details: **Licence number**, **Licence type** (Registration, State or Central), licensee name, premises address, issue, renewal and expiry dates, and a photo of the certificate. If the licence has no end date, tick **No end date** and enter the day you saw it as active on foscos.fssai.gov.in.
 - The **Accepting orders** switch.
 
 ## Adding a branch

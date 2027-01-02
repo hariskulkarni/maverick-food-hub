@@ -165,20 +165,23 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
     const r = await fetch(`/api/platform/riders/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ earningsBonus: sign * bonusAmount, bonusReason: bonusNote || (sign === 1 ? 'Admin bonus' : 'Admin penalty') })
+      body: JSON.stringify({ earningsBonus: sign * bonusAmount, bonusReason: bonusNote.trim() || (sign === 1 ? 'Admin bonus' : undefined) })
     });
     setBusy(false);
-    if (!r.ok) return toast.error('Failed: ' + (await r.text()));
+    const j = (await r.json().catch(() => null)) as { error?: string; riderTold?: boolean } | null;
+    if (!r.ok) return toast.error(j?.error ?? 'Failed');
     toast.success(`${sign === 1 ? 'Credited' : 'Debited'} ₹${bonusAmount}`);
+    if (j?.riderTold === false) toast.warning('The message to the rider could not be sent. Please call the rider.');
     setBonusAmount(0); setBonusNote('');
     load();
   }
 
+  const [dob, setDob] = useState('');
   async function approve() {
     setBusy(true);
-    const r = await fetch(`/api/platform/riders/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approve: true }) });
+    const r = await fetch(`/api/platform/riders/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approve: true, dateOfBirth: dob || undefined }) });
     setBusy(false);
-    if (!r.ok) return toast.error('Failed');
+    if (!r.ok) return toast.error((await r.json().catch(() => null))?.error ?? 'Failed');
     toast.success('Rider approved. Please call or WhatsApp the rider to tell them.');
     load();
   }
@@ -232,6 +235,10 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         <DrawerSection title="Approval">
           <div className="p-4 flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">This rider hasn't been approved yet. They cannot claim orders until you approve.</span>
+            <label className="text-xs text-muted-foreground">
+              Date of birth, from the ID document
+              <Input type="date" data-bug-mask value={dob} onChange={(e) => setDob(e.target.value)} className="mt-1 h-9 w-40" />
+            </label>
             <Button size="sm" onClick={approve} disabled={busy}>Approve</Button>
           </div>
         </DrawerSection>
@@ -267,12 +274,12 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
 
       <DrawerSection title="Manual earnings adjustment">
         <div className="p-4 space-y-2">
-          <p className="text-xs text-muted-foreground">Credit or debit the rider's lifetime earnings. Audited automatically.</p>
+          <p className="text-xs text-muted-foreground">Credit or debit the rider's lifetime earnings. A debit needs a reason: the rider gets a message with the amount and the reason.</p>
           <div className="flex gap-2">
             <Input type="number" min={1} step={1} value={bonusAmount || ''} onChange={(e) => setBonusAmount(Number(e.target.value) || 0)} placeholder="Amount ₹" className="w-32 h-9" />
             <Input value={bonusNote} onChange={(e) => setBonusNote(e.target.value)} placeholder="Reason" className="flex-1 h-9" />
             <Button size="sm" variant="outline" disabled={!bonusAmount || busy} onClick={() => applyBonus(1)} className="text-success border-success/40 hover:bg-success/10"><Plus className="size-3.5" /> Credit</Button>
-            <Button size="sm" variant="outline" disabled={!bonusAmount || busy} onClick={() => applyBonus(-1)} className="text-destructive border-destructive/40 hover:bg-destructive/10"><Minus className="size-3.5" /> Debit</Button>
+            <Button size="sm" variant="outline" disabled={!bonusAmount || bonusNote.trim().length < 3 || busy} onClick={() => applyBonus(-1)} className="text-destructive border-destructive/40 hover:bg-destructive/10"><Minus className="size-3.5" /> Debit</Button>
           </div>
         </div>
       </DrawerSection>

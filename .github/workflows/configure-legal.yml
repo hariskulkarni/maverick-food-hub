@@ -1,0 +1,88 @@
+name: Configure legal details
+# Owner-triggered: writes who runs Flavrly (legal name, address, grievance officer, licence numbers) to the VPS
+# .env. The pages show the values after the next "Deploy to VPS". An empty field keeps what is there.
+# These inputs can be read by anyone on GitHub. Enter only what the website may publish.
+on:
+  workflow_dispatch:
+    inputs:
+      legal_name:
+        description: "PUBLIC, as all fields here (GitHub and website). Legal name of the business. Empty = no change"
+        type: string
+        required: false
+      legal_form:
+        description: "PUBLIC. Legal form"
+        type: choice
+        required: true
+        default: No change
+        options:
+          - No change
+          - Sole proprietorship
+          - Partnership firm
+          - Limited liability partnership
+          - One person company
+          - Private limited company
+          - Public limited company
+      address:
+        description: "PUBLIC. Registered address, on one line"
+        type: string
+        required: false
+      grievance_name:
+        description: "PUBLIC. Grievance officer: full name (only with their consent)"
+        type: string
+        required: false
+      grievance_designation:
+        description: "PUBLIC. Grievance officer: designation"
+        type: string
+        required: false
+      grievance_email:
+        description: "PUBLIC. Grievance officer: business e-mail, not a private one"
+        type: string
+        required: false
+      grievance_phone:
+        description: "PUBLIC. Grievance officer: business phone, not a private one"
+        type: string
+        required: false
+      support_phone:
+        description: "PUBLIC. Customer care phone"
+        type: string
+        required: false
+      fssai:
+        description: "PUBLIC. Flavrly's own FSSAI number (14 digits)"
+        type: string
+        required: false
+      gstin:
+        description: "PUBLIC. Flavrly's own GSTIN (15 characters)"
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+  queue: max # wait, do not replace another waiting run
+jobs:
+  configure:
+    name: Configure legal details
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH
+        env:
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "${VPS_KNOWN_HOSTS}" ]; then echo "::error::VPS_KNOWN_HOSTS secret is not set."; exit 1; fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${VPS_KNOWN_HOSTS}" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+      - name: Apply legal details
+        env:
+          APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
+        run: |
+          set -o pipefail
+          # Read from the event file, not from env: the log prints the env of each step.
+          # One value per line, in the order scripts/configure-legal.sh reads them.
+          remote="bash -lc $(printf '%q' "cd $(printf '%q' "$APP_DIR") && bash scripts/configure-legal.sh")"
+          jq -r '.inputs | [.legal_name, .legal_form, .address, .grievance_name, .grievance_designation,
+            .grievance_email, .grievance_phone, .support_phone, .fssai, .gstin]
+            | map(if . == null or . == "No change" then "" else . end) | .[]' "$GITHUB_EVENT_PATH" \
+            | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "$remote"

@@ -79,7 +79,9 @@ const BranchSchema = z.object({
   packagingFee:     z.number().min(0).max(1000).default(20),
   // The wizard creates a live restaurant, so a valid licence is compulsory.
   fssaiLicenseNumber: z.string().transform((v) => v.replace(/\s+/g, '')),
-  fssaiExpiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'FSSAI expiry date is required'),
+  fssaiExpiresOn: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'FSSAI expiry date is required')]),
+  // Only for a licence without an end date: the day it was seen as active on FoSCoS.
+  fssaiCheckedOn: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date')]).optional(),
   // 7 rows (0 = Sunday). A closed day is openMin = closeMin = 0. Omitted ⇒ no
   // rows (legacy "always open"), which the readiness check flags.
   hours: z.array(z.object({
@@ -88,7 +90,7 @@ const BranchSchema = z.object({
     closeMin: z.number().int().min(0).max(1440)
   })).length(7).optional()
 }).superRefine((v, ctx) => {
-  const why = fssaiBlocker(v.fssaiLicenseNumber, v.fssaiExpiresOn);
+  const why = fssaiBlocker(v.fssaiLicenseNumber, v.fssaiExpiresOn, v.fssaiCheckedOn);
   if (why) ctx.addIssue({ code: 'custom', path: ['fssaiLicenseNumber'], message: why });
 });
 
@@ -414,7 +416,8 @@ export async function POST(req: NextRequest) {
           perKmDeliveryFee: new Prisma.Decimal(body.branch.perKmDeliveryFee),
           packagingFee: new Prisma.Decimal(body.branch.packagingFee),
           fssaiLicenseNumber: body.branch.fssaiLicenseNumber,
-          fssaiExpiresOn: new Date(body.branch.fssaiExpiresOn),
+          fssaiExpiresOn: body.branch.fssaiExpiresOn ? new Date(body.branch.fssaiExpiresOn) : null,
+          fssaiCheckedOn: !body.branch.fssaiExpiresOn && body.branch.fssaiCheckedOn ? new Date(body.branch.fssaiCheckedOn) : null,
           ...(body.branch.hours ? { hours: { create: body.branch.hours } } : {})
         }
       });
@@ -542,6 +545,9 @@ export async function POST(req: NextRequest) {
       adminEmail: result.adminCredentials.email,
       kitchenEmails: result.kitchenCredentials.map((k) => k.email),
       riderCount: result.riderCount,
+      fssaiLicenseNumber: body.branch.fssaiLicenseNumber,
+      fssaiExpiresOn: body.branch.fssaiExpiresOn || null,
+      fssaiCheckedOn: (!body.branch.fssaiExpiresOn && body.branch.fssaiCheckedOn) || null,
       seededStarterMenu: body.seedStarterMenu,
       dineInEnabled: body.dineIn.enabled,
       dineInTableCount: body.dineIn.enabled ? body.dineIn.tables.length : 0,

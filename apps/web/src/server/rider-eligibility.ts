@@ -11,6 +11,9 @@ import { riderKycGate } from './rider-kyc-gate';
 import { getRiderMaxActiveOrders } from './platform-settings';
 import { codLimitAllows } from './rider-cod';
 import { onBreak } from './rider-preferences';
+import { agreementMissing } from '@/lib/rider-consent';
+
+export const ACCEPT_AGREEMENT = 'Accept the rider agreement first. Open flavrly.in/rider, sign in and accept it. In the newest app it is also under Profile, Rider agreement. Then go online again.';
 
 export type IneligibleCode =
   | 'not_found'
@@ -21,6 +24,7 @@ export type IneligibleCode =
   | 'on_break'
   | 'policy'
   | 'kyc_incomplete'
+  | 'agreement_required'
   | 'at_capacity'
   | 'cod_limit';
 
@@ -55,6 +59,7 @@ export async function checkRiderEligibility(
       approvedAt: true,
       isOnline: true,
       offersPaused: true,
+      agreementVersion: true,
       riderType: true,
       dedicatedRestaurantId: true,
       user: { select: { deletedAt: true, suspendedAt: true, isTestAccount: true } },
@@ -96,6 +101,10 @@ export async function checkRiderEligibility(
     return order.fulfillmentType === FulfillmentType.DELIVERY
       ? { ok: false, code: 'policy', status: 403, message: 'This order is not available to this rider.' }
       : { ok: false, code: 'policy', status: 409, message: 'This is not a delivery order, so it does not need a rider.' };
+  }
+
+  if (agreementMissing(rider.agreementVersion)) {
+    return { ok: false, code: 'agreement_required', status: 409, message: ACCEPT_AGREEMENT };
   }
 
   const kyc = await riderKycGate(rider.id, opts.now);

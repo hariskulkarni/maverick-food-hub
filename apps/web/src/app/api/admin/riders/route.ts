@@ -6,7 +6,7 @@ import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 import { toIndianMobileE164 } from '@/server/phone';
 import { findUserByPhone } from '@/server/user-lookup';
-import { ridesFor, PHONE_TAKEN_BY_ACCOUNT } from '@/server/restaurant-riders';
+import { ridesFor, setRiderVehicle, PHONE_TAKEN_BY_ACCOUNT } from '@/server/restaurant-riders';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 const Body = z.object({
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (existing) {
     const own = await prisma.riderProfile.findFirst({ where: { userId: existing.id, ...ridesFor(restaurant.id) }, select: { id: true } });
     if (existing.role !== Role.RIDER || !own) return new Response(PHONE_TAKEN_BY_ACCOUNT, { status: 409 });
-    await prisma.riderProfile.update({ where: { id: own.id }, data: vehicle });
+    await setRiderVehicle(own.id, vehicle);
     return Response.json({ riderId: own.id, userId: existing.id });
   }
   const user = await prisma.user.create({ data: { phone, name: data.name, role: Role.RIDER } });

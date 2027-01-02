@@ -4,7 +4,7 @@
  * A zone is "live" when isActive is true and — if it has an activeFrom/activeTo
  * window — now falls inside it. Sorted hottest-first (highest multiplier).
  */
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 
 export const runtime = 'nodejs';
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },

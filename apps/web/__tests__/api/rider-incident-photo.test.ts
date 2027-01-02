@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 let session: any;
 const puts: any[] = [];
 const created: any[] = [];
-vi.mock('@/server/rider-auth', () => ({ auth: async () => session }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => session, riderForbidden: async (r?: Response) => r ?? new Response('Forbidden', { status: 403 }) }));
 vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => ({ ok: true, remaining: 1 }) }));
 vi.mock('@/server/storage', () => ({
   storage: () => ({

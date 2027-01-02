@@ -4,15 +4,17 @@
  *
  * GET  — lists the RiderProfile records currently DEDICATED to this
  *        restaurant (resolved from the ADMIN's session).
- * POST — { phone } — dedicates an APPROVED rider who already belongs to this
- *        restaurant (attached to one of its branches). Any other number gets
- *        the same 404.
+ * POST — { phone } — asks an APPROVED rider who already belongs to this
+ *        restaurant (attached to one of its branches) to ride only for it. The
+ *        change is made when the rider says yes (POST /api/rider/dedicated).
+ *        Any other number gets the same 404.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { CASH_BEFORE_DEDICATED_ERROR, codCashInHand } from '@/server/rider-cod';
 import { findUserByPhone } from '@/server/user-lookup';
+import { tellRider } from '@/server/rider-messaging';
 import { ridesFor } from '@/server/restaurant-riders';
 import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
@@ -109,11 +111,14 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: CASH_BEFORE_DEDICATED_ERROR }, { status: 409 });
   }
 
-  const updated = await prisma.riderProfile.update({
-    where: { id: profile.id },
-    data: { riderType: 'DEDICATED', dedicatedRestaurantId: restaurant.id },
-    include: { user: { select: { name: true, phone: true } } }
-  });
+  if (profile.dedicatedAskedRestaurantId === restaurant.id) {
+    return Response.json({ error: 'You have already asked this rider. They have not answered yet.' }, { status: 409 });
+  }
+  await prisma.riderProfile.update({ where: { id: profile.id }, data: { dedicatedAskedRestaurantId: restaurant.id } });
+  const riderTold = await tellRider(
+    profile.id,
+    `${restaurant.name} asks you to ride only for them. You would then get orders only from them or their group. You may say no. To answer, sign in at flavrly.in/rider and open Home.`,
+  );
 
-  return Response.json({ rider: serialize(updated) }, { status: 201 });
+  return Response.json({ asked: { id: profile.id, name: profile.user.name }, riderTold }, { status: 202 });
 }

@@ -30,6 +30,7 @@ vi.mock('@/server/rider-messaging', () => ({
 }));
 vi.mock('@/server/db', () => ({
   prisma: {
+    $transaction: async (fn: any) => fn((await import('@/server/db')).prisma),
     branch: { findFirst: async ({ where }: any) => (where.id === 'bA' && where.restaurantId === 'A' ? { id: 'bA' } : null) },
     user: {
       findFirst: async () => null,
@@ -39,6 +40,7 @@ vi.mock('@/server/db', () => ({
     },
     riderProfile: {
       create: async () => ({ id: 'rp1' }),
+      findUniqueOrThrow: async () => ({ vehicleType: 'BIKE', isOnline: false }),
       update: async ({ where }: any) => { writes.push(`profile:${where.id}`); return {}; },
       findFirst: async ({ where }: any) => {
         if (where.userId) return where.userId === 'own-rider' && where.OR[0].dedicatedRestaurantId === 'A' ? { id: 'rp-own' } : null;

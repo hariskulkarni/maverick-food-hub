@@ -2,6 +2,10 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { cancelPendingPauses } from '@/server/branch-pause';
+import { auth } from '@/server/auth';
+import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
+import { istDayKey, istTodayKey } from '@/lib/ist';
 import { tenantAdminOrError } from '@/server/tenancy';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { validateEmail, validateFssai, validateIndiaLatLng, validateIndianPhone, validatePinCode } from '@/lib/onboarding/validators';
@@ -66,6 +70,7 @@ const Body = z.object({
   fssaiIssuedOn:        NullableDate,
   fssaiRenewedOn:       NullableDate,
   fssaiExpiresOn:       NullableDate,
+  fssaiCheckedOn:       NullableDate,
   // Accept either an absolute URL (S3/CDN) or a relative path like
   // "/uploads/food-licenses/x.jpg" (local-storage driver). z.string().url()
   // rejects relative paths, which 500'd the save whenever a licence photo was
@@ -109,10 +114,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (rest.fssaiLicenseNumber !== undefined && rest.fssaiLicenseNumber !== branch.fssaiLicenseNumber) {
     const bad = validateFssai(rest.fssaiLicenseNumber);
     if (bad) return refuse(bad);
+    // The old check was for the old number.
+    if (rest.fssaiCheckedOn === undefined) rest.fssaiCheckedOn = null;
   }
-  if (rest.fssaiExpiresOn === null && branch.fssaiExpiresOn) {
-    const bad = 'Enter the date your FSSAI licence is valid until.';
-    return refuse(bad);
+  // The check only counts without an end date.
+  if (expires && (rest.fssaiCheckedOn || branch.fssaiCheckedOn)) rest.fssaiCheckedOn = null;
+  const checked = rest.fssaiCheckedOn === undefined ? branch.fssaiCheckedOn : rest.fssaiCheckedOn;
+  if (!expires && checked && day(checked) !== day(branch.fssaiCheckedOn) && istDayKey(checked) > istTodayKey()) return refuse('The FoSCoS check date cannot be in the future');
+  if (!expires && !checked && (branch.fssaiExpiresOn || branch.fssaiCheckedOn)) {
+    return refuse('Enter the date your FSSAI licence is valid until, or the day you saw it as active on FoSCoS.');
   }
 
   await prisma.$transaction(async (tx) => {
@@ -141,6 +151,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       });
     }
   });
+
+  const licence = (b: { fssaiLicenseNumber: string | null; fssaiExpiresOn: Date | null; fssaiCheckedOn: Date | null }) =>
+    ({ fssaiLicenseNumber: b.fssaiLicenseNumber, fssaiExpiresOn: b.fssaiExpiresOn, fssaiCheckedOn: b.fssaiCheckedOn });
+  const before = licence(branch);
+  const after = licence({ fssaiLicenseNumber: rest.fssaiLicenseNumber === undefined ? branch.fssaiLicenseNumber : rest.fssaiLicenseNumber, fssaiExpiresOn: expires, fssaiCheckedOn: checked });
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    const session = await auth();
+    await audit('restaurant.settings.update', {
+      actorId: session?.user?.id, actorRole: session?.user?.role, restaurantId: restaurant.id,
+      entityType: 'Branch', entityId: id, before, after, ipAddress: clientIp(req.headers),
+    });
+  }
 
   const updated = await prisma.branch.findUnique({ where: { id }, include: { hours: { orderBy: { dayOfWeek: 'asc' } } } });
   return Response.json(updated);

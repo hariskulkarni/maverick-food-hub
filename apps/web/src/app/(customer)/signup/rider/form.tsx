@@ -9,17 +9,25 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
+import { RIDER_MIN_AGE } from '@/lib/rider-age';
 
 const ANY = 'any';
 
-export function RiderSignupForm({ restaurants }: { restaurants: { id: string; name: string; cuisine: string | null }[] }) {
+export function RiderSignupForm({ restaurants, agreement, children }: {
+  restaurants: { id: string; name: string; cuisine: string | null }[];
+  agreement: { version: string; language: 'en' | 'te'; accept: string } | null;
+  /** The text of the rider agreement. */
+  children: React.ReactNode;
+}) {
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const decoy = useRef<HTMLInputElement>(null);
   const [data, setData] = useState({
     restaurantId: ANY,
     name: '',
     phone: '',
+    dateOfBirth: '',
     vehicleType: 'BIKE',
     vehicleNumber: '',
     notes: ''
@@ -46,7 +54,7 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
             e.preventDefault();
             setBusy(true);
             try {
-              const r = await fetch('/api/signup/rider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, restaurantId: data.restaurantId === ANY ? undefined : data.restaurantId, faxNumber: decoy.current?.value }) });
+              const r = await fetch('/api/signup/rider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, ...(agreement && agreed ? { agreementVersion: agreement.version, agreementLanguage: agreement.language } : {}), restaurantId: data.restaurantId === ANY ? undefined : data.restaurantId, faxNumber: decoy.current?.value }) });
               if (!r.ok) { await reportApiError(r, 'Application not sent'); return; }
               setSubmitted(true);
             } catch (e) { toast.error((e as Error).message); }
@@ -66,6 +74,10 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
           </div>
           <Field label="Your name" value={data.name} onChange={(v) => setData({ ...data, name: v })} required />
           <Field label="Mobile number" value={data.phone} onChange={(v) => setData({ ...data, phone: v })} placeholder="+919876500099" required />
+          <div>
+            <Field label="Date of birth" type="date" autoComplete="bday" value={data.dateOfBirth} onChange={(v) => setData({ ...data, dateOfBirth: v })} required />
+            <p className="mt-1 text-xs text-muted-foreground">You must be {RIDER_MIN_AGE} or older. Our team compares the date with your ID document.</p>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="rider-vehicle">Vehicle</Label>
@@ -81,10 +93,20 @@ export function RiderSignupForm({ restaurants }: { restaurants: { id: string; na
             </div>
             <Field label="Vehicle number" value={data.vehicleNumber} onChange={(v) => setData({ ...data, vehicleNumber: v })} />
           </div>
+          {data.vehicleType === 'BICYCLE' && <p className="text-xs text-muted-foreground">With a bicycle you only need an identity document: no driving licence, RC or insurance.</p>}
           <div>
             <Label htmlFor="rider-notes">Anything else (availability, zones)</Label>
             <Textarea id="rider-notes" className="mt-1" rows={3} maxLength={2000} value={data.notes} onChange={(e) => setData({ ...data, notes: e.target.value })} />
           </div>
+          {agreement && (
+            <div>
+              {children}
+              <label className="mt-2 flex min-h-11 items-center gap-3 text-sm font-semibold">
+                <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="size-5 shrink-0 accent-primary" />
+                <span>{agreement.accept}</span>
+              </label>
+            </div>
+          )}
           <DecoyField ref={decoy} />
           <Button type="submit" disabled={busy} className="w-full" size="lg">
             {busy ? 'Submitting…' : 'Apply'}

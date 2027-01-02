@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { riderApi, rupees, fmtDateTime, fmtDate } from '../../_lib/api';
-import type { EarningsSummary, Incentive, Payout, PayoutsResponse } from '../../_lib/types';
+import type { CashResponse, EarningsSummary, Incentive, Payout, PayoutsResponse } from '../../_lib/types';
 import { ErrorPanel, PageHeader, Panel, Stat, inputCls, useLoad } from '../../_components/bits';
 import { TestBadge } from '@/components/test-mode';
 
@@ -27,6 +27,7 @@ const PAYOUT_STATUS: Record<string, { label: string; cls: string }> = {
 export function EarningsView() {
   const earn = useLoad(() => riderApi<EarningsSummary>('/api/rider/earnings'));
   const pay = useLoad(() => riderApi<PayoutsResponse>('/api/rider/payouts'));
+  const cash = useLoad(() => riderApi<CashResponse>('/api/rider/cod'));
   const inc = useLoad(() => riderApi<{ incentives: Incentive[] }>('/api/rider/incentives'));
 
   const days = earn.data?.last7Days ?? [];
@@ -89,6 +90,8 @@ export function EarningsView() {
 
       <Payouts state={pay} />
 
+      <CashReceipts state={cash} />
+
       <Panel title="Incentives">
         {inc.error ? (
           <ErrorPanel message={inc.error} onRetry={inc.reload} />
@@ -149,6 +152,38 @@ function goalSub(value: number, goal: number | undefined, fallback: string): str
   return `${fallback} · ${Math.min(100, Math.round((value / goal) * 100))}% of ${rupees(goal)} goal`;
 }
 
+function CashReceipts({ state }: { state: ReturnType<typeof useLoad<CashResponse>> }) {
+  const receipts = (state.data?.collections ?? []).filter((c) => c.receipt);
+  return (
+    <Panel title="Cash you handed in">
+      {state.error ? (
+        <ErrorPanel message={state.error} onRetry={state.reload} />
+      ) : !state.data ? (
+        <Skeleton className="h-16" />
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">Cash you still hold: {rupees(state.data.cashInHand)}</p>
+          {receipts.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">No receipts yet. A receipt appears here when Flavrly records your cash.</p>
+          ) : (
+            <ul className="mt-2 max-h-96 divide-y overflow-y-auto">
+              {receipts.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <div className="font-medium">#{c.orderCode}</div>
+                    <div className="text-xs text-muted-foreground">{fmtDateTime(c.receipt!.at)} · Taken by {c.receipt!.takenBy}</div>
+                  </div>
+                  <div className="font-semibold">{rupees(c.receipt!.amount)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
+
 function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>> }) {
   const [amount, setAmount] = useState('');
   const [upiId, setUpiId] = useState('');
@@ -172,7 +207,7 @@ function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>>
         method: 'POST',
         body: { amount: amt, method: 'UPI', upiId: upiId.trim() },
       });
-      toast.success(`Withdrawal of ${rupees(res.payout.amount)} requested. The Flavrly team will process it and mark it Paid once the money is sent.`);
+      toast.success(`Withdrawal of ${rupees(res.payout.amount)} requested. We pay within 3 working days. The status changes to Paid once the money is sent.`);
       setAmount('');
       setUpiId('');
       setConfirming(false);
@@ -207,6 +242,7 @@ function Payouts({ state }: { state: ReturnType<typeof useLoad<PayoutsResponse>>
               <div className="text-xs text-muted-foreground">
                 Paid out so far {rupees(state.data?.totalPaidOut)} · cash you still carry from COD orders is held back.
               </div>
+              <div className="mt-1 text-sm font-medium">We pay within 3 working days.</div>
             </div>
             <div>
               <Label htmlFor="po-amount">Amount (₹)</Label>

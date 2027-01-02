@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { birthDateOf, confirmRiderAge } from '@/server/rider-birth-date';
 import { assertTransition, toPublicDoc } from '@/server/kyc';
 import { optionalString } from '@/server/zod-helpers';
 import { KycDocumentStatus } from '@prisma/client';
@@ -36,12 +37,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     }
   });
   if (!doc) return new Response('Not found', { status: 404 });
-  return Response.json({ document: { ...toPublicDoc(doc), rider: doc.rider } });
+  return Response.json({ document: { ...toPublicDoc(doc), rider: doc.rider, dateOfBirth: await birthDateOf(doc.rider.id) } });
 }
 
 const PatchBody = z.object({
   action: z.enum(['approve', 'reject', 'mark-expired']),
-  rejectionReason: optionalString(500)
+  rejectionReason: optionalString(500),
+  /** With approve: read from the ID document. */
+  dateOfBirth: z.string().max(10).optional()
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -73,6 +76,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } catch (e) {
     if (!(e instanceof Response)) throw e;
     return new Response('This document was already reviewed. Refresh the page to see the decision.', { status: 409 });
+  }
+
+  if (body.action === 'approve') {
+    const ageProblem = await confirmRiderAge(doc.riderId, body.dateOfBirth || undefined);
+    if (ageProblem) return new Response(ageProblem, { status: 400 });
   }
 
   const updated = await prisma.riderKycDocument.update({

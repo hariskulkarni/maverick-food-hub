@@ -3,6 +3,7 @@
  * run inside the order transition that closes the trip, using the pay rule in force when it was assigned.
  */
 import type { Prisma, RiderAssignment } from '@prisma/client';
+import { prisma } from './db';
 import { cancelledTripPay, deliveryExtras } from '@/lib/payout-math';
 import { istStartOfDay, istStartOfWeek } from '@/lib/ist';
 import { distanceFor, getEffectivePayoutRule } from './payouts';
@@ -55,3 +56,37 @@ export async function payCancelledTrip(tx: Prisma.TransactionClient, a: RiderAss
   });
   if (pay > 0) await tx.riderProfile.update({ where: { id: a.riderId }, data: { totalEarnings: { increment: pay } } });
 }
+
+/**
+ * A trip that failed after pickup and waits for staff to say whether the rider is paid: the rider marked it failed,
+ * or support cancelled it after "customer unreachable". A test order never pays.
+ */
+export const UNDECIDED_FAILED_TRIP = {
+  status: 'CANCELLED',
+  pickedUpAt: { not: null },
+  cancelPaidAt: null,
+  failedTripPay: null,
+  earningsAmt: { gt: 0 },
+  order: { isTest: false, statusEvents: { some: { status: { in: ['DELIVERY_FAILED', 'CUSTOMER_UNREACHABLE'] } } } },
+} satisfies Prisma.RiderAssignmentWhereInput;
+
+/** Pay the full amount fixed when the rider took the trip, or record that it was the rider's fault. Null: already decided. */
+export async function decideFailedTrip(assignmentId: string, pay: boolean) {
+  return prisma.$transaction(async (tx) => {
+    const a = await tx.riderAssignment.findFirst({ where: { id: assignmentId, ...UNDECIDED_FAILED_TRIP }, include: { order: { select: { code: true } } } });
+    if (!a) return null;
+    // Two people may press at once: only the one who changes the row pays.
+    const won = await tx.riderAssignment.updateMany({
+      where: { id: a.id, cancelPaidAt: null, failedTripPay: null },
+      data: pay ? { failedTripPay: 'PAID', cancelPaidAt: new Date() } : { failedTripPay: 'RIDER_FAULT' },
+    });
+    if (won.count !== 1) return null;
+    const amount = Number(a.earningsAmt.minus(a.tipAmt)); // an old tip was never charged to the customer
+    if (pay) await tx.riderProfile.update({ where: { id: a.riderId }, data: { totalEarnings: { increment: amount } } });
+    return { riderId: a.riderId, code: a.order.code, amount };
+  });
+}
+
+/** The order code as the rider's earnings list and statement show it. */
+export const tripLabel = (a: { cancelPaidAt: Date | null; failedTripPay: string | null; order: { code: string } }) =>
+  a.failedTripPay === 'PAID' ? `${a.order.code} (not delivered)` : a.cancelPaidAt ? `${a.order.code} (cancelled)` : a.order.code;

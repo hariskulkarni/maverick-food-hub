@@ -13,6 +13,7 @@ import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { getRiderEarningsGoals } from '@/server/platform-settings';
 import { riderExtraCredits } from '@/server/rider-payments';
+import { tripLabel } from '@/server/rider-trip-pay';
 import { istDayKey, istStartOfDay, istStartOfWeek } from '@/lib/ist';
 
 export const runtime = 'nodejs';
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 const earned = (a: { earningsAmt: unknown; tipAmt: unknown }) => Math.round((Number(a.earningsAmt ?? 0) - Number(a.tipAmt ?? 0)) * 100) / 100;
 
 export async function GET() {
-  const session = await auth();
+  const session = await auth({ paused: true });
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
 
   const profile = await prisma.riderProfile.findUnique({
@@ -43,6 +44,7 @@ export async function GET() {
       id: true,
       deliveredAt: true,
       cancelPaidAt: true,
+      failedTripPay: true,
       earningsAmt: true,
       baseEarningsAmt: true,
       tipAmt: true,
@@ -63,7 +65,7 @@ export async function GET() {
     prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: weekStart } }, _sum: { earningsAmt: true, tipAmt: true }, _count: { _all: true } }),
     prisma.riderAssignment.findMany({ where: { ...delivered, deliveredAt: { gte: sevenDaysStart } }, select: { deliveredAt: true, earningsAmt: true, tipAmt: true } }),
     getRiderEarningsGoals(),
-    // Trips cancelled after pickup: paid, but not a delivery.
+    // Trips cancelled or failed after pickup: paid, but not a delivery.
     prisma.riderAssignment.findMany({ where: { riderId: profile.id, cancelPaidAt: { gte: new Date(Math.min(+weekStart, +sevenDaysStart)) } }, select: { cancelPaidAt: true, earningsAmt: true, tipAmt: true } }),
   ]);
   const paidAt = (r: (typeof recent)[number]) => (r.deliveredAt ?? r.cancelPaidAt)!;
@@ -106,7 +108,7 @@ export async function GET() {
     recent: [
       ...recent.map((r) => ({
         id: r.id,
-        orderCode: r.cancelPaidAt ? `${r.order.code} (cancelled)` : r.order.code,
+        orderCode: tripLabel(r),
         deliveredAt: paidAt(r)?.toISOString() ?? null,
         earnings: earned(r),
         base: Number(r.baseEarningsAmt),

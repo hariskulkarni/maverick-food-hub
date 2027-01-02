@@ -180,7 +180,7 @@ export function readFile(file: string, source: string, server: boolean): Found[]
       const callee = n.expression;
       const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : callee.getText(sf);
       const owner = ts.isPropertyAccessExpression(callee) ? callee.expression.getText(sf) : '';
-      const says = /^toast/.test(owner) || /^(alert|confirm|prompt|t|say|notify|fail|bad|badRequest|refuse|setError|setErr|setMsg|setMessage|setNotice)$/.test(name) || /Error$/.test(name) || (owner === 'Alert' && name === 'alert') || /^set.*(Error|Message|Notice|Status)$/.test(name);
+      const says = /^toast/.test(owner) || /^(alert|confirm|prompt|t|say|tellRider|notify|fail|bad|badRequest|refuse|setError|setErr|setMsg|setMessage|setNotice)$/.test(name) || /Error$/.test(name) || (owner === 'Alert' && name === 'alert') || /^set.*(Error|Message|Notice|Status)$/.test(name);
       const quiet = owner === 'console' || owner === 'log' || owner === 'logger' || (!says && DATA_CALL.test(name));
       visit(callee, 'no');
       for (const a of n.arguments ?? []) {

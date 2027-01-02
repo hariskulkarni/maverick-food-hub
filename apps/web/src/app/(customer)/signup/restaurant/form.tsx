@@ -34,6 +34,7 @@ import {
   ChevronRight, ChevronLeft, Sparkles, ExternalLink, Plus, Trash2, Lock, Mail
 } from 'lucide-react';
 import { validateEmail, validateFssai, validateIndianPhone, validatePinCode, validateIndiaLatLng } from '@/lib/onboarding/validators';
+import { FssaiValidity } from '@/components/fssai-validity';
 import { fssaiBlocker } from '@/server/food-license';
 import { DEFAULT_COMMISSION_PCT, DEFAULT_PAYMENT_FEE_PCT, GST_ON_FEE_PCT } from '@/lib/platform-fees';
 import { PARTNER_TERMS_VERSION } from '@/lib/partner-terms';
@@ -65,7 +66,7 @@ type FormData = {
   logoUrl: string; coverImageUrl: string;
   branchName: string; line1: string; city: string; state: string; postalCode: string;
   latitude: number | null; longitude: number | null;
-  fssaiLicenseNumber: string; fssaiExpiresOn: string;
+  fssaiLicenseNumber: string; fssaiExpiresOn: string; fssaiCheckedOn: string;
   hours: Hours[];
   menuItems: MenuItem[];
 };
@@ -77,7 +78,7 @@ const INITIAL: FormData = {
   logoUrl: '', coverImageUrl: '',
   branchName: '', line1: '', city: '', state: '', postalCode: '',
   latitude: null, longitude: null,
-  fssaiLicenseNumber: '', fssaiExpiresOn: '',
+  fssaiLicenseNumber: '', fssaiExpiresOn: '', fssaiCheckedOn: '',
   hours: DEFAULT_HOURS,
   menuItems: [
     { name: '', description: '', price: 0, isVeg: null, imageUrl: '' }
@@ -410,8 +411,8 @@ function StepLocation({ data, update, errors }: { data: FormData; update: <K ext
         <Field label="FSSAI licence or registration number" required error={errors.fssaiLicenseNumber} hint="14 digits, printed on your certificate. We cannot approve a kitchen without it.">
           <Input inputMode="numeric" value={data.fssaiLicenseNumber} onChange={(e) => update('fssaiLicenseNumber', e.target.value)} placeholder="10020042007183" />
         </Field>
-        <Field label="FSSAI valid until" required error={errors.fssaiExpiresOn} hint="The expiry date on the certificate.">
-          <Input type="date" value={data.fssaiExpiresOn} onChange={(e) => update('fssaiExpiresOn', e.target.value)} />
+        <Field label="FSSAI valid until" required error={errors.fssaiExpiresOn} hint="The expiry date on the certificate, if it has one.">
+          <FssaiValidity label="FSSAI valid until" fssaiExpiresOn={data.fssaiExpiresOn} fssaiCheckedOn={data.fssaiCheckedOn} onChange={(d) => { update('fssaiExpiresOn', d.fssaiExpiresOn); update('fssaiCheckedOn', d.fssaiCheckedOn); }} />
         </Field>
       </div>
 
@@ -533,7 +534,7 @@ function StepReview({ data, accepted, setAccepted }: { data: FormData; accepted:
         <Pair label="Name" value={data.branchName} />
         <Pair label="Address" value={`${data.line1}, ${data.city} ${data.state} ${data.postalCode}`.replace(/\s+/g, ' ').trim()} />
         {data.latitude != null && data.longitude != null && <Pair label="Coordinates" value={`${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)}`} />}
-        <Pair label="FSSAI" value={`${data.fssaiLicenseNumber}, valid until ${data.fssaiExpiresOn}`} />
+        <Pair label="FSSAI" value={data.fssaiExpiresOn ? `${data.fssaiLicenseNumber}, valid until ${data.fssaiExpiresOn}` : `${data.fssaiLicenseNumber}, no end date, checked on FoSCoS on ${data.fssaiCheckedOn}`} />
         <Pair label="Hours" value={data.hours.filter((h) => !h.closed).length === 0 ? 'Closed every day (please update)' : `${data.hours.filter((h) => !h.closed).length} days/week`} />
       </Section>
 
@@ -614,7 +615,7 @@ function stepErrors(step: number, d: FormData): Errors {
     put('city', d.city.trim() ? null : 'City is required.');
     put('postalCode', validatePinCode(d.postalCode));
     if (d.latitude != null || d.longitude != null) put('coords', validateIndiaLatLng(d.latitude, d.longitude));
-    const fssai = fssaiBlocker(d.fssaiLicenseNumber, d.fssaiExpiresOn);
+    const fssai = fssaiBlocker(d.fssaiLicenseNumber, d.fssaiExpiresOn, d.fssaiCheckedOn);
     // The date is only looked at once the number is right.
     if (fssai) put(validateFssai(d.fssaiLicenseNumber) ? 'fssaiLicenseNumber' : 'fssaiExpiresOn', fssai);
     put('hours', d.hours.every((h) => h.closed) ? 'Open at least one day a week.'

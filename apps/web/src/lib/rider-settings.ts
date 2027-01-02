@@ -51,7 +51,7 @@ export function validateGoal(raw: string, max: number): string | null {
 export interface RiderGateImpact {
   activeRiders: number;
   onlineRiders: number;
-  /** Riders failing the KYC gate (missing / unapproved / expired past grace); byType keyed by KycDocumentType. */
+  /** Riders failing the KYC gate (missing / unapproved / expired); byType keyed by KycDocumentType. */
   kyc: { blocked: number; blockedOnline: number; byType: Partial<Record<string, number>> };
   /** Riders missing a required shift-blocking safety module. */
   training: { blocked: number; blockedOnline: number };

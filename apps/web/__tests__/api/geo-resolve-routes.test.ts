@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const h = vi.hoisted(() => ({ web: null as any, rider: null as any, resolve: vi.fn(async (..._a: unknown[]) => ({ status: 'not_found' })), reverse: vi.fn() }));
 vi.mock('@/server/auth', () => ({ auth: async () => h.web }));
-vi.mock('@/server/rider-auth', () => ({ auth: async () => h.rider }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => h.rider, riderForbidden: async () => new Response('Forbidden', { status: 403 }) }));
 vi.mock('@/server/geo/resolve-location', () => ({ resolveLocation: h.resolve }));
 vi.mock('@/server/geocoding', () => ({ reverseGeocode: h.reverse }));
 

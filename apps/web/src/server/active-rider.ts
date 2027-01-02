@@ -7,6 +7,13 @@ import { AssignmentStatus, OrderStatus, type Prisma } from '@prisma/client';
 /** An account that may work: not suspended, not deleted. */
 export const ACTIVE_USER = { deletedAt: null, suspendedAt: null } satisfies Prisma.UserWhereInput;
 
+/**
+ * Suspended, but only as a pause of rider work: the rider may sign in to see pay and the reason. The two times must
+ * be equal, so a suspension written by any other path locks the account.
+ */
+export const isPausedRider = (u: { suspendedAt: Date | null; riderProfile?: { pausedAt: Date | null } | null }): boolean =>
+  !!u.suspendedAt && u.riderProfile?.pausedAt?.getTime() === u.suspendedAt.getTime();
+
 /** The fleet, for counts: approved riders with an active account. Pre-launch test riders are never counted. */
 export const ACTIVE_RIDER = {
   approvedAt: { not: null },

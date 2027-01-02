@@ -12,7 +12,7 @@ const escalations: any[] = [];
 const assignmentUpdates: any[] = [];
 let transitionImpl: (orderId: string, next: string) => Promise<unknown>;
 
-vi.mock('@/server/rider-auth', () => ({ auth: async () => session }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => session, riderForbidden: async (r?: Response) => r ?? new Response('Forbidden', { status: 403 }) }));
 vi.mock('@/server/orders', () => {
   class OrderTransitionError extends Error {}
   return {

@@ -102,6 +102,13 @@ describe('platform wizard onboarding fields', () => {
     expect(h.branchData).toBeNull();
   });
 
+  it('takes a licence without an end date with the day it was checked on FoSCoS', async () => {
+    const body = base();
+    Object.assign(body.branch, { fssaiExpiresOn: '', fssaiCheckedOn: '2026-12-30' });
+    expect((await post(body)).status).toBe(201);
+    expect(h.branchData).toMatchObject({ fssaiExpiresOn: null, fssaiCheckedOn: new Date('2026-12-30') });
+  });
+
   it('rejects a malformed FSSAI number', async () => {
     const body = base();
     body.branch.fssaiLicenseNumber = '12345';

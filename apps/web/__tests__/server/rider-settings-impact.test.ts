@@ -13,9 +13,9 @@ const riders = [
   { id: 'r1', isOnline: true, user: { id: 'u1', createdAt: NOW }, kycDocuments: allOk() },
   // missing insurance, online
   { id: 'r2', isOnline: true, user: { id: 'u2', createdAt: NOW }, kycDocuments: allOk().filter((d) => d.type !== 'VEHICLE_INSURANCE') },
-  // licence expired 2 days ago (inside 3-day grace) → OK; RC pending → blocked; offline
+  // licence expired 2 days ago and RC pending → blocked; offline
   { id: 'r3', isOnline: false, user: { id: 'u3', createdAt: NOW }, kycDocuments: [ok('AADHAAR'), ok('DRIVING_LICENSE', new Date(NOW.getTime() - 2 * DAY)), { type: 'VEHICLE_RC', status: 'PENDING', expiresOn: null }, ok('VEHICLE_INSURANCE')] },
-  // licence expired 5 days ago (past grace) → blocked; offline
+  // licence expired 5 days ago → blocked; offline
   { id: 'r4', isOnline: false, user: { id: 'u4', createdAt: NOW }, kycDocuments: [ok('AADHAAR'), ok('DRIVING_LICENSE', new Date(NOW.getTime() - 5 * DAY)), ok('VEHICLE_RC'), ok('VEHICLE_INSURANCE')] },
 ];
 
@@ -38,7 +38,7 @@ describe('computeRiderGateImpact', () => {
     const r = await computeRiderGateImpact(NOW);
     expect(r.activeRiders).toBe(4);
     expect(r.onlineRiders).toBe(2);
-    expect(r.kyc).toEqual({ blocked: 3, blockedOnline: 1, byType: { VEHICLE_INSURANCE: 1, VEHICLE_RC: 1, DRIVING_LICENSE: 1 } });
+    expect(r.kyc).toEqual({ blocked: 3, blockedOnline: 1, byType: { VEHICLE_INSURANCE: 1, VEHICLE_RC: 1, DRIVING_LICENSE: 2 } });
     expect(r.training).toEqual({ blocked: 1, blockedOnline: 1 });
     expect(r.computedAt).toBe(NOW.toISOString());
   });

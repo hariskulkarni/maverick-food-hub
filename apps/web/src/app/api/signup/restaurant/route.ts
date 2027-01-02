@@ -10,6 +10,8 @@ import { rateLimit } from '@/server/http/rate-limit';
 import { newConfirmToken, sendAddressTakenEmail, sendConfirmEmail } from '@/server/auth/email-confirmation';
 import { findUserByEmail } from '@/server/user-lookup';
 import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
+import { audit } from '@/server/audit';
+import { clientIp } from '@/server/http/client-ip';
 import { fssaiBlocker } from '@/server/food-license';
 import { claimSignupUploads } from '@/server/signup-uploads';
 import { saysNonVeg } from '@/lib/veg-mark';
@@ -58,6 +60,7 @@ const Body = z.object({
   // Food licence of this branch; the rule itself is checked below.
   fssaiLicenseNumber: z.string().transform((v) => v.replace(/\s+/g, '')),
   fssaiExpiresOn: z.string(),
+  fssaiCheckedOn: z.string().optional(),
 
   // Hours (optional — defaults to 11–23 every day)
   hours: z.array(HoursDay).length(7).optional(),
@@ -76,9 +79,13 @@ const Body = z.object({
   put('contactPhone', validateIndianPhone(d.contactPhone, { required: true }));
   put('postalCode', validatePinCode(d.postalCode));
   if (d.latitude != null || d.longitude != null) put('coords', validateIndiaLatLng(d.latitude, d.longitude));
-  const day = new Date(d.fssaiExpiresOn);
-  const realDay = !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === d.fssaiExpiresOn;
-  put(validateFssai(d.fssaiLicenseNumber) ? 'fssaiLicenseNumber' : 'fssaiExpiresOn', fssaiBlocker(d.fssaiLicenseNumber, realDay ? day : null));
+  const realDay = (v: string | undefined) => {
+    const day = new Date(v ?? '');
+    return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === v ? day : null;
+  };
+  // A wrong end date is an error, never "no end date".
+  const checkedOn = d.fssaiExpiresOn ? null : realDay(d.fssaiCheckedOn);
+  put(validateFssai(d.fssaiLicenseNumber) ? 'fssaiLicenseNumber' : 'fssaiExpiresOn', fssaiBlocker(d.fssaiLicenseNumber, realDay(d.fssaiExpiresOn), checkedOn));
   if (d.hours?.every((h) => h.closed)) put('hours', 'Open at least one day a week.');
   else if (d.hours?.some((h) => !h.closed && h.closeMin === h.openMin)) put('hours', 'Opening and closing time can\'t be the same.');
   if (!d.menuItems.some((m) => m.name.trim() && m.price > 0)) put('menuItems', 'Add at least one dish with a name and a price above ₹0.');
@@ -176,7 +183,8 @@ export async function POST(req: NextRequest) {
             latitude: data.latitude ?? undefined,
             longitude: data.longitude ?? undefined,
             fssaiLicenseNumber: data.fssaiLicenseNumber,
-            fssaiExpiresOn: new Date(data.fssaiExpiresOn),
+            fssaiExpiresOn: data.fssaiExpiresOn ? new Date(data.fssaiExpiresOn) : null,
+            fssaiCheckedOn: !data.fssaiExpiresOn && data.fssaiCheckedOn ? new Date(data.fssaiCheckedOn) : null,
             hours: { create: hoursCreate }
           }
         }
@@ -220,5 +228,12 @@ export async function POST(req: NextRequest) {
     return new Response('That restaurant name was just taken. Please try again.', { status: 409 });
   }
 
+  const [branch] = restaurant.branches;
+  if (branch?.fssaiCheckedOn) {
+    await audit('restaurant.settings.update', {
+      actorId: restaurant.ownerUserId, actorRole: Role.ADMIN, restaurantId: restaurant.id, entityType: 'Branch', entityId: branch.id,
+      after: { fssaiLicenseNumber: branch.fssaiLicenseNumber, fssaiExpiresOn: null, fssaiCheckedOn: branch.fssaiCheckedOn }, ipAddress: clientIp(req.headers),
+    });
+  }
   return received(() => sendConfirmEmail(data.ownerEmail, confirm.raw));
 }

@@ -19,6 +19,7 @@ export async function computeRiderGateImpact(now: Date = new Date()): Promise<Ri
     select: {
       id: true,
       isOnline: true,
+      vehicleType: true,
       user: { select: { id: true, createdAt: true } },
       kycDocuments: { select: { type: true, status: true, expiresOn: true } },
     },
@@ -26,7 +27,7 @@ export async function computeRiderGateImpact(now: Date = new Date()): Promise<Ri
 
   const kyc: RiderGateImpact['kyc'] = { blocked: 0, blockedOnline: 0, byType: {} };
   for (const r of riders) {
-    const { blockingTypes } = evaluateKycGate(r.kycDocuments, true, now);
+    const { blockingTypes } = evaluateKycGate(r.kycDocuments, true, r.vehicleType, now);
     if (blockingTypes.length === 0) continue;
     kyc.blocked++;
     if (r.isOnline) kyc.blockedOnline++;

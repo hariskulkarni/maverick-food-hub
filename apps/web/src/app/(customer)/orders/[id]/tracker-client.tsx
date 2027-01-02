@@ -1,4 +1,5 @@
 'use client';
+import { realPhone } from '@/lib/brand-sample';
 import imageLoader from '@/lib/image-loader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -738,7 +739,7 @@ function CollectFromCard({ branch }: { branch: any }) {
         <p className="text-sm text-muted-foreground" translate="no">{address}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button asChild variant="outline" className="h-11"><a href={map} target="_blank" rel="noreferrer"><MapPin className="size-4" /> Open in Maps</a></Button>
-          {branch.phone && <Button asChild variant="outline" className="h-11"><a href={`tel:${branch.phone}`}><Phone className="size-4" /> Call the restaurant</a></Button>}
+          {realPhone(branch.phone) && <Button asChild variant="outline" className="h-11"><a href={`tel:${branch.phone}`}><Phone className="size-4" /> Call the restaurant</a></Button>}
         </div>
       </CardContent>
     </Card>

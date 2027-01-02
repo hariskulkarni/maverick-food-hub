@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { RATING_COUNT, earnedRating, isActiveRider } from '@/server/active-rider';
 import { ratingText } from '@/lib/rider-rating-text';
 import { prisma } from '@/server/db';
+import { formatIst } from '@/lib/ist';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -15,7 +16,7 @@ export const metadata = { title: 'Platform · Riders' };
 export const dynamic = 'force-dynamic';
 
 export default async function PlatformRidersPage() {
-  await requireCapability('riders:read');
+  const { user } = await requireCapability('riders:read');
   const [riders, applications, top] = await Promise.all([
     prisma.riderProfile.findMany({
       // This list goes to the browser: only the columns RidersExplorer shows, never a whole User row.
@@ -95,9 +96,14 @@ export default async function PlatformRidersPage() {
                     {a.preferredZone && <div className="text-xs text-muted-foreground">Zone preference: {a.preferredZone}</div>}
                     {a.restaurant && <div className="text-xs text-muted-foreground">Hint: wants to ride for {a.restaurant.name}</div>}
                     {a.notes && <p className="mt-2 text-sm" translate="no">{a.notes}</p>}
+                    <div className="mt-2 text-xs">
+                      {a.agreementVersion && a.agreementAt
+                        ? <><span>Rider agreement accepted</span>{' · '}<span>version {a.agreementVersion}</span>{' · '}<span>{formatIst(a.agreementAt, { dateStyle: 'medium', timeStyle: 'short' })}</span></>
+                        : 'Rider agreement not accepted yet'}
+                    </div>
                     <div className="text-[11px] text-muted-foreground mt-2">Applied {new Date(a.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</div>
                   </div>
-                  <PlatformRiderActions id={a.id} />
+                  {user.role === 'SUPER_ADMIN' && <PlatformRiderActions id={a.id} dateOfBirth={a.dateOfBirth?.toISOString().slice(0, 10) ?? ''} />}
                 </CardContent>
               </Card>
             ))}

@@ -18,7 +18,7 @@ const m = vi.hoisted(() => ({
   moduleFind: vi.fn(),
 }));
 
-vi.mock('@/server/rider-auth', () => ({ auth: async () => m.riderSession }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => m.riderSession, riderForbidden: async (r?: Response) => r ?? new Response('Forbidden', { status: 403 }) }));
 vi.mock('@/server/auth', () => ({ auth: async () => m.webSession }));
 vi.mock('@/server/tenancy', () => ({
   currentRestaurant: async () => m.restaurant,
@@ -29,7 +29,7 @@ vi.mock('@/server/rider-kyc-gate', () => ({ riderKycGate: async () => ({ enforce
 vi.mock('@/server/db', () => ({
   prisma: {
     user: { findUnique: m.userFind },
-    riderProfile: { update: m.profileUpdate, findUnique: async () => ({ id: 'rp1' }) },
+    riderProfile: { update: m.profileUpdate, findUnique: async () => ({ id: 'rp1', agreementVersion: RIDER_AGREEMENT.version }) },
     riderHeartbeat: { upsert: m.heartbeatUpsert },
     trainingModule: { findUnique: m.moduleFind, findUniqueOrThrow: m.moduleFind },
     $transaction: async (fn: any) => fn({}),
@@ -51,6 +51,7 @@ vi.mock('@/server/training/authoring', async (orig) => ({
   loadModuleForEditor: vi.fn(async () => ({ id: 'mod1' })),
 }));
 
+import { RIDER_AGREEMENT } from '@/lib/rider-consent';
 import { GET as riderList } from '@/app/api/rider/training/route';
 import { POST as riderQuiz } from '@/app/api/rider/training/[id]/quiz/route';
 import { GET as staffList } from '@/app/api/staff/training/route';

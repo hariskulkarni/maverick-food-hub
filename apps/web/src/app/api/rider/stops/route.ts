@@ -1,5 +1,5 @@
 /** POST /api/rider/stops { lat, lng } -> StopPlan: the rider's accepted orders in the best order, each pickup before its own drop. A body, so the rider's position stays out of access logs. */
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { planStops } from '@/server/geo/plan';
 import { IndiaPoint, privateJson, tooMany } from '@/server/geo/request';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const limited = await tooMany(req, 'rider-stops', session.user.id, 20);
   if (limited) return limited;
   const from = IndiaPoint.safeParse(await req.json().catch(() => null));

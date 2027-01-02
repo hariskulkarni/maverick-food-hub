@@ -1,9 +1,11 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { shiftGateBlockers } from '@/server/training/service';
 import { riderKycGate } from '@/server/rider-kyc-gate';
+import { ACCEPT_AGREEMENT } from '@/server/rider-eligibility';
+import { agreementMissing } from '@/lib/rider-consent';
 import { recordStatusEvents } from '@/server/rider-insights/status-events';
 import { getIntegrityConfig } from '@/server/rider-integrity/config';
 import { resetShiftCounters } from '@/server/rider-integrity/service';
@@ -15,15 +17,18 @@ const Body = z.object({ online: z.boolean() });
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const parsedBody = Body.safeParse(await req.json().catch(() => null));
   if (!parsedBody.success) return Response.json({ error: 'online must be true or false' }, { status: 400 });
   const { online } = parsedBody.data;
   if (online) {
     // KYC gate (platform setting riderKycGate, default ON): every required
-    // document approved and in date (+grace). Going OFFLINE is never blocked.
-    const rp = await prisma.riderProfile.findUnique({ where: { userId: session.user.id }, select: { id: true } });
+    // document approved and in date. Going OFFLINE is never blocked.
+    const rp = await prisma.riderProfile.findUnique({ where: { userId: session.user.id }, select: { id: true, agreementVersion: true } });
     if (!rp) return new Response('No rider profile', { status: 404 });
+    if (agreementMissing(rp.agreementVersion)) {
+      return Response.json({ error: 'agreement_required', message: ACCEPT_AGREEMENT, code: 'agreement/required' }, { status: 409 });
+    }
     const kyc = await riderKycGate(rp.id);
     if (!kyc.canGoOnline) {
       return Response.json(

@@ -149,8 +149,8 @@ export function RiderSettingsClient({ initial, initialImpact }: { initial: Rider
         <p>
           When on, a rider can only go online, claim an order from the pool, accept a batch invitation or be assigned by a
           restaurant when all four required documents — an identity document (Aadhaar or PAN), driving licence, vehicle RC and vehicle insurance — are
-          approved and not expired. An expired document still counts for 3 days (grace) so a renewal under review doesn&apos;t
-          strand the rider.
+          approved and not expired. A document counts up to and including its expiry date. A rider with a bicycle only needs the identity document.
+          An order that a rider already has can always be finished.
         </p>
         <p>
           When off, riders can work without approved KYC. Recommended: keep it on.

@@ -11,7 +11,7 @@ language: en
 
 The **Earnings** tab shows what you've made on completed deliveries. The amount you see when you claim an order never goes down for a completed delivery. When you confirm the delivery it is added to your earnings, together with any pay for waiting at the restaurant, time on the road or a trip target, where Flavrly pays these.
 
-If an order is cancelled after you picked it up, you get the cancellation pay set by Flavrly instead. It shows in **RECENT DELIVERIES** with **(cancelled)** after the code, and does not count as a delivery. See [How your pay for one order is worked out](help:rider-order-pay).
+If an order is cancelled after you picked it up, you get the cancellation pay set by Flavrly instead. It shows in **RECENT DELIVERIES** with **(cancelled)** after the code, and does not count as a delivery. A failed delivery that was not your fault shows with **(not delivered)** once the Flavrly team has approved the pay. See [How your pay for one order is worked out](help:rider-order-pay).
 
 ## Sections
 

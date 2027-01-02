@@ -4,7 +4,7 @@
  * across the entire platform. Optional ?lat=&lng= for distance ranking.
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { computeBasePayout } from '@/server/payouts';
 import { filterOrdersForRider, resolveDedicatedGroup } from '@/server/rider-sourcing';
@@ -14,7 +14,7 @@ import { releasedPreReadyOrderIds, PRE_READY_STATUSES } from '@/server/dispatch/
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   // Need riderType + dedicatedRestaurantId so the dispatch engine can decide
   // which orders this rider is actually eligible for.
   const profile = await prisma.riderProfile.findUnique({
@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
       dedicatedIds.includes(o.branch.restaurant.id)
         ? 'DEDICATED'
         : 'FLEET';
-    const payout = await computeBasePayout(o.id);
+    const payout = await computeBasePayout(o.id, { riderId: profile.id }); // the amount a claim fixes
     return {
       orderId: o.id,
       code: o.code,

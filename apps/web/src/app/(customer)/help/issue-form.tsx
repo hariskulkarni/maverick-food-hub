@@ -28,7 +28,9 @@ export function IssueForm({ orderId: initialOrderId }: { orderId: string }) {
         <p className="mt-2 text-sm">
           Your ticket number: <strong className="break-all font-mono">{ticketId}</strong>. Please keep it.
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">Our support team will look at it.</p>
+        <p className="mt-2 text-sm text-muted-foreground">We acknowledge every complaint within 24 hours and resolve it within 7 days.</p>
+        <p className="mt-3 text-sm font-medium">Your message</p>
+        <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground" translate="no">{description.trim()}</p>
         <Link href="/orders" className="mt-4 inline-flex h-11 items-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground">
           Back to my orders
         </Link>

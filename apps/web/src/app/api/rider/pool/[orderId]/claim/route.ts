@@ -7,7 +7,7 @@
  * in the same transaction as the assignment (P0-4).
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { AssignmentStatus, OrderStatus, Prisma } from '@prisma/client';
 import { computeBasePayout } from '@/server/payouts';
@@ -29,7 +29,7 @@ class OrderGone extends Error {}
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
   if (!profile || !profile.approvedAt) return new Response('Rider not approved', { status: 403 });
   if (!profile.isOnline) return new Response('Must be online to claim', { status: 400 });
@@ -57,9 +57,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ or
     return Response.json({ error: eligible.message, code: eligible.code }, { status: eligible.status });
   }
 
-  // Pass riderId so any rider-specific RiderPayoutOverride is applied at the
-  // moment of claim. Pool listings use the platform default so all riders see
-  // the same baseline; the personalised number is locked in at this point.
+  // The rider's own rate, tier and rating, as in the pool list; the amount is fixed from here on.
   const payout = await computeBasePayout(orderId, { riderId: profile.id });
   try {
     const assignment = await prisma.$transaction(async (tx) => {

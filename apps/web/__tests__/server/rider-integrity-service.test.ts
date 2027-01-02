@@ -9,6 +9,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const m = vi.hoisted(() => ({
   state: null as any, // RiderIntegrityState row (or null)
   profileUpdate: null as any, // last riderProfile.update data
+  paused: false,
+  told: [] as string[],
   spoofCreates: [] as any[],
   createManyCount: 0,
   config: { mockPingThreshold: 3, autoPauseOffers: false, gateOnlineOnFailed: false },
@@ -31,6 +33,11 @@ vi.mock('@/server/db', () => ({
         m.profileUpdate = data;
         return data;
       },
+      updateMany: async () => {
+        const count = m.paused ? 0 : 1;
+        m.paused = true;
+        return { count };
+      },
     },
     riderHeartbeat: { findUnique: async () => ({ lastLocationAt: m.lastLocationAt }) },
     riderSpoofEvent: {
@@ -46,6 +53,7 @@ vi.mock('@/server/db', () => ({
   },
 }));
 vi.mock('@/server/rider-integrity/config', () => ({ getIntegrityConfig: async () => m.config }));
+vi.mock('@/server/rider-messaging', () => ({ tellRider: async (_: string, text: string) => { m.told.push(text); } }));
 vi.mock('@/server/observability/hooks', () => ({ recordSpoofIncident: vi.fn() }));
 vi.mock('@/server/rider-integrity/play-integrity', () => ({ isPlayIntegrityConfigured: () => true }));
 
@@ -56,6 +64,8 @@ const mockPoints = (n: number) => Array.from({ length: n }, (_, i) => ({ lat: 12
 beforeEach(() => {
   m.state = null;
   m.profileUpdate = null;
+  m.paused = false;
+  m.told = [];
   m.spoofCreates = [];
   m.createManyCount = 0;
   m.config = { mockPingThreshold: 3, autoPauseOffers: false, gateOnlineOnFailed: false };
@@ -95,13 +105,19 @@ describe('auto-pause only when the setting is on', () => {
     m.config.autoPauseOffers = false;
     await runLocationIntegrity({ riderId: 'r1', timedPoints: mockPoints(3) });
     expect(m.profileUpdate).toMatchObject({ locationSuspect: true });
-    expect(m.profileUpdate.offersPaused).toBeUndefined();
+    expect(m.paused).toBe(false);
+    expect(m.told).toEqual([]);
   });
 
-  it('pauses offers when the setting is ON', async () => {
+  it('pauses offers when the setting is ON, and tells the rider once', async () => {
     m.config.autoPauseOffers = true;
     await runLocationIntegrity({ riderId: 'r1', timedPoints: mockPoints(3) });
-    expect(m.profileUpdate).toMatchObject({ locationSuspect: true, offersPaused: true });
+    expect(m.profileUpdate).toMatchObject({ locationSuspect: true });
+    expect(m.paused).toBe(true);
+    m.state = null;
+    await runLocationIntegrity({ riderId: 'r1', timedPoints: mockPoints(3) });
+    expect(m.told).toHaveLength(1);
+    expect(m.told[0]).toContain('false location');
   });
 });
 

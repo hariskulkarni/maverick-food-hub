@@ -13,6 +13,8 @@ const m = vi.hoisted(() => ({
   rows: [] as Row[],
   session: null as null | { user: { id: string; role: string } },
   approved: false,
+  cookie: undefined as string | undefined,
+  rider: null as string | null,
   audits: [] as { action: string; opts: any }[],
   seq: 0,
 }));
@@ -74,8 +76,12 @@ vi.mock('@/server/db', () => {
 vi.mock('@/server/auth', () => ({ auth: async () => m.session }));
 vi.mock('@/server/audit', () => ({ audit: async (action: string, opts: any) => { m.audits.push({ action, opts }); } }));
 vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => ({ ok: true }) }));
-vi.mock('@/lib/rider-consent', async (orig) => ({ ...(await orig<object>()), get RIDER_AGREEMENT_APPROVED() { return m.approved; } }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock('@/lib/rider-consent', async (orig) => {
+  const real = await orig<typeof import('@/lib/rider-consent')>();
+  return { ...real, get RIDER_AGREEMENT_APPROVED() { return m.approved; }, agreementMissing: (v: string) => m.approved && real.agreementMissing(v) };
+});
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => (name === 'flavrly_rider_agreement' && m.cookie ? { value: m.cookie } : undefined) }) }));
+vi.mock('@/server/rider-portal', () => ({ getRiderPortalState: async () => (m.rider ? { state: 'ok', rider: { agreementVersion: m.rider } } : { state: 'signed_out' }) }));
 vi.mock('server-only', () => ({}));
 
 import { NextRequest } from 'next/server';
@@ -246,13 +252,13 @@ describe('APK upload → publish → download', () => {
 
 describe('the rider agreement comes before the download', () => {
   const URL_ = 'https://flavrly.in/download/rider-app';
-  const get = (cookie?: string, query = '') => download(new NextRequest(URL_ + query, { headers: cookie ? { cookie } : {} }));
+  const get = (cookie?: string, query = '') => { m.cookie = cookie?.split('=')[1]; return download(new NextRequest(URL_ + query, { headers: cookie ? { cookie } : {} })); };
   const post = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
     acceptAndDownload(new NextRequest(URL_, { method: 'POST', body: new URLSearchParams(fields), headers: { host: 'flavrly.in', ...headers } }));
   const good = { agree: 'yes', version: RIDER_AGREEMENT.version };
   beforeEach(async () => {
     await publish(json('/api/platform/app-releases', { ...base, activate: true }));
-    m.audits = []; m.approved = true;
+    m.audits = []; m.approved = true; m.rider = null;
   });
 
   it('a direct link, an update link and an older acceptance all lead to the agreement', async () => {
@@ -270,6 +276,13 @@ describe('the rider agreement comes before the download', () => {
     expect(m.audits).toMatchObject([{ action: 'rider.agreement.download', opts: { entityId: RIDER_AGREEMENT.version } }]);
     const file = await get(res.headers.get('set-cookie')!.split(';')[0]);
     expect(file.headers.get('location')).toBe(base.downloadUrl);
+  });
+
+  it('a signed-in rider who accepted this version is not asked again', async () => {
+    m.rider = '2020-01-01';
+    expect((await get()).headers.get('location')).toContain('/rider-app?download=agreement');
+    m.rider = RIDER_AGREEMENT.version;
+    expect((await get()).headers.get('location')).toBe(base.downloadUrl);
   });
 
   it('no tick, another version or another site records nothing', async () => {

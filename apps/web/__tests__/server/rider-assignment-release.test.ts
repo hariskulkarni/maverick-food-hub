@@ -14,6 +14,7 @@ function fakeTx(status: AssignmentStatus | null) {
     },
     riderProfile: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     codCollection: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    orderStatusEvent: { count: vi.fn().mockResolvedValue(0) },
   } as any;
 }
 
@@ -24,7 +25,7 @@ describe('releaseAssignmentOnOrderClose', () => {
       m.pay.mockClear();
       const tx = fakeTx(AssignmentStatus.PICKED_UP);
       await expect(releaseAssignmentOnOrderClose(tx, 'o1', next)).resolves.toBe('r1');
-      expect(m.pay).toHaveBeenCalledTimes(next === OrderStatus.DELIVERY_FAILED ? 0 : 1); // a cancelled trip is paid, a failed one is not
+      expect(m.pay).toHaveBeenCalledTimes(next === OrderStatus.DELIVERY_FAILED ? 0 : 1); // a cancelled trip is paid, a failed one waits for staff
       expect(tx.riderAssignment.updateMany).toHaveBeenCalledWith({
         where: { id: 'a1', status: AssignmentStatus.PICKED_UP },
         data: { status: AssignmentStatus.CANCELLED },

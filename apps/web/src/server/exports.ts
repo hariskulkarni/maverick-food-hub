@@ -3,6 +3,7 @@ import { clampTwo } from '@/lib/utils';
 import { formatIst } from '@/lib/ist';
 import { FULFILLMENT_LABEL, itemLabel } from '@/lib/kot';
 import { staffCustomerName } from '@/lib/phone-order';
+import { publicFssai } from '@/lib/public-fssai';
 import { renderBillHtml } from '@/lib/bill-ticket';
 import type { Paper } from '@/lib/printers';
 import { localLogo, renderInvoicePdf } from './invoice-pdf';
@@ -117,9 +118,10 @@ const IST_STAMP: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit
 type Num = { toString(): string } | number;
 export interface InvoiceOrder {
   isTest?: boolean;
+  placedAt: Date;
   subtotal: Num; taxAmount: Num; deliveryFee: Num; packagingFee: Num; discountAmount: Num;
   walletApplied: Num; loyaltyApplied: Num; signupBonusApplied: Num; reservationDepositApplied: Num; total: Num;
-  branch: { name: string; line1: string; city: string; state: string | null; postalCode: string; fssaiLicenseNumber: string | null; taxRatePct: number;
+  branch: { name: string; line1: string; city: string; state: string | null; postalCode: string; fssaiLicenseNumber: string | null; fssaiExpiresOn: Date | null; fssaiCheckedOn: Date | null; taxRatePct: number;
     restaurant: { legalName: string | null; gstin: string | null } };
 }
 
@@ -128,7 +130,9 @@ const FOOD_SAC = '996331';
 
 /** Title, seller details and money lines of an invoice. The lines always add up to the total. */
 export function invoiceContent(o: InvoiceOrder): { title: string; seller: string[]; lines: [label: string, amount: number][]; total: number } {
-  const { restaurant } = o.branch;
+  const { restaurant, fssaiLicenseNumber, fssaiExpiresOn, fssaiCheckedOn } = o.branch;
+  // An old bill keeps the licence that was valid then.
+  const fssai = publicFssai(fssaiLicenseNumber, fssaiExpiresOn, fssaiCheckedOn, o.placedAt) ?? publicFssai(fssaiLicenseNumber, fssaiExpiresOn, fssaiCheckedOn);
   const gstin = restaurant.gstin?.trim() || null;
   const tax = Number(o.taxAmount);
   const taxable = clampTwo(Number(o.subtotal) - Number(o.discountAmount));
@@ -159,7 +163,7 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
       restaurant.legalName?.trim() ? `Legal name: ${restaurant.legalName.trim()}` : '',
       `${o.branch.line1}, ${o.branch.city}, ${[o.branch.state, o.branch.postalCode].filter(Boolean).join(' ')}`,
       gstin ? `GSTIN: ${gstin}   SAC: ${FOOD_SAC}` : '',
-      o.branch.fssaiLicenseNumber?.trim() ? `FSSAI licence: ${o.branch.fssaiLicenseNumber.trim()}` : '',
+      fssai ? `FSSAI licence: ${fssai}` : '',
     ].filter(Boolean),
     lines,
     total,

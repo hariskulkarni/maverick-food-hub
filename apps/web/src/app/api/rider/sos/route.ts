@@ -8,7 +8,7 @@
  *        `alert.delivery` says what each of those really did.
  * GET  — the rider's currently ACTIVE alert, or `{ active: null }`.
  */
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { ownAssignmentId, toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
 import { runSosRound, serializeRiderSos, SOS_RESPONSE_WAIT_MS } from '@/server/safety/sos';
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },
@@ -36,7 +36,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },

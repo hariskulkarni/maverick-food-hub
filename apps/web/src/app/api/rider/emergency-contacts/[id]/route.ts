@@ -8,7 +8,7 @@
  * Both verify ownership (contact.riderId === profile.id) and 404 otherwise.
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { EMERGENCY_PHONE_RE, toTrimmedString } from '@/server/rider-safety';
 
@@ -52,7 +52,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const { id } = await params;
   const owned = await resolveOwnedContact(session.user.id, id);
@@ -110,7 +110,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const { id } = await params;
   const owned = await resolveOwnedContact(session.user.id, id);

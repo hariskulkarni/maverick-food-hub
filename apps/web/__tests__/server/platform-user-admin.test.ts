@@ -19,6 +19,7 @@ const { db, auditFn, sec, hash } = vi.hoisted(() => ({
     otpAttempt: { updateMany: vi.fn() },
     totpRecoveryCode: { deleteMany: vi.fn(async () => ({ count: 10 })) },
     auditLog: { findMany: vi.fn() },
+    riderProfile: { updateMany: vi.fn() },
     $transaction: vi.fn(),
   },
   auditFn: vi.fn(async (..._a: any[]) => {}),

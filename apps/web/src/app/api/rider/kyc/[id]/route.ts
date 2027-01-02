@@ -6,7 +6,7 @@
  * goes through super-admin review.
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { removeKycFile } from '@/server/rider-deletion';
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },

@@ -49,7 +49,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     }),
     prisma.riderProfile.findUnique({
       where: { userId: id },
-      select: { id: true, isOnline: true, vehicleType: true, vehicleNumber: true, totalDeliveries: true, totalEarnings: true, rating: true, _count: RATING_COUNT, branch: { select: { name: true } } }
+      select: { id: true, isOnline: true, pausedAt: true, vehicleType: true, vehicleNumber: true, totalDeliveries: true, totalEarnings: true, rating: true, _count: RATING_COUNT, branch: { select: { name: true } } }
     })
   ]);
   if (!u) return new Response('Not found', { status: 404 });
@@ -79,7 +79,9 @@ const PatchBody = z.object({
   walletDelta: z.number().min(-100_000).max(100_000).optional(),
   walletNote: z.string().max(300).optional(),
   suspended: z.boolean().optional(),
-  suspendReason: z.string().max(300).optional()
+  suspendReason: z.string().max(300).optional(),
+  /** Riders only: stop the work, keep sign-in, pay and support. */
+  pause: z.boolean().optional()
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -141,6 +143,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data.suspended,
       data.suspendReason,
       { ip: clientIp(req), userAgent: req.headers.get('user-agent') },
+      { pause: data.pause },
     );
     if (!r.ok) return Response.json({ error: r.message, code: r.error }, { status: r.status });
     heldOrders = r.heldOrders;

@@ -23,7 +23,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     user: { findUnique: async () => ({ id: 'u1', createdAt: new Date() }) },
     riderProfile: {
-      findUnique: async ({ select }: any) => (select?.isOnline || select?.id ? { ...m.profile } : { ...m.profile }),
+      findUnique: async () => ({ ...m.profile, agreementVersion: (await import('@/lib/rider-consent')).RIDER_AGREEMENT.version }),
       update: async ({ data }: any) => { Object.assign(m.profile, data); return { ...m.profile }; },
     },
     riderHeartbeat: {

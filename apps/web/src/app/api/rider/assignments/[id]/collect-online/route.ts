@@ -22,7 +22,7 @@
  * be paid.
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { log } from '@/server/log';
 import { setRiderTold } from '@/server/rider-cod';
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!rl.ok) return rl.response;
 
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const { id } = await params;
   const assignment = await riderAssignment(id, session.user.id);
@@ -118,7 +118,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!rl.ok) return rl.response;
 
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const { id } = await params;
   const assignment = await riderAssignment(id, session.user.id);

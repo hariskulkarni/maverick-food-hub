@@ -6,7 +6,7 @@
  */
 import { NextRequest } from 'next/server';
 import { AssignmentStatus, PaymentMethod } from '@prisma/client';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { rateLimit } from '@/server/http/rate-limit';
 import { takeCashInstead } from '@/server/payments/cash-instead';
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!rl.ok) return rl.response;
 
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const { id } = await params;
   const a = await prisma.riderAssignment.findFirst({

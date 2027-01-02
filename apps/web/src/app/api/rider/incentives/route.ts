@@ -6,7 +6,7 @@
  * RiderIncentiveProgress, so the count is always up to the minute even before
  * the background job stamps the progress row.
  */
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { countDeliveriesSince, startOfDay, startOfWeek } from '@/server/rider-payments';
 
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },

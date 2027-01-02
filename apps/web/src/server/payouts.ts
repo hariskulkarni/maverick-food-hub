@@ -21,8 +21,7 @@
  * codHandlingFee} on top of the active platform DeliveryPayoutRule. The merge
  * is implemented in `mergeRule()`; resolution of the effective rule lives in
  * `getEffectivePayoutRule()`. When `computeBasePayout` is called without a
- * `riderId` (e.g. when previewing pool earnings before a rider has claimed)
- * the resolver falls back to the platform default — the public API behaviour
+ * `riderId` the resolver falls back to the platform default — the public API behaviour
  * for legacy callers is unchanged.
  */
 import { prisma } from './db';

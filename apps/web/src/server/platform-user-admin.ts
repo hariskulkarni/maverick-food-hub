@@ -10,7 +10,9 @@
  *   adminUnlock         — clear the password-login lockout + phone-OTP lockouts.
  *   adminSetRole        — change role (signs the user out).
  *   adminSetSuspended   — suspend / reinstate (suspend signs out and takes a rider
- *                         off their orders, server/rider-suspension.ts).
+ *                         off their orders, server/rider-suspension.ts). A rider can
+ *                         also only be paused: no work, but sign-in, pay and support
+ *                         stay open (server/rider-auth.ts auth).
  *   adminSignOut        — sign out everywhere: every UserSession revoked and
  *                         currentSessionId moved to a new revoked marker session,
  *                         so web JWTs, v2 rider tokens AND legacy (pre-sid)
@@ -35,6 +37,7 @@ import { parkSuspendedRiders } from './rider-suspension';
 import { recordLoginSuccess } from './2fa';
 import { isStaffTotpRole } from './user-totp';
 import { toIndianMobileE164 } from './phone';
+import { tellRider } from './rider-messaging';
 
 export const ADMIN_MIN_PASSWORD_LENGTH = 12;
 
@@ -219,28 +222,42 @@ export async function adminSetSuspended(
   suspended: boolean,
   reason: string | undefined,
   meta: ReqMeta = {},
+  opts: { pause?: boolean } = {},
 ): Promise<AdminResult<{ heldOrders: number }>> {
   const { target, error } = await loadTarget(actor, targetId);
   if (error) return error;
   if (suspended && target.role === Role.SUPER_ADMIN && (await isLastActiveSuperAdmin(target.id))) {
     return fail(409, 'last_super_admin', 'This is the last active super admin and cannot be suspended.');
   }
+  const isRider = target.role === Role.RIDER;
+  if (suspended && isRider && !reason?.trim()) return fail(400, 'reason_required', 'Write a reason. The rider can read it.');
+  const pause = suspended && isRider && !!opts.pause;
+  const now = new Date();
   const why = (reason ?? '').trim().slice(0, 300) || 'Suspended by platform admin';
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: target.id },
       data: suspended
-        ? { suspendedAt: new Date(), suspendedReason: why }
+        ? { suspendedAt: now, suspendedReason: why }
         : { suspendedAt: null, suspendedReason: null },
     });
-    if (suspended) await revokeAllSessions(tx, target.id, 'admin_suspended');
+    if (isRider) await tx.riderProfile.updateMany({ where: { userId: target.id }, data: { pausedAt: pause ? now : null } });
+    if (pause) {
+      // Rider tokens live on and are checked on every request. A customer-style web session knows no pause, so it ends.
+      await tx.userSession.updateMany({ where: { userId: target.id, revokedAt: null, client: null }, data: { revokedAt: now, revokedReason: 'rider_paused' } });
+      await tx.user.update({ where: { id: target.id }, data: { currentSessionId: null } });
+    } else if (suspended) await revokeAllSessions(tx, target.id, 'admin_suspended');
   });
   await audit(suspended ? 'platform.user.suspend' : 'platform.user.reinstate', {
     ...auditBase(actor, target.id, meta),
     before: { suspended: !!target.suspendedAt },
-    after: { suspended, reason: suspended ? why : null },
+    after: { suspended, reason: suspended ? why : null, ...(pause ? { pause } : {}) },
   }).catch(() => {});
-  if (!suspended || target.role !== Role.RIDER) return { ok: true, heldOrders: 0 };
+  if (!suspended || !isRider) return { ok: true, heldOrders: 0 };
+  if (pause) {
+    const profile = await prisma.riderProfile.findUnique({ where: { userId: target.id }, select: { id: true } });
+    if (profile) await tellRider(profile.id, `Your rider account is paused. Reason: ${why.replace(/[.\s]+$/, '')}. You cannot go online or get orders now. You can still see your pay and ask for a withdrawal. If you do not agree, answer here.`);
+  }
   // The suspension stands even if this fails: the live-ops scan repeats it every minute.
   const { held } = await parkSuspendedRiders(target.id).catch((e) => {
     log.error({ err: (e as Error).message, userId: target.id }, 'taking a suspended rider off their orders failed');

@@ -60,7 +60,7 @@ export const CLEAN_START: Record<Prisma.ModelName, Rule> = {
   // Riders
   RiderTripSummary: ALL, CallLog: ALL, CodCollection: ALL, BatchInvitation: ALL, RiderArrival: ALL, RiderAssignment: ALL,
   DeliveryLocationPing: ALL, RiderPayoutOverride: ALL, RiderHeartbeat: ALL, RiderStatusEvent: ALL, RiderDeviceSnapshot: ALL,
-  RiderDeviceSample: ALL, RiderSpoofEvent: ALL, RiderIntegrityState: ALL, RiderKycDocument: ALL, RiderPayout: ALL,
+  RiderDeviceSample: ALL, RiderSpoofEvent: ALL, RiderIntegrityState: ALL, RiderKycDocument: ALL, RiderBirthDate: ALL, RiderPayout: ALL,
   RiderIncentiveProgress: ALL, RiderEmergencyContact: ALL, SosAlert: ALL, RiderIncidentReport: ALL, TripShare: ALL, RiderShift: ALL,
   RiderPreferences: ALL, RiderReferral: ALL, RiderTrainingProgress: ALL, RiderSupportMessage: ALL, RiderSupportTicket: ALL,
   RiderConversationMessage: ALL, RiderConversation: ALL, RiderApplication: ALL, RiderProfile: ALL,

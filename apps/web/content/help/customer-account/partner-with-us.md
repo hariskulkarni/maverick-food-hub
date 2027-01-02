@@ -10,7 +10,7 @@ language: en
 ## List your restaurant
 
 1. Go to [Open your restaurant](/signup/restaurant).
-2. Fill in the application. Have your FSSAI licence number and its expiry date ready.
+2. Fill in the application. Have your FSSAI licence number and its expiry date, if it has one, ready.
 3. Our team reviews your application. Kitchens are usually approved in about a day.
 
 The last step of the form shows the standard commission and fees before you submit. Ask our team if you have questions.
@@ -18,8 +18,9 @@ The last step of the form shows the standard commission and fees before you subm
 ## Become a rider
 
 1. Go to [Become a rider](/signup/rider).
-2. If you like, choose a **Favourite restaurant**. It is only a hint for our team: you get orders from every restaurant. Enter your name and mobile number, choose your vehicle (Bike, Scooter, Bicycle or Car) and add your vehicle number. You can also note your availability or preferred zones.
-3. Tap **Apply**. Once the team approves you, you can see ready orders from restaurants in a shared pool and pick the ones that fit your route.
+2. If you like, choose a **Favourite restaurant**. It is only a hint for our team: you get orders from every restaurant. Enter your name, mobile number and date of birth (you must be 18 or older), choose your vehicle (Bike, Scooter, Bicycle or Car) and add your vehicle number. You can also note your availability or preferred zones.
+3. Read the rider agreement and tick **I have read this and I agree**.
+4. Tap **Apply**. Once the team approves you, you can see ready orders from restaurants in a shared pool and pick the ones that fit your route.
 
 Riders are paid per delivery. Peak-hour and rain bonuses may be added on top. Learn more about the rider app on the [rider app page](/rider-app).
 

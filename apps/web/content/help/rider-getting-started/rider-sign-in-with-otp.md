@@ -24,7 +24,8 @@ If the code doesn't arrive, tap **Didn't get it? Resend code**.
 
 - **No code arrives for your number.** Only registered rider numbers are sent a code (for privacy the app doesn't say whether a number is registered). Check the number, tap **Didn't get it? Resend code**, and if it still doesn't arrive, apply on the [Become a rider](/signup/rider) page or contact your operations team.
 - **"That code is incorrect or has expired."** Check the digits, or ask for a new code with **Resend code**.
-- **"This number is not a rider account."** Your rider account is suspended or blocked. Contact your operations team to find out why.
+- **"This number is not a rider account."** or **"Your account is suspended."** Your rider account is blocked. Contact your operations team to find out why.
+- **"Your account is paused."** You can sign in, but you cannot go online or get orders. The message shows the reason. You can still see your pay, ask for a withdrawal, write to us in **Messages** or **Help & Support**, and ask for your account to be deleted.
 - If you ask for codes too many times, the app tells you to wait before trying again.
 
 ## Staying signed in and signing out

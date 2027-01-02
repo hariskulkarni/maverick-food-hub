@@ -210,6 +210,7 @@ function TicketDrawer({
     const d = await r.json().catch(() => null);
     if (!r.ok) return toast.error(d?.error ?? 'Deletion failed');
     if (d.filesLeft > 0) toast.warning(`Account deleted, but ${d.filesLeft} document file(s) could not be removed. Run it again.`);
+    else if (d.openCases > 0) toast.warning('Account deleted. Open tickets, incidents and SOS alerts still hold the rider’s name and phone number. Close them, then run this again.');
     else toast.success('Account and documents deleted. Now close the ticket.');
   }
 
@@ -273,7 +274,7 @@ function TicketDrawer({
         <DrawerSection title="Account deletion">
           <div className="p-4 space-y-2">
             <p className="text-xs text-muted-foreground">
-              Super admin only. Refused while the rider has an active delivery or undeposited cash. Delivery and payout records stay.
+              Super admin only. Refused while the rider has an active delivery, undeposited cash, or a failed delivery without a decision on the pay. Delivery and payout records stay. The name, phone number and UPI ID are also taken out of closed tickets, incidents, SOS alerts, messages and referrals.
             </p>
             <Button size="sm" variant="destructive" onClick={completeDeletion} disabled={deleting}>
               {deleting && <Loader2 className="size-3.5 animate-spin" />} Delete account and documents

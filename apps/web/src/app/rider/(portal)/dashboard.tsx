@@ -4,6 +4,9 @@
  * week earnings and KYC gating — all from the same endpoints as the app.
  * Going online and running deliveries stay in the app (live GPS tracking).
  */
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import { googleDirectionsUrl } from '@/lib/geo/place';
 import Link from 'next/link';
 import { Smartphone, MapPin, Wallet, Navigation, CircleDot, ShieldAlert, CalendarClock, LifeBuoy, ChevronRight } from 'lucide-react';
@@ -53,6 +56,19 @@ export function Dashboard({ firstName, children }: { firstName: string | null; c
           <ChevronRight className="mt-0.5 size-4 shrink-0" />
         </Link>
       )}
+
+      {me.data?.agreement?.accepted === false && (
+        <Link href="/rider/agreement" className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm hover:bg-warning/15">
+          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning" />
+          <span className="flex-1">
+            <span className="font-semibold">Read and accept the rider agreement before you go online.</span>{' '}
+            <span>You can finish an order that you already have.</span>
+          </span>
+          <ChevronRight className="mt-0.5 size-4 shrink-0" />
+        </Link>
+      )}
+
+      {me.data?.dedicatedAskedBy && <DedicatedQuestion restaurant={me.data.dedicatedAskedBy} onDone={me.reload} />}
 
       {/* Online status — read-only on the web */}
       <Panel>
@@ -174,6 +190,32 @@ export function Dashboard({ firstName, children }: { firstName: string | null; c
 
       {children}
     </div>
+  );
+}
+
+function DedicatedQuestion({ restaurant, onDone }: { restaurant: { id: string; name: string }; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  async function answer(accept: boolean) {
+    setBusy(true);
+    try {
+      await riderApi('/api/rider/dedicated', { method: 'POST', body: { restaurantId: restaurant.id, accept } });
+      toast.success(accept ? 'Done. You now ride only for this restaurant.' : 'Done. Nothing changes for you.');
+      await onDone();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Panel title="Ride for one restaurant only?">
+      <p className="text-sm"><span translate="no" className="font-semibold">{restaurant.name}</span> asks you to ride only for them.</p>
+      <p className="mt-1 text-sm text-muted-foreground">If you accept, you get orders only from this restaurant or its group, and you hand cash from customers to the restaurant. You may say no. Nothing changes until you accept.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button className="min-h-11" disabled={busy} onClick={() => answer(true)}>Accept</Button>
+        <Button className="min-h-11" variant="outline" disabled={busy} onClick={() => answer(false)}>No, thank you</Button>
+      </div>
+    </Panel>
   );
 }
 

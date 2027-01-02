@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const rl = await rateLimit(req, { name: 'rider-token-refresh', limit: 30, windowMs: 60_000 });
   if (!rl.ok) return rl.response;
   const bearer = await readRiderBearer();
-  if (bearer.kind !== 'valid') return sessionExpiredResponse();
+  if (bearer.kind !== 'valid' && bearer.kind !== 'paused') return sessionExpiredResponse();
   let sid = bearer.claims.sid;
   if (!sid) {
     sid = await startRiderSession(bearer.user.id, 'rider-app', { userAgent: req.headers.get('user-agent'), ipAddress: clientIp(req.headers) });

@@ -230,6 +230,8 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           userId={u.id}
           suspendedAt={u.suspendedAt ?? null}
           suspendedReason={u.suspendedReason ?? null}
+          rider={u.role === 'RIDER'}
+          paused={!!u.suspendedAt && data.riderProfile?.pausedAt === u.suspendedAt}
           onChange={load}
         />
       </DrawerSection>
@@ -339,31 +341,36 @@ function SuspensionControl({
   userId,
   suspendedAt,
   suspendedReason,
+  rider,
+  paused,
   onChange
 }: {
   userId: string;
   suspendedAt: string | null;
   suspendedReason: string | null;
+  rider: boolean;
+  paused: boolean;
   onChange: () => void;
 }) {
   const isSuspended = Boolean(suspendedAt);
   const [reason, setReason] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lock, setLock] = useState(false);
 
-  async function setSuspended(next: boolean) {
+  async function setSuspended(next: boolean, pause = false, why = reason) {
     setBusy(true);
     const r = await fetch(`/api/platform/users/${userId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ suspended: next, ...(next ? { suspendReason: reason || undefined } : {}) })
+      body: JSON.stringify({ suspended: next, ...(next ? { suspendReason: why || undefined, pause } : {}) })
     });
     setBusy(false);
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       return toast.error(d.error || 'Could not update the account.');
     }
-    toast.success(next ? 'Account suspended — user is logged out everywhere' : 'Account reinstated');
+    toast.success(pause ? 'Rider paused. The rider got a message with the reason.' : next ? 'Account suspended — user is logged out everywhere' : 'Account reinstated');
     const { heldOrders } = await r.json().catch(() => ({}));
     if (heldOrders) toast.warning('This rider still has an order on the way. Open Live ops and choose another rider.', { duration: 15_000 });
     setReason('');
@@ -377,17 +384,22 @@ function SuspensionControl({
         <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
           <ShieldOff className="size-4 text-destructive mt-0.5 shrink-0" />
           <div>
-            <div className="font-medium text-destructive">Suspended</div>
+            <div className="font-medium text-destructive">{paused ? 'Paused' : 'Suspended'}</div>
             <div className="text-xs text-muted-foreground">
               Since {new Date(suspendedAt!).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
               {suspendedReason ? ` · ${suspendedReason}` : ''}
             </div>
-            <div className="text-[11px] text-muted-foreground mt-1">Login is blocked and active sessions were terminated.</div>
+            <div className="text-[11px] text-muted-foreground mt-1">{paused ? 'No orders. The rider can still sign in, see pay, ask for a withdrawal and write to support.' : 'Login is blocked and active sessions were terminated.'}</div>
           </div>
         </div>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => setSuspended(false)} className="text-success border-success/40 hover:bg-success/10">
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />} Reinstate account
         </Button>
+        {paused && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setSuspended(true, false, suspendedReason ?? '')} className="ml-2 text-destructive border-destructive/40 hover:bg-destructive/10">
+            <ShieldOff className="size-3.5" /> Block sign-in too
+          </Button>
+        )}
       </div>
     );
   }
@@ -399,18 +411,26 @@ function SuspensionControl({
       </div>
       {!confirming ? (
         <Button size="sm" variant="outline" onClick={() => setConfirming(true)} className="text-destructive border-destructive/40 hover:bg-destructive/10">
-          <ShieldOff className="size-3.5" /> Suspend account
+          <ShieldOff className="size-3.5" /> {rider ? 'Pause rider' : 'Suspend account'}
         </Button>
       ) : (
         <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 space-y-2">
           <div className="flex items-start gap-2 text-xs text-muted-foreground">
             <AlertTriangle className="size-4 text-destructive mt-0.5 shrink-0" />
-            <span>Suspending blocks all logins and force-logs the user out of every device immediately. This is reversible.</span>
+            {rider && !lock
+              ? <span>The rider goes offline and gets no orders. They can still sign in, see pay, ask for a withdrawal and write to support. They get a message with your reason.</span>
+              : <span>Suspending blocks all logins and force-logs the user out of every device immediately. This is reversible.</span>}
           </div>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (logged in audit trail)" className="h-9" />
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={rider ? 'Reason (the rider reads it)' : 'Reason (logged in audit trail)'} aria-label="Reason" maxLength={300} className="h-9" />
+          {rider && (
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} className="size-4" />
+              <span>Security problem: block sign-in too</span>
+            </label>
+          )}
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => setSuspended(true)} className="text-destructive border-destructive/40 hover:bg-destructive/10">
-              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldOff className="size-3.5" />} Confirm suspend
+            <Button size="sm" variant="outline" disabled={busy || (rider && !reason.trim())} onClick={() => setSuspended(true, rider && !lock)} className="text-destructive border-destructive/40 hover:bg-destructive/10">
+              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldOff className="size-3.5" />} {rider && !lock ? 'Confirm pause' : 'Confirm suspend'}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConfirming(false); setReason(''); }}>Cancel</Button>
           </div>

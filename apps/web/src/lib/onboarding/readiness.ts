@@ -5,6 +5,7 @@
  */
 import { hasMapPosition } from '@/lib/geo/place';
 import type { OnboardingStepKey } from './steps';
+import { fssaiBlocker } from '@/server/food-license';
 import { validateFssai, validateGstin, validateIndianPhone, validatePinCode } from './validators';
 
 export interface SnapshotBranch {
@@ -18,6 +19,7 @@ export interface SnapshotBranch {
   serviceRadiusKm: number;
   fssaiLicenseNumber: string | null;
   fssaiExpiresOn: Date | string | null;
+  fssaiCheckedOn: Date | string | null;
   /** OperatingHours rows saved (0 ⇒ the resolver treats the branch as always open). */
   hourRows: number;
   /** Days with an open window (a closed day is stored as openMin = closeMin = 0; overnight windows count). */
@@ -93,13 +95,15 @@ export function evaluateReadiness(s: ReadinessSnapshot, now: Date = new Date()):
 
   // ── FSSAI ──
   const fssaiBad = b.filter((x) => validateFssai(x.fssaiLicenseNumber));
-  const expired = b.filter((x) => !validateFssai(x.fssaiLicenseNumber) && x.fssaiExpiresOn && new Date(x.fssaiExpiresOn).getTime() < now.getTime());
+  const invalid = b.filter((x) => !validateFssai(x.fssaiLicenseNumber) && fssaiBlocker(x.fssaiLicenseNumber, x.fssaiExpiresOn, x.fssaiCheckedOn, now));
+  const expired = invalid.filter((x) => x.fssaiExpiresOn);
   add({
     key: 'fssai', label: 'Valid FSSAI licence for every branch', required: true, step: 'legal',
-    ok: !noBranch && fssaiBad.length === 0 && expired.length === 0,
+    ok: !noBranch && fssaiBad.length === 0 && invalid.length === 0,
     detail: noBranch ? 'Add a branch first — FSSAI licences are issued per premises.'
       : fssaiBad.length ? `Add a 14-digit FSSAI number for ${branchList(fssaiBad.map((x) => x.name))}.`
       : expired.length ? `The FSSAI licence for ${branchList(expired.map((x) => x.name))} has expired — upload the renewed one.`
+      : invalid.length ? `Add the end date of the FSSAI licence for ${branchList(invalid.map((x) => x.name))}, or the day you saw it as active on FoSCoS.`
       : 'Licence on file for every branch.',
   });
 

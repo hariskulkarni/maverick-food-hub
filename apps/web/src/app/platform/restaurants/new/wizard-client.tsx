@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { evaluateReadiness, type ReadinessResult } from '@/lib/onboarding/readiness';
 import { validateIndianPhone, validatePinCode } from '@/lib/onboarding/validators';
+import { FssaiValidity } from '@/components/fssai-validity';
 import { fssaiBlocker } from '@/server/food-license';
 import { RESERVED_RESTAURANT_SLUGS, generateTempPassword, isValidLatLng } from '@/server/restaurant-wizard';
 import { restaurantAddress, slugifyName } from '@/server/brands';
@@ -89,6 +90,7 @@ interface BranchState {
   packagingFee: number;
   fssaiLicenseNumber: string;
   fssaiExpiresOn: string;
+  fssaiCheckedOn: string;
   /** Create 11:00–23:00 hours for all 7 days (owner edits later). */
   defaultHours: boolean;
 }
@@ -243,6 +245,7 @@ function initialState(defaults: Defaults): WizardState {
       packagingFee: defaults.packagingFee,
       fssaiLicenseNumber: '',
       fssaiExpiresOn: '',
+      fssaiCheckedOn: '',
       defaultHours: true
     },
     staff: [
@@ -290,7 +293,7 @@ export function validateBranch(s: BranchState): string[] {
   if (!s.city.trim()) issues.push('City is required.');
   const pin = validatePinCode(s.postalCode);
   if (pin) issues.push(pin);
-  const fssai = fssaiBlocker(s.fssaiLicenseNumber, s.fssaiExpiresOn);
+  const fssai = fssaiBlocker(s.fssaiLicenseNumber, s.fssaiExpiresOn, s.fssaiCheckedOn);
   if (fssai) issues.push(fssai);
   if (!s.latitude.trim() || !s.longitude.trim() || !isValidLatLng(Number(s.latitude), Number(s.longitude))) {
     issues.push('Set the map position of the kitchen. Without it, no customer is in reach.');
@@ -462,6 +465,7 @@ export function WizardClient({ brands, unownedAdmins, defaults }: { brands: Bran
           longitude: state.branch.longitude.trim() === '' ? null : Number(state.branch.longitude),
           fssaiLicenseNumber: state.branch.fssaiLicenseNumber.replace(/\s+/g, ''),
           fssaiExpiresOn: state.branch.fssaiExpiresOn,
+          fssaiCheckedOn: state.branch.fssaiCheckedOn,
           hours: state.branch.defaultHours
             ? Array.from({ length: 7 }, (_, d) => ({ dayOfWeek: d, openMin: 11 * 60, closeMin: 23 * 60 }))
             : undefined,
@@ -881,7 +885,7 @@ function BranchStep({ state, dispatch, issues }: { state: BranchState; dispatch:
       </div>
       <div>
         <Label htmlFor="fssai-expiry">FSSAI valid until *</Label>
-        <Input id="fssai-expiry" type="date" value={state.fssaiExpiresOn} onChange={(e) => dispatch({ type: 'branch', patch: { fssaiExpiresOn: e.target.value } })} />
+        <FssaiValidity id="fssai-expiry" label="FSSAI valid until" fssaiExpiresOn={state.fssaiExpiresOn} fssaiCheckedOn={state.fssaiCheckedOn} onChange={(patch) => dispatch({ type: 'branch', patch })} />
       </div>
       <div className="flex items-start gap-3 pt-6">
         <Switch id="default-hours" checked={state.defaultHours} onCheckedChange={(v) => dispatch({ type: 'branch', patch: { defaultHours: v } })} />
@@ -1183,7 +1187,7 @@ function wizardReadiness(state: WizardState): ReadinessResult {
       latitude: state.branch.latitude !== '' && Number.isFinite(lat) ? lat : null,
       longitude: state.branch.longitude !== '' && Number.isFinite(lng) ? lng : null,
       serviceRadiusKm: state.branch.serviceRadiusKm,
-      fssaiLicenseNumber: state.branch.fssaiLicenseNumber.replace(/\s+/g, '') || null, fssaiExpiresOn: state.branch.fssaiExpiresOn || null,
+      fssaiLicenseNumber: state.branch.fssaiLicenseNumber.replace(/\s+/g, '') || null, fssaiExpiresOn: state.branch.fssaiExpiresOn || null, fssaiCheckedOn: state.branch.fssaiCheckedOn || null,
       hourRows: hours, openDays: hours, activeZones: 0,
     }],
     availableItems: 0, // starter-menu placeholders are created hidden until the owner reviews them

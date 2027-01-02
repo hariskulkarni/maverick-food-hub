@@ -26,7 +26,7 @@ Flavrly sets the rates and can change them. Some parts below may be set to zero,
 
 The total is then kept between a minimum and a maximum for each delivery.
 
-The amount on the pool card is the standard rate. Your own amount is on the delivery screen after you claim.
+The amount on the pool card is worked out with your own rate, tier and rating. It is fixed when you claim, and the delivery screen shows it.
 
 ## Added when you deliver
 
@@ -40,7 +40,8 @@ These are added only where Flavrly pays them.
 
 - **After you picked it up**: you get cancellation pay in place of the normal pay. It is a share of base pay, set by Flavrly. **RECENT DELIVERIES** on **Earnings** shows the order with **(cancelled)** after the code. It does not count as a delivery.
 - **Before you picked it up**: there is no pay.
-- **If you give up the pickup or mark the delivery failed**: there is no pay. See [When you can't complete a pickup or delivery](help:rider-cannot-complete-delivery).
+- **If the delivery fails after you picked it up**: the Flavrly team checks what happened. If it was not your fault, for example the customer could not be reached or the address was wrong, you get the full amount fixed for the order. **RECENT DELIVERIES** shows it with **(not delivered)** after the code. If it was your fault, there is no pay. You get a message either way.
+- **If you give up the pickup**: there is no pay. See [When you can't complete a pickup or delivery](help:rider-cannot-complete-delivery).
 
 ## Good to know
 

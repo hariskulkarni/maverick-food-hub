@@ -48,6 +48,7 @@ Open **Earnings > PAYMENTS > Cash in Hand**.
 - **CASH TO DEPOSIT**: cash you've collected (in full or in part) that hasn't been reconciled yet. Fleet riders hand it to the Flavrly team. If you don't know where, ask in a **Payment** ticket. Dedicated riders hand it to their own restaurant.
 - COD orders are grouped as **Still to collect**, **Cash in hand — deposit soon**, **Needs attention** and **Settled**.
 - Each row shows the order code, the time, the amount and a status: **To collect**, **Collected**, **Partial**, **Deposit pending**, **Mismatch**, **Reconciled** or **Waived**. If you collected a different amount than expected, the row also shows *Expected ₹…*.
+- After you hand cash to the Flavrly team, the order shows your receipt: the amount, the date and who took it. You also see your receipts at flavrly.in/rider, under **Earnings > Cash you handed in**. If a receipt is missing, raise a **Payment** ticket. Cash you give to your own restaurant has no Flavrly receipt.
 
 ## If you hold too much cash
 

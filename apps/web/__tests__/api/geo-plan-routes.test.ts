@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const h = vi.hoisted(() => ({ session: null as any, restaurant: { id: 'mine' } as any, rows: [] as any[], engine: vi.fn() }));
 vi.mock('@/server/auth', () => ({ auth: async () => h.session }));
-vi.mock('@/server/rider-auth', () => ({ auth: async () => h.session }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => h.session, riderForbidden: async () => new Response('Forbidden', { status: 403 }) }));
 vi.mock('@/server/tenancy', () => ({
   requireRestaurant: async () => { if (!h.restaurant) throw new Response('No restaurant for this user', { status: 404 }); return h.restaurant; },
   tenantAdminOrError: async () => (h.session.user.role === 'ADMIN' ? h.restaurant : new Response('no', { status: 403 }))

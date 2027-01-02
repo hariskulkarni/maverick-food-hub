@@ -17,7 +17,7 @@ KYC documents prove who you are and that your vehicle is road-legal. Flavrly kee
 - Vehicle RC
 - PAN Card (or Aadhaar)
 
-The driving licence, vehicle insurance and vehicle RC are all required.
+The driving licence, vehicle insurance and vehicle RC are all required for a bike, scooter or car. With a **bicycle** you only need the identity document. If you change from a bicycle to a motor vehicle, upload these papers again.
 
 ## How to upload a document
 
@@ -55,4 +55,5 @@ Older app versions show these in capital letters on the **Profile** tab, and **P
 - **My documents** also shows documents that are missing, and those that expire within 30 days.
 - PAN and driving licence numbers may be checked automatically against official records after they're submitted. Insurance and RC documents are reviewed by the Flavrly team.
 - When a document is replaced, it goes back to **Pending review** until it's reviewed again.
-- Driving licence, insurance and RC documents need an expiry date in the future.
+- Driving licence, insurance and RC documents need an expiry date in the future. A document counts up to and including that date. There are no extra days, but you can finish an order that you already have.
+- You must be 18 or older. The team compares your date of birth with your ID document before it approves you.

@@ -16,7 +16,8 @@ const ACTIVE: readonly AssignmentStatus[] = [AssignmentStatus.PENDING, Assignmen
  * When support fails or cancels an order, close the rider's still-active
  * assignment and give back the load slot taken at assignment time, so the
  * rider is free for new orders. A cancellation after pickup still pays the
- * rider the rule's cancellation share; a failed delivery does not.
+ * rider the rule's cancellation share. After a failed delivery, or "customer
+ * unreachable", staff decide about the full pay (decideFailedTrip).
  * Returns the released rider id, if any.
  */
 export async function releaseAssignmentOnOrderClose(
@@ -37,7 +38,10 @@ export async function releaseAssignmentOnOrderClose(
     data: { status: AssignmentStatus.CANCELLED },
   });
   if (closed.count === 0) return null;
-  if (a.status === AssignmentStatus.PICKED_UP && next !== OrderStatus.DELIVERY_FAILED) await payCancelledTrip(tx, a);
+  if (a.status === AssignmentStatus.PICKED_UP && next !== OrderStatus.DELIVERY_FAILED) {
+    const unreachable = await tx.orderStatusEvent.count({ where: { orderId, status: OrderStatus.CUSTOMER_UNREACHABLE } });
+    if (!unreachable) await payCancelledTrip(tx, a);
+  }
   await tx.riderProfile.updateMany({
     where: { id: a.riderId, currentLoad: { gt: 0 } },
     data: { currentLoad: { decrement: 1 } },

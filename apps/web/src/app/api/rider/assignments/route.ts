@@ -1,4 +1,4 @@
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { isDemoMode } from '@/lib/demo';
 import { staffCustomerName } from '@/lib/phone-order';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
   if (!profile) return Response.json([]);
   const list = await prisma.riderAssignment.findMany({

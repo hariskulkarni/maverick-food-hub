@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { headers, cookies } from 'next/headers';
 import { auth as sessionAuth } from './auth';
 import { prisma } from './db';
+import { isPausedRider } from './active-rider';
 import { Role } from '@prisma/client';
 import type { Session } from 'next-auth';
 
@@ -200,10 +201,12 @@ export type RiderBearer =
   | { kind: 'none' }
   | { kind: 'invalid' }
   | {
-      kind: 'valid';
+      /** 'paused': may sign in, but only the routes that ask for it let this rider through. */
+      kind: 'valid' | 'paused';
       claims: RiderTokenClaims;
       transport: 'bearer' | 'cookie';
       user: { id: string; role: Role; name: string | null; email: string | null; phone: string | null };
+      pause: { reason: string | null; since: Date } | null;
     };
 
 /**
@@ -230,13 +233,15 @@ export async function readRiderBearer(): Promise<RiderBearer> {
   if (transport === 'cookie' && claims.legacy) return { kind: 'invalid' };
   const u = await prisma.user.findUnique({
     where: { id: claims.userId },
-    select: { id: true, role: true, name: true, email: true, phone: true, suspendedAt: true, deletedAt: true, currentSessionId: true },
+    select: { id: true, role: true, name: true, email: true, phone: true, suspendedAt: true, suspendedReason: true, deletedAt: true, currentSessionId: true, riderProfile: { select: { pausedAt: true } } },
   });
   // role / suspension / deletion are re-checked on EVERY request, so a token
   // can't outlive a rider being deactivated, blocked or deleted.
-  if (!u || u.role !== Role.RIDER || u.suspendedAt || u.deletedAt) return { kind: 'invalid' };
+  if (!u || u.role !== Role.RIDER || u.deletedAt) return { kind: 'invalid' };
+  const pause = u.suspendedAt && isPausedRider(u) ? { reason: u.suspendedReason, since: u.suspendedAt } : null;
+  if (u.suspendedAt && !pause) return { kind: 'invalid' };
   if (!(await riderTokenActive(claims, u.currentSessionId))) return { kind: 'invalid' };
-  return { kind: 'valid', claims, transport, user: { id: u.id, role: u.role, name: u.name, email: u.email, phone: u.phone } };
+  return { kind: pause ? 'paused' : 'valid', pause, claims, transport, user: { id: u.id, role: u.role, name: u.name, email: u.email, phone: u.phone } };
 }
 
 /**
@@ -247,11 +252,15 @@ export async function readRiderBearer(): Promise<RiderBearer> {
  *   Bearer token / rider portal cookie valid + live + active RIDER → rider session
  *   Bearer token / rider cookie present but bad/expired/revoked/
  *     cross-site (cookie)                                         → null (clean 403, no fallback)
+ *   paused rider                                                  → null, unless `paused: true`
  *   neither                                                       → NextAuth cookie session
+ *
+ * `paused: true` belongs only on what a paused rider keeps: own status, pay, withdrawals, messages, support, deletion.
  */
-export async function auth(): Promise<Session | null> {
+export async function auth(opts: { paused?: boolean } = {}): Promise<Session | null> {
   const bearer = await readRiderBearer();
-  if (bearer.kind === 'valid') {
+  if (bearer.kind === 'paused' && !opts.paused) return null;
+  if (bearer.kind === 'valid' || bearer.kind === 'paused') {
     const u = bearer.user;
     return {
       user: { id: u.id, role: u.role, name: u.name ?? null, email: u.email ?? null, phone: u.phone ?? null, branchId: null }
@@ -263,6 +272,20 @@ export async function auth(): Promise<Session | null> {
   if (bearer.kind === 'invalid') return null;
   // No rider token at all → fall back to the NextAuth cookie session.
   return sessionAuth();
+}
+
+/**
+ * The refusal of a rider route. A paused rider gets the reason; the bare word "Forbidden" would make the
+ * installed app sign out.
+ */
+export async function riderForbidden(other: Response = new Response('Forbidden', { status: 403 })): Promise<Response> {
+  const bearer = await readRiderBearer();
+  if (bearer.kind !== 'paused') return other;
+  const reason = bearer.pause?.reason?.replace(/[.\s]+$/, '') ?? '';
+  return Response.json(
+    { error: 'rider_paused', message: `Your account is paused. Reason: ${reason}. You can still see your pay, ask for a withdrawal and write to support.` },
+    { status: 403 },
+  );
 }
 
 /** 401 body the native app recognises as "sign in again". */

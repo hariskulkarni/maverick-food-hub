@@ -1,14 +1,14 @@
 /** Platform approval of a public rider application never changes an existing account. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const m = vi.hoisted(() => ({ existing: null as any, legacy: null as any, created: null as any, calls: [] as string[] }));
+const m = vi.hoisted(() => ({ existing: null as any, legacy: null as any, dob: null as Date | null, created: null as any, calls: [] as string[] }));
 vi.mock('@/server/api-auth', () => ({ requireSuperAdminApi: async () => ({ user: { id: 'sa1', role: 'SUPER_ADMIN' } }) }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: async () => ({ ok: true }) } }));
 vi.mock('@/server/audit', () => ({ audit: vi.fn() }));
 vi.mock('@/server/db', () => ({
   prisma: {
     riderApplication: {
-      findUnique: async () => ({ id: 'app1', status: 'PENDING', phone: '9800000001', name: 'Test', vehicleType: 'BIKE' }),
+      findUnique: async () => ({ id: 'app1', status: 'PENDING', phone: '9800000001', name: 'Test', vehicleType: 'BIKE', dateOfBirth: m.dob }),
       update: async () => { m.calls.push('app.update'); },
     },
     user: {
@@ -22,8 +22,8 @@ vi.mock('@/server/db', () => ({
 }));
 
 import { POST } from '@/app/api/platform/rider-applications/[id]/approve/route';
-const post = () => POST({} as any, { params: Promise.resolve({ id: 'app1' }) });
-beforeEach(() => { m.existing = null; m.legacy = null; m.calls = []; });
+const post = (body = {}) => POST({ json: async () => body } as any, { params: Promise.resolve({ id: 'app1' }) });
+beforeEach(() => { m.existing = null; m.legacy = null; m.dob = new Date('1990-05-01'); m.calls = []; });
 
 describe('platform rider approval', () => {
   it.each(['SUPER_ADMIN', 'ADMIN', 'KITCHEN', 'CUSTOMER', 'RIDER'])('refuses a %s phone without writing', async (role) => {
@@ -40,5 +40,12 @@ describe('platform rider approval', () => {
     expect((await post()).status).toBe(200);
     expect(m.created).toMatchObject({ phone: '+919800000001', role: 'RIDER' });
     expect(m.calls).toEqual(['user.create', 'profile', 'app.update']);
+  });
+  it('refuses without a date of birth or under 18, and takes the date that staff enter', async () => {
+    m.dob = null;
+    expect((await post()).status).toBe(400);
+    expect((await post({ dateOfBirth: new Date().toISOString().slice(0, 10) })).status).toBe(400);
+    expect(m.calls).toEqual([]);
+    expect((await post({ dateOfBirth: '1990-05-01' })).status).toBe(200);
   });
 });
