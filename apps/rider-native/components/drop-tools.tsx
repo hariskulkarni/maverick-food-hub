@@ -61,6 +61,7 @@ const styles = StyleSheet.create({
   note: { fontSize: font.size.sm, color: colors.textMuted },
   code: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   button: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -70,5 +71,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  buttonText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.onPrimarySoft },
+  buttonText: { flexShrink: 1, fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.onPrimarySoft },
 });

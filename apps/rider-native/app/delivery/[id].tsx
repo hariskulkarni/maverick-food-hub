@@ -725,7 +725,7 @@ export default function DeliveryScreen() {
           </Pressable>
           <View style={styles.headerCenter}>
             <Text style={styles.headerCode}>{o.code}</Text>
-            <Text style={styles.headerSub}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.headerSub}>
               {itemCount} item{itemCount === 1 ? '' : 's'} · {rupees(o.total)} · {o.paidOnline ? 'Paid online' : 'Cash: collect at the door'}
             </Text>
           </View>

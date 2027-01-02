@@ -447,7 +447,7 @@ export default function ProfileScreen() {
                     </View>
                     <View style={[styles.kycBadge, { backgroundColor: c.bg }]}>
                       <Text style={[styles.kycBadgeText, { color: c.fg }]}>
-                        {d.status === 'PENDING' ? 'Pending review' : docName(d.status)}
+                        {d.status === 'PENDING' ? 'Pending review' : d.status.charAt(0).toUpperCase() + d.status.slice(1).toLowerCase()}
                       </Text>
                     </View>
                     {canView ? (

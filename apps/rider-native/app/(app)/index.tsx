@@ -259,7 +259,6 @@ export default function DashboardScreen() {
   const { position } = useRiderLocation({ orderId: pickTrackedOrderId(assignments), enabled: online && !toggling });
 
   const load = useCallback(async () => {
-    setError(null);
     const asked = switchCount.current;
     try {
       const meRes = await api.me();
@@ -271,6 +270,7 @@ export default function DashboardScreen() {
         // Start / retarget / stop background delivery tracking to match.
         void syncDeliveryTracking(list, meRes.online);
       }
+      setError(null);
       setMe(meRes);
       noteServerFields(meRes.deviceFields);
       setAssignments(list);
@@ -299,6 +299,14 @@ export default function DashboardScreen() {
       };
     }, [load])
   );
+
+  // No answer yet since the start of the app: ask again until the internet is back.
+  const unknown = !me && !!error;
+  useEffect(() => {
+    if (!unknown) return;
+    const id = setInterval(() => void load(), 10_000);
+    return () => clearInterval(id);
+  }, [unknown, load]);
 
   // Heartbeat — runs only while online. Each successful ping refreshes the
   // "last synced" stamp so the indicator visibly tracks the 30s loop.
@@ -511,59 +519,64 @@ export default function DashboardScreen() {
         ) : null}
         {me?.dedicatedAskedBy ? <DedicatedQuestion key={me.dedicatedAskedBy.id} restaurant={me.dedicatedAskedBy} onDone={load} /> : null}
 
-        {/* Online toggle */}
-        <View
-          style={[
-            styles.statusCard,
-            online ? styles.statusCardOnline : styles.statusCardOffline,
-          ]}
-        >
-          <View style={styles.statusLeft}>
+        {/* Not known before the first answer: the rider may be online, with an order. */}
+        {me ? (
+          <>
+            {/* Online toggle */}
             <View
-              style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]}
-            />
-            <View style={styles.statusTextWrap}>
-              <Text style={styles.statusTitle}>
-                {online ? "You're online" : "You're offline"}
-              </Text>
-              <Text style={styles.statusSubtitle}>
-                {online
-                  ? 'Receiving delivery requests'
-                  : 'Go online to start receiving orders'}
+              style={[
+                styles.statusCard,
+                online ? styles.statusCardOnline : styles.statusCardOffline,
+              ]}
+            >
+              <View style={styles.statusLeft}>
+                <View
+                  style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]}
+                />
+                <View style={styles.statusTextWrap}>
+                  <Text style={styles.statusTitle}>
+                    {online ? "You're online" : "You're offline"}
+                  </Text>
+                  <Text style={styles.statusSubtitle}>
+                    {online
+                      ? 'Receiving delivery requests'
+                      : 'Go online to start receiving orders'}
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={online}
+                onValueChange={toggleOnline}
+                disabled={toggling || !!me?.paused}
+                accessibilityLabel="Online"
+                trackColor={{ false: colors.textMuted, true: colors.success }}
+                thumbColor={colors.white}
+              />
+            </View>
+            {!online && kycGate && !kycGate.canGoOnline && kycGate.message ? (
+              <Pressable style={styles.kycGate} onPress={() => router.push('/kyc')} accessibilityRole="button">
+                <Ionicons name="document-text-outline" size={18} color={colors.dangerText} />
+                <Text style={styles.kycGateText}>{kycGate.message}</Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.dangerText} />
+              </Pressable>
+            ) : null}
+
+            {/* Last-synced indicator — makes the 30s heartbeat visibly alive. */}
+            <View style={styles.syncRow}>
+              <View
+                style={[
+                  styles.syncDot,
+                  { backgroundColor: online ? colors.success : colors.textMuted },
+                ]}
+              />
+              <Text style={styles.syncText}>
+                {lastSyncedAt
+                  ? `Synced ${relativeTime(lastSyncedAt, now)}`
+                  : 'Waiting for first sync…'}
               </Text>
             </View>
-          </View>
-          <Switch
-            value={online}
-            onValueChange={toggleOnline}
-            disabled={toggling || !!me?.paused}
-            accessibilityLabel="Online"
-            trackColor={{ false: colors.textMuted, true: colors.success }}
-            thumbColor={colors.white}
-          />
-        </View>
-        {!online && kycGate && !kycGate.canGoOnline && kycGate.message ? (
-          <Pressable style={styles.kycGate} onPress={() => router.push('/kyc')} accessibilityRole="button">
-            <Ionicons name="document-text-outline" size={18} color={colors.dangerText} />
-            <Text style={styles.kycGateText}>{kycGate.message}</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.dangerText} />
-          </Pressable>
+          </>
         ) : null}
-
-        {/* Last-synced indicator — makes the 30s heartbeat visibly alive. */}
-        <View style={styles.syncRow}>
-          <View
-            style={[
-              styles.syncDot,
-              { backgroundColor: online ? colors.success : colors.textMuted },
-            ]}
-          />
-          <Text style={styles.syncText}>
-            {lastSyncedAt
-              ? `Synced ${relativeTime(lastSyncedAt, now)}`
-              : 'Waiting for first sync…'}
-          </Text>
-        </View>
 
         {error ? (
           <Pressable onPress={() => void onRefresh()} accessibilityRole="button" style={styles.errorButton}>
@@ -573,28 +586,32 @@ export default function DashboardScreen() {
         ) : null}
 
         {/* Current delivery */}
-        <Text style={styles.sectionLabel}>{assignments.length > 1 ? 'CURRENT DELIVERIES' : 'CURRENT DELIVERY'}</Text>
-        {assignments.length > 1 ? <StopList assignments={assignments} rider={position} /> : null}
-        {assignments.length > 0 ? (
-          assignments.map((a) => (
-            <Pressable
-              key={a.id}
-              onPress={() => router.push({ pathname: '/delivery/[id]', params: { id: a.id } })}
-              accessibilityRole="button"
-            >
-              <AssignmentCard a={a} />
-            </Pressable>
-          ))
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>No active delivery</Text>
-            <Text style={styles.emptyBody}>
-              {online
-                ? "You're all caught up. New orders will show up here as they come in."
-                : 'Go online above to start receiving delivery requests.'}
-            </Text>
-          </View>
-        )}
+        {me ? (
+          <>
+            <Text style={styles.sectionLabel}>{assignments.length > 1 ? 'CURRENT DELIVERIES' : 'CURRENT DELIVERY'}</Text>
+            {assignments.length > 1 ? <StopList assignments={assignments} rider={position} /> : null}
+            {assignments.length > 0 ? (
+              assignments.map((a) => (
+                <Pressable
+                  key={a.id}
+                  onPress={() => router.push({ pathname: '/delivery/[id]', params: { id: a.id } })}
+                  accessibilityRole="button"
+                >
+                  <AssignmentCard a={a} />
+                </Pressable>
+              ))
+            ) : (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>No active delivery</Text>
+                <Text style={styles.emptyBody}>
+                  {online
+                    ? "You're all caught up. New orders will show up here as they come in."
+                    : 'Go online above to start receiving delivery requests.'}
+                </Text>
+              </View>
+            )}
+          </>
+        ) : null}
 
         {/* Surge — renders nothing when there's no live surge */}
         <View style={styles.surgeSlot}>
