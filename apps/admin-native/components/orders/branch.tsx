@@ -60,7 +60,7 @@ export function BranchCard({ branch: b, onChanged }: { branch: BranchNow; onChan
           <Button kind="success" icon="play" title="Resume orders" busy={busy} onPress={() => void send('unpause')} />
         </>
       ) : b.state !== 'off' && (
-        <Button kind={b.state === 'open' ? 'danger' : 'outline'} icon="pause" title="Pause orders" onPress={() => setOpen(true)} />
+        <Button kind="outline" icon="pause" title="Pause orders" onPress={() => setOpen(true)} />
       )}
       <Sheet open={open} onClose={() => setOpen(false)} title="Pause orders" busy={busy}>
         <Txt v="strong" translate="no">{b.name}</Txt>

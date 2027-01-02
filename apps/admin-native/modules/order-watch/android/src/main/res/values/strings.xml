@@ -28,6 +28,8 @@
   <string name="orderwatch_approval_body">Open Approvals to decide.</string>
   <string name="orderwatch_signin_title">Order alerts are off: sign in again</string>
   <string name="orderwatch_signin_body">New orders do not ring on this phone until you sign in.</string>
+  <string name="orderwatch_ending_title">Your sign-in on this phone ends soon</string>
+  <string name="orderwatch_ending_body">On %1$s it ends, and new orders stop ringing here. Open the app to go on.</string>
   <string name="orderwatch_refused_title">Order alerts are off</string>
   <string name="orderwatch_refused_body">This account gets no order alerts.</string>
   <string name="orderwatch_test_title">Test alert</string>

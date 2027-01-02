@@ -8,6 +8,10 @@ export function describeUserAgent(ua: string | null | undefined): string {
   if (!ua || !ua.trim()) return 'Unknown device';
   const s = ua;
 
+  // "FlavrlyAdmin/1.0.0 (Android 15; Pixel 9)"
+  const app = s.match(/^FlavrlyAdmin\/\S+ \((.*?); (.*)\)$/);
+  if (app) return `Flavrly Admin app on ${app[2]} (${app[1].trim()})`;
+
   // Browser (most specific first).
   let browser = '';
   if (/\bEdg(?:e|A|iOS)?\//.test(s)) browser = 'Edge';

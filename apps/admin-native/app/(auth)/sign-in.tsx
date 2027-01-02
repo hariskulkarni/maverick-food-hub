@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Chips, Field, Txt, useFeedback } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { setUnlocked } from '@/lib/app-lock';
+import { setUnlocked, useSecret } from '@/lib/app-lock';
 import { APP_LANGS, setLang, useLang } from '@/lib/i18n';
 import { clearSignInNotice, signInWithPassword, useSession, useSignInNotice } from '@/lib/session';
 import { radius, space, useTheme } from '@/lib/theme';
@@ -26,6 +26,7 @@ export default function SignIn() {
   const { reload } = useSession();
   const notice = useSignInNotice();
   const lang = useLang();
+  useSecret('sign-in');
 
   const [step, setStep] = useState<Step>('password');
   const [busy, setBusy] = useState(false);

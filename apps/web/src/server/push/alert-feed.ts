@@ -16,7 +16,8 @@ const MAX = 50;
 export interface FeedAlert {
   /** The same as in a push about it. */
   key: string;
-  kind: Exclude<AlertKind, 'other'>;
+  /** 'session': the sign-in on this phone ends within a day (the route adds it). */
+  kind: Exclude<AlertKind, 'other'> | 'session';
   /** Page of the website; the app opens its own screen for it. */
   path: string;
   code?: string;

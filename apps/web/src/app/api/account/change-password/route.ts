@@ -52,6 +52,8 @@ export async function POST(req: NextRequest) {
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: false } });
     await revokeOtherSessions(tx, user.id, keepId, 'password_changed');
+    // The phone that asks stays signed in, but its saved login was made with the old password.
+    if (keepId) await tx.userSession.updateMany({ where: { id: keepId }, data: { savedHash: null } });
   });
 
   await audit('account.password.change', {

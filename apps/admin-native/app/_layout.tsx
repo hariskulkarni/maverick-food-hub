@@ -17,7 +17,7 @@ import { AlertsHost } from '@/components/alerts/host';
 import { Button, FeedbackProvider, Txt } from '@/components/ui';
 import { FullPage, LockGate, UpdateGate } from '@/components/shell/gates';
 import { useGo } from '@/components/shell/go';
-import { useUnlocked, useLockWanted } from '@/lib/app-lock';
+import { lockOn, useLock, useUnlocked } from '@/lib/app-lock';
 import { useLang } from '@/lib/i18n';
 import { clearLink, screenFor, useWaitingLink } from '@/lib/open-link';
 import { isPlatform, SessionProvider, useSession, useStartError } from '@/lib/session';
@@ -33,8 +33,8 @@ function LinkOpener() {
   const go = useGo();
   const link = useWaitingLink();
   const unlocked = useUnlocked();
-  const wanted = useLockWanted();
-  const open = unlocked || !wanted;
+  const lock = useLock();
+  const open = unlocked || !lockOn(lock);
   useEffect(() => {
     if (!link || !me || !open) return;
     const screen = screenFor(link, me);

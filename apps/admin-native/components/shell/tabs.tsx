@@ -55,7 +55,8 @@ export function TabButton({ area, on, grow, onPress }: { area: Area; on: boolean
   return (
     <Tap feel="select" onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={count ? `${t(label)}, ${count}` : label}
       style={{ flex: grow ? 1 : undefined, minWidth: TOUCH, minHeight: 60, paddingVertical: space.xs, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radius.md }}>
-      <View style={{ paddingHorizontal: space.lg, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: on ? c.primarySoft : 'transparent' }}>
+      {/* The key: Android draws square corners when a colour comes to a view that had none. */}
+      <View key={on ? 'on' : 'off'} style={{ paddingHorizontal: space.lg, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: on ? c.primarySoft : 'transparent' }}>
         <Ionicons name={on ? filled(area.icon) : area.icon} size={22} color={on ? c.onPrimarySoft : c.muted} />
         {count > 0 && <View style={{ position: 'absolute', top: -3, right: 2 }}><Count n={count} /></View>}
       </View>

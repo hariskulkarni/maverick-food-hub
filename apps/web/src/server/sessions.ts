@@ -23,6 +23,8 @@ import { Role } from '@prisma/client';
 import { prisma } from './db';
 
 export const KITCHEN_SESSION_CAP = 5;
+/** UserSession.revokedReason of a row whose saved login was used: the next row of that phone replaces it. */
+export const RENEWED = 'renewed';
 
 /** UserSession.client of the Flavrly Admin app. */
 export const ADMIN_APP_CLIENT = 'admin-app';
@@ -33,6 +35,13 @@ export const ADMIN_APP_ROLES: readonly Role[] = [Role.ADMIN, Role.SUPER_ADMIN, R
  * account's two slots is replaced; it never lets anybody in and never allows a third session.
  */
 export const isAdminAppAgent = (userAgent: string | null | undefined) => /^FlavrlyAdmin\//.test(userAgent ?? '');
+
+/** An app session, and the saved login that goes with it, ends this long after the last full sign-in … */
+export const APP_MAX_MS = 30 * 86_400_000;
+/** … or after this long without an unlock. The order watch renews the cookie, but not this. */
+export const APP_IDLE_MS = 7 * 86_400_000;
+export const appSessionEnd = (s: { createdAt: Date; signedInAt: Date | null; usedAt: Date | null }) =>
+  new Date(Math.min(+(s.signedInAt ?? s.createdAt) + APP_MAX_MS, +(s.usedAt ?? s.createdAt) + APP_IDLE_MS));
 
 export interface NewSessionMeta {
   userAgent?: string | null;
@@ -60,7 +69,7 @@ export async function startSession(userId: string, meta: NewSessionMeta = {}): P
           data: { revokedAt: now, revokedReason: 'superseded' },
         });
         return tx.userSession.create({
-          data: { userId, client: ADMIN_APP_CLIENT, userAgent: meta.userAgent, ipAddress: meta.ipAddress ?? null },
+          data: { userId, client: ADMIN_APP_CLIENT, userAgent: meta.userAgent, ipAddress: meta.ipAddress ?? null, signedInAt: now, usedAt: now },
         });
       }
       // KITCHEN keeps the tablets used most recently; everybody else is single device.
@@ -112,8 +121,8 @@ export async function isSessionActive(userId: string, sid: string | undefined | 
     if (!row || row.userId !== userId || row.revokedAt || row.client) return false;
   } else if (user.currentSessionId !== sid) {
     if (!ADMIN_APP_ROLES.includes(user.role)) return false;
-    const row = await prisma.userSession.findUnique({ where: { id: sid }, select: { userId: true, revokedAt: true, client: true } });
-    if (!row || row.userId !== userId || row.revokedAt || row.client !== ADMIN_APP_CLIENT) return false;
+    const row = await prisma.userSession.findUnique({ where: { id: sid }, select: { userId: true, revokedAt: true, client: true, createdAt: true, signedInAt: true, usedAt: true } });
+    if (!row || row.userId !== userId || row.revokedAt || row.client !== ADMIN_APP_CLIENT || +appSessionEnd(row) <= Date.now()) return false;
   }
   // Touch lastSeenAt opportunistically (fire-and-forget, never blocks auth).
   prisma.userSession.update({ where: { id: sid }, data: { lastSeenAt: new Date() } }).catch(() => {});
@@ -152,22 +161,29 @@ export async function revokeOtherSessions(tx: Pick<typeof prisma, 'userSession' 
 export async function listSessions(userId: string, limit = 20) {
   const [rows, user] = await Promise.all([
     prisma.userSession.findMany({
-      where: { userId },
+      // 'renewed': the saved login of a phone went on in a newer row, so this was no sign-out.
+      where: { userId, OR: [{ revokedReason: null }, { revokedReason: { not: RENEWED } }] },
       orderBy: { createdAt: 'desc' },
       take: limit,
-      select: { id: true, client: true, userAgent: true, ipAddress: true, createdAt: true, lastSeenAt: true, revokedAt: true },
+      select: { id: true, client: true, userAgent: true, ipAddress: true, createdAt: true, lastSeenAt: true, revokedAt: true, signedInAt: true, usedAt: true, savedHash: true },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { currentSessionId: true, role: true } }),
   ]);
-  return rows.map((r) => ({
-    id: r.id,
-    userAgent: r.userAgent,
-    ipAddress: r.ipAddress,
-    createdAt: r.createdAt,
-    lastSeenAt: r.lastSeenAt,
-    active: r.revokedAt === null && (user?.role === Role.KITCHEN || r.client === ADMIN_APP_CLIENT || r.id === user?.currentSessionId),
-    revokedAt: r.revokedAt,
-  }));
+  return rows.map((r) => {
+    const app = r.client === ADMIN_APP_CLIENT;
+    const active = r.revokedAt === null && (user?.role === Role.KITCHEN || (app ? +appSessionEnd(r) > Date.now() : r.id === user?.currentSessionId));
+    return {
+      id: r.id,
+      userAgent: r.userAgent,
+      ipAddress: r.ipAddress,
+      createdAt: r.signedInAt ?? r.createdAt,
+      lastSeenAt: r.lastSeenAt,
+      active,
+      /** A phone that gets back in with an unlock: when that was last used. */
+      savedLoginUsedAt: active && app && r.savedHash ? r.usedAt : null,
+      revokedAt: r.revokedAt,
+    };
+  });
 }
 
 /** Rider token surfaces (UserSession.client). */

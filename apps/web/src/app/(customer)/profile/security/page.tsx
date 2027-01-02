@@ -34,6 +34,7 @@ export default async function SecurityPage() {
     active: s.active,
     current: s.id === session.sid,
     revoked: s.revokedAt !== null,
+    savedLoginUsedAt: s.savedLoginUsedAt?.toISOString() ?? null,
   }));
 
   return (

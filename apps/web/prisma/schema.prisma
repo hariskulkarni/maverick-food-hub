@@ -388,6 +388,11 @@ model UserSession {
   // "rider-app" (native app, one phone at a time) or "rider-web" (the /rider
   // portal). null = NextAuth web login / admin marker rows (single-session).
   client        String?
+  // Flavrly Admin app only (server/saved-login.ts): the last sign-in with password and authenticator, the last time
+  // the person unlocked the app, and the SHA-256 of the saved login of that phone.
+  signedInAt    DateTime?
+  usedAt        DateTime?
+  savedHash     String?   @unique
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   staffDevices StaffDevice[]

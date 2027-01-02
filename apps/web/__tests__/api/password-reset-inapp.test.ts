@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const { db, audit, authMock, argon } = vi.hoisted(() => {
   const db: any = {
-    user: { findUnique: vi.fn(), update: vi.fn(async () => ({})) },
+    user: { findUnique: vi.fn(), update: vi.fn(async () => ({})), updateMany: vi.fn(async () => ({ count: 1 })) },
     userSession: { updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn(async () => ({ id: 'marker-1' })) },
   };
   db.$transaction = vi.fn(async (cb: any) => cb(db));
@@ -129,6 +129,7 @@ describe('POST /api/account/change-password', () => {
     db.user.findUnique.mockResolvedValue({ id: 'u1', role: 'KITCHEN', passwordHash: 'oldhash', currentSessionId: 'sess-cur', deletedAt: null });
     expect((await changePw(req({ currentPassword: 'old-password-123', newPassword: NEW }))).status).toBe(200);
     expect(db.userSession.updateMany.mock.calls[0][0].where).toEqual({ userId: 'u1', revokedAt: null });
+    expect(db.user.updateMany).toHaveBeenCalledWith({ where: { id: 'u1', currentSessionId: { not: null } }, data: { currentSessionId: null } });
   });
 
   it('correct -> updates hash, keeps current session, revokes others, no password in audit/response', async () => {
@@ -141,6 +142,10 @@ describe('POST /api/account/change-password', () => {
     const rev = db.userSession.updateMany.mock.calls[0][0];
     expect(rev.where).toMatchObject({ userId: 'u1', revokedAt: null, id: { not: 'sess-cur' } });
     expect(rev.data.revokedReason).toBe('password_changed');
+    // The pointer is cleared when it named one of the sessions that ended, never when it names the kept one.
+    expect(db.user.updateMany).toHaveBeenCalledWith({ where: { id: 'u1', currentSessionId: { not: 'sess-cur' } }, data: { currentSessionId: null } });
+    // The kept session loses its saved login: that one was made with the old password.
+    expect(db.userSession.updateMany).toHaveBeenLastCalledWith({ where: { id: 'sess-cur' }, data: { savedHash: null } });
     expect((audit.mock.calls as any[])[0][0]).toBe('account.password.change');
     const a = JSON.stringify(audit.mock.calls);
     expect(a).not.toContain(NEW);

@@ -16,6 +16,7 @@ import { saidBy, setPicked, useMenu, usePicked } from '@/lib/menu';
 import { dishCount, filterChips, listRows, shownDishes, type Category, type Dish, type Filter, type ListRow } from '@/lib/menu-rules';
 import { radius, space, useTheme } from '@/lib/theme';
 
+const EDGE = { paddingHorizontal: space.lg };
 const TOOLS = [
   { path: '/r/menu/categories', icon: 'reorder-three-outline', title: 'Categories', sub: 'Add, rename, order, hours' },
   { path: '/r/menu/add-many', icon: 'duplicate-outline', title: 'Add many dishes', sub: 'Type or paste a list' },
@@ -65,9 +66,10 @@ export default function MenuScreen() {
 
   const open = useCallback((d: Dish) => router.push({ pathname: '/r/menu/dish', params: { id: d.id } }), [router]);
   const renderItem = useCallback(({ item }: { item: ListRow }) => item.type === 'category'
-    ? <CategoryHead row={item} onChange={setCategory} onOpen={(id) => router.push({ pathname: '/r/menu/category', params: { id } })} />
-    : <DishRow dish={item.dish} selecting={selecting} on={chosen.has(item.dish.id)} onOpen={open} onPick={pick} onChange={setDish}
-        onHold={(d) => { haptic.longPress(); setPicked([d.id]); }} />,
+    // The list takes no side space for the heading it keeps at the top, so each row brings its own.
+    ? <View style={EDGE}><CategoryHead row={item} onChange={setCategory} onOpen={(id) => router.push({ pathname: '/r/menu/category', params: { id } })} /></View>
+    : <View style={EDGE}><DishRow dish={item.dish} selecting={selecting} on={chosen.has(item.dish.id)} onOpen={open} onPick={pick} onChange={setDish}
+        onHold={(d) => { haptic.longPress(); setPicked([d.id]); }} /></View>,
   [setCategory, router, selecting, chosen, open, pick, setDish]);
 
   const addDish = () => {
@@ -118,9 +120,9 @@ export default function MenuScreen() {
         <FlashList
           data={rows} renderItem={renderItem} keyExtractor={(r) => r.key} getItemType={(r) => r.type} stickyHeaderIndices={sticky}
           extraData={renderItem} refreshing={load.refreshing} onRefresh={load.refresh} onScroll={onQuickScroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: QUICK_SPACE }}
+          contentContainerStyle={{ paddingBottom: QUICK_SPACE }}
           ListHeaderComponent={
-            <View style={{ gap: space.sm }}>
+            <View style={{ ...EDGE, gap: space.sm }}>
               {menu.novaryq && <Note tone="info">Your menu is managed in Novaryq: names, prices and availability of linked dishes sync here automatically. You can still edit photos, descriptions, sizes and add-ons, and dishes that are only on Flavrly.</Note>}
               {unpriced > 0 && filter !== 'noprice' && (
                 <Tap onPress={() => { setSearch(''); setCategoryId(null); setFilter('noprice'); }} accessibilityLabel={`${dishCount(unpriced)} without a price. Show them`}>

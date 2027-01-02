@@ -28,6 +28,8 @@
   <string name="orderwatch_approval_body">నిర్ణయించడానికి అప్రూవల్స్ తెరవండి.</string>
   <string name="orderwatch_signin_title">ఆర్డర్ అలర్ట్స్ ఆఫ్ అయ్యాయి: మళ్లీ సైన్ ఇన్ చేయండి</string>
   <string name="orderwatch_signin_body">మీరు సైన్ ఇన్ చేసే వరకు ఈ ఫోన్‌లో కొత్త ఆర్డర్లకు రింగ్ రాదు.</string>
+  <string name="orderwatch_ending_title">ఈ ఫోన్‌లో మీ సైన్ ఇన్ త్వరలో ముగుస్తుంది</string>
+  <string name="orderwatch_ending_body">అది %1$s కి ముగుస్తుంది, ఆ తర్వాత ఇక్కడ కొత్త ఆర్డర్లకు రింగ్ రాదు. కొనసాగించడానికి యాప్ తెరవండి.</string>
   <string name="orderwatch_refused_title">ఆర్డర్ అలర్ట్స్ ఆఫ్ అయ్యాయి</string>
   <string name="orderwatch_refused_body">ఈ అకౌంట్‌కు ఆర్డర్ అలర్ట్స్ రావు.</string>
   <string name="orderwatch_test_title">టెస్ట్ అలర్ట్</string>

@@ -47,12 +47,22 @@ describe('GET alerts', () => {
     const res = await get();
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect((await res.json()).alerts).toMatchObject([{ key: 'order-o1', kind: 'order', path: '/admin/orders/o1', code: 'FL-1', amount: 450.5, items: 3 }]);
-    expect(asked()).toEqual(['order', 'orderEscalation', 'reservation', 'sosAlert']);
+    expect(asked()).toEqual(['order', 'orderEscalation', 'reservation', 'sosAlert', 'userSession']);
     const where = (m: string) => h.q.find((x) => x.model === m)!.args.where;
     expect(where('order').branchId).toEqual({ in: ['b1'] });
     expect(where('reservation').branchId).toEqual({ in: ['b1'] });
     expect(where('orderEscalation').order.branchId).toEqual({ in: ['b1'] });
     expect(where('sosAlert').rider).toEqual({ riderType: 'DEDICATED', dedicatedRestaurantId: { in: ['r1'] } });
+  });
+
+  it('says a day before that the sign-in of this phone ends, and nothing in a browser or earlier', async () => {
+    as('QA');
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const kinds = async (row: object) => { h.app = { client: 'admin-app', createdAt: ago(40), ...row }; return (await (await get()).json()).alerts.map((a: any) => a.kind); };
+    expect(await kinds({ signedInAt: ago(29.5), usedAt: new Date() })).toEqual(['session']);
+    expect(await kinds({ signedInAt: ago(10), usedAt: ago(6.5) })).toEqual(['session']);
+    expect(await kinds({ signedInAt: ago(10), usedAt: ago(1) })).toEqual([]);
+    expect(await kinds({ client: null, signedInAt: null, usedAt: null })).toEqual([]);
   });
 
   it('platform staff: only late orders, SOS and approvals, by capability', async () => {
@@ -61,7 +71,7 @@ describe('GET alerts', () => {
       as(role);
       h.q = [];
       expect((await get()).status).toBe(200);
-      expect(asked(), role).toEqual(models);
+      expect(asked(), role).toEqual([...models, 'userSession']);
     }
   });
 

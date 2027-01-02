@@ -3,7 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Networking } from 'react-native';
 import { Image } from 'expo-image';
 import { api, ApiError, setSignedOutHandler } from './api';
+import { forgetLock, isUnlocked, setUnlocked } from './app-lock';
 import { clearBadges } from './badges';
+import { csrfToken, signInWith } from './credentials';
+import { endSavedLogin, getSavedWho, touchSavedLogin, wantSavedLogin } from './saved-login';
 import { createStore } from './store';
 import { clearLoads } from './use-load';
 
@@ -20,7 +23,8 @@ export interface Session {
   me: Me | null;
   ready: boolean;
   reload: () => Promise<void>;
-  signOut: () => Promise<void>;
+  /** `why`: what the sign-in screen says, when it was not the person's own wish. */
+  signOut: (why?: string) => Promise<void>;
   setActiveRestaurant: (id: string) => Promise<void>;
 }
 export const SessionContext = createContext<Session>({ me: null, ready: false, reload: async () => {}, signOut: async () => {}, setActiveRestaurant: async () => {} });
@@ -33,21 +37,17 @@ export const beforeSignOut = new Set<() => Promise<unknown>>();
 /** Why somebody is at the sign-in screen again. */
 const notice = createStore<string | null>(null);
 export const useSignInNotice = notice.use;
+export const setSignInNotice = notice.set;
 export const clearSignInNotice = () => notice.set(null);
 /** The first question to the server failed: neither signed in nor signed out. */
 const startError = createStore<ApiError | null>(null);
 export const useStartError = startError.use;
 
-const csrfToken = async () => (await api<{ csrfToken: string }>('/api/auth/csrf', { anonymous: true })).csrfToken;
-
 /** The same call as the staff website makes. False when the server does not accept the code. */
 export async function signInWithPassword(email: string, password: string, totp: string): Promise<boolean> {
-  const r = await api<{ url?: string } | null>('/api/auth/callback/email-password', {
-    anonymous: true,
-    headers: { 'X-Auth-Return-Redirect': '1' }, // answer with the address instead of redirecting to a web page
-    json: { email, password, totp, csrfToken: await csrfToken(), callbackUrl: '/' },
-  });
-  return !!r?.url && !/[?&]error=/.test(r.url);
+  if ((await signInWith('email-password', { email, password, totp })) !== null) return false;
+  wantSavedLogin();
+  return true;
 }
 
 const setActive = (restaurantId: string) => api('/api/admin/active-restaurant', { json: { restaurantId }, anonymous: true });
@@ -89,6 +89,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // A customer, kitchen or rider account: it must not stay signed in here.
           notice.set(error.message);
           await endSession().catch(() => {});
+          await endSavedLogin(false);
+        } else if (getSavedWho()) {
+          // The lock screen: an unlock brings a new session, or the news that the saved login has ended.
+          setUnlocked(false);
         } else if (signedIn.current) {
           notice.set('Your session is over. It ends when you sign in on another phone, when somebody signs you out, or after 8 hours without use.');
         }
@@ -118,18 +122,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (AppState.currentState !== 'active' || Date.now() - last < RENEW_MS) return;
       last = Date.now();
       api('/api/auth/session', { anonymous: true }).catch(() => { last = 0; });
+      if (isUnlocked()) void touchSavedLogin(me);
     };
     const timer = setInterval(renew, 60_000);
     const sub = AppState.addEventListener('change', renew);
     return () => { clearInterval(timer); sub.remove(); };
   }, [me]);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (why?: string) => {
     await Promise.allSettled([...beforeSignOut].map((f) => f()));
     const ended = await endSession().then(() => true, () => false);
+    // Ending the session has ended the saved login with it, unless that session had run out.
+    await endSavedLogin(false);
     await forget();
-    notice.set(ended ? null : 'You are signed out on this phone. Flavrly could not be reached, so the session ends there by itself within 8 hours.');
+    notice.set(why ?? (ended || !signedIn.current ? null : 'You are signed out on this phone. Flavrly could not be reached, so the session ends there by itself within 8 hours.'));
     keep(null);
+    await forgetLock(); // after the screens: a signed-in person without one is asked to choose one
   }, [keep]);
 
   const setActiveRestaurant = useCallback(async (id: string) => {

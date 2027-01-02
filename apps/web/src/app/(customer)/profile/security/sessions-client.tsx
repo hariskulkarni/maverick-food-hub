@@ -19,6 +19,8 @@ export interface SessionRow {
   /** The session that shows this page. */
   current: boolean;
   revoked: boolean;
+  /** ISO; set while this phone gets back in with an unlock. */
+  savedLoginUsedAt: string | null;
 }
 
 /** Compact "3 minutes ago" / "2 days ago" relative formatter. */
@@ -48,9 +50,9 @@ export function SessionsClient({ sessions }: { sessions: SessionRow[] }) {
   const hasOtherActive = sessions.some((s) => !s.current && !s.revoked);
   const activeCount = sessions.filter((s) => !s.revoked).length;
 
-  async function terminate(id: string) {
+  async function terminate(id: string, savedLogin: boolean) {
     if (busyId) return;
-    if (!confirm('Sign out this session?')) return;
+    if (!confirm(savedLogin ? 'End the saved login of this phone? It needs the password and the authenticator again.' : 'Sign out this session?')) return;
     setBusyId(id);
     try {
       const r = await fetch(`/api/customer/sessions/${id}`, { method: 'DELETE' });
@@ -120,11 +122,13 @@ export function SessionsClient({ sessions }: { sessions: SessionRow[] }) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium truncate">{s.label}</span>
                       {s.active && <Badge variant="success" className="text-[10px]">Active now</Badge>}
+                      {s.savedLoginUsedAt && <Badge variant="muted" className="text-[10px]">Saved login</Badge>}
                       {s.revoked && <Badge variant="muted" className="text-[10px]">Signed out</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
                       <div>Signed in {relativeTime(s.createdAt)}</div>
                       <div>Last active {relativeTime(s.lastSeenAt)}</div>
+                      {s.savedLoginUsedAt && <div>Saved login last used {relativeTime(s.savedLoginUsedAt)}</div>}
                       {s.ipAddress && <div>IP {s.ipAddress}</div>}
                     </div>
                   </div>
@@ -132,13 +136,13 @@ export function SessionsClient({ sessions }: { sessions: SessionRow[] }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => terminate(s.id)}
+                      onClick={() => terminate(s.id, !!s.savedLoginUsedAt)}
                       disabled={busyId === s.id}
                       aria-label="Sign this device out"
                       className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive gap-1.5"
                     >
                       <LogOut className="size-4" />
-                      <span className="hidden sm:inline">{busyId === s.id ? 'Ending…' : 'Terminate'}</span>
+                      <span className={s.savedLoginUsedAt ? undefined : 'hidden sm:inline'}>{busyId === s.id ? 'Ending…' : s.savedLoginUsedAt ? 'End it' : 'Terminate'}</span>
                     </Button>
                   )}
                 </CardContent>

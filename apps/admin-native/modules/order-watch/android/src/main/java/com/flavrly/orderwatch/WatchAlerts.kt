@@ -92,7 +92,7 @@ object WatchAlerts {
 
     val waiting = feed.map { it.key }.toSet()
     setRinging(context, store.ringing.filter { it.key in waiting && "order" !in off } + due.filter { it.kind == "order" })
-    due.filter { it.kind == "late" || it.kind == "sos" || it.kind == "booking" }.forEach { post(context, it.key, 0, single(context, it)) }
+    due.filter { it.kind == "late" || it.kind == "sos" || it.kind == "booking" || it.kind == "session" }.forEach { post(context, it.key, 0, single(context, it)) }
 
     val approvals = feed.filter { it.kind == "approval" }
     if (approvals.isEmpty()) manager.cancel("approvals", 0)
@@ -175,6 +175,8 @@ object WatchAlerts {
       "booking" -> make("bookings", text.getString(R.string.orderwatch_booking_code, a.code),
         listOfNotNull(a.people?.let { text.resources.getQuantityString(R.plurals.orderwatch_people, it, it) }, a.at?.let { indiaTime(it) }, a.branch).joinToString(" · "))
         .setCategory(NotificationCompat.CATEGORY_EVENT).setPriority(NotificationCompat.PRIORITY_HIGH).build()
+      "session" -> make("other", text.getString(R.string.orderwatch_ending_title), text.getString(R.string.orderwatch_ending_body, a.at?.let { indiaTime(it) } ?: ""))
+        .setPriority(NotificationCompat.PRIORITY_HIGH).build()
       else -> make("approvals", text.getString(R.string.orderwatch_approval_title), text.getString(R.string.orderwatch_approval_body)).build()
     }
   }

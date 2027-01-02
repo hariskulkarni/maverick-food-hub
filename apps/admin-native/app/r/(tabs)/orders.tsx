@@ -68,7 +68,7 @@ export default function Orders() {
       right={<IconButton icon="options-outline" label={active ? `Filters, ${active} on` : 'Filters'} dot={active > 0} onPress={() => setFiltering(true)} />}
       top={<>
         <View style={{ paddingHorizontal: space.lg }}><SearchField ref={field} value={text} onChangeText={setText} placeholder="Code, name, phone or dish" /></View>
-        <Chips items={GROUPS.map((g) => ({ id: g.id, label: g.label, count: found.filter(g.match).length }))} value={group} onChange={(id) => setChosen({ at: link.at, group: id })} />
+        <Chips items={GROUPS.map((g) => ({ id: g.id, label: g.label, count: load.data ? found.filter(g.match).length : undefined }))} value={group} onChange={(id) => setChosen({ at: link.at, group: id })} />
       </>}>
       <FlashList
         data={rows}

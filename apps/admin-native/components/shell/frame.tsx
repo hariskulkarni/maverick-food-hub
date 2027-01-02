@@ -62,7 +62,7 @@ export function Frame({ children }: { children: ReactNode }) {
   const push = usePanGesture({ enabled: open, activeOffsetX: -14, failOffsetY: [-12, 12], onActivate: grab, onUpdate: drag, onDeactivate: letGo });
 
   const page = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() * 24 }, { scale: 1 - at.get() * 0.04 }] }));
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateX: (at.get() - 1) * width }] }));
+  const panel = useAnimatedStyle(() => ({ elevation: at.get() > 0 ? 12 : 0, transform: [{ translateX: (at.get() - 1) * width }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: at.get() }));
   const behind = open || quick;
 
@@ -82,7 +82,7 @@ export function Frame({ children }: { children: ReactNode }) {
         <GestureDetector gesture={push}>
           <View pointerEvents={open ? 'auto' : 'none'} collapsable={false} style={StyleSheet.absoluteFill} accessibilityViewIsModal={open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
             <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }, scrim]}><Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel="Close the menu" onPress={closeMenu} /></Animated.View>
-            <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width, elevation: 12, backgroundColor: c.card }, panel]}><SideMenu /></Animated.View>
+            <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width, backgroundColor: c.card }, panel]}><SideMenu /></Animated.View>
           </View>
         </GestureDetector>
       )}
