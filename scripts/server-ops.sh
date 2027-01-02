@@ -27,6 +27,8 @@
 #   bash scripts/server-ops.sh maps-check        # read-only: free memory and disk, what is installed, is there room for the road engine
 #   bash scripts/server-ops.sh maps-status       # read-only: does the road engine run and answer, does the site use it
 #   ... server-ops.sh maps-install-roads SHA256 < flavrly-roads.tar   # install or refresh the road engine; the site uses it only once it answers
+#   bash scripts/server-ops.sh maps-install-search  # install or refresh place search (620 MB download); the site uses it only once it answers
+#   bash scripts/server-ops.sh maps-remove-search   # no more suggestions while typing, then place search is removed; the roads stay
 #   bash scripts/server-ops.sh maps-remove       # the site goes back to estimates, then the road engine is removed
 #   bash scripts/server-ops.sh web-server-preview  # read-only: what web-server-apply would change in the nginx settings
 #   bash scripts/server-ops.sh web-server-apply    # the "being updated" page and HTTP/2 for both sites; goes back by itself when a check fails
@@ -266,6 +268,8 @@ set_flag() {
 
 MAPS_ROADS="$APP_DIR/scripts/maps/roads-server.sh"
 ROADS_URL=http://127.0.0.1:8002
+MAPS_SEARCH="$APP_DIR/scripts/maps/search-server.sh"
+SEARCH_URL=http://127.0.0.1:2322
 
 # Writes one line of .env (removes it when $2 is empty) and restarts the site. The old .env comes back when the site is
 # not healthy. Prints nothing before that is done: a lost connection would stop it halfway at the first line.
@@ -287,6 +291,8 @@ maps_status() {
   local rc=0
   bash "$MAPS_ROADS" status || rc=$?
   if [ -n "$(env_val_public VALHALLA_URL)" ]; then echo "the site asks the road engine"; else echo "the site uses estimates"; fi
+  bash "$MAPS_SEARCH" status || rc=$?
+  if [ -n "$(env_val_public PHOTON_URL)" ]; then echo "the site asks our place search"; else echo "the site uses the public place search, no suggestions while typing"; fi
   return "$rc"
 }
 
@@ -317,6 +323,30 @@ maps_install_roads() {
   fi
   hide < "$dir/log"
   [ "$rc" = 0 ] || { echo "ERROR: not finished, see above."; exit "$rc"; }
+  maps_status
+}
+
+maps_install_search() {
+  local log rc=0
+  need_sudo
+  log="$(mktemp)"
+  # shellcheck disable=SC2064
+  trap "rm -f '$log'" EXIT
+  # Into a file, so that a lost connection cannot stop it halfway. It checks memory and disk before it changes anything.
+  # shellcheck disable=SC2024  # the log is ours, not root's
+  sudo -n bash "$MAPS_SEARCH" install > "$log" 2>&1 </dev/null || rc=$?
+  if [ "$rc" = 0 ] && [ "$(env_val_public PHOTON_URL)" != "$SEARCH_URL" ]; then
+    change_env PHOTON_URL "$SEARCH_URL" || rc=1
+  fi
+  hide < "$log"
+  [ "$rc" = 0 ] || { echo "ERROR: not finished, see above."; exit "$rc"; }
+  maps_status
+}
+
+maps_remove_search() {
+  need_sudo
+  if [ -n "$(env_val_public PHOTON_URL)" ]; then change_env PHOTON_URL "" || exit 1; fi
+  sudo -n bash "$MAPS_SEARCH" uninstall
   maps_status
 }
 
@@ -436,6 +466,8 @@ case "${1:-}" in
   maps-check) maps_check 2>&1 | hide ;;
   maps-status) maps_status 2>&1 | hide ;;
   maps-install-roads) maps_install_roads "${2:-}" ;;
+  maps-install-search) maps_install_search ;;
+  maps-remove-search) maps_remove_search ;;
   maps-remove) maps_remove ;;
   status) load_node || true; status ;;
   install-cron) install_cron ;;

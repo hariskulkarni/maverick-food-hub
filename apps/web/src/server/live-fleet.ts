@@ -212,7 +212,7 @@ export const adminBranchPins = ({ isGroup, branches }: FleetBranches) =>
 export async function platformBranchPins() {
   const branches = await prisma.branch.findMany({
     where: { isActive: true, latitude: { not: null }, longitude: { not: null } },
-    select: { id: true, name: true, latitude: true, longitude: true },
+    select: { id: true, name: true, latitude: true, longitude: true, restaurant: { select: { name: true } } },
   });
-  return branches.map((b) => ({ id: b.id, name: b.name, lat: b.latitude!, lng: b.longitude! }));
+  return adminBranchPins({ isGroup: true, branches });
 }

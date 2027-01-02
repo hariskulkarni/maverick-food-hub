@@ -68,6 +68,7 @@ is "node-22: a failed download changes nothing" "$(HOME="$T/home" PATH="$T/bin:$
 echo "== maps"
 mkdir -p "$APP/scripts/maps"
 echo 'echo "roads $*" >> "$T/roads"; [ ! -f "$T/no-$1" ]' > "$APP/scripts/maps/roads-server.sh"
+echo 'echo "search $*" >> "$T/search"; [ "$1" != install ] || echo "sets PHOTON_URL"; [ ! -f "$T/no-search-$1" ]' > "$APP/scripts/maps/search-server.sh"
 stub sudo '[ ! -f "$T/no-sudo" ] || exit 1; shift; exec "$@"'
 stub free 'echo Mem'
 stub pm2 'echo "$*" >> "$T/pm2"'
@@ -91,6 +92,18 @@ roads maps-install-roads "$sum"; is "refresh: no restart" "$RC:$(uses):$(grep -c
 stub curl 'exit 1'; roads maps-remove; is "remove: stops when the site is not healthy" "$RC:$(uses):$(grep -c uninstall "$T/roads")" 1:1:0
 printf '%s\n' "$curl_ok" > "$T/bin/curl"
 roads maps-remove; is "remove: setting and engine gone" "$RC:$(uses):$(grep -c uninstall "$T/roads"):$(same)" 0:0:1:yes
+search() { : > "$T/search"; roads "$@"; }
+finds() { grep -c '^PHOTON_URL=http://127.0.0.1:2322$' "$APP/apps/web/.env"; }
+touch "$T/no-sudo"; search maps-install-search; is "search: no sudo changes nothing" "$RC:$(grep -c '' "$T/search"):$(same)" 3:0:yes; rm "$T/no-sudo"
+touch "$T/no-search-install"; search maps-install-search; is "search: a failed install leaves the site alone" "$RC:$(grep -c '' "$T/pm2"):$(same)" 1:0:yes; rm "$T/no-search-install"
+stub curl 'exit 1'; search maps-install-search; is "search: an unhealthy site gets its old settings back" "$RC:$(grep -c restart "$T/pm2"):$(same)" 1:2:yes
+printf '%s\n' "$curl_ok" > "$T/bin/curl"
+search maps-install-search; is "search: the site uses it, one restart, no setting names" "$RC:$(finds):$(grep -c restart "$T/pm2"):$(names)" 0:1:1:0
+search maps-install-search; is "search: a refresh does not restart the site" "$RC:$(finds):$(grep -c '' "$T/pm2")" 0:1:0
+search maps-remove; is "search: removing the roads leaves it alone" "$RC:$(finds):$(grep -c uninstall "$T/search")" 0:1:0
+stub curl 'exit 1'; search maps-remove-search; is "search: remove stops when the site is not healthy" "$RC:$(finds):$(grep -c uninstall "$T/search")" 1:1:0
+printf '%s\n' "$curl_ok" > "$T/bin/curl"
+search maps-remove-search; is "search: setting and program gone, roads untouched" "$RC:$(finds):$(grep -c uninstall "$T/search"):$(grep -c uninstall "$T/roads"):$(same)" 0:0:1:0:yes
 is "nothing left in /var/tmp" "$(find /var/tmp -maxdepth 1 -name 'flavrly-roads.*' 2>/dev/null | grep -c '')" 0
 
 echo "== e-mail settings"

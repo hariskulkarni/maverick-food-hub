@@ -1,5 +1,6 @@
 /** Suggestions while typing, landmarks, sharing the pin and warnings about it, by using the components' own handlers. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
 import { hooks, mount } from '../helpers/mini-render';
 
 vi.mock('react', async (load) => ({ ...(await load<object>()), ...hooks }));
@@ -83,6 +84,43 @@ describe('SearchBox suggestions', () => {
     await settle();
     expect(calls('/api/geo/resolve')).toHaveLength(1);
     expect(b.onPick).toHaveBeenCalledWith(place('Brodipet'));
+  });
+
+  it('a screen that only looks goes to the first result and keeps the list; other screens wait for a choice', async () => {
+    const two = { status: 'found', places: [place('Brodipet'), place('Brodie Road')], approximate: false, message: null };
+    for (const showFirst of [true, false]) {
+      fetchMock.mockResolvedValue(json(two));
+      const b = await box({ showFirst });
+      b.paste('brodi');
+      await settle();
+      expect(b.onPick.mock.calls).toEqual(showFirst ? [[place('Brodipet')]] : []);
+      expect(b.options()).toHaveLength(2);
+    }
+  });
+
+  it('lists the places the screen knows first, also when the map service knows nothing', async () => {
+    const known = [place('Hotel Asha — Guntur'), place('Wok House — Guntur')];
+    fetchMock.mockResolvedValue(json({ enabled: false, places: [] }));
+    const b = await box({ known });
+    b.type('hotel as');
+    expect(b.options().map((o) => b.ui.textOf(o.props))).toEqual(['Hotel Asha — Guntur']);
+    b.type('guntur');
+    expect(b.options()).toHaveLength(0);
+    b.type('hotel asha guntur');
+    fetchMock.mockResolvedValue(json({ status: 'not_found', places: [], approximate: false, message: 'Nothing there' }));
+    b.key('Enter');
+    await settle();
+    expect(b.onPick).toHaveBeenCalledWith(known[0]);
+    expect(b.ui.text()).not.toContain('Nothing there');
+  });
+
+  it('only the live map shows a first guess', () => {
+    const files = (fs.readdirSync('src', { recursive: true }) as string[]).filter((x) => {
+      if (!x.endsWith('.tsx') || x === 'components/map/search-box.tsx') return false;
+      const text = fs.readFileSync(`src/${x}`, 'utf8');
+      return text.includes('<SearchBox') && /\bshowFirst\b/.test(text);
+    });
+    expect(files).toEqual(['components/live-rider-fleet-map.tsx']);
   });
 
   it('ignores a late answer to older text', async () => {

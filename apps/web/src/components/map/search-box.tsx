@@ -12,7 +12,7 @@ import { ExternalLink, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { googleMapsUrl, MAX_PASTE_LENGTH, type LatLng, type Place, type ResolveResult } from '@/lib/geo/place';
-import { createSuggester } from '@/lib/geo/suggest';
+import { createSuggester, matchKnown } from '@/lib/geo/suggest';
 
 export interface SearchBoxProps {
   onPick: (place: Place) => void;
@@ -27,6 +27,10 @@ export interface SearchBoxProps {
   locating?: boolean;
   /** For forms without a map: a link to check the chosen spot. */
   showMapLink?: boolean;
+  /** Places this screen knows itself, such as its restaurants: listed first when the text is their name. */
+  known?: Place[];
+  /** Shows the first result of a search at once and keeps the list open. Only for screens that save nothing: a first guess must never become an address. */
+  showFirst?: boolean;
   className?: string;
 }
 
@@ -41,6 +45,8 @@ export function SearchBox({
   onUseMyLocation,
   locating = false,
   showMapLink = false,
+  known = [],
+  showFirst = false,
   className
 }: SearchBoxProps) {
   const id = useId();
@@ -54,8 +60,9 @@ export function SearchBox({
   const request = useRef<AbortController | null>(null);
   /** The list holds suggestions for half-typed text, not the answer to a search. */
   const [suggesting, setSuggesting] = useState(false);
+  const typedKnown = useRef<Place[]>([]);
   const [suggester] = useState(() => createSuggester((found) => {
-    setPlaces(found);
+    setPlaces([...typedKnown.current, ...found]);
     setActive(-1);
     setSuggesting(true);
   }));
@@ -101,9 +108,15 @@ export function SearchBox({
         setMessage(data?.error ?? NO_CONNECTION);
         return;
       }
-      setMessage(data.message);
-      if (data.places.length === 1) pick(data.places[0]!);
-      else setPlaces(data.places);
+      const mine = matchKnown(value, known);
+      const all = [...mine, ...data.places];
+      // "Not found" and "closest match" are about the map service, not about a place we know.
+      setMessage(mine.length ? null : data.message);
+      if (all.length === 1) pick(all[0]!);
+      else {
+        setPlaces(all);
+        if (showFirst && all[0]) { setActive(0); onPick(all[0]); }
+      }
     } catch {
       if (!ctrl.signal.aborted) setMessage(NO_CONNECTION);
     } finally {
@@ -155,7 +168,13 @@ export function SearchBox({
             autoComplete="off"
             maxLength={MAX_PASTE_LENGTH}
             value={text}
-            onChange={(e) => { reset(); setText(e.target.value); suggester.ask(e.target.value, near); }}
+            onChange={(e) => {
+              reset();
+              setText(e.target.value);
+              typedKnown.current = matchKnown(e.target.value, known);
+              if (typedKnown.current.length) { setPlaces(typedKnown.current); setSuggesting(true); }
+              suggester.ask(e.target.value, near);
+            }}
             onBlur={() => {
               // Suggestions must not open over the next field, or stay there.
               suggester.cancel();
@@ -181,7 +200,7 @@ export function SearchBox({
             role="listbox"
             aria-label="Matching places"
             hidden={!open}
-            className="absolute inset-x-0 top-full z-[1100] mt-1 max-h-72 overflow-auto rounded-md border bg-popover py-1 text-sm shadow-lg"
+            className={`absolute inset-x-0 top-full z-[1100] mt-1 ${showFirst ? 'max-h-44' : 'max-h-72'} overflow-auto rounded-md border bg-popover py-1 text-sm shadow-lg`}
           >
             {places.map((p, i) => (
               <li

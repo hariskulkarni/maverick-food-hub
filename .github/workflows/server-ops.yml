@@ -36,6 +36,8 @@ on:
           - maps-status
           - maps-install-roads
           - maps-remove
+          - maps-install-search
+          - maps-remove-search
           - web-server-preview
           - web-server-apply
       expected:
@@ -87,7 +89,7 @@ jobs:
           KEEP_PAID: ${{ inputs.keep_paid_records }}
           RECENT_PAID: ${{ inputs.include_recent_paid }}
         run: |
-          case "$ACTION" in status|install-cron|backup-now|backup-status|restore-drill|notify-check|code-errors|push-keys|novaryq-on|novaryq-off|signups-open|signups-closed|node-22|old-passwords-reset|customers-remove|clean-start-preview|clean-start-apply|tutorials-preview|tutorials-update|cleanup-stale-orders-dryrun|cleanup-stale-orders-apply|cleanup-stale-orders-apply-paid|maps-check|maps-status|maps-install-roads|maps-remove|web-server-preview|web-server-apply) ;; *) echo "bad action"; exit 1;; esac
+          case "$ACTION" in status|install-cron|backup-now|backup-status|restore-drill|notify-check|code-errors|push-keys|novaryq-on|novaryq-off|signups-open|signups-closed|node-22|old-passwords-reset|customers-remove|clean-start-preview|clean-start-apply|tutorials-preview|tutorials-update|cleanup-stale-orders-dryrun|cleanup-stale-orders-apply|cleanup-stale-orders-apply-paid|maps-check|maps-status|maps-install-roads|maps-remove|maps-install-search|maps-remove-search|web-server-preview|web-server-apply) ;; *) echo "bad action"; exit 1;; esac
           case "$CUSTOMERS_EXPECT" in *[!0-9]*) echo "CUSTOMERS_EXPECT must be a number"; exit 1;; esac
           ARG="$CUSTOMERS_EXPECT"
           case "$ACTION" in clean-start-*)
