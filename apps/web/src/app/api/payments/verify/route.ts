@@ -54,6 +54,10 @@ export async function POST(req: NextRequest) {
   }
   // A PhonePe payment is asked about at PhonePe, whatever gateway new payments use now.
   const phonePe = isPhonePePayment(payment.providerName) ? await resolvePhonePeConfig(orderRow.branch?.restaurantId) : null;
+  if (isPhonePePayment(payment.providerName) && !phonePe) {
+    // No readable keys: another gateway would call this payment failed.
+    return Response.json({ ok: false, pending: true, error: 'Your payment is still being confirmed.' }, { status: 202 });
+  }
   const provider = phonePe ? phonepeProvider(phonePe) : await paymentProvider(orderRow.branch?.restaurantId);
   const verified = await provider.verifyPayment({ providerOrderId: data.providerOrderId, providerPaymentId: data.providerPaymentId, signature: data.signature });
 

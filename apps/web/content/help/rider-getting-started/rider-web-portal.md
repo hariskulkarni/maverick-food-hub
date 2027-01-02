@@ -11,13 +11,13 @@ language: en
 
 1. Open [flavrly.in/rider](/rider) in a browser on a phone or computer.
 2. Type your registered rider mobile number and tap **Send verification code**.
-3. Enter the code you receive.
+3. Enter the code you receive. Only approved riders get a code.
 
 The web portal and the app are separate sign-ins. Signing out of one does not sign you out of the other.
 
 ## What you can do
 
-- **Home**: today, this week, lifetime earnings, rating and your current delivery.
+- **Home**: today, this week, lifetime earnings, rating and your current delivery. If a restaurant asks you to ride only for them, you answer here.
 - **Earnings**: earnings, incentives, withdrawals and their history, and receipts for cash you handed in. **Statement (CSV)** downloads a file you can open in a spreadsheet.
 - **Documents**: upload KYC documents and see their status.
 - **Shifts**: book and cancel shifts.

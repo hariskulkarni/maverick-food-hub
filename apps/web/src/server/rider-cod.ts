@@ -15,6 +15,8 @@
  */
 import { PaymentMethod, Prisma, type CodStatus } from '@prisma/client';
 import { z } from 'zod';
+import { RESTAURANT_HAS_CASH } from '@/lib/checkout-helpers';
+import { OPEN_ASSIGNMENT } from './active-rider';
 import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 
 /** Statuses where the rider still has to hand over cash. */
@@ -161,6 +163,33 @@ export async function codCashInHand(
   });
   return Math.round(rows.reduce((s, c) => s + codCashOwed(c), 0) * 100) / 100;
 }
+
+/**
+ * Cash of these restaurants that their dedicated rider still holds, and whether a cash order is on the way now. As a
+ * fleet rider they would owe it to Flavrly. Cash of any other restaurant was taken on as a fleet rider: Flavrly's.
+ */
+export async function restaurantCash(db: Pick<Prisma.TransactionClient, 'codCollection'>, riderId: string, restaurantIds: string[]) {
+  const ours = { isTest: false, branch: { restaurantId: { in: restaurantIds } } };
+  const rows = await db.codCollection.findMany({
+    where: {
+      riderId,
+      OR: [
+        { status: { in: COD_CASH_HELD_STATUSES }, order: ours },
+        { status: 'PENDING_COLLECTION', order: { ...ours, assignment: { riderId, status: { in: OPEN_ASSIGNMENT } } } },
+      ],
+    },
+    select: { id: true, status: true, amountToCollect: true, amountCollected: true, notes: true },
+  });
+  const held = rows.filter((c) => codCashOwed(c) > 0);
+  return {
+    delivering: rows.some((c) => c.status === 'PENDING_COLLECTION'),
+    held,
+    amount: Math.round(held.reduce((s, c) => s + codCashOwed(c), 0) * 100) / 100,
+  };
+}
+
+/** The notes of a cash record that the restaurant now has. */
+export const withRestaurantHasCash = (notes: string | null | undefined) => [notes, RESTAURANT_HAS_CASH].filter(Boolean).join(' ');
 
 /** A dedicated rider's cash is not counted, so a rider who still holds Flavrly's cash may not become one. */
 export const CASH_BEFORE_DEDICATED_ERROR = 'This rider still holds cash that belongs to Flavrly. Settle it on the Cash on delivery page first.';

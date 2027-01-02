@@ -13,9 +13,10 @@ export type Scope = 'r' | 'p';
 export interface WaitingOrder { id: string; code: string; branchName: string; pickup: LatLng | null; drop: LatLng | null }
 export interface MapExtras { now: number; branches: (LatLng & { id: string; name: string })[]; waitingOrders: WaitingOrder[]; zones: Zone[] }
 
+export interface Asked { ending: string; at: string }
 export interface Roster {
   isGroup: boolean;
-  asked: { id: string; name: string | null }[];
+  /** Numbers asked in the last 7 days: the last 4 digits, whether or not a rider has the number. */ asked: Asked[];
   riders: {
     id: string; name: string | null; phone: string | null; isOnline: boolean; rating: number; totalDeliveries: number; vehicleType: string | null; vehicleNumber: string | null;
     approvedAt: string | null; /** Dedicated to the active restaurant, not to another one of the group. */ own: boolean; restaurantName: string | null;

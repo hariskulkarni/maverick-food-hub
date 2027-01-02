@@ -128,17 +128,24 @@ export const PAYMENT_STATE_LABEL: Record<OrderPaymentState, string> = {
 };
 
 /**
+ * In the notes of waived cash that a dedicated rider gave to the restaurant. It stays true when the rider changes.
+ * Waived cash without it went back to the customer or was written off.
+ */
+export const RESTAURANT_HAS_CASH = 'The restaurant has this cash.';
+
+/**
  * How much a cash order was paid twice, in rupees: the rider's cash was kept and an online payment arrived too.
- * Giving back up to this much returns extra money and leaves the order as it is. Waived cash went back to the customer.
+ * Giving back up to this much returns extra money and leaves the order as it is. Waived cash went back to the customer, unless the
+ * restaurant has it.
  */
 export function paidTwice(order: {
   paymentMethod: string;
   total: unknown;
   payments: { providerName: string | null; status: string; amount: unknown; extraCapturedAt?: unknown }[];
-  codCollection?: { status: string; amountCollected: unknown } | null;
+  codCollection?: { status: string; amountCollected: unknown; notes?: string | null } | null;
 }): number {
   const cod = order.codCollection;
-  if (order.paymentMethod !== 'COD' || !cod || cod.status === 'WAIVED') return 0;
+  if (order.paymentMethod !== 'COD' || !cod || (cod.status === 'WAIVED' && !cod.notes?.includes(RESTAURANT_HAS_CASH))) return 0;
   const cash = Number(cod.amountCollected ?? 0);
   const online = order.payments
     .filter((p) => (p.providerName === 'razorpay' || p.providerName === 'phonepe') && (p.status === 'CAPTURED' || p.status === 'REFUNDED') && !p.extraCapturedAt)

@@ -92,7 +92,7 @@ class OrderWatchModule : Module() {
 
   private fun takePath(intent: Intent): String? {
     val path = intent.getStringExtra(WatchAlerts.EXTRA_PATH)?.takeIf { it.startsWith("/") } ?: return null
-    if (intent.getBooleanExtra(WatchAlerts.EXTRA_SILENCE, false)) WatchAlerts.silence(context)
+    if (intent.getStringExtra(WatchAlerts.EXTRA_SILENCE) == WatchStore(context).tapKey) WatchAlerts.silence(context)
     intent.removeExtra(WatchAlerts.EXTRA_PATH)
     return path
   }

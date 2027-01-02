@@ -4,18 +4,20 @@
  *
  * GET  — lists the RiderProfile records currently DEDICATED to this
  *        restaurant (resolved from the ADMIN's session).
- * POST — { phone } — asks an APPROVED rider who already belongs to this
- *        restaurant (attached to one of its branches) to ride only for it. The
- *        change is made when the rider says yes (POST /api/rider/dedicated).
- *        Any other number gets the same 404.
+ * POST — { phone } — asks the approved rider with this number to ride only for
+ *        this restaurant. The change is made when the rider says yes
+ *        (POST /api/rider/dedicated). The answer never says whether the number
+ *        belongs to a rider, so this cannot be used to look people up.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { CASH_BEFORE_DEDICATED_ERROR, codCashInHand } from '@/server/rider-cod';
+import { audit } from '@/server/audit';
+import { askToBeDedicated } from '@/server/dedicated-request';
+import { requestMeta } from '@/server/http/client-ip';
+import { rateLimit } from '@/server/http/rate-limit';
+import { toIndianMobileE164 } from '@/server/phone';
 import { findUserByPhone } from '@/server/user-lookup';
-import { tellRider } from '@/server/rider-messaging';
-import { ridesFor } from '@/server/restaurant-riders';
 import { requireRestaurant } from '@/server/tenancy';
 import { requireRestaurantAdminApi } from '@/server/api-auth';
 
@@ -58,67 +60,30 @@ export async function POST(req: NextRequest) {
   const gate = await requireRestaurantAdminApi();
   if (gate instanceof Response) return gate;
   const restaurant = await requireRestaurant();
+  const rl = await rateLimit(req, { name: 'dedicated-ask', limit: 20, windowMs: 86_400_000, key: restaurant.id, ignoreIp: true });
+  if (!rl.ok) return rl.response;
 
-  let data;
-  try {
-    data = PostBody.parse(await req.json());
-  } catch {
-    return Response.json({ error: 'Enter a valid phone number.' }, { status: 400 });
-  }
+  const parsed = PostBody.safeParse(await req.json().catch(() => null));
+  const phone = parsed.success ? toIndianMobileE164(parsed.data.phone) : null;
+  if (!phone) return Response.json({ error: 'Enter a valid phone number.' }, { status: 400 });
 
-  // Only a rider who already belongs to this restaurant. Every other number gets
-  // one answer, so this cannot be used to look people up or take another
-  // restaurant's rider.
-  const user = await findUserByPhone(data.phone, 'RIDER');
-  const profile = user && (await prisma.riderProfile.findFirst({
-    where: { userId: user.id, ...ridesFor(restaurant.id) },
-    include: { user: { select: { name: true, phone: true } } }
+  const user = await findUserByPhone(phone, 'RIDER');
+  const profile = user && (await prisma.riderProfile.findUnique({
+    where: { userId: user.id },
+    include: { user: { select: { deletedAt: true, suspendedAt: true } }, branch: { select: { restaurantId: true } } }
   }));
+  const own = !!profile && (profile.branch?.restaurantId === restaurant.id || profile.dedicatedRestaurantId === restaurant.id);
+  const ask = profile && (await askToBeDedicated(profile, restaurant));
+  // Only about a rider of this restaurant may the answer say more: for any other number it is the same, whoever has it.
+  if (own && ask && 'error' in ask) return Response.json({ error: ask.error }, { status: 409 });
 
-  if (!profile) {
-    return Response.json(
-      { error: 'No rider of your restaurant has this number. Add them with "Add rider" first, or ask Flavrly support to assign a Flavrly rider to you.' },
-      { status: 404 }
-    );
-  }
-
-  if (!profile.approvedAt) {
-    return Response.json(
-      { error: 'This rider has not been approved by the platform yet.' },
-      { status: 409 }
-    );
-  }
-
-  if (
-    profile.riderType === 'DEDICATED' &&
-    profile.dedicatedRestaurantId &&
-    profile.dedicatedRestaurantId !== restaurant.id
-  ) {
-    return Response.json(
-      { error: 'This rider is already dedicated to another restaurant.' },
-      { status: 409 }
-    );
-  }
-
-  if (profile.riderType === 'DEDICATED' && profile.dedicatedRestaurantId === restaurant.id) {
-    return Response.json(
-      { error: 'This rider is already dedicated to your restaurant.' },
-      { status: 409 }
-    );
-  }
-
-  if (profile.riderType === 'FLEET' && (await codCashInHand(prisma, profile.id)) > 0) {
-    return Response.json({ error: CASH_BEFORE_DEDICATED_ERROR }, { status: 409 });
-  }
-
-  if (profile.dedicatedAskedRestaurantId === restaurant.id) {
-    return Response.json({ error: 'You have already asked this rider. They have not answered yet.' }, { status: 409 });
-  }
-  await prisma.riderProfile.update({ where: { id: profile.id }, data: { dedicatedAskedRestaurantId: restaurant.id } });
-  const riderTold = await tellRider(
-    profile.id,
-    `${restaurant.name} asks you to ride only for them. You would then get orders only from them or their group. You may say no. To answer, sign in at flavrly.in/rider and open Home.`,
-  );
-
-  return Response.json({ asked: { id: profile.id, name: profile.user.name }, riderTold }, { status: 202 });
+  // Written for every number, so the list of asked numbers does not show which of them are riders.
+  const ending = phone.slice(-4);
+  await audit('rider.dedicated.ask', {
+    actorId: gate.user.id, actorRole: gate.user.role, restaurantId: restaurant.id, entityType: 'RiderProfile', entityId: profile?.id ?? null,
+    after: { ending }, ...requestMeta(req.headers)
+  });
+  // Not awaited for other numbers: the time of the answer would tell.
+  const riderTold = own && ask && 'told' in ask ? await ask.told : undefined;
+  return Response.json({ asked: { ending, at: new Date().toISOString() }, riderTold }, { status: 202 });
 }

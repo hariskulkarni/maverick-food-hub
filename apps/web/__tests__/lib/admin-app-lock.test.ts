@@ -1,6 +1,6 @@
 /** The decisions of the app lock of Flavrly Admin: easy PINs, the pattern, waiting after wrong tries, when it locks. */
 import { describe, expect, it } from 'vitest';
-import { easyPin, joinDot, MAX_TRIES, mustLock, nextTry, waitLeft, type Tries } from '../../../admin-native/lib/lock-rules';
+import { easyPin, joinDot, MAX_TRIES, mustLock, nextTry, startLock, waitLeft, type Tries } from '../../../admin-native/lib/lock-rules';
 
 describe('easyPin', () => {
   it.each(['000000', '111111', '123456', '234567', '654321', '987654', '567890', '098765', '123123', '121212', '112112', '112233', '665544', '246802', '100000', '110011'])('%s is refused', (p) => expect(easyPin(p)).toBe(true));
@@ -51,4 +51,21 @@ it('locks after the chosen time away, at once with 0, and never without having l
   expect(mustLock(at(1000), at(61_000), 1)).toBe(true);
   expect(mustLock(at(1000), at(61_000), 5)).toBe(false);
   expect(mustLock(at(0), at(900_000), 15)).toBe(true);
+});
+
+describe('the lock at the start', () => {
+  const fails = () => { throw new Error('decrypt'); };
+  it('none was ever chosen, or choosing was interrupted: not lost', () => expect(startLock(() => null, false)).toEqual({ lock: null, lost: false }));
+  it('reads the chosen one, also an older one without a mark', () => {
+    expect(startLock(() => 'pin', true)).toEqual({ lock: 'pin', lost: false });
+    expect(startLock(() => 'pin', false)).toEqual({ lock: 'pin', lost: false });
+  });
+  it('is lost when the store fails, or has dropped what was chosen', () => {
+    expect(startLock(fails, false)).toEqual({ lock: null, lost: true });
+    expect(startLock(() => null, true)).toEqual({ lock: null, lost: true });
+  });
+  it('one failure is not proof', () => {
+    let n = 0;
+    expect(startLock(() => (n++ ? 'pin' : fails()), true)).toEqual({ lock: 'pin', lost: false });
+  });
 });

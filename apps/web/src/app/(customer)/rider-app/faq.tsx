@@ -8,6 +8,10 @@ const CONTACT = legal.supportPhone ? ` Still stuck? Call us on ${legal.supportPh
 
 const QUESTIONS = [
   {
+    q: 'I entered my number but no code arrives. Why?',
+    a: 'The code is sent only to approved riders. Apply on this website first and wait for approval. Then sign in with the same mobile number and ask for a new code.',
+  },
+  {
     q: 'Is the app free?',
     a: 'Yes. The app is free to download and there is no signup fee. The app shows what a delivery pays before you accept it.',
   },

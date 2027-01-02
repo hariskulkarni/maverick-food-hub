@@ -8,9 +8,8 @@
  *   • Roster table — name, phone, online status, rating, deliveries, vehicle.
  *     Each row has a confirmed "Remove" (un-dedicate → FLEET).
  *   • Add dedicated rider — phone input → POST /api/admin/dedicated-riders asks
- *     the rider, who joins the roster only after saying yes.
- *     Surfaces the API's specific error (not found / not approved / dedicated
- *     elsewhere).
+ *     the rider, who joins the roster only after saying yes. The answer is the
+ *     same whether or not the number belongs to a rider.
  */
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -39,6 +38,8 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { reportApiError } from '@/lib/api-error';
+import { fmtDate, money } from '@/lib/utils';
 
 type DispatchMode = 'FLEET_ONLY' | 'DEDICATED_ONLY' | 'DEDICATED_FIRST';
 
@@ -52,14 +53,16 @@ interface Rider {
   vehicleType: string | null;
   vehicleNumber: string | null;
   approvedAt: string | null;
+  /** Dedicated to the active restaurant: only that one may remove the rider. */
+  own: boolean;
   /** Which group restaurant the rider is dedicated to — shown only in a group. */
   restaurantName?: string | null;
 }
 
-/** A rider who was asked and has not answered. */
+/** A number that was asked in the last 7 days, whether or not it belongs to a rider. */
 interface Asked {
-  id: string;
-  name: string | null;
+  ending: string;
+  at: string;
 }
 
 interface Dispatch {
@@ -101,18 +104,19 @@ export function DedicatedRidersClient({
   isGroup?: boolean;
 }) {
   const [riders, setRiders] = useState<Rider[]>(initialRiders);
+  const [savedMode, setSavedMode] = useState(initialDispatch.riderDispatchMode);
 
   return (
     <div className="space-y-6">
-      <DispatchModeCard initial={initialDispatch} />
-      <RosterCard riders={riders} setRiders={setRiders} initialAsked={initialAsked} isGroup={isGroup} />
+      <DispatchModeCard initial={initialDispatch} onSaved={setSavedMode} />
+      <RosterCard riders={riders} setRiders={setRiders} initialAsked={initialAsked} isGroup={isGroup} fleetOnly={savedMode === 'FLEET_ONLY'} />
     </div>
   );
 }
 
 /* ─────────────────────────── Dispatch mode ─────────────────────────── */
 
-function DispatchModeCard({ initial }: { initial: Dispatch }) {
+function DispatchModeCard({ initial, onSaved }: { initial: Dispatch; onSaved: (mode: DispatchMode) => void }) {
   const [mode, setMode] = useState<DispatchMode>(initial.riderDispatchMode);
   const [fallback, setFallback] = useState<number>(initial.fleetFallbackMinutes);
   const [saving, setSaving] = useState(false);
@@ -141,6 +145,7 @@ function DispatchModeCard({ initial }: { initial: Dispatch }) {
       initial.riderDispatchMode = j.riderDispatchMode;
       initial.fleetFallbackMinutes = j.fleetFallbackMinutes;
       setMode(j.riderDispatchMode);
+      onSaved(j.riderDispatchMode);
       setFallback(j.fleetFallbackMinutes);
       toast.success('Dispatch mode saved.');
     } catch (e: any) {
@@ -151,7 +156,7 @@ function DispatchModeCard({ initial }: { initial: Dispatch }) {
   }
 
   return (
-    <section className="space-y-3">
+    <section id="dispatch-mode" className="scroll-mt-24 space-y-3">
       <div className="flex items-center gap-3">
         <div className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
           <Route className="size-5" />
@@ -226,16 +231,27 @@ function DispatchModeCard({ initial }: { initial: Dispatch }) {
 
 /* ─────────────────────────── Roster ─────────────────────────── */
 
+function FleetOnlyNotice({ onGo }: { onGo?: () => void }) {
+  return (
+    <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+      <span>Your dispatch mode is &quot;Fleet only&quot;, so dedicated riders get none of your orders. Choose &quot;Dedicated first, then fleet&quot; or &quot;Dedicated only&quot; and save.</span>{' '}
+      <a href="#dispatch-mode" onClick={onGo} className="font-medium text-primary underline underline-offset-2">Go to dispatch mode</a>
+    </p>
+  );
+}
+
 function RosterCard({
   riders,
   setRiders,
   initialAsked,
-  isGroup
+  isGroup,
+  fleetOnly
 }: {
   riders: Rider[];
   setRiders: React.Dispatch<React.SetStateAction<Rider[]>>;
   initialAsked: Asked[];
   isGroup: boolean;
+  fleetOnly: boolean;
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const [asked, setAsked] = useState(initialAsked);
@@ -264,16 +280,22 @@ function RosterCard({
       </div>
 
       {asked.length > 0 && (
-        <p role="status" className="rounded-lg border bg-muted/30 p-3 text-sm">
-          Waiting for an answer from: {asked.map((a) => a.name ?? '—').join(', ')}
-        </p>
+        <div role="status" className="rounded-lg border bg-muted/30 p-3 text-sm">
+          <p>Numbers you asked in the last 7 days:</p>
+          <ul className="mt-1 font-mono text-xs">
+            {asked.map((a) => <li key={a.ending}>•••• {a.ending} · {fmtDate(a.at)}</li>)}
+          </ul>
+          <p className="mt-1 text-xs text-muted-foreground">A rider who says yes appears in your list. For privacy we do not show whether a number belongs to a rider, or a no.</p>
+        </div>
       )}
+
+      {fleetOnly && (riders.length > 0 || asked.length > 0) && <FleetOnlyNotice />}
 
       {riders.length === 0 ? (
         <EmptyState
           icon={Bike}
           title="No dedicated riders yet"
-          description="Ask one of your riders by phone number to ride only for your restaurant. The rider has to agree."
+          description="Ask an approved Flavrly rider by phone number to ride only for your restaurant. The rider has to agree."
           action={
             <Button onClick={() => setAddOpen(true)} size="sm">
               <Plus className="size-4" />
@@ -330,15 +352,17 @@ function RosterCard({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setRemoving(r)}
-                        >
-                          <Trash2 className="size-4" />
-                          Remove
-                        </Button>
+                        {r.own && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setRemoving(r)}
+                          >
+                            <Trash2 className="size-4" />
+                            Remove
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -352,9 +376,11 @@ function RosterCard({
       <AddRiderDialog
         open={addOpen}
         onOpenChange={setAddOpen}
-        onAsked={(rider) => setAsked((prev) => [...prev.filter((p) => p.id !== rider.id), rider])}
+        fleetOnly={fleetOnly}
+        onAsked={(a) => setAsked((prev) => [a, ...prev.filter((p) => p.ending !== a.ending)])}
       />
       <RemoveRiderDialog
+        key={removing?.id ?? 'none'}
         rider={removing}
         onOpenChange={(o) => !o && setRemoving(null)}
         onRemoved={(id) => {
@@ -371,9 +397,11 @@ function RosterCard({
 function AddRiderDialog({
   open,
   onOpenChange,
+  fleetOnly,
   onAsked
 }: {
   open: boolean;
+  fleetOnly: boolean;
   onOpenChange: (o: boolean) => void;
   onAsked: (r: Asked) => void;
 }) {
@@ -405,8 +433,8 @@ function AddRiderDialog({
         setError(j?.error ?? `Could not add rider (HTTP ${r.status}).`);
         return;
       }
-      toast.success(`We asked ${j.asked.name ?? 'the rider'}. They join your list after they say yes at flavrly.in/rider.`);
-      if (!j.riderTold) toast.warning('The message to the rider could not be sent. Please call the rider.');
+      toast.success('If this number belongs to an approved Flavrly rider, they have been asked.');
+      if (j.riderTold === false) toast.warning('The message to the rider could not be sent. Please call the rider.');
       onAsked(j.asked);
       onOpenChange(false);
       reset();
@@ -429,10 +457,12 @@ function AddRiderDialog({
         <DialogHeader>
           <DialogTitle>Add dedicated rider</DialogTitle>
           <DialogDescription>
-            Enter the phone number of an approved rider of your restaurant. We ask the rider first. They ride only
-            for you after they say yes at flavrly.in/rider.
+            Enter the phone number of an approved Flavrly rider. We ask the rider first. They ride only for you after
+            they say yes at flavrly.in/rider. If they say no, you can ask them again after 7 days.
           </DialogDescription>
         </DialogHeader>
+
+        {fleetOnly && <FleetOnlyNotice onGo={() => onOpenChange(false)} />}
 
         <div className="space-y-2">
           <Label htmlFor="rider-phone">Rider phone number</Label>
@@ -456,7 +486,7 @@ function AddRiderDialog({
           </Button>
           <Button onClick={submit} disabled={submitting}>
             {submitting ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-            Add rider
+            Ask rider
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -476,13 +506,28 @@ function RemoveRiderDialog({
   onRemoved: (id: string) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  // What the server says the rider still holds. The dialog has a key per rider, so this starts empty.
+  const [cash, setCash] = useState<{ amount: number; changed: boolean } | null>(null);
+  const [received, setReceived] = useState(false);
 
   async function confirm() {
     if (!rider) return;
     setSubmitting(true);
     try {
-      const r = await fetch(`/api/admin/dedicated-riders/${rider.id}`, { method: 'DELETE' });
-      if (!r.ok) throw new Error(await r.text().catch(() => `HTTP ${r.status}`));
+      const r = await fetch(`/api/admin/dedicated-riders/${rider.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cash && received ? { cashReceived: true, amount: cash.amount } : {})
+      });
+      if (r.status === 409) {
+        const j = await r.clone().json().catch(() => null);
+        if (j?.reason === 'cash_open') {
+          setCash(j.amount > 0 ? { amount: j.amount, changed: !!cash } : null);
+          setReceived(false);
+          return;
+        }
+      }
+      if (!r.ok) { await reportApiError(r, 'Failed to remove rider'); return; }
       toast.success(`${rider.name ?? 'Rider'} returned to the platform fleet.`);
       onRemoved(rider.id);
     } catch (e: any) {
@@ -499,14 +544,24 @@ function RemoveRiderDialog({
           <DialogTitle>Remove dedicated rider?</DialogTitle>
           <DialogDescription>
             {rider?.name ?? 'This rider'} will no longer be dedicated to your restaurant and will return to the
-            platform-wide fleet pool. You can re-add them later by phone number.
+            platform-wide fleet pool. We tell the rider. You can ask them again later by phone number.
           </DialogDescription>
         </DialogHeader>
+        {cash && (
+          <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+            {cash.changed && <p className="font-medium">The amount has changed. Please check it again.</p>}
+            <p>This rider still holds {money(cash.amount, { decimal: true })} in cash from your orders. Take the cash before you remove the rider. We tell the rider the amount.</p>
+            <label className="mt-2 flex min-h-11 items-center gap-3 font-medium">
+              <input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} className="size-5 shrink-0 accent-primary" />
+              <span>I have received this cash from the rider</span>
+            </label>
+          </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={confirm} disabled={submitting}>
+          <Button variant="destructive" onClick={confirm} disabled={submitting || (!!cash && !received)}>
             {submitting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
             Remove rider
           </Button>

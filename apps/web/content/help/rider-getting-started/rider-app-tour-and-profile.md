@@ -26,6 +26,18 @@ At the top of **Profile** you see your photo, name, phone number and your rider 
 - **Fleet rider**: you see orders from restaurants across the platform.
 - **Dedicated rider · restaurant name**: you're attached to one restaurant, and the Orders tab shows only orders from that restaurant (or its group).
 
+### If a restaurant asks you to ride only for them
+
+Every rider starts as a fleet rider. A restaurant that knows your phone number can ask you to become its dedicated rider.
+
+1. You get a message from Flavrly in **Messages**.
+2. Sign in at [flavrly.in/rider](/rider) and open **Home**. The app cannot answer the question.
+3. Tap **Accept** or **No, thank you**. Nothing changes until you accept. After a no, the same restaurant can ask again only after 7 days.
+
+After a yes, you get orders only from this restaurant or its group, and you hand cash from customers to the restaurant. If the restaurant sends its orders to fleet riders only, the page tells you before you answer: you may then get no orders. If you hold cash that belongs to Flavrly, hand it in first.
+
+If the restaurant removes you, you get a message and are a fleet rider again. If you still held its cash, the message shows the amount that the restaurant recorded as handed over. If that is wrong, write to us in **Messages**. From then on, hand cash from customers to Flavrly.
+
 Your tier badge also appears here once it loads.
 
 ### Change your photo or name

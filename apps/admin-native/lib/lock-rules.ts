@@ -10,6 +10,16 @@ export type Delay = 0 | 1 | 5 | 15;
 export interface Clock { elapsed: number; boot: number }
 export interface Tries extends Clock { n: number }
 
+/**
+ * The lock when the app starts. `lost`: one was chosen, but the phone cannot read it. The store answers that with an
+ * error or with null, so null alone does not mean that there never was one: `marked` tells the two apart.
+ */
+export function startLock<T>(read: () => T | null, marked: boolean): { lock: T | null; lost: boolean } {
+  const attempt = () => { try { return read(); } catch { return undefined; } };
+  const found = attempt() ?? attempt(); // the Keystore of a busy phone may fail once
+  return { lock: found ?? null, lost: !found && (found === undefined || marked) };
+}
+
 /** One digit or two, a step that stays the same (123456, 987654, 246802), a part that repeats (123123, 121212) or pairs in a row (112233). */
 export function easyPin(pin: string): boolean {
   const d = [...pin].map(Number);

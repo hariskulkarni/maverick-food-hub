@@ -1,3 +1,4 @@
+import { RESTAURANT_HAS_CASH } from '@/lib/checkout-helpers';
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
@@ -32,7 +33,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
       order: {
         select: {
           code: true,
-          codCollection: { select: { amountCollected: true, amountToCollect: true, status: true } }
+          codCollection: { select: { amountCollected: true, amountToCollect: true, status: true, notes: true } }
         }
       }
     }
@@ -40,7 +41,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   const rows = assignments.map((a) => {
     const cod = a.order.codCollection;
-    const codCollected = cod && (cod.status === 'COLLECTED' || cod.status === 'RECONCILED' || cod.status === 'PARTIAL_COLLECTED')
+    const codCollected = cod && (cod.status === 'COLLECTED' || cod.status === 'RECONCILED' || cod.status === 'PARTIAL_COLLECTED' || cod.notes?.includes(RESTAURANT_HAS_CASH))
       ? Number(cod.amountCollected ?? cod.amountToCollect)
       : 0;
     return [

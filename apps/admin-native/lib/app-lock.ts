@@ -4,11 +4,12 @@
  */
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { File, Paths } from 'expo-file-system';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { clock, guard } from './app-guard';
 import { t } from './i18n';
-import { MAX_TRIES, mustLock, nextTry, waitLeft, type Clock, type Delay, type Tries } from './lock-rules';
+import { MAX_TRIES, mustLock, nextTry, startLock, waitLeft, type Clock, type Delay, type Tries } from './lock-rules';
 import { createStore } from './store';
 
 export type Method = 'pin' | 'pattern' | 'phone' | 'off';
@@ -31,7 +32,17 @@ export function readJson<T>(key: string): T | null {
   try { return JSON.parse(SecureStore.getItem(key) ?? 'null') as T | null; } catch { return null; }
 }
 
-const lock = createStore(readJson<Lock>(KEY));
+/** An empty file, outside the store: a lock was chosen on this phone. */
+const mark = new File(Paths.document, 'lock-chosen');
+const setMark = () => { if (!mark.exists) mark.create(); };
+const start = startLock(() => JSON.parse(SecureStore.getItem(KEY) ?? 'null') as Lock | null, mark.exists);
+if (start.lock) try { setMark(); } catch { /* the next start does it */ }
+
+const lock = createStore(start.lock);
+/** A lock was chosen, but this phone cannot read it any more. */
+const lost = createStore(start.lost);
+export const useLockLost = lost.useValue;
+export const isLockLost = lost.get;
 const unlocked = createStore(false);
 export const useLock = lock.useValue;
 export const getLock = lock.get;
@@ -81,7 +92,7 @@ export async function askPhone(message: string, bio = false): Promise<boolean> {
 }
 
 // ── PIN and pattern ─────────────────────────────────────────────────────────
-const save = async (next: Lock) => { await SecureStore.setItemAsync(KEY, JSON.stringify(next)); lock.set(next); };
+const save = async (next: Lock) => { await SecureStore.setItemAsync(KEY, JSON.stringify(next)); setMark(); lost.set(false); lock.set(next); };
 
 /** `code`: the digits, or the dots of the pattern. */
 export async function saveLock(next: Pick<Lock, 'user' | 'method' | 'bio' | 'hideLine'>, code?: string) {
@@ -99,6 +110,8 @@ export const changeLock = async (change: Partial<Pick<Lock, 'bio' | 'hideLine' |
 };
 export async function forgetLock() {
   lock.set(null);
+  lost.set(false);
+  try { if (mark.exists) mark.delete(); } catch { /* then the next start asks for the password */ }
   await Promise.allSettled([SecureStore.deleteItemAsync(KEY), SecureStore.deleteItemAsync(TRIES)]);
 }
 

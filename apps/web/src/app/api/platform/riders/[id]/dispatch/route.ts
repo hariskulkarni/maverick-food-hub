@@ -2,15 +2,15 @@
  * PATCH /api/platform/riders/:id/dispatch
  * Body: { riderType: 'FLEET' | 'DEDICATED', dedicatedRestaurantId?: string }
  *
- * Switches a rider between the shared fleet pool and a restaurant-dedicated
- * assignment. When DEDICATED, `dedicatedRestaurantId` is required and must
- * resolve to a real restaurant; when FLEET, it is nulled out. Audited.
+ * DEDICATED asks the rider to ride only for `dedicatedRestaurantId` (required);
+ * the change is made when the rider says yes (POST /api/rider/dedicated).
+ * FLEET ends a dedicated assignment and withdraws an open question. Audited.
  */
 import { NextRequest } from 'next/server';
 import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
-import { CASH_BEFORE_DEDICATED_ERROR, codCashInHand } from '@/server/rider-cod';
+import { askToBeDedicated, endDedicated } from '@/server/dedicated-request';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
@@ -38,27 +38,32 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const before = await prisma.riderProfile.findUnique({
     where: { id },
-    select: { id: true, riderType: true, dedicatedRestaurantId: true }
+    include: { user: { select: { deletedAt: true, suspendedAt: true } }, dedicatedRestaurant: { select: { id: true, name: true } } }
   });
   if (!before) return new Response('Rider not found', { status: 404 });
 
-  if (before.riderType === 'FLEET' && data.riderType === 'DEDICATED' && (await codCashInHand(prisma, id)) > 0) {
-    return new Response(CASH_BEFORE_DEDICATED_ERROR, { status: 409 });
-  }
-
-  let dedicatedRestaurantId: string | null = null;
+  let riderTold: boolean | undefined;
   if (data.riderType === 'DEDICATED') {
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: data.dedicatedRestaurantId! },
-      select: { id: true }
+      select: { id: true, name: true }
     });
     if (!restaurant) return new Response('Restaurant not found', { status: 404 });
-    dedicatedRestaurantId = restaurant.id;
+    const ask = await askToBeDedicated(before, restaurant);
+    if ('error' in ask) return new Response(ask.error, { status: 409 });
+    riderTold = await ask.told;
+  } else if (before.riderType === 'DEDICATED' && before.dedicatedRestaurant) {
+    const end = await endDedicated(id, before.dedicatedRestaurant);
+    if ('refused' in end) {
+      if (end.refused === 'gone') return new Response('This rider was just changed. Refresh the page.', { status: 409 });
+      return new Response('This rider still has cash that belongs to the restaurant, or is delivering a cash order now. When the restaurant has the cash, use Waive on the Cash on delivery page. Then try again.', { status: 409 });
+    }
+  } else {
+    await prisma.riderProfile.update({ where: { id }, data: { riderType: 'FLEET', dedicatedRestaurantId: null, dedicatedAskedRestaurantId: null } });
   }
-
-  const after = await prisma.riderProfile.update({
+  const after = await prisma.riderProfile.findUniqueOrThrow({
     where: { id },
-    data: { riderType: data.riderType, dedicatedRestaurantId }
+    select: { id: true, riderType: true, dedicatedRestaurantId: true, dedicatedAskedRestaurantId: true }
   });
 
   await audit('rider.dispatch.update', {
@@ -66,15 +71,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     actorRole: session?.user?.role,
     entityType: 'RiderProfile',
     entityId: id,
-    before: { riderType: before.riderType, dedicatedRestaurantId: before.dedicatedRestaurantId },
-    after: { riderType: after.riderType, dedicatedRestaurantId: after.dedicatedRestaurantId },
+    before: { riderType: before.riderType, dedicatedRestaurantId: before.dedicatedRestaurantId, dedicatedAskedRestaurantId: before.dedicatedAskedRestaurantId },
+    after: { riderType: after.riderType, dedicatedRestaurantId: after.dedicatedRestaurantId, dedicatedAskedRestaurantId: after.dedicatedAskedRestaurantId },
     ipAddress: clientIp(req.headers) ?? null,
     userAgent: req.headers.get('user-agent') ?? null
   });
 
-  return Response.json({
-    id: after.id,
-    riderType: after.riderType,
-    dedicatedRestaurantId: after.dedicatedRestaurantId
-  });
+  return Response.json({ ...after, riderTold });
 }

@@ -2,12 +2,13 @@
  * /rider-app — Flavrly Rider app install + onboarding landing page.
  *
  * Riders (and the curious) land here from links broadcast in WhatsApp groups
- * or referral codes. The page has 3 jobs:
+ * or referral codes. The page has 4 jobs:
  *   1. Make downloading the APK trivially easy — big CTA, file size, version,
  *      and a server-rendered QR code so desktop visitors can scan with phone.
  *   2. Walk a first-timer through the 3-step install (Download → Allow install
  *      from Chrome → Open).
- *   3. Teach them the 5-step rider flow (Sign in → Online → Accept → Pickup →
+ *   3. Say that the application comes first: without an approval no sign-in code is sent.
+ *   4. Teach them the 5-step rider flow (Sign in → Online → Accept → Pickup →
  *      Deliver) so the first delivery isn't scary.
  *
  * The APK comes from the active AppRelease (published at /platform/app-releases)
@@ -20,13 +21,14 @@
 import { brand } from '@/lib/brand';
 import { legal } from '@/lib/legal';
 import { qrPngDataUrl } from '@/server/qr-image';
-import { Download, Smartphone, MapPin, ShieldCheck, Phone, Sparkles, LogIn } from 'lucide-react';
+import { Download, Smartphone, MapPin, ShieldCheck, Phone, Sparkles, LogIn, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { downloadPath, formatBytes, getRiderAppDownloadInfo } from '@/server/app-releases';
 import { AppDownloadCard } from '@/components/rider/app-download-card';
 import { BrandMark } from '@/components/brand-mark';
 import { riderAgreementAccepted } from '@/server/agreement-cookie';
 import { AgreementGate } from './agreement-gate';
+import { RegistrationSteps } from './registration-steps';
 import { InstallGuide } from './install-guide';
 import { UsageTutorial } from './usage-tutorial';
 import { EarningsCalculator } from './earnings-calculator';
@@ -89,6 +91,14 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
               a record of your earnings and payouts.
             </p>
 
+            <div className="mt-5 max-w-xl rounded-2xl border-2 border-primary/30 bg-primary/5 p-4">
+              <p className="font-bold">New rider? Apply first.</p>
+              <p className="mt-1 text-sm text-muted-foreground">The app sends its sign-in code only to approved riders.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link href="/signup/rider" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 font-bold text-primary-foreground"><ClipboardList className="size-4" /> Apply to ride</Link>
+                <a href="#register" className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline">See the 5 steps</a>
+              </div>
+            </div>
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
               {apkHref ? (
                 <a
@@ -160,6 +170,24 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── HOW TO JOIN ───────────────────────────────────────────────────── */}
+      <section id="register" className="scroll-mt-20 border-y bg-muted/20">
+        <div className="container py-16 md:py-20">
+          <Reveal>
+            <div className="max-w-2xl mb-10">
+              <div className="text-xs font-semibold uppercase tracking-wider text-primary">How to join</div>
+              <h2 className="display mt-1 text-3xl md:text-4xl font-bold">Become a rider in five steps</h2>
+              <p className="mt-3 text-muted-foreground">Start with the application. The app works for you after we have approved it.</p>
+            </div>
+          </Reveal>
+          <RegistrationSteps />
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+            <Link href="/signup/rider" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-7 font-bold text-primary-foreground"><ClipboardList className="size-5" /> Apply to ride</Link>
+            <Link href="/rider/login" className="inline-flex min-h-12 items-center justify-center rounded-full border-2 border-primary/40 px-7 font-semibold text-primary">Check my application</Link>
           </div>
         </div>
       </section>
@@ -249,7 +277,7 @@ export default async function RiderAppPage({ searchParams }: { searchParams: Pro
           <Reveal>
             <h2 className="display text-3xl md:text-4xl font-bold">Ready when you are.</h2>
             <p className="mt-3 text-base md:text-lg text-primary-foreground/85 max-w-xl mx-auto">
-              Install the app, upload your documents, and go online once they are approved.
+              Apply first. Once you are approved, install the app, upload your documents and go online.
             </p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
               <a
