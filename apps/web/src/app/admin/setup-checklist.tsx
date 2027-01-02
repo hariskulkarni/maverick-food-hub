@@ -8,16 +8,18 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Circle, CircleAlert, CircleDashed, Rocket } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ONBOARDING_STEPS, onboardingHref } from '@/lib/onboarding/steps';
+import { setupChecklist } from '@/lib/onboarding/checklist';
+import { onboardingHref } from '@/lib/onboarding/steps';
 import type { OnboardingState } from '@/server/onboarding';
 import { DismissChecklistButton } from './setup-checklist-dismiss';
 
 export function SetupChecklist({ state }: { state: OnboardingState }) {
-  const { progress, readiness } = state;
-  if (progress.dismissedAt) return null;
-  const failing = readiness.checks.filter((c) => c.required && !c.ok);
+  const { progress } = state;
+  const list = setupChecklist(state);
+  if (!list) return null;
+  const { failing, remaining } = list;
 
-  if (progress.completedAt) {
+  if (list.complete) {
     return (
       <Card className="border-success/40">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -37,7 +39,6 @@ export function SetupChecklist({ state }: { state: OnboardingState }) {
     );
   }
 
-  const remaining = ONBOARDING_STEPS.filter((s) => s.key !== 'golive' && progress.steps[s.key] !== 'done');
   return (
     <Card className="border-primary/30">
       <CardContent className="p-4 sm:p-5 space-y-4">
@@ -69,11 +70,11 @@ export function SetupChecklist({ state }: { state: OnboardingState }) {
               </Link>
             </li>
           ))}
-          {remaining.filter((s) => !failing.some((c) => c.step === s.key)).map((s) => (
+          {remaining.map((s) => (
             <li key={s.key}>
               <Link href={onboardingHref(s.key)} className="flex items-start gap-2 rounded-md p-1.5 text-sm hover:bg-accent">
-                {progress.steps[s.key] === 'skipped' ? <CircleDashed className="size-4 shrink-0 text-muted-foreground mt-0.5" /> : <Circle className="size-4 shrink-0 text-muted-foreground mt-0.5" />}
-                <span className="min-w-0"><span className="font-medium">{s.title}</span>{progress.steps[s.key] === 'skipped' && <span className="text-xs text-muted-foreground"> · skipped</span>}<span className="block text-xs text-muted-foreground">{s.summary}</span></span>
+                {s.skipped ? <CircleDashed className="size-4 shrink-0 text-muted-foreground mt-0.5" /> : <Circle className="size-4 shrink-0 text-muted-foreground mt-0.5" />}
+                <span className="min-w-0"><span className="font-medium">{s.title}</span>{s.skipped && <span className="text-xs text-muted-foreground"> · skipped</span>}<span className="block text-xs text-muted-foreground">{s.summary}</span></span>
               </Link>
             </li>
           ))}

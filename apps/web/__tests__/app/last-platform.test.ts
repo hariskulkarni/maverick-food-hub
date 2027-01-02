@@ -47,7 +47,7 @@ it('Reorder and the no-show check are shown only to those who may use them', () 
 
 it('a release that cannot be downloaded is not shown as live', () => {
   const release = { id: 'r', platform: 'ANDROID', channel: 'STABLE', versionName: '1.0', versionCode: 1, isActive: true, publishedAt: '2027-01-01T00:00:00Z' };
-  const html = (broken: boolean) => renderToStaticMarkup(createElement(AppReleasesClient, { initial: [{ ...release, broken }] as never }));
+  const html = (broken: boolean) => renderToStaticMarkup(createElement(AppReleasesClient, { app: 'rider', initial: [{ ...release, broken }] as never }));
   expect(html(false)).toContain('Live: v');
   expect(html(true)).toContain('Download broken');
   expect(html(true)).not.toContain('Live: v');

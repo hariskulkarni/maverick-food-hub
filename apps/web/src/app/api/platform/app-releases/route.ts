@@ -1,7 +1,7 @@
 /**
  * /api/platform/app-releases — super-admin only.
  *
- * GET  → every rider app release, newest first (admin DTOs, no storage refs).
+ * GET  → every release of `?app=` (rider, the default, or admin), newest first (admin DTOs, no storage refs).
  * POST → publish a release. Either `uploadToken` (from POST ./upload, which
  *        already streamed the APK to private storage and computed SHA-256
  *        server-side) or an external `downloadUrl` / `storeUrl` (https only).
@@ -15,7 +15,7 @@ import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { audit } from '@/server/audit';
-import { RIDER_APP, activateRelease, toAdminDto, toAdminDtos, verifyUploadToken } from '@/server/app-releases';
+import { RELEASE_APPS, RIDER_APP, activateRelease, toAdminDto, toAdminDtos, verifyUploadToken } from '@/server/app-releases';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,8 +27,11 @@ const httpsUrl = z
   .url()
   .refine((u) => u.startsWith('https://'), 'must be an https:// URL');
 
+const App = z.enum(RELEASE_APPS).default(RIDER_APP);
+
 const Body = z
   .object({
+    app: App,
     platform: z.enum(['ANDROID', 'IOS']),
     channel: z.enum(['STABLE', 'BETA']).default('STABLE'),
     versionName: z.string().trim().min(1).max(40).regex(/^[0-9A-Za-z._+-]+$/, 'letters, digits, . _ + - only'),
@@ -51,11 +54,13 @@ const Body = z
     path: ['minSupportedVersionCode'],
   });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const gate = await requireSuperAdminApi();
   if (gate instanceof Response) return gate;
+  const app = parseOrJsonError(App, req.nextUrl.searchParams.get('app') ?? undefined);
+  if (app instanceof Response) return app;
   const rows = await prisma.appRelease.findMany({
-    where: { app: RIDER_APP },
+    where: { app },
     orderBy: [{ platform: 'asc' }, { channel: 'asc' }, { versionCode: 'desc' }],
     take: 200,
   });
@@ -81,7 +86,7 @@ export async function POST(req: NextRequest) {
   try {
     const created = await prisma.appRelease.create({
       data: {
-        app: RIDER_APP,
+        app: b.app,
         platform: b.platform,
         channel: b.channel,
         versionName: b.versionName,
@@ -103,6 +108,7 @@ export async function POST(req: NextRequest) {
       entityType: 'AppRelease',
       entityId: created.id,
       after: {
+        app: created.app,
         platform: created.platform,
         channel: created.channel,
         versionName: created.versionName,

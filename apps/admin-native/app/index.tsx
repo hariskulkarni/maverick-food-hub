@@ -1,2 +1,7 @@
-import { Screen, Txt } from '@/components/ui';
-export default function Index() { return <Screen title="Flavrly Admin"><Txt>Loading</Txt></Screen>; }
+import { Redirect } from 'expo-router';
+import { isPlatform, useSession } from '@/lib/session';
+
+export default function Index() {
+  const { me } = useSession();
+  return <Redirect href={!me ? '/sign-in' : isPlatform(me) ? '/p/home' : '/r/home'} />;
+}

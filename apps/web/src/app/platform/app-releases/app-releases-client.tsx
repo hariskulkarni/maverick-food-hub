@@ -80,13 +80,13 @@ function uploadApk(file: File, onProgress: (pct: number) => void): Promise<{ upl
   });
 }
 
-export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
+export function AppReleasesClient({ app, initial }: { app: 'rider' | 'admin'; initial: AdminRelease[] }) {
   const router = useRouter();
   const [releases, setReleases] = useState(initial);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function refresh() {
-    const r = await fetch('/api/platform/app-releases', { cache: 'no-store' });
+    const r = await fetch(`/api/platform/app-releases?app=${app}`, { cache: 'no-store' });
     if (r.ok) setReleases((await r.json()).releases);
     router.refresh();
   }
@@ -113,12 +113,12 @@ export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
 
   return (
     <div className="space-y-6">
-      <PublishForm onPublished={refresh} existing={releases} />
+      <PublishForm app={app} onPublished={refresh} existing={releases} />
 
       {groups.length === 0 ? (
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">
-            No releases yet. Publish the first build above — until then the download card tells riders the app is being updated.
+            {app === 'admin' ? 'No releases yet. Publish the first build above.' : 'No releases yet. Publish the first build above — until then the download card tells riders the app is being updated.'}
           </CardContent>
         </Card>
       ) : (
@@ -134,7 +134,7 @@ export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
                     <h2 className="text-lg font-semibold">
                       {g.platform === 'ANDROID' ? 'Android' : 'iOS'} · {g.channel === 'STABLE' ? 'Stable' : 'Beta'}
                     </h2>
-                    {active?.broken && <p className="text-xs text-destructive">Riders cannot download the app. Upload the APK file above.</p>}
+                    {active?.broken && <p className="text-xs text-destructive">{app === 'admin' ? 'Staff cannot download the app. Upload the APK file above.' : 'Riders cannot download the app. Upload the APK file above.'}</p>}
                     <p className="text-xs text-muted-foreground">
                       {active?.broken ? <>v{active.versionName} (#{active.versionCode})</> : active ? <>Live: v{active.versionName} (#{active.versionCode})</> : 'No active release — downloads are unavailable on this channel.'}
                     </p>
@@ -144,8 +144,8 @@ export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
                     size="sm"
                     disabled={!canRollback || busyId !== null}
                     onClick={() => {
-                      if (confirm(`Roll back ${g.platform} ${g.channel} to the previous release? Riders will download the older build.`))
-                        act('/api/platform/app-releases/rollback', { platform: g.platform, channel: g.channel }, 'Rolled back', key);
+                      if (confirm(app === 'admin' ? `Roll back ${g.platform} ${g.channel} to the previous release? Staff will download the older build.` : `Roll back ${g.platform} ${g.channel} to the previous release? Riders will download the older build.`))
+                        act('/api/platform/app-releases/rollback', { app, platform: g.platform, channel: g.channel }, 'Rolled back', key);
                     }}
                   >
                     {busyId === key ? <Loader2 className="animate-spin" /> : <Undo2 />} Roll back
@@ -177,7 +177,7 @@ export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
                             size="sm"
                             disabled={busyId !== null}
                             onClick={() => {
-                              if (confirm(`Deactivate v${r.versionName}? Riders will not be able to download any ${g.platform} ${g.channel} build until another is activated.`))
+                              if (confirm(app === 'admin' ? `Deactivate v${r.versionName}? Staff will not be able to download any ${g.platform} ${g.channel} build until another is activated.` : `Deactivate v${r.versionName}? Riders will not be able to download any ${g.platform} ${g.channel} build until another is activated.`))
                                 act(`/api/platform/app-releases/${r.id}/deactivate`, null, 'Release deactivated', r.id);
                             }}
                           >
@@ -208,7 +208,7 @@ export function AppReleasesClient({ initial }: { initial: AdminRelease[] }) {
   );
 }
 
-function PublishForm({ onPublished, existing }: { onPublished: () => Promise<void>; existing: AdminRelease[] }) {
+function PublishForm({ app, onPublished, existing }: { app: 'rider' | 'admin'; onPublished: () => Promise<void>; existing: AdminRelease[] }) {
   const [platform, setPlatform] = useState<Platform>('ANDROID');
   const [channel, setChannel] = useState<Channel>('STABLE');
   const [source, setSource] = useState<'upload' | 'link'>('upload');
@@ -260,6 +260,7 @@ function PublishForm({ onPublished, existing }: { onPublished: () => Promise<voi
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          app,
           platform,
           channel,
           versionName: versionName.trim(),
@@ -372,12 +373,12 @@ function PublishForm({ onPublished, existing }: { onPublished: () => Promise<voi
             <div>
               <Label htmlFor="rel-min">Minimum supported version code</Label>
               <Input id="rel-min" className="mt-1" inputMode="numeric" value={minSupported} onChange={(e) => setMinSupported(e.target.value.replace(/\D/g, ''))} />
-              <p className="mt-1 text-[11px] text-muted-foreground">Installed builds below this see a blocking “Update required” screen (SOS stays available). 0 = never force.</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{app === 'admin' ? 'Installed builds below this see a blocking “Update required” screen. 0 = never force.' : 'Installed builds below this see a blocking “Update required” screen (SOS stays available). 0 = never force.'}</p>
             </div>
           </div>
 
           <div>
-            <Label htmlFor="rel-notes">Release notes (shown to riders)</Label>
+            <Label htmlFor="rel-notes">{app === 'admin' ? 'Release notes (shown in the app)' : 'Release notes (shown to riders)'}</Label>
             <Textarea id="rel-notes" className="mt-1" rows={3} maxLength={4000} placeholder="What changed in this build" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
 

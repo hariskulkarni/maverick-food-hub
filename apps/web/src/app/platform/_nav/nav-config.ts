@@ -75,7 +75,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { href: '/platform/surge-zones', label: 'Surge zones', icon: 'surge', keywords: ['demand', 'pricing', 'zones'] },
       { href: '/platform/rider-settings', label: 'Rider settings', icon: 'settings', keywords: ['kyc gate', 'config'] },
       { href: '/platform/training-modules', label: 'Training modules', icon: 'training', keywords: ['courses', 'quiz', 'certificate', 'lms'] },
-      { href: '/platform/app-releases', label: 'Rider app releases', icon: 'appReleases', keywords: ['apk', 'android', 'version', 'update'] },
+      { href: '/platform/app-releases', label: 'App releases', icon: 'appReleases', keywords: ['apk', 'android', 'version', 'update'] },
     ],
   },
   {

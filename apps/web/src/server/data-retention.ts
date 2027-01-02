@@ -40,7 +40,7 @@ const RULES: Rule[] = [
   {
     // A rider's live session is renewed without updating lastSeenAt, so only a finished one may go.
     key: 'sessions', label: 'Finished sign-in sessions (address, device)', days: 365, deletesRow: true, table: 'UserSession',
-    where: Prisma.sql`(${older('revokedAt', 365)} OR ("revokedAt" IS NULL AND "client" IS NULL AND ${older('lastSeenAt', 365)}))`,
+    where: Prisma.sql`(${older('revokedAt', 365)} OR ("revokedAt" IS NULL AND ("client" IS NULL OR "client" = 'admin-app') AND ${older('lastSeenAt', 365)}))`,
   },
   { key: 'login-codes', label: 'Login codes sent', days: 365, deletesRow: true, table: 'OtpToken', where: older('createdAt', 365) },
   {

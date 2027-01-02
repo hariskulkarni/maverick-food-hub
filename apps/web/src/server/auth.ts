@@ -37,6 +37,8 @@ import { log } from './log';
 
 declare module 'next-auth' {
   interface Session {
+    /** UserSession.id of this very session: an account may have one in the browser and one in the admin app. */
+    sid?: string;
     user: {
       id: string;
       role: Role;
@@ -431,6 +433,7 @@ export const authConfig: NextAuthConfig = {
         return null as unknown as Session;
       }
       const s = session as Session;
+      s.sid = token.sid as string | undefined;
       s.user.id = (token.uid as string) ?? '';
       s.user.role = (token.role as Role) ?? Role.CUSTOMER;
       s.user.phone = (token.phone as string | null) ?? null;

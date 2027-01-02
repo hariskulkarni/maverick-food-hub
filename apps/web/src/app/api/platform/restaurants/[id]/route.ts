@@ -7,88 +7,16 @@ import { audit } from '@/server/audit';
 import { log } from '@/server/log';
 import { requestMeta } from '@/server/http/client-ip';
 import { revalidateRestaurantSurfaces } from '@/server/revalidate';
-import { REVENUE_ORDER } from '@/server/reports/revenue';
-import { getReadiness } from '@/server/onboarding';
+import { loadRestaurantDetail, moneyRecords } from '@/server/platform-restaurants';
 import { MAX_COMMISSION_PCT } from '@/lib/platform-fees';
 import { isReservedSlug } from '@/server/restaurant-wizard';
-
-/** Money rows of a restaurant's orders. Any of them means it may not be deleted for good. */
-async function moneyRecords(branchIds: string[]) {
-  const where = { order: { branchId: { in: branchIds } } };
-  const [payments, refunds, cod, walletTxns, loyaltyTxns, bonusLedger] = await Promise.all([
-    prisma.payment.count({ where }),
-    prisma.refund.count({ where }),
-    prisma.codCollection.count({ where }),
-    prisma.walletTransaction.count({ where }),
-    prisma.loyaltyTransaction.count({ where }),
-    prisma.signupBonusLedger.count({ where })
-  ]);
-  return { payments, refunds, cod, walletTxns, loyaltyTxns, bonusLedger };
-}
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireCapabilityApi('ops:read');
   if (gate instanceof Response) return gate;
   const { id } = await params;
-  const r = await prisma.restaurant.findUnique({
-    where: { id },
-    // Only what the restaurants drawer shows: no tax, bank or legal fields.
-    select: {
-      id: true, slug: true, name: true, tagline: true, cuisine: true, status: true, approvedAt: true, deletedAt: true, rejectedReason: true,
-      commissionPct: true, parentId: true,
-      // DTO: never ship the owner's passwordHash / TOTP secrets.
-      owner: { select: { id: true, name: true, email: true, phone: true, role: true } },
-      parent: { select: { id: true, name: true, slug: true } },
-      children: { orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true, status: true } },
-      branches: {
-        select: {
-          id: true, name: true, line1: true, city: true, postalCode: true, serviceRadiusKm: true, taxRatePct: true, isActive: true,
-          fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiCheckedOn: true, fssaiLicenseImageUrl: true,
-          _count: { select: { menuItems: true, orders: { where: REVENUE_ORDER } } }
-        }
-      },
-      members: { select: { user: { select: { id: true, name: true, email: true, role: true } } } },
-      integrations: { select: { provider: true, status: true, lastTestedAt: true } }
-    }
-  });
-  if (!r) return new Response('Not found', { status: 404 });
-
-  const branchIds = r.branches.map((b) => b.id);
-  const thirty = new Date(Date.now() - 30 * 86_400_000);
-  const [orders30dAgg, topItems] = await Promise.all([
-    prisma.order.aggregate({
-      where: { branchId: { in: branchIds }, placedAt: { gte: thirty }, ...REVENUE_ORDER },
-      _sum: { total: true },
-      _count: true
-    }),
-    prisma.orderItem.groupBy({
-      by: ['menuItemId'],
-      where: {
-        menuItemId: { not: null },
-        order: { branchId: { in: branchIds }, placedAt: { gte: thirty }, ...REVENUE_ORDER }
-      },
-      _sum: { quantity: true },
-      orderBy: { _sum: { quantity: 'desc' } },
-      take: 5
-    })
-  ]);
-
-  const itemIds = topItems.map((t) => t.menuItemId!).filter(Boolean);
-  const items = await prisma.menuItem.findMany({ where: { id: { in: itemIds } } });
-  const topItemRows = topItems.map((t) => {
-    const m = items.find((i) => i.id === t.menuItemId);
-    return { id: t.menuItemId!, name: m?.name ?? 'Unknown', soldQty: t._sum.quantity ?? 0, imageUrl: m?.imageUrl, price: Number(m?.price ?? 0) };
-  });
-
-  return Response.json({
-    restaurant: r,
-    metrics30d: { gmv: Number(orders30dAgg._sum.total ?? 0), orders: orders30dAgg._count },
-    topItems: topItemRows,
-    // Shown beside Approve and Go live. The owner's Go live needs them; the main admin may open the restaurant without.
-    failingChecks: r.deletedAt || (r.status !== 'PENDING' && r.status !== 'REJECTED') ? [] : (await getReadiness(id)).checks.filter((c) => c.required && !c.ok).map(({ key, label, detail }) => ({ key, label, detail })),
-    // Only an archived restaurant offers the permanent delete.
-    hasMoneyRecords: !!r.deletedAt && Object.values(await moneyRecords(branchIds)).some((n) => n > 0)
-  });
+  const detail = await loadRestaurantDetail(id);
+  return detail ? Response.json(detail) : new Response('Not found', { status: 404 });
 }
 
 /**

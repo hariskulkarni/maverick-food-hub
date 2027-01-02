@@ -36,6 +36,7 @@
     "plugins": [
       "expo-router",
       ["expo-splash-screen", { "image": "./assets/images/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#fff7f8", "dark": { "backgroundColor": "#1a0f16" } }],
+      "./plugins/hide-in-recents",
       "expo-secure-store",
       ["expo-local-authentication", {}],
       ["expo-camera", { "cameraPermission": "Flavrly Admin uses the camera for dish photos, documents and QR codes.", "microphonePermission": false, "recordAudioAndroid": false }],

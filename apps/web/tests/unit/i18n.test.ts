@@ -139,7 +139,7 @@ describe('boundaries', () => {
       /@\/i18n\/(t|translate|server|browser)'|__flavrlyI18n/.test(readFileSync(f, 'utf8')),
     );
     // A push and a message from Flavrly are read on the phone as sent, so the rider's own language is chosen here.
-    expect(calls.map((f) => path.relative(src, f))).toEqual(['server/rider-messaging.ts', 'server/rider-push.ts']);
+    expect(calls.map((f) => path.relative(src, f))).toEqual(['server/push/staff-devices.ts', 'server/rider-messaging.ts', 'server/rider-push.ts']);
   });
 
   it('the rider app has the same translator', () => {

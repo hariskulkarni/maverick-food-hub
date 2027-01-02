@@ -3,11 +3,12 @@
  * store of the app, and the app never reads or stores it itself.
  */
 import Constants from 'expo-constants';
+import * as Device from 'expo-device';
 
 export const API_BASE = (process.env.EXPO_PUBLIC_API_BASE || 'https://portal.flavrly.in').replace(/\/$/, '');
 export const APP_VERSION = Constants.expoConfig?.version ?? '0';
-/** The server gives the app its own session slot by this name, so signing in here does not end the browser's session. */
-export const USER_AGENT = `FlavrlyAdmin/${APP_VERSION} (Android)`;
+/** The server gives the app its own session slot by this name, so signing in here does not end the browser's session. The model shows in the list of sign-ins. */
+export const USER_AGENT = `FlavrlyAdmin/${APP_VERSION} (Android ${Device.osVersion ?? ''}; ${Device.modelName ?? 'phone'})`.replace(/[^\x20-\x7e]/g, '');
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public body?: unknown) { super(message); }
@@ -25,6 +26,7 @@ export interface ApiOptions {
   form?: FormData;
   signal?: AbortSignal;
   timeoutMs?: number;
+  headers?: Record<string, string>;
   /** For sign-in itself: a 401 is an answer there. */
   anonymous?: boolean;
 }
@@ -38,7 +40,7 @@ export async function api<T = unknown>(path: string, o: ApiOptions = {}): Promis
     res = await fetch(API_BASE + path, {
       method: o.method ?? (o.json !== undefined || o.form ? 'POST' : 'GET'),
       credentials: 'include',
-      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...(o.json !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...(o.json !== undefined ? { 'Content-Type': 'application/json' } : {}), ...o.headers },
       body: o.form ?? (o.json !== undefined ? JSON.stringify(o.json) : undefined),
       signal: ctl.signal,
     });

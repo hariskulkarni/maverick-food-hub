@@ -6,7 +6,8 @@ import { AttentionSummary, RazorpayConsole, recheckMessage, table } from '@/comp
 import { disconnectWarning, RazorpaySetup, SetupView } from '@/components/razorpay/setup';
 import { TestModeView, toPaise } from '@/components/razorpay/test-mode';
 import { BLOCKER_STEP, deadline, firstOpenStep, getJson, inr, ownWebhookUrl, readiness, stepStates, whenIst } from '@/components/razorpay/shared';
-import { collectedBy, destinations, RefundPanel, resultText } from '@/app/platform/orders/refund-panel';
+import { RefundPanel } from '@/app/platform/orders/refund-panel';
+import { collectedBy, destinations, resultText } from '@/lib/refund-options';
 import { WhoHoldsMoney } from '@/app/platform/settlements/who-holds-money';
 import { computeSettlementLine } from '@/server/settlement';
 import type { RzpPaymentRow, RzpRefundRow, RzpSetupStatus, RzpTestStatus } from '@/lib/razorpay-types';

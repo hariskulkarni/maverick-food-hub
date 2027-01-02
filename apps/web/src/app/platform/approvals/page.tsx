@@ -1,4 +1,4 @@
-import { prisma } from '@/server/db';
+import { loadApprovals } from '@/server/platform-approvals';
 import { requireCapability } from '@/server/tenancy';
 import { can } from '@/server/permissions';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,31 +17,7 @@ export default async function ApprovalsPage() {
   const role = (session.user as { role?: string }).role;
   const reviewer = can(role, 'approvals:review');
 
-  const requests = await prisma.approvalRequest.findMany({
-    where: reviewer ? {} : { requestedById: session.user.id },
-    orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
-    take: 200,
-    include: {
-      requestedBy: { select: { name: true, email: true } },
-      reviewedBy: { select: { name: true, email: true } },
-    },
-  });
-
-  const rows = requests.map((r) => ({
-    id: r.id,
-    action: r.action,
-    capability: r.capability,
-    status: r.status as string,
-    summary: r.summary,
-    resourceType: r.resourceType,
-    resourceId: r.resourceId,
-    requestedBy: r.requestedBy?.name ?? r.requestedBy?.email ?? 'Unknown',
-    reviewedBy: r.reviewedBy?.name ?? r.reviewedBy?.email ?? null,
-    reviewNote: r.reviewNote,
-    executionError: r.executionError,
-    createdAt: r.createdAt.toISOString(),
-    reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
-  }));
+  const rows = await loadApprovals(session.user);
 
   const pending = rows.filter((r) => r.status === 'PENDING').length;
   const approved = rows.filter((r) => r.status === 'APPROVED').length;

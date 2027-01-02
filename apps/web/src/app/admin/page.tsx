@@ -4,7 +4,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { staffCustomerName } from '@/lib/phone-order';
-import { dashboardKpis, salesSeries, bestSellers, peakHours, paymentMixToday, customerInsights } from '@/server/analytics';
+import { dashboardDetails, dashboardNumbers, dashboardSetup } from '@/server/admin-dashboard';
 import { money, STATUS_LABELS } from '@/lib/utils';
 import { activityText } from '@/lib/activity-text';
 import { ChartsClient } from './charts-client';
@@ -14,12 +14,8 @@ import { BranchStatusCard } from './branch-status-card';
 import { StaffOrderAlerts } from '@/components/push/staff-order-alerts';
 import { NoBranchNotice } from './no-branch-notice';
 import { NoDeliveryNotice } from './no-delivery-notice';
-import { getOnboardingState } from '@/server/onboarding';
 import { SetupChecklist } from './setup-checklist';
-import {
-  resolveGroupReport, groupKpis, groupSalesSeries, groupPaymentMixToday, childBreakdownToday,
-  type ChildBreakdownRow,
-} from './reports/_group-metrics';
+import { resolveGroupReport } from './reports/_group-metrics';
 import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 import { TestBadge } from '@/components/test-mode';
 
@@ -41,12 +37,8 @@ export default async function AdminDashboardPage() {
   // never taken an order) lands in the wizard; established tenants are left
   // alone. The wizard marks itself "started" on first view, so this only
   // redirects once.
-  const [onboarding, anyOrder] = await Promise.all([
-    getOnboardingState(restaurant.id),
-    prisma.order.findFirst({ where: { branch: { restaurantId: restaurant.id } }, select: { id: true } }),
-  ]);
+  const { onboarding, anyOrder, showChecklist } = await dashboardSetup(restaurant.id);
   if (!onboarding.progress.started && !anyOrder && session?.user.role === 'ADMIN') redirect('/admin/onboarding');
-  const showChecklist = onboarding.progress.started || !anyOrder;
   const branch = await prisma.branch.findFirst({ where: { restaurantId: restaurant.id }, orderBy: STAFF_BRANCH_ORDER });
   if (!branch) {
     return (
@@ -63,26 +55,10 @@ export default async function AdminDashboardPage() {
   const report = await resolveGroupReport(restaurant.id);
   const scopedBranchIds = report.branchIds;
 
-  const [kpi, sales, sellers, peak, mix, ci, latest, recentActivity, breakdown] = await Promise.all([
-    report.rollup ? groupKpis(scopedBranchIds) : dashboardKpis(scopedBranchIds),
-    report.rollup ? groupSalesSeries(scopedBranchIds, 14) : salesSeries(scopedBranchIds, 14),
-    bestSellers(scopedBranchIds, 6),
-    peakHours(scopedBranchIds),
-    report.rollup ? groupPaymentMixToday(scopedBranchIds) : paymentMixToday(scopedBranchIds),
-    customerInsights(scopedBranchIds),
+  const [{ kpi, sales, ci, breakdown }, { sellers, peak, mix, recentActivity }, latest] = await Promise.all([
+    dashboardNumbers(report),
+    dashboardDetails(report, restaurant.id),
     prisma.order.findMany({ where: { branchId: { in: scopedBranchIds } }, orderBy: { placedAt: 'desc' }, take: 6, include: { customer: { select: { name: true, phone: true } }, phoneOrder: { select: { callerName: true } } } }),
-    prisma.auditLog.findMany({
-      where: {
-        restaurantId: { in: report.rollup ? report.ctx.restaurantIds : [restaurant.id] },
-        OR: [
-          { action: { startsWith: 'menu.' } },
-          { action: { startsWith: 'integration.' } }
-        ]
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 5
-    }),
-    report.rollup ? childBreakdownToday(report.ctx) : Promise.resolve([] as ChildBreakdownRow[]),
   ]);
 
   return (

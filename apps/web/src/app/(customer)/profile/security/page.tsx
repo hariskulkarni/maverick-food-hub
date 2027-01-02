@@ -32,6 +32,7 @@ export default async function SecurityPage() {
     createdAt: s.createdAt.toISOString(),
     lastSeenAt: s.lastSeenAt.toISOString(),
     active: s.active,
+    current: s.id === session.sid,
     revoked: s.revokedAt !== null,
   }));
 

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="orderwatch_tile">ఆర్డర్ అలర్ట్స్</string>
+  <string name="orderwatch_channel_late">ఎక్కువసేపు ఆగిన ఆర్డర్లు</string>
+  <string name="orderwatch_channel_sos">రైడర్ SOS</string>
+  <string name="orderwatch_channel_bookings">టేబుల్ బుకింగ్‌లు</string>
+  <string name="orderwatch_channel_approvals">అప్రూవల్స్</string>
+  <string name="orderwatch_channel_other">ఇతర మెసేజ్‌లు</string>
+  <string name="orderwatch_channel_watch">ఆర్డర్ అలర్ట్స్ ఆన్‌లో ఉన్నాయి</string>
+  <string name="orderwatch_watching">ఆర్డర్ల కోసం చూస్తోంది</string>
+  <string name="orderwatch_checked">చివరిగా చెక్ చేసింది %1$s</string>
+  <string name="orderwatch_checking">ఇప్పుడు చెక్ చేస్తోంది</string>
+  <string name="orderwatch_offline">Flavrly నుంచి జవాబు లేదు. కొత్త ఆర్డర్లకు ఇప్పుడు రింగ్ రాదు. చివరిగా చెక్ చేసింది %1$s</string>
+  <string name="orderwatch_offline_title">ఆర్డర్ అలర్ట్స్‌కు కనెక్షన్ లేదు</string>
+  <string name="orderwatch_offline_body">ఈ ఫోన్‌లో కొత్త ఆర్డర్లకు రింగ్ రాదు. ఇంటర్నెట్ చెక్ చేయండి.</string>
+  <string name="orderwatch_never">ఇంకా లేదు</string>
+  <string name="orderwatch_stop">ఆపండి</string>
+  <string name="orderwatch_open">తెరవండి</string>
+  <string name="orderwatch_silence">సౌండ్ ఆపండి</string>
+  <string name="orderwatch_new_order">కొత్త ఆర్డర్</string>
+  <string name="orderwatch_new_order_code">కొత్త ఆర్డర్ %1$s</string>
+  <string name="orderwatch_late_code">ఆర్డర్ %1$s ఇంకా ఎదురుచూస్తోంది</string>
+  <string name="orderwatch_late_body">దీన్ని ఇంకా ఎవరూ అంగీకరించలేదు.</string>
+  <string name="orderwatch_sos_title">SOS: ఒక రైడర్‌కు సహాయం కావాలి</string>
+  <string name="orderwatch_sos_body">అలర్ట్ తెరిచి, రైడర్‌కు ఇప్పుడే కాల్ చేయండి.</string>
+  <string name="orderwatch_booking_code">కొత్త టేబుల్ బుకింగ్ %1$s</string>
+  <string name="orderwatch_approval_title">ఒక అప్రూవల్ వెయిటింగ్‌లో ఉంది</string>
+  <string name="orderwatch_approval_body">నిర్ణయించడానికి అప్రూవల్స్ తెరవండి.</string>
+  <string name="orderwatch_signin_title">ఆర్డర్ అలర్ట్స్ ఆఫ్ అయ్యాయి: మళ్లీ సైన్ ఇన్ చేయండి</string>
+  <string name="orderwatch_signin_body">మీరు సైన్ ఇన్ చేసే వరకు ఈ ఫోన్‌లో కొత్త ఆర్డర్లకు రింగ్ రాదు.</string>
+  <string name="orderwatch_refused_title">ఆర్డర్ అలర్ట్స్ ఆఫ్ అయ్యాయి</string>
+  <string name="orderwatch_refused_body">ఈ అకౌంట్‌కు ఆర్డర్ అలర్ట్స్ రావు.</string>
+  <string name="orderwatch_test_title">టెస్ట్ అలర్ట్</string>
+  <string name="orderwatch_test_body">ఇది టెస్ట్ మాత్రమే, ఆర్డర్ కాదు.</string>
+  <string name="orderwatch_stopped_title">ఆర్డర్ అలర్ట్స్ ఆగిపోయాయి</string>
+  <string name="orderwatch_stopped_body">మళ్లీ మొదలుపెట్టడానికి యాప్ తెరవండి.</string>
+  <string name="orderwatch_sound_alarm">కొత్త ఆర్డర్లు: అలారం</string>
+  <string name="orderwatch_sound_bell">కొత్త ఆర్డర్లు: బెల్</string>
+  <string name="orderwatch_sound_siren">కొత్త ఆర్డర్లు: సైరన్</string>
+  <plurals name="orderwatch_items">
+    <item quantity="one">%1$d ఐటమ్</item>
+    <item quantity="other">%1$d ఐటమ్స్</item>
+  </plurals>
+  <plurals name="orderwatch_people">
+    <item quantity="one">%1$d వ్యక్తికి టేబుల్</item>
+    <item quantity="other">%1$d మందికి టేబుల్</item>
+  </plurals>
+  <plurals name="orderwatch_new_orders">
+    <item quantity="one">%1$d కొత్త ఆర్డర్</item>
+    <item quantity="other">%1$d కొత్త ఆర్డర్లు</item>
+  </plurals>
+  <plurals name="orderwatch_waiting">
+    <item quantity="one">%1$d వెయిటింగ్</item>
+    <item quantity="other">%1$d వెయిటింగ్</item>
+  </plurals>
+</resources>

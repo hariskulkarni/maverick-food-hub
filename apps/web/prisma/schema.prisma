@@ -336,6 +336,7 @@ model User {
   approvalsRequested    ApprovalRequest[]    @relation("ApprovalRequester")
   approvalsReviewed     ApprovalRequest[]    @relation("ApprovalReviewer")
   webPushSubscriptions  WebPushSubscription[]
+  staffDevices          StaffDevice[]
   // Training library v2
   trainingLessonCompletions TrainingLessonCompletion[]
   trainingQuizAttempts      TrainingQuizAttempt[]
@@ -388,7 +389,8 @@ model UserSession {
   // portal). null = NextAuth web login / admin marker rows (single-session).
   client        String?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  staffDevices StaffDevice[]
 
   @@index([userId, createdAt])
 }
@@ -987,6 +989,35 @@ model WebPushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// A phone with the Flavrly Admin app that takes pushes (server/push/staff-devices.ts). It lives as long as its sign-in.
+model StaffDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  sessionId  String
+  /// Expo push token
+  token      String    @unique
+  platform   String    @default("android")
+  appVersion String?
+  lang       String    @default("en")
+  /// Chosen sound of a new order: names the notification channel on the phone
+  sound      String    @default("alarm")
+  /// Kinds of alert switched off on this phone
+  off        String[]  @default([])
+  /// Last Expo ticket, until its receipt is read
+  ticketId   String?
+  ticketAt   DateTime?
+  /// Last time the phone itself asked for alerts: while it does, a push would ring twice
+  watchedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
 }
 
 model BranchUser {

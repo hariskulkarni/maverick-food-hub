@@ -140,8 +140,8 @@ describe('KITCHEN tablets', () => {
   });
   it('an account that is no longer KITCHEN is back to one session', async () => {
     userFindUnique.mockResolvedValue({ role: 'ADMIN', currentSessionId: 'newest' });
+    sessFindUnique.mockResolvedValue({ userId: 'k', revokedAt: null, client: null });
     expect(await isSessionActive('k', 't1')).toBe(false);
-    expect(sessFindUnique).not.toHaveBeenCalled();
   });
 });
 

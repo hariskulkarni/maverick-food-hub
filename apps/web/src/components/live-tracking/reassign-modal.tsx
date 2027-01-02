@@ -4,7 +4,7 @@
  * lets an operator hand the order to a different online rider in one click.
  *
  * Calls:
- *   GET  /api/admin/orders/{orderId}/suggest-riders → ranked candidate list
+ *   GET  /api/app/admin/riders/platform/candidates  → ranked candidate list (the restaurant's own list refuses a super admin)
  *   POST /api/admin/orders/{orderId}/reassign       → swap the assignment
  *
  * `onClose(true)` is fired when a reassignment succeeded so the parent can
@@ -40,7 +40,7 @@ export function ReassignModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/admin/orders/${orderId}/suggest-riders`, { cache: 'no-store' })
+    fetch(`/api/app/admin/riders/platform/candidates?orderId=${orderId}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`status ${r.status}`))))
       .then(setCandidates)
       .catch((e) => setError(String(e.message ?? e)));

@@ -16,6 +16,8 @@ export interface SessionRow {
   createdAt: string; // ISO
   lastSeenAt: string; // ISO
   active: boolean;
+  /** The session that shows this page. */
+  current: boolean;
   revoked: boolean;
 }
 
@@ -43,7 +45,7 @@ export function SessionsClient({ sessions }: { sessions: SessionRow[] }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAll, setBusyAll] = useState(false);
 
-  const hasOtherActive = sessions.some((s) => s.active === false && !s.revoked);
+  const hasOtherActive = sessions.some((s) => !s.current && !s.revoked);
   const activeCount = sessions.filter((s) => !s.revoked).length;
 
   async function terminate(id: string) {

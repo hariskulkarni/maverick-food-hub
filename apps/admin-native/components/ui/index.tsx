@@ -2,7 +2,7 @@
  * The building blocks of every screen of Flavrly Admin. Screens use these and the tokens of lib/theme; a screen that
  * needs something else adds it here only when two screens use it.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
@@ -15,6 +15,7 @@ import { radius, space, TOUCH, useTheme, type Palette, type Tone } from '@/lib/t
 import { haptic } from '@/lib/haptics';
 import type { ApiError } from '@/lib/api';
 import { ago } from '@/lib/format';
+import { onQuickScroll, openMenu, QUICK_SPACE, useFooterInFront, useMenuPlace } from '@/lib/shell-state';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -168,12 +169,12 @@ export function Field({ label, error, hint, style, ...p }: TextInputProps & { la
   );
 }
 
-export function SearchField({ value, onChangeText, placeholder }: { value: string; onChangeText: (v: string) => void; placeholder: string }) {
+export function SearchField({ value, onChangeText, placeholder, ref }: { ref?: Ref<ComponentRef<typeof TextInput>>; value: string; onChangeText: (v: string) => void; placeholder: string }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: TOUCH, borderRadius: radius.pill, backgroundColor: c.sunken, paddingLeft: space.lg }}>
       <Ionicons name="search" size={18} color={c.muted} />
-      <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={c.muted} accessibilityLabel={placeholder} autoCorrect={false} returnKeyType="search" style={[TYPE.body, { flex: 1, color: c.text, paddingHorizontal: space.sm }]} />
+      <TextInput ref={ref} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={c.muted} accessibilityLabel={placeholder} autoCorrect={false} returnKeyType="search" style={[TYPE.body, { flex: 1, color: c.text, paddingHorizontal: space.sm }]} />
       {value ? <IconButton icon="close-circle" label="Clear the search" onPress={() => onChangeText('')} /> : null}
     </View>
   );
@@ -214,6 +215,8 @@ export function Screen({ title, sub, back, right, load, scroll = true, footer, c
   const { c } = useTheme();
   const inset = useSafeAreaInsets();
   const router = useRouter();
+  const menu = useMenuPlace() === 'hidden' && !back;
+  useFooterInFront(!!footer);
   const body = load?.loading ? <View style={{ padding: space.lg }}><Skeleton /></View>
     : load && load.data === undefined && load.error
       ? <Empty icon={load.error.offline ? 'cloud-offline-outline' : 'alert-circle-outline'} title={load.error.offline ? 'No connection' : 'This did not load'} body={load.error.message} action={<Button title="Try again" icon="refresh" onPress={load.refresh} busy={load.refreshing} style={{ marginTop: space.sm }} />} />
@@ -221,8 +224,9 @@ export function Screen({ title, sub, back, right, load, scroll = true, footer, c
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg, paddingTop: inset.top }}>
       {title !== undefined && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingLeft: back ? space.xs : space.lg, paddingRight: space.sm, gap: space.xs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingLeft: back || menu ? space.xs : space.lg, paddingRight: space.sm, gap: space.xs }}>
           {back && <IconButton icon="arrow-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+          {menu && <IconButton icon="menu" label="Open the menu" onPress={openMenu} />}
           <View style={{ flex: 1 }}>
             <Txt v="title" numberOfLines={1} accessibilityRole="header">{title}</Txt>
             {sub ? <Txt v="small" color="muted" numberOfLines={1}>{sub}</Txt> : null}
@@ -238,7 +242,7 @@ export function Screen({ title, sub, back, right, load, scroll = true, footer, c
         </View>
       )}
       {scroll
-        ? <ScrollView keyboardShouldPersistTaps="handled" refreshControl={load && <RefreshControl refreshing={load.refreshing} onRefresh={load.refresh} colors={[c.primary]} progressBackgroundColor={c.card} />} contentContainerStyle={{ padding: load?.loading ? 0 : space.lg, gap: space.md, paddingBottom: space.xxl + (footer ? 0 : inset.bottom) }}>{body}</ScrollView>
+        ? <ScrollView keyboardShouldPersistTaps="handled" onScroll={onQuickScroll} scrollEventThrottle={64} refreshControl={load && <RefreshControl refreshing={load.refreshing} onRefresh={load.refresh} colors={[c.primary]} progressBackgroundColor={c.card} />} contentContainerStyle={{ padding: load?.loading ? 0 : space.lg, gap: space.md, paddingBottom: footer ? space.xxl : QUICK_SPACE + inset.bottom }}>{body}</ScrollView>
         : <View style={{ flex: 1 }}>{body}</View>}
       {footer && !load?.loading ? <View style={{ padding: space.lg, paddingBottom: space.lg + inset.bottom, gap: space.sm, backgroundColor: c.card, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>{footer}</View> : null}
     </KeyboardAvoidingView>
