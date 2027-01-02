@@ -42,6 +42,7 @@ import type { Role } from '@prisma/client';
 import { findActiveTestAccount } from './test-accounts';
 import { maskPhone, toIndianMobileE164 } from './phone';
 import { ipLimitKey } from './http/client-ip';
+import { msg91ServerWidgetEnabled, sendServerWidgetOtp, verifyServerWidgetOtp } from './msg91-widget';
 /** Parse a positive integer env var with a default. Tolerant of empty/NaN. */
 function envInt(name: string, dflt: number): number {
   const raw = process.env[name];
@@ -56,6 +57,8 @@ const MAX_OTP_PER_DAY_PHONE  = envInt('OTP_MAX_PER_DAY_PHONE',  20);
 const MAX_OTP_PER_HOUR_IP    = envInt('OTP_MAX_PER_HOUR_IP',    40);
 const MAX_OTP_PER_DAY_IP     = envInt('OTP_MAX_PER_DAY_IP',     100);
 const MAX_FAILED_VERIFY      = 5;
+/** Marks OtpToken.codeHash as the request id of a code that MSG91 made. */
+const WIDGET_REF = 'msg91-widget:';
 const LOCKOUT_MS             = 30 * 60 * 1000;
 /** A 4-digit code is easier to guess, so a number with this many tries in a day gets no more of them. */
 const MAX_TRIES_PER_DAY_SHORT = 20;
@@ -138,7 +141,8 @@ export function realOtpDeliveryConfigured(): boolean {
 
 /** False when no code can reach anyone: nothing to deliver with, and codes may not be shown. */
 export function otpSendConfigured(): boolean {
-  return CODES_MAY_SURFACE || DELIVERY_IS_REAL || !!(process.env.MSG91_AUTH_KEY ?? process.env.MSG91_AUTHKEY);
+  return CODES_MAY_SURFACE || DELIVERY_IS_REAL || msg91ServerWidgetEnabled()
+    || !!((process.env.MSG91_AUTH_KEY ?? process.env.MSG91_AUTHKEY) && msg91TemplateId());
 }
 
 /** Whether demo mode may be switched on at all in this deployment. */
@@ -185,18 +189,23 @@ export async function setOtpMode(mode: OtpMode): Promise<OtpMode> {
   return m;
 }
 
+/** SendOTP template: MSG91_TEMPLATE_ID, else the documented MSG91_DLT_TEMPLATE_ID. */
+function msg91TemplateId(): string | undefined {
+  return process.env.MSG91_TEMPLATE_ID || process.env.MSG91_DLT_TEMPLATE_ID;
+}
+
 async function sendMsg91OtpDirect(phone: string, code: string): Promise<boolean> {
   // H26: canonical credential is MSG91_AUTH_KEY (the spelling in the deploy
   // production example, both deploy docs, and the notifier). Fall back to the
   // legacy MSG91_AUTHKEY so an existing deploy setting the old name keeps working.
   const authkey = process.env.MSG91_AUTH_KEY ?? process.env.MSG91_AUTHKEY;
   if (!authkey) { log.error('[otp] MSG91_AUTH_KEY missing; cannot send production OTP'); return false; }
+  // Without a template MSG91 answers "success" and then never sends the text.
+  const templateId = msg91TemplateId();
+  if (!templateId) { log.error('[otp] no MSG91 template id; MSG91 would accept this code and never send it'); return false; }
   const mobile = phone.replace(/[^0-9]/g, '');
-  // SendOTP template: MSG91_TEMPLATE_ID, else the documented MSG91_DLT_TEMPLATE_ID.
-  const templateId = process.env.MSG91_TEMPLATE_ID || process.env.MSG91_DLT_TEMPLATE_ID;
   try {
-    const params = new URLSearchParams({ otp_expiry: '5', mobile, otp: code });
-    if (templateId) params.set('template_id', templateId);
+    const params = new URLSearchParams({ otp_expiry: '5', mobile, otp: code, template_id: templateId });
     const res = await fetch(`https://control.msg91.com/api/v5/otp?${params.toString()}`, {
       method: 'POST',
       headers: { authkey, 'Content-Type': 'application/json' },
@@ -470,6 +479,13 @@ export async function sendOtp(args: {
     log.info({ userId: testAccount.id, purpose }, 'OTP issued for test account (shown on screen, not sent)');
     return { ok: true, devCode: code, testAccount: true };
   }
+  // The MSG91 login box makes, sends and checks its own 4-digit code; the row keeps its request id instead of a hash.
+  if (!demo && args.digits === 4 && msg91ServerWidgetEnabled()) {
+    const reqId = await sendServerWidgetOtp(phone);
+    if (!reqId) throw await sendFailed();
+    await prisma.otpToken.update({ where: { id: token.id }, data: { codeHash: WIDGET_REF + reqId } });
+    return { ok: true };
+  }
   const delivery = await deliverOtp(phone, code, demo);
   // H25: never report a false "sent". In production a send no provider accepted
   // (including "no provider configured") is a hard error.
@@ -509,7 +525,10 @@ export async function verifyOtp(args: { phone: string; code: string; purpose?: s
     data: { attempts: { increment: 1 } }
   });
   if (claim.count === 0) return false;
-  if (await argon2.verify(token.codeHash, args.code)) {
+  const right = token.codeHash.startsWith(WIDGET_REF)
+    ? await verifyServerWidgetOtp(token.codeHash.slice(WIDGET_REF.length), args.code, phone)
+    : await argon2.verify(token.codeHash, args.code);
+  if (right) {
     // Conditional, so one code signs in once.
     const used = await prisma.otpToken.updateMany({ where: { id: token.id, consumedAt: null }, data: { consumedAt: new Date() } });
     if (used.count === 0) return false;
