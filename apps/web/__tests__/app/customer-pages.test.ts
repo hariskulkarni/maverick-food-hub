@@ -31,7 +31,7 @@ it('the login page does not boast a zero', () => {
 
 it('the checkout summary names the size and the add-ons', () => {
   const fulfillment = { restaurantSlug: 'a', branchName: 'Main', branchAddress: 'x', scheduledOrdersEnabled: true, selfPickupEnabled: false, dineInEnabled: false, reservationDiscountPct: 0 };
-  const html = renderToStaticMarkup(createElement(CheckoutForm, { branchId: 'b1', addresses: [], walletBalance: 0, loyaltyPoints: 0, fulfillment }));
+  const html = renderToStaticMarkup(createElement(CheckoutForm, { branchId: 'b1', customerId: 'c1', addresses: [], walletBalance: 0, loyaltyPoints: 0, fulfillment }));
   expect(html).toContain('Full • Raita');
 });
 

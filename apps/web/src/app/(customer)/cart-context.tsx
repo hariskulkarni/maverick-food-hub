@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { MAX_PER_DISH } from '@/lib/checkout-helpers';
+import { forgetPlacedOrder } from '@/lib/placed-order';
 
 export interface CartLine {
   id: string;          // line key — see lineKey(): includes the selection signature so
@@ -124,6 +125,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const had = now.current.find((l) => l.id === id)?.quantity ?? 0;
     if (had + qty > MAX_PER_DISH) toast.info(`You can order at most ${MAX_PER_DISH} of one dish.`);
     change((prev) => withLine(prev, normalized, qty));
+    forgetPlacedOrder(); // a new cart is being built
     return true;
   }, [change]);
   const setQty: CartCtx['setQty'] = useCallback((id, qty) => {

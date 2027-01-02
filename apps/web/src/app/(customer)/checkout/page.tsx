@@ -93,6 +93,7 @@ export default async function CheckoutPage({
       <CheckoutForm
         key={branch.id}
         branchId={branch.id}
+        customerId={session.user.id}
         initialNotes={(sp.notes ?? '').slice(0, 500)}
         addresses={JSON.parse(JSON.stringify(addresses))}
         walletBalance={Number(wallet?.balance ?? 0)}

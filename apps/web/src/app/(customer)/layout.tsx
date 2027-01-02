@@ -8,6 +8,7 @@ import { CartProvider } from './cart-context';
 import { PlatformNav } from '@/components/landing/platform-nav';
 import { MobileBottomNav } from '@/components/mobile/bottom-nav';
 import { StickyCartBar } from '@/components/mobile/sticky-cart-bar';
+import { RunningOrderBar } from '@/components/storefront/running-order-bar';
 import { SwRegister } from '@/components/pwa/sw-register';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
 import { getDiscoveryConfig, type DiscoveryConfig } from '@/server/discovery-cms';
@@ -86,6 +87,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
           <PlatformNav isAuthed={isAuthed} userName={userName} role={session?.user?.role ?? null} />
         </header>
+        {isAuthed && <RunningOrderBar />}
 
         {/*
           Mobile-first layout note:
