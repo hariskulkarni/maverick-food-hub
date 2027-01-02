@@ -52,7 +52,7 @@ jobs:
           case "$APP" in
             admin) signer=3659147b3dfe6514c039b077ae68f54b45ae49411a88639960ade324c77d2463 ;;
             rider) signer=1fe4f488abd3bd8f251feef2abe29408f7145d5f2213c304fb68fabefb67a0d5 ;;
-            kitchen) echo "::error::The kitchen app has no signing key yet. Put the SHA-256 of its certificate here first."; exit 1 ;;
+            kitchen) signer=8a8f756fcbc383a3b5416c797b9d0db91ca709b12195920758e08acd828f16cc ;;
             *) echo "::error::Unknown app"; exit 1 ;;
           esac
           certs=$("${tools}apksigner" verify --print-certs app.apk | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | sort -u)
