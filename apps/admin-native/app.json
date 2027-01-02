@@ -2,7 +2,7 @@
   "expo": {
     "name": "Flavrly Admin",
     "slug": "flavrly-admin",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "flavrlyadmin",
@@ -48,6 +48,8 @@
       ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       "expo-font", "expo-image", "expo-status-bar", "expo-web-browser", "expo-sharing"
     ],
-    "experiments": { "typedRoutes": false, "reactCompiler": true }
+    "experiments": { "typedRoutes": false, "reactCompiler": true },
+    "extra": { "eas": { "projectId": "ebe53070-2c15-47b2-b381-ad25e51068ad" } },
+    "owner": "maverick_here"
   }
 }
