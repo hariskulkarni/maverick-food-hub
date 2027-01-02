@@ -94,3 +94,9 @@ export const STRANGE: Record<string, string> = {
   ROUND_ACCURACY: 'The accuracy is always the same', FROZEN: 'The position stood still', CLOCK_SKEW: 'The clock of the phone is wrong', INTEGRITY_FAILED: 'Device check failed',
 };
 export const CHECKED: Record<string, string> = { CLEAR: 'Nothing found', FLAGGED: 'To look at', CLEARED: 'Cleared' };
+
+/** The cash of the restaurant that a rider still holds, when the server refused to remove the rider because of it. */
+export const cashHeld = (e: unknown): number | null => {
+  const b = (e as { body?: { reason?: unknown; amount?: unknown } | null } | null)?.body;
+  return b?.reason === 'cash_open' && typeof b.amount === 'number' ? b.amount : null;
+};

@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Badge, Button, Card, Empty, Screen, Txt, useFeedback } from '@/components/ui';
 import { CallButton, Fact, saidBy } from '@/components/riders/parts';
 import { api } from '@/lib/api';
+import { cashHeld } from '@/lib/fleet';
+import { money } from '@/lib/format';
 import { ROSTER, type Roster } from '@/lib/map-data';
 import { useLoad } from '@/lib/use-load';
 
@@ -14,18 +16,36 @@ export default function MyRider() {
   const load = useLoad<Roster>(ROSTER, { everyMs: 30_000 });
   const r = load.data?.riders.find((x) => x.id === id);
 
-  const remove = async () => {
-    if (!r) return;
-    const yes = await ask({ title: `Remove ${r.name ?? r.phone ?? 'this rider'}?`, body: 'The rider no longer rides only for you and goes back to all Flavrly orders. You can ask them again later by phone number.', yes: 'Remove rider', danger: true });
-    if (yes === null) return;
+  /** `received`: the cash that the person has just confirmed. The server refuses any other amount and says the right one. */
+  const send = async (riderId: string, received?: number): Promise<void> => {
     setBusy(true);
     try {
-      await api(`/api/admin/dedicated-riders/${r.id}`, { method: 'DELETE' });
+      await api(`/api/admin/dedicated-riders/${riderId}`, { method: 'DELETE', json: received === undefined ? undefined : { cashReceived: true, amount: received } });
       toast('The rider is back with the Flavrly riders.');
       void load.reload();
       router.back();
-    } catch (e) { toast(saidBy(e), 'danger'); }
+    } catch (e) {
+      const held = cashHeld(e);
+      if (held === null) {
+        toast(saidBy(e), 'danger');
+        void load.reload();
+      } else {
+        const yes = await ask({
+          title: `Take ${money(held)} from the rider first`,
+          body: received === undefined
+            ? 'This rider still holds this cash from your orders. When you confirm, we remove the rider and tell them the amount.'
+            : 'The amount has changed. Please check it again. When you confirm, we remove the rider and tell them the amount.',
+          yes: 'I have received this cash from the rider', danger: true,
+        });
+        if (yes !== null) return send(riderId, held);
+      }
+    }
     setBusy(false);
+  };
+  const remove = async () => {
+    if (!r) return;
+    const yes = await ask({ title: `Remove ${r.name ?? r.phone ?? 'this rider'}?`, body: 'The rider no longer rides only for you and goes back to all Flavrly orders. You can ask them again later by phone number.', yes: 'Remove rider', danger: true });
+    if (yes !== null) await send(r.id);
   };
 
   return (

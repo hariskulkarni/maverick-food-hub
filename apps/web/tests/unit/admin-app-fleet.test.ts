@@ -102,3 +102,10 @@ describe('rules of the app', () => {
     expect(rows[0]!.id).toBe('b');
   });
 });
+
+it('asks for the cash of a rider only when the server names the amount', () => {
+  const refused = (body: unknown) => app.cashHeld({ status: 409, body });
+  expect(refused({ error: 'x', reason: 'cash_open', amount: 250.5 })).toBe(250.5);
+  for (const body of [{ reason: 'cash_delivery' }, { reason: 'cash_open' }, 'text', null, undefined]) expect(refused(body)).toBeNull();
+  expect(app.cashHeld(new Error('offline'))).toBeNull();
+});
