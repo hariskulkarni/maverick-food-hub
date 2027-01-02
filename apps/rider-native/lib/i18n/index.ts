@@ -44,7 +44,15 @@ export const useLang = () =>
 
 /** For text that does not pass through JSX. */
 export const t = (text: string): string => active()?.text(text) ?? text;
-export const localProps = <P extends Record<string, unknown>>(type: unknown, props: P): P => active()?.props(type, props) ?? props;
+export function localProps<P extends Record<string, unknown>>(type: unknown, props: P): P {
+  const out = active()?.props(type, props) ?? props;
+  return lang === 'te' && spaced(out.style) && isTelugu(out.children) ? { ...out, style: [out.style, LOOSE] } : out;
+}
+
+// Telugu letters are taller than a line height made for English, which cuts them off, and break when spaced apart.
+const LOOSE = { lineHeight: undefined, letterSpacing: undefined };
+const spaced = (s: unknown): boolean => (Array.isArray(s) ? s.some(spaced) : !!s && typeof s === 'object' && ('lineHeight' in s || 'letterSpacing' in s));
+const isTelugu = (c: unknown): boolean => (Array.isArray(c) ? c.some(isTelugu) : typeof c === 'string' && /[\u0c00-\u0c7f]/.test(c));
 
 // Every message box of the app.
 const show = Alert.alert;

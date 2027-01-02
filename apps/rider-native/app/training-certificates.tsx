@@ -14,6 +14,7 @@ import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { growth, type TrainingCertificate } from '../lib/api-growth';
 import { cacheKeys, getTrainingLang, readCache, savedAgo, writeCache } from '../lib/training-cache';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
@@ -24,9 +25,9 @@ export default function TrainingCertificatesScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const { certificates } = await growth.certificates(await getTrainingLang());
+      setError(null);
       setCerts(certificates);
       setOfflineSince(null);
       writeCache(cacheKeys.certificates(), certificates);
@@ -57,16 +58,13 @@ export default function TrainingCertificatesScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title="Certificates" />
       {!certs && !error ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} /></View>
       ) : !certs ? (
-        <View style={styles.center}>
-          <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
-          <Text style={styles.muted}>{error}</Text>
-        </View>
+        <LoadError message={error} onRetry={load} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryText} colors={[colors.primary]} />}
         >
           {offlineSince ? <Text style={styles.muted}>Offline. Saved {savedAgo(offlineSince)}.</Text> : null}
           {certs.length === 0 ? (
@@ -78,7 +76,7 @@ export default function TrainingCertificatesScreen() {
           ) : (
             certs.map((c) => (
               <View key={c.id} style={[styles.card, !c.isCurrent && styles.cardOld]}>
-                <Ionicons name="ribbon" size={30} color={c.isCurrent ? colors.success : colors.textMuted} />
+                <Ionicons name="ribbon" size={30} color={c.isCurrent ? colors.successText : colors.textMuted} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.title}>{c.moduleTitle}</Text>
                   <Text style={styles.meta}>
@@ -109,5 +107,5 @@ const styles = StyleSheet.create({
   title: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   meta: { fontSize: font.size.xs, color: colors.textMuted },
   code: { fontSize: font.size.sm, color: colors.text, fontFamily: 'monospace', marginTop: 2 },
-  old: { fontSize: font.size.xs, color: colors.danger, marginTop: 2 },
+  old: { fontSize: font.size.xs, color: colors.dangerText, marginTop: 2 },
 });

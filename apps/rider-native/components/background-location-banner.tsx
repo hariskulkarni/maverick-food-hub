@@ -21,7 +21,7 @@ export function BackgroundLocationBanner({
   return (
     <View style={styles.wrap} accessibilityRole="alert">
       <View style={styles.head}>
-        <Ionicons name="pause-circle-outline" size={20} color={colors.warning} />
+        <Ionicons name="pause-circle-outline" size={20} color={colors.warningText} />
         <Text style={styles.title}>Tracking pauses in the background</Text>
       </View>
       <Text style={styles.body}>
@@ -56,10 +56,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.sm,
     backgroundColor: colors.warning,
   },
   btnPressed: { opacity: 0.85 },
-  btnText: { color: colors.white, fontSize: font.size.sm, fontWeight: font.weight.bold },
+  btnText: { color: colors.white, fontSize: font.size.sm, fontWeight: font.weight.bold, flexShrink: 1 },
 });

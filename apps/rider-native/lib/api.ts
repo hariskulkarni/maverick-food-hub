@@ -210,8 +210,20 @@ export interface RiderMe {
   avatarUrl: string | null;
   /** 2: the server knows the phone settings in `device`. Older servers do not say. */
   deviceFields?: number;
+  /** A restaurant asks this fleet rider to ride only for it. ordersToOwnRiders false: its orders go to fleet riders only. */
+  dedicatedAskedBy?: { id: string; name: string; ordersToOwnRiders: boolean } | null;
+  /** Staff paused this rider: no orders, but pay, support and deletion still work. */
+  paused?: { reason: string | null; since: string };
   /** The rider agreement of today. Absent on older servers. */
   agreement?: { version: string; accepted: boolean };
+}
+
+/** Where an application to ride stands. No account is needed to ask, only the phone. */
+export interface ApplicationStatus {
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  createdAt: string;
+  reviewedAt: string | null;
+  rejectedReason: string | null;
 }
 
 /** GET /api/rider/consent: the agreement in every language of the app. */
@@ -469,6 +481,12 @@ export const api = {
       noAuth: true,
     }),
 
+  /** Texts a code if there is an application for this number; the answer is the same when there is none. */
+  requestApplicationCode: (phone: string) =>
+    request<{ ok: true; devCode?: string }>('/api/rider/web/application/request-otp', { method: 'POST', body: { phone, digits: CODE_LENGTH }, noAuth: true }),
+  applicationStatus: (phone: string, code: string) =>
+    request<ApplicationStatus>('/api/rider/web/application/verify', { method: 'POST', body: { phone, code }, noAuth: true }),
+
   /** Swap the current token for a fresh one (also migrates legacy tokens). 401 → session over. */
   refreshToken: () =>
     request<RefreshTokenResponse>('/api/rider/auth/refresh', { method: 'POST' }),
@@ -669,6 +687,10 @@ export const api = {
     request<{ ok: true }>('/api/rider/consent', { method: 'POST', body: { kind, version } }),
 
   agreement: () => request<{ agreement: RiderAgreement }>('/api/rider/consent'),
+
+  /** Answer the restaurant of `me().dedicatedAskedBy`. 409: cash must be handed in first, or the question is gone. */
+  answerDedicated: (restaurantId: string, accept: boolean) =>
+    request<{ ok: true }>('/api/rider/dedicated', { method: 'POST', body: { restaurantId, accept } }),
 
   /** Ask for the account and documents to be deleted. */
   requestAccountDeletion: () =>

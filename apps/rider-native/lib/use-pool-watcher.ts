@@ -1,106 +1,66 @@
 /**
- * usePoolWatcher — background poller that surfaces brand-new pool orders.
- *
- * Polls GET /api/rider/pool every 10s while the rider is ONLINE, diffs the
- * latest tick's orderIds against a ref-tracked "seen" set, and exposes the
- * single freshest brand-new order as `newOrder`. The screen mounts the
- * IncomingOrderPopup with that order; on dismiss/view it calls `ack()` which
- * clears `newOrder` so the popup unmounts (but the seen set keeps the order
- * id so we never re-pop the same one).
- *
- * The first poll establishes a baseline — we don't pop a popup for orders
- * that were already sitting in the pool when the rider went online (they'll
- * see them naturally in the Orders tab).
- *
- * If polling fails (network blip, server down), we just skip the tick and
- * try again next interval — the rider sees a stale list but no error toast,
- * since the dashboard / pool screens already surface API errors.
+ * usePoolWatcher — reads the pool every 10 s while the rider is online and the app is open, and gives the
+ * new orders to the pop-up one at a time. What counts as new is shared with the background
+ * (lib/order-watch.ts), so an order that already rang on the locked phone does not pop up again. The first
+ * look after going online only learns what is there. A failed read is skipped; the screens show API errors.
  */
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { api, type PoolOrder } from './api';
+import { notePool } from './order-watch';
 
 const POLL_MS = 10_000;
 
 export interface PoolWatcher {
   /** The brand-new pool order to popup (or null when nothing pending). */
   newOrder: PoolOrder | null;
-  /** Clear `newOrder` once the popup has been dismissed or viewed. */
+  /** Dismissed: on to the next one. */
   ack: () => void;
+  /** The rider goes to the list, which shows them all: no more pop-ups over it. */
+  viewed: () => void;
 }
 
-/**
- * @param enabled  Pass `true` when the rider is authenticated AND online.
- *                 Toggling to false stops the poll and clears any pending
- *                 popup so we don't surface stale orders after going offline.
- */
+let look: (() => void) | null = null;
+/** A push said there is a new order: look at once. False when nobody watches, so the push must speak for itself. */
+export function lookAtPoolNow(): boolean {
+  look?.();
+  return !!look;
+}
+
+/** @param enabled the rider is signed in and online; false also closes a pop-up that is open. */
 export function usePoolWatcher(enabled: boolean): PoolWatcher {
   const [newOrder, setNewOrder] = useState<PoolOrder | null>(null);
-  // null === baseline not yet established (first tick will set it).
-  const seenIdsRef = useRef<Set<string> | null>(null);
-  // Stash pending freshly-seen orders so if multiple appear in one tick we
-  // show them one at a time (FIFO) — pop the next on ack().
-  const queueRef = useRef<PoolOrder[]>([]);
-
-  const advance = useCallback(() => {
-    const next = queueRef.current.shift() ?? null;
-    setNewOrder(next);
+  const queue = useRef<PoolOrder[]>([]);
+  const ack = useCallback(() => setNewOrder(queue.current.shift() ?? null), []);
+  const viewed = useCallback(() => {
+    queue.current = [];
+    setNewOrder(null);
   }, []);
 
-  const ack = useCallback(() => {
-    advance();
-  }, [advance]);
-
   useEffect(() => {
-    if (!enabled) {
-      // Going offline / signing out — reset everything.
-      seenIdsRef.current = null;
-      queueRef.current = [];
-      setNewOrder(null);
-      return;
-    }
-
-    let cancelled = false;
-
+    if (!enabled) return;
+    let over = false;
     const tick = async () => {
-      let orders: PoolOrder[];
-      try {
-        orders = await api.pool();
-      } catch {
-        return; // skip this tick, keep polling
-      }
-      if (cancelled) return;
-
-      if (seenIdsRef.current === null) {
-        // First successful poll — baseline only, don't alert.
-        seenIdsRef.current = new Set(orders.map((o) => o.orderId));
-        return;
-      }
-
-      const seen = seenIdsRef.current;
-      const freshlyAppeared: PoolOrder[] = [];
-      for (const o of orders) {
-        if (!seen.has(o.orderId)) {
-          freshlyAppeared.push(o);
-          seen.add(o.orderId);
-        }
-      }
-
-      if (freshlyAppeared.length > 0) {
-        // Append to queue; if nothing showing right now, pop the first.
-        queueRef.current.push(...freshlyAppeared);
-        setNewOrder((current) => current ?? queueRef.current.shift() ?? null);
-      }
+      if (AppState.currentState !== 'active') return; // then the background does it
+      const pool = await api.pool().catch(() => null);
+      const fresh = pool ? await notePool(pool).catch(() => []) : [];
+      if (over || !pool) return;
+      // An order that another rider claimed leaves the pop-up and the queue.
+      const there = (o: PoolOrder) => pool.some((p) => p.orderId === o.orderId);
+      queue.current = [...queue.current, ...fresh].filter(there);
+      setNewOrder((current) => (current && there(current) ? current : queue.current.shift() ?? null));
     };
-
-    // Kick off immediately so the baseline is established without a 10s wait.
-    tick();
-    const id = setInterval(tick, POLL_MS);
-
+    look = () => void tick();
+    look();
+    const id = setInterval(() => void tick(), POLL_MS);
     return () => {
-      cancelled = true;
+      over = true;
+      look = null;
       clearInterval(id);
+      queue.current = [];
+      setNewOrder(null);
     };
   }, [enabled]);
 
-  return { newOrder, ack };
+  return { newOrder, ack, viewed };
 }

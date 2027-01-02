@@ -38,11 +38,13 @@
  */
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { File, Paths } from 'expo-file-system';
 import { API_BASE, getAuthToken } from './api';
 import { readDeviceContext } from './device-context';
 import { getLang, t } from './i18n';
+import { checkForWork, clearWork } from './order-watch';
 import { savesBattery, standsStill } from './tracking-core';
 
 export const DELIVERY_LOCATION_TASK = 'flavrly-delivery-location';
@@ -282,9 +284,23 @@ async function flushQueue(): Promise<void> {
 // Must be defined at module scope and imported from the root layout, so the
 // task exists whenever the OS wakes the app to deliver locations.
 TaskManager.defineTask(DELIVERY_LOCATION_TASK, async ({ data, error }) => {
+  if (error) return;
+  const locations = (data as { locations?: Location.LocationObject[] } | undefined)?.locations ?? [];
+  // Side by side: looking for orders never holds up a position.
+  await Promise.all([handleLocations(locations), lookForWork()]);
+});
+
+/** The same wake-up also looks for orders, so that the phone rings while it is locked. */
+async function lookForWork(): Promise<void> {
   try {
-    if (error) return;
-    const locations = (data as { locations?: Location.LocationObject[] } | undefined)?.locations ?? [];
+    if ((await readState()).online) await checkForWork(await readToken());
+  } catch {
+    // A background task must never throw.
+  }
+}
+
+async function handleLocations(locations: Location.LocationObject[]): Promise<void> {
+  try {
     const state = await readState();
     if (!state.online && !state.orderId) {
       // Nothing to track (offline, or the app was killed mid-stop) — shut it down.
@@ -315,6 +331,19 @@ TaskManager.defineTask(DELIVERY_LOCATION_TASK, async ({ data, error }) => {
     await flushQueue();
   } catch {
     // A background task must never throw.
+  }
+}
+
+/** Runs when a push arrives, also with the app in the background: the loud alarm does not wait for the next position. */
+export const PUSH_TASK = 'flavrly-order-push';
+TaskManager.defineTask<Notifications.NotificationTaskPayload>(PUSH_TASK, async ({ data }) => {
+  try {
+    if (!data || 'actionIdentifier' in data) return;
+    const { kind } = JSON.parse(data.data.dataString ?? '{}') as { kind?: string };
+    // The server sends these two only to a rider on duty.
+    if (kind === 'order:new' || kind === 'assigned') await checkForWork(await readToken(), true);
+  } catch {
+    // The push itself is on the screen.
   }
 });
 
@@ -423,6 +452,7 @@ export function startOnlineTracking(): Promise<boolean> {
 
 /** Stop all background tracking (going offline, sign-out). `clearQueue` also discards unsent points. */
 export async function stopAllTracking(opts: { clearQueue?: boolean } = {}): Promise<void> {
+  clearWork();
   await mutateState((s) => (opts.clearQueue ? EMPTY_STATE : { ...s, online: false, orderId: null })).catch(() => {});
   await stopUpdates();
   // Try to deliver whatever was still queued (no-op if a flush is running).

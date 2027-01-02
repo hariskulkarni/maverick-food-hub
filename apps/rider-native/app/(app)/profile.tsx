@@ -43,12 +43,12 @@ function ToolRow({
   tint?: string;
 }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={({ pressed }) => [styles.toolRow, pressed && styles.toolRowPressed]}
       onPress={() => router.push(route as never)}
     >
       <View style={[styles.toolIcon, { backgroundColor: (tint ?? colors.primary) + '1a' }]}>
-        <Ionicons name={icon} size={20} color={tint ?? colors.primary} />
+        <Ionicons name={icon} size={20} color={tint ?? colors.primaryText} />
       </View>
       <View style={styles.toolText}>
         <Text style={styles.toolLabel}>{label}</Text>
@@ -61,9 +61,9 @@ function ToolRow({
 
 function statusColor(status: string): { bg: string; fg: string } {
   const s = status.toUpperCase();
-  if (s === 'VERIFIED' || s === 'APPROVED') return { bg: colors.successSoft, fg: colors.success };
-  if (s === 'REJECTED' || s === 'EXPIRED') return { bg: colors.dangerSoft, fg: colors.danger };
-  return { bg: '#fdf4e3', fg: colors.warning }; // PENDING / unknown
+  if (s === 'VERIFIED' || s === 'APPROVED') return { bg: colors.successSoft, fg: colors.successText };
+  if (s === 'REJECTED' || s === 'EXPIRED') return { bg: colors.dangerSoft, fg: colors.dangerText };
+  return { bg: colors.warningSoft, fg: colors.warningText }; // PENDING / unknown
 }
 
 /** Local-storage avatarUrls are relative ("/rider-avatars/..."); S3 ones are absolute. */
@@ -130,7 +130,7 @@ export default function ProfileScreen() {
       const res = await growth.tier();
       setTier(res.current.name);
     } catch {
-      setTier(null);
+      // Keep what is on screen.
     }
   }, []);
 
@@ -138,7 +138,7 @@ export default function ProfileScreen() {
     try {
       setMe(await api.me());
     } catch {
-      setMe(null);
+      // Keep what is on screen.
     }
   }, []);
 
@@ -323,6 +323,7 @@ export default function ProfileScreen() {
                   value={nameInput}
                   onChangeText={setNameInput}
                   placeholder="Your name"
+                  accessibilityLabel="Your name"
                   placeholderTextColor={colors.textMuted}
                   autoFocus
                   maxLength={80}
@@ -336,27 +337,27 @@ export default function ProfileScreen() {
                   <Ionicons
                     name={me.riderType === 'DEDICATED' ? 'restaurant' : 'globe-outline'}
                     size={13}
-                    color={colors.primary}
+                    color={colors.primaryText}
                   />
-                  <Text style={styles.riderTypeText} numberOfLines={1}>
+                  <Text style={styles.riderTypeText}>
                     {me.riderType === 'DEDICATED'
                       ? `Dedicated rider · ${me.dedicatedRestaurant?.name ?? 'Restaurant'}`
                       : 'Fleet rider'}
                   </Text>
                 </View>
               ) : null}
-            </View>
-            <View style={styles.identityBadges}>
-              <View style={styles.riderPill}>
-                <Text style={styles.riderPillText}>RIDER</Text>
+              <View style={styles.identityBadges}>
+                <View style={styles.riderPill}>
+                  <Text style={styles.riderPillText}>RIDER</Text>
+                </View>
+                {tier ? <TierBadge tier={tier} size="sm" /> : null}
               </View>
-              {tier ? <TierBadge tier={tier} size="sm" /> : null}
             </View>
           </View>
 
           {editing ? (
             <View style={styles.editActions}>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 style={[styles.editBtn, styles.editBtnGhost]}
                 onPress={() => {
                   setEditing(false);
@@ -366,7 +367,7 @@ export default function ProfileScreen() {
               >
                 <Text style={styles.editBtnGhostText}>Cancel</Text>
               </Pressable>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 style={[styles.editBtn, styles.editBtnPrimary]}
                 onPress={saveName}
                 disabled={savingName}
@@ -379,15 +380,14 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
           ) : (
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.editLink}
               onPress={() => {
                 setNameInput(rider?.name ?? '');
                 setEditing(true);
               }}
-              hitSlop={8}
             >
-              <Ionicons name="pencil" size={14} color={colors.primary} />
+              <Ionicons name="pencil" size={14} color={colors.primaryText} />
               <Text style={styles.editLinkText}>Edit name</Text>
             </Pressable>
           )}
@@ -400,13 +400,13 @@ export default function ProfileScreen() {
         <Text style={styles.sectionLabel}>MY DOCUMENTS</Text>
         {gating && !gating.canGoOnline && gating.message ? (
           <View style={styles.gateCard}>
-            <Ionicons name="alert-circle" size={18} color={colors.danger} />
+            <Ionicons name="alert-circle" size={18} color={colors.dangerText} />
             <Text style={styles.gateText}>{gating.message}</Text>
           </View>
         ) : null}
         {kycLoading ? (
           <View style={styles.kycLoading}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
           </View>
         ) : docs.length === 0 && kycFailed ? (
           <Pressable style={styles.emptyCard} onPress={() => void loadKyc()} accessibilityRole="button">
@@ -426,7 +426,7 @@ export default function ProfileScreen() {
                 const c = statusColor(d.status);
                 const canView = !!d.fileUrl;
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={d.id}
                     style={({ pressed }) => [
                       styles.kycRow,
@@ -447,14 +447,14 @@ export default function ProfileScreen() {
                     </View>
                     <View style={[styles.kycBadge, { backgroundColor: c.bg }]}>
                       <Text style={[styles.kycBadgeText, { color: c.fg }]}>
-                        {d.status === 'PENDING' ? 'Pending review' : docName(d.status)}
+                        {d.status === 'PENDING' ? 'Pending review' : d.status.charAt(0).toUpperCase() + d.status.slice(1).toLowerCase()}
                       </Text>
                     </View>
                     {canView ? (
                       <Ionicons
                         name="eye-outline"
                         size={20}
-                        color={colors.primary}
+                        color={colors.primaryText}
                         style={styles.kycViewIcon}
                       />
                     ) : null}
@@ -468,11 +468,11 @@ export default function ProfileScreen() {
             </Text>
           </>
         )}
-        <Pressable
+        <Pressable accessibilityRole="button"
           style={({ pressed }) => [styles.kycUploadBtn, pressed && styles.kycRowPressed]}
           onPress={() => router.push('/kyc')}
         >
-          <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
+          <Ionicons name="cloud-upload-outline" size={18} color={colors.primaryText} />
           <Text style={styles.kycUploadText}>Upload or update documents</Text>
         </Pressable>
 
@@ -495,7 +495,7 @@ export default function ProfileScreen() {
             label="Safety Centre"
             hint="SOS, emergency contacts, report an incident"
             route="/safety"
-            tint={colors.danger}
+            tint={colors.dangerText}
           />
           <ToolRow
             icon="calendar-outline"
@@ -539,21 +539,21 @@ export default function ProfileScreen() {
             label="My Tier"
             hint="Your standing, perks and progress"
             route="/tier"
-            tint={colors.warning}
+            tint={colors.warningText}
           />
           <ToolRow
             icon="star-outline"
             label="Customer Feedback"
             hint="Delivery ratings and comments"
             route="/customer-feedback"
-            tint={colors.warning}
+            tint={colors.warningText}
           />
           <ToolRow
             icon="gift-outline"
             label="Refer & Earn"
             hint="Invite riders, earn bonuses"
             route="/refer"
-            tint={colors.success}
+            tint={colors.successText}
           />
           <ToolRow
             icon="school-outline"
@@ -575,13 +575,13 @@ export default function ProfileScreen() {
           onPress={confirmDeletion}
           accessibilityRole="button"
         >
-          <Ionicons name="trash-outline" size={18} color={colors.danger} />
-          <Text style={[styles.kycUploadText, { color: colors.danger }]}>Delete my account and documents</Text>
+          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+          <Text style={[styles.kycUploadText, { color: colors.dangerText }]}>Delete my account and documents</Text>
         </Pressable>
 
         {/* Sign out */}
-        <Pressable style={styles.signOut} onPress={confirmSignOut}>
-          <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+        <Pressable accessibilityRole="button" style={styles.signOut} onPress={confirmSignOut}>
+          <Ionicons name="log-out-outline" size={18} color={colors.dangerText} />
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>
 
@@ -682,22 +682,22 @@ const styles = StyleSheet.create({
   riderTypeText: {
     flexShrink: 1,
     fontSize: font.size.xs,
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
   },
   riderPill: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.ink,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
   riderPillText: {
     color: colors.white,
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     letterSpacing: 1.5,
   },
-  identityBadges: { alignItems: 'flex-end', gap: 6 },
+  identityBadges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: spacing.sm },
 
   toolList: {
     backgroundColor: colors.card,
@@ -739,17 +739,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: spacing.md,
+    marginTop: spacing.md, minHeight: 48, alignSelf: 'flex-start',
   },
   editLinkText: {
     fontSize: font.size.sm,
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
   },
   editActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   editBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -820,7 +820,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
-  kycBadgeText: { fontSize: 10, fontWeight: font.weight.bold, letterSpacing: 0.5 },
+  kycBadgeText: { fontSize: font.size.xs, fontWeight: font.weight.bold, letterSpacing: 0.5 },
 
   emptyCard: {
     backgroundColor: colors.card,
@@ -839,7 +839,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
     marginBottom: spacing.sm,
   },
-  gateText: { flex: 1, fontSize: font.size.sm, color: colors.danger, lineHeight: 20 },
+  gateText: { flex: 1, fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20 },
   kycUploadBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.card,
   },
-  kycUploadText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primary },
+  kycUploadText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
   emptyText: { fontSize: font.size.sm, color: colors.textMuted, lineHeight: 20 },
 
   signOut: {
@@ -861,14 +861,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     marginTop: spacing.xl,
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.danger,
   },
   signOutText: {
     fontSize: font.size.md,
-    color: colors.danger,
+    color: colors.dangerText,
     fontWeight: font.weight.semibold,
   },
   version: {

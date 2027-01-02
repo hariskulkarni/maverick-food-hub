@@ -47,20 +47,20 @@ interface NavCardProps {
 
 function NavCard({ icon, title, subtitle, onPress, busy }: NavCardProps) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={({ pressed }) => [styles.navCard, pressed && styles.navCardPressed]}
       onPress={onPress}
       disabled={busy}
     >
       <View style={styles.navIcon}>
-        <Ionicons name={icon} size={22} color={colors.primary} />
+        <Ionicons name={icon} size={22} color={colors.primaryText} />
       </View>
       <View style={styles.navText}>
         <Text style={styles.navTitle}>{title}</Text>
         <Text style={styles.navSub}>{subtitle}</Text>
       </View>
       {busy ? (
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryText} />
       ) : (
         <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
       )}
@@ -138,7 +138,7 @@ export default function SafetyScreen() {
               <Ionicons
                 name="shield-checkmark-outline"
                 size={18}
-                color={colors.success}
+                color={colors.successText}
                 style={styles.tipIcon}
               />
               <Text style={styles.tipText}>{tip}</Text>

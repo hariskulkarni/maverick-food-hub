@@ -19,7 +19,7 @@ const PADDING = { top: 40, right: 40, bottom: 40, left: 40 };
 /** Guntur, the same starting point as the web maps. */
 const DEFAULT_CENTRE = { lat: 16.3067, lng: 80.4365 };
 
-/** Per-intensity visual treatment — colour and circle radius (m). */
+/** The map is light in both themes, so these colours are too. Per-intensity visual treatment — colour and circle radius (m). */
 const INTENSITY_STYLE: Record<
   DemandIntensity,
   { color: string; radiusM: number; label: string }
@@ -35,7 +35,7 @@ const INTENSITY_STYLE: Record<
     label: 'Medium demand',
   },
   LOW: {
-    color: colors.textMuted,
+    color: '#705a65',
     radiusM: 420,
     label: 'Low demand',
   },
@@ -113,7 +113,7 @@ export function DemandHeatmap({
             id="demand-label"
             type="symbol"
             layout={{ 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 13 }}
-            paint={{ 'text-color': colors.text, 'text-halo-color': colors.white, 'text-halo-width': 2 }}
+            paint={{ 'text-color': colors.black, 'text-halo-color': colors.white, 'text-halo-width': 2 }}
           />
         </GeoJSONSource>
         {line ? <RouteLine line={line} /> : null}

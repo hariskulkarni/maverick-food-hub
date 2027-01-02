@@ -30,7 +30,7 @@ export function LanguageSwitch() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm },
   chip: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
   },
   chipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   text: { fontSize: font.size.md, color: colors.textMuted },
-  textOn: { color: colors.primary, fontWeight: font.weight.bold },
+  textOn: { color: colors.primaryText, fontWeight: font.weight.bold },
 });

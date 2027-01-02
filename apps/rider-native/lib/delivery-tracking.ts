@@ -16,6 +16,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { api, type Assignment } from './api';
 import { orderHold } from './order-hold';
 import { setTrackingTarget, startDeliveryTracking } from './background-location';
+import { noteAssignments } from './order-watch';
 
 /** Orders whose disclosure was already shown this session (don't nag on every render). */
 const disclosureShown = new Set<string>();
@@ -39,6 +40,7 @@ export function pickTrackedOrderId(list: Pick<Assignment, 'status' | 'order' | '
  */
 export async function syncDeliveryTracking(list: Assignment[], online: boolean): Promise<boolean> {
   const orderId = online ? pickTrackedOrderId(list) : null;
+  if (online) noteAssignments(list); // every fresh list also feeds the alarm
   try {
     return await setTrackingTarget({ online, orderId });
   } catch {

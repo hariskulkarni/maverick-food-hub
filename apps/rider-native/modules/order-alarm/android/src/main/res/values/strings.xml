@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="orderalarm_open">Open</string>
+  <string name="orderalarm_silence">Silence</string>
+  <string name="orderalarm_assigned">Order for you</string>
+  <string name="orderalarm_assigned_code">Order for you: %1$s</string>
+  <string name="orderalarm_assigned_body">Open it and accept, or it goes to another rider.</string>
+  <string name="orderalarm_pool">New order to claim</string>
+  <string name="orderalarm_pool_body">The first rider to claim it gets it.</string>
+  <string name="orderalarm_test_title">Test alarm</string>
+  <string name="orderalarm_test_body">This is only a test, not an order.</string>
+  <string name="orderalarm_sound_alarm">New orders: alarm</string>
+  <string name="orderalarm_sound_bell">New orders: bell</string>
+  <string name="orderalarm_sound_siren">New orders: siren</string>
+  <string name="orderalarm_short_home">My delivery</string>
+  <string name="orderalarm_short_orders">Orders</string>
+  <string name="orderalarm_short_earnings">Earnings</string>
+  <string name="orderalarm_short_help">Help</string>
+  <plurals name="orderalarm_assigned_many">
+    <item quantity="one">%1$d order for you</item>
+    <item quantity="other">%1$d orders for you</item>
+  </plurals>
+</resources>

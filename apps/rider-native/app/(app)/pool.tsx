@@ -23,6 +23,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError, type PoolOrder, type RiderMe } from '../../lib/api';
 import { rupees } from '../../lib/money';
+import { LoadError } from '../../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 import { useOrderAlerts } from '../../lib/use-order-alerts';
 import { NewOrderBanner } from '../../components/new-order-banner';
@@ -32,10 +33,13 @@ import { resyncDeliveryTracking } from '../../lib/delivery-tracking';
 function PoolCard({
   order,
   claiming,
+  locked,
   onClaim,
 }: {
   order: PoolOrder;
   claiming: boolean;
+  /** Another order is being claimed right now. */
+  locked: boolean;
   onClaim: () => void;
 }) {
   // Pickup location — visible as soon as the offer arrives, so the rider can
@@ -49,16 +53,16 @@ function PoolCard({
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <View style={styles.cardHeadText}>
-          <Text style={styles.restaurant} numberOfLines={1}>
+          <Text style={styles.restaurant}>
             {order.restaurant}
           </Text>
-          <Text style={styles.branch} numberOfLines={1}>
+          <Text style={styles.branch}>
             {order.branch} · {order.code}
           </Text>
           {order.branchAddress ? (
             <View style={styles.pickupRow}>
               <Ionicons name="storefront-outline" size={13} color={colors.textMuted} />
-              <Text style={styles.pickupText} numberOfLines={1}>
+              <Text style={styles.pickupText} numberOfLines={3}>
                 Collect from {order.branchAddress}
               </Text>
             </View>
@@ -72,7 +76,7 @@ function PoolCard({
 
       {order.foodReady === false ? (
         <View style={styles.notReady}>
-          <Ionicons name="time-outline" size={14} color={colors.warning} />
+          <Ionicons name="time-outline" size={14} color={colors.warningText} />
           <Text style={styles.notReadyText}>Food not ready yet — head to restaurant</Text>
         </View>
       ) : null}
@@ -97,7 +101,7 @@ function PoolCard({
       {order.delivery ? (
         <View style={styles.dropRow}>
           <Ionicons name="location-outline" size={14} color={colors.textMuted} />
-          <Text style={styles.dropText} numberOfLines={1}>
+          <Text style={styles.dropText} numberOfLines={3}>
             {order.delivery.line}
           </Text>
         </View>
@@ -114,18 +118,20 @@ function PoolCard({
           accessibilityRole="button"
           accessibilityHint="Opens Google Maps with directions to the pickup"
         >
-          <Ionicons name="navigate" size={16} color={colors.primary} />
+          <Ionicons name="navigate" size={16} color={colors.primaryText} />
           <Text style={styles.navButtonText}>Navigate to pickup in Google Maps</Text>
         </Pressable>
       ) : null}
 
-      <Pressable
+      <Pressable accessibilityRole="button"
         onPress={onClaim}
-        disabled={claiming}
+        disabled={claiming || locked}
+        accessibilityLabel="Claim this order"
+        accessibilityState={{ busy: claiming, disabled: claiming || locked }}
         style={({ pressed }) => [
           styles.claimButton,
           pressed && styles.claimButtonPressed,
-          claiming && styles.claimButtonDisabled,
+          (claiming || locked) && styles.claimButtonDisabled,
         ]}
       >
         {claiming ? (
@@ -154,9 +160,9 @@ export default function PoolScreen() {
   const { newCount, clear: clearAlerts } = useOrderAlerts(orders);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const [meRes, list] = await Promise.all([api.me(), api.pool()]);
+      setError(null);
       setOnline(meRes.online);
       setMe(meRes);
       setOrders(list);
@@ -240,7 +246,7 @@ export default function PoolScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -255,7 +261,7 @@ export default function PoolScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Available orders</Text>
-        <Text style={styles.subtitle}>
+        {error && orders.length === 0 ? null : <Text style={styles.subtitle}>
           {orders.length === 0
             ? isDedicated
               ? `No orders from ${restaurantName} right now`
@@ -263,19 +269,19 @@ export default function PoolScreen() {
             : isDedicated
               ? `${orders.length} order${orders.length === 1 ? '' : 's'} from ${restaurantName}`
               : `${orders.length} order${orders.length === 1 ? '' : 's'} ready to claim`}
-        </Text>
+        </Text>}
       </View>
 
       {!online ? (
         <View style={styles.offlineBanner}>
-          <Ionicons name="alert-circle" size={16} color={colors.warning} />
+          <Ionicons name="alert-circle" size={16} color={colors.warningText} />
           <Text style={styles.offlineText}>
             You&apos;re offline — go online on the Home tab to claim orders.
           </Text>
         </View>
       ) : null}
 
-      {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+      {error && orders.length > 0 ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
       {newCount > 0 ? (
         <NewOrderBanner count={newCount} onDismiss={clearAlerts} />
@@ -289,7 +295,7 @@ export default function PoolScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -297,10 +303,11 @@ export default function PoolScreen() {
           <PoolCard
             order={item}
             claiming={claimingId === item.orderId}
+            locked={claimingId !== null}
             onClaim={() => claim(item)}
           />
         )}
-        ListEmptyComponent={
+        ListEmptyComponent={error ? <LoadError message={error} onRetry={load} /> :
           <View style={styles.emptyCard}>
             <Ionicons name="bicycle-outline" size={32} color={colors.textMuted} />
             <Text style={styles.emptyTitle}>
@@ -330,7 +337,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.warningSoft,
   },
-  notReadyText: { fontSize: font.size.xs, fontWeight: font.weight.semibold, color: colors.warning },
+  notReadyText: { fontSize: font.size.xs, fontWeight: font.weight.semibold, color: colors.warningText },
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -356,7 +363,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: '#fdf4e3',
+    backgroundColor: colors.warningSoft,
     borderColor: colors.warning,
     borderWidth: 1,
     borderRadius: radius.md,
@@ -372,7 +379,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -430,11 +437,11 @@ const styles = StyleSheet.create({
   payoutAmount: {
     fontSize: font.size.lg,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
   payoutLabel: {
-    fontSize: 10,
-    color: colors.success,
+    fontSize: font.size.xs,
+    color: colors.successText,
     fontWeight: font.weight.semibold,
     letterSpacing: 0.5,
   },
@@ -449,7 +456,7 @@ const styles = StyleSheet.create({
   metaRow: {
     marginTop: spacing.md,
     flexDirection: 'row',
-    gap: spacing.lg,
+    gap: spacing.lg, flexWrap: 'wrap',
   },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: font.size.sm, color: colors.textMuted },
@@ -468,7 +475,7 @@ const styles = StyleSheet.create({
 
   navButton: {
     marginTop: spacing.md,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.primary,
@@ -478,10 +485,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   navButtonPressed: { backgroundColor: colors.primarySoft },
-  navButtonText: { color: colors.primary, fontSize: font.size.sm, fontWeight: font.weight.semibold },
+  navButtonText: { color: colors.primaryText, fontSize: font.size.sm, fontWeight: font.weight.semibold },
   claimButton: {
     marginTop: spacing.md,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',

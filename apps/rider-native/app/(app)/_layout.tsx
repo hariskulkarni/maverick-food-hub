@@ -15,7 +15,7 @@
  * actually hit /api/rider/pool.
  */
 import { useEffect, useState } from 'react';
-import { Redirect, Tabs, useRouter } from 'expo-router';
+import { Redirect, Tabs, usePathname, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../lib/auth';
 import { usePushRegistration } from '../../lib/use-push-registration';
@@ -65,7 +65,9 @@ export default function AppLayout() {
   }, [token, loading]);
 
   // Watch the pool for brand-new orders. Returns the freshest one + an ack.
-  const { newOrder, ack } = usePoolWatcher(!!token && !loading && online);
+  const { newOrder, ack, viewed } = usePoolWatcher(!!token && !loading && online);
+  // Not over a delivery: it would cover Accept, or the code at the door. It waits until the rider leaves the page.
+  const onDelivery = usePathname().startsWith('/delivery/');
 
   // Watch for batch invitations (mid-delivery offers). Poll runs every 3s.
   const batch = useBatchInvitations(!!token && !loading && online);
@@ -75,7 +77,7 @@ export default function AppLayout() {
   if (loading) return null;
   if (!token) return <Redirect href="/login" />;
 
-  const popupOrder = newOrder
+  const popupOrder = newOrder && !onDelivery
     ? {
         id: newOrder.orderId,
         code: newOrder.code,
@@ -91,13 +93,15 @@ export default function AppLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.primaryText,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        // Five labels in one row: larger ones get cut off.
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen
@@ -152,7 +156,7 @@ export default function AppLayout() {
       visible={!!popupOrder}
       order={popupOrder}
       onView={() => {
-        ack();
+        viewed();
         // Jump to the pool tab so the rider can claim it.
         router.push('/pool');
       }}

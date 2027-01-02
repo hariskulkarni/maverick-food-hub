@@ -60,7 +60,7 @@ export async function GET() {
       ...shared
     });
   }
-  // Only the web portal can show and answer this question (POST /api/rider/dedicated).
+  // The app (from 1.4.0) and the web portal show and answer this question (POST /api/rider/dedicated).
   const askedBy = profile.riderType === 'FLEET' && profile.dedicatedAskedRestaurantId
     ? await prisma.restaurant.findUnique({ where: { id: profile.dedicatedAskedRestaurantId }, select: { id: true, name: true, riderDispatchMode: true } })
     : null;

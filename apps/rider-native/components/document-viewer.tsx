@@ -8,11 +8,15 @@
  * device's own viewer via Linking. An "Open full document" action is always
  * available for the highest-fidelity / shareable view.
  */
+import { useState } from 'react';
 import { docName } from '../lib/doc-name';
-import { Modal, View, Text, Image, Pressable, StyleSheet, Linking } from 'react-native';
+import { Alert, Modal, View, Text, Image, Pressable, StyleSheet, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE } from '../lib/api';
 import { colors, spacing, radius, font } from '../lib/theme';
+
+/** This screen is dark in both themes. */
+const LIGHT_MUTED = '#bda6b0';
 
 export interface ViewableDoc {
   type: string;
@@ -34,6 +38,7 @@ export function DocumentViewer({
   doc: ViewableDoc | null;
   onClose: () => void;
 }) {
+  const [broken, setBroken] = useState<string | null>(null);
   if (!doc) return null;
 
   const url = absoluteUrl(doc.fileUrl);
@@ -45,31 +50,35 @@ export function DocumentViewer({
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <View style={styles.root}>
         <View style={styles.header}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={styles.title} numberOfLines={2}>
             {docName(doc.type)}
           </Text>
-          <Pressable onPress={onClose} hitSlop={12} style={styles.closeBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={26} color={colors.white} />
           </Pressable>
         </View>
 
-        {isImage ? (
+        {isImage && broken !== url ? (
           <View style={styles.imageWrap}>
-            <Image source={{ uri: url }} style={styles.image} resizeMode="contain" />
+            <Image source={{ uri: url }} style={styles.image} resizeMode="contain" accessibilityLabel={docName(doc.type)} onError={() => setBroken(url)} />
           </View>
         ) : (
           <View style={styles.fallback}>
-            <Ionicons name="document-text-outline" size={56} color={colors.textMuted} />
-            <Text style={styles.fallbackText}>
-              This document is a {doc.fileMimeType ?? 'file'}. Tap below to open
+            <Ionicons name="document-text-outline" size={56} color={LIGHT_MUTED} />
+            {isImage ? (
+              <Text style={styles.fallbackText}>Could not show this document. Tap below to open it.</Text>
+            ) : (
+              <Text style={styles.fallbackText}>
+                This document is a {doc.fileMimeType ?? 'file'}. Tap below to open
               it with your device&apos;s viewer.
-            </Text>
+              </Text>
+            )}
           </View>
         )}
 
-        <Pressable
+        <Pressable accessibilityRole="button"
           style={({ pressed }) => [styles.openBtn, pressed && styles.openBtnPressed]}
-          onPress={() => Linking.openURL(url)}
+          onPress={() => Linking.openURL(url).catch(() => Alert.alert('Could not open the document', 'Please try again.'))}
         >
           <Ionicons name="open-outline" size={18} color={colors.white} />
           <Text style={styles.openBtnText}>Open full document</Text>
@@ -97,12 +106,10 @@ const styles = StyleSheet.create({
     marginRight: spacing.md,
   },
   closeBtn: {
-    width: 40,
-    height: 40,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.12)', width: 48, height: 48,
   },
   imageWrap: {
     flex: 1,
@@ -120,9 +127,8 @@ const styles = StyleSheet.create({
   },
   fallbackText: {
     fontSize: font.size.md,
-    color: colors.textMuted,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: 22, color: LIGHT_MUTED,
   },
   openBtn: {
     flexDirection: 'row',
@@ -130,7 +136,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     margin: spacing.lg,
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
   },

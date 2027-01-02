@@ -172,7 +172,7 @@ export default function ConversationScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !conversation && !isNewThread ? (
         <View style={styles.center}>
@@ -182,7 +182,7 @@ export default function ConversationScreen() {
             color={colors.textMuted}
           />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.retryBtn}
             onPress={() => {
               setLoading(true);
@@ -195,10 +195,10 @@ export default function ConversationScreen() {
       ) : (
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
         >
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           <ScrollView
             ref={scrollRef}
@@ -211,7 +211,7 @@ export default function ConversationScreen() {
                 <RefreshControl
                   refreshing={refreshing}
                   onRefresh={onRefresh}
-                  tintColor={colors.primary}
+                  tintColor={colors.primaryText}
                   colors={[colors.primary]}
                 />
               ) : undefined
@@ -280,7 +280,7 @@ export default function ConversationScreen() {
               multiline
               maxLength={4000}
             />
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityLabel="Send"
               style={[
                 styles.sendBtn,
                 (!reply.trim() || sending) && styles.sendBtnDisabled,
@@ -321,17 +321,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primary, minHeight: 48, justifyContent: 'center',
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     marginHorizontal: spacing.lg,
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   bubbleAuthor: {
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     marginBottom: 2,
   },
   bubbleText: {
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   },
   bubbleTextMine: { color: colors.white },
   bubbleTime: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     color: colors.textMuted,
     marginTop: 4,
   },
@@ -428,15 +428,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: font.size.md,
-    color: colors.text,
+    color: colors.text, minHeight: 48,
   },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
     backgroundColor: colors.primary,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', width: 48, height: 48, borderRadius: 24,
   },
-  sendBtnDisabled: { backgroundColor: colors.border },
+  sendBtnDisabled: { opacity: 0.5 },
 });

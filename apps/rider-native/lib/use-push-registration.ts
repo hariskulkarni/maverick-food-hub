@@ -17,9 +17,12 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { router } from 'expo-router';
-import { api } from './api';
+import { api, getAuthToken } from './api';
+import { PUSH_TASK } from './background-location';
 import { t, useLang } from './i18n';
+import { alarm, checkForWork } from './order-watch';
 import { pushTarget } from './push-target';
+import { lookAtPoolNow } from './use-pool-watcher';
 import { reportNativeError } from './crash-reporter';
 
 // `storeClient` === running inside the Expo Go app.
@@ -34,6 +37,17 @@ async function openPush(data: Record<string, unknown> | undefined) {
   const mine = list.find((a) => a.orderId === data?.orderId);
   if (mine) router.push({ pathname: '/delivery/[id]', params: { id: mine.id } });
   else router.navigate('/');
+}
+
+/** The open app answers this push itself, with a pop-up or the alarm: then the banner and its sound would be a second one. */
+async function handledByApp(data: Record<string, unknown> | undefined): Promise<boolean> {
+  if (!alarm) return false;
+  if (data?.kind === 'order:new') return lookAtPoolNow();
+  if (data?.kind !== 'assigned') return false;
+  // "Order cancelled" has the same kind and must be shown. Android gives this 3 seconds.
+  const rings = checkForWork(getAuthToken(), true);
+  const late = new Promise<string[]>((r) => setTimeout(() => r([]), 2000));
+  return (await Promise.race([rings, late])).some((id) => id === data.orderId);
 }
 
 export function usePushRegistration(enabled: boolean) {
@@ -70,13 +84,14 @@ export function usePushRegistration(enabled: boolean) {
         // Foreground handler — show the banner, play the sound, set the badge.
         // This is what makes pings register even when the app is open.
         Notifications.setNotificationHandler({
-          handleNotification: async () => ({
-            shouldShowBanner: true,
-            shouldShowList: true,
-            shouldPlaySound: true,
-            shouldSetBadge: true,
-          }),
+          handleNotification: async (n) => {
+            const show = !(await handledByApp(n.request.content.data));
+            return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: true };
+          },
         });
+        // The alarm part: its language, the shortcuts of the app icon, and a look at the server when a push arrives.
+        alarm?.setLang(lang);
+        if (alarm) await Notifications.registerTaskAsync(PUSH_TASK).catch(() => {});
 
         // Android needs a channel for heads-up display of incoming pings, and
         // Android 13+ only shows the permission prompt once a channel exists.

@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSos } from '../lib/use-sos';
 import { ApiError } from '../lib/api';
 import { call112, sosStatusText } from '../lib/sos-copy';
+import { useReducedMotion } from 'react-native-reanimated';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
 interface SosButtonProps {
@@ -34,11 +35,12 @@ interface SosButtonProps {
 export function SosButton({ assignmentId }: SosButtonProps) {
   const { activeAlert, loading, trigger, resolve } = useSos();
   const [busy, setBusy] = useState(false);
+  const still = useReducedMotion();
   const pulse = useRef(new Animated.Value(0)).current;
 
   // Gentle breathing pulse while an alert is live — draws the eye, never frantic.
   useEffect(() => {
-    if (!activeAlert) {
+    if (!activeAlert || still) {
       pulse.setValue(0);
       return;
     }
@@ -50,7 +52,7 @@ export function SosButton({ assignmentId }: SosButtonProps) {
     );
     loop.start();
     return () => loop.stop();
-  }, [activeAlert, pulse]);
+  }, [activeAlert, pulse, still]);
 
   function confirmTrigger() {
     if (busy) return;
@@ -138,7 +140,7 @@ export function SosButton({ assignmentId }: SosButtonProps) {
             <Ionicons name="call" size={18} color={colors.white} />
             <Text style={styles.call112Text}>Call 112</Text>
           </Pressable>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={({ pressed }) => [styles.safeBtn, pressed && styles.safeBtnPressed]}
             onPress={confirmResolve}
             disabled={busy}
@@ -160,7 +162,7 @@ export function SosButton({ assignmentId }: SosButtonProps) {
   // ── Idle state ────────────────────────────────────────────────────────────
   return (
     <View>
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={({ pressed }) => [styles.idleBtn, pressed && styles.idleBtnPressed]}
       onPress={confirmTrigger}
       disabled={busy}
@@ -217,7 +219,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.danger,
     marginBottom: spacing.sm,
@@ -257,7 +259,7 @@ const styles = StyleSheet.create({
   activeTitle: {
     fontSize: font.size.lg,
     fontWeight: font.weight.bold,
-    color: colors.danger,
+    color: colors.dangerText,
     letterSpacing: 0.5,
   },
   activeBody: {
@@ -271,7 +273,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.white,
     borderWidth: 1.5,
@@ -280,7 +282,6 @@ const styles = StyleSheet.create({
   safeBtnPressed: { backgroundColor: '#f6d6d1' },
   safeBtnText: {
     fontSize: font.size.md,
-    fontWeight: font.weight.bold,
-    color: colors.danger,
+    fontWeight: font.weight.bold, color: colors.danger,
   },
 });

@@ -34,9 +34,9 @@ export default function TierScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await growth.tier());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your tier.');
     }
@@ -67,13 +67,13 @@ export default function TierScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().then(() => setLoading(false)); }}>
+          <Pressable accessibilityRole="button" style={styles.retryBtn} onPress={() => { setLoading(true); load().then(() => setLoading(false)); }}>
             <Text style={styles.retryBtnText}>Try again</Text>
           </Pressable>
         </View>
@@ -84,7 +84,7 @@ export default function TierScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -100,7 +100,7 @@ export default function TierScreen() {
                     size={150}
                     value={`${Math.round(data.progressToNext * 100)}%`}
                     label={`to ${data.next.name}`}
-                    color={colors.primary}
+                    color={colors.primaryText}
                   />
                 </View>
                 <Text style={styles.heroHint}>
@@ -110,7 +110,7 @@ export default function TierScreen() {
               </>
             ) : (
               <View style={styles.maxedWrap}>
-                <Ionicons name="trophy" size={44} color={colors.primary} />
+                <Ionicons name="trophy" size={44} color={colors.primaryText} />
                 <Text style={styles.maxedTitle}>Top tier reached!</Text>
                 <Text style={styles.heroHint}>
                   You&apos;re a Platinum rider. This is the highest tier.
@@ -138,7 +138,7 @@ export default function TierScreen() {
                 key={perk}
                 style={[styles.perkRow, i === data.perks.length - 1 && styles.perkRowLast]}
               >
-                <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                 <Text style={styles.perkText}>{perk}</Text>
               </View>
             ))}
@@ -160,7 +160,7 @@ export default function TierScreen() {
                       <Text style={styles.youPillText}>YOU</Text>
                     </View>
                   ) : t.achieved ? (
-                    <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                    <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                   ) : (
                     <Ionicons name="lock-closed" size={15} color={colors.textMuted} />
                   )}
@@ -202,10 +202,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primary, minHeight: 48, justifyContent: 'center',
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   },
   youPillText: {
     color: colors.white,
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     letterSpacing: 1,
   },

@@ -30,7 +30,6 @@ import {
   Alert,
   Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +52,7 @@ import { SosButton } from '../../components/sos-button';
 import { CollectOnlineCard } from '../../components/collect-online-card';
 import { orderHold } from '../../lib/order-hold';
 import { useFoundPlace } from '../../lib/use-found-place';
+import { silenceOrder } from '../../lib/order-watch';
 import { clearSavedRoute, useRiderRoute } from '../../lib/use-rider-route';
 import { useDeliveryTracking } from '../../lib/delivery-tracking';
 import { BackgroundLocationBanner } from '../../components/background-location-banner';
@@ -159,7 +159,7 @@ function Stepper({ activeIndex }: { activeIndex: number }) {
         const done = i < activeIndex;
         const current = i === activeIndex;
         return (
-          <View key={label} style={styles.stepRow}>
+          <View key={label} style={styles.stepRow} accessible accessibilityState={{ selected: current, checked: done }}>
             <View style={styles.stepRail}>
               <View
                 style={[
@@ -262,9 +262,9 @@ function RouteBlock({
           accessibilityState={{ busy: calling, disabled: calling }}
         >
           {calling ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={colors.primaryText} />
           ) : (
-            <Ionicons name="call" size={18} color={colors.primary} />
+            <Ionicons name="call" size={18} color={colors.primaryText} />
           )}
           <View style={{ flex: 1 }}>
             <Text style={styles.callCustomerText}>{calling ? 'Connecting…' : 'Call customer'}</Text>
@@ -369,6 +369,7 @@ export default function DeliveryScreen() {
       setLoading(false);
     })();
   }, [load]);
+  useEffect(() => silenceOrder(id), [id]); // the rider is looking at it
 
   // Stream GPS while this delivery is live — feeds the in-app map and the
   // customer / admin trackers. Stops automatically once delivered.
@@ -647,7 +648,7 @@ export default function DeliveryScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -664,7 +665,7 @@ export default function DeliveryScreen() {
           <Text style={styles.successBody}>
             Nice work. Your earnings have been added.
           </Text>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.primaryBtn}
             onPress={() => router.replace('/')}
           >
@@ -686,12 +687,16 @@ export default function DeliveryScreen() {
             {noSignal ? 'Check your connection and try again.' : 'It was finished, cancelled or given to another rider. Stop and check Home before you ride on.'}
           </Text>
           {noSignal ? (
-            <Pressable style={styles.primaryBtn} onPress={() => void load()}>
+            <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={() => void load()}>
               <Text style={styles.primaryBtnText}>Try again</Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.primaryBtn} onPress={() => router.replace('/')}>
-            <Text style={styles.primaryBtnText}>Back to home</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={noSignal ? [styles.holdRefresh, { alignSelf: 'center' }] : styles.primaryBtn}
+            onPress={() => router.replace('/')}
+          >
+            <Text style={noSignal ? styles.holdRefreshText : styles.primaryBtnText}>Back to home</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -711,16 +716,16 @@ export default function DeliveryScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} hitSlop={12}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={26} color={colors.text} />
           </Pressable>
           <View style={styles.headerCenter}>
             <Text style={styles.headerCode}>{o.code}</Text>
-            <Text style={styles.headerSub}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.headerSub}>
               {itemCount} item{itemCount === 1 ? '' : 's'} · {rupees(o.total)} · {o.paidOnline ? 'Paid online' : 'Cash: collect at the door'}
             </Text>
           </View>
@@ -778,7 +783,7 @@ export default function DeliveryScreen() {
           {(step === 'to_restaurant' || step === 'at_restaurant' || step === 'accept') &&
           (o.status === 'PREPARING' || o.status === 'ACCEPTED' || o.status === 'RECEIVED') ? (
             <View style={styles.notReady}>
-              <Ionicons name="time-outline" size={16} color={colors.warning} />
+              <Ionicons name="time-outline" size={16} color={colors.warningText} />
               <Text style={styles.notReadyText}>
                 Being prepared — food not ready yet, head to the restaurant
               </Text>
@@ -789,14 +794,14 @@ export default function DeliveryScreen() {
           {o.customerNotes ? (
             <View style={styles.notesCard}>
               <Text style={styles.notesLabel}>CUSTOMER NOTE</Text>
-              <Text style={styles.notesText}>{o.customerNotes}</Text>
+              <Text translate="no" style={styles.notesText}>{o.customerNotes}</Text>
             </View>
           ) : null}
 
           {step === 'unreachable' ? (
             <View style={styles.holdCard}>
               <View style={styles.holdHead}>
-                <Ionicons name="alert-circle" size={20} color={colors.warning} />
+                <Ionicons name="alert-circle" size={20} color={colors.warningText} />
                 <Text style={styles.holdTitle}>Customer unreachable</Text>
               </View>
               <Text style={styles.holdBody}>
@@ -806,8 +811,8 @@ export default function DeliveryScreen() {
               <Text style={styles.holdBody}>
                 If the customer turns up, hand over the order with their delivery code below.
               </Text>
-              <Pressable style={styles.holdRefresh} onPress={() => runStep(async () => {})} disabled={acting}>
-                <Ionicons name="refresh" size={16} color={colors.primary} />
+              <Pressable accessibilityRole="button" style={styles.holdRefresh} onPress={() => runStep(async () => {})} disabled={acting}>
+                <Ionicons name="refresh" size={16} color={colors.primaryText} />
                 <Text style={styles.holdRefreshText}>Check for updates</Text>
               </Pressable>
             </View>
@@ -816,7 +821,7 @@ export default function DeliveryScreen() {
           {step === 'locked' ? (
             <View style={styles.holdCard}>
               <View style={styles.holdHead}>
-                <Ionicons name="lock-closed" size={20} color={colors.danger} />
+                <Ionicons name="lock-closed" size={20} color={colors.dangerText} />
                 <Text style={styles.holdTitle}>Too many wrong codes</Text>
               </View>
               <Text style={styles.holdBody}>
@@ -829,7 +834,7 @@ export default function DeliveryScreen() {
           {step === 'closed' ? (
             <View style={styles.holdCard}>
               <View style={styles.holdHead}>
-                <Ionicons name="close-circle" size={20} color={colors.danger} />
+                <Ionicons name="close-circle" size={20} color={colors.dangerText} />
                 <Text style={styles.holdTitle}>Closed by Flavrly support</Text>
               </View>
               <Text style={styles.holdBody}>
@@ -854,27 +859,31 @@ export default function DeliveryScreen() {
           {step === 'at_customer' || step === 'unreachable' ? (
             <View style={styles.otpBlock} onLayout={(e) => { otpCardY.current = e.nativeEvent.layout.y; }}>
               {/* Proof-of-delivery photo (optional) */}
-              <Pressable
+              <Pressable accessibilityRole="button"
                 style={styles.photoButton}
-                onPress={capturePhoto}
-                disabled={uploadingPhoto}
+                  onPress={capturePhoto}
+                  disabled={uploadingPhoto}
+                  accessibilityState={{ busy: uploadingPhoto }}
               >
                 {uploadingPhoto ? (
-                  <ActivityIndicator color={colors.primary} />
+                  <ActivityIndicator color={colors.primaryText} />
                 ) : photoUri ? (
                   <>
-                    <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                    <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                     <Text style={styles.photoButtonText}>Proof photo attached — retake</Text>
                   </>
                 ) : (
                   <>
-                    <Ionicons name="camera-outline" size={18} color={colors.primary} />
+                    <Ionicons name="camera-outline" size={18} color={colors.primaryText} />
                     <Text style={styles.photoButtonText}>Add proof-of-delivery photo</Text>
                   </>
                 )}
               </Pressable>
 
               <Text style={styles.otpTitle}>Confirm hand-over</Text>
+              {o.paidOnline ? null : (
+                <Text style={styles.cashFirst}>Take {rupees(o.total)} in cash before you enter the code.</Text>
+              )}
               <Text style={styles.otpHint}>
                 Ask the customer for their delivery code and enter it below.
               </Text>
@@ -897,19 +906,20 @@ export default function DeliveryScreen() {
                   if (otpError) setOtpError(null);
                 }}
                 placeholder="••••"
+                  accessibilityLabel="Delivery code"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
                 maxLength={6}
               />
-              {otpError ? <Text style={styles.otpErrorText}>{otpError}</Text> : null}
+              {otpError ? <Text style={styles.otpErrorText} accessibilityRole="alert">{otpError}</Text> : null}
 
               {step === 'at_customer' ? (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={styles.unreachBtn}
                   onPress={startUnreachable}
                   disabled={acting}
                 >
-                  <Ionicons name="call-outline" size={18} color={colors.danger} />
+                  <Ionicons name="call-outline" size={18} color={colors.dangerText} />
                   <Text style={styles.unreachBtnText}>Customer unreachable</Text>
                 </Pressable>
               ) : null}
@@ -925,7 +935,7 @@ export default function DeliveryScreen() {
           step === 'at_customer' ||
           step === 'unreachable' ||
           step === 'locked' ? (
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.unreachBtn}
               onPress={() => {
                 setFailError(null);
@@ -934,7 +944,7 @@ export default function DeliveryScreen() {
               }}
               disabled={acting}
             >
-              <Ionicons name="close-circle-outline" size={18} color={colors.danger} />
+              <Ionicons name="close-circle-outline" size={18} color={colors.dangerText} />
               <Text style={styles.unreachBtnText}>
                 {step === 'accept'
                   ? 'Can\u2019t take this order'
@@ -942,11 +952,18 @@ export default function DeliveryScreen() {
               </Text>
             </Pressable>
           ) : null}
+          {/* Apart from the buttons above: nobody should hit SOS by mistake. */}
+          <View style={{ height: spacing.lg }} />
           <SosButton assignmentId={assignment.id} />
         </ScrollView>
 
         {/* Sticky action button */}
         <View style={styles.actionBar}>
+          {loadError ? (
+            <Text style={styles.staleNote} accessibilityLiveRegion="polite">
+              No answer from Flavrly. What you see here may be old. We keep trying.
+            </Text>
+          ) : null}
           {step === 'accept' ? (
             <ActionButton
               label="Accept this delivery"
@@ -993,9 +1010,9 @@ export default function DeliveryScreen() {
         >
           <KeyboardAvoidingView
             style={styles.sheetBackdrop}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
           >
-            <View style={styles.sheet}>
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
               <Text style={styles.sheetTitle}>Customer unreachable</Text>
               <Text style={styles.sheetHint}>
                 Add a note for support (optional) — e.g. how many times you called, gate
@@ -1011,16 +1028,16 @@ export default function DeliveryScreen() {
                 maxLength={500}
                 editable={!acting}
               />
-              {unreachError ? <Text style={styles.otpErrorText}>{unreachError}</Text> : null}
+              {unreachError ? <Text style={styles.otpErrorText} accessibilityRole="alert">{unreachError}</Text> : null}
               <View style={styles.sheetActions}>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={[styles.sheetBtn, styles.sheetBtnGhost]}
                   onPress={() => setUnreachOpen(false)}
                   disabled={acting}
                 >
                   <Text style={styles.sheetBtnGhostText}>Cancel</Text>
                 </Pressable>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={[styles.sheetBtn, styles.sheetBtnDanger, acting && styles.primaryBtnDisabled]}
                   onPress={confirmUnreachable}
                   disabled={acting}
@@ -1032,7 +1049,7 @@ export default function DeliveryScreen() {
                   )}
                 </Pressable>
               </View>
-            </View>
+            </ScrollView>
           </KeyboardAvoidingView>
         </Modal>
         {/* "Can't complete this delivery" — reason + optional note, then confirm. */}
@@ -1044,9 +1061,9 @@ export default function DeliveryScreen() {
         >
           <KeyboardAvoidingView
             style={styles.sheetBackdrop}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
           >
-            <View style={styles.sheet}>
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
               <Text style={styles.sheetTitle}>
                 {assignment.status === 'PICKED_UP' ? 'Can\u2019t deliver' : 'Can\u2019t do this pickup'}
               </Text>
@@ -1058,7 +1075,9 @@ export default function DeliveryScreen() {
               <View style={styles.reasonWrap}>
                 {(assignment.status === 'PICKED_UP' ? FAIL_REASONS_AFTER_PICKUP : FAIL_REASONS_BEFORE_PICKUP).map((r) => (
                   <Pressable
-                    key={r.value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: failReason === r.value }}
+                      key={r.value}
                     onPress={() => {
                       setFailReason(r.value);
                       if (failError) setFailError(null);
@@ -1084,16 +1103,16 @@ export default function DeliveryScreen() {
                 maxLength={500}
                 editable={!acting}
               />
-              {failError ? <Text style={styles.otpErrorText}>{failError}</Text> : null}
+              {failError ? <Text style={styles.otpErrorText} accessibilityRole="alert">{failError}</Text> : null}
               <View style={styles.sheetActions}>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={[styles.sheetBtn, styles.sheetBtnGhost]}
                   onPress={() => setFailOpen(false)}
                   disabled={acting}
                 >
                   <Text style={styles.sheetBtnGhostText}>Cancel</Text>
                 </Pressable>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={[styles.sheetBtn, styles.sheetBtnDanger, (acting || !failReason) && styles.primaryBtnDisabled]}
                   onPress={confirmFail}
                   disabled={acting || !failReason}
@@ -1107,7 +1126,7 @@ export default function DeliveryScreen() {
                   )}
                 </Pressable>
               </View>
-            </View>
+            </ScrollView>
           </KeyboardAvoidingView>
         </Modal>
       </KeyboardAvoidingView>
@@ -1147,6 +1166,9 @@ function ActionButton({
 }) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: acting, disabled: acting }}
       onPress={onPress}
       disabled={acting}
       style={({ pressed }) => [
@@ -1175,7 +1197,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.warningSoft,
   },
-  notReadyText: { flex: 1, fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.warning },
+  notReadyText: { flex: 1, fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.warningText },
   reasonWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   reasonChip: {
     paddingHorizontal: spacing.md,
@@ -1183,11 +1205,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.card,
+    backgroundColor: colors.card, minHeight: 48, justifyContent: 'center',
   },
   reasonChipActive: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
   reasonChipText: { fontSize: font.size.sm, color: colors.text },
-  reasonChipTextActive: { color: colors.danger, fontWeight: font.weight.semibold },
+  reasonChipTextActive: { color: colors.dangerText, fontWeight: font.weight.semibold },
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   center: {
@@ -1221,7 +1243,7 @@ const styles = StyleSheet.create({
   earnText: {
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
 
   scroll: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
@@ -1250,7 +1272,7 @@ const styles = StyleSheet.create({
   stepDotDone: { backgroundColor: colors.success, borderColor: colors.success },
   stepDotCurrent: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   stepNum: { fontSize: font.size.xs, fontWeight: font.weight.bold, color: colors.textMuted },
-  stepNumCurrent: { color: colors.primary },
+  stepNumCurrent: { color: colors.primaryText },
   stepLine: { width: 2, height: 28, backgroundColor: colors.border },
   stepLineDone: { backgroundColor: colors.success },
   stepLabel: {
@@ -1277,7 +1299,7 @@ const styles = StyleSheet.create({
   routeDot: { width: 10, height: 10, borderRadius: 5, marginTop: 4, marginRight: spacing.md },
   routeBody: { flex: 1 },
   routeLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.textMuted,
     letterSpacing: 1,
@@ -1308,21 +1330,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   callCustomerBtnBusy: { opacity: 0.7 },
-  callCustomerText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.primary },
+  callCustomerText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.primaryText },
   callCustomerHint: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 1 },
 
   notesCard: {
     marginTop: spacing.md,
-    backgroundColor: '#fdf4e3',
+    backgroundColor: colors.warningSoft,
     borderRadius: radius.md,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: '#f0e0bf',
+    borderColor: colors.border,
   },
   notesLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.warning,
+    color: colors.warningText,
     letterSpacing: 1,
     marginBottom: 2,
   },
@@ -1335,7 +1357,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.primary,
@@ -1345,7 +1367,7 @@ const styles = StyleSheet.create({
   photoButtonText: {
     fontSize: font.size.sm,
     fontWeight: font.weight.semibold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   otpTitle: {
     fontSize: font.size.lg,
@@ -1367,21 +1389,22 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   demoHintLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 1.5,
     marginBottom: 2,
   },
   demoHintText: { fontSize: font.size.sm, color: colors.text },
-  demoHintCode: { fontWeight: font.weight.bold, color: colors.primaryDark },
+  cashFirst: { marginTop: spacing.xs, fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.warningText },
+  demoHintCode: { fontWeight: font.weight.bold, color: colors.onPrimarySoft },
   otpInput: {
     marginTop: spacing.md,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    height: 60,
+    minHeight: 60, paddingVertical: spacing.xs,
     fontSize: 26,
     letterSpacing: 10,
     textAlign: 'center',
@@ -1391,7 +1414,7 @@ const styles = StyleSheet.create({
   otpInputError: { borderColor: colors.danger },
   otpErrorText: {
     marginTop: spacing.sm,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
   },
 
@@ -1405,7 +1428,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   primaryBtn: {
-    height: 56,
+    minHeight: 56, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -1448,7 +1471,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
   backToStop: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  backToStopText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryDark },
+  backToStopText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.onPrimarySoft },
 
   // Customer unreachable
   unreachBtn: {
@@ -1456,7 +1479,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     marginTop: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1.5,
@@ -1465,23 +1488,26 @@ const styles = StyleSheet.create({
   unreachBtnText: {
     fontSize: font.size.md,
     fontWeight: font.weight.semibold,
-    color: colors.danger,
+    color: colors.dangerText,
   },
   holdCard: {
     marginTop: spacing.md,
-    backgroundColor: '#fdf4e3',
+    backgroundColor: colors.warningSoft,
     borderRadius: radius.md,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: '#f0e0bf',
+    borderColor: colors.border,
     gap: spacing.sm,
   },
   holdHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   holdTitle: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   holdBody: { fontSize: font.size.sm, color: colors.text, lineHeight: 20 },
-  holdRefresh: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
-  holdRefreshText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primary },
+  holdRefresh: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start', minHeight: 48 },
+  holdRefreshText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primaryText },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  backBtn: { width: 48, height: 48, marginLeft: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  staleNote: { marginBottom: spacing.sm, fontSize: font.size.sm, color: colors.warningText, textAlign: 'center' },
+  sheetScroll: { flexGrow: 0, maxHeight: '92%' },
   sheet: {
     backgroundColor: colors.bg,
     borderTopLeftRadius: radius.lg,
@@ -1504,15 +1530,15 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   sheetActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
-  sheetBtn: { flex: 1, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  sheetBtn: { flex: 1, minHeight: 52, paddingVertical: spacing.xs, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   sheetBtnGhost: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   sheetBtnGhostText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   sheetBtnDanger: { backgroundColor: colors.danger },
 
   permWarning: {
-    backgroundColor: '#fdf4e3',
+    backgroundColor: colors.warningSoft,
     borderWidth: 1,
-    borderColor: '#f0e0bf',
+    borderColor: colors.border,
     borderRadius: radius.md,
     padding: spacing.md,
     fontSize: font.size.sm,

@@ -6,6 +6,7 @@
  * like the app's login screen.
  */
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,8 +19,8 @@ import { errorMessage } from '../_lib/api';
 import { inputCls } from '../_components/bits';
 import { ApplicationStatus } from './application-status';
 
-/** status: the code box of the application check replaces the one for signing in. */
-type Step = 'phone' | 'code' | 'status';
+/** check: only the application check. status: its code box replaces the one for signing in. */
+type Step = 'phone' | 'code' | 'check' | 'status';
 
 /** Keep only the 10-digit national number (strips +91 / 0 / spaces). */
 export function normalizeIndianMobile(raw: string): string {
@@ -59,6 +60,8 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  // No code after about 30 s: say why. The server never says whether a number belongs to a rider.
+  const [late, setLate] = useState(false);
   const phone = `+91${digits}`;
 
   useEffect(() => {
@@ -66,6 +69,12 @@ export function LoginForm() {
     const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [cooldown]);
+
+  useEffect(() => {
+    if (step !== 'code') return;
+    const t = setTimeout(() => setLate(true), 30_000);
+    return () => clearTimeout(t);
+  }, [step]);
 
   async function sendCode(e?: React.FormEvent) {
     e?.preventDefault();
@@ -90,7 +99,13 @@ export function LoginForm() {
       if (retry > 0) setCooldown(Math.min(retry, 3600));
       setError(c && c !== 'rate_limited' ? c : 'Too many attempts. Please wait a little and try again.');
     } else {
-      setError(errorMessage(r.status, r.data));
+      setError(
+        r.status === 0
+          ? 'No answer from Flavrly. Check your internet connection and try again.'
+          : r.status >= 500
+            ? 'We could not send the code just now. This is a fault on our side, not your number. Wait a minute and try again.'
+            : errorMessage(r.status, r.data),
+      );
     }
   }
 
@@ -113,11 +128,17 @@ export function LoginForm() {
     else setError(errorMessage(r.status, r.data));
   }
 
+  const applyLink = (
+    <Button asChild variant="outline" className="min-h-11 flex-1 rounded-full">
+      <Link href="/signup/rider">New rider? Apply</Link>
+    </Button>
+  );
   const changeNumber = (
     <button
       type="button"
       onClick={() => {
         setStep('phone');
+        setLate(false);
         setError(null);
       }}
       className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -128,7 +149,7 @@ export function LoginForm() {
 
   return (
     <div className="mt-6 space-y-4">
-      {step === 'status' ? changeNumber : <div className="rounded-3xl border bg-card p-5 shadow-sm sm:p-6">
+      {step === 'status' || step === 'check' ? changeNumber : <div className="rounded-3xl border bg-card p-5 shadow-sm sm:p-6">
         {step === 'phone' ? (
           <form onSubmit={sendCode} className="space-y-4" noValidate>
             <div>
@@ -147,13 +168,20 @@ export function LoginForm() {
                   aria-describedby="phone-help"
                 />
               </div>
-              <p id="phone-help" className="mt-1 text-xs text-muted-foreground">Approved riders get a 4-digit code by SMS. No password needed.</p>
+              <p id="phone-help" className="mt-1 text-xs text-muted-foreground">Codes go only to approved riders. Use the mobile number from your rider application.</p>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={digits.length !== 10 || busy || cooldown > 0}>
               {busy && <Loader2 className="animate-spin" />}
               {cooldown > 0 ? `Try again in ${cooldown}s` : 'Send verification code'}
             </Button>
+            <p className="text-sm text-muted-foreground">Not approved yet? You will not get a code.</p>
+            <div className="flex flex-wrap gap-2">
+              {applyLink}
+              <Button type="button" variant="outline" className="min-h-11 flex-1 rounded-full" disabled={digits.length !== 10} onClick={() => setStep('check')}>
+                Check my application
+              </Button>
+            </div>
           </form>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); void verify(); }} className="space-y-4">
@@ -178,6 +206,15 @@ export function LoginForm() {
             <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={code.length < RIDER_OTP_LENGTH || busy}>
               {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Verify and sign in
             </Button>
+            {late && !code && !devCode && (
+              <div role="status" className="space-y-1 rounded-2xl border bg-muted/40 p-4 text-sm">
+                <p className="font-semibold">No code yet?</p>
+                <p>1. Your rider application is not approved yet, or you have not applied.</p>
+                <p>2. Your application has a different mobile number.</p>
+                <p>3. The signal is weak. Move to an open place and wait a minute.</p>
+                <div className="flex flex-wrap gap-2 pt-2">{applyLink}</div>
+              </div>
+            )}
             <button
               type="button"
               disabled={cooldown > 0 || busy}

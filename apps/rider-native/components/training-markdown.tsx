@@ -12,7 +12,7 @@ function Inline({ spans }: { spans: InlineSpan[] }) {
         if (s.t === 'italic') return <Text key={i} style={styles.italic}>{s.v}</Text>;
         if (s.t === 'link') {
           return (
-            <Text key={i} style={styles.link} onPress={() => Linking.openURL(s.href).catch(() => {})}>
+            <Text key={i} style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(s.href).catch(() => {})}>
               {s.v}
             </Text>
           );
@@ -59,10 +59,10 @@ const styles = StyleSheet.create({
   para: { fontSize: font.size.md, lineHeight: 24, color: colors.text },
   bold: { fontWeight: font.weight.bold },
   italic: { fontStyle: 'italic' },
-  link: { color: colors.primary, textDecorationLine: 'underline' },
+  link: { color: colors.primaryText, textDecorationLine: 'underline' },
   image: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.border },
   list: { gap: 6 },
   listRow: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.sm },
-  marker: { fontSize: font.size.md, lineHeight: 24, color: colors.primary, minWidth: 18, fontWeight: font.weight.bold },
+  marker: { fontSize: font.size.md, lineHeight: 24, color: colors.primaryText, minWidth: 18, fontWeight: font.weight.bold },
   listText: { flex: 1, fontSize: font.size.md, lineHeight: 24, color: colors.text },
 });

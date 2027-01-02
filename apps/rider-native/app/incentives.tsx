@@ -20,6 +20,7 @@ import { ApiError } from '../lib/api';
 import { payments, type Incentive } from '../lib/api-payments';
 import { IncentiveProgressCard } from '../components/incentive-progress-card';
 import { ScreenHeader } from '../components/screen-header';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { rupees } from '../lib/money';
 
@@ -30,9 +31,9 @@ export default function IncentivesScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const res = await payments.incentives();
+      setError(null);
       setIncentives(res.incentives);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load incentives.');
@@ -77,8 +78,10 @@ export default function IncentivesScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
+      ) : !incentives ? (
+        <LoadError message={error} onRetry={load} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}
@@ -86,12 +89,12 @@ export default function IncentivesScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
         >
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           {(incentives?.length ?? 0) > 0 ? (
             <>
@@ -116,7 +119,7 @@ export default function IncentivesScreen() {
           ) : (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="gift-outline" size={32} color={colors.primary} />
+                <Ionicons name="gift-outline" size={32} color={colors.primaryText} />
               </View>
               <Text style={styles.emptyTitle}>No incentives running right now</Text>
               <Text style={styles.emptyText}>
@@ -142,7 +145,7 @@ const styles = StyleSheet.create({
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -157,7 +160,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   heroLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.white,
     opacity: 0.85,

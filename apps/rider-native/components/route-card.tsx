@@ -33,7 +33,7 @@ export function GoogleMapsButton({ target }: { target: NavTarget }) {
 export function AtStopNote({ metres }: { metres: number }) {
   return (
     <View style={styles.atStop} accessibilityLiveRegion="polite">
-      <Ionicons name="flag" size={22} color={colors.success} />
+      <Ionicons name="flag" size={22} color={colors.successText} />
       <View style={styles.flex}>
         <View style={styles.atStopRow}>
           <Text style={styles.eta}>You are near the pin</Text>
@@ -62,7 +62,7 @@ export function RouteCard({
         <AtStopNote metres={atStopM} />
       ) : eta ? (
         <View style={styles.row}>
-          <Ionicons name="navigate-circle" size={24} color={colors.primary} />
+          <Ionicons name="navigate-circle" size={24} color={colors.primaryText} />
           <View style={styles.flex}>
             <Text style={styles.eta}>
               {eta.estimate ? 'About ' : ''}
@@ -85,7 +85,7 @@ export function RouteCard({
           onPress={() => route.setGuiding(true)}
           accessibilityRole="button"
         >
-          <Ionicons name="volume-high" size={20} color={colors.primary} />
+          <Ionicons name="volume-high" size={20} color={colors.primaryText} />
           <Text style={styles.startText}>Directions in this app (new)</Text>
         </Pressable>
       ) : null}
@@ -140,5 +140,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   startPressed: { backgroundColor: colors.primarySoft },
-  startText: { color: colors.primaryDark, fontSize: font.size.md, fontWeight: font.weight.semibold },
+  startText: { color: colors.onPrimarySoft, fontSize: font.size.md, fontWeight: font.weight.semibold },
 });

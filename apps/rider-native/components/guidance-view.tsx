@@ -150,7 +150,7 @@ export function GuidanceView({
             accessibilityRole="button"
             accessibilityLabel={muted ? 'Turn voice on' : 'Turn voice off'}
           >
-            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color={muted ? colors.danger : colors.text} />
+            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color={muted ? colors.dangerText : colors.text} />
           </Pressable>
           <Pressable
             style={styles.sideBtn}
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: 112,
     padding: spacing.md,
-    backgroundColor: colors.text,
+    backgroundColor: colors.ink,
   },
   distance: { fontSize: 38, fontWeight: font.weight.bold, color: colors.white },
   stepText: { fontSize: font.size.lg, fontWeight: font.weight.semibold, color: colors.white },

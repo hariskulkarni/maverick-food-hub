@@ -18,6 +18,7 @@ import {
   type NativeScrollEvent,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { useReducedMotion } from 'react-native-reanimated';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
 const TOUR_SEEN_KEY = 'oas_tour_seen';
@@ -109,6 +110,7 @@ interface OnboardingTourProps {
 export function OnboardingTour({ visible, onClose }: OnboardingTourProps) {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [index, setIndex] = useState(0);
+  const still = useReducedMotion();
   // Measured width of the pager itself. The ScrollView sits inside two padded
   // containers, so it's narrower than the window — `pagingEnabled` snaps to
   // THIS width, so each slide must match it exactly or the text gets clipped.
@@ -120,11 +122,11 @@ export function OnboardingTour({ visible, onClose }: OnboardingTourProps) {
     (next: number) => {
       const clamped = Math.max(0, Math.min(SLIDES.length - 1, next));
       if (pagerWidth) {
-        scrollRef.current?.scrollTo({ x: clamped * pagerWidth, animated: true });
+        scrollRef.current?.scrollTo({ x: clamped * pagerWidth, animated: !still });
       }
       setIndex(clamped);
     },
-    [pagerWidth]
+    [pagerWidth, still]
   );
 
   const onScroll = useCallback(
@@ -143,7 +145,7 @@ export function OnboardingTour({ visible, onClose }: OnboardingTourProps) {
           <View style={styles.topRow}>
             <Text style={styles.brand}>Flavrly</Text>
             {!isLast ? (
-              <Pressable onPress={onClose} hitSlop={10}>
+              <Pressable accessibilityRole="button" onPress={onClose} style={styles.skipBtn}>
                 <Text style={styles.skip}>Skip</Text>
               </Pressable>
             ) : (
@@ -180,7 +182,7 @@ export function OnboardingTour({ visible, onClose }: OnboardingTourProps) {
             ))}
           </View>
 
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
             onPress={() => (isLast ? onClose() : goTo(index + 1))}
           >
@@ -211,12 +213,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    marginBottom: spacing.md, minHeight: 48,
   },
   brand: {
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 0.5,
   },
   skip: {
@@ -224,6 +226,7 @@ const styles = StyleSheet.create({
     fontWeight: font.weight.semibold,
     color: colors.textMuted,
   },
+  skipBtn: { minWidth: 48, minHeight: 48, alignItems: 'flex-end', justifyContent: 'center' },
   skipPlaceholder: { width: 32 },
 
   pager: { flexGrow: 0 },
@@ -275,7 +278,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     alignItems: 'center',
-    ...shadow.card,
+    ...shadow.card, minHeight: 52,
   },
   ctaPressed: { backgroundColor: colors.primaryDark },
   ctaText: {

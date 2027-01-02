@@ -33,6 +33,7 @@ import {
   type Payout,
 } from '../lib/api-payments';
 import { amountText, rupees } from '../lib/money';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
@@ -53,9 +54,9 @@ const PAYOUT_STATUS_LABEL: Record<Payout['status'], string> = {
 };
 
 function statusStyle(status: Payout['status']): { bg: string; fg: string } {
-  if (status === 'PAID') return { bg: colors.successSoft, fg: colors.success };
-  if (status === 'FAILED') return { bg: colors.dangerSoft, fg: colors.danger };
-  return { bg: '#fdf4e3', fg: colors.warning }; // REQUESTED / PROCESSING
+  if (status === 'PAID') return { bg: colors.successSoft, fg: colors.successText };
+  if (status === 'FAILED') return { bg: colors.dangerSoft, fg: colors.dangerText };
+  return { bg: colors.warningSoft, fg: colors.warningText }; // REQUESTED / PROCESSING
 }
 
 export default function PayoutsScreen() {
@@ -70,9 +71,9 @@ export default function PayoutsScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await payments.payouts());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your payouts.');
     }
@@ -175,12 +176,14 @@ export default function PayoutsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
+      ) : !data ? (
+        <LoadError message={error} onRetry={load} />
       ) : (
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
           <ScrollView
@@ -190,12 +193,12 @@ export default function PayoutsScreen() {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                tintColor={colors.primary}
+                tintColor={colors.primaryText}
                 colors={[colors.primary]}
               />
             }
           >
-            {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+            {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
             {/* Balance hero */}
             <View style={styles.hero}>
@@ -221,13 +224,14 @@ export default function PayoutsScreen() {
                 <TextInput
                   style={styles.amountInput}
                   value={amount}
+                  accessibilityLabel="Amount"
                   onChangeText={(t) => setAmount(amountText(t))}
                   placeholder="0"
                   placeholderTextColor={colors.textMuted}
                   keyboardType="decimal-pad"
                   maxLength={12}
                 />
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={styles.maxBtn}
                   onPress={() => setAmount(amountText(String(available)))}
                   hitSlop={6}
@@ -240,6 +244,7 @@ export default function PayoutsScreen() {
               <TextInput
                 style={styles.textInput}
                 value={upiId}
+                accessibilityLabel="UPI ID"
                 onChangeText={setUpiId}
                 placeholder="yourname@upi"
                 placeholderTextColor={colors.textMuted}
@@ -248,7 +253,7 @@ export default function PayoutsScreen() {
                 keyboardType="email-address"
               />
 
-              <Pressable
+              <Pressable accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.submitBtn,
                   pressed && styles.submitBtnPressed,
@@ -321,7 +326,7 @@ const styles = StyleSheet.create({
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -336,7 +341,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   heroLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.white,
     opacity: 0.85,
@@ -352,7 +357,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginTop: spacing.xs,
+    marginTop: spacing.xs, flexWrap: 'wrap',
   },
   heroMeta: { fontSize: font.size.sm, color: colors.white, opacity: 0.9 },
   heroDot: {
@@ -413,12 +418,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 4, minHeight: 48, justifyContent: 'center',
   },
   maxBtnText: {
-    fontSize: 11,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 0.5,
   },
 
@@ -431,20 +436,20 @@ const styles = StyleSheet.create({
     fontSize: font.size.md,
     color: colors.text,
     marginTop: spacing.xs,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.bg, minHeight: 48,
   },
 
   submitBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.md,
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.lg,
     ...shadow.card,
   },
   submitBtnPressed: { backgroundColor: colors.primaryDark },
-  submitBtnDisabled: { backgroundColor: colors.textMuted, opacity: 0.6 },
+  submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: {
     color: colors.white,
     fontSize: font.size.md,
@@ -481,7 +486,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
-  statusChipText: { fontSize: 10, fontWeight: font.weight.bold, letterSpacing: 0.5 },
+  statusChipText: { fontSize: font.size.xs, fontWeight: font.weight.bold, letterSpacing: 0.5 },
 
   emptyCard: {
     backgroundColor: colors.card,

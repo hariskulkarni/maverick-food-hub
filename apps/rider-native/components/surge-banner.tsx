@@ -43,10 +43,10 @@ export function SurgeBanner() {
         <Ionicons name="flash" size={20} color={colors.white} />
       </View>
       <View style={styles.textWrap}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title}>
           {mult}× pay live near {zone.name}
         </Text>
-        <Text style={styles.sub} numberOfLines={1}>
+        <Text style={styles.sub}>
           Orders in this area pay more now
         </Text>
       </View>

@@ -34,10 +34,10 @@ import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
 const STATUS_STYLE: Record<TicketStatus, { bg: string; fg: string; label: string }> = {
-  OPEN: { bg: colors.primarySoft, fg: colors.primary, label: 'Open' },
-  IN_PROGRESS: { bg: '#fdf4e3', fg: colors.warning, label: 'In progress' },
-  WAITING_ON_RIDER: { bg: '#fdf4e3', fg: colors.warning, label: 'Needs your reply' },
-  RESOLVED: { bg: colors.successSoft, fg: colors.success, label: 'Resolved' },
+  OPEN: { bg: colors.primarySoft, fg: colors.primaryText, label: 'Open' },
+  IN_PROGRESS: { bg: colors.warningSoft, fg: colors.warningText, label: 'In progress' },
+  WAITING_ON_RIDER: { bg: colors.warningSoft, fg: colors.warningText, label: 'Needs your reply' },
+  RESOLVED: { bg: colors.successSoft, fg: colors.successText, label: 'Resolved' },
   CLOSED: { bg: colors.bg, fg: colors.textMuted, label: 'Closed' },
 };
 
@@ -65,9 +65,9 @@ export default function SupportTicketScreen() {
       setError('Missing ticket.');
       return;
     }
-    setError(null);
     try {
       setThread(await growth.ticket(ticketId));
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load this ticket.');
     }
@@ -112,13 +112,13 @@ export default function SupportTicketScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !thread ? (
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={40} color={colors.textMuted} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.retryBtn}
             onPress={() => {
               setLoading(true);
@@ -131,7 +131,7 @@ export default function SupportTicketScreen() {
       ) : thread ? (
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
         >
           {/* Status bar */}
@@ -148,7 +148,7 @@ export default function SupportTicketScreen() {
             </Text>
           </View>
 
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           {/* Messages */}
           <ScrollView
@@ -204,9 +204,9 @@ export default function SupportTicketScreen() {
                 multiline
                 maxLength={4000}
               />
-              <Pressable
-                style={[
-                  styles.sendBtn,
+              <Pressable accessibilityRole="button" accessibilityLabel="Send"
+              style={[
+                styles.sendBtn,
                   (!reply.trim() || sending) && styles.sendBtnDisabled,
                 ]}
                 onPress={onSend}
@@ -242,10 +242,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primary, minHeight: 48, justifyContent: 'center',
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },
@@ -262,12 +262,12 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.pill,
   },
-  statusChipText: { fontSize: 10, fontWeight: font.weight.bold, letterSpacing: 0.5 },
+  statusChipText: { fontSize: font.size.xs, fontWeight: font.weight.bold, letterSpacing: 0.5 },
   statusMeta: { fontSize: font.size.xs, color: colors.textMuted },
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     marginHorizontal: spacing.lg,
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   bubbleAuthor: {
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     marginBottom: 2,
   },
   bubbleText: {
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   },
   bubbleTextMine: { color: colors.white },
   bubbleTime: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     color: colors.textMuted,
     marginTop: 4,
   },
@@ -358,15 +358,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: font.size.md,
-    color: colors.text,
+    color: colors.text, minHeight: 48,
   },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
     backgroundColor: colors.primary,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', width: 48, height: 48, borderRadius: 24,
   },
-  sendBtnDisabled: { backgroundColor: colors.border },
+  sendBtnDisabled: { opacity: 0.5 },
 });

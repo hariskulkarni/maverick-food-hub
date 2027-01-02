@@ -33,7 +33,7 @@ export function DropTools({ address, pin }: { address: string; pin: { lat?: numb
             accessibilityRole="button"
             accessibilityHint="Opens street photos in Google Maps"
           >
-            <Ionicons name="eye-outline" size={18} color={colors.primaryDark} />
+            <Ionicons name="eye-outline" size={18} color={colors.onPrimarySoft} />
             <Text style={styles.buttonText}>Street photos</Text>
           </Pressable>
         ) : null}
@@ -47,7 +47,7 @@ export function DropTools({ address, pin }: { address: string; pin: { lat?: numb
           accessibilityRole="button"
           accessibilityHint="Opens Google Maps with the written address, not the pin"
         >
-          <Ionicons name="search-outline" size={18} color={colors.primaryDark} />
+          <Ionicons name="search-outline" size={18} color={colors.onPrimarySoft} />
           <Text style={styles.buttonText}>Pin wrong? Use the address</Text>
         </Pressable>
       </View>
@@ -61,6 +61,7 @@ const styles = StyleSheet.create({
   note: { fontSize: font.size.sm, color: colors.textMuted },
   code: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   button: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -70,5 +71,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  buttonText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primaryDark },
+  buttonText: { flexShrink: 1, fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.onPrimarySoft },
 });

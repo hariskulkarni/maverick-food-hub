@@ -33,6 +33,7 @@ import {
   type HelpLang,
   type HelpSearchHit,
 } from '../lib/api-help';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
@@ -69,9 +70,9 @@ export default function HelpScreen() {
   const [searching, setSearching] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setCategories(await help.categories(lang));
+      setError(null);
       setOfflineSince(null);
     } catch (e) {
       const cached = await readCache<HelpCategory[]>(indexKey(lang));
@@ -159,7 +160,7 @@ export default function HelpScreen() {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryText} colors={[colors.primary]} />
         }
       >
         <View style={styles.searchBox}>
@@ -174,7 +175,7 @@ export default function HelpScreen() {
             returnKeyType="search"
             accessibilityLabel="Search help articles"
           />
-          {searching ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+          {searching ? <ActivityIndicator size="small" color={colors.primaryText} /> : null}
         </View>
 
         {offlineSince ? (
@@ -182,7 +183,6 @@ export default function HelpScreen() {
             You are offline — showing help saved on {fmtSaved(offlineSince)}.
           </Text>
         ) : null}
-        {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
 
         {hits !== null ? (
           <View>
@@ -194,7 +194,7 @@ export default function HelpScreen() {
             ) : (
               <View style={styles.card}>
                 {hits.map((h, i) => (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={h.slug}
                     onPress={() => openArticle(h.slug)}
                     style={({ pressed }) => [styles.row, i === hits.length - 1 && styles.rowLast, pressed && styles.pressed]}
@@ -215,17 +215,19 @@ export default function HelpScreen() {
           </View>
         ) : loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
           </View>
-        ) : categories && categories.length === 0 ? (
+        ) : !categories ? (
+          <LoadError message={error} onRetry={load} />
+        ) : categories.length === 0 ? (
           <Text style={styles.muted}>No help articles have been published yet.</Text>
         ) : (
-          (categories ?? []).map((c) => (
+          categories.map((c) => (
             <View key={c.slug}>
-              <Text style={styles.sectionLabel}>{c.title.toUpperCase()}</Text>
+              <Text style={styles.sectionLabel}>{c.title}</Text>
               <View style={styles.card}>
                 {c.articles.map((a, i) => (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={a.slug}
                     onPress={() => openArticle(a.slug)}
                     style={({ pressed }) => [styles.row, i === c.articles.length - 1 && styles.rowLast, pressed && styles.pressed]}
@@ -242,8 +244,8 @@ export default function HelpScreen() {
           ))
         )}
 
-        <Pressable style={({ pressed }) => [styles.supportBtn, pressed && styles.pressed]} onPress={() => router.push('/support')}>
-          <Ionicons name="chatbubbles-outline" size={18} color={colors.primary} />
+        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.supportBtn, pressed && styles.pressed]} onPress={() => router.push('/support')}>
+          <Ionicons name="chatbubbles-outline" size={18} color={colors.primaryText} />
           <Text style={styles.supportText}>Still stuck? Raise a support ticket</Text>
         </Pressable>
       </ScrollView>
@@ -257,15 +259,14 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
   pressed: { opacity: 0.7 },
   langBtn: {
-    minWidth: 44,
-    height: 36,
+    minHeight: 48, paddingVertical: spacing.xs,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', minWidth: 48,
   },
-  langText: { color: colors.primary, fontWeight: font.weight.bold, fontSize: font.size.sm },
+  langText: { color: colors.primaryText, fontWeight: font.weight.bold, fontSize: font.size.sm },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -275,29 +276,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    height: 50,
+    minHeight: 50, paddingVertical: spacing.xs,
   },
   searchInput: { flex: 1, fontSize: font.size.md, color: colors.text },
-  hl: { backgroundColor: colors.primarySoft, color: colors.primaryDark, fontWeight: font.weight.semibold },
+  hl: { backgroundColor: colors.primarySoft, color: colors.onPrimarySoft, fontWeight: font.weight.semibold },
   offline: {
     marginTop: spacing.md,
     backgroundColor: colors.warningSoft,
-    color: colors.warning,
-    fontSize: font.size.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
-  errorBanner: {
-    marginTop: spacing.md,
-    backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.warningText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
     overflow: 'hidden',
   },
   sectionLabel: {
+    textTransform: 'uppercase',
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
     fontSize: font.size.xs,
@@ -333,10 +326,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 50,
+    minHeight: 50, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  supportText: { color: colors.primary, fontWeight: font.weight.semibold, fontSize: font.size.md },
+  supportText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.md },
 });

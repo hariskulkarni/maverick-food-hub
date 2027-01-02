@@ -21,7 +21,6 @@ import {
   Alert,
   RefreshControl,
   KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -32,6 +31,7 @@ import { useNoBugPicture } from '../lib/bug-log';
 import { api, ApiError, type KycDoc, type KycGating, type KycRequirement, type KycResponse } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { dayText, isoDay } from '../lib/day-text';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
 const DEFAULT_ACCEPT = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -68,16 +68,16 @@ function badgeFor(doc: KycDoc | undefined): Badge {
   const d = daysUntil(doc.expiresOn);
   switch (doc.status) {
     case 'APPROVED':
-      if (d != null && d < 0) return { label: 'Expired', bg: colors.dangerSoft, fg: colors.danger };
+      if (d != null && d < 0) return { label: 'Expired', bg: colors.dangerSoft, fg: colors.dangerText };
       if (d != null && d <= EXPIRING_SOON_DAYS)
-        return { label: `Expires in ${d} day${d === 1 ? '' : 's'}`, bg: colors.warningSoft, fg: colors.warning };
-      return { label: 'Approved', bg: colors.successSoft, fg: colors.success };
+        return { label: `Expires in ${d} day${d === 1 ? '' : 's'}`, bg: colors.warningSoft, fg: colors.warningText };
+      return { label: 'Approved', bg: colors.successSoft, fg: colors.successText };
     case 'PENDING':
-      return { label: 'Pending review', bg: colors.warningSoft, fg: colors.warning };
+      return { label: 'Pending review', bg: colors.warningSoft, fg: colors.warningText };
     case 'REJECTED':
-      return { label: 'Rejected', bg: colors.dangerSoft, fg: colors.danger };
+      return { label: 'Rejected', bg: colors.dangerSoft, fg: colors.dangerText };
     case 'EXPIRED':
-      return { label: 'Expired', bg: colors.dangerSoft, fg: colors.danger };
+      return { label: 'Expired', bg: colors.dangerSoft, fg: colors.dangerText };
     default:
       return { label: doc.status, bg: colors.border, fg: colors.textMuted };
   }
@@ -93,6 +93,7 @@ function extFor(mime: string): string {
 export default function KycScreen() {
   useNoBugPicture(true);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [docs, setDocs] = useState<KycDoc[]>([]);
@@ -104,10 +105,11 @@ export default function KycScreen() {
   const [openType, setOpenType] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const res = await api.kyc();
+      setError(null);
       setDocs(res.documents);
+      setLoaded(true);
       if (res.requirements?.length) setRequirements(res.requirements);
       if (res.accept?.length) setAccept(res.accept);
       if (res.maxBytes && res.maxBytes > 0) setMaxBytes(res.maxBytes);
@@ -143,12 +145,14 @@ export default function KycScreen() {
       <ScreenHeader title="My documents" />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
+      ) : !loaded ? (
+        <LoadError message={error} onRetry={load} />
       ) : (
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <ScrollView
             contentContainerStyle={styles.content}
@@ -157,7 +161,7 @@ export default function KycScreen() {
           >
             {gating && !gating.canGoOnline && gating.message ? (
               <View style={styles.gateCard}>
-                <Ionicons name="alert-circle" size={18} color={colors.danger} />
+                <Ionicons name="alert-circle" size={18} color={colors.dangerText} />
                 <Text style={styles.gateText}>{gating.message}</Text>
               </View>
             ) : (
@@ -366,7 +370,7 @@ function DocCard({
 
   return (
     <View style={styles.card}>
-      <Pressable style={styles.cardHead} onPress={onToggle} hitSlop={4}>
+      <Pressable accessibilityRole="button" style={styles.cardHead} onPress={onToggle} accessibilityState={{ expanded: open }}>
         <View style={styles.cardTitleWrap}>
           <Text style={styles.cardTitle}>
             {req.label}
@@ -388,8 +392,8 @@ function DocCard({
       {req.hint ? <Text style={styles.hint}>{req.hint}</Text> : null}
 
       {!open ? (
-        <Pressable style={styles.toggleBtn} onPress={onToggle}>
-          <Ionicons name="cloud-upload-outline" size={16} color={colors.primary} />
+        <Pressable accessibilityRole="button" style={styles.toggleBtn} onPress={onToggle}>
+          <Ionicons name="cloud-upload-outline" size={16} color={colors.primaryText} />
           <Text style={styles.toggleText}>{actionLabel}</Text>
         </Pressable>
       ) : (
@@ -398,6 +402,7 @@ function DocCard({
           <TextInput
             style={styles.input}
             value={number}
+            accessibilityLabel={req.numberLabel}
             onChangeText={(t) => setNumber(t.slice(0, 40))}
             placeholder={req.numberPlaceholder}
             placeholderTextColor={colors.textMuted}
@@ -411,6 +416,7 @@ function DocCard({
               <TextInput
                 style={styles.input}
                 value={expiresOn}
+                accessibilityLabel="Expiry date"
                 onChangeText={(t) => setExpiresOn(dayText(t))}
                 placeholder="DD-MM-YYYY"
                 placeholderTextColor={colors.textMuted}
@@ -434,7 +440,7 @@ function DocCard({
               <Ionicons
                 name={file.mimeType === 'application/pdf' ? 'document-text' : 'image'}
                 size={16}
-                color={colors.success}
+                color={colors.successText}
               />
               <Text translate="no" style={styles.fileName} numberOfLines={1}>
                 {file.name}
@@ -442,13 +448,13 @@ function DocCard({
             </View>
           ) : null}
 
-          {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
+          {formError ? <Text style={styles.errorText} accessibilityRole="alert">{formError}</Text> : null}
 
           <View style={styles.formActions}>
-            <Pressable style={[styles.btn, styles.btnGhost]} onPress={onToggle} disabled={uploading}>
+            <Pressable accessibilityRole="button" style={[styles.btn, styles.btnGhost]} onPress={onToggle} disabled={uploading}>
               <Text style={styles.btnGhostText}>Cancel</Text>
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={[styles.btn, styles.btnPrimary, uploading && styles.btnDisabled]}
               onPress={submit}
               disabled={uploading}
@@ -478,12 +484,12 @@ function SourceButton({
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={({ pressed }) => [styles.sourceBtn, pressed && styles.sourceBtnPressed]}
       onPress={onPress}
       disabled={disabled}
     >
-      <Ionicons name={icon} size={20} color={colors.primary} />
+      <Ionicons name={icon} size={20} color={colors.primaryText} />
       <Text style={styles.sourceText}>{label}</Text>
     </Pressable>
   );
@@ -503,7 +509,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.dangerSoft,
   },
-  gateText: { flex: 1, fontSize: font.size.sm, color: colors.danger, lineHeight: 20 },
+  gateText: { flex: 1, fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20 },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.md,
@@ -512,24 +518,23 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     ...shadow.card,
   },
-  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, minHeight: 48 },
   cardTitleWrap: { flex: 1 },
   cardTitle: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   required: { fontSize: font.size.xs, fontWeight: font.weight.medium, color: colors.textMuted },
   cardMeta: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 2 },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill },
   badgeText: { fontSize: font.size.xs, fontWeight: font.weight.semibold },
-  rejectText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.danger },
+  rejectText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.dangerText },
   hint: { marginTop: spacing.sm, fontSize: font.size.xs, color: colors.textMuted, lineHeight: 18 },
   toggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     alignSelf: 'flex-start',
-    marginTop: spacing.sm,
-    minHeight: 44,
+    marginTop: spacing.sm, minHeight: 48,
   },
-  toggleText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primary },
+  toggleText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primaryText },
   form: { marginTop: spacing.sm },
   label: {
     marginTop: spacing.sm,
@@ -539,7 +544,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   input: {
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.sm,
@@ -564,9 +569,9 @@ const styles = StyleSheet.create({
   sourceText: { fontSize: font.size.xs, color: colors.text, fontWeight: font.weight.medium },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
   fileName: { flex: 1, fontSize: font.size.sm, color: colors.text },
-  errorText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.danger },
+  errorText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.dangerText },
   formActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  btn: { flex: 1, height: 48, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  btn: { flex: 1, minHeight: 48, paddingVertical: spacing.xs, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   btnGhost: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   btnGhostText: { fontSize: font.size.md, color: colors.text, fontWeight: font.weight.semibold },
   btnPrimary: { backgroundColor: colors.primary },

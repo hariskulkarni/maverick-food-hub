@@ -28,7 +28,7 @@ function Point({ icon, title, body }: { icon: IconName; title: string; body: str
   return (
     <View style={styles.point}>
       <View style={styles.pointIcon}>
-        <Ionicons name={icon} size={20} color={colors.primary} />
+        <Ionicons name={icon} size={20} color={colors.primaryText} />
       </View>
       <View style={styles.pointText}>
         <Text style={styles.pointTitle}>{title}</Text>
@@ -90,7 +90,7 @@ export default function LocationDisclosureScreen() {
       <ScreenHeader title={view ? 'What we share' : "Location while you're online"} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.hero}>
-          <Ionicons name="navigate-circle" size={48} color={colors.primary} />
+          <Ionicons name="navigate-circle" size={48} color={colors.primaryText} />
           <Text style={styles.heroTitle}>Flavrly uses your location in the background while you&apos;re online</Text>
           <Text style={styles.heroBody}>
             Flavrly collects your phone&apos;s location to offer you nearby orders and to enable live order
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   },
   actions: { padding: spacing.md, gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
   primaryBtn: {
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -223,6 +223,6 @@ const styles = StyleSheet.create({
   },
   primaryBtnPressed: { backgroundColor: colors.primaryDark },
   primaryBtnText: { color: colors.white, fontSize: font.size.md, fontWeight: font.weight.bold },
-  secondaryBtn: { height: 44, alignItems: 'center', justifyContent: 'center' },
+  secondaryBtn: { minHeight: 48, paddingVertical: spacing.xs, alignItems: 'center', justifyContent: 'center' },
   secondaryBtnText: { color: colors.textMuted, fontSize: font.size.md, fontWeight: font.weight.semibold },
 });

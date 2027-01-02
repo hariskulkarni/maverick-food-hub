@@ -188,7 +188,7 @@ function MapButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
     >
-      <Ionicons name={icon} size={24} color={active ? colors.white : colors.primary} />
+      <Ionicons name={icon} size={24} color={active ? colors.white : colors.primaryText} />
     </Pressable>
   );
 }

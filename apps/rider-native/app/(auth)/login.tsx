@@ -1,9 +1,8 @@
 /**
  * Login — step 1. Rider enters their phone number; we request an OTP.
  *
- * Rider-only by construction: the backend's /api/rider/auth/request-otp rejects
- * any number that isn't a registered rider, so there are no customer/staff
- * paths to clutter this screen.
+ * The server texts a code only to approved riders and gives every number the same answer,
+ * so this screen says so before the code is asked for, with the way in for new riders.
  */
 import { useEffect, useState } from 'react';
 import {
@@ -14,15 +13,17 @@ import {
   Pressable,
   StyleSheet,
   KeyboardAvoidingView,
-  Platform,
+  ScrollView,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { api, ApiError } from '../../lib/api';
+import { nationalDigits, sendCodeError } from '../../lib/code-in';
 import { expectLoginCode, stopLoginCode } from '../../lib/login-code';
 import { useAuth } from '../../lib/auth';
 import { LanguageSwitch } from '../../components/language-switch';
+import { RiderApply } from '../../components/rider-apply';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 
 export default function LoginScreen() {
@@ -54,13 +55,7 @@ export default function LoginScreen() {
       });
     } catch (e) {
       stopLoginCode();
-      if (e instanceof ApiError && e.status === 404) {
-        setError("That number isn't registered as a rider.");
-      } else if (e instanceof ApiError && e.status === 429) {
-        setError(e.message);
-      } else {
-        setError(e instanceof Error ? e.message : 'Something went wrong.');
-      }
+      setError(e instanceof ApiError ? sendCodeError(e.status, e.message) : 'Something went wrong.');
     } finally {
       setSubmitting(false);
     }
@@ -70,9 +65,9 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
-        <View style={styles.container}>
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           {/* Brand */}
           <View style={styles.brand}>
             <Image source={require('../../assets/images/icon.png')} style={styles.logoMark} accessible={false} />
@@ -88,8 +83,7 @@ export default function LoginScreen() {
           <View style={styles.heading}>
             <Text style={styles.title}>Sign in to start{'\n'}delivering</Text>
             <Text style={styles.subtitle}>
-              Enter your registered rider phone number. We&apos;ll text you a
-              verification code.
+              Codes go only to approved riders. Use the mobile number from your rider application.
             </Text>
           </View>
 
@@ -111,25 +105,28 @@ export default function LoginScreen() {
                 style={styles.input}
                 value={digits}
                 onChangeText={(t) => {
-                  setDigits(t.replace(/[^0-9]/g, '').slice(0, 10));
+                  setDigits(nationalDigits(t));
                   if (error) setError(null);
                 }}
                 placeholder="98765 43210"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
-                maxLength={10}
-                autoFocus
+                maxLength={16}
+                accessibilityLabel="Phone number"
+                autoComplete="tel"
                 returnKeyType="go"
                 onSubmitEditing={onSubmit}
               />
             </View>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
           </View>
 
           {/* Submit */}
           <Pressable
             onPress={onSubmit}
             disabled={!valid || submitting}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !valid, busy: submitting }}
             style={({ pressed }) => [
               styles.button,
               (!valid || submitting) && styles.buttonDisabled,
@@ -139,15 +136,15 @@ export default function LoginScreen() {
             {submitting ? (
               <ActivityIndicator color={colors.white} />
             ) : (
-              <Text style={styles.buttonText}>Send verification code</Text>
+              <Text style={[styles.buttonText, !valid && styles.buttonTextDisabled]}>Send verification code</Text>
             )}
           </Pressable>
 
-          <Text style={styles.footnote}>
-            Only registered riders can sign in here. Contact your operations
-            team if you need access.
-          </Text>
-        </View>
+          <View style={styles.apply}>
+            <Text style={styles.applyText}>Not approved yet? You will not get a code.</Text>
+            <RiderApply phone={digits} />
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -157,9 +154,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
@@ -174,7 +171,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   riderPill: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.ink,
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
     borderRadius: radius.pill,
@@ -182,13 +179,13 @@ const styles = StyleSheet.create({
   },
   riderPillText: {
     color: colors.white,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: font.weight.bold,
     letterSpacing: 1.5,
   },
-  heading: { marginTop: spacing.xxl },
+  heading: { marginTop: spacing.lg },
   title: {
-    fontSize: font.size.xxl,
+    fontSize: font.size.xl,
     fontWeight: font.weight.bold,
     color: colors.text,
   },
@@ -198,7 +195,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     lineHeight: 22,
   },
-  field: { marginTop: spacing.xl },
+  field: { marginTop: spacing.lg },
   notice: {
     marginTop: spacing.lg,
     padding: spacing.md,
@@ -220,7 +217,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    height: 56,
+    minHeight: 56,
   },
   inputRowError: { borderColor: colors.danger },
   prefix: {
@@ -242,12 +239,13 @@ const styles = StyleSheet.create({
   },
   error: {
     marginTop: spacing.sm,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
   },
   button: {
-    marginTop: spacing.xl,
-    height: 56,
+    marginTop: spacing.lg,
+    minHeight: 56,
+    padding: spacing.sm,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -261,11 +259,7 @@ const styles = StyleSheet.create({
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
   },
-  footnote: {
-    marginTop: 'auto',
-    fontSize: font.size.xs,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
+  buttonTextDisabled: { color: colors.textMuted },
+  apply: { marginTop: spacing.xl, gap: spacing.sm },
+  applyText: { fontSize: font.size.sm, color: colors.textMuted, lineHeight: 20 },
 });

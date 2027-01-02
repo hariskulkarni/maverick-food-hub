@@ -160,7 +160,7 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
   if (phase === 'paid') {
     return (
       <View style={[styles.card, styles.cardPaid]}>
-        <Ionicons name="checkmark-circle" size={22} color={colors.success} />
+        <Ionicons name="checkmark-circle" size={22} color={colors.successText} />
         <View style={styles.body}>
           <Text style={styles.titlePaid}>Paid digitally — ₹{amount.toFixed(2)}</Text>
           <Text style={styles.hint}>Don&apos;t collect any cash for this order.</Text>
@@ -173,7 +173,7 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
     return (
       <View style={styles.card}>
         <View style={styles.header}>
-          <Ionicons name="cash-outline" size={20} color={colors.primary} />
+          <Ionicons name="cash-outline" size={20} color={colors.primaryText} />
           <Text style={styles.title}>Cash payment</Text>
         </View>
         <Text style={styles.hint}>{error}</Text>
@@ -184,7 +184,7 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Ionicons name="qr-code-outline" size={20} color={colors.primary} />
+        <Ionicons name="qr-code-outline" size={20} color={colors.primaryText} />
         <Text style={styles.title}>Customer wants to pay digitally?</Text>
       </View>
       <Text style={styles.hint}>
@@ -194,17 +194,17 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
 
       {phase === 'waiting' || phase === 'closing' ? (
         <View style={styles.waiting}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryText} />
           <Text style={styles.waitingText}>{phase === 'closing' ? 'Closing the payment page…' : 'Confirming payment…'}</Text>
         </View>
       ) : (
-        <Pressable
+        <Pressable accessibilityRole="button"
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
           onPress={confirmStart}
           disabled={phase === 'opening'}
         >
           {phase === 'opening' ? (
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
           ) : (
             <Text style={styles.buttonText}>
               {phase === 'failed' ? 'Try digital payment again' : 'Collect via UPI / Card'}
@@ -214,12 +214,12 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
       )}
 
       {phase === 'waiting' || phase === 'failed' ? (
-        <Pressable style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]} onPress={takeCash}>
+        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]} onPress={takeCash}>
           <Text style={styles.buttonText}>Take cash instead</Text>
         </Pressable>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
     </View>
   );
 }
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { fontSize: 15, fontWeight: '600', color: colors.text, flex: 1 },
-  titlePaid: { fontSize: 15, fontWeight: '600', color: colors.success },
+  titlePaid: { fontSize: 15, fontWeight: '600', color: colors.successText },
   hint: { fontSize: 13, color: colors.textMuted, lineHeight: 18 },
   button: {
     marginTop: spacing.xs,
@@ -253,11 +253,11 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
     paddingVertical: 12,
-    alignItems: 'center',
+    alignItems: 'center', minHeight: 48, justifyContent: 'center',
   },
   buttonPressed: { opacity: 0.7 },
-  buttonText: { color: colors.primaryDark, fontWeight: '600', fontSize: 15 },
+  buttonText: { color: colors.onPrimarySoft, fontWeight: '600', fontSize: 15 },
   waiting: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 12 },
   waitingText: { color: colors.textMuted, fontSize: 14 },
-  error: { color: colors.danger, fontSize: 13, marginTop: spacing.xs },
+  error: { color: colors.dangerText, fontSize: 13, marginTop: spacing.xs },
 });

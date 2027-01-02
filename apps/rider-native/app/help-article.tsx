@@ -87,13 +87,13 @@ export default function HelpArticleScreen() {
       <ScreenHeader title={article?.category?.title ?? 'Help'} />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : !article ? (
         <View style={styles.center}>
           <Ionicons name="document-text-outline" size={36} color={colors.textMuted} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
+          <Pressable accessibilityRole="button" style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
             <Text style={styles.retryText}>Try again</Text>
           </Pressable>
         </View>
@@ -108,7 +108,7 @@ export default function HelpArticleScreen() {
           <Text style={styles.title}>{article.title}</Text>
           <Text style={styles.summary}>{article.summary}</Text>
           {otherLangs.map((l) => (
-            <Pressable key={l.code} onPress={() => setLang(l.code)} hitSlop={6}>
+            <Pressable accessibilityRole="button" key={l.code} onPress={() => setLang(l.code)} style={{ minHeight: 48, justifyContent: 'center' }}>
               <Text translate="no" style={styles.langLink}>{l.read}</Text>
             </Pressable>
           ))}
@@ -132,11 +132,12 @@ export default function HelpArticleScreen() {
                         onPress={() => sendFeedback(v, false)}
                         style={[styles.voteBtn, vote === v && styles.voteBtnActive]}
                         accessibilityRole="button"
+                        accessibilityState={{ selected: vote === v }}
                       >
                         <Ionicons
                           name={v ? 'thumbs-up-outline' : 'thumbs-down-outline'}
                           size={18}
-                          color={vote === v ? colors.white : colors.primary}
+                          color={vote === v ? colors.white : colors.primaryText}
                         />
                         <Text style={[styles.voteText, vote === v && styles.voteTextActive]}>{v ? 'Yes' : 'No'}</Text>
                       </Pressable>
@@ -154,7 +155,7 @@ export default function HelpArticleScreen() {
                         maxLength={1000}
                         textAlignVertical="top"
                       />
-                      <Pressable
+                      <Pressable accessibilityRole="button"
                         disabled={sending || !comment.trim()}
                         onPress={() => sendFeedback(vote, true)}
                         style={[styles.sendBtn, (sending || !comment.trim()) && styles.disabled]}
@@ -173,7 +174,7 @@ export default function HelpArticleScreen() {
               <Text style={styles.sectionLabel}>RELATED</Text>
               <View style={styles.relatedCard}>
                 {article.related.map((r, i) => (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={r.slug}
                     onPress={() => router.push({ pathname: '/help-article', params: { slug: r.slug, lang: article.language } })}
                     style={[styles.row, i === article.related.length - 1 && styles.rowLast]}
@@ -186,8 +187,8 @@ export default function HelpArticleScreen() {
             </View>
           ) : null}
 
-          <Pressable style={styles.supportBtn} onPress={() => router.push('/support')}>
-            <Ionicons name="chatbubbles-outline" size={18} color={colors.primary} />
+          <Pressable accessibilityRole="button" style={styles.supportBtn} onPress={() => router.push('/support')}>
+            <Ionicons name="chatbubbles-outline" size={18} color={colors.primaryText} />
             <Text style={styles.supportText}>Still need help? Raise a ticket</Text>
           </Pressable>
         </ScrollView>
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
   offline: {
     backgroundColor: colors.warningSoft,
-    color: colors.warning,
+    color: colors.warningText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -211,10 +212,10 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: font.size.xl, fontWeight: font.weight.bold, color: colors.text },
   summary: { marginTop: spacing.xs, fontSize: font.size.md, color: colors.textMuted },
-  langLink: { marginTop: spacing.sm, color: colors.primary, fontWeight: font.weight.semibold },
+  langLink: { color: colors.primaryText, fontWeight: font.weight.semibold },
   body: { marginTop: spacing.lg },
   errorText: { color: colors.textMuted, textAlign: 'center', fontSize: font.size.md },
-  retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primary },
+  retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primary, minHeight: 48, justifyContent: 'center' },
   retryText: { color: colors.white, fontWeight: font.weight.bold },
   card: {
     marginTop: spacing.xl,
@@ -234,13 +235,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.primary,
   },
   voteBtnActive: { backgroundColor: colors.primary },
-  voteText: { color: colors.primary, fontWeight: font.weight.semibold },
+  voteText: { color: colors.primaryText, fontWeight: font.weight.semibold },
   voteTextActive: { color: colors.white },
   input: {
     minHeight: 80,
@@ -252,7 +253,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.bg,
   },
-  sendBtn: { alignSelf: 'flex-start', paddingHorizontal: spacing.lg, height: 44, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.primary },
+  sendBtn: { alignSelf: 'flex-start', paddingHorizontal: spacing.lg, minHeight: 48, paddingVertical: spacing.xs, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.primary },
   sendText: { color: colors.white, fontWeight: font.weight.bold },
   disabled: { opacity: 0.5 },
   sectionLabel: {
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.border, minHeight: 48,
   },
   rowLast: { borderBottomWidth: 0 },
   rowTitle: { flex: 1, fontSize: font.size.md, color: colors.text },
@@ -280,10 +281,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 50,
+    minHeight: 50, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  supportText: { color: colors.primary, fontWeight: font.weight.semibold, fontSize: font.size.md },
+  supportText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.md },
 });

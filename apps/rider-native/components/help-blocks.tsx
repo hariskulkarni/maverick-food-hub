@@ -57,7 +57,7 @@ export function HelpBlocks({ blocks, lang }: { blocks: Block[]; lang: HelpLang }
           case 'note':
             return (
               <View key={idx} style={styles.note}>
-                <Ionicons name="information-circle" size={18} color={colors.primary} />
+                <Ionicons name="information-circle" size={18} color={colors.primaryText} />
                 <Text style={[styles.p, styles.noteText]}><Inlines inline={b.inline} lang={lang} /></Text>
               </View>
             );
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: font.weight.bold },
   italic: { fontStyle: 'italic' },
   code: { fontFamily: 'monospace', backgroundColor: colors.primarySoft },
-  link: { color: colors.primary, textDecorationLine: 'underline' },
+  link: { color: colors.primaryText, textDecorationLine: 'underline' },
   note: {
     flexDirection: 'row',
     gap: spacing.sm,

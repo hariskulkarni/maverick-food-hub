@@ -1,6 +1,6 @@
 /**
  * Phone check: everything on the phone that can stop tracking, each with one button to the right
- * setting, the battery steps of the phone maker, and a test message. Opens by itself once when a
+ * setting, the battery steps of the phone maker, a test message, and the alarm for new orders. Opens by itself once when a
  * rider goes online with a new problem; it can always be skipped.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -17,9 +17,11 @@ import { ScreenHeader } from '../components/screen-header';
 import { api, lastScreenSentAt } from '../lib/api';
 import { sendingStatus, sendWaiting } from '../lib/background-location';
 import { readDeviceContext, readPhoneState } from '../lib/device-context';
+import { alarm } from '../lib/order-watch';
+import { ALARM_CHECKS, alarmProblems, type AlarmCheck, type AlarmStatus } from '../lib/order-watch-core';
 import { CHECKS, makerSteps, phoneProblems, type CheckId } from '../lib/tracking-core';
 import { savedAgo } from '../lib/training-cache';
-import { colors, font, radius, shadow, spacing } from '../lib/theme';
+import { colors, font, radius, shadow, spacing, TOUCH } from '../lib/theme';
 
 const TEXT: Record<CheckId, { title: string; good: string; bad: string; fix: string }> = {
   gps: {
@@ -43,8 +45,10 @@ const TEXT: Record<CheckId, { title: string; good: string; bad: string; fix: str
   battery: {
     title: 'Battery limits for Flavrly',
     good: 'None',
-    bad: 'The phone may stop Flavrly in the background. Find Flavrly in the list and choose "Don\'t optimise" or "Unrestricted".',
-    fix: 'Open battery settings',
+    bad: alarm
+      ? 'The phone may stop Flavrly in the background. Press the button and choose "Allow".'
+      : 'The phone may stop Flavrly in the background. Find Flavrly in the list and choose "Don\'t optimise" or "Unrestricted".',
+    fix: alarm ? 'Remove battery limits' : 'Open battery settings',
   },
   'power-saver': {
     title: 'Power saver',
@@ -65,6 +69,38 @@ const TEXT: Record<CheckId, { title: string; good: string; bad: string; fix: str
     fix: 'Allow notifications',
   },
 };
+
+const ALARM_TEXT: Record<AlarmCheck, { title: string; good: string; bad: string; fix: string }> = {
+  channel: {
+    title: 'New order alarm',
+    good: 'On',
+    bad: 'The alarm is switched off or silent in the phone settings. Choose sound and pop on screen.',
+    fix: 'Open alarm settings',
+  },
+  volume: {
+    title: 'Alarm volume',
+    good: 'Loud enough',
+    bad: 'The alarm volume is low. Turn it up, or you may not hear a new order.',
+    fix: 'Open sound settings',
+  },
+  fullScreen: {
+    title: 'Order on the locked screen',
+    good: 'Allowed',
+    bad: 'The phone may not show a new order over the locked screen.',
+    fix: 'Allow full screen',
+  },
+  disturb: {
+    title: 'Do not disturb',
+    good: 'Off',
+    bad: 'Do not disturb is on. Allow alarms there, or turn it off while you ride.',
+    fix: 'Open do not disturb',
+  },
+};
+const SOUNDS: { id: AlarmStatus['sound']; name: string }[] = [
+  { id: 'alarm', name: 'Alarm' },
+  { id: 'bell', name: 'Bell' },
+  { id: 'siren', name: 'Siren' },
+];
 
 /** Opens one page of the Android settings. iPhone, and a phone without that page, gets the page of the app. */
 function openSetting(action: string, extras?: { key: string; value: string }[]) {
@@ -104,6 +140,8 @@ async function sendTest(): Promise<string> {
 }
 
 interface Shown {
+  /** Null: this app has no alarm part. */
+  alarm: AlarmStatus | null;
   problems: CheckId[];
   queued: number;
   lastSentAt: number | null;
@@ -112,6 +150,7 @@ interface Shown {
 async function look(): Promise<Shown> {
   const [phone, net, sending] = await Promise.all([readPhoneState(), NetInfo.fetch(), sendingStatus()]);
   return {
+    alarm: alarm?.status() ?? null,
     problems: phoneProblems({ ...phone, internet: net.isConnected ?? undefined }),
     queued: sending.queued,
     lastSentAt: Math.max(sending.lastSentAt ?? 0, lastScreenSentAt()) || null,
@@ -141,6 +180,7 @@ export default function PhoneCheckScreen() {
   async function fix(id: CheckId) {
     if (id === 'gps') openSetting('LOCATION_SOURCE_SETTINGS');
     else if (id === 'permission') router.push('/location-disclosure');
+    else if (id === 'battery' && alarm) alarm.openSetting('battery');
     else if (id === 'battery') openSetting('IGNORE_BATTERY_OPTIMIZATION_SETTINGS');
     else if (id === 'power-saver') openSetting('BATTERY_SAVER_SETTINGS');
     else if (id === 'internet') openSetting('WIRELESS_SETTINGS');
@@ -179,7 +219,7 @@ export default function PhoneCheckScreen() {
                   <Ionicons
                     name={bad ? 'close-circle' : 'checkmark-circle'}
                     size={26}
-                    color={bad ? colors.danger : colors.success}
+                    color={bad ? colors.dangerText : colors.successText}
                   />
                   <View style={styles.flex}>
                     <Text style={styles.title}>{text.title}</Text>
@@ -194,6 +234,8 @@ export default function PhoneCheckScreen() {
               );
             })}
           </View>
+
+          {shown.alarm ? <AlarmCard status={shown.alarm} onChange={refresh} /> : null}
 
           {steps ? (
             <View style={styles.card}>
@@ -227,12 +269,64 @@ export default function PhoneCheckScreen() {
           </View>
         </ScrollView>
       ) : (
-        <ActivityIndicator style={styles.flex} size="large" color={colors.primary} />
+        <ActivityIndicator style={styles.flex} size="large" color={colors.primaryText} />
       )}
       <Pressable style={styles.skip} onPress={() => router.back()} accessibilityRole="button">
         <Text style={styles.skipText}>{shown?.problems.length === 0 ? 'Done' : 'Skip for now'}</Text>
       </Pressable>
     </SafeAreaView>
+  );
+}
+
+/** The alarm for new orders: what the phone holds back, the sound, and a test. */
+function AlarmCard({ status, onChange }: { status: AlarmStatus; onChange: () => void }) {
+  const problems = alarmProblems(status);
+  return (
+    <View style={styles.card}>
+      {ALARM_CHECKS.map((id) => {
+        const bad = problems.includes(id);
+        const text = ALARM_TEXT[id];
+        return (
+          <View key={id} style={styles.item}>
+            <Ionicons name={bad ? 'alert-circle' : 'checkmark-circle'} size={26} color={bad ? colors.warningText : colors.successText} />
+            <View style={styles.flex}>
+              <Text style={styles.title}>{text.title}</Text>
+              <Text style={styles.body}>{bad ? text.bad : text.good}</Text>
+              {bad ? (
+                <Pressable style={styles.fix} onPress={() => alarm?.openSetting(id)} accessibilityRole="button">
+                  <Text style={styles.fixText}>{text.fix}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+      <Text style={styles.title}>Sound for new orders</Text>
+      <View style={styles.sounds} accessibilityRole="radiogroup">
+        {SOUNDS.map((s) => {
+          const on = status.sound === s.id;
+          return (
+            <Pressable
+              key={s.id}
+              style={[styles.sound, on && styles.soundOn]}
+              onPress={() => {
+                alarm?.setSound(s.id);
+                onChange();
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+            >
+              <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.onPrimarySoft : colors.textMuted} />
+              <Text style={[styles.soundText, on && styles.soundTextOn]}>{s.name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.body}>An order for you rings until you open it, for up to 3 minutes, also when the phone is silent or locked.</Text>
+      <Pressable style={styles.test} onPress={() => alarm?.test()} accessibilityRole="button">
+        <Text style={styles.testText}>Test the alarm</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -243,12 +337,12 @@ const styles = StyleSheet.create({
   lead: { fontSize: font.size.md, color: colors.text, lineHeight: 22 },
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, gap: spacing.md, ...shadow.card },
   item: { flexDirection: 'row', gap: spacing.md },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.md },
   title: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   body: { fontSize: font.size.sm, color: colors.textMuted, lineHeight: 20 },
   fix: {
     alignSelf: 'flex-start',
-    minHeight: 48,
+    minHeight: TOUCH,
     justifyContent: 'center',
     marginTop: spacing.sm,
     paddingHorizontal: spacing.md,
@@ -256,9 +350,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  fixText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primary },
-  test: { height: 52, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  testText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.white },
+  fixText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
+  sounds: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  sound: {
+    flexGrow: 1,
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  soundOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  soundText: { fontSize: font.size.md, color: colors.text, flexShrink: 1 },
+  soundTextOn: { color: colors.onPrimarySoft, fontWeight: font.weight.semibold },
+  test: { minHeight: 52, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  testText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.white, textAlign: 'center' },
   result: { fontSize: font.size.md, color: colors.text, lineHeight: 22 },
   skip: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: colors.border },
   skipText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.textMuted },

@@ -111,7 +111,7 @@ export function BreakModeCard({
   if (loading) {
     return (
       <View style={[styles.card, styles.cardLoading]}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryText} />
       </View>
     );
   }
@@ -132,7 +132,7 @@ export function BreakModeCard({
       <View style={[styles.card, styles.cardOnBreak]}>
         <View style={styles.headRow}>
           <View style={styles.iconBubbleWarn}>
-            <Ionicons name="pause" size={18} color={colors.warning} />
+            <Ionicons name="pause" size={18} color={colors.warningText} />
           </View>
           <View style={styles.headText}>
             <Text style={styles.title}>On a break</Text>
@@ -143,7 +143,7 @@ export function BreakModeCard({
             </Text>
           </View>
         </View>
-        <Pressable
+        <Pressable accessibilityRole="button"
           onPress={endBreak}
           disabled={saving}
           style={({ pressed }) => [
@@ -167,7 +167,7 @@ export function BreakModeCard({
     <View style={styles.card}>
       <View style={styles.headRow}>
         <View style={styles.iconBubble}>
-          <Ionicons name="cafe-outline" size={18} color={colors.primary} />
+          <Ionicons name="cafe-outline" size={18} color={colors.primaryText} />
         </View>
         <View style={styles.headText}>
           <Text style={styles.title}>Take a break</Text>
@@ -181,7 +181,7 @@ export function BreakModeCard({
         <>
           <View style={styles.chipRow}>
             {DURATIONS.map((mins) => (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={mins}
                 onPress={() => startBreak(mins)}
                 disabled={saving}
@@ -195,16 +195,16 @@ export function BreakModeCard({
               </Pressable>
             ))}
           </View>
-          <Pressable onPress={() => setPicking(false)} disabled={saving} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => setPicking(false)} disabled={saving} style={styles.cancelBtn}>
             <Text style={styles.cancelLink}>Cancel</Text>
           </Pressable>
         </>
       ) : (
-        <Pressable
+        <Pressable accessibilityRole="button"
           onPress={() => setPicking(true)}
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}
+          style={({ pressed }) => [styles.startBtn, pressed && styles.startBtnPressed]}
         >
-          <Text style={styles.primaryBtnText}>Take a break</Text>
+          <Text style={styles.startBtnText}>Take a break</Text>
         </Pressable>
       )}
     </View>
@@ -221,8 +221,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     ...shadow.card,
   },
-  cardLoading: { alignItems: 'center', justifyContent: 'center', minHeight: 96 },
-  cardOnBreak: { borderColor: colors.warning, backgroundColor: '#fdf4e3' },
+  cardLoading: { alignItems: 'center', justifyContent: 'center', minHeight: 148 },
+  cardOnBreak: { borderColor: colors.warning, backgroundColor: colors.warningSoft },
 
   headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   iconBubble: {
@@ -237,9 +237,8 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.white,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', backgroundColor: colors.card,
   },
   headText: { flex: 1 },
   title: {
@@ -258,10 +257,15 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
 
+  // Quiet on purpose: on Home the order is the main thing.
+  startBtn: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.primaryText, alignItems: 'center', justifyContent: 'center' },
+  startBtnPressed: { backgroundColor: colors.primarySoft },
+  startBtnText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.primaryText },
+
   chipRow: { flexDirection: 'row', gap: spacing.sm },
   durationChip: {
     flex: 1,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
@@ -269,12 +273,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  durationChipPressed: { backgroundColor: colors.primary },
+  durationChipPressed: { opacity: 0.7 },
   durationChipText: {
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
+  cancelBtn: { minHeight: 48, justifyContent: 'center' },
   cancelLink: {
     fontSize: font.size.sm,
     color: colors.textMuted,
@@ -283,7 +288,7 @@ const styles = StyleSheet.create({
   },
 
   primaryBtn: {
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',

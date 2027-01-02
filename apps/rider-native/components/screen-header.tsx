@@ -17,10 +17,9 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing, font } from '../lib/theme';
+import { colors, spacing, font, TOUCH } from '../lib/theme';
 
-/** Square touch target — meets the 44pt minimum tap size on every device. */
-const HIT = 44;
+const HIT = TOUCH;
 
 export function ScreenHeader({
   title,
@@ -39,7 +38,6 @@ export function ScreenHeader({
     <View style={[styles.wrap, { paddingTop: insets.top + spacing.xs }]}>
       <Pressable
         onPress={onBack ?? (() => router.back())}
-        hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Go back"
         style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
@@ -47,7 +45,7 @@ export function ScreenHeader({
         <Ionicons name="arrow-back" size={24} color={colors.text} />
       </Pressable>
 
-      <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
+      <Text style={styles.title} numberOfLines={2} ellipsizeMode="tail">
         {title}
       </Text>
 

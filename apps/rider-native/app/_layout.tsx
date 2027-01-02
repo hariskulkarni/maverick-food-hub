@@ -42,7 +42,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <View style={styles.errRoot}>
       <View style={styles.errIcon}>
-        <Ionicons name="cloud-offline-outline" size={34} color={colors.primary} />
+        <Ionicons name="cloud-offline-outline" size={34} color={colors.primaryText} />
       </View>
       <Text style={styles.errTitle}>Something went wrong</Text>
       <Text style={styles.errBody}>
@@ -65,6 +65,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** Home lies under a screen that a notification or a shortcut opens, so Back works. */
+export const unstable_settings = { initialRouteName: '(app)' };
+
 function RootNavigator() {
   const { loading, token } = useAuth();
   const router = useRouter();
@@ -83,7 +86,7 @@ function RootNavigator() {
     // Brief splash while SecureStore is read on cold start.
     return (
       <View style={styles.splash}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
       </View>
     );
   }
@@ -113,7 +116,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="auto" />
         <RootNavigator key={lang} />
         <BugReport key={`bug-${lang}`} />
       </AuthProvider>

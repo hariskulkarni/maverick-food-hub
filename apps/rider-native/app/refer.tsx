@@ -37,10 +37,10 @@ import { IST } from '../lib/ist';
 import { rupees } from '../lib/money';
 
 const STATUS_STYLE: Record<ReferralStatus, { bg: string; fg: string; label: string }> = {
-  PENDING: { bg: '#fdf4e3', fg: colors.warning, label: 'Pending' },
-  SIGNED_UP: { bg: colors.primarySoft, fg: colors.primary, label: 'Signed up' },
-  QUALIFIED: { bg: colors.primarySoft, fg: colors.primaryDark, label: 'Qualified' },
-  REWARDED: { bg: colors.successSoft, fg: colors.success, label: 'Rewarded' },
+  PENDING: { bg: colors.warningSoft, fg: colors.warningText, label: 'Pending' },
+  SIGNED_UP: { bg: colors.primarySoft, fg: colors.primaryText, label: 'Signed up' },
+  QUALIFIED: { bg: colors.primarySoft, fg: colors.onPrimarySoft, label: 'Qualified' },
+  REWARDED: { bg: colors.successSoft, fg: colors.successText, label: 'Rewarded' },
 };
 
 const STEPS = [
@@ -82,9 +82,9 @@ export default function ReferScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await growth.referrals());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your referrals.');
     }
@@ -152,13 +152,13 @@ export default function ReferScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.retryBtn}
             onPress={() => {
               setLoading(true);
@@ -175,7 +175,7 @@ export default function ReferScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -185,7 +185,7 @@ export default function ReferScreen() {
           <View style={styles.hero}>
             <Text style={styles.heroLabel}>YOUR REFERRAL CODE</Text>
             <Text style={styles.heroCode}>{data.code}</Text>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
               onPress={onShare}
             >
@@ -215,7 +215,7 @@ export default function ReferScreen() {
                 style={[styles.stepRow, i === STEPS.length - 1 && styles.stepRowLast]}
               >
                 <View style={styles.stepIcon}>
-                  <Ionicons name={step.icon} size={20} color={colors.primary} />
+                  <Ionicons name={step.icon} size={20} color={colors.primaryText} />
                 </View>
                 <View style={styles.stepText}>
                   <Text style={styles.stepTitle}>
@@ -236,6 +236,7 @@ export default function ReferScreen() {
                 <TextInput
                   style={styles.input}
                   value={phone}
+                      accessibilityLabel="Friend's mobile number"
                   onChangeText={setPhone}
                   placeholder="10-digit mobile number"
                   placeholderTextColor={colors.textMuted}
@@ -248,13 +249,14 @@ export default function ReferScreen() {
                 <TextInput
                   style={styles.input}
                   value={name}
+                      accessibilityLabel="Friend's name (optional)"
                   onChangeText={setName}
                   placeholder="Name"
                   placeholderTextColor={colors.textMuted}
                   maxLength={80}
                 />
                 <View style={styles.formActions}>
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     style={[styles.formBtn, styles.formBtnGhost]}
                     onPress={() => {
                       setShowForm(false);
@@ -265,7 +267,7 @@ export default function ReferScreen() {
                   >
                     <Text style={styles.formBtnGhostText}>Cancel</Text>
                   </Pressable>
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     style={[styles.formBtn, styles.formBtnPrimary]}
                     onPress={onSubmit}
                     disabled={submitting}
@@ -280,11 +282,11 @@ export default function ReferScreen() {
               </View>
             </View>
           ) : (
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
               onPress={() => setShowForm(true)}
             >
-              <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+              <Ionicons name="add-circle-outline" size={20} color={colors.primaryText} />
               <Text style={styles.addBtnText}>Add a referral</Text>
             </Pressable>
           )}
@@ -352,10 +354,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primary, minHeight: 48, justifyContent: 'center',
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },
@@ -374,7 +376,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   heroLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.white,
     opacity: 0.85,
@@ -394,7 +396,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryDark,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.pill, minHeight: 48,
   },
   shareBtnText: {
     color: colors.white,
@@ -423,7 +425,7 @@ const styles = StyleSheet.create({
   earnedValue: {
     fontSize: font.size.xl,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
 
   sectionLabel: {
@@ -491,7 +493,7 @@ const styles = StyleSheet.create({
   formActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
   formBtn: {
     flex: 1,
-    height: 46,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -513,7 +515,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.primary,
@@ -521,7 +523,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   addBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.md,
   },
@@ -556,7 +558,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.pill,
   },
-  statusChipText: { fontSize: 10, fontWeight: font.weight.bold, letterSpacing: 0.5 },
+  statusChipText: { fontSize: font.size.xs, fontWeight: font.weight.bold, letterSpacing: 0.5 },
   refBonus: {
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
