@@ -7,7 +7,7 @@
  *   { ok:false }                              → bad credentials / not staff
  *   { ok:false, locked:true, retryAfterSeconds } → too many failures; wait
  *   { ok:false, suspended|closed:true, message } → correct password, blocked account
- *   { ok:false, wrongApp:true, message }     → correct password, but a kitchen login in the admin app
+ *   { ok:false, wrongApp:true, message }     → correct password, but a kitchen login in the admin app, or another login in the kitchen app
  *   { ok:true, status:'change_password' }     → temp password: set a new one
  *                                               via /api/auth/staff/change-password
  *   { ok:true, status:'enroll', qr, secret }  → first-time: scan QR then confirm
@@ -18,7 +18,7 @@
  */
 import { NextRequest } from 'next/server';
 import { Role } from '@prisma/client';
-import { isAdminAppAgent } from '@/server/sessions';
+import { isAdminAppAgent, isKitchenAppAgent, NOT_A_KITCHEN_LOGIN } from '@/server/sessions';
 import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/http/rate-limit';
 import { requestMeta } from '@/server/http/client-ip';
@@ -79,6 +79,10 @@ export async function POST(req: NextRequest) {
 
   if (user.role === Role.KITCHEN && isAdminAppAgent(meta.userAgent)) {
     return Response.json({ ok: false, wrongApp: true, message: 'This is a kitchen login. It works on the kitchen screen at portal.flavrly.in, not in this app.' });
+  }
+
+  if (user.role !== Role.KITCHEN && isKitchenAppAgent(meta.userAgent)) {
+    return Response.json({ ok: false, wrongApp: true, message: NOT_A_KITCHEN_LOGIN });
   }
 
   // A SUPER_ADMIN-issued password must be replaced before anything else.

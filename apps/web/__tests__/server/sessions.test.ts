@@ -126,7 +126,7 @@ describe('KITCHEN tablets', () => {
     sessFindMany.mockResolvedValue([{ id: 't1' }, { id: 't2' }]);
     sessCreate.mockResolvedValue({ id: 't3' });
     expect(await startSession('k')).toBe('t3');
-    expect(sessFindMany.mock.calls[0][0]).toMatchObject({ where: { userId: 'k', revokedAt: null, client: null }, orderBy: { lastSeenAt: 'desc' }, take: KITCHEN_SESSION_CAP - 1 });
+    expect(sessFindMany.mock.calls[0][0]).toMatchObject({ where: { userId: 'k', revokedAt: null, OR: [{ client: null }, { client: 'kitchen-app' }] }, orderBy: { lastSeenAt: 'desc' }, take: KITCHEN_SESSION_CAP - 1 });
     expect(sessUpdateMany.mock.calls[0][0].where).toEqual({ userId: 'k', revokedAt: null, id: { notIn: ['t1', 't2'] } });
   });
   it('an older tablet stays signed in until its own session is revoked', async () => {
