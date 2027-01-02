@@ -138,7 +138,7 @@ function Waiting() {
     <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ paddingHorizontal: space.md, paddingVertical: space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
       <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: c.danger }, pulse]} />
       <Ionicons name="notifications" size={30} color={c.card} />
-      <Txt v="title" style={{ color: c.card, flexGrow: 1 }}>{test ? 'This is a test' : count > 0 ? `New orders: ${count}` : ringing ? ringTitle(ringing) : ''}</Txt>
+      <Txt v="title" style={{ color: c.card, flexGrow: 1, flexShrink: 1, flexBasis: 200 }}>{test ? 'This is a test' : count > 0 ? `New orders: ${count}` : ringing ? ringTitle(ringing) : ''}</Txt>
       {test ? <Button kind="outline" icon="stop" title="Stop the test" onPress={() => alarm.stopSound()} />
         : quietFor > 0 ? <Button kind="outline" icon="volume-high" title="Ring again" onPress={() => alarm.quiet(0)} />
         : ringing ? <Button kind="outline" icon="volume-mute" title="Quiet for 1 minute" onPress={() => alarm.quiet(60)} /> : null}
