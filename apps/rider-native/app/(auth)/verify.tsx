@@ -14,6 +14,7 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
+  Keyboard,
   KeyboardAvoidingView,
   ScrollView,
   ActivityIndicator,
@@ -51,6 +52,12 @@ export default function VerifyScreen() {
   const resendIn = RESEND_WAIT_S - waited;
   const [resent, setResent] = useState(false);
   const late = resent || waited >= NO_CODE_AFTER_S;
+
+  // The keyboard would hide the buttons of "No code yet?".
+  const showLate = late && !code && !devCode;
+  useEffect(() => {
+    if (showLate) Keyboard.dismiss();
+  }, [showLate]);
 
   // Demo convenience: pre-fill the code when the backend handed it to us.
   useEffect(() => {
@@ -186,7 +193,7 @@ export default function VerifyScreen() {
             )}
           </Pressable>
 
-          {late && !code && !devCode ? (
+          {showLate ? (
             <View style={styles.late} accessibilityLiveRegion="polite">
               <Text style={styles.lateTitle}>No code yet?</Text>
               <Text style={styles.lateText}>1. Your rider application is not approved yet, or you have not applied.</Text>

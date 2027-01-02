@@ -43,6 +43,10 @@ it('translates screens and message boxes, and leaves values alone', async () => 
   expect(app.t('Earnings')).toMatch(telugu);
   expect(app.localProps('Text', { children: 'Earnings' }).children).toMatch(telugu);
   expect(app.localProps('Text', { translate: 'no', children: 'Earnings' }).children).toBe('Earnings');
+  // Telugu is taller than an English line height; English and the style itself stay as they are.
+  const style = { fontSize: 13, lineHeight: 18 };
+  expect(app.localProps('Text', { style, children: 'Earnings' }).style).toEqual([style, { lineHeight: undefined, letterSpacing: undefined }]);
+  expect(app.localProps('Text', { style, translate: 'no', children: 'Earnings' }).style).toBe(style);
   const press = () => {};
   h.Alert.alert('Earnings', undefined, [{ text: 'Cancel', style: 'cancel', onPress: press }]);
   expect(h.shown[0]![0]).toMatch(telugu);

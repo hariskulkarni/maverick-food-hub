@@ -65,7 +65,7 @@ export default function AppLayout() {
   }, [token, loading]);
 
   // Watch the pool for brand-new orders. Returns the freshest one + an ack.
-  const { newOrder, ack } = usePoolWatcher(!!token && !loading && online);
+  const { newOrder, ack, viewed } = usePoolWatcher(!!token && !loading && online);
 
   // Watch for batch invitations (mid-delivery offers). Poll runs every 3s.
   const batch = useBatchInvitations(!!token && !loading && online);
@@ -91,13 +91,15 @@ export default function AppLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.primaryText,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        // Five labels in one row: larger ones get cut off.
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen
@@ -152,7 +154,7 @@ export default function AppLayout() {
       visible={!!popupOrder}
       order={popupOrder}
       onView={() => {
-        ack();
+        viewed();
         // Jump to the pool tab so the rider can claim it.
         router.push('/pool');
       }}

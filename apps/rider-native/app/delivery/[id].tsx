@@ -881,6 +881,9 @@ export default function DeliveryScreen() {
               </Pressable>
 
               <Text style={styles.otpTitle}>Confirm hand-over</Text>
+              {o.paidOnline ? null : (
+                <Text style={styles.cashFirst}>Take {rupees(o.total)} in cash before you enter the code.</Text>
+              )}
               <Text style={styles.otpHint}>
                 Ask the customer for their delivery code and enter it below.
               </Text>
@@ -949,6 +952,8 @@ export default function DeliveryScreen() {
               </Text>
             </Pressable>
           ) : null}
+          {/* Apart from the buttons above: nobody should hit SOS by mistake. */}
+          <View style={{ height: spacing.lg }} />
           <SosButton assignmentId={assignment.id} />
         </ScrollView>
 
@@ -1391,6 +1396,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   demoHintText: { fontSize: font.size.sm, color: colors.text },
+  cashFirst: { marginTop: spacing.xs, fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.warningText },
   demoHintCode: { fontWeight: font.weight.bold, color: colors.onPrimarySoft },
   otpInput: {
     marginTop: spacing.md,

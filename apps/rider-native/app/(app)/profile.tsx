@@ -346,12 +346,12 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
               ) : null}
-            </View>
-            <View style={styles.identityBadges}>
-              <View style={styles.riderPill}>
-                <Text style={styles.riderPillText}>RIDER</Text>
+              <View style={styles.identityBadges}>
+                <View style={styles.riderPill}>
+                  <Text style={styles.riderPillText}>RIDER</Text>
+                </View>
+                {tier ? <TierBadge tier={tier} size="sm" /> : null}
               </View>
-              {tier ? <TierBadge tier={tier} size="sm" /> : null}
             </View>
           </View>
 
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
     fontWeight: font.weight.bold,
     letterSpacing: 1.5,
   },
-  identityBadges: { alignItems: 'flex-end', gap: 6 },
+  identityBadges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: spacing.sm },
 
   toolList: {
     backgroundColor: colors.card,

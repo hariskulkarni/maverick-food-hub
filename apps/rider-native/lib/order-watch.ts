@@ -91,8 +91,9 @@ async function look(token: string): Promise<string[]> {
     const assignments = await get<Assignment>('/api/rider/assignments');
     if (!assignments || asked !== duty) return [];
     const rings = noteAssignments(assignments);
-    // With the app open its own pop-up shows the pool (lib/use-pool-watcher.ts).
-    if (AppState.currentState !== 'active') {
+    // With the app open its own pop-up shows the pool (lib/use-pool-watcher.ts). Android plays one alert at a
+    // time: a pool alert would end the alarm of an assigned order, so the pool waits for the next look.
+    if (AppState.currentState !== 'active' && rings.length === 0) {
       const pool = await get<PoolOrder>('/api/rider/pool');
       if (pool && (await notePool(pool)).length > 0 && !delivering(assignments) && asked === duty) alarm?.pool();
     }

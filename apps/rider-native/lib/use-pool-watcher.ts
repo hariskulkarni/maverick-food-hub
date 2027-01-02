@@ -14,8 +14,10 @@ const POLL_MS = 10_000;
 export interface PoolWatcher {
   /** The brand-new pool order to popup (or null when nothing pending). */
   newOrder: PoolOrder | null;
-  /** Clear `newOrder` once the popup has been dismissed or viewed. */
+  /** Dismissed: on to the next one. */
   ack: () => void;
+  /** The rider goes to the list, which shows them all: no more pop-ups over it. */
+  viewed: () => void;
 }
 
 let look: (() => void) | null = null;
@@ -30,16 +32,23 @@ export function usePoolWatcher(enabled: boolean): PoolWatcher {
   const [newOrder, setNewOrder] = useState<PoolOrder | null>(null);
   const queue = useRef<PoolOrder[]>([]);
   const ack = useCallback(() => setNewOrder(queue.current.shift() ?? null), []);
+  const viewed = useCallback(() => {
+    queue.current = [];
+    setNewOrder(null);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
     let over = false;
     const tick = async () => {
       if (AppState.currentState !== 'active') return; // then the background does it
-      const fresh = await api.pool().then(notePool).catch(() => []);
-      if (over || fresh.length === 0) return;
-      queue.current.push(...fresh);
-      setNewOrder((current) => current ?? queue.current.shift() ?? null);
+      const pool = await api.pool().catch(() => null);
+      const fresh = pool ? await notePool(pool).catch(() => []) : [];
+      if (over || !pool) return;
+      // An order that another rider claimed leaves the pop-up and the queue.
+      const there = (o: PoolOrder) => pool.some((p) => p.orderId === o.orderId);
+      queue.current = [...queue.current, ...fresh].filter(there);
+      setNewOrder((current) => (current && there(current) ? current : queue.current.shift() ?? null));
     };
     look = () => void tick();
     look();
@@ -53,5 +62,5 @@ export function usePoolWatcher(enabled: boolean): PoolWatcher {
     };
   }, [enabled]);
 
-  return { newOrder, ack };
+  return { newOrder, ack, viewed };
 }

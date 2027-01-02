@@ -224,7 +224,7 @@ export default function HelpScreen() {
         ) : (
           categories.map((c) => (
             <View key={c.slug}>
-              <Text style={styles.sectionLabel}>{c.title.toUpperCase()}</Text>
+              <Text style={styles.sectionLabel}>{c.title}</Text>
               <View style={styles.card}>
                 {c.articles.map((a, i) => (
                   <Pressable accessibilityRole="button"
@@ -290,6 +290,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   sectionLabel: {
+    textTransform: 'uppercase',
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
     fontSize: font.size.xs,

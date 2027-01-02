@@ -143,7 +143,7 @@ function AssignmentCard({ a }: { a: Assignment }) {
               {o.branch?.restaurantName ?? o.branch?.name ?? 'Restaurant'}
             </Text>
             {o.branch?.restaurantName && o.branch?.name ? (
-              <Text style={styles.routeSub} numberOfLines={1}>
+              <Text style={styles.routeSub} numberOfLines={2}>
                 {o.branch.name}
               </Text>
             ) : null}
@@ -511,14 +511,6 @@ export default function DashboardScreen() {
         ) : null}
         {me?.dedicatedAskedBy ? <DedicatedQuestion key={me.dedicatedAskedBy.id} restaurant={me.dedicatedAskedBy} onDone={load} /> : null}
 
-        {/* Surge — renders nothing when there's no live surge */}
-        <View style={styles.surgeSlot}>
-          <SurgeBanner />
-        </View>
-
-        {/* Required training — renders nothing when all required modules are certified */}
-        <TrainingBanner />
-
         {/* Online toggle */}
         <View
           style={[
@@ -546,7 +538,7 @@ export default function DashboardScreen() {
             onValueChange={toggleOnline}
             disabled={toggling || !!me?.paused}
             accessibilityLabel="Online"
-            trackColor={{ false: colors.border, true: colors.success }}
+            trackColor={{ false: colors.textMuted, true: colors.success }}
             thumbColor={colors.white}
           />
         </View>
@@ -580,11 +572,6 @@ export default function DashboardScreen() {
           </Pressable>
         ) : null}
 
-        {/* Break mode — pause pings without going offline */}
-        <View style={styles.breakSlot}>
-          <BreakModeCard />
-        </View>
-
         {/* Current delivery */}
         <Text style={styles.sectionLabel}>{assignments.length > 1 ? 'CURRENT DELIVERIES' : 'CURRENT DELIVERY'}</Text>
         {assignments.length > 1 ? <StopList assignments={assignments} rider={position} /> : null}
@@ -608,6 +595,21 @@ export default function DashboardScreen() {
             </Text>
           </View>
         )}
+
+        {/* Surge — renders nothing when there's no live surge */}
+        <View style={styles.surgeSlot}>
+          <SurgeBanner />
+        </View>
+
+        {/* Required training — renders nothing when all required modules are certified */}
+        <TrainingBanner />
+
+        {/* Break mode — pause pings without going offline */}
+        {online ? (
+          <View style={styles.breakSlot}>
+            <BreakModeCard />
+          </View>
+        ) : null}
 
         {/* Quick actions */}
         <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
@@ -777,7 +779,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 
-  surgeSlot: { marginBottom: spacing.md },
+  surgeSlot: { marginTop: spacing.lg, marginBottom: spacing.md },
   breakSlot: { marginTop: spacing.md },
 
   quickRow: {

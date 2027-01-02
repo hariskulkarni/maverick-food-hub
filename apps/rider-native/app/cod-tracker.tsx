@@ -212,7 +212,7 @@ export default function CodTrackerScreen() {
           ) : (
             sections.map((section) => (
               <View key={section.title}>
-                <Text style={styles.sectionLabel}>{section.title.toUpperCase()}</Text>
+                <Text style={styles.sectionLabel}>{section.title}</Text>
                 <View style={styles.list}>
                   {section.items.map((c) => {
                     const meta = metaOf(c);
@@ -322,6 +322,7 @@ const styles = StyleSheet.create({
   },
 
   sectionLabel: {
+    textTransform: 'uppercase',
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
     fontSize: font.size.xs,

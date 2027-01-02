@@ -202,9 +202,9 @@ export function BreakModeCard({
       ) : (
         <Pressable accessibilityRole="button"
           onPress={() => setPicking(true)}
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}
+          style={({ pressed }) => [styles.startBtn, pressed && styles.startBtnPressed]}
         >
-          <Text style={styles.primaryBtnText}>Take a break</Text>
+          <Text style={styles.startBtnText}>Take a break</Text>
         </Pressable>
       )}
     </View>
@@ -256,6 +256,11 @@ const styles = StyleSheet.create({
     fontSize: font.size.sm,
     color: colors.textMuted,
   },
+
+  // Quiet on purpose: on Home the order is the main thing.
+  startBtn: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.primaryText, alignItems: 'center', justifyContent: 'center' },
+  startBtnPressed: { backgroundColor: colors.primarySoft },
+  startBtnText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.primaryText },
 
   chipRow: { flexDirection: 'row', gap: spacing.sm },
   durationChip: {
