@@ -105,12 +105,11 @@ describe('getConfigInherited', () => {
     expect(await getConfigInherited('solo', 'PHONEPE')).toBeNull();
   });
 
-  it('treats an undecryptable blob as absent and keeps walking', async () => {
+  it('does not use the parent’s account when the outlet’s own keys cannot be read', async () => {
     world({ child: { parentId: 'parent', config: { clientId: 'CORRUPT' } }, parent: { config: { clientId: 'PARENT' } } });
     crypto.decryptJSON.mockImplementationOnce(() => {
       throw new Error('bad key');
     });
-    const got = await getConfigInherited('child', 'PHONEPE');
-    expect(got?.ownerRestaurantId).toBe('parent');
+    await expect(getConfigInherited('child', 'PHONEPE')).rejects.toThrow(/child cannot be used/);
   });
 });

@@ -329,7 +329,7 @@ export async function releaseFile(release: AppRelease): Promise<Response | null>
   const headers = new Headers({
     'Content-Type': APK_MIME,
     'Content-Disposition': `attachment; filename="${downloadFileName(release)}"`,
-    'Content-Length': String(file!.size),
+    'Content-Length': String(file!.size), // Next drops it from a streamed answer: clients must not count on it
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
   });

@@ -14,7 +14,7 @@
 import crypto from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { isPrivateRef, storage } from './storage';
+import { isPrivateRef, logReadError, storage } from './storage';
 
 export const KYC_FILE_URL_TTL_SECONDS = 15 * 60;
 
@@ -46,7 +46,7 @@ export function verifyKycFileSig(docId: string, expRaw: string | null, sig: stri
 export async function readKycFile(fileUrl: string): Promise<Buffer | null> {
   if (isPrivateRef(fileUrl)) return storage().getPrivate(fileUrl);
   if (fileUrl.startsWith('/uploads/rider-kyc/') && !fileUrl.includes('..')) {
-    return fs.readFile(path.join(process.cwd(), 'public', fileUrl)).catch(() => null);
+    return fs.readFile(path.join(process.cwd(), 'public', fileUrl)).catch(logReadError);
   }
   return null;
 }

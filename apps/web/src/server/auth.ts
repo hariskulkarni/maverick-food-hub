@@ -125,7 +125,9 @@ export const authConfig: NextAuthConfig = {
           try {
             const { grantSignupBonus } = await import('./signup-bonus');
             await grantSignupBonus(user.id, { phone });
-          } catch {}
+          } catch (e) {
+            log.error({ userId: user.id, err: (e as Error).message }, 'signup bonus not granted');
+          }
         }
         return { id: user.id, name: user.name ?? null, email: user.email ?? null };
       }
@@ -171,7 +173,9 @@ export const authConfig: NextAuthConfig = {
           try {
             const { grantSignupBonus } = await import('./signup-bonus');
             await grantSignupBonus(user.id, { phone });
-          } catch { /* bonus best-effort */ }
+          } catch (e) {
+            log.error({ userId: user.id, err: (e as Error).message }, 'signup bonus not granted');
+          }
         }
         return { id: user.id, name: user.name ?? null, email: user.email ?? null };
       }
@@ -390,7 +394,9 @@ export const authConfig: NextAuthConfig = {
         try {
           const { grantSignupBonus } = await import('./signup-bonus');
           await grantSignupBonus(created.id, { phone: null, ipAddress: null });
-        } catch {}
+        } catch (e) {
+          log.error({ userId: created.id, err: (e as Error).message }, 'signup bonus not granted');
+        }
         return true;
       }
       return true;

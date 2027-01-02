@@ -80,7 +80,9 @@ export function readRazorpayRow(row: Pick<IntegrationCredential, 'configEncrypte
       current: { keyId: c.keyId, keySecret: c.keySecret, webhookSecret: c.webhookSecret ?? '' },
       history: _history ? (JSON.parse(_history) as KeySet[]) : [],
     };
-  } catch {
+  } catch (e) {
+    // Name only: the message of a JSON error quotes the decrypted text.
+    log.error({ err: (e as Error).name }, 'razorpay: a stored key record cannot be read');
     return null;
   }
 }
