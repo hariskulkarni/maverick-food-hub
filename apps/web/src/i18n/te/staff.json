@@ -458,6 +458,7 @@
  "Karza request timed out after 6s": "Karza 6 సెకన్లలో జవాబు ఇవ్వలేదు",
  "Karza returned status code {0}": "Karza స్టేటస్ కోడ్ {0} ఇచ్చింది",
  "Karza upstream {0}": "Karza సర్వర్ సమస్య: {0}",
+ "Kitchen app": "కిచెన్ యాప్",
  "Kitchen staff": "కిచెన్ స్టాఫ్",
  "LLM generation failed": "AI రిప్లై తయారు చేయలేకపోయింది",
  "LLM test failed": "LLM టెస్ట్ ఫెయిల్ అయింది",

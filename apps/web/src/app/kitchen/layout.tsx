@@ -20,6 +20,7 @@ export default async function KitchenLayout({ children }: { children: React.Reac
         <span className="hidden text-xs text-muted-foreground sm:inline">Kitchen</span>
         <Link href="/kitchen/menu" className="ml-auto text-sm font-medium text-muted-foreground hover:text-foreground">Sold out</Link>
         <Link href="/kitchen/training" className="text-sm font-medium text-muted-foreground hover:text-foreground">Training</Link>
+        <Link href="/download/kitchen-app" className="text-sm font-medium text-muted-foreground hover:text-foreground">Get the Android app</Link>
         <Link href="/kitchen/help" className="text-sm text-muted-foreground hover:text-foreground">Help</Link>
         <LanguageSwitch />
         <span className="hidden min-w-0 text-sm truncate sm:inline" translate="no">{session.user.name}</span>

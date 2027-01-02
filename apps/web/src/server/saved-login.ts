@@ -1,6 +1,6 @@
 /**
  * Saved login of the Flavrly Admin app: after one sign-in with password and authenticator, an unlock on the phone is
- * enough to get a new session.
+ * enough to get a new session. The Flavrly Kitchen app has one too, without an unlock: each tablet its own.
  *
  * It is not a thing of its own but a hash on the phone's UserSession row. Whatever revokes that row ends the saved
  * login with it: sign-out, "terminate", another phone, a new password, role, authenticator or suspension. When the
@@ -15,7 +15,7 @@ import { getPlatformSecurity, ipMatchesAllowlist } from './2fa';
 import { audit } from './audit';
 import { alertSuperAdminSignIn, type SignInMeta } from './auth/signin-alert';
 import { prisma } from './db';
-import { ADMIN_APP_CLIENT, ADMIN_APP_ROLES, appSessionEnd, lockUser, RENEWED, revokeSession } from './sessions';
+import { ADMIN_APP_CLIENT, ADMIN_APP_ROLES, appSessionEnd, KITCHEN_APP_CLIENT, lockUser, RENEWED, revokeSession } from './sessions';
 import { isBreakGlassEmail } from './user-totp';
 
 /** Id of the sign-in provider: POST /api/auth/callback/saved-login. */
@@ -24,12 +24,15 @@ export const SAVED_LOGIN = 'saved-login';
 export const SAVED_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
+const rolesOf = (client: string | null): readonly Role[] =>
+  client === ADMIN_APP_CLIENT ? ADMIN_APP_ROLES : client === KITCHEN_APP_CLIENT ? [Role.KITCHEN] : [];
+
 type Account = Pick<User, 'email' | 'role' | 'suspendedAt' | 'deletedAt' | 'totpEnabledAt' | 'mustChangePassword'>;
 /** Why this account may have no saved login: the gates of the sign-in with a password. */
-function refusal(u: Account, signedInAt: Date): string | null {
+function refusal(u: Account, signedInAt: Date, client: string | null): string | null {
   return u.deletedAt ? 'deleted'
     : u.suspendedAt ? 'suspended'
-    : !ADMIN_APP_ROLES.includes(u.role) ? 'role'
+    : !rolesOf(client).includes(u.role) ? 'role'
     : u.mustChangePassword ? 'must_change_password'
     : isBreakGlassEmail(u.email) ? 'breakglass' // never proved an authenticator
     : !u.totpEnabledAt || u.totpEnabledAt > signedInAt ? 'totp_not_enrolled' // or set up anew since
@@ -43,10 +46,10 @@ async function networkRefused(role: Role, ip: string | null): Promise<boolean> {
   return !sec || (!!sec.allowlist?.length && (!ip || !ipMatchesAllowlist(ip, sec.allowlist)));
 }
 
-/** Gives the phone of session `sid` a saved login, or replaces its present one. False when it may have none. */
-export async function enableSavedLogin(sid: string, token: string, meta: SignInMeta): Promise<boolean> {
+/** Gives the phone of session `sid` a saved login, or replaces its present one. False when it may have none, or is not of the app `client`. */
+export async function enableSavedLogin(sid: string, token: string, meta: SignInMeta, client = ADMIN_APP_CLIENT): Promise<boolean> {
   const row = await prisma.userSession.findUnique({ where: { id: sid }, include: { user: true } });
-  if (!row?.signedInAt || row.client !== ADMIN_APP_CLIENT || refusal(row.user, row.signedInAt)) return false;
+  if (!row?.signedInAt || row.client !== client || refusal(row.user, row.signedInAt, client)) return false;
   const { count } = await prisma.userSession.updateMany({ where: { id: sid, revokedAt: null }, data: { savedHash: hash(token), usedAt: new Date() } });
   if (!count) return false;
   await audit('auth.saved_login.create', { ...meta, actorId: row.userId, actorRole: row.user.role, entityType: 'User', entityId: row.userId }).catch(() => {});
@@ -79,13 +82,13 @@ export async function exchangeSavedLogin(token: string, next: string, meta: Sign
     await lockUser(tx, known.userId);
     const row = await tx.userSession.findUnique({ where, include: { user: true } });
     if (!row?.signedInAt) return { why: 'unknown' };
-    const { user, userId, signedInAt } = row;
+    const { user, userId, signedInAt, client } = row;
     const live = !row.revokedAt ? row
       // All rows since one full sign-in are one saved login.
-      : row.revokedReason === RENEWED ? await tx.userSession.findFirst({ where: { userId, client: ADMIN_APP_CLIENT, signedInAt, revokedAt: null } })
+      : row.revokedReason === RENEWED ? await tx.userSession.findFirst({ where: { userId, client, signedInAt, revokedAt: null } })
       : null;
     if (!live) return { why: 'revoked', user };
-    const why = live !== row && live.savedHash !== hash(next) ? 'reused' : +appSessionEnd(live) <= +now ? 'expired' : refusal(user, signedInAt);
+    const why = live !== row && live.savedHash !== hash(next) ? 'reused' : +appSessionEnd(live) <= +now ? 'expired' : refusal(user, signedInAt, client);
     if (why) {
       await tx.userSession.update({ where: { id: live.id }, data: { revokedAt: now, revokedReason: `saved_login_${why}` } });
       return { why, user };
@@ -98,7 +101,7 @@ export async function exchangeSavedLogin(token: string, next: string, meta: Sign
     await alertSuperAdminSignIn(user, meta, false);
     await tx.userSession.update({ where: { id: row.id }, data: { revokedAt: now, revokedReason: RENEWED } });
     const created = await tx.userSession.create({
-      data: { userId, client: ADMIN_APP_CLIENT, userAgent: meta.userAgent, ipAddress: meta.ipAddress, signedInAt, usedAt: now, savedHash: hash(next) },
+      data: { userId, client, userAgent: meta.userAgent, ipAddress: meta.ipAddress, signedInAt, usedAt: now, savedHash: hash(next) },
     });
     return { user, sid: created.id };
   });

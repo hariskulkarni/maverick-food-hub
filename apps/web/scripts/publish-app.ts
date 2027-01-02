@@ -1,6 +1,6 @@
 /**
  * Publishes an Android build on the website. Run by .github/workflows/publish-app.yml through scripts/server-ops.sh:
- *   publish-app.ts <admin|rider> <version name> <version code> <oldest supported code> <sha256> <notes, base64>  < app.apk
+ *   publish-app.ts <admin|rider|kitchen> <version name> <version code> <oldest supported code> <sha256> <notes, base64>  < app.apk
  * Same storage, rules and audit entries as /platform/app-releases. Running it again with the same build changes nothing.
  */
 import { existsSync, rmSync } from 'node:fs';
@@ -13,7 +13,7 @@ async function main() {
   const [app = '', versionName = '', code = '', min = '', sha256 = '', notes = ''] = process.argv.slice(2);
   const versionCode = Number(code);
   const minSupportedVersionCode = Number(min);
-  if (!/^(admin|rider)$/.test(app) || !/^\d+(\.\d+){1,3}$/.test(versionName) || !(versionCode > 0) || !(minSupportedVersionCode > 0)
+  if (!/^(admin|rider|kitchen)$/.test(app) || !/^\d+(\.\d+){1,3}$/.test(versionName) || !(versionCode > 0) || !(minSupportedVersionCode > 0)
     || minSupportedVersionCode > versionCode || !/^[0-9a-f]{64}$/.test(sha256)) throw new Error('Bad arguments.');
   const { prisma } = await import('../src/server/db');
   const { activateRelease, storeApkStream } = await import('../src/server/app-releases');

@@ -39,3 +39,6 @@ export const CANCELLED_STATUSES = ['CANCELLED', 'CANCELLED_BY_CUSTOMER', 'CANCEL
 export function isCancelledStatus(status: string): boolean {
   return (CANCELLED_STATUSES as readonly string[]).includes(status);
 }
+
+/** How the kitchen app knows an order that no person accepted: nobody has heard of it yet. */
+export const AUTO_ACCEPT_NOTE = 'Auto-accepted (restaurant setting)';

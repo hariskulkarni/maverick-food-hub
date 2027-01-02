@@ -50,6 +50,7 @@ import { isCancelStatus, isPgPrepayOrder, settlePgOrderOnCancel } from './pg/ord
 import { debitWalletForOrder, redeemPointsForOrder, releaseOrderBenefitsOnCancel, takeBackEarnedPoints } from './order-benefits';
 import { predictPrepMinutes } from './dispatch/prep';
 import { cookingStartsAt, prepChoice } from '@/lib/prep-time';
+import { AUTO_ACCEPT_NOTE } from '@/lib/order-actions';
 import { enqueueNovaryqCancel, enqueueNovaryqComplete, enqueueNovaryqPush } from './novaryq/push';
 
 // State machine. Cancellation is allowed from any pre-delivery state into the
@@ -829,7 +830,7 @@ export async function maybeAutoAccept(orderId: string, restaurantId: string, act
   if (order?.status !== OrderStatus.RECEIVED) return;
   await transitionOrder(orderId, OrderStatus.ACCEPTED, {
     actorId,
-    note: 'Auto-accepted (restaurant setting)'
+    note: AUTO_ACCEPT_NOTE
   });
 }
 

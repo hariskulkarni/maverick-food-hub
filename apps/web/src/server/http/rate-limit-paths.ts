@@ -23,3 +23,9 @@ export function isAuthRateLimitPath(p: string): boolean {
 export function isSharedIpAuthPath(p: string): boolean {
   return /^\/api\/(auth\/(otp|signout|signin\/google|callback\/(phone-otp|msg91-widget|phone-link|google))|customer\/phone|rider\/auth|rider\/web)(\/|$)/.test(p);
 }
+
+/**
+ * Asked every 5 seconds by each kitchen tablet, and many kitchens can share one mobile IP: an order alarm must not go
+ * quiet because of the neighbours. The route has its own limits, per tablet and per IP for the signed-out.
+ */
+export const isPerTabletPath = (p: string): boolean => p === '/api/app/kitchen/alerts';

@@ -9,8 +9,8 @@ export function describeUserAgent(ua: string | null | undefined): string {
   const s = ua;
 
   // "FlavrlyAdmin/1.0.0 (Android 15; Pixel 9)"
-  const app = s.match(/^FlavrlyAdmin\/\S+ \((.*?); (.*)\)$/);
-  if (app) return `Flavrly Admin app on ${app[2]} (${app[1].trim()})`;
+  const app = s.match(/^Flavrly(Admin|Kitchen)\/\S+ \((.*?); (.*)\)$/);
+  if (app) return `Flavrly ${app[1]} app on ${app[3]} (${app[2].trim()})`;
 
   // Browser (most specific first).
   let browser = '';

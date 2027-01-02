@@ -5,7 +5,7 @@
  * normal per-IP + per-user limits instead.
  */
 import { describe, it, expect } from 'vitest';
-import { isAuthRateLimitPath, isSharedIpAuthPath } from '@/server/http/rate-limit-paths';
+import { isAuthRateLimitPath, isPerTabletPath, isSharedIpAuthPath } from '@/server/http/rate-limit-paths';
 
 describe('isAuthRateLimitPath', () => {
   it('credential endpoints are in the strict tier', () => {
@@ -28,5 +28,9 @@ describe('isAuthRateLimitPath', () => {
     for (const p of ['/api/platform/users/u1/reset-password', '/api/platform/users/u1/admin', '/api/platform/security/totp/verify', '/api/platform/users/u1/reset-totp']) {
       expect(isAuthRateLimitPath(p)).toBe(false);
     }
+  });
+  it('only the order alarm of the kitchen tablets is not counted per IP', () => {
+    expect(isPerTabletPath('/api/app/kitchen/alerts')).toBe(true);
+    for (const p of ['/api/app/kitchen/saved-login', '/api/app/kitchen/alerts/x', '/api/app/admin/alerts']) expect(isPerTabletPath(p)).toBe(false);
   });
 });

@@ -23,7 +23,7 @@ async function seed() {
   return {
     gone: {
       notificationLog: [await note(OLD)],
-      userSession: [await session({}), await session({ client: 'rider-app', revokedAt: OLD })],
+      userSession: [await session({}), await session({ client: 'rider-app', revokedAt: OLD }), await session({ client: 'kitchen-app' })],
       otpToken: [await otp(OLD)],
       otpAttempt: [await attempt(OLD)],
       passwordResetToken: [await reset(OLD)],
@@ -52,7 +52,7 @@ const left = async (rows: Seed['gone']) => {
 const sizes = (rows: Seed['gone']) => Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.length]));
 const payload = async (id: string) => (await prisma.paymentWebhookEvent.findUniqueOrThrow({ where: { id } })).rawPayload as Record<string, unknown>;
 const due = async () => Object.fromEntries((await previewDataRetention()).map((r) => [r.key, r.due]));
-const DUE = { messages: 1, sessions: 2, 'login-codes': 1, 'login-code-attempts': 1, 'password-resets': 1, 'gateway-messages': 3, 'kyc-replies': 1 };
+const DUE = { messages: 1, sessions: 3, 'login-codes': 1, 'login-code-attempts': 1, 'password-resets': 1, 'gateway-messages': 3, 'kyc-replies': 1 };
 
 beforeEach(async () => {
   await prisma.platformFlag.deleteMany({ where: { key: 'data-retention' } });
