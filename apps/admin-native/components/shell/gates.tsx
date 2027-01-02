@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, Txt, useFeedback, type IconName } from '@/components/ui';
 import { guard } from '@/lib/app-guard';
-import { lockOn, setUnlocked, useLock, useQuestion, useUnlocked } from '@/lib/app-lock';
+import { lockOn, setUnlocked, useLock, useLockLost, useQuestion, useUnlocked } from '@/lib/app-lock';
 import { openDownload, useAppUpdate } from '@/lib/app-update';
 import { dayClock } from '@/lib/format';
 import { openSavedLogin, touchSavedLogin, useSavedState, useSavedWho } from '@/lib/saved-login';
@@ -128,10 +128,18 @@ function EndNotice() {
   return null;
 }
 
+/** Without the lock nobody knows who holds the phone: only a full sign-in may choose a new one. */
+function LockLost() {
+  const { signOut } = useSession();
+  useEffect(() => { void signOut('This phone could not read your app lock, so you are signed out. Sign in with your password and choose a lock again.'); }, [signOut]);
+  return <FullPage icon="lock-closed-outline" title="Signing out" />;
+}
+
 export function LockGate({ children }: { children: ReactNode }) {
   const { c } = useTheme();
   const { me } = useSession();
   const lock = useLock();
+  const lost = useLockLost();
   const unlocked = useUnlocked();
   const saved = useSavedWho();
   const mine = !!me && lock?.user === me.id;
@@ -149,6 +157,7 @@ export function LockGate({ children }: { children: ReactNode }) {
   // that is open is a window too, and an ordinary view would lie below it.
   const [opened, setOpened] = useState(false);
   if (opened !== mine && !(mine && locked)) setOpened(mine);
+  if (me && lost) return <LockLost />;
   if (me && !mine) return <LockSetup user={me.id} onDone={() => setUnlocked(true)} />;
   if (locked && (!opened || !me)) return <LockScreen />;
   return (
@@ -170,7 +179,7 @@ export function UpdateGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const download = async () => {
     setBusy(true);
-    try { await openDownload(); } catch { toast('The download did not open. Check the internet and try again.', 'danger'); } finally { setBusy(false); }
+    try { if (!(await openDownload())) toast('The download address is not from Flavrly, so it was not opened. Tell the Flavrly team.', 'danger'); } catch { toast('The download did not open. Check the internet and try again.', 'danger'); } finally { setBusy(false); }
   };
   if (required && latest) {
     return (

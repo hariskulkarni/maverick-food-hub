@@ -1,4 +1,7 @@
 {
+  "Signing out": "సైన్ అవుట్ అవుతోంది",
+  "The download address is not from Flavrly, so it was not opened. Tell the Flavrly team.": "డౌన్‌లోడ్ అడ్రస్ Flavrly ది కాదు, కాబట్టి దాన్ని తెరవలేదు. Flavrly టీమ్‌కు చెప్పండి.",
+  "This phone could not read your app lock, so you are signed out. Sign in with your password and choose a lock again.": "ఈ ఫోన్ మీ యాప్ లాక్‌ను చదవలేకపోయింది, కాబట్టి మీరు సైన్ అవుట్ అయ్యారు. మీ పాస్‌వర్డ్‌తో సైన్ ఇన్ చేసి, మళ్లీ లాక్ ఎంచుకోండి.",
   "\"Choose at least\" is more than \"Choose at most\".": "\"కనీసం ఎంచుకోవాల్సినవి\" సంఖ్య \"గరిష్ఠంగా ఎంచుకోగలిగేవి\" కంటే ఎక్కువగా ఉంది.",
   "(max {0})": "(గరిష్టం {0})",
   "(no name)": "(పేరు లేదు)",
