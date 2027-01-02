@@ -14,7 +14,7 @@ describe('isAuthRateLimitPath', () => {
     }
   });
   it('customer and rider sign-in use the shared-IP tier; staff passwords never do', () => {
-    for (const p of ['/api/auth/otp', '/api/auth/otp/test-account', '/api/auth/callback/phone-otp', '/api/auth/callback/msg91-widget', '/api/customer/phone/verify', '/api/rider/auth/verify-otp', '/api/rider/web/session']) {
+    for (const p of ['/api/auth/otp', '/api/auth/otp/test-account', '/api/auth/callback/phone-otp', '/api/auth/callback/msg91-widget', '/api/auth/callback/saved-login', '/api/customer/phone/verify', '/api/rider/auth/verify-otp', '/api/rider/web/session']) {
       expect(isSharedIpAuthPath(p)).toBe(true);
     }
     for (const p of ['/api/auth/staff/precheck', '/api/auth/callback/email-password', '/api/auth/password/reset', '/api/account/change-password', '/api/auth/otpx']) {

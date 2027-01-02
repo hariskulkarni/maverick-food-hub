@@ -18,10 +18,11 @@ export function isAuthRateLimitPath(p: string): boolean {
  * phones share one IP. They get a higher per-IP cap and a short back-off in the
  * middleware. Guessing is stopped in server/otp.ts: a code takes 5 guesses in all,
  * parallel ones included, and the number is then locked for 30 minutes.
- * Staff password, authenticator and reset paths are NOT here.
+ * A saved login is a 256-bit token, which nobody guesses; a kitchen tablet must get back in although a neighbour
+ * on its IP is locked out. Staff password, authenticator and reset paths are NOT here.
  */
 export function isSharedIpAuthPath(p: string): boolean {
-  return /^\/api\/(auth\/(otp|signout|signin\/google|callback\/(phone-otp|msg91-widget|phone-link|google))|customer\/phone|rider\/auth|rider\/web)(\/|$)/.test(p);
+  return /^\/api\/(auth\/(otp|signout|signin\/google|callback\/(phone-otp|msg91-widget|phone-link|google|saved-login))|customer\/phone|rider\/auth|rider\/web)(\/|$)/.test(p);
 }
 
 /**
