@@ -77,7 +77,7 @@ export default function IncentivesScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -86,7 +86,7 @@ export default function IncentivesScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -116,7 +116,7 @@ export default function IncentivesScreen() {
           ) : (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="gift-outline" size={32} color={colors.primary} />
+                <Ionicons name="gift-outline" size={32} color={colors.primaryText} />
               </View>
               <Text style={styles.emptyTitle}>No incentives running right now</Text>
               <Text style={styles.emptyText}>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,

@@ -111,7 +111,7 @@ export function BreakModeCard({
   if (loading) {
     return (
       <View style={[styles.card, styles.cardLoading]}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryText} />
       </View>
     );
   }
@@ -132,7 +132,7 @@ export function BreakModeCard({
       <View style={[styles.card, styles.cardOnBreak]}>
         <View style={styles.headRow}>
           <View style={styles.iconBubbleWarn}>
-            <Ionicons name="pause" size={18} color={colors.warning} />
+            <Ionicons name="pause" size={18} color={colors.warningText} />
           </View>
           <View style={styles.headText}>
             <Text style={styles.title}>On a break</Text>
@@ -167,7 +167,7 @@ export function BreakModeCard({
     <View style={styles.card}>
       <View style={styles.headRow}>
         <View style={styles.iconBubble}>
-          <Ionicons name="cafe-outline" size={18} color={colors.primary} />
+          <Ionicons name="cafe-outline" size={18} color={colors.primaryText} />
         </View>
         <View style={styles.headText}>
           <Text style={styles.title}>Take a break</Text>
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
   durationChipText: {
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   cancelLink: {
     fontSize: font.size.sm,

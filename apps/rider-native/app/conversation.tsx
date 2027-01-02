@@ -172,7 +172,7 @@ export default function ConversationScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : error && !conversation && !isNewThread ? (
         <View style={styles.center}>
@@ -211,7 +211,7 @@ export default function ConversationScreen() {
                 <RefreshControl
                   refreshing={refreshing}
                   onRefresh={onRefresh}
-                  tintColor={colors.primary}
+                  tintColor={colors.primaryText}
                   colors={[colors.primary]}
                 />
               ) : undefined
@@ -324,14 +324,14 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     marginHorizontal: spacing.lg,
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   bubbleAuthor: {
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     marginBottom: 2,
   },
   bubbleText: {

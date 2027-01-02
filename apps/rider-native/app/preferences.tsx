@@ -134,12 +134,12 @@ export default function PreferencesScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader
         title="Delivery Preferences"
-        right={saving ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+        right={saving ? <ActivityIndicator size="small" color={colors.primaryText} /> : null}
       />
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : error && !prefs ? (
         <View style={styles.center}>
@@ -256,7 +256,7 @@ export default function PreferencesScreen() {
                     accessibilityLabel={`Remove ${zone}`}
                   >
                     <Text style={styles.zoneChipText}>{zone}</Text>
-                    <Ionicons name="close" size={14} color={colors.primary} />
+                    <Ionicons name="close" size={14} color={colors.primaryText} />
                   </Pressable>
                 ))}
               </View>
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
 
   errorText: {
     fontSize: font.size.sm,
-    color: colors.danger,
+    color: colors.dangerText,
     textAlign: 'center',
   },
   retryBtn: {
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   zoneChipText: {
     fontSize: font.size.sm,
     fontWeight: font.weight.semibold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   zonesEmpty: {
     marginTop: spacing.md,

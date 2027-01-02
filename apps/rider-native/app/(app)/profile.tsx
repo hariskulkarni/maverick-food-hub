@@ -48,7 +48,7 @@ function ToolRow({
       onPress={() => router.push(route as never)}
     >
       <View style={[styles.toolIcon, { backgroundColor: (tint ?? colors.primary) + '1a' }]}>
-        <Ionicons name={icon} size={20} color={tint ?? colors.primary} />
+        <Ionicons name={icon} size={20} color={tint ?? colors.primaryText} />
       </View>
       <View style={styles.toolText}>
         <Text style={styles.toolLabel}>{label}</Text>
@@ -61,9 +61,9 @@ function ToolRow({
 
 function statusColor(status: string): { bg: string; fg: string } {
   const s = status.toUpperCase();
-  if (s === 'VERIFIED' || s === 'APPROVED') return { bg: colors.successSoft, fg: colors.success };
-  if (s === 'REJECTED' || s === 'EXPIRED') return { bg: colors.dangerSoft, fg: colors.danger };
-  return { bg: '#fdf4e3', fg: colors.warning }; // PENDING / unknown
+  if (s === 'VERIFIED' || s === 'APPROVED') return { bg: colors.successSoft, fg: colors.successText };
+  if (s === 'REJECTED' || s === 'EXPIRED') return { bg: colors.dangerSoft, fg: colors.dangerText };
+  return { bg: '#fdf4e3', fg: colors.warningText }; // PENDING / unknown
 }
 
 /** Local-storage avatarUrls are relative ("/rider-avatars/..."); S3 ones are absolute. */
@@ -336,7 +336,7 @@ export default function ProfileScreen() {
                   <Ionicons
                     name={me.riderType === 'DEDICATED' ? 'restaurant' : 'globe-outline'}
                     size={13}
-                    color={colors.primary}
+                    color={colors.primaryText}
                   />
                   <Text style={styles.riderTypeText} numberOfLines={1}>
                     {me.riderType === 'DEDICATED'
@@ -387,7 +387,7 @@ export default function ProfileScreen() {
               }}
               hitSlop={8}
             >
-              <Ionicons name="pencil" size={14} color={colors.primary} />
+              <Ionicons name="pencil" size={14} color={colors.primaryText} />
               <Text style={styles.editLinkText}>Edit name</Text>
             </Pressable>
           )}
@@ -400,13 +400,13 @@ export default function ProfileScreen() {
         <Text style={styles.sectionLabel}>MY DOCUMENTS</Text>
         {gating && !gating.canGoOnline && gating.message ? (
           <View style={styles.gateCard}>
-            <Ionicons name="alert-circle" size={18} color={colors.danger} />
+            <Ionicons name="alert-circle" size={18} color={colors.dangerText} />
             <Text style={styles.gateText}>{gating.message}</Text>
           </View>
         ) : null}
         {kycLoading ? (
           <View style={styles.kycLoading}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryText} />
           </View>
         ) : docs.length === 0 && kycFailed ? (
           <Pressable style={styles.emptyCard} onPress={() => void loadKyc()} accessibilityRole="button">
@@ -454,7 +454,7 @@ export default function ProfileScreen() {
                       <Ionicons
                         name="eye-outline"
                         size={20}
-                        color={colors.primary}
+                        color={colors.primaryText}
                         style={styles.kycViewIcon}
                       />
                     ) : null}
@@ -472,7 +472,7 @@ export default function ProfileScreen() {
           style={({ pressed }) => [styles.kycUploadBtn, pressed && styles.kycRowPressed]}
           onPress={() => router.push('/kyc')}
         >
-          <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
+          <Ionicons name="cloud-upload-outline" size={18} color={colors.primaryText} />
           <Text style={styles.kycUploadText}>Upload or update documents</Text>
         </Pressable>
 
@@ -575,13 +575,13 @@ export default function ProfileScreen() {
           onPress={confirmDeletion}
           accessibilityRole="button"
         >
-          <Ionicons name="trash-outline" size={18} color={colors.danger} />
-          <Text style={[styles.kycUploadText, { color: colors.danger }]}>Delete my account and documents</Text>
+          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+          <Text style={[styles.kycUploadText, { color: colors.dangerText }]}>Delete my account and documents</Text>
         </Pressable>
 
         {/* Sign out */}
         <Pressable style={styles.signOut} onPress={confirmSignOut}>
-          <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+          <Ionicons name="log-out-outline" size={18} color={colors.dangerText} />
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>
 
@@ -682,11 +682,11 @@ const styles = StyleSheet.create({
   riderTypeText: {
     flexShrink: 1,
     fontSize: font.size.xs,
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
   },
   riderPill: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.ink,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.pill,
@@ -743,7 +743,7 @@ const styles = StyleSheet.create({
   },
   editLinkText: {
     fontSize: font.size.sm,
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
   },
   editActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
@@ -839,7 +839,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
     marginBottom: spacing.sm,
   },
-  gateText: { flex: 1, fontSize: font.size.sm, color: colors.danger, lineHeight: 20 },
+  gateText: { flex: 1, fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20 },
   kycUploadBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.card,
   },
-  kycUploadText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primary },
+  kycUploadText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
   emptyText: { fontSize: font.size.sm, color: colors.textMuted, lineHeight: 20 },
 
   signOut: {
@@ -868,7 +868,7 @@ const styles = StyleSheet.create({
   },
   signOutText: {
     fontSize: font.size.md,
-    color: colors.danger,
+    color: colors.dangerText,
     fontWeight: font.weight.semibold,
   },
   version: {

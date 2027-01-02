@@ -159,7 +159,7 @@ export default function HelpScreen() {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryText} colors={[colors.primary]} />
         }
       >
         <View style={styles.searchBox}>
@@ -174,7 +174,7 @@ export default function HelpScreen() {
             returnKeyType="search"
             accessibilityLabel="Search help articles"
           />
-          {searching ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+          {searching ? <ActivityIndicator size="small" color={colors.primaryText} /> : null}
         </View>
 
         {offlineSince ? (
@@ -215,7 +215,7 @@ export default function HelpScreen() {
           </View>
         ) : loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <ActivityIndicator size="large" color={colors.primaryText} />
           </View>
         ) : categories && categories.length === 0 ? (
           <Text style={styles.muted}>No help articles have been published yet.</Text>
@@ -243,7 +243,7 @@ export default function HelpScreen() {
         )}
 
         <Pressable style={({ pressed }) => [styles.supportBtn, pressed && styles.pressed]} onPress={() => router.push('/support')}>
-          <Ionicons name="chatbubbles-outline" size={18} color={colors.primary} />
+          <Ionicons name="chatbubbles-outline" size={18} color={colors.primaryText} />
           <Text style={styles.supportText}>Still stuck? Raise a support ticket</Text>
         </Pressable>
       </ScrollView>
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  langText: { color: colors.primary, fontWeight: font.weight.bold, fontSize: font.size.sm },
+  langText: { color: colors.primaryText, fontWeight: font.weight.bold, fontSize: font.size.sm },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -278,11 +278,11 @@ const styles = StyleSheet.create({
     height: 50,
   },
   searchInput: { flex: 1, fontSize: font.size.md, color: colors.text },
-  hl: { backgroundColor: colors.primarySoft, color: colors.primaryDark, fontWeight: font.weight.semibold },
+  hl: { backgroundColor: colors.primarySoft, color: colors.onPrimarySoft, fontWeight: font.weight.semibold },
   offline: {
     marginTop: spacing.md,
     backgroundColor: colors.warningSoft,
-    color: colors.warning,
+    color: colors.warningText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   errorBanner: {
     marginTop: spacing.md,
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -338,5 +338,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  supportText: { color: colors.primary, fontWeight: font.weight.semibold, fontSize: font.size.md },
+  supportText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.md },
 });

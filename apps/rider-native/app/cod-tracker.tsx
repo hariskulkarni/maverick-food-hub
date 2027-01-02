@@ -44,42 +44,42 @@ const STATUS_META: Record<CodStatus, StatusMeta> = {
   PENDING_COLLECTION: {
     label: 'To collect',
     bg: '#fdf4e3',
-    fg: colors.warning,
+    fg: colors.warningText,
     group: 'Still to collect',
     order: 0,
   },
   COLLECTED: {
     label: 'Collected',
     bg: colors.successSoft,
-    fg: colors.success,
+    fg: colors.successText,
     group: 'Cash in hand — deposit soon',
     order: 1,
   },
   PARTIAL_COLLECTED: {
     label: 'Partial',
     bg: '#fdf4e3',
-    fg: colors.warning,
+    fg: colors.warningText,
     group: 'Cash in hand — deposit soon',
     order: 1,
   },
   DEPOSIT_PENDING: {
     label: 'Deposit pending',
     bg: '#fdf4e3',
-    fg: colors.warning,
+    fg: colors.warningText,
     group: 'Cash in hand — deposit soon',
     order: 1,
   },
   MISMATCH: {
     label: 'Mismatch',
     bg: colors.dangerSoft,
-    fg: colors.danger,
+    fg: colors.dangerText,
     group: 'Needs attention',
     order: 2,
   },
   RECONCILED: {
     label: 'Reconciled',
     bg: colors.successSoft,
-    fg: colors.success,
+    fg: colors.successText,
     group: 'Settled',
     order: 3,
   },
@@ -155,7 +155,7 @@ export default function CodTrackerScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -164,7 +164,7 @@ export default function CodTrackerScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   rowDate: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 1 },
   rowMismatch: {
     fontSize: font.size.xs,
-    color: colors.danger,
+    color: colors.dangerText,
     marginTop: 2,
   },
   rowNotes: {

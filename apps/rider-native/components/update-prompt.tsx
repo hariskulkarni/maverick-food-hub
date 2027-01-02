@@ -33,7 +33,7 @@ export function UpdateBanner({ latest, onDismiss }: { latest: LatestRelease; onD
   return (
     <View style={[styles.bannerWrap, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
       <View style={styles.banner} accessibilityRole="alert">
-        <Ionicons name="arrow-down-circle" size={22} color={colors.primary} />
+        <Ionicons name="arrow-down-circle" size={22} color={colors.primaryText} />
         <Pressable style={styles.bannerBody} onPress={() => openDownload(latest)} accessibilityRole="button" accessibilityLabel={`Update available, version ${latest.versionName}. Tap to download.`}>
           <Text style={styles.bannerTitle}>Update available · v{latest.versionName}</Text>
           <Text style={styles.bannerText} numberOfLines={2}>
@@ -54,10 +54,10 @@ function SosButton() {
   if (activeAlert) {
     return (
       <View>
-        <Text style={{ color: colors.danger, marginBottom: 8 }}>{sosStatusText(activeAlert)}</Text>
+        <Text style={{ color: colors.dangerText, marginBottom: 8 }}>{sosStatusText(activeAlert)}</Text>
         <Pressable style={[styles.secondaryBtn, { borderColor: colors.danger }]} onPress={call112} accessibilityRole="button">
-          <Ionicons name="call" size={18} color={colors.danger} />
-          <Text style={[styles.secondaryText, { color: colors.danger }]}>Call 112</Text>
+          <Ionicons name="call" size={18} color={colors.dangerText} />
+          <Text style={[styles.secondaryText, { color: colors.dangerText }]}>Call 112</Text>
         </Pressable>
       </View>
     );
@@ -101,7 +101,7 @@ export function UpdateRequiredScreen({ latest, currentVersionName }: { latest: L
     <SafeAreaView style={styles.reqRoot}>
       <ScrollView contentContainerStyle={styles.reqScroll}>
         <View style={styles.reqIcon}>
-          <Ionicons name="cloud-download-outline" size={36} color={colors.primary} />
+          <Ionicons name="cloud-download-outline" size={36} color={colors.primaryText} />
         </View>
         <Text style={styles.reqTitle}>Update required</Text>
         <Text style={styles.reqBody}>
@@ -119,8 +119,8 @@ export function UpdateRequiredScreen({ latest, currentVersionName }: { latest: L
         <Text style={styles.emTitle}>Need help right now?</Text>
         {token ? <SosButton /> : null}
         <Pressable style={styles.secondaryBtn} onPress={() => Linking.openURL('tel:112')} accessibilityRole="button" accessibilityLabel="Call emergency services 112">
-          <Ionicons name="call" size={18} color={colors.danger} />
-          <Text style={[styles.secondaryText, { color: colors.danger }]}>Emergency · call 112</Text>
+          <Ionicons name="call" size={18} color={colors.dangerText} />
+          <Text style={[styles.secondaryText, { color: colors.dangerText }]}>Emergency · call 112</Text>
         </Pressable>
         {SUPPORT_PHONE ? (
           <Pressable style={styles.secondaryBtn} onPress={() => Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel="Call Flavrly rider support">

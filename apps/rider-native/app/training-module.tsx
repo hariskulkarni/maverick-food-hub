@@ -168,7 +168,7 @@ export default function TrainingModuleScreen() {
       <ScreenHeader title={mod?.title ?? 'Module'} />
 
       {loading && !mod ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.primaryText} /></View>
       ) : error && !mod ? (
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={40} color={colors.textMuted} />
@@ -202,7 +202,7 @@ export default function TrainingModuleScreen() {
 
           {certified && mod.status?.certificateCode ? (
             <View style={styles.certCard}>
-              <Ionicons name="ribbon" size={28} color={colors.success} />
+              <Ionicons name="ribbon" size={28} color={colors.successText} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.certTitle}>Flavrly certificate</Text>
                 <Text style={styles.certMeta}>
@@ -230,14 +230,14 @@ export default function TrainingModuleScreen() {
                     <Ionicons
                       name={done.has(l.id) ? 'checkmark-circle' : 'ellipse-outline'}
                       size={14}
-                      color={done.has(l.id) ? colors.success : step === i ? colors.primary : colors.textMuted}
+                      color={done.has(l.id) ? colors.successText : step === i ? colors.primaryText : colors.textMuted}
                     />
                     <Text style={[styles.stepText, step === i && styles.stepTextOn]}>{i + 1}</Text>
                   </Pressable>
                 ))}
                 {quiz ? (
                   <Pressable onPress={() => setStep(lessons.length)} style={[styles.stepChip, onQuiz && styles.stepChipOn]}>
-                    <Ionicons name={certified ? 'checkmark-circle' : 'help-circle-outline'} size={14} color={certified ? colors.success : onQuiz ? colors.primary : colors.textMuted} />
+                    <Ionicons name={certified ? 'checkmark-circle' : 'help-circle-outline'} size={14} color={certified ? colors.successText : onQuiz ? colors.primaryText : colors.textMuted} />
                     <Text style={[styles.stepText, onQuiz && styles.stepTextOn]}>Quiz</Text>
                   </Pressable>
                 ) : null}
@@ -252,7 +252,7 @@ export default function TrainingModuleScreen() {
                   ) : null}
                   {lesson.kind === 'VIDEO' && lesson.mediaUrl ? (
                     <Pressable style={styles.videoBtn} onPress={() => WebBrowser.openBrowserAsync(lesson.mediaUrl!).catch(() => {})}>
-                      <Ionicons name="play-circle" size={28} color={colors.primary} />
+                      <Ionicons name="play-circle" size={28} color={colors.primaryText} />
                       <Text style={styles.videoText}>Watch the video</Text>
                       <Ionicons name="open-outline" size={16} color={colors.textMuted} />
                     </Pressable>
@@ -262,12 +262,12 @@ export default function TrainingModuleScreen() {
 
                   {done.has(lesson.id) ? (
                     <View style={styles.doneRow}>
-                      <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                      <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                       <Text style={styles.doneText}>Done</Text>
                       {step + 1 < lessons.length || quiz ? (
                         <Pressable style={styles.secondaryBtn} onPress={() => setStep(step + 1)}>
                           <Text style={styles.secondaryBtnText}>Next</Text>
-                          <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+                          <Ionicons name="chevron-forward" size={16} color={colors.primaryText} />
                         </Pressable>
                       ) : null}
                     </View>
@@ -322,7 +322,7 @@ export default function TrainingModuleScreen() {
                                 accessibilityRole="radio"
                                 accessibilityState={{ selected: on }}
                               >
-                                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={18} color={on ? colors.primary : colors.textMuted} />
+                                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={18} color={on ? colors.primaryText : colors.textMuted} />
                                 <Text style={styles.optionText}>{opt}</Text>
                               </Pressable>
                             );
@@ -393,7 +393,7 @@ function Results({ quiz, result, answers, onRetake }: { quiz: NonNullable<Traini
   return (
     <View style={{ gap: spacing.md }}>
       <View style={[styles.resultBanner, result.passed ? { backgroundColor: colors.successSoft, borderColor: colors.success } : { backgroundColor: colors.dangerSoft, borderColor: colors.danger }]}>
-        <Ionicons name={result.passed ? 'ribbon' : 'close-circle'} size={30} color={result.passed ? colors.success : colors.danger} />
+        <Ionicons name={result.passed ? 'ribbon' : 'close-circle'} size={30} color={result.passed ? colors.successText : colors.dangerText} />
         <View style={{ flex: 1 }}>
           <Text style={styles.resultTitle}>{result.passed ? 'You passed! Certificate issued.' : 'Not passed this time'}</Text>
           <Text style={styles.resultMeta}>{result.correctCount}/{result.totalCount} correct · {result.scorePct}% (pass mark {result.passMarkPct}%)</Text>
@@ -403,11 +403,11 @@ function Results({ quiz, result, answers, onRetake }: { quiz: NonNullable<Traini
         const r = byId.get(q.id);
         return (
           <View key={q.id} style={styles.resultRow}>
-            <Ionicons name={r?.correct ? 'checkmark-circle' : 'close-circle'} size={18} color={r?.correct ? colors.success : colors.danger} />
+            <Ionicons name={r?.correct ? 'checkmark-circle' : 'close-circle'} size={18} color={r?.correct ? colors.successText : colors.dangerText} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.resultQ}>{i + 1}. {q.prompt}</Text>
               <Text style={styles.resultA}>Your answer: {answers[q.id] !== undefined ? q.options[answers[q.id]] : 'No answer'}</Text>
-              {r && r.correctIndex !== null && !r.correct ? <Text style={[styles.resultA, { color: colors.success }]}>Correct: {q.options[r.correctIndex]}</Text> : null}
+              {r && r.correctIndex !== null && !r.correct ? <Text style={[styles.resultA, { color: colors.successText }]}>Correct: {q.options[r.correctIndex]}</Text> : null}
               {r?.explanation ? <Text style={styles.resultExp}>{r.explanation}</Text> : null}
             </View>
           </View>
@@ -415,7 +415,7 @@ function Results({ quiz, result, answers, onRetake }: { quiz: NonNullable<Traini
       })}
       {!result.passed ? (
         <Pressable style={styles.secondaryBtnWide} onPress={onRetake}>
-          <Ionicons name="refresh" size={16} color={colors.primary} />
+          <Ionicons name="refresh" size={16} color={colors.primaryText} />
           <Text style={styles.secondaryBtnText}>Review lessons and retake</Text>
         </Pressable>
       ) : null}
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   errorText: { fontSize: font.size.sm, color: colors.textMuted, textAlign: 'center' },
   retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary },
-  retryBtnText: { color: colors.primary, fontWeight: font.weight.semibold, fontSize: font.size.sm },
+  retryBtnText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.sm },
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
   offline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.sm },
   offlineText: { flex: 1, fontSize: font.size.xs, color: colors.textMuted },
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   stepChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, minHeight: 36 },
   stepChipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   stepText: { fontSize: font.size.sm, color: colors.textMuted, fontWeight: font.weight.semibold },
-  stepTextOn: { color: colors.primary },
+  stepTextOn: { color: colors.primaryText },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.lg, gap: spacing.md, ...shadow.card },
   stepLabel: { fontSize: font.size.xs, fontWeight: font.weight.bold, color: colors.textMuted, letterSpacing: 1 },
   lessonTitle: { fontSize: font.size.lg, fontWeight: font.weight.bold, color: colors.text },
@@ -463,10 +463,10 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: colors.white, fontWeight: font.weight.bold, fontSize: font.size.md },
   btnDisabled: { opacity: 0.5 },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },
-  doneText: { flex: 1, fontSize: font.size.sm, color: colors.success, fontWeight: font.weight.semibold },
+  doneText: { flex: 1, fontSize: font.size.sm, color: colors.successText, fontWeight: font.weight.semibold },
   secondaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary },
   secondaryBtnWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingVertical: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary, minHeight: 48 },
-  secondaryBtnText: { color: colors.primary, fontWeight: font.weight.semibold, fontSize: font.size.sm },
+  secondaryBtnText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.sm },
   quizMeta: { fontSize: font.size.xs, color: colors.textMuted, marginTop: -spacing.sm },
   question: { gap: spacing.sm },
   questionText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text, lineHeight: 22 },
@@ -482,5 +482,5 @@ const styles = StyleSheet.create({
   resultQ: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.text },
   resultA: { fontSize: font.size.xs, color: colors.textMuted },
   resultExp: { fontSize: font.size.xs, color: colors.text, lineHeight: 17 },
-  actionError: { fontSize: font.size.sm, color: colors.danger, textAlign: 'center' },
+  actionError: { fontSize: font.size.sm, color: colors.dangerText, textAlign: 'center' },
 });

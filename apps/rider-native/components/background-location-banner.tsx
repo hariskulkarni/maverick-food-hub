@@ -21,7 +21,7 @@ export function BackgroundLocationBanner({
   return (
     <View style={styles.wrap} accessibilityRole="alert">
       <View style={styles.head}>
-        <Ionicons name="pause-circle-outline" size={20} color={colors.warning} />
+        <Ionicons name="pause-circle-outline" size={20} color={colors.warningText} />
         <Text style={styles.title}>Tracking pauses in the background</Text>
       </View>
       <Text style={styles.body}>

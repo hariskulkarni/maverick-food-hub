@@ -53,9 +53,9 @@ const PAYOUT_STATUS_LABEL: Record<Payout['status'], string> = {
 };
 
 function statusStyle(status: Payout['status']): { bg: string; fg: string } {
-  if (status === 'PAID') return { bg: colors.successSoft, fg: colors.success };
-  if (status === 'FAILED') return { bg: colors.dangerSoft, fg: colors.danger };
-  return { bg: '#fdf4e3', fg: colors.warning }; // REQUESTED / PROCESSING
+  if (status === 'PAID') return { bg: colors.successSoft, fg: colors.successText };
+  if (status === 'FAILED') return { bg: colors.dangerSoft, fg: colors.dangerText };
+  return { bg: '#fdf4e3', fg: colors.warningText }; // REQUESTED / PROCESSING
 }
 
 export default function PayoutsScreen() {
@@ -175,7 +175,7 @@ export default function PayoutsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <KeyboardAvoidingView
@@ -190,7 +190,7 @@ export default function PayoutsScreen() {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                tintColor={colors.primary}
+                tintColor={colors.primaryText}
                 colors={[colors.primary]}
               />
             }
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
   maxBtnText: {
     fontSize: 11,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 0.5,
   },
 

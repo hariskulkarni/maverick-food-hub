@@ -52,7 +52,7 @@ export default function AgreementScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title="Rider agreement" />
       {loading ? (
-        <ActivityIndicator style={styles.flex} size="large" color={colors.primary} />
+        <ActivityIndicator style={styles.flex} size="large" color={colors.primaryText} />
       ) : text ? (
         <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
           <Text translate="no" style={styles.heading}>{text.title}</Text>
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm, ...shadow.card },
   title: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   body: { fontSize: font.size.sm, color: colors.text, lineHeight: 21 },
-  link: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primary },
+  link: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
   actions: { padding: spacing.md, gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
   primary: { minHeight: 52, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
   primaryText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.white, textAlign: 'center' },

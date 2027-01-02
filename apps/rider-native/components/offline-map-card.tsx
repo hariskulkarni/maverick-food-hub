@@ -72,14 +72,14 @@ export function OfflineMapCard({ rider }: { rider: LatLng | null }) {
           disabled={!rider || percent != null}
           accessibilityRole="button"
         >
-          <Ionicons name="download-outline" size={20} color={colors.primaryDark} />
+          <Ionicons name="download-outline" size={20} color={colors.onPrimarySoft} />
           <Text style={styles.buttonText}>
             {percent != null ? `Saving on Wi-Fi: ${percent}%` : savedAt ? 'Save again here' : 'Save this area'}
           </Text>
         </Pressable>
         {savedAt && percent == null ? (
           <Pressable style={styles.delete} onPress={remove} accessibilityRole="button" accessibilityLabel="Delete the saved map">
-            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+            <Ionicons name="trash-outline" size={20} color={colors.dangerText} />
           </Pressable>
         ) : null}
       </View>
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   body: { fontSize: font.size.sm, color: colors.text },
-  error: { fontSize: font.size.sm, color: colors.danger },
+  error: { fontSize: font.size.sm, color: colors.dangerText },
   row: { flexDirection: 'row', gap: spacing.sm },
   button: {
     flex: 1,
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  buttonText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryDark },
+  buttonText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.onPrimarySoft },
   off: { opacity: 0.5 },
   delete: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

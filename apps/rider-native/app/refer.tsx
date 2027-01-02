@@ -37,10 +37,10 @@ import { IST } from '../lib/ist';
 import { rupees } from '../lib/money';
 
 const STATUS_STYLE: Record<ReferralStatus, { bg: string; fg: string; label: string }> = {
-  PENDING: { bg: '#fdf4e3', fg: colors.warning, label: 'Pending' },
-  SIGNED_UP: { bg: colors.primarySoft, fg: colors.primary, label: 'Signed up' },
-  QUALIFIED: { bg: colors.primarySoft, fg: colors.primaryDark, label: 'Qualified' },
-  REWARDED: { bg: colors.successSoft, fg: colors.success, label: 'Rewarded' },
+  PENDING: { bg: '#fdf4e3', fg: colors.warningText, label: 'Pending' },
+  SIGNED_UP: { bg: colors.primarySoft, fg: colors.primaryText, label: 'Signed up' },
+  QUALIFIED: { bg: colors.primarySoft, fg: colors.onPrimarySoft, label: 'Qualified' },
+  REWARDED: { bg: colors.successSoft, fg: colors.successText, label: 'Rewarded' },
 };
 
 const STEPS = [
@@ -152,7 +152,7 @@ export default function ReferScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
@@ -175,7 +175,7 @@ export default function ReferScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -215,7 +215,7 @@ export default function ReferScreen() {
                 style={[styles.stepRow, i === STEPS.length - 1 && styles.stepRowLast]}
               >
                 <View style={styles.stepIcon}>
-                  <Ionicons name={step.icon} size={20} color={colors.primary} />
+                  <Ionicons name={step.icon} size={20} color={colors.primaryText} />
                 </View>
                 <View style={styles.stepText}>
                   <Text style={styles.stepTitle}>
@@ -284,7 +284,7 @@ export default function ReferScreen() {
               style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
               onPress={() => setShowForm(true)}
             >
-              <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+              <Ionicons name="add-circle-outline" size={20} color={colors.primaryText} />
               <Text style={styles.addBtnText}>Add a referral</Text>
             </Pressable>
           )}
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   earnedValue: {
     fontSize: font.size.xl,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
 
   sectionLabel: {
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   addBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.md,
   },

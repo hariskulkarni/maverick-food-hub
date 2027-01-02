@@ -68,16 +68,16 @@ function badgeFor(doc: KycDoc | undefined): Badge {
   const d = daysUntil(doc.expiresOn);
   switch (doc.status) {
     case 'APPROVED':
-      if (d != null && d < 0) return { label: 'Expired', bg: colors.dangerSoft, fg: colors.danger };
+      if (d != null && d < 0) return { label: 'Expired', bg: colors.dangerSoft, fg: colors.dangerText };
       if (d != null && d <= EXPIRING_SOON_DAYS)
-        return { label: `Expires in ${d} day${d === 1 ? '' : 's'}`, bg: colors.warningSoft, fg: colors.warning };
-      return { label: 'Approved', bg: colors.successSoft, fg: colors.success };
+        return { label: `Expires in ${d} day${d === 1 ? '' : 's'}`, bg: colors.warningSoft, fg: colors.warningText };
+      return { label: 'Approved', bg: colors.successSoft, fg: colors.successText };
     case 'PENDING':
-      return { label: 'Pending review', bg: colors.warningSoft, fg: colors.warning };
+      return { label: 'Pending review', bg: colors.warningSoft, fg: colors.warningText };
     case 'REJECTED':
-      return { label: 'Rejected', bg: colors.dangerSoft, fg: colors.danger };
+      return { label: 'Rejected', bg: colors.dangerSoft, fg: colors.dangerText };
     case 'EXPIRED':
-      return { label: 'Expired', bg: colors.dangerSoft, fg: colors.danger };
+      return { label: 'Expired', bg: colors.dangerSoft, fg: colors.dangerText };
     default:
       return { label: doc.status, bg: colors.border, fg: colors.textMuted };
   }
@@ -143,7 +143,7 @@ export default function KycScreen() {
       <ScreenHeader title="My documents" />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <KeyboardAvoidingView
@@ -157,7 +157,7 @@ export default function KycScreen() {
           >
             {gating && !gating.canGoOnline && gating.message ? (
               <View style={styles.gateCard}>
-                <Ionicons name="alert-circle" size={18} color={colors.danger} />
+                <Ionicons name="alert-circle" size={18} color={colors.dangerText} />
                 <Text style={styles.gateText}>{gating.message}</Text>
               </View>
             ) : (
@@ -389,7 +389,7 @@ function DocCard({
 
       {!open ? (
         <Pressable style={styles.toggleBtn} onPress={onToggle}>
-          <Ionicons name="cloud-upload-outline" size={16} color={colors.primary} />
+          <Ionicons name="cloud-upload-outline" size={16} color={colors.primaryText} />
           <Text style={styles.toggleText}>{actionLabel}</Text>
         </Pressable>
       ) : (
@@ -434,7 +434,7 @@ function DocCard({
               <Ionicons
                 name={file.mimeType === 'application/pdf' ? 'document-text' : 'image'}
                 size={16}
-                color={colors.success}
+                color={colors.successText}
               />
               <Text translate="no" style={styles.fileName} numberOfLines={1}>
                 {file.name}
@@ -483,7 +483,7 @@ function SourceButton({
       onPress={onPress}
       disabled={disabled}
     >
-      <Ionicons name={icon} size={20} color={colors.primary} />
+      <Ionicons name={icon} size={20} color={colors.primaryText} />
       <Text style={styles.sourceText}>{label}</Text>
     </Pressable>
   );
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.dangerSoft,
   },
-  gateText: { flex: 1, fontSize: font.size.sm, color: colors.danger, lineHeight: 20 },
+  gateText: { flex: 1, fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20 },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.md,
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   cardMeta: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 2 },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill },
   badgeText: { fontSize: font.size.xs, fontWeight: font.weight.semibold },
-  rejectText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.danger },
+  rejectText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.dangerText },
   hint: { marginTop: spacing.sm, fontSize: font.size.xs, color: colors.textMuted, lineHeight: 18 },
   toggleBtn: {
     flexDirection: 'row',
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     minHeight: 44,
   },
-  toggleText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primary },
+  toggleText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primaryText },
   form: { marginTop: spacing.sm },
   label: {
     marginTop: spacing.sm,
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
   sourceText: { fontSize: font.size.xs, color: colors.text, fontWeight: font.weight.medium },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
   fileName: { flex: 1, fontSize: font.size.sm, color: colors.text },
-  errorText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.danger },
+  errorText: { marginTop: spacing.sm, fontSize: font.size.sm, color: colors.dangerText },
   formActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   btn: { flex: 1, height: 48, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   btnGhost: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },

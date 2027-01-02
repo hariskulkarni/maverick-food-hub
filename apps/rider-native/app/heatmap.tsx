@@ -32,8 +32,8 @@ import { ScreenHeader } from '../components/screen-header';
 
 /** Chip colour treatment for each intensity band. */
 const INTENSITY_CHIP: Record<DemandIntensity, { bg: string; fg: string; label: string }> = {
-  HIGH: { bg: colors.primarySoft, fg: colors.primary, label: 'High' },
-  MEDIUM: { bg: '#fdf4e3', fg: colors.warning, label: 'Medium' },
+  HIGH: { bg: colors.primarySoft, fg: colors.primaryText, label: 'High' },
+  MEDIUM: { bg: '#fdf4e3', fg: colors.warningText, label: 'Medium' },
   LOW: { bg: colors.bg, fg: colors.textMuted, label: 'Low' },
 };
 
@@ -138,7 +138,7 @@ export default function HeatmapScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -148,7 +148,7 @@ export default function HeatmapScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   errorBanner: {
     marginTop: spacing.md,
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   rankText: {
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   hotspotBody: { flex: 1 },
   hotspotName: {

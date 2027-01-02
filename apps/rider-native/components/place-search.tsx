@@ -113,9 +113,9 @@ export function PlaceSearch({
           accessibilityLabel="Search"
         >
           {loading ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={colors.primaryText} />
           ) : (
-            <Ionicons name="search" size={20} color={colors.primary} />
+            <Ionicons name="search" size={20} color={colors.primaryText} />
           )}
         </Pressable>
       </View>
@@ -148,7 +148,7 @@ export function PlaceSearch({
           ) : null}
           {onRoute ? (
             <Pressable style={styles.shareBtn} onPress={onRoute} accessibilityRole="button">
-              <Ionicons name="map-outline" size={18} color={colors.primary} />
+              <Ionicons name="map-outline" size={18} color={colors.primaryText} />
               <Text style={styles.shareText}>Show the way on this map</Text>
             </Pressable>
           ) : null}
@@ -164,7 +164,7 @@ export function PlaceSearch({
               }}
               accessibilityRole="button"
             >
-              <Ionicons name="share-social-outline" size={18} color={colors.primary} />
+              <Ionicons name="share-social-outline" size={18} color={colors.primaryText} />
               <Text style={styles.shareText}>Share</Text>
             </Pressable>
           </View>
@@ -235,5 +235,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  shareText: { color: colors.primary, fontSize: font.size.md, fontWeight: font.weight.semibold },
+  shareText: { color: colors.primaryText, fontSize: font.size.md, fontWeight: font.weight.semibold },
 });

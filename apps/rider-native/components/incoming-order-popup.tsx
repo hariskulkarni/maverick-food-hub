@@ -185,7 +185,7 @@ function Row({
 }) {
   return (
     <View style={styles.row}>
-      <Ionicons name={icon} size={18} color={colors.primary} />
+      <Ionicons name={icon} size={18} color={colors.primaryText} />
       <View style={styles.rowText}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={styles.rowValue} numberOfLines={1}>
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   codePillText: {
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primaryDark,
+    color: colors.onPrimarySoft,
   },
 
   body: { marginTop: spacing.lg },
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: font.size.lg,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
   distance: {
     marginTop: 4,

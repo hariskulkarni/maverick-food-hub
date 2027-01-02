@@ -72,7 +72,7 @@ function PoolCard({
 
       {order.foodReady === false ? (
         <View style={styles.notReady}>
-          <Ionicons name="time-outline" size={14} color={colors.warning} />
+          <Ionicons name="time-outline" size={14} color={colors.warningText} />
           <Text style={styles.notReadyText}>Food not ready yet — head to restaurant</Text>
         </View>
       ) : null}
@@ -114,7 +114,7 @@ function PoolCard({
           accessibilityRole="button"
           accessibilityHint="Opens Google Maps with directions to the pickup"
         >
-          <Ionicons name="navigate" size={16} color={colors.primary} />
+          <Ionicons name="navigate" size={16} color={colors.primaryText} />
           <Text style={styles.navButtonText}>Navigate to pickup in Google Maps</Text>
         </Pressable>
       ) : null}
@@ -240,7 +240,7 @@ export default function PoolScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -268,7 +268,7 @@ export default function PoolScreen() {
 
       {!online ? (
         <View style={styles.offlineBanner}>
-          <Ionicons name="alert-circle" size={16} color={colors.warning} />
+          <Ionicons name="alert-circle" size={16} color={colors.warningText} />
           <Text style={styles.offlineText}>
             You&apos;re offline — go online on the Home tab to claim orders.
           </Text>
@@ -289,7 +289,7 @@ export default function PoolScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.warningSoft,
   },
-  notReadyText: { fontSize: font.size.xs, fontWeight: font.weight.semibold, color: colors.warning },
+  notReadyText: { fontSize: font.size.xs, fontWeight: font.weight.semibold, color: colors.warningText },
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -430,11 +430,11 @@ const styles = StyleSheet.create({
   payoutAmount: {
     fontSize: font.size.lg,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
   payoutLabel: {
     fontSize: 10,
-    color: colors.success,
+    color: colors.successText,
     fontWeight: font.weight.semibold,
     letterSpacing: 0.5,
   },
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   navButtonPressed: { backgroundColor: colors.primarySoft },
-  navButtonText: { color: colors.primary, fontSize: font.size.sm, fontWeight: font.weight.semibold },
+  navButtonText: { color: colors.primaryText, fontSize: font.size.sm, fontWeight: font.weight.semibold },
   claimButton: {
     marginTop: spacing.md,
     height: 48,

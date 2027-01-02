@@ -55,7 +55,7 @@ export default function CustomerFeedbackScreen() {
       <ScreenHeader title="Customer Feedback" />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
@@ -70,7 +70,7 @@ export default function CustomerFeedbackScreen() {
           data={data?.rows ?? []}
           keyExtractor={(r) => r.id}
           contentContainerStyle={styles.scroll}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryText} colors={[colors.primary]} />}
           ListHeaderComponent={
             data?.summary ? (
               <View style={styles.summary}>

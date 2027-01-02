@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   demoHintLabel: {
     fontSize: 10,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 1.5,
     marginBottom: spacing.xs,
   },
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     lineHeight: 20,
   },
-  demoHintCode: { fontWeight: font.weight.bold, color: colors.primaryDark },
+  demoHintCode: { fontWeight: font.weight.bold, color: colors.onPrimarySoft },
   field: { marginTop: spacing.xl },
   inputRow: {
     backgroundColor: colors.card,
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   },
   error: {
     marginTop: spacing.sm,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
   },
   button: {
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   resendText: {
     fontSize: font.size.sm,
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
   },
 });

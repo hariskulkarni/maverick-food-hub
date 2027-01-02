@@ -67,7 +67,7 @@ export default function TierScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
@@ -84,7 +84,7 @@ export default function TierScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -100,7 +100,7 @@ export default function TierScreen() {
                     size={150}
                     value={`${Math.round(data.progressToNext * 100)}%`}
                     label={`to ${data.next.name}`}
-                    color={colors.primary}
+                    color={colors.primaryText}
                   />
                 </View>
                 <Text style={styles.heroHint}>
@@ -110,7 +110,7 @@ export default function TierScreen() {
               </>
             ) : (
               <View style={styles.maxedWrap}>
-                <Ionicons name="trophy" size={44} color={colors.primary} />
+                <Ionicons name="trophy" size={44} color={colors.primaryText} />
                 <Text style={styles.maxedTitle}>Top tier reached!</Text>
                 <Text style={styles.heroHint}>
                   You&apos;re a Platinum rider. This is the highest tier.
@@ -138,7 +138,7 @@ export default function TierScreen() {
                 key={perk}
                 style={[styles.perkRow, i === data.perks.length - 1 && styles.perkRowLast]}
               >
-                <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                 <Text style={styles.perkText}>{perk}</Text>
               </View>
             ))}
@@ -160,7 +160,7 @@ export default function TierScreen() {
                       <Text style={styles.youPillText}>YOU</Text>
                     </View>
                   ) : t.achieved ? (
-                    <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                    <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                   ) : (
                     <Ionicons name="lock-closed" size={15} color={colors.textMuted} />
                   )}
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },

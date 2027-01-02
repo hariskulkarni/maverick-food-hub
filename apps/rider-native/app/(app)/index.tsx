@@ -95,18 +95,18 @@ const STATUS_META: Record<
   AssignmentStatus,
   { label: string; bg: string; fg: string }
 > = {
-  PENDING: { label: 'New request', bg: '#fdf0e0', fg: colors.warning },
-  ACCEPTED: { label: 'Heading to pickup', bg: colors.primarySoft, fg: colors.primaryDark },
-  PICKED_UP: { label: 'Out for delivery', bg: colors.successSoft, fg: colors.success },
-  DELIVERED: { label: 'Delivered', bg: colors.successSoft, fg: colors.success },
-  REJECTED: { label: 'Rejected', bg: colors.dangerSoft, fg: colors.danger },
-  CANCELLED: { label: 'Cancelled', bg: colors.dangerSoft, fg: colors.danger },
+  PENDING: { label: 'New request', bg: '#fdf0e0', fg: colors.warningText },
+  ACCEPTED: { label: 'Heading to pickup', bg: colors.primarySoft, fg: colors.onPrimarySoft },
+  PICKED_UP: { label: 'Out for delivery', bg: colors.successSoft, fg: colors.successText },
+  DELIVERED: { label: 'Delivered', bg: colors.successSoft, fg: colors.successText },
+  REJECTED: { label: 'Rejected', bg: colors.dangerSoft, fg: colors.dangerText },
+  CANCELLED: { label: 'Cancelled', bg: colors.dangerSoft, fg: colors.dangerText },
 };
 
 const HOLD_META = {
-  unreachable: { label: 'Customer unreachable', bg: '#fdf0e0', fg: colors.warning },
-  locked: { label: 'Delivery code locked', bg: colors.dangerSoft, fg: colors.danger },
-  closed: { label: 'Closed by support', bg: colors.dangerSoft, fg: colors.danger },
+  unreachable: { label: 'Customer unreachable', bg: '#fdf0e0', fg: colors.warningText },
+  locked: { label: 'Delivery code locked', bg: colors.dangerSoft, fg: colors.dangerText },
+  closed: { label: 'Closed by support', bg: colors.dangerSoft, fg: colors.dangerText },
 } as const;
 
 function StatusBadge({ a }: { a: Assignment }) {
@@ -443,7 +443,7 @@ export default function DashboardScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -457,7 +457,7 @@ export default function DashboardScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -472,7 +472,7 @@ export default function DashboardScreen() {
                 <Ionicons
                   name={me.riderType === 'DEDICATED' ? 'restaurant' : 'globe-outline'}
                   size={12}
-                  color={colors.primaryDark}
+                  color={colors.onPrimarySoft}
                 />
                 <Text style={styles.riderTypeText} numberOfLines={1}>
                   {me.riderType === 'DEDICATED'
@@ -527,9 +527,9 @@ export default function DashboardScreen() {
         </View>
         {!online && kycGate && !kycGate.canGoOnline && kycGate.message ? (
           <Pressable style={styles.kycGate} onPress={() => router.push('/kyc')}>
-            <Ionicons name="document-text-outline" size={18} color={colors.danger} />
+            <Ionicons name="document-text-outline" size={18} color={colors.dangerText} />
             <Text style={styles.kycGateText}>{kycGate.message}</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.danger} />
+            <Ionicons name="chevron-forward" size={16} color={colors.dangerText} />
           </Pressable>
         ) : null}
 
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.dangerSoft,
   },
-  kycGateText: { flex: 1, fontSize: font.size.sm, color: colors.danger, lineHeight: 20 },
+  kycGateText: { flex: 1, fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20 },
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: {
@@ -662,10 +662,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: font.size.xs,
     fontWeight: font.weight.semibold,
-    color: colors.primaryDark,
+    color: colors.onPrimarySoft,
   },
   riderPill: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.ink,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.pill,
@@ -725,7 +725,7 @@ const styles = StyleSheet.create({
   errorBanner: {
     marginTop: spacing.md,
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -853,7 +853,7 @@ const styles = StyleSheet.create({
   earnings: {
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
 
   emptyCard: {

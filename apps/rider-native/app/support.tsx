@@ -45,10 +45,10 @@ const CATEGORIES: { value: TicketCategory; label: string }[] = [
 ];
 
 const STATUS_STYLE: Record<TicketStatus, { bg: string; fg: string; label: string }> = {
-  OPEN: { bg: colors.primarySoft, fg: colors.primary, label: 'Open' },
-  IN_PROGRESS: { bg: '#fdf4e3', fg: colors.warning, label: 'In progress' },
-  WAITING_ON_RIDER: { bg: '#fdf4e3', fg: colors.warning, label: 'Needs your reply' },
-  RESOLVED: { bg: colors.successSoft, fg: colors.success, label: 'Resolved' },
+  OPEN: { bg: colors.primarySoft, fg: colors.primaryText, label: 'Open' },
+  IN_PROGRESS: { bg: '#fdf4e3', fg: colors.warningText, label: 'In progress' },
+  WAITING_ON_RIDER: { bg: '#fdf4e3', fg: colors.warningText, label: 'Needs your reply' },
+  RESOLVED: { bg: colors.successSoft, fg: colors.successText, label: 'Resolved' },
   CLOSED: { bg: colors.bg, fg: colors.textMuted, label: 'Closed' },
 };
 
@@ -139,7 +139,7 @@ export default function SupportScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -148,7 +148,7 @@ export default function SupportScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -313,7 +313,7 @@ export default function SupportScreen() {
             onPress={() => router.push('/help')}
             accessibilityRole="button"
           >
-            <Ionicons name="book-outline" size={22} color={colors.primary} />
+            <Ionicons name="book-outline" size={22} color={colors.primaryText} />
             <View style={styles.helpCardText}>
               <Text style={styles.helpCardTitle}>Help center</Text>
               <Text style={styles.helpCardSub}>
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,

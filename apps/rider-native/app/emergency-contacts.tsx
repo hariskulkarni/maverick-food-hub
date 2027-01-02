@@ -163,7 +163,7 @@ export default function EmergencyContactsScreen() {
 
           {loading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryText} />
             </View>
           ) : error ? (
             <View style={styles.errorBox}>
@@ -180,7 +180,7 @@ export default function EmergencyContactsScreen() {
           ) : contacts.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="person-add-outline" size={28} color={colors.primary} />
+                <Ionicons name="person-add-outline" size={28} color={colors.primaryText} />
               </View>
               <Text style={styles.emptyTitle}>No contacts yet</Text>
               <Text style={styles.emptyBody}>
@@ -217,7 +217,7 @@ export default function EmergencyContactsScreen() {
                       hitSlop={8}
                       style={styles.iconBtn}
                     >
-                      <Ionicons name="pencil" size={18} color={colors.primary} />
+                      <Ionicons name="pencil" size={18} color={colors.primaryText} />
                     </Pressable>
                     <Pressable
                       onPress={() => confirmDelete(c)}
@@ -226,9 +226,9 @@ export default function EmergencyContactsScreen() {
                       disabled={deletingId === c.id}
                     >
                       {deletingId === c.id ? (
-                        <ActivityIndicator size="small" color={colors.danger} />
+                        <ActivityIndicator size="small" color={colors.dangerText} />
                       ) : (
-                        <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                        <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
                       )}
                     </Pressable>
                   </View>
@@ -348,12 +348,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.danger,
   },
-  errorText: { fontSize: font.size.sm, color: colors.danger, lineHeight: 20 },
+  errorText: { fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20 },
   retryText: {
     marginTop: spacing.sm,
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
-    color: colors.danger,
+    color: colors.dangerText,
   },
 
   emptyCard: {
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   primaryBadgeText: {
     fontSize: 10,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
     letterSpacing: 0.8,
   },
   contactActions: { flexDirection: 'row', gap: spacing.xs },

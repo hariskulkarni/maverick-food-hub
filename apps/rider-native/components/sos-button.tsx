@@ -144,10 +144,10 @@ export function SosButton({ assignmentId }: SosButtonProps) {
             disabled={busy}
           >
             {busy ? (
-              <ActivityIndicator color={colors.danger} />
+              <ActivityIndicator color={colors.dangerText} />
             ) : (
               <>
-                <Ionicons name="shield-checkmark" size={18} color={colors.danger} />
+                <Ionicons name="shield-checkmark" size={18} color={colors.dangerText} />
                 <Text style={styles.safeBtnText}>Mark safe / resolve</Text>
               </>
             )}
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   activeTitle: {
     fontSize: font.size.lg,
     fontWeight: font.weight.bold,
-    color: colors.danger,
+    color: colors.dangerText,
     letterSpacing: 0.5,
   },
   activeBody: {
@@ -281,6 +281,6 @@ const styles = StyleSheet.create({
   safeBtnText: {
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
-    color: colors.danger,
+    color: colors.dangerText,
   },
 });

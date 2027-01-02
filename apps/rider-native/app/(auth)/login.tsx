@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   riderPill: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.ink,
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
     borderRadius: radius.pill,
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   },
   error: {
     marginTop: spacing.sm,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
   },
   button: {

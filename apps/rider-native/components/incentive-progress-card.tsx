@@ -54,7 +54,7 @@ export function IncentiveProgressCard({ incentive }: Props) {
         </Text>
         {achieved ? (
           <View style={styles.achievedRow}>
-            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+            <Ionicons name="checkmark-circle" size={16} color={colors.successText} />
             <Text style={styles.achievedText}>Achieved 🎉</Text>
           </View>
         ) : (
@@ -107,16 +107,16 @@ const styles = StyleSheet.create({
   bonusAmount: {
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
-    color: colors.primaryDark,
+    color: colors.onPrimarySoft,
   },
-  bonusAmountAchieved: { color: colors.success },
+  bonusAmountAchieved: { color: colors.successText },
   bonusLabel: {
     fontSize: 10,
     fontWeight: font.weight.semibold,
     color: colors.textMuted,
     letterSpacing: 0.5,
   },
-  bonusLabelAchieved: { color: colors.success },
+  bonusLabelAchieved: { color: colors.successText },
 
   progressTrack: {
     height: 10,
@@ -147,13 +147,13 @@ const styles = StyleSheet.create({
   countSep: { color: colors.textMuted },
   remainingText: {
     fontSize: font.size.sm,
-    color: colors.primaryDark,
+    color: colors.onPrimarySoft,
     fontWeight: font.weight.semibold,
   },
   achievedRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   achievedText: {
     fontSize: font.size.sm,
-    color: colors.success,
+    color: colors.successText,
     fontWeight: font.weight.bold,
   },
 });

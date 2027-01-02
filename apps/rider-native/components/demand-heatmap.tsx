@@ -25,12 +25,12 @@ const INTENSITY_STYLE: Record<
   { color: string; radiusM: number; label: string }
 > = {
   HIGH: {
-    color: colors.primary,
+    color: colors.primaryText,
     radiusM: 900,
     label: 'High demand',
   },
   MEDIUM: {
-    color: colors.warning,
+    color: colors.warningText,
     radiusM: 650,
     label: 'Medium demand',
   },

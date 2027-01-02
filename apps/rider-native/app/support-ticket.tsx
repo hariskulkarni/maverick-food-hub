@@ -34,10 +34,10 @@ import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
 const STATUS_STYLE: Record<TicketStatus, { bg: string; fg: string; label: string }> = {
-  OPEN: { bg: colors.primarySoft, fg: colors.primary, label: 'Open' },
-  IN_PROGRESS: { bg: '#fdf4e3', fg: colors.warning, label: 'In progress' },
-  WAITING_ON_RIDER: { bg: '#fdf4e3', fg: colors.warning, label: 'Needs your reply' },
-  RESOLVED: { bg: colors.successSoft, fg: colors.success, label: 'Resolved' },
+  OPEN: { bg: colors.primarySoft, fg: colors.primaryText, label: 'Open' },
+  IN_PROGRESS: { bg: '#fdf4e3', fg: colors.warningText, label: 'In progress' },
+  WAITING_ON_RIDER: { bg: '#fdf4e3', fg: colors.warningText, label: 'Needs your reply' },
+  RESOLVED: { bg: colors.successSoft, fg: colors.successText, label: 'Resolved' },
   CLOSED: { bg: colors.bg, fg: colors.textMuted, label: 'Closed' },
 };
 
@@ -112,7 +112,7 @@ export default function SupportTicketScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : error && !thread ? (
         <View style={styles.center}>
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   retryBtnText: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
     fontSize: font.size.sm,
   },
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
 
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     marginHorizontal: spacing.lg,
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   bubbleAuthor: {
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     marginBottom: 2,
   },
   bubbleText: {

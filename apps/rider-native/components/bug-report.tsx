@@ -165,7 +165,7 @@ export function BugReport() {
 function Action({ icon, label, onPress }: { icon: 'camera-outline' | 'trash-outline' | 'image-outline'; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={styles.action} accessibilityRole="button">
-      <Ionicons name={icon} size={18} color={colors.primary} />
+      <Ionicons name={icon} size={18} color={colors.primaryText} />
       <Text style={styles.actionText}>{label}</Text>
     </Pressable>
   );
@@ -190,10 +190,10 @@ const styles = StyleSheet.create({
   noPicture: { alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
   actions: { justifyContent: 'center' },
   action: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-  actionText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primary },
+  actionText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primaryText },
   input: { minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.card, paddingHorizontal: spacing.sm, color: colors.text, fontSize: font.size.md },
   message: { minHeight: 90, paddingTop: spacing.sm, textAlignVertical: 'top' },
-  error: { fontSize: font.size.sm, color: colors.danger },
+  error: { fontSize: font.size.sm, color: colors.dangerText },
   send: { height: 50, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs },
   sendText: { color: colors.white, fontSize: font.size.md, fontWeight: font.weight.bold },
 });

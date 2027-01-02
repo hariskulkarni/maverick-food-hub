@@ -46,7 +46,7 @@ export function TrainingBanner() {
       style={({ pressed }) => [styles.wrap, overdue > 0 && styles.wrapDanger, pressed && { opacity: 0.85 }]}
       accessibilityRole="button"
     >
-      <Ionicons name="school" size={22} color={overdue > 0 ? colors.danger : colors.warning} />
+      <Ionicons name="school" size={22} color={overdue > 0 ? colors.dangerText : colors.warningText} />
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>
           {remaining} required training module{remaining === 1 ? '' : 's'} {overdue > 0 ? `(${overdue} overdue)` : 'pending'}

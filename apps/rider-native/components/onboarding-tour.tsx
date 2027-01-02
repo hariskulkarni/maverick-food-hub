@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   brand: {
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 0.5,
   },
   skip: {

@@ -87,7 +87,7 @@ export default function HelpArticleScreen() {
       <ScreenHeader title={article?.category?.title ?? 'Help'} />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : !article ? (
         <View style={styles.center}>
@@ -136,7 +136,7 @@ export default function HelpArticleScreen() {
                         <Ionicons
                           name={v ? 'thumbs-up-outline' : 'thumbs-down-outline'}
                           size={18}
-                          color={vote === v ? colors.white : colors.primary}
+                          color={vote === v ? colors.white : colors.primaryText}
                         />
                         <Text style={[styles.voteText, vote === v && styles.voteTextActive]}>{v ? 'Yes' : 'No'}</Text>
                       </Pressable>
@@ -187,7 +187,7 @@ export default function HelpArticleScreen() {
           ) : null}
 
           <Pressable style={styles.supportBtn} onPress={() => router.push('/support')}>
-            <Ionicons name="chatbubbles-outline" size={18} color={colors.primary} />
+            <Ionicons name="chatbubbles-outline" size={18} color={colors.primaryText} />
             <Text style={styles.supportText}>Still need help? Raise a ticket</Text>
           </Pressable>
         </ScrollView>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
   offline: {
     backgroundColor: colors.warningSoft,
-    color: colors.warning,
+    color: colors.warningText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: font.size.xl, fontWeight: font.weight.bold, color: colors.text },
   summary: { marginTop: spacing.xs, fontSize: font.size.md, color: colors.textMuted },
-  langLink: { marginTop: spacing.sm, color: colors.primary, fontWeight: font.weight.semibold },
+  langLink: { marginTop: spacing.sm, color: colors.primaryText, fontWeight: font.weight.semibold },
   body: { marginTop: spacing.lg },
   errorText: { color: colors.textMuted, textAlign: 'center', fontSize: font.size.md },
   retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primary },
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   voteBtnActive: { backgroundColor: colors.primary },
-  voteText: { color: colors.primary, fontWeight: font.weight.semibold },
+  voteText: { color: colors.primaryText, fontWeight: font.weight.semibold },
   voteTextActive: { color: colors.white },
   input: {
     minHeight: 80,
@@ -285,5 +285,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  supportText: { color: colors.primary, fontWeight: font.weight.semibold, fontSize: font.size.md },
+  supportText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.md },
 });

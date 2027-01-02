@@ -130,7 +130,7 @@ export function BatchInvitationModal({
       <View style={styles.backdrop}>
         <Animated.View style={[styles.card, { transform: [{ scale }] }]}>
           <View style={styles.headerRow}>
-            <Ionicons name="flash" size={18} color={colors.primary} />
+            <Ionicons name="flash" size={18} color={colors.primaryText} />
             <Text style={styles.eyebrow}>Quick batch offer</Text>
           </View>
 
@@ -143,7 +143,7 @@ export function BatchInvitationModal({
           <View style={styles.ringWrap}>
             <CountdownRing color={ringColor} progress={progress} />
             <View style={styles.ringCenter} pointerEvents="none">
-              <Text style={[styles.ringNum, isUrgent && { color: colors.danger }]}>
+              <Text style={[styles.ringNum, isUrgent && { color: colors.dangerText }]}>
                 {secondsLeft}
               </Text>
               <Text style={styles.ringLabel}>seconds</Text>
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 1,
     textTransform: 'uppercase',
   },
@@ -345,13 +345,13 @@ const styles = StyleSheet.create({
   earningsLabel: {
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
     letterSpacing: 1.5,
   },
   earningsAmount: {
     fontSize: 48,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
     marginTop: 2,
   },
   metaRow: {

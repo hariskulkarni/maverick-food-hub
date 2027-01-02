@@ -46,7 +46,7 @@ function PayTile({
       onPress={() => router.push(route as never)}
     >
       <View style={styles.payTileIcon}>
-        <Ionicons name={icon} size={20} color={colors.primary} />
+        <Ionicons name={icon} size={20} color={colors.primaryText} />
       </View>
       <Text style={styles.payTileLabel}>{label}</Text>
       <Text style={styles.payTileHint}>{hint}</Text>
@@ -183,7 +183,7 @@ export default function EarningsScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -197,7 +197,7 @@ export default function EarningsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -212,7 +212,7 @@ export default function EarningsScreen() {
             onPress={exportEarningsStatement}
             hitSlop={8}
           >
-            <Ionicons name="share-outline" size={16} color={colors.primary} />
+            <Ionicons name="share-outline" size={16} color={colors.primaryText} />
             <Text style={styles.exportBtnText}>Export</Text>
           </Pressable>
         </View>
@@ -263,7 +263,7 @@ export default function EarningsScreen() {
               size={132}
               value={rupees(todayEarnings)}
               label={`of ${rupees(DAILY_GOAL)}`}
-              color={colors.primary}
+              color={colors.primaryText}
             />
             <Text style={styles.ringCaption}>Daily goal</Text>
             <Text style={styles.ringHint}>
@@ -279,7 +279,7 @@ export default function EarningsScreen() {
               size={132}
               value={rupees(weekTotal)}
               label={`of ${rupees(WEEKLY_GOAL)}`}
-              color={colors.success}
+              color={colors.successText}
             />
             <Text style={styles.ringCaption}>Weekly goal</Text>
             <Text style={styles.ringHint}>
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
   exportBtnPressed: { opacity: 0.6 },
   exportBtnText: {
     fontSize: font.size.sm,
-    color: colors.primary,
+    color: colors.primaryText,
     fontWeight: font.weight.semibold,
   },
 
@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
   },
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
   streakValue: {
     fontSize: font.size.xl,
     fontWeight: font.weight.bold,
-    color: colors.primaryDark,
+    color: colors.onPrimarySoft,
   },
   streakHint: {
     marginTop: spacing.xs,
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   barLabelToday: {
-    color: colors.primaryDark,
+    color: colors.onPrimarySoft,
     fontWeight: font.weight.bold,
   },
   chartFooter: {
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
   recentAmount: {
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
 
   emptyCard: {

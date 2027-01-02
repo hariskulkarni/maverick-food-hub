@@ -179,7 +179,7 @@ export default function PhoneCheckScreen() {
                   <Ionicons
                     name={bad ? 'close-circle' : 'checkmark-circle'}
                     size={26}
-                    color={bad ? colors.danger : colors.success}
+                    color={bad ? colors.dangerText : colors.successText}
                   />
                   <View style={styles.flex}>
                     <Text style={styles.title}>{text.title}</Text>
@@ -227,7 +227,7 @@ export default function PhoneCheckScreen() {
           </View>
         </ScrollView>
       ) : (
-        <ActivityIndicator style={styles.flex} size="large" color={colors.primary} />
+        <ActivityIndicator style={styles.flex} size="large" color={colors.primaryText} />
       )}
       <Pressable style={styles.skip} onPress={() => router.back()} accessibilityRole="button">
         <Text style={styles.skipText}>{shown?.problems.length === 0 ? 'Done' : 'Skip for now'}</Text>
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  fixText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primary },
+  fixText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
   test: { height: 52, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   testText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.white },
   result: { fontSize: font.size.md, color: colors.text, lineHeight: 22 },

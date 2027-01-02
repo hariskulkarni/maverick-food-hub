@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
   },
   chipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   text: { fontSize: font.size.md, color: colors.textMuted },
-  textOn: { color: colors.primary, fontWeight: font.weight.bold },
+  textOn: { color: colors.primaryText, fontWeight: font.weight.bold },
 });

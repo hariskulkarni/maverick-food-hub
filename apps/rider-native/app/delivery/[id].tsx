@@ -262,9 +262,9 @@ function RouteBlock({
           accessibilityState={{ busy: calling, disabled: calling }}
         >
           {calling ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={colors.primaryText} />
           ) : (
-            <Ionicons name="call" size={18} color={colors.primary} />
+            <Ionicons name="call" size={18} color={colors.primaryText} />
           )}
           <View style={{ flex: 1 }}>
             <Text style={styles.callCustomerText}>{calling ? 'Connecting…' : 'Call customer'}</Text>
@@ -647,7 +647,7 @@ export default function DeliveryScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -778,7 +778,7 @@ export default function DeliveryScreen() {
           {(step === 'to_restaurant' || step === 'at_restaurant' || step === 'accept') &&
           (o.status === 'PREPARING' || o.status === 'ACCEPTED' || o.status === 'RECEIVED') ? (
             <View style={styles.notReady}>
-              <Ionicons name="time-outline" size={16} color={colors.warning} />
+              <Ionicons name="time-outline" size={16} color={colors.warningText} />
               <Text style={styles.notReadyText}>
                 Being prepared — food not ready yet, head to the restaurant
               </Text>
@@ -796,7 +796,7 @@ export default function DeliveryScreen() {
           {step === 'unreachable' ? (
             <View style={styles.holdCard}>
               <View style={styles.holdHead}>
-                <Ionicons name="alert-circle" size={20} color={colors.warning} />
+                <Ionicons name="alert-circle" size={20} color={colors.warningText} />
                 <Text style={styles.holdTitle}>Customer unreachable</Text>
               </View>
               <Text style={styles.holdBody}>
@@ -807,7 +807,7 @@ export default function DeliveryScreen() {
                 If the customer turns up, hand over the order with their delivery code below.
               </Text>
               <Pressable style={styles.holdRefresh} onPress={() => runStep(async () => {})} disabled={acting}>
-                <Ionicons name="refresh" size={16} color={colors.primary} />
+                <Ionicons name="refresh" size={16} color={colors.primaryText} />
                 <Text style={styles.holdRefreshText}>Check for updates</Text>
               </Pressable>
             </View>
@@ -816,7 +816,7 @@ export default function DeliveryScreen() {
           {step === 'locked' ? (
             <View style={styles.holdCard}>
               <View style={styles.holdHead}>
-                <Ionicons name="lock-closed" size={20} color={colors.danger} />
+                <Ionicons name="lock-closed" size={20} color={colors.dangerText} />
                 <Text style={styles.holdTitle}>Too many wrong codes</Text>
               </View>
               <Text style={styles.holdBody}>
@@ -829,7 +829,7 @@ export default function DeliveryScreen() {
           {step === 'closed' ? (
             <View style={styles.holdCard}>
               <View style={styles.holdHead}>
-                <Ionicons name="close-circle" size={20} color={colors.danger} />
+                <Ionicons name="close-circle" size={20} color={colors.dangerText} />
                 <Text style={styles.holdTitle}>Closed by Flavrly support</Text>
               </View>
               <Text style={styles.holdBody}>
@@ -860,15 +860,15 @@ export default function DeliveryScreen() {
                 disabled={uploadingPhoto}
               >
                 {uploadingPhoto ? (
-                  <ActivityIndicator color={colors.primary} />
+                  <ActivityIndicator color={colors.primaryText} />
                 ) : photoUri ? (
                   <>
-                    <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                    <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                     <Text style={styles.photoButtonText}>Proof photo attached — retake</Text>
                   </>
                 ) : (
                   <>
-                    <Ionicons name="camera-outline" size={18} color={colors.primary} />
+                    <Ionicons name="camera-outline" size={18} color={colors.primaryText} />
                     <Text style={styles.photoButtonText}>Add proof-of-delivery photo</Text>
                   </>
                 )}
@@ -909,7 +909,7 @@ export default function DeliveryScreen() {
                   onPress={startUnreachable}
                   disabled={acting}
                 >
-                  <Ionicons name="call-outline" size={18} color={colors.danger} />
+                  <Ionicons name="call-outline" size={18} color={colors.dangerText} />
                   <Text style={styles.unreachBtnText}>Customer unreachable</Text>
                 </Pressable>
               ) : null}
@@ -934,7 +934,7 @@ export default function DeliveryScreen() {
               }}
               disabled={acting}
             >
-              <Ionicons name="close-circle-outline" size={18} color={colors.danger} />
+              <Ionicons name="close-circle-outline" size={18} color={colors.dangerText} />
               <Text style={styles.unreachBtnText}>
                 {step === 'accept'
                   ? 'Can\u2019t take this order'
@@ -1175,7 +1175,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.warningSoft,
   },
-  notReadyText: { flex: 1, fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.warning },
+  notReadyText: { flex: 1, fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.warningText },
   reasonWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   reasonChip: {
     paddingHorizontal: spacing.md,
@@ -1187,7 +1187,7 @@ const styles = StyleSheet.create({
   },
   reasonChipActive: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
   reasonChipText: { fontSize: font.size.sm, color: colors.text },
-  reasonChipTextActive: { color: colors.danger, fontWeight: font.weight.semibold },
+  reasonChipTextActive: { color: colors.dangerText, fontWeight: font.weight.semibold },
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   center: {
@@ -1221,7 +1221,7 @@ const styles = StyleSheet.create({
   earnText: {
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
   },
 
   scroll: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
@@ -1250,7 +1250,7 @@ const styles = StyleSheet.create({
   stepDotDone: { backgroundColor: colors.success, borderColor: colors.success },
   stepDotCurrent: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   stepNum: { fontSize: font.size.xs, fontWeight: font.weight.bold, color: colors.textMuted },
-  stepNumCurrent: { color: colors.primary },
+  stepNumCurrent: { color: colors.primaryText },
   stepLine: { width: 2, height: 28, backgroundColor: colors.border },
   stepLineDone: { backgroundColor: colors.success },
   stepLabel: {
@@ -1308,7 +1308,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   callCustomerBtnBusy: { opacity: 0.7 },
-  callCustomerText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.primary },
+  callCustomerText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.primaryText },
   callCustomerHint: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 1 },
 
   notesCard: {
@@ -1322,7 +1322,7 @@ const styles = StyleSheet.create({
   notesLabel: {
     fontSize: 10,
     fontWeight: font.weight.bold,
-    color: colors.warning,
+    color: colors.warningText,
     letterSpacing: 1,
     marginBottom: 2,
   },
@@ -1345,7 +1345,7 @@ const styles = StyleSheet.create({
   photoButtonText: {
     fontSize: font.size.sm,
     fontWeight: font.weight.semibold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   otpTitle: {
     fontSize: font.size.lg,
@@ -1369,12 +1369,12 @@ const styles = StyleSheet.create({
   demoHintLabel: {
     fontSize: 10,
     fontWeight: font.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
     letterSpacing: 1.5,
     marginBottom: 2,
   },
   demoHintText: { fontSize: font.size.sm, color: colors.text },
-  demoHintCode: { fontWeight: font.weight.bold, color: colors.primaryDark },
+  demoHintCode: { fontWeight: font.weight.bold, color: colors.onPrimarySoft },
   otpInput: {
     marginTop: spacing.md,
     backgroundColor: colors.card,
@@ -1391,7 +1391,7 @@ const styles = StyleSheet.create({
   otpInputError: { borderColor: colors.danger },
   otpErrorText: {
     marginTop: spacing.sm,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
   },
 
@@ -1448,7 +1448,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
   backToStop: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  backToStopText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryDark },
+  backToStopText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.onPrimarySoft },
 
   // Customer unreachable
   unreachBtn: {
@@ -1465,7 +1465,7 @@ const styles = StyleSheet.create({
   unreachBtnText: {
     fontSize: font.size.md,
     fontWeight: font.weight.semibold,
-    color: colors.danger,
+    color: colors.dangerText,
   },
   holdCard: {
     marginTop: spacing.md,
@@ -1480,7 +1480,7 @@ const styles = StyleSheet.create({
   holdTitle: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   holdBody: { fontSize: font.size.sm, color: colors.text, lineHeight: 20 },
   holdRefresh: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
-  holdRefreshText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primary },
+  holdRefreshText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primaryText },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: {
     backgroundColor: colors.bg,

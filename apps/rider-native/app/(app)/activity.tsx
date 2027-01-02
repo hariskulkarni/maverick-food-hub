@@ -64,16 +64,16 @@ function activeLabel(a: Assignment): {
 } {
   const hold = orderHold(a);
   if (hold === 'unreachable') {
-    return { label: 'Customer unreachable — support alerted', icon: 'alert-circle-outline', color: colors.warning };
+    return { label: 'Customer unreachable — support alerted', icon: 'alert-circle-outline', color: colors.warningText };
   }
   if (hold === 'closed') {
-    return { label: 'Closed by support', icon: 'close-circle-outline', color: colors.danger };
+    return { label: 'Closed by support', icon: 'close-circle-outline', color: colors.dangerText };
   }
   switch (a.status) {
     case 'PICKED_UP':
-      return { label: 'Out for delivery', icon: 'bicycle', color: colors.primary };
+      return { label: 'Out for delivery', icon: 'bicycle', color: colors.primaryText };
     case 'ACCEPTED':
-      return { label: 'Heading to restaurant', icon: 'storefront-outline', color: colors.warning };
+      return { label: 'Heading to restaurant', icon: 'storefront-outline', color: colors.warningText };
     case 'PENDING':
     default:
       return { label: 'New assignment', icon: 'time-outline', color: colors.textMuted };
@@ -161,7 +161,7 @@ export default function ActivityScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -175,7 +175,7 @@ export default function ActivityScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   errorBanner: {
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,

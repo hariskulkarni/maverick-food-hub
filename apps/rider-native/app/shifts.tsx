@@ -66,10 +66,10 @@ function prettyDate(iso: string): string {
 }
 
 const STATUS_CHIP: Record<ShiftStatus, { bg: string; fg: string; label: string }> = {
-  BOOKED: { bg: colors.primarySoft, fg: colors.primary, label: 'Booked' },
-  STARTED: { bg: colors.successSoft, fg: colors.success, label: 'In progress' },
+  BOOKED: { bg: colors.primarySoft, fg: colors.primaryText, label: 'Booked' },
+  STARTED: { bg: colors.successSoft, fg: colors.successText, label: 'In progress' },
   COMPLETED: { bg: colors.bg, fg: colors.textMuted, label: 'Completed' },
-  MISSED: { bg: colors.dangerSoft, fg: colors.danger, label: 'Missed' },
+  MISSED: { bg: colors.dangerSoft, fg: colors.dangerText, label: 'Missed' },
   CANCELLED: { bg: colors.bg, fg: colors.textMuted, label: 'Cancelled' },
 };
 
@@ -400,7 +400,7 @@ export default function ShiftsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -409,7 +409,7 @@ export default function ShiftsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={colors.primaryText}
               colors={[colors.primary]}
             />
           }
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
   errorBanner: {
     marginTop: spacing.md,
     backgroundColor: colors.dangerSoft,
-    color: colors.danger,
+    color: colors.dangerText,
     fontSize: font.size.sm,
     padding: spacing.md,
     borderRadius: radius.md,

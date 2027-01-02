@@ -58,10 +58,10 @@ const TYPE_LABEL: Record<IncidentType, string> = INCIDENT_TYPES.reduce(
 );
 
 const STATUS_META: Record<IncidentStatus, { label: string; bg: string; fg: string }> = {
-  OPEN: { label: 'Open', bg: '#fdf0e0', fg: colors.warning },
-  UNDER_REVIEW: { label: 'Under review', bg: colors.primarySoft, fg: colors.primaryDark },
-  RESOLVED: { label: 'Resolved', bg: colors.successSoft, fg: colors.success },
-  CLOSED: { label: 'Closed', bg: colors.successSoft, fg: colors.success },
+  OPEN: { label: 'Open', bg: '#fdf0e0', fg: colors.warningText },
+  UNDER_REVIEW: { label: 'Under review', bg: colors.primarySoft, fg: colors.onPrimarySoft },
+  RESOLVED: { label: 'Resolved', bg: colors.successSoft, fg: colors.successText },
+  CLOSED: { label: 'Closed', bg: colors.successSoft, fg: colors.successText },
 };
 
 function formatDate(iso: string): string {
@@ -268,7 +268,7 @@ export default function ReportIncidentScreen() {
                   <Ionicons
                     name={t.icon}
                     size={16}
-                    color={selected ? colors.white : colors.primary}
+                    color={selected ? colors.white : colors.primaryText}
                   />
                   <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
                     {t.label}
@@ -304,7 +304,7 @@ export default function ReportIncidentScreen() {
             </Pressable>
           ) : (
             <Pressable style={styles.photoButton} onPress={choosePhoto}>
-              <Ionicons name="camera-outline" size={20} color={colors.primary} />
+              <Ionicons name="camera-outline" size={20} color={colors.primaryText} />
               <Text style={styles.photoButtonText}>Add a photo</Text>
             </Pressable>
           )}
@@ -326,7 +326,7 @@ export default function ReportIncidentScreen() {
           <Text style={styles.sectionLabel}>MY PAST REPORTS</Text>
           {pastLoading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryText} />
             </View>
           ) : past.length === 0 ? (
             <View style={styles.emptyCard}>
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   photoButtonText: {
     fontSize: font.size.md,
     fontWeight: font.weight.semibold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   photoPreviewWrap: {
     borderRadius: radius.md,
@@ -558,7 +558,7 @@ const styles = StyleSheet.create({
   resolutionLabel: {
     fontSize: 10,
     fontWeight: font.weight.bold,
-    color: colors.success,
+    color: colors.successText,
     letterSpacing: 1,
     marginBottom: 2,
   },
