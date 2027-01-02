@@ -67,7 +67,7 @@ export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
 /** Sends one photo and returns its address. `fetch` cannot report progress, XMLHttpRequest can. */
-export function uploadPhoto(photo: Photo, folder: 'menu-items' | 'categories', onProgress?: (part: number) => void): Promise<string> {
+export function uploadPhoto(photo: Photo, folder: string, onProgress?: (part: number) => void): Promise<string> {
   return new Promise((done, fail) => {
     const form = new FormData();
     form.append('file', photo as unknown as Blob);

@@ -1,5 +1,4 @@
-import { prisma } from '@/server/db';
-import { getEffectivePayoutRule } from '@/server/payouts';
+import { loadPayoutRules } from '@/server/platform-money';
 import { requireCapability } from '@/server/tenancy';
 import { formatIst } from '@/lib/ist';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,16 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PayoutRulesPage() {
   await requireCapability('finance:read');
-  const [{ platformRule: rule }, history, stats] = await Promise.all([
-    getEffectivePayoutRule(),
-    prisma.deliveryPayoutRule.findMany({ orderBy: { effectiveFrom: 'desc' }, take: 20 }),
-    prisma.riderAssignment.aggregate({
-      where: { status: 'DELIVERED', deliveredAt: { gte: new Date(Date.now() - 30 * 86_400_000) }, order: { isTest: false } },
-      _avg: { earningsAmt: true },
-      _count: true,
-      _sum: { earningsAmt: true }
-    })
-  ]);
+  const { rule, history, stats } = await loadPayoutRules();
 
   const now = new Date();
   const statusOf = (h: (typeof history)[number]) => {
@@ -30,9 +20,6 @@ export default async function PayoutRulesPage() {
     if (!h.isActive || (h.effectiveTo && h.effectiveTo <= now)) return <Badge variant="muted">Retired</Badge>;
     return h.effectiveFrom > now ? <Badge variant="warning">Scheduled</Badge> : <Badge variant="muted">Paused</Badge>;
   };
-
-  const avg = Number(stats._avg.earningsAmt ?? 0);
-  const sum = Number(stats._sum.earningsAmt ?? 0);
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl space-y-6">
@@ -46,9 +33,9 @@ export default async function PayoutRulesPage() {
           </p>
         </div>
         <div className="flex gap-3">
-          <StatChip icon={Activity} label="Deliveries · 30d"     value={stats._count.toLocaleString()} tone="primary" />
-          <StatChip icon={Coins}    label="Avg rider payout"     value={`₹${avg.toFixed(0)}`}          tone="success" />
-          <StatChip icon={Coins}    label="Rider earnings · 30d" value={`₹${sum.toLocaleString('en-IN')}`} tone="primary" />
+          <StatChip icon={Activity} label="Deliveries · 30d"     value={stats.deliveries.toLocaleString()} tone="primary" />
+          <StatChip icon={Coins}    label="Avg rider payout"     value={`₹${stats.avg.toFixed(0)}`}          tone="success" />
+          <StatChip icon={Coins}    label="Rider earnings · 30d" value={`₹${stats.sum.toLocaleString('en-IN')}`} tone="primary" />
         </div>
       </header>
 

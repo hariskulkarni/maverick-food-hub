@@ -14,12 +14,14 @@ describe('links that open the admin app', () => {
     expect(screenFor('/kitchen', owner)).toBe('/r/orders');
     expect(screenFor('/platform/rider-sos', team)).toBe('/p/riders/sos');
     expect(screenFor('/admin/safety', owner)).toBe('/r/riders/sos');
+    expect(screenFor('/platform/riders/devices', team)).toBe('/p/fleet/phones');
+    expect(screenFor('/platform/restaurants/new', team)).toBe('/p/setup/new');
     expect(screenFor('/alerts', owner)).toBe('/alerts');
   });
 
   it('goes to the home tab for an area that the app does not have', () => {
-    expect(screenFor('/platform/audit-log', team)).toBe('/p/home');
-    expect(screenFor('/admin/reservations', owner)).toBe('/r/home');
+    expect(screenFor('/platform/new-area', team)).toBe('/p/home');
+    expect(screenFor('/admin/new-area', owner)).toBe('/r/home');
   });
 
   it('never opens the area of the other kind of account, or an unknown path', () => {

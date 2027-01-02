@@ -1,10 +1,8 @@
-import { istTodayKey } from '@/lib/ist';
 import { requireCapability } from '@/server/tenancy';
-import { prisma } from '@/server/db';
+import { loadShiftsPage } from '@/server/fleet-pages';
 import { Card, CardContent } from '@/components/ui/card';
 import { CalendarClock, CalendarCheck, CalendarX, Clock } from 'lucide-react';
 import { RiderShiftsClient } from './rider-shifts-client';
-import { serializeShift } from '@/app/api/platform/rider-shifts/_serializers';
 
 export const metadata = { title: 'Platform · Rider Shifts' };
 export const dynamic = 'force-dynamic';
@@ -12,18 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformRiderShiftsPage() {
   const { user } = await requireCapability('riders:read');
 
-  const today = new Date(istTodayKey()); // shift dates are stored as UTC midnight of the India day
-
-  const [shifts, upcomingCount, completedCount, missedCount] = await Promise.all([
-    prisma.riderShift.findMany({
-      orderBy: [{ date: 'desc' }, { startTime: 'asc' }],
-      include: { rider: { include: { user: { select: { name: true, phone: true } } } } },
-      take: 500,
-    }),
-    prisma.riderShift.count({ where: { date: { gte: today }, status: { in: ['BOOKED', 'STARTED'] } } }),
-    prisma.riderShift.count({ where: { status: 'COMPLETED' } }),
-    prisma.riderShift.count({ where: { status: 'MISSED' } }),
-  ]);
+  const { shifts, counts } = await loadShiftsPage();
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -35,13 +22,13 @@ export default async function PlatformRiderShiftsPage() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-4">
-        <Stat icon={CalendarClock} label="Upcoming / active" value={String(upcomingCount)} tone="primary" />
-        <Stat icon={CalendarCheck} label="Completed" value={String(completedCount)} tone="success" />
-        <Stat icon={CalendarX} label="Missed" value={String(missedCount)} tone="destructive" />
+        <Stat icon={CalendarClock} label="Upcoming / active" value={String(counts.upcoming)} tone="primary" />
+        <Stat icon={CalendarCheck} label="Completed" value={String(counts.completed)} tone="success" />
+        <Stat icon={CalendarX} label="Missed" value={String(counts.missed)} tone="destructive" />
         <Stat icon={Clock} label="Total shifts" value={String(shifts.length)} tone="muted" />
       </div>
 
-      <RiderShiftsClient canSweep={user.role === 'SUPER_ADMIN'} initial={JSON.parse(JSON.stringify(shifts.map(serializeShift)))} />
+      <RiderShiftsClient canSweep={user.role === 'SUPER_ADMIN'} initial={JSON.parse(JSON.stringify(shifts))} />
     </div>
   );
 }

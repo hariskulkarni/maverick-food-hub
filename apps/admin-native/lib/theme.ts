@@ -1,5 +1,6 @@
 /** Design tokens of Flavrly Admin: the colours of the staff website, light and dark. Use `useTheme()`, never a hex value in a screen. */
 import { useColorScheme } from 'react-native';
+import type { Tone } from './tone';
 
 const light = {
   primary: '#d11a3c', onPrimary: '#ffffff', primarySoft: '#fbe3e7', onPrimarySoft: '#a81230',
@@ -17,7 +18,7 @@ const dark: Palette = {
   danger: '#ff8589', dangerSoft: '#43191c', info: '#93b4ff', infoSoft: '#1b2747', scrim: 'rgba(0,0,0,0.6)',
 };
 
-export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+export type { Tone };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
 /** Smallest size of anything that is pressed. */

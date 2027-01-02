@@ -1,5 +1,5 @@
 import { requireTenantAdmin } from '@/server/tenancy';
-import { prisma } from '@/server/db';
+import { loadTables } from '@/server/guest-pages';
 import { TablesClient } from './tables-client';
 import { NoBranchNotice } from '../no-branch-notice';
 
@@ -8,21 +8,12 @@ export const dynamic = 'force-dynamic';
 
 export default async function TablesPage() {
   const restaurant = await requireTenantAdmin();
-  const branches = await prisma.branch.findMany({
-    where: { restaurantId: restaurant.id },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true }
-  });
+  const { dineInEnabled, branches, tables } = await loadTables(restaurant);
   if (!branches.length) return <NoBranchNotice />;
-
-  const tables = await prisma.restaurantTable.findMany({
-    where: { branch: { restaurantId: restaurant.id } },
-    orderBy: [{ branch: { createdAt: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }]
-  });
 
   return (
     <TablesClient
-      dineInEnabled={restaurant.dineInEnabled}
+      dineInEnabled={dineInEnabled}
       branches={branches}
       initialTables={JSON.parse(JSON.stringify(tables))}
     />

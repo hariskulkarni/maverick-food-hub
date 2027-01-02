@@ -5,53 +5,31 @@
  * a QR code, the discount headline, the coupon code in large monospace, and
  * the validity dates as small print.
  *
- * The redemption URL is built from the offer code:
- *   - ONLINE_TO_DINE_IN: customer scans the QR in-restaurant. We deep-link to
- *     the restaurant's own page so they can confirm where to apply it.
- *   - DINE_IN_TO_ONLINE: customer is going to use it online. Same restaurant
- *     deep-link — the customer lands on the menu with the code pre-applied.
- *
  * Print styling: a `print:` strip-down class removes screen chrome so File →
  * Print yields a clean poster.
  */
 import { notFound } from 'next/navigation';
-import { prisma } from '@/server/db';
+import { loadCampaignPoster } from '@/server/coupon-campaigns';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { money, fmtDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { PrintButtonClient } from './print-button';
-import { brand } from '@/lib/brand';
 import { BRAND_SITE } from '@/lib/brand-print';
 import { BrandMark } from '@/components/brand-mark';
-import { qrPngDataUrl } from '@/server/qr-image';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Campaign · QR poster' };
-
-// The customer-facing site (brand.url), never a hard-coded/legacy host.
-const PUBLIC_BASE = brand.url;
 
 export default async function QrPosterPage({ params }: { params: Promise<{ id: string }> }) {
   const restaurant = await requireTenantAdmin();
   const { id } = await params;
 
-  const campaign = await (prisma as any).couponCampaign.findFirst({
-    where: { id, restaurantId: restaurant.id },
-    include: { offers: true }
-  });
+  const campaign = await loadCampaignPoster(restaurant, id);
   if (!campaign) return notFound();
 
-  const offer = campaign.offers?.[0];
-  const code = offer?.code ?? campaign.codePrefix;
+  const { code, url: redemptionUrl, qr: qrSrc } = campaign;
   const isDineToOnline = campaign.channel === 'DINE_IN_TO_ONLINE';
-
-  // Build the redemption URL. Both flows deep-link to the restaurant's own page
-  // with the code pre-applied via querystring.
-  const redemptionUrl = `${PUBLIC_BASE}/r/${restaurant.slug}?code=${encodeURIComponent(code)}`;
-
-  // Rendered locally — no third-party QR service sees the redemption URL.
-  const qrSrc = await qrPngDataUrl(redemptionUrl, 400);
 
   const discountHeadline = (() => {
     const v = Number(campaign.discountValue);

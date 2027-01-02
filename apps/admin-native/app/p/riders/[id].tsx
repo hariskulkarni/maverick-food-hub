@@ -103,6 +103,7 @@ export default function PlatformRider() {
             </Card>
           )}
           {r.isOnline && me?.can.includes('ops:read') && <Button kind="outline" icon="map-outline" title="Show on the map" onPress={() => router.navigate(`/p/live?rider=${r.id}&t=${Date.now()}` as never)} />}
+          <Button kind="outline" icon="analytics-outline" title="Work and phone history" onPress={() => router.push(`/p/fleet/insights/${r.id}` as never)} />
           {!!r.recent?.length && <Txt v="heading" accessibilityRole="header">Last orders</Txt>}
           {r.recent?.map((a) => <Row key={a.id} raw title={a.code} sub={`${a.restaurantName}, ${dayClock(a.assignedAt)}`} right={<Badge tone={a.status === 'DELIVERED' ? 'success' : 'neutral'} text={words(a.status)} />} />)}
         </>

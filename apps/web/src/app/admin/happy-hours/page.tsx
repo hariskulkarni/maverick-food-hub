@@ -8,10 +8,8 @@
  * Each rule is bucketed by `lifecycleBucket(rule, now)` so the client can
  * render the Active / Upcoming / Expired counts without re-computing.
  */
-import { istStartOfWeek } from '@/lib/ist';
-import { prisma } from '@/server/db';
+import { comboNames, loadHappyHours, promotionMenu } from '@/server/promotions';
 import { requireTenantAdmin } from '@/server/tenancy';
-import { lifecycleBucket, type HappyHourRuleLite } from '@/server/happy-hours';
 import { HappyHoursClient } from './happy-hours-client';
 
 export const metadata = { title: 'Admin · Happy Hours' };
@@ -20,60 +18,11 @@ export const dynamic = 'force-dynamic';
 export default async function HappyHoursPage() {
   const restaurant = await requireTenantAdmin();
 
-  const branches = await prisma.branch.findMany({
-    where: { restaurantId: restaurant.id },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true }
-  });
-  const branchIds = branches.map((b) => b.id);
-
-  const [categories, menuItems, combos, rules] = await Promise.all([
-    prisma.category.findMany({
-      where: { branchId: { in: branchIds } },
-      orderBy: [{ branchId: 'asc' }, { sortOrder: 'asc' }],
-      select: { id: true, name: true, branchId: true }
-    }),
-    prisma.menuItem.findMany({
-      where: { branchId: { in: branchIds } },
-      orderBy: [{ branchId: 'asc' }, { sortOrder: 'asc' }],
-      select: { id: true, name: true, branchId: true, categoryId: true, price: true }
-    }),
-    prisma.combo.findMany({
-      where: { branchId: { in: branchIds } },
-      orderBy: [{ branchId: 'asc' }, { sortOrder: 'asc' }],
-      select: { id: true, name: true, branchId: true, price: true }
-    }),
-    (prisma as any).happyHourRule.findMany({
-      where: { restaurantId: restaurant.id },
-      include: { schedules: true },
-      orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }]
-    })
+  const [{ categories, menuItems }, combos, { rules, counts, savingsThisWeek }] = await Promise.all([
+    promotionMenu(restaurant.id),
+    comboNames(restaurant.id),
+    loadHappyHours(restaurant.id)
   ]);
-
-  const now = new Date();
-  const bucketed = (rules as any[]).map((r) => ({
-    ...r,
-    lifecycle: lifecycleBucket(toLite(r), now)
-  }));
-
-  const counts = {
-    active: bucketed.filter((r) => r.lifecycle === 'active').length,
-    upcoming: bucketed.filter((r) => r.lifecycle === 'upcoming').length,
-    expired: bucketed.filter((r) => r.lifecycle === 'expired').length
-  };
-
-  // Real "Savings this week": placeOrder audits a `happyhour.applied` row per
-  // discounted line with `after.totalSaved`. Sum those since the start of the
-  // current week (Mon 00:00). Indexed by [restaurantId, createdAt], so cheap.
-  const weekStart = istStartOfWeek(now);
-  const hhLogs = await prisma.auditLog.findMany({
-    where: { action: 'happyhour.applied', restaurantId: restaurant.id, createdAt: { gte: weekStart } },
-    select: { after: true }
-  });
-  const savingsThisWeek = hhLogs.reduce(
-    (sum, l) => sum + (Number((l.after as any)?.totalSaved) || 0),
-    0
-  );
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -86,7 +35,7 @@ export default async function HappyHoursPage() {
         </p>
       </header>
       <HappyHoursClient
-        rules={JSON.parse(JSON.stringify(bucketed))}
+        rules={JSON.parse(JSON.stringify(rules))}
         categories={categories}
         menuItems={JSON.parse(JSON.stringify(menuItems))}
         combos={JSON.parse(JSON.stringify(combos))}
@@ -95,29 +44,4 @@ export default async function HappyHoursPage() {
       />
     </div>
   );
-}
-
-function toLite(r: any): HappyHourRuleLite {
-  return {
-    id: r.id,
-    name: r.name,
-    scope: r.scope,
-    categoryId: r.categoryId ?? null,
-    menuItemId: r.menuItemId ?? null,
-    comboId: r.comboId ?? null,
-    discountType: r.discountType,
-    percentOff: r.percentOff ?? null,
-    fixedPrice: r.fixedPrice ?? null,
-    amountOff: r.amountOff ?? null,
-    minPrice: r.minPrice ?? null,
-    validFrom: r.validFrom,
-    validTo: r.validTo,
-    isActive: r.isActive,
-    priority: r.priority,
-    schedules: (r.schedules ?? []).map((s: any) => ({
-      dayOfWeek: s.dayOfWeek,
-      startMin: s.startMin,
-      endMin: s.endMin
-    }))
-  };
 }

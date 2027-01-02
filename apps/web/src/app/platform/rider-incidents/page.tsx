@@ -1,9 +1,8 @@
 import { requireCapability } from '@/server/tenancy';
-import { prisma } from '@/server/db';
+import { loadIncidentsPage } from '@/server/fleet-pages';
 import { Card, CardContent } from '@/components/ui/card';
 import { ShieldAlert, FolderOpen, Eye, CheckCircle2 } from 'lucide-react';
 import { RiderIncidentsClient } from './rider-incidents-client';
-import { serializeIncident } from '@/app/api/platform/rider-incidents/_serializers';
 
 export const metadata = { title: 'Platform · Rider Incidents' };
 export const dynamic = 'force-dynamic';
@@ -11,16 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformRiderIncidentsPage() {
   await requireCapability('riders:read');
 
-  const [incidents, openCount, reviewCount, resolvedCount] = await Promise.all([
-    prisma.riderIncidentReport.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { rider: { include: { user: { select: { name: true, phone: true } } } } },
-      take: 500,
-    }),
-    prisma.riderIncidentReport.count({ where: { status: 'OPEN' } }),
-    prisma.riderIncidentReport.count({ where: { status: 'UNDER_REVIEW' } }),
-    prisma.riderIncidentReport.count({ where: { status: { in: ['RESOLVED', 'CLOSED'] } } }),
-  ]);
+  const { incidents, counts } = await loadIncidentsPage();
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -32,13 +22,13 @@ export default async function PlatformRiderIncidentsPage() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-4">
-        <Stat icon={FolderOpen} label="Open" value={String(openCount)} tone="warning" />
-        <Stat icon={Eye} label="Under review" value={String(reviewCount)} tone="primary" />
-        <Stat icon={CheckCircle2} label="Resolved / closed" value={String(resolvedCount)} tone="success" />
+        <Stat icon={FolderOpen} label="Open" value={String(counts.open)} tone="warning" />
+        <Stat icon={Eye} label="Under review" value={String(counts.review)} tone="primary" />
+        <Stat icon={CheckCircle2} label="Resolved / closed" value={String(counts.resolved)} tone="success" />
         <Stat icon={ShieldAlert} label="Total reports" value={String(incidents.length)} tone="muted" />
       </div>
 
-      <RiderIncidentsClient initial={JSON.parse(JSON.stringify(incidents.map(serializeIncident)))} />
+      <RiderIncidentsClient initial={JSON.parse(JSON.stringify(incidents))} />
     </div>
   );
 }

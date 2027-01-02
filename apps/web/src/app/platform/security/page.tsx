@@ -1,15 +1,6 @@
 import { Shield } from 'lucide-react';
-import { prisma } from '@/server/db';
+import { loadPlatformSecurity } from '@/server/platform-security';
 import { requireSuperAdmin } from '@/server/tenancy';
-import { getPlatformSecurity } from '@/server/2fa';
-import { getOtpMode, otpDemoAllowed } from '@/server/otp';
-import { dataRetentionEnabled, previewDataRetention } from '@/server/data-retention';
-import {
-  getDiscoveryRadiusKm,
-  MIN_DISCOVERY_RADIUS_KM,
-  MAX_DISCOVERY_RADIUS_KM,
-  DEFAULT_DISCOVERY_RADIUS_KM
-} from '@/server/platform-settings';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { SecurityClient } from './security-client';
@@ -22,15 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PlatformSecurityPage() {
   await requireSuperAdmin();
-  const sec = await getPlatformSecurity();
-  const discoveryRadiusKm = await getDiscoveryRadiusKm();
-  const otpMode = await getOtpMode();
-  const [retentionOn, retentionRows] = await Promise.all([dataRetentionEnabled(), previewDataRetention()]);
-  const recentFailures = await prisma.auditLog.findMany({
-    where: { action: { in: ['auth.login.failed', 'auth.login.locked'] } },
-    orderBy: { createdAt: 'desc' },
-    take: 25
-  });
+  const { totpEnabled, allowlist, lockoutMinutes, discovery, otpMode, otpDemo, retentionOn, retentionRows, recentFailures } = await loadPlatformSecurity();
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl space-y-6">
@@ -44,23 +27,12 @@ export default async function PlatformSecurityPage() {
       </header>
 
       <SecurityClient
-        initial={{
-          totpEnabled: Boolean(sec.totpSecret),
-          allowlist: sec.allowlist ?? [],
-          lockoutMinutes: sec.lockoutMinutes ?? 15
-        }}
+        initial={{ totpEnabled, allowlist, lockoutMinutes }}
       />
 
-      <DiscoveryRadiusClient
-        initial={{
-          radiusKm: discoveryRadiusKm,
-          min: MIN_DISCOVERY_RADIUS_KM,
-          max: MAX_DISCOVERY_RADIUS_KM,
-          default: DEFAULT_DISCOVERY_RADIUS_KM
-        }}
-      />
+      <DiscoveryRadiusClient initial={discovery} />
 
-      {otpDemoAllowed() && <OtpModeClient initial={{ mode: otpMode }} />}
+      {otpDemo && <OtpModeClient initial={{ mode: otpMode }} />}
 
       <DataRetentionClient enabled={retentionOn} rows={retentionRows} />
 
@@ -83,18 +55,16 @@ export default async function PlatformSecurityPage() {
                   <tr><td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">No failed logins recorded.</td></tr>
                 )}
                 {recentFailures.map((row) => {
-                  const after = (row.after ?? {}) as Record<string, unknown>;
-                  const reason = String(after.reason ?? (row.action === 'auth.login.locked' ? 'locked_out' : 'unknown'));
                   return (
                     <tr key={row.id}>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {new Date(row.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant={reason === 'locked_out' ? 'destructive' : 'muted'}>{reason}</Badge>
+                        <Badge variant={row.reason === 'locked_out' ? 'destructive' : 'muted'}>{row.reason}</Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs font-mono">{row.actorId ?? String(after.email ?? '—')}</td>
-                      <td className="px-4 py-3 text-xs font-mono">{row.ipAddress ?? String(after.ip ?? '—')}</td>
+                      <td className="px-4 py-3 text-xs font-mono">{row.who}</td>
+                      <td className="px-4 py-3 text-xs font-mono">{row.ip}</td>
                     </tr>
                   );
                 })}

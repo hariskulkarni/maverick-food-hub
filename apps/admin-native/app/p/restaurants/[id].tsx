@@ -70,7 +70,7 @@ export default function RestaurantPage() {
       if (x?.pending) return toast(x.alreadyPending ? 'This is already waiting for approval.' : 'Sent for approval.', 'info');
       const told = x?.ownerNotice && ownerNoticeText(x.ownerNotice);
       if (told && !told.reached) return void ask({ title: 'Saved, but the owner was not told', body: `Please phone them. ${told.text}`, yes: 'OK', no: 'Close' });
-      if (x?.addressTaken) return void ask({ title: 'Restored with a new web address', body: 'Another restaurant now uses the old one. Set a new address on the website before you open it again.', yes: 'OK', no: 'Close' });
+      if (x?.addressTaken) return void ask({ title: 'Restored with a new web address', body: 'Another restaurant now uses the old one. Set a new address under Edit details before you open it again.', yes: 'OK', no: 'Close' });
       toast(told ? 'Saved. The owner was told.' : 'Done');
     });
   };
@@ -102,6 +102,8 @@ export default function RestaurantPage() {
             <StatTile label="Orders today" value={d.today.orders.toLocaleString('en-IN')} sub={money(d.today.sales)} icon="receipt" tone="primary" onPress={() => router.navigate({ pathname: '/p/orders', params: { restaurantId: r.id, day: 'today', at: String(Date.now()) } })} />
             <StatTile label="Last 30 days" value={d.metrics30d.orders.toLocaleString('en-IN')} sub={money(d.metrics30d.gmv)} icon="calendar" />
           </View>
+
+          {manage && !r.deletedAt && <Button kind="outline" icon="create-outline" title="Edit details" onPress={() => router.push(`/p/setup/restaurant/${r.id}`)} />}
 
           <Txt v="heading" accessibilityRole="header" style={{ marginTop: space.sm }}>Branches</Txt>
           {r.branches.length === 0 && <Card><Txt color="muted">No branch yet.</Txt></Card>}

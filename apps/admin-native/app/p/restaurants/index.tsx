@@ -36,6 +36,7 @@ export default function Restaurants() {
 
   const show = (id: string) => { setText(''); setState(id); };
   useQuickActions([
+    ...(me?.can.includes('restaurants:write') ? [{ icon: 'add' as const, label: 'New restaurant', onPress: () => router.push('/p/setup/new') }] : []),
     { icon: 'time', label: 'Waiting for approval', onPress: () => show('PENDING') },
     { icon: 'pause-circle', label: 'Closed branches', onPress: () => show('PAUSED') },
     { icon: 'ban', label: 'Suspended restaurants', onPress: () => show('SUSPENDED') },

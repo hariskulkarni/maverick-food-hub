@@ -1,8 +1,5 @@
 import { Card, CardContent } from '@/components/ui/card';
-import { prisma } from '@/server/db';
-import { getDispatchInsights, istToday } from '@/server/dispatch/insights';
-import { getJitConfig } from '@/server/dispatch/settings';
-import { log } from '@/server/log';
+import { loadDispatchStats } from '@/server/restaurant-reports';
 
 /**
  * Kitchen & dispatch (last 30 IST days) for one restaurant: how often the
@@ -10,19 +7,7 @@ import { log } from '@/server/log';
  * food / riders wait. Server component; one aggregate SQL round-trip.
  */
 export async function DispatchCard({ restaurantId }: { restaurantId: string }) {
-  const to = istToday();
-  const from = new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
-  let data: Awaited<ReturnType<typeof getDispatchInsights>> | null = null;
-  try {
-    const cfg = await getJitConfig();
-    data = await getDispatchInsights({ from, to, restaurantId }, { slaMin: cfg.promiseSlaMin, includeRestaurants: false, includeZones: false });
-  } catch (e) {
-    log.error({ err: (e as Error).message, restaurantId }, 'dispatch card failed');
-  }
-  const prep = await prisma.restaurantPrepStat.findUnique({
-    where: { restaurantId_hourBucket: { restaurantId, hourBucket: -1 } },
-    select: { samples: true, p50Min: true, p90Min: true },
-  }).catch(() => null);
+  const { data, prep } = await loadDispatchStats(restaurantId);
   if (!data) {
     return <Card><CardContent className="p-5 text-sm text-muted-foreground">Kitchen &amp; dispatch stats are unavailable right now.</CardContent></Card>;
   }

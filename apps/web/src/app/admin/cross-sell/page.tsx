@@ -1,4 +1,4 @@
-import { prisma } from '@/server/db';
+import { loadCrossSells, promotionMenu } from '@/server/promotions';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { CrossSellClient } from './cross-sell-client';
 
@@ -7,24 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function CrossSellPage() {
   const restaurant = await requireTenantAdmin();
-  const branches = await prisma.branch.findMany({
-    where: { restaurantId: restaurant.id },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true, isActive: true }
-  });
-  const branchIds = branches.map((b) => b.id);
-
-  const menuItems = await prisma.menuItem.findMany({
-    where: { branchId: { in: branchIds } },
-    orderBy: [{ branchId: 'asc' }, { sortOrder: 'asc' }],
-    select: { id: true, name: true, branchId: true, categoryId: true, price: true, isAvailable: true }
-  });
-
-  const itemIds = menuItems.map((m) => m.id);
-  const crossSells = await (prisma as any).crossSell.findMany({
-    where: { parentItemId: { in: itemIds } },
-    orderBy: [{ parentItemId: 'asc' }, { sortOrder: 'asc' }]
-  });
+  const [{ branches, menuItems }, crossSells] = await Promise.all([promotionMenu(restaurant.id), loadCrossSells(restaurant.id)]);
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-6xl">

@@ -1,14 +1,10 @@
-import { prisma } from '@/server/db';
-import { requireAdminReportScope } from '@/server/reports/admin-branch';
+import { loadRestaurantReports } from '@/server/restaurant-reports';
 import { Card, CardContent } from '@/components/ui/card';
-import { salesSeries, bestSellers, leastSellers, riderPerformance, customerInsights } from '@/server/analytics';
 import { ChartsClient } from '../charts-client';
 import { money } from '@/lib/utils';
 import { ReportRangePicker } from '@/app/_components/report-range-picker';
-import { groupSalesSeries, childBreakdownRange } from './_group-metrics';
 import { Network, Info } from 'lucide-react';
 import { NoBranchNotice } from '../no-branch-notice';
-import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 import { DispatchCard } from './dispatch-card';
 
 /**
@@ -33,15 +29,9 @@ export const REPORTS = [
 export async function ReportsWorkspace({ showHeader = true }: { showHeader?: boolean }) {
   // Group scope: roll the sales chart + per-restaurant breakdown up across the
   // group when this is a parent with rollup enabled; otherwise this restaurant's branches.
-  const { restaurant, report, branchIds: ids } = await requireAdminReportScope();
-  const branch = await prisma.branch.findFirst({ where: { restaurantId: restaurant.id }, orderBy: STAFF_BRANCH_ORDER });
-  if (!branch) return <NoBranchNotice />;
-
-  const [sales, bs, ls, rp, ci, breakdown] = await Promise.all([
-    report.rollup ? groupSalesSeries(ids, 30) : salesSeries(ids, 30),
-    bestSellers(ids, 10), leastSellers(ids, 5), riderPerformance(ids), customerInsights(ids),
-    report.rollup ? childBreakdownRange(report.ctx, 30) : Promise.resolve([]),
-  ]);
+  const { restaurant, report, ids, figures } = await loadRestaurantReports();
+  if (!figures) return <NoBranchNotice />;
+  const { sales, best: bs, least: ls, riders: rp, customers: ci, breakdown } = figures;
 
   return (
     <div className="space-y-6">

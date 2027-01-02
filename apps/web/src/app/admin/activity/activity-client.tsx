@@ -11,7 +11,7 @@ import { istDayKey, istTodayKey } from '@/lib/ist';
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Utensils, Package, Settings, ChevronDown, ChevronRight } from 'lucide-react';
-import type { ActivityRow } from './page';
+import type { ActivityRow } from '@/server/restaurant-activity';
 
 type Kind = 'all' | 'menu' | 'integration';
 type Range = 'today' | '7d' | '30d' | 'all';

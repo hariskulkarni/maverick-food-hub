@@ -11,8 +11,7 @@
  */
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { prisma } from '@/server/db';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { loadCampaignReport, readRange } from '@/server/coupon-campaigns';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { money, fmtDate } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,15 +24,6 @@ import {
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Campaign · Reports' };
 
-type RangePreset = '7d' | '30d' | '90d';
-
-function presetToRange(preset: RangePreset): { from: Date; to: Date } {
-  const to = new Date();
-  const days = preset === '7d' ? 7 : preset === '90d' ? 90 : 30;
-  const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);
-  return { from, to };
-}
-
 export default async function ReportsPage({
   params,
   searchParams
@@ -45,51 +35,10 @@ export default async function ReportsPage({
   const { id } = await params;
   const sp = await searchParams;
 
-  const presetRaw = sp.range === '7d' || sp.range === '90d' ? sp.range : '30d';
-  const preset: RangePreset = presetRaw;
-  const { from, to } = presetToRange(preset);
-
-  const campaign = await (prisma as any).couponCampaign.findFirst({
-    where: { id, restaurantId: restaurant.id },
-    include: { offers: { select: { id: true, code: true, usageLimit: true } } }
-  });
-  if (!campaign) return notFound();
-
-  const offerIds: string[] = (campaign.offers ?? []).map((o: any) => o.id);
-
-  // Pull redemptions in range with the joined order + customer info we need
-  const redemptions = offerIds.length
-    ? await (prisma as any).offerRedemption.findMany({
-        where: { offerId: { in: offerIds }, createdAt: { gte: from, lte: to }, order: { status: REVENUE_STATUS_FILTER } },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          order: {
-            select: {
-              id: true,
-              code: true,
-              total: true,
-              customer: { select: { phone: true } }
-            }
-          }
-        }
-      })
-    : [];
-
-  // Aggregate
-  let redeemed = 0;
-  let totalDiscount = 0;
-  let revenue = 0;
-  let onlineCount = 0;
-  let dineInCount = 0;
-  for (const r of redemptions) {
-    redeemed += 1;
-    totalDiscount += Number(r.amountOff ?? 0);
-    revenue += Number(r.order?.total ?? 0);
-    if (r.channel === 'DINE_IN') dineInCount += 1;
-    else onlineCount += 1;
-  }
-  const conversionRate = redeemed / Math.max(1, campaign.distributedCount || 0);
-  const netRoi = revenue - totalDiscount;
+  const preset = readRange(sp.range);
+  const report = await loadCampaignReport(restaurant.id, id, preset);
+  if (!report) return notFound();
+  const { from, to, redeemed, totalDiscount, revenue, netRoi, conversionRate, onlineCount, dineInCount } = report;
   const totalChannels = Math.max(1, onlineCount + dineInCount);
   const onlinePct = (onlineCount / totalChannels) * 100;
   const dineInPct = (dineInCount / totalChannels) * 100;
@@ -104,13 +53,13 @@ export default async function ReportsPage({
           >
             ← All campaigns
           </Link>
-          <h1 className="display text-3xl font-semibold mt-1" translate="no">{campaign.name}</h1>
+          <h1 className="display text-3xl font-semibold mt-1" translate="no">{report.name}</h1>
           <div className="mt-1 flex items-center gap-2 flex-wrap">
             <Badge variant="secondary">
-              {campaign.channel === 'DINE_IN_TO_ONLINE' ? '🍽️ → 📱 Dine-in → Online' : '📱 → 🍽️ Online → Dine-in'}
+              {report.channel === 'DINE_IN_TO_ONLINE' ? '🍽️ → 📱 Dine-in → Online' : '📱 → 🍽️ Online → Dine-in'}
             </Badge>
             <Badge variant="outline" className="font-mono">
-              {campaign.offers?.[0]?.code ?? campaign.codePrefix}
+              {report.code}
             </Badge>
           </div>
         </div>
@@ -140,13 +89,13 @@ export default async function ReportsPage({
         <Kpi
           icon={ScrollText}
           label="Issued"
-          value={campaign.maxUses ? String(campaign.maxUses) : '∞'}
+          value={report.maxUses ? String(report.maxUses) : '∞'}
           hint="Cap on total redemptions"
         />
         <Kpi
           icon={Mail}
           label="Distributed"
-          value={(campaign.distributedCount ?? 0).toLocaleString('en-IN')}
+          value={report.distributed.toLocaleString('en-IN')}
           hint="Receipts / emails sent"
         />
         <Kpi
@@ -158,7 +107,7 @@ export default async function ReportsPage({
         <Kpi
           icon={Target}
           label="Conversion"
-          value={campaign.distributedCount > 0 ? `${(conversionRate * 100).toFixed(1)}%` : '—'}
+          value={report.distributed > 0 ? `${(conversionRate * 100).toFixed(1)}%` : '—'}
           hint="Redeemed / distributed"
         />
         <Kpi
@@ -249,34 +198,34 @@ export default async function ReportsPage({
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {redemptions.length === 0 && (
+                {report.recent.length === 0 && (
                   <tr>
                     <td colSpan={6} className="p-12 text-center text-muted-foreground">
                       No redemptions in the selected range yet.
                     </td>
                   </tr>
                 )}
-                {redemptions.slice(0, 50).map((r: any) => (
+                {report.recent.map((r) => (
                   <tr key={r.id} className="hover:bg-muted/30">
                     <td className="px-4 py-2.5 whitespace-nowrap text-xs text-muted-foreground">
-                      {fmtDate(r.createdAt, { dateStyle: 'short', timeStyle: 'short' })}
+                      {fmtDate(r.at, { dateStyle: 'short', timeStyle: 'short' })}
                     </td>
                     <td className="px-4 py-2.5 text-xs font-mono">
-                      {maskPhone(r.order?.customer?.phone ?? null)}
+                      {r.phone}
                     </td>
                     <td className="px-4 py-2.5 text-xs">
-                      <span className="font-mono">{r.order?.code ?? '—'}</span>
+                      <span className="font-mono">{r.orderCode ?? '—'}</span>
                     </td>
                     <td className="px-4 py-2.5">
-                      <Badge variant={r.channel === 'DINE_IN' ? 'warning' : 'secondary'} className="text-[10px]">
-                        {r.channel === 'DINE_IN' ? 'Dine-in' : 'Online'}
+                      <Badge variant={r.dineIn ? 'warning' : 'secondary'} className="text-[10px]">
+                        {r.dineIn ? 'Dine-in' : 'Online'}
                       </Badge>
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums">
-                      {money(Number(r.order?.total ?? 0))}
+                      {money(r.total)}
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-primary">
-                      −{money(Number(r.amountOff ?? 0))}
+                      −{money(r.amountOff)}
                     </td>
                   </tr>
                 ))}
@@ -330,14 +279,4 @@ function Th({ children, align = 'left' }: { children: React.ReactNode; align?: '
       {children}
     </th>
   );
-}
-
-// Mask everything except the last 4 digits — "91*****1234"
-function maskPhone(p: string | null): string {
-  if (!p) return '—';
-  const digits = p.replace(/\D/g, '');
-  if (digits.length <= 4) return digits;
-  const tail = digits.slice(-4);
-  const head = digits.slice(0, Math.min(2, digits.length - 4));
-  return `${head}${'*'.repeat(digits.length - head.length - 4)}${tail}`;
 }

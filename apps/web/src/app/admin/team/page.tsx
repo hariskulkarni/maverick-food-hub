@@ -1,4 +1,4 @@
-import { prisma } from '@/server/db';
+import { restaurantTeam } from '@/server/restaurant-settings';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { TeamManager } from './team-manager';
 import { HelpButton } from '@/components/help/help-button';
@@ -8,14 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function TeamPage() {
   const restaurant = await requireTenantAdmin();
-  const [branches, members] = await Promise.all([
-    prisma.branch.findMany({ where: { restaurantId: restaurant.id }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, isActive: true } }),
-    prisma.restaurantUser.findMany({
-      where: { restaurantId: restaurant.id },
-      orderBy: { createdAt: 'asc' },
-      select: { role: true, user: { select: { id: true, name: true, email: true, suspendedAt: true } } },
-    }),
-  ]);
+  const { branches, staff } = await restaurantTeam(restaurant);
   return (
     <div className="max-w-4xl space-y-6 p-4 sm:p-6">
       <header>
@@ -28,7 +21,7 @@ export default async function TeamPage() {
       <TeamManager
         slug={restaurant.slug}
         branches={branches}
-        staff={members.map(({ user: { suspendedAt, ...user }, ...m }) => ({ ...user, suspended: !!suspendedAt, role: m.role, isOwner: user.id === restaurant.ownerUserId }))}
+        staff={staff}
       />
     </div>
   );
