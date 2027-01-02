@@ -111,14 +111,15 @@ export const sendAssignmentPush = (riderId: string, orderId: string, accepted = 
 
 /**
  * Tell a rider to stop: the order was closed, or another rider has it now. Never throws.
- * The kind is `assigned` because every released app opens the order, or the list, for it.
+ * The kind is `assigned` because every released app opens the order, or the list, for it. `event` picks the sound
+ * from app 1.5.0 on; older apps do not read it.
  */
 export const sendOrderLostPush = (riderId: string, orderId: string, code: string, why: 'closed' | 'reassigned') =>
   pushToRider(riderId, {
     ...(why === 'closed'
       ? { title: `Order ${code} was cancelled`, body: 'Stop this delivery and open the app.' }
       : { title: `Order ${code} went to another rider`, body: 'You no longer need to deliver it. Open the app.' }),
-    data: { kind: 'assigned', orderId },
+    data: { kind: 'assigned', orderId, event: why === 'closed' ? 'cancelled' : 'reassigned' },
   });
 
 /** Staff wrote to the rider. The words stay in the app: a lock screen can be read by anyone. Never throws. */

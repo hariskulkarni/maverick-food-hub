@@ -1,6 +1,6 @@
 /**
- * The sound of the pop-ups inside the open app. Android: the alarm sound the rider chose, at alarm volume.
- * Elsewhere a short ping. Never throws.
+ * The sound of the pop-ups inside the open app. Android: sound, loudness and vibration the rider chose for new
+ * orders, at alarm volume. Elsewhere a short ping. Never throws.
  */
 import { useEffect } from 'react';
 import { Vibration } from 'react-native';
@@ -14,10 +14,10 @@ let ping: AudioPlayer | null = null;
 export function useOrderSound(id: string | null) {
   useEffect(() => {
     if (!id) return;
-    Vibration.vibrate(BUZZ);
     try {
-      if (alarm) alarm.cue(true);
+      if (alarm) alarm.play('new');
       else {
+        Vibration.vibrate(BUZZ);
         ping ??= createAudioPlayer(require('../assets/sounds/new-order.mp3'));
         void ping.seekTo(0).catch(() => {});
         ping.play();
@@ -26,12 +26,8 @@ export function useOrderSound(id: string | null) {
       // Vibration only.
     }
     return () => {
-      Vibration.cancel();
-      try {
-        alarm?.cue(false);
-      } catch {
-        // Nothing plays.
-      }
+      if (alarm) alarm.stop();
+      else Vibration.cancel();
     };
   }, [id]);
 }

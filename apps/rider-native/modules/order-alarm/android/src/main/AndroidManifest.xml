@@ -5,6 +5,25 @@
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
   <application>
+    <!-- Before the one of expo-notifications (priority -1), which it extends. -->
+    <service
+      android:name=".PushSoundService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+
+    <provider
+      android:name=".SoundProvider"
+      android:authorities="${applicationId}.ordersounds"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/orderalarm_sounds" />
+    </provider>
+
     <receiver
       android:name=".SilenceReceiver"
       android:exported="false" />

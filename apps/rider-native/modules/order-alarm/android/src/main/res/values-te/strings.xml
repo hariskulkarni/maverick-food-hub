@@ -9,9 +9,13 @@
   <string name="orderalarm_pool_body">ముందుగా తీసుకున్న రైడర్‌కే ఇది దక్కుతుంది.</string>
   <string name="orderalarm_test_title">టెస్ట్ అలారం</string>
   <string name="orderalarm_test_body">ఇది టెస్ట్ మాత్రమే, ఆర్డర్ కాదు.</string>
-  <string name="orderalarm_sound_alarm">కొత్త ఆర్డర్లు: అలారం</string>
-  <string name="orderalarm_sound_bell">కొత్త ఆర్డర్లు: బెల్</string>
-  <string name="orderalarm_sound_siren">కొత్త ఆర్డర్లు: సైరన్</string>
+  <string name="orderalarm_channel_new">కొత్త ఆర్డర్</string>
+  <string name="orderalarm_channel_changed">ఆర్డర్‌లో మార్పు</string>
+  <string name="orderalarm_channel_cancelled">ఆర్డర్ రద్దయింది</string>
+  <string name="orderalarm_channel_messages">మెసేజ్‌లు, సపోర్ట్</string>
+  <string name="orderalarm_channel_quiet">ఇప్పటికే తెలియజేసినవి, సౌండ్ లేదు</string>
+  <string name="orderalarm_ready">ఆర్డర్ %1$s సిద్ధంగా ఉంది</string>
+  <string name="orderalarm_ready_body">రెస్టారెంట్‌లో దాన్ని తీసుకోండి.</string>
   <string name="orderalarm_short_home">నా డెలివరీ</string>
   <string name="orderalarm_short_orders">ఆర్డర్లు</string>
   <string name="orderalarm_short_earnings">సంపాదన</string>

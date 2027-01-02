@@ -27,6 +27,13 @@ export interface BatchInvitationsApi {
   decline: (id: string, reason?: string) => Promise<void>;
 }
 
+let look: (() => void) | null = null;
+/** A push brought an invitation: look at once. False when nobody watches, so the push must speak for itself. */
+export function lookAtInvitationsNow(): boolean {
+  look?.();
+  return !!look;
+}
+
 /**
  * @param enabled  Pass `true` only when the rider is authenticated AND online.
  *                 Toggling to false stops the poll and clears the current row.
@@ -71,11 +78,13 @@ export function useBatchInvitations(enabled: boolean): BatchInvitationsApi {
       setCurrent(next);
     };
 
-    tick();
+    look = () => void tick();
+    look();
     const id = setInterval(tick, POLL_MS);
 
     return () => {
       cancelled = true;
+      look = null;
       clearInterval(id);
     };
   }, [enabled]);

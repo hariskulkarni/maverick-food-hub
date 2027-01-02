@@ -6,12 +6,18 @@ export interface WatchedAssignment {
   id: string;
   orderId: string;
   status: string;
-  order: { code: string };
+  order: { code: string; status: string };
 }
 
 /** Assigned to this rider and not answered yet: these ring until the rider reacts. */
 export const waiting = (list: WatchedAssignment[]) =>
-  list.filter((a) => a.status === 'PENDING').map((a) => ({ id: a.id, code: a.order.code }));
+  list.filter((a) => a.status === 'PENDING').map((a) => ({ id: a.id, code: a.order.code, orderId: a.orderId }));
+
+/** Accepted orders whose food the kitchen finished since the last look. `known` null: the first look, nothing is new. */
+export function foodReadyNow(known: Record<string, string> | null, list: WatchedAssignment[]) {
+  const ready = list.filter((a) => a.status === 'ACCEPTED' && a.order.status === 'READY' && known?.[a.id] && known[a.id] !== 'READY');
+  return { ready, known: Object.fromEntries(list.map((a) => [a.id, a.order.status])) };
+}
 
 /** On a delivery: a new order in the pool must not startle a rider in traffic. The server push still comes. */
 export const delivering = (list: WatchedAssignment[]) => list.some((a) => a.status === 'ACCEPTED' || a.status === 'PICKED_UP');
@@ -26,7 +32,6 @@ export function freshInPool<T extends { orderId: string }>(known: string[] | nul
 
 /** Read from the phone for the phone check screen only. Never sent. */
 export interface AlarmStatus {
-  sound: 'alarm' | 'bell' | 'siren';
   notifications: boolean;
   channel: boolean;
   fullScreen: boolean;

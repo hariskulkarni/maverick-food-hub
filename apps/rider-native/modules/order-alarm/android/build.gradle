@@ -14,3 +14,12 @@ android {
   }
 }
 
+
+// expo-notifications comes as a ready-made library; this names the version that is installed.
+def notifications = new groovy.json.JsonSlurper().parse(file("$rootDir/../node_modules/expo-notifications/package.json")).version
+
+dependencies {
+  compileOnly "host.exp.exponent:expo.modules.notifications:$notifications"
+  compileOnly 'com.google.firebase:firebase-messaging:25.0.1' // the version of expo-notifications
+  testImplementation 'junit:junit:4.13.2'
+}
