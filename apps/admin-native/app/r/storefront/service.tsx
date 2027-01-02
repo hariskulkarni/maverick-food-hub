@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { useSecret } from '@/lib/app-lock';
 import { emptyValues, missingFields, SERVICE_STATUS, type Service } from '@/lib/integrations';
 import { saidBy } from '@/lib/menu';
+import { useSession } from '@/lib/session';
 import { useOwn } from '@/lib/settings';
 import { space } from '@/lib/theme';
 
@@ -18,6 +19,7 @@ export default function ServiceSetup() {
   const load = useOwn<Service[]>('/api/admin/integrations');
   const s = load.data?.find((x) => x.provider === provider);
   const sure = useSure();
+  const { me } = useSession();
   const { toast } = useFeedback();
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [result, setResult] = useState<{ ok: boolean; detail?: string; error?: string } | null>(null);
@@ -27,6 +29,8 @@ export default function ServiceSetup() {
   if (!s) return <Screen title="Service" back load={load}>{load.data && <Empty icon="link-outline" title="This service is not there any more" />}</Screen>;
 
   const path = `/api/admin/integrations/${encodeURIComponent(s.provider)}`;
+  // Names the restaurant, so the server refuses when another one is open by now.
+  const own = `${path}?restaurantId=${encodeURIComponent(me?.activeRestaurantId ?? '')}`;
   const values = { ...emptyValues(s.fields), ...typed };
   const missing = missingFields(s.fields, values);
   const set = (key: string, v: string) => { setTyped((t) => ({ ...t, [key]: v })); setResult(null); };
@@ -37,12 +41,12 @@ export default function ServiceSetup() {
   };
   const enable = async () => {
     if ((await sure('Confirm connecting a service', { title: `Connect ${s.title}?`, body: 'Flavrly uses these keys for your restaurant from now on.', yes: 'Save and connect' })) === null) return;
-    const done = await save(() => api(path, { method: 'PUT', json: { config: values }, timeoutMs: 45_000 }), `${s.title} is connected.`);
+    const done = await save(() => api(own, { method: 'PUT', json: { config: values }, timeoutMs: 45_000 }), `${s.title} is connected.`);
     if (!done) await load.reload();
   };
   const disconnect = async () => {
     if ((await sure('Confirm disconnecting a service', { title: `Disconnect ${s.title}?`, body: 'Everything that needs it stops until you connect it again, for example online payments.', yes: 'Disconnect', no: 'Keep it connected', danger: true })) === null) return;
-    try { await api(path, { method: 'DELETE' }); toast(`${s.title} is disconnected.`); setTyped({}); setResult(null); } catch (e) { toast(saidBy(e), 'danger'); }
+    try { await api(own, { method: 'DELETE' }); toast(`${s.title} is disconnected.`); setTyped({}); setResult(null); } catch (e) { toast(saidBy(e), 'danger'); }
     await load.reload();
   };
   const state = SERVICE_STATUS[s.status];

@@ -82,7 +82,7 @@ export function MessageThread({ side }: { side: Side }) {
   }
 
   return (
-    <Chat title={name ?? phone ?? 'Rider'} sub={name ? phone ?? undefined : undefined} load={fresh ? undefined : load} draft={`${side.api}/${fresh ? p.rider : talk?.riderId ?? p.id}`}
+    <Chat title={name ?? phone ?? 'Rider'} sub={name ? phone ?? undefined : undefined} load={fresh ? undefined : load} draft={`${side.api}/${fresh ? p.rider : p.id}`}
       right={phone ? <IconButton icon="call-outline" label="Call the rider" onPress={() => call(phone)} /> : undefined}
       messages={(talk?.messages ?? []).map((m) => ({ id: m.id, mine: m.sender !== 'RIDER', author: m.sender === 'RIDER' ? null : m.senderName, body: m.body, at: m.createdAt, seen: m.readByRider }))}
       placeholder="Message to the rider" send={send} readOnly={side.canWrite ? undefined : 'Your account can read these messages, not write.'} empty="Nothing is sent until you press Send." />

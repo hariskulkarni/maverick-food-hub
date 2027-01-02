@@ -45,7 +45,9 @@ const CreateBody = z.object({
   bonusAmount: z.number().min(0).max(100_000),
   startsAt: z.string().datetime().optional().nullable(),
   endsAt: z.string().datetime().optional().nullable(),
-  isActive: z.boolean().optional()
+  isActive: z.boolean().optional(),
+  /** Made once per new target by the app: sending it again makes no second one. */
+  requestId: z.string().regex(/^[\w-]{16,64}$/).optional()
 });
 
 export async function POST(req: NextRequest) {
@@ -61,8 +63,14 @@ export async function POST(req: NextRequest) {
   const bad = badPeriod(startsAt, endsAt);
   if (bad) return bad;
 
+  if (data.requestId) {
+    const made = await prisma.riderIncentive.findUnique({ where: { id: data.requestId } });
+    if (made) return Response.json(serialize(made));
+  }
+
   const created = await prisma.riderIncentive.create({
     data: {
+      id: data.requestId,
       title: data.title,
       description: data.description ?? null,
       period: data.period,

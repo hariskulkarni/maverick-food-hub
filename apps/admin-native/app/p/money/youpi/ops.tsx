@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Heading, Line, Pick, useAct } from '@/components/platform-money';
 import { readDay } from '@/components/platform/rules';
-import { Badge, Button, Card, Chips, Empty, Field, Screen, StatTile, Txt } from '@/components/ui';
+import { Badge, Button, Card, Chips, Empty, Field, Screen, StatTile, Txt, useFeedback } from '@/components/ui';
 import { dayClock } from '@/lib/format';
 import {
   minutesToTime, OPS_ACTION, OPS_APPROVE, paise, paiseToRupees, pgCanAcceptLate, pgCanAllocate, pgCanVoid, pgHealth, pgRefundKey, pgRefundKind, proposalOpen, rupeesToPaise, timeToMinutes,
@@ -24,7 +24,9 @@ export default function PgOperations() {
   const load = useLoad<{ currentUserId: string; ops: PgOps }>('/api/app/admin/money/youpi/ops');
   const { act, busy, notice } = useAct(load.reload);
   const [tab, setTab] = useState<Tab>('exceptions');
+  // Kept here: a look at another tab must not lose what was typed.
   const [prop, setProp] = useState({ attemptId: '', bankTransactionId: '', reason: '' });
+  const [entry, setEntry] = useState(NO_ENTRY);
   const d = load.data;
   const count: Partial<Record<Tab, number>> = d ? {
     exceptions: d.ops.exceptions.length, approve: d.ops.opsProposals.length, bank: d.ops.pendingEntries.length, allocate: d.ops.proposals.filter(proposalOpen).length, dead: d.ops.deadInbox.length + d.ops.deadOutbox.length,
@@ -40,7 +42,7 @@ export default function PgOperations() {
         </>
       )}
       {p && tab === 'approve' && <Approvals {...p} />}
-      {p && tab === 'bank' && <BankEntry {...p} />}
+      {p && tab === 'bank' && <BankEntry {...p} f={entry} setF={setEntry} />}
       {p && tab === 'allocate' && <Allocation {...p} prop={prop} setProp={setProp} />}
       {p && tab === 'dead' && <Dead {...p} />}
       {p && tab === 'health' && <Wrap>{pgHealth(p.ops).map((h) => <StatTile key={h.label} label={h.label} value={h.value} icon={h.warn ? 'alert-circle' : 'checkmark-circle'} tone={h.warn ? 'warning' : 'success'} />)}</Wrap>}
@@ -169,8 +171,8 @@ function Approvals({ act, busy, ops, me }: Props) {
 }
 
 const NO_ENTRY = { receivingAccountId: '', direction: 'CREDIT', amount: '', bankReference: '', day: '', time: '', narration: '' };
-function BankEntry({ act, busy, ops, me }: Props) {
-  const [f, setF] = useState(NO_ENTRY);
+function BankEntry({ act, busy, ops, me, f, setF }: Props & { f: typeof NO_ENTRY; setF: (f: typeof NO_ENTRY) => void }) {
+  const { toast } = useFeedback();
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const account = ops.accounts.find((a) => a.id === f.receivingAccountId);
   const sum = rupeesToPaise(f.amount), day = readDay(f.day), min = timeToMinutes(f.time);
@@ -178,12 +180,16 @@ function BankEntry({ act, busy, ops, me }: Props) {
   const ready = account && sum && day && time && f.bankReference.trim().length >= 4;
   const save = async () => {
     if (!account || !sum || !day || !time) return;
-    const r = await act({
-      id: 'entry', path: `${URL}/bank-entries`, done: 'Saved. It waits for a second super admin.',
+    const r = await act<{ duplicate?: boolean }>({
+      id: 'entry', path: `${URL}/bank-entries`,
       json: { receivingAccountId: account.id, direction: f.direction, amount: paiseToRupees(sum), bankReference: f.bankReference.trim(), valueAt: `${day}T${time}`, narration: f.narration.trim() },
       ask: { title: f.direction === 'CREDIT' ? `Enter a credit of ${paise(sum)}?` : `Enter a debit of ${paise(sum)}?`, body: `${account.restaurantName}, ${account.vpa}. Reference ${f.bankReference.trim()}, ${f.day} ${time}. It counts only after another super admin approves it.`, yes: 'Save entry' },
     });
-    if (r) setF({ ...NO_ENTRY, receivingAccountId: f.receivingAccountId, direction: f.direction });
+    if (!r) return;
+    // The server answers OK for a reference it already has, and saves nothing.
+    if (r.duplicate) return toast('This bank reference was entered before. Nothing new was saved.', 'danger');
+    toast('Saved. It waits for a second super admin.');
+    setF({ ...NO_ENTRY, receivingAccountId: f.receivingAccountId, direction: f.direction });
   };
   return (
     <>
@@ -225,12 +231,21 @@ function BankEntry({ act, busy, ops, me }: Props) {
 }
 
 function Allocation({ act, busy, ops, me, prop, setProp }: Props & { prop: { attemptId: string; bankTransactionId: string; reason: string }; setProp: (p: { attemptId: string; bankTransactionId: string; reason: string }) => void }) {
+  const { toast } = useFeedback();
   const propose = async () => {
     const r = await act({
       id: 'prop', path: `${URL}/allocations`, json: { attemptId: prop.attemptId.trim(), bankTransactionId: prop.bankTransactionId.trim(), reason: prop.reason.trim() }, done: 'Proposed. A second super admin must approve.',
       ask: { title: 'Propose this allocation?', body: `Bank transaction ${prop.bankTransactionId.trim()} is counted as the payment of attempt ${prop.attemptId.trim()}, after another super admin approves. Account and amount must match exactly.`, yes: 'Propose' },
     });
     if (r) setProp({ attemptId: '', bankTransactionId: '', reason: '' });
+  };
+  const approve = async (p: PgOps['proposals'][number], facts: string) => {
+    const r = await act<{ ok?: boolean }>({
+      id: `ok${p.id}`, path: `${URL}/allocations/${p.id}/approve`,
+      ask: { title: `Approve the allocation of ${paise(p.amountPaise)}?`, body: `${facts} The bank credit then counts as the payment of this order.`, yes: 'Approve' },
+    });
+    // The server also answers OK when it did not take the credit as the payment (late, already paid, other amount).
+    if (r) toast(r.ok ? 'Allocation approved.' : 'The credit was not counted as the payment of this order. Look at the exceptions.', r.ok ? undefined : 'danger');
   };
   return (
     <>
@@ -246,7 +261,7 @@ function Allocation({ act, busy, ops, me, prop, setProp }: Props & { prop: { att
       {ops.proposals.length === 0 && <Empty title="No proposals" />}
       {ops.proposals.map((p) => {
         const mine = p.proposedById === me, open = proposalOpen(p);
-        const facts = `${paise(p.amountPaise)}, attempt ${p.attemptId ?? '—'}, bank transaction ${p.bankTransactionId ?? '—'}.`;
+        const facts = `${p.restaurantName ?? '—'}, ${paise(p.amountPaise)}, attempt ${p.attemptId ?? '—'}, bank transaction ${p.bankTransactionId ?? '—'}.`;
         return (
           <Card key={p.id}>
             <Txt v="strong" num>{paise(p.amountPaise)}</Txt>
@@ -258,10 +273,7 @@ function Allocation({ act, busy, ops, me, prop, setProp }: Props & { prop: { att
             {open && mine && <Txt v="small" color="muted">You proposed this, so another super admin must approve it.</Txt>}
             {open && (
               <Wrap>
-                {!mine && <Button small kind="success" title="Approve" busy={busy === `ok${p.id}`} disabled={!!busy} onPress={() => void act({
-                  id: `ok${p.id}`, path: `${URL}/allocations/${p.id}/approve`, done: 'Allocation approved.',
-                  ask: { title: `Approve the allocation of ${paise(p.amountPaise)}?`, body: `${facts} The bank credit then counts as the payment of this order.`, yes: 'Approve' },
-                })} />}
+                {!mine && <Button small kind="success" title="Approve" busy={busy === `ok${p.id}`} disabled={!!busy} onPress={() => void approve(p, facts)} />}
                 <Button small kind="outline" title={mine ? 'Withdraw' : 'Reject'} busy={busy === `no${p.id}`} disabled={!!busy} onPress={() => void act({
                   id: `no${p.id}`, path: `${URL}/allocations/${p.id}/reject`, json: (reason: string) => ({ reason }), done: mine ? 'Withdrawn.' : 'Rejected.',
                   ask: { title: mine ? 'Withdraw this allocation?' : 'Reject this allocation?', body: `${facts} Nothing is allocated. The proposal is closed and cannot be approved later.`, yes: mine ? 'Withdraw' : 'Reject', reason: REASON },

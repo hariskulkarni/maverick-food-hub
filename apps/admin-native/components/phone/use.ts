@@ -48,7 +48,7 @@ export function useDraft(place: Place, assistant: boolean) {
   // An assistant names the branch: a wrong kitchen is worse than one more tap.
   const first = place.branches.length === 1 || !assistant ? place.branches[0]?.id ?? '' : '';
   const [fresh] = useState(() => emptyDraft(first));
-  kept.use();
+  kept.useValue();
   const now = keptFor(user, place.id);
   const draft = now && (now.draft.branchId === '' || place.branches.some((b) => b.id === now.draft.branchId)) ? now.draft : fresh;
   const change = useCallback((f: (d: Draft) => Draft) => {

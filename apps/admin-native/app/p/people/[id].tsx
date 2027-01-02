@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pick, Segments, Tick } from '@/components/menu/parts';
@@ -8,6 +8,7 @@ import { Fact } from '@/components/riders/parts';
 import { Badge, Button, Card, Field, Row, Screen, Sheet, StatTile, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { day, dayClock, money } from '@/lib/format';
+import { newId } from '@/lib/phone-order';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
@@ -33,6 +34,8 @@ export default function PersonPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { me } = useSession();
+  // The same change sent again after a lost answer keeps its id, so the server books it once.
+  const change = useRef({ what: '', id: '' });
   const load = useLoad<Profile>(`/api/platform/users/${id}`);
   const { busy, guard, ask, toast } = useSteps(load.reload);
   const [open, setOpen] = useState<Open>(null);
@@ -195,9 +198,11 @@ export default function PersonPage() {
           }} />}
           {open === 'wallet' && <WalletSheet balance={Number(d.wallet?.balance ?? 0)} onClose={() => setOpen(null)} send={(delta, note) => {
             setOpen(null);
-            const sum = money(Math.abs(delta));
+            const sum = money(Math.abs(delta)), what = `${delta} ${note}`;
+            if (change.current.what !== what) change.current = { what, id: newId() };
             void guard('wallet', { title: delta > 0 ? `Add ${sum} to the wallet of ${who}?` : `Take ${sum} from the wallet of ${who}?`, body: `The wallet holds ${money(d.wallet?.balance)} now.`, yes: delta > 0 ? `Add ${sum}` : `Take ${sum}`, danger: delta < 0 }, async () => {
-              await api(`/api/platform/users/${id}`, { method: 'PATCH', json: { walletDelta: delta, walletNote: note || (delta > 0 ? 'Admin credit' : 'Admin debit') }, timeoutMs: 60_000 });
+              await api(`/api/platform/users/${id}`, { method: 'PATCH', json: { walletDelta: delta, walletNote: note || (delta > 0 ? 'Admin credit' : 'Admin debit'), requestId: change.current.id }, timeoutMs: 60_000 });
+              change.current = { what: '', id: '' };
               toast(delta > 0 ? `${sum} added` : `${sum} taken`);
             });
           }} />}

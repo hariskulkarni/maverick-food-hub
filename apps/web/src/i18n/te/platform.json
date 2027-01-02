@@ -2751,5 +2751,7 @@
  "₹ per minute waiting": "వెయిటింగ్ నిమిషానికి ₹",
  "₹{0}/km (vs ₹{1})": "₹{0}/కి.మీ (డిఫాల్ట్ ₹{1})",
  "← Back to articles": "← ఆర్టికల్స్‌కు వెనక్కి",
- "→ ongoing": "→ ఇంకా ఉంది"
+ "→ ongoing": "→ ఇంకా ఉంది",
+ "This bank reference was entered before. Nothing new was saved.": "ఈ బ్యాంక్ రిఫరెన్స్ ఇంతకు ముందే నమోదైంది. కొత్తగా ఏదీ సేవ్ కాలేదు.",
+ "The credit was not counted as the payment of this order. Look at the exceptions.": "ఈ జమను ఈ ఆర్డర్ చెల్లింపుగా లెక్కించలేదు. మినహాయింపులు చూడండి."
 }

@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { OrderDetailBody, Section } from '@/components/orders';
 import { useLive } from '@/components/orders/use-live';
+import { confirmIdentity } from '@/components/platform/hooks';
 import { canMarkDelivered, cancelResult, isClosed, refundState } from '@/components/platform/rules';
 import { Badge, Button, Row, Screen, Txt, useFeedback } from '@/components/ui';
 import { api, API_BASE, ApiError } from '@/lib/api';
@@ -45,11 +46,13 @@ export default function PlatformOrderPage() {
   const close = async (action: 'CANCEL' | 'DELIVERED') => {
     const reason = await ask({
       title: action === 'CANCEL' ? `Cancel order ${o!.code}?` : `Mark order ${o!.code} delivered?`,
-      body: `${action === 'CANCEL' ? 'If the customer has paid, they are refunded.' : 'On a cash order the rider is recorded as holding the cash.'} This cannot be undone.`,
+      body: `${o!.branch.restaurant.name}, ${exact(o!.total)}. ${action === 'CANCEL' ? 'If the customer has paid, they are refunded.' : 'On a cash order the rider is recorded as holding the cash.'} This cannot be undone.`,
       yes: action === 'CANCEL' ? 'Cancel the order' : 'Mark delivered', no: 'Go back', danger: true,
       reason: { label: 'Reason (the customer can see it)', min: 3, max: 300 },
     });
     if (reason === null) return;
+    const refused = await confirmIdentity(action === 'CANCEL' ? 'Cancel this order' : 'Mark delivered');
+    if (refused !== null) { if (refused) toast(refused, 'danger'); return; }
     setBusy(action);
     try {
       const r = await api<{ refund?: string }>(`/api/platform/orders/${id}/close`, { json: { action, reason }, timeoutMs: 60_000 });

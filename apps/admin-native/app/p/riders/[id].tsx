@@ -6,6 +6,7 @@ import { ApproveSheet } from '@/components/riders/approve-sheet';
 import { PauseSheet } from '@/components/riders/pause-sheet';
 import { CallButton, Fact, saidBy } from '@/components/riders/parts';
 import { api } from '@/lib/api';
+import { confirmOwner } from '@/lib/app-lock';
 import { day, dayClock } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { space, type Tone } from '@/lib/theme';
@@ -44,11 +45,17 @@ export default function PlatformRider() {
   };
   const stop = (reason: string, block: boolean) => save({ suspended: true, pause: !block, suspendReason: reason }, block ? 'Account blocked. The rider is signed out everywhere.' : 'Rider paused. The rider got a message with the reason.',
     block ? 'Blocked. This rider still has an order on the way: choose another rider for it.' : 'Paused. This rider still has an order on the way: choose another rider for it.');
+  const sure = async (title: string) => {
+    const no = await confirmOwner(title);
+    if (no) toast(no, 'danger');
+    return no === null;
+  };
   const change = async (block: boolean) => {
-    if (!r) return;
+    if (!r || !(await sure(block ? 'Block rider' : 'Resume rider'))) return;
+    const name = r.user.name ?? r.user.phone ?? 'this rider';
     const yes = await ask(block
-      ? { title: 'Block sign-in too?', body: 'The rider is signed out of every device at once and cannot sign in. You can undo this.', yes: 'Block rider', danger: true }
-      : { title: 'Let this rider work again?', body: r.paused ? 'The rider can go on duty and get orders again.' : 'This account was blocked. The rider can sign in and go on duty again.', yes: 'Resume rider' });
+      ? { title: `Block ${name} from signing in too?`, body: 'The rider is signed out of every device at once and cannot sign in. You can undo this.', yes: 'Block rider', danger: true }
+      : { title: `Let ${name} work again?`, body: r.paused ? 'The rider can go on duty and get orders again.' : 'This account was blocked. The rider can sign in and go on duty again.', yes: 'Resume rider' });
     if (yes === null) return;
     setBusy(true);
     try { await (block ? stop(r.suspendedReason ?? '', true) : save({ suspended: false }, 'The rider can work again.')); } catch (e) { toast(saidBy(e), 'danger'); }
@@ -58,7 +65,7 @@ export default function PlatformRider() {
   return (
     <Screen back title="Rider" load={load}
       footer={decides ? !r.approvedAt && !stopped ? <Button icon="checkmark" title="Approve rider" onPress={() => setApproving(true)} />
-        : <Button kind={stopped ? 'success' : 'danger'} icon={stopped ? 'play' : 'pause'} title={stopped ? 'Resume rider' : 'Pause rider'} busy={busy} onPress={() => (stopped ? void change(false) : setPausing(true))} /> : undefined}>
+        : <Button kind={stopped ? 'success' : 'danger'} icon={stopped ? 'play' : 'pause'} title={stopped ? 'Resume rider' : 'Pause rider'} busy={busy} onPress={() => (stopped ? void change(false) : void sure('Pause rider').then((yes) => { if (yes) setPausing(true); }))} /> : undefined}>
       {r && (
         <>
           <Txt v="display" translate="no">{r.user.name ?? 'Rider'}</Txt>

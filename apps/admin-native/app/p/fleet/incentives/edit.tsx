@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { confirmOwner } from '@/lib/app-lock';
 import { numberProblem, whenIso, whenOf } from '@/lib/fleet';
 import { money } from '@/lib/format';
+import { newId } from '@/lib/phone-order';
 import { useLoad } from '@/lib/use-load';
 import type { Incentive } from './index';
 
@@ -23,6 +24,7 @@ function Form({ row }: { row?: Incentive }) {
   const router = useRouter();
   const { ask, toast } = useFeedback();
   const { busy, run } = useRun();
+  const [requestId] = useState(newId);
   // The first answer of the server: a reload while typing must not change what "unsaved" means.
   const [first] = useState(() => ({
     title: row?.title ?? '', description: row?.description ?? '', period: row?.period ?? ('DAILY' as Incentive['period']), target: String(row?.targetDeliveries ?? 10), bonus: String(row?.bonusAmount ?? 100),
@@ -44,7 +46,7 @@ function Form({ row }: { row?: Incentive }) {
     const no = await confirmOwner('Change a rider bonus');
     if (no !== null) { if (no) toast(no, 'danger'); return; }
     const json = { title: f.title.trim(), description: f.description.trim() || null, period: f.period, targetDeliveries: target, bonusAmount, startsAt, endsAt, isActive: f.isActive };
-    const ok = await run('save', async () => { await api(row ? `/api/platform/rider-incentives/${row.id}` : '/api/platform/rider-incentives', { method: row ? 'PATCH' : 'POST', json }); return 'Saved'; });
+    const ok = await run('save', async () => { await api(row ? `/api/platform/rider-incentives/${row.id}` : '/api/platform/rider-incentives', { method: row ? 'PATCH' : 'POST', json: row ? json : { ...json, requestId } }); return 'Saved'; });
     if (ok) leave(() => router.back());
   };
 

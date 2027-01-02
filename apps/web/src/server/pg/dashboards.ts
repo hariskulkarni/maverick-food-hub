@@ -340,6 +340,7 @@ export async function loadPlatformPgOps() {
       ...accounts.map((a) => a.restaurantId),
       ...exceptions.flatMap((e) => (e.restaurantId ? [e.restaurantId] : [])),
       ...opsOpen.flatMap((p) => (p.restaurantId ? [p.restaurantId] : [])),
+      ...proposals.flatMap((p) => (p.restaurantId ? [p.restaurantId] : [])),
     ]),
   ];
   const names = new Map(
@@ -371,6 +372,7 @@ export async function loadPlatformPgOps() {
     }),
     proposals: proposals.map((p) => ({
       id: p.id,
+      restaurantName: p.restaurantId ? (names.get(p.restaurantId) ?? p.restaurantId) : null,
       attemptId: p.attemptId,
       bankTransactionId: p.bankTransactionId,
       orderId: p.orderId,

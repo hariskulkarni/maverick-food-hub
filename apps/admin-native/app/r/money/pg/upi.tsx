@@ -3,6 +3,7 @@ import { Note, Tick } from '@/components/menu/parts';
 import { useSend, useSure } from '@/components/money/parts';
 import { Fact } from '@/components/riders/parts';
 import { Button, Card, Field, Screen, Txt } from '@/components/ui';
+import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/use-load';
 
 interface Upi { status: 'NONE' | 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'DISABLED'; receivingVpa: string; pendingVpa: string }
@@ -11,13 +12,15 @@ export default function UpiId() {
   const load = useLoad<Upi>('/api/app/admin/money/upi');
   const d = load.data;
   const sure = useSure();
+  const { me } = useSession();
+  const name = me?.restaurants.find((x) => x.id === me.activeRestaurantId)?.name ?? '';
   const { busy, send } = useSend(load.reload);
   const [read, setRead] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
   const vpa = (typed ?? (d?.pendingVpa || d?.receivingVpa) ?? '').trim();
 
   async function change() {
-    if ((await sure('Confirm a new receiving UPI ID', { title: `Ask for payments to ${vpa}?`, body: 'It takes effect only after Flavrly has verified the bank account.', yes: 'Request change' })) === null) return;
+    if ((await sure('Confirm a new receiving UPI ID', { title: `Ask for payments to ${vpa}?`, body: `This is for ${name}. It takes effect only after Flavrly has verified the bank account.`, yes: 'Request change' })) === null) return;
     if (await send('vpa', '/api/admin/youpi/vpa', { json: { receivingVpa: vpa } }, 'Request sent for verification')) setTyped(null);
   }
   return (

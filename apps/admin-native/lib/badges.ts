@@ -10,4 +10,4 @@ export const setBadge = (key: BadgeKey, count: number) => {
   if ((store.get()[key] ?? 0) !== count) store.set({ ...store.get(), [key]: count });
 };
 export const clearBadges = () => store.set({});
-export const useBadges = store.use;
+export const useBadges = store.useValue;

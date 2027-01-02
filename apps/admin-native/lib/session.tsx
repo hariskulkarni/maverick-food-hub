@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Networking } from 'react-native';
 import { Image } from 'expo-image';
-import { api, ApiError, setSignedOutHandler } from './api';
+import { api, ApiError, setOpenRestaurant, setSignedOutHandler } from './api';
 import { forgetLock, isUnlocked, setUnlocked } from './app-lock';
 import { clearBadges } from './badges';
 import { csrfToken, signInWith } from './credentials';
@@ -36,12 +36,12 @@ export const beforeSignOut = new Set<() => Promise<unknown>>();
 
 /** Why somebody is at the sign-in screen again. */
 const notice = createStore<string | null>(null);
-export const useSignInNotice = notice.use;
+export const useSignInNotice = notice.useValue;
 export const setSignInNotice = notice.set;
 export const clearSignInNotice = () => notice.set(null);
 /** The first question to the server failed: neither signed in nor signed out. */
 const startError = createStore<ApiError | null>(null);
-export const useStartError = startError.use;
+export const useStartError = startError.useValue;
 
 /** The same call as the staff website makes. False when the server does not accept the code. */
 export async function signInWithPassword(email: string, password: string, totp: string): Promise<boolean> {
@@ -75,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const signedIn = useRef(false);
 
-  const keep = useCallback((next: Me | null) => { signedIn.current = !!next; setMe(next); setReady(true); startError.set(null); }, []);
+  const keep = useCallback((next: Me | null) => { signedIn.current = !!next; setOpenRestaurant(next?.activeRestaurantId ?? null); setMe(next); setReady(true); startError.set(null); }, []);
 
   const reload = useCallback(async () => {
     try {

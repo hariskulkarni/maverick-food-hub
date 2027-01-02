@@ -61,7 +61,7 @@ function saved(): Choices {
   try { return { sound: 'alarm', off: [], ...(JSON.parse(SecureStore.getItem(KEY) ?? '{}') as Partial<Choices>) }; } catch { return { sound: 'alarm', off: [] }; }
 }
 const choices = createStore<Choices>(saved());
-export const useAlertChoices = choices.use;
+export const useAlertChoices = choices.useValue;
 
 /** What this account can be alerted about, the same as the server sends. */
 export const kindsFor = (me: Me): AlertKind[] => isPlatform(me)
@@ -72,7 +72,7 @@ export const kindsFor = (me: Me): AlertKind[] => isPlatform(me)
 let device = '';
 /** Undefined while unknown. False: no push service in this build, or Google's service is missing on the phone. */
 const push = createStore<boolean | undefined>(undefined);
-export const usePushReady = push.use;
+export const usePushReady = push.useValue;
 
 function configure() {
   const { sound, off } = choices.get();

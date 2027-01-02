@@ -19,7 +19,7 @@ export default function Applications() {
   const rows = load.data?.applications ?? [];
 
   const reject = async (a: Application) => {
-    const reason = await ask({ title: 'Reject this application?', body: 'The person can apply again later.', yes: 'Reject', danger: true, reason: { label: 'Reason', max: 300 } });
+    const reason = await ask({ title: `Reject the application of ${a.name}?`, body: 'The person can apply again later.', yes: 'Reject', danger: true, reason: { label: 'Reason', max: 300 } });
     if (reason === null) return;
     setBusy(a.id);
     try { await api(`/api/platform/rider-applications/${a.id}/reject`, { json: { reason } }); toast('Rejected'); } catch (e) { toast(saidBy(e), 'danger'); }

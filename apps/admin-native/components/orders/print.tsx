@@ -17,6 +17,9 @@ const KINDS: { kind: Kind; title: string; sub: string; icon: IconName }[] = [
   { kind: 'invoice', title: 'Invoice PDF', sub: 'A full page for the customer', icon: 'document-text-outline' },
 ];
 
+/** The paper names the customer. The print service or the other app may still be reading it. */
+const dropLater = (uri: string) => void setTimeout(() => { try { const f = new File(uri); if (f.exists) f.delete(); } catch { /* the system clears its cache */ } }, 60_000);
+
 async function invoiceFile(o: Order): Promise<string> {
   const res = await fetch(`${API_BASE}/api/admin/orders/${o.id}/invoice.pdf`, { credentials: 'include', headers: { 'User-Agent': USER_AGENT } })
     .catch(() => { throw new ApiError(0, 'No connection to Flavrly. Check the internet and try again.'); });
@@ -45,11 +48,13 @@ export function usePrint() {
     try {
       if (kind === 'invoice') {
         const uri = await invoiceFile(order);
-        await (share ? Sharing.shareAsync(uri, { mimeType: 'application/pdf' }) : Print.printAsync({ uri }));
+        try { await (share ? Sharing.shareAsync(uri, { mimeType: 'application/pdf' }) : Print.printAsync({ uri })); } finally { dropLater(uri); }
       } else {
         const page = await ticket(order, kind);
-        if (share) await Sharing.shareAsync((await Print.printToFileAsync(page)).uri, { mimeType: 'application/pdf' });
-        else await Print.printAsync(page);
+        if (share) {
+          const { uri } = await Print.printToFileAsync(page);
+          try { await Sharing.shareAsync(uri, { mimeType: 'application/pdf' }); } finally { dropLater(uri); }
+        } else await Print.printAsync(page);
       }
     } catch (e) {
       setOrder(null); // a message is not seen behind an open sheet

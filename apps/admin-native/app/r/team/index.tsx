@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Badge, Button, Card, Row, Screen, Sheet, Txt, useFeedback } from '@/components/ui';
 import { roleName, type Member, type Team } from '@/components/settings/team';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { confirmOwner } from '@/lib/app-lock';
 import { saidBy } from '@/lib/menu';
 import { useOwn } from '@/lib/settings';
@@ -24,7 +24,9 @@ export default function TeamScreen() {
     if (no !== null) { if (no) toast(no, 'danger'); return; }
     if ((await ask(question)) === null) return;
     setBusy(true);
-    try { await work(); toast(said); await load.reload(); } catch (e) { toast(saidBy(e), 'danger'); } finally { setBusy(false); }
+    try { await work(); toast(said); } catch (e) {
+      toast(e instanceof ApiError && e.status > 0 && e.status < 500 ? saidBy(e) : 'We could not confirm this. It may have worked. Look at what is shown now before you try again.', 'danger');
+    } finally { await load.reload(); setBusy(false); }
   }
   const setRole = (m: Member, role: 'ADMIN' | 'KITCHEN') => change(m, {
     title: role === 'ADMIN' ? `Make ${nameOf(m)} a manager?` : `Make ${nameOf(m)} kitchen staff?`,
@@ -32,7 +34,7 @@ export default function TeamScreen() {
     yes: role === 'ADMIN' ? 'Make manager' : 'Make kitchen staff', danger: role === 'ADMIN',
   }, () => api(`/api/admin/onboarding/staff/${m.id}`, { method: 'PATCH', json: { role } }), 'Role changed');
   const remove = (m: Member) => change(m, {
-    title: `Remove ${nameOf(m)} from the team?`, body: 'They are signed out now and can no longer open this restaurant.', yes: 'Remove access', no: 'Keep access', danger: true,
+    title: `Remove ${nameOf(m)} from the team?`, body: `They are signed out now and can no longer open ${load.data?.name ?? 'this restaurant'}.`, yes: 'Remove access', no: 'Keep access', danger: true,
   }, () => api(`/api/admin/onboarding/staff/${m.id}`, { method: 'DELETE' }), 'Access removed');
 
   return (

@@ -16,7 +16,7 @@ export function useMenuPlace(): 'hidden' | 'rail' | 'full' {
 }
 
 const menuOpen = createStore(false);
-export const useMenuOpen = menuOpen.use;
+export const useMenuOpen = menuOpen.useValue;
 export const openMenu = () => menuOpen.set(true);
 export const closeMenu = () => menuOpen.set(false);
 
@@ -39,18 +39,18 @@ const actions = createStore<Owned<QuickAction[] | null>>(null);
  */
 export const useQuickActions = (own: QuickAction[] | null) => useFront(actions, own);
 /** `undefined`: the screen in front has none of its own. */
-export const useFrontActions = () => { const a = actions.use(); return a ? a.value : undefined; };
+export const useFrontActions = () => { const a = actions.useValue(); return a ? a.value : undefined; };
 
 const footer = createStore<Owned<boolean>>(null);
 export const useFooterInFront = (on: boolean) => useFront(footer, on);
-export const useHasFooter = () => !!footer.use()?.value;
+export const useHasFooter = () => !!footer.useValue()?.value;
 
 const barHeight = createStore(0);
 export const setBarHeight = barHeight.set;
-export const useBarHeight = barHeight.use;
+export const useBarHeight = barHeight.useValue;
 
 const small = createStore(false);
-export const useSmallButton = small.use;
+export const useSmallButton = small.useValue;
 let last = 0;
 /** Another screen: the button is whole again. */
 export const resetQuickScroll = () => { last = 0; small.set(false); };

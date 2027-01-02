@@ -75,7 +75,7 @@ function Wizard({ user, onDone }: { user: string; onDone: (d: Done) => void }) {
       onDone(r);
     } catch (e) {
       if (!(e instanceof ApiError)) { toast('This phone cannot make a safe password. Update the app.', 'danger'); return; }
-      if (e.offline) { setNoAnswer(true); return; }
+      if (e.offline || e.status >= 500) { setNoAnswer(true); return; }
       const b = (e.body && typeof e.body === 'object' ? e.body : {}) as { error?: string; existingRestaurantId?: string; emails?: string[]; phones?: string[] };
       if (b.error === 'DUPLICATE_RESTAURANT' && b.existingRestaurantId) {
         if ((await ask({ title: 'This restaurant is already here', body: `${d.name.trim()} with the same owner exists already. To add another outlet, give it a different name.`, yes: 'Open the one we have', no: 'Change the name' })) !== null) router.push(`/p/restaurants/${b.existingRestaurantId}`);

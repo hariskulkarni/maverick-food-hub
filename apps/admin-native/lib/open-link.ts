@@ -8,5 +8,5 @@ export { screenFor } from './screen-for';
 
 const waiting = createStore<string | null>(null);
 export const openLink = (link: string) => waiting.set(link);
-export const useWaitingLink = waiting.use;
+export const useWaitingLink = waiting.useValue;
 export const clearLink = () => waiting.set(null);

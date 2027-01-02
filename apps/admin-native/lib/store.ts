@@ -11,6 +11,7 @@ export function createStore<T>(value: T) {
       value = next;
       listeners.forEach((l) => l());
     },
-    use: () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, get),
+    /** Not `use`: React Compiler knows a hook by its name, and would keep the first answer. */
+    useValue: () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, get),
   };
 }

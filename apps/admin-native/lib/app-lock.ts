@@ -33,9 +33,9 @@ export function readJson<T>(key: string): T | null {
 
 const lock = createStore(readJson<Lock>(KEY));
 const unlocked = createStore(false);
-export const useLock = lock.use;
+export const useLock = lock.useValue;
 export const getLock = lock.get;
-export const useUnlocked = unlocked.use;
+export const useUnlocked = unlocked.useValue;
 export const isUnlocked = unlocked.get;
 export const lockOn = (l: Lock | null) => !!l && l.method !== 'off';
 
@@ -127,7 +127,7 @@ export async function checkCode(code: string): Promise<Checked> {
 
 // ── A fresh unlock before something that matters ────────────────────────────
 const question = createStore<{ title: string; answer: (ok: boolean) => void } | null>(null);
-export const useQuestion = question.use;
+export const useQuestion = question.useValue;
 
 /** Before money, access and changes of the lock. Null: confirmed. Else what to tell the person ('' when they closed it). */
 export async function confirmOwner(title: string): Promise<string | null> {

@@ -16,7 +16,7 @@ import { radius, space, useTheme } from '@/lib/theme';
 /** Chosen here, for the articles only; null follows the language of the app. */
 const chosen = createStore<ContentLang | null>(null);
 export const setContentLang = chosen.set;
-export const useContentLang = (): ContentLang => { const app = useLang(); return chosen.use() ?? app; };
+export const useContentLang = (): ContentLang => { const app = useLang(); return chosen.useValue() ?? app; };
 
 export function LangChips({ available }: { available: string[] }) {
   const lang = useContentLang();

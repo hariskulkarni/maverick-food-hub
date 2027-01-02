@@ -16,20 +16,20 @@ import { count, ms, RANGES, stateOf, type Range } from './rules';
 export const OBS = '/api/platform/observability';
 const range = createStore<Range>('1h');
 const auto = createStore(true);
-export const useRange = range.use;
+export const useRange = range.useValue;
 
 /** `{range}` in the path follows the chosen time. New numbers every 30 seconds, as on the website. */
 export function useWatch<T>(path: string | null) {
-  const r = range.use();
-  const on = auto.use();
+  const r = range.useValue();
+  const on = auto.useValue();
   return useLoad<T>(path && `${OBS}/${path.replace('{range}', r)}`, { everyMs: on ? 30_000 : undefined });
 }
 /** The refresh switch is part of the quick actions of every one of these screens. */
 export function useWatchActions(own: QuickAction[] = []) {
-  const on = auto.use();
+  const on = auto.useValue();
   useQuickActions([...own, { icon: on ? 'pause' : 'play', label: on ? 'Stop refreshing by itself' : 'Refresh every 30 seconds', onPress: () => auto.set(!on) }]);
 }
-export const RangeChips = () => <Chips value={range.use()} onChange={range.set} items={RANGES} />;
+export const RangeChips = () => <Chips value={range.useValue()} onChange={range.set} items={RANGES} />;
 
 export function Watch({ title, load, ranged = true, footer, children }: { title: string; load: NonNullable<ComponentProps<typeof Screen>['load']>; ranged?: boolean; footer?: ReactNode; children: ReactNode }) {
   return <Screen title={title} back load={load} footer={footer} top={ranged ? <RangeChips /> : undefined}>{load.data ? children : null}</Screen>;

@@ -152,7 +152,7 @@ describe('approvals', () => {
 });
 
 it('refund: a cash order goes to the wallet, up to what is left', async () => {
-  h.rows['order.findUnique'] = { id: 'o1', status: 'DELIVERED', total: 200, walletApplied: 0, paymentMethod: 'COD', codCollection: null, payments: [], refunds: [{ amount: 50, status: 'COMPLETED', paymentId: null }] };
+  h.rows['order.findUnique'] = { id: 'o1', code: 'C1', branch: { restaurant: { name: 'R' } }, status: 'DELIVERED', total: 200, walletApplied: 0, paymentMethod: 'COD', codCollection: null, payments: [], refunds: [{ amount: 50, status: 'COMPLETED', paymentId: null }] };
   expect(await (await refund(req(), ctx)).json()).toMatchObject({ remaining: 150, alreadyRefunded: 50, preselected: 'WALLET', blocked: null, destinations: [{ id: 'WALLET' }] });
   h.rows['order.findUnique'].status = 'PREPARING';
   expect((await (await refund(req(), ctx)).json()).blocked).toMatch(/current stage/);

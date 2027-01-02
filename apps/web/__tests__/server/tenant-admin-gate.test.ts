@@ -10,11 +10,13 @@ const h = vi.hoisted(() => ({
   memberships: [] as any[],
   owned: [] as any[],
   cookie: undefined as string | undefined,
+  meant: undefined as string | undefined,
 }));
 
 vi.mock('@/server/auth', () => ({ auth: h.auth }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => (h.cookie ? { value: h.cookie } : undefined) }),
+  headers: async () => new Headers(h.meant ? { 'x-flavrly-restaurant': h.meant } : {}),
 }));
 vi.mock('@/server/db', () => ({
   prisma: {
@@ -37,12 +39,23 @@ beforeEach(() => {
   h.memberships = [];
   h.owned = [];
   h.cookie = undefined;
+  h.meant = undefined;
 });
 
 describe('requireTenantAdmin', () => {
   it('passes for an ADMIN member of the active restaurant', async () => {
     h.auth.mockResolvedValue({ user: { id: 'u1', role: 'ADMIN' } });
     h.memberships = [{ restaurantId: 'A', role: 'ADMIN', restaurant: R('A') }];
+    await expect(requireTenantAdmin()).resolves.toMatchObject({ id: 'A' });
+  });
+
+  it('never lets what the app meant for a lost restaurant reach another one', async () => {
+    h.auth.mockResolvedValue({ user: { id: 'u1', role: 'ADMIN' } });
+    h.memberships = [{ restaurantId: 'A', role: 'ADMIN', restaurant: R('A') }];
+    h.cookie = h.meant = 'LOST';
+    const err = await requireTenantAdmin().catch((e) => e);
+    expect(err.status).toBe(409);
+    h.meant = 'A';
     await expect(requireTenantAdmin()).resolves.toMatchObject({ id: 'A' });
   });
 

@@ -35,8 +35,7 @@ export default function RestaurantSetupPage() {
 
   const setGroup = async (parentId: string | null) => {
     const name = groups.data?.eligibleParents.find((p) => p.id === parentId)?.name;
-    if ((await steps.ask({ title: name ? `Put it in the group of ${name}?` : 'Take it out of its group?', body: name ? 'The owner of the main restaurant can then manage this one too.' : 'The owner of the main restaurant can no longer manage this one.', yes: name ? 'Put it in the group' : 'Take it out', danger: !name })) === null) return;
-    if (await steps.run('group', () => send(`/api/platform/restaurants/${id}/parent`, { method: 'PUT', json: { parentId } }))) steps.toast('Saved');
+    if (await steps.guard('group', { title: name ? `Put ${r!.name} in the group of ${name}?` : `Take ${r!.name} out of its group?`, body: name ? 'The owner of the main restaurant can then manage this one too.' : 'The owner of the main restaurant can no longer manage this one.', yes: name ? 'Put it in the group' : 'Take it out', danger: !name }, () => send(`/api/platform/restaurants/${id}/parent`, { method: 'PUT', json: { parentId } }))) steps.toast('Saved');
   };
   const url = r ? `${API_BASE}/r/${r.slug}` : '';
   const close = () => setOpen(null);
@@ -111,7 +110,7 @@ function useSave(onSaved: () => void) {
   const [error, setError] = useState<string | null>(null);
   const run = async (call: () => Promise<unknown>) => {
     setBusy(true); setError(null);
-    try { await call(); onSaved(); } catch (e) { setError(e instanceof ApiError && e.offline ? 'No answer came back. Close this and look at what is saved before you try again.' : said(e)); } finally { setBusy(false); }
+    try { await call(); onSaved(); } catch (e) { setError(e instanceof ApiError && (e.offline || e.status >= 500) ? 'No answer came back. Close this and look at what is saved before you try again.' : said(e)); } finally { setBusy(false); }
   };
   const sure = async (q: Parameters<typeof ask>[0]) => {
     const no = await confirmOwner(q.title);

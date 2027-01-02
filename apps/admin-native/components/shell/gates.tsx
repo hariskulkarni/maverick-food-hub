@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { AppState, Modal, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ErrorBoundaryProps } from 'expo-router';
+import { router, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, Txt, useFeedback, type IconName } from '@/components/ui';
@@ -33,12 +33,14 @@ export function FullPage({ icon, title, body, children }: { icon: IconName; titl
 }
 
 /** Instead of an empty screen when something in a screen breaks. */
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => { console.error(error.stack); }, [error]); // where it broke: React logs only the component
   useEffect(() => { void SplashScreen.hideAsync().catch(() => {}); }, []);
   return (
     <SafeAreaProvider>
       <FullPage icon="alert-circle-outline" title="Something went wrong" body="This screen stopped. Check whether your last change went through before you repeat it. If this comes back, tell the Flavrly team what you did.">
         <Button title="Try again" icon="refresh" onPress={() => void retry()} />
+        <Button kind="outline" title="Go to the first screen" icon="home-outline" onPress={() => { router.replace('/'); void retry(); }} />
       </FullPage>
     </SafeAreaProvider>
   );

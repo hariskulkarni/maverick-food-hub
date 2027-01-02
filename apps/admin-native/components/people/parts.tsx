@@ -1,5 +1,5 @@
 /** What the screens for people, access and the system share: the guarded step, a secret shown once, a CSV file. */
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { File, Paths } from 'expo-file-system';
@@ -27,15 +27,20 @@ export function useSteps(after?: () => unknown) {
   const run = async (key: string, call: () => Promise<unknown>) => {
     setBusy(key);
     try { await call(); return true; } catch (e) {
-      toast(e instanceof ApiError && e.offline ? 'No answer came back. See what is shown here before you try again.' : saidBy(e), 'danger');
+      toast(e instanceof ApiError && e.status > 0 && e.status < 500 ? saidBy(e) : 'We could not confirm this. It may have worked. Look at what is shown now before you try again.', 'danger');
       return false;
     } finally { await after?.(); setBusy(null); }
   };
+  const guarding = useRef(false); // two quick taps come before the next render
   const guard = async (key: string, q: Question, call: (reason: string) => Promise<unknown>) => {
-    const no = await confirmOwner(q.title);
-    if (no !== null) { if (no) toast(no, 'danger'); return false; }
-    const reason = await ask(q);
-    return reason === null ? false : run(key, () => call(reason));
+    if (guarding.current) return false;
+    guarding.current = true;
+    try {
+      const no = await confirmOwner(q.title);
+      if (no !== null) { if (no) toast(no, 'danger'); return false; }
+      const reason = await ask(q);
+      return reason === null ? false : await run(key, () => call(reason));
+    } finally { guarding.current = false; }
   };
   return { busy, run, guard, ask, toast };
 }

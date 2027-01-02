@@ -46,6 +46,8 @@ export default function FeedbackScreen() {
   const [picked, setPicked] = useState<string[] | null>(null);
   const [menu, setMenu] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Hide and Show must not reach feedback that left the list. */
+  const other = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPicked((p) => p && []); };
   const from = since(days);
   const load = useLoad<Answer>(`/api/admin/feedback?from=${encodeURIComponent(from)}${filter === 'LOW' ? '&lowOnly=1' : ''}`);
   const s = load.data?.summary;
@@ -94,8 +96,8 @@ export default function FeedbackScreen() {
         </>
       ) : undefined}
       top={<>
-        <Chips value={days} onChange={setDays} items={[{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '90', label: '90 days' }]} />
-        <Chips<Filter> value={filter} onChange={setFilter} items={[{ id: 'ALL', label: 'All' }, { id: 'LOW', label: '2 stars or less' }, { id: 'PUBLISHED', label: 'Published' }, { id: 'HIDDEN', label: 'Hidden' }, { id: 'FLAGGED', label: 'Flagged' }]} />
+        <Chips value={days} onChange={other(setDays)} items={[{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '90', label: '90 days' }]} />
+        <Chips<Filter> value={filter} onChange={other(setFilter)} items={[{ id: 'ALL', label: 'All' }, { id: 'LOW', label: '2 stars or less' }, { id: 'PUBLISHED', label: 'Published' }, { id: 'HIDDEN', label: 'Hidden' }, { id: 'FLAGGED', label: 'Flagged' }]} />
       </>}>
       <FlashList data={rows} keyExtractor={(r) => r.id} extraData={picked} onScroll={onQuickScroll} contentContainerStyle={{ padding: space.lg, paddingBottom: QUICK_SPACE }} ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         refreshControl={<RefreshControl refreshing={load.refreshing} onRefresh={load.refresh} colors={[c.primary]} progressBackgroundColor={c.card} />}

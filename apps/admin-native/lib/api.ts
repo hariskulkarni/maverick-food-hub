@@ -20,6 +20,13 @@ let onSignedOut: () => void = () => {};
 /** The session provider registers here: called when the server says that the session is over. */
 export const setSignedOutHandler = (f: () => void) => { onSignedOut = f; };
 
+let openRestaurant: string | null = null;
+/** The restaurant on the screen. The server refuses (409) when it would use another one, for example after access has ended. */
+export const setOpenRestaurant = (id: string | null) => { openRestaurant = id; };
+export const restaurantHeader = (): Record<string, string> => (openRestaurant ? { 'X-Flavrly-Restaurant': openRestaurant } : {});
+
+const UNSURE = 'We could not confirm this. Look at what is shown now before you try again.';
+
 export interface ApiOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   json?: unknown;
@@ -35,31 +42,35 @@ export async function api<T = unknown>(path: string, o: ApiOptions = {}): Promis
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? 20_000);
   o.signal?.addEventListener('abort', () => ctl.abort());
+  const method = o.method ?? (o.json !== undefined || o.form ? 'POST' : 'GET');
   let res: Response;
+  let text: string;
   try {
     res = await fetch(API_BASE + path, {
-      method: o.method ?? (o.json !== undefined || o.form ? 'POST' : 'GET'),
+      method,
       credentials: 'include',
-      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...(o.json !== undefined ? { 'Content-Type': 'application/json' } : {}), ...o.headers },
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...(o.anonymous ? {} : restaurantHeader()), ...(o.json !== undefined ? { 'Content-Type': 'application/json' } : {}), ...o.headers },
       body: o.form ?? (o.json !== undefined ? JSON.stringify(o.json) : undefined),
       signal: ctl.signal,
     });
+    text = await res.text();
   } catch {
-    throw new ApiError(0, 'No connection to Flavrly. Check the internet and try again.');
+    // A change may have arrived although its answer did not.
+    throw new ApiError(0, method === 'GET' || o.anonymous ? 'No connection to Flavrly. Check the internet and try again.' : `No connection to Flavrly. ${UNSURE}`);
   } finally {
     clearTimeout(timer);
   }
-  const text = await res.text();
   let body: unknown = text;
   try { body = text ? JSON.parse(text) : null; } catch { /* plain text */ }
   if (res.ok) return body as T;
   const b = (body && typeof body === 'object' ? body : {}) as { error?: unknown; message?: unknown; detail?: unknown; code?: unknown };
-  if (res.status === 401 && !o.anonymous) onSignedOut();
+  if (!o.anonymous && (res.status === 401 || b.code === 'tenant/other-restaurant')) onSignedOut();
   const said = [b.message, b.detail, b.error].find((x): x is string => typeof x === 'string' && /\s/.test(x));
   const fallback = res.status === 401 ? 'Your session is over. Sign in again.'
     : res.status === 403 ? 'Your account may not do this.'
     : res.status === 404 ? 'This no longer exists.'
     : res.status === 429 ? 'Too many tries. Wait a minute.'
+    : method !== 'GET' && res.status >= 500 ? UNSURE
     : 'Flavrly could not do this. Try again.';
   throw new ApiError(res.status, said ?? fallback, typeof b.code === 'string' ? b.code : undefined, body);
 }

@@ -36,15 +36,16 @@ export default function Releases() {
       {groups.map(({ key, rows }) => {
         const live = rows.find((r) => r.isActive);
         const { platform, channel } = rows[0]!;
+        const before = live && rows.filter((r) => r.versionCode < live.versionCode).sort((a, b) => b.versionCode - a.versionCode)[0];
         const name = `${platform === 'ANDROID' ? 'Android' : 'iOS'} ${channel === 'STABLE' ? 'stable' : 'beta'}`;
         return (
           <View key={key} style={{ gap: space.md }}>
             <Txt v="heading" accessibilityRole="header">{name}</Txt>
             {live?.broken ? <Card tone="danger"><Txt v="strong" color="danger">{`${people} cannot download the app. Publish it again with the APK file.`}</Txt></Card>
               : !live ? <Card tone="warning"><Txt>No release is live here, so nobody can download it.</Txt></Card> : null}
-            {live && rows.some((r) => r.versionCode < live.versionCode) && (
+            {live && before && (
               <Button kind="outline" icon="arrow-undo" title="Go back to the release before" busy={busy === key} disabled={!!busy}
-                onPress={() => void post(key, 'rollback', { app, platform, channel }, { title: `Go back from ${live.versionName} to the release before?`, body: `${people} then download the older ${name} build.`, yes: 'Go back', danger: true }, 'The older release is live')} />
+                onPress={() => void post(key, `${before.id}/activate`, {}, { title: `Go back from ${live.versionName} to ${before.versionName}?`, body: `${people} then download the older ${name} build.`, yes: 'Go back', danger: true }, 'The older release is live')} />
             )}
             {rows.map((r) => (
               <Card key={r.id} tone={r.broken ? 'danger' : r.isActive ? 'success' : undefined}>

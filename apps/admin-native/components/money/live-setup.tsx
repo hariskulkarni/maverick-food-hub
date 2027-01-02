@@ -8,16 +8,20 @@ import { Badge, Button, Card, Field, Tap, Txt, useFeedback } from '@/components/
 import { api, ApiError } from '@/lib/api';
 import { dayClock } from '@/lib/format';
 import { BLOCKER_STEP, firstOpenStep, gatewayText, hasOwnKeys, isKeyId, openPaymentsText, ownWebhookUrl, readiness, setupHeadline, STEP_STATE, STEPS, stepStates, type SetupStatus, type StepId } from '@/lib/money';
+import { useSession } from '@/lib/session';
 import { space, TOUCH, useTheme } from '@/lib/theme';
 import { canMakeSecret, CopyRow, newSecret, openPage, SecretField, Steps, useSure } from './parts';
 
-const SAVE = '/api/admin/integrations/RAZORPAY';
+const PROVIDER = '/api/admin/integrations/RAZORPAY';
 export interface Keys { keyId: string; keySecret: string; webhookSecret: string; /** Keys that passed the test, to notice a later change. */ tested: string }
 export const NO_KEYS: Keys = { keyId: '', keySecret: '', webhookSecret: '', tested: '' };
 
 export function LiveSetup({ s, restaurantId, keys: k, setKeys, reload }: { s: SetupStatus; restaurantId: string; keys: Keys; setKeys: (k: Keys) => void; reload: () => Promise<void> }) {
   const { c } = useTheme();
   const sure = useSure();
+  const name = useSession().me?.restaurants.find((x) => x.id === restaurantId)?.name ?? '';
+  /** Names the restaurant, so the server refuses when another one is open by now. */
+  const SAVE = `${PROVIDER}?restaurantId=${encodeURIComponent(restaurantId)}`;
   const { toast } = useFeedback();
   const [open, setOpen] = useState<StepId | null>(() => firstOpenStep(s));
   const [busy, setBusy] = useState<'test' | 'save' | 'off' | null>(null);
@@ -37,12 +41,12 @@ export function LiveSetup({ s, restaurantId, keys: k, setKeys, reload }: { s: Se
     const secret = k.webhookSecret.trim() || (action === 'test' ? newSecret() : null);
     if (!secret) return setError('Enter the webhook secret you use in Razorpay.');
     setError(null);
-    if (action === 'save' && (await sure('Confirm new payment keys', { title: 'Save these Razorpay keys?', body: 'From now on the money of new online orders goes to the Razorpay account of these keys.', yes: 'Save and connect' })) === null) return;
+    if (action === 'save' && (await sure('Confirm new payment keys', { title: `Save these Razorpay keys for ${name}?`, body: `Key ID ${k.keyId.trim()}. From now on the money of new online orders goes to the Razorpay account of these keys.`, yes: 'Save and connect' })) === null) return;
     setBusy(action);
     const json = { config: { keyId: k.keyId.trim(), keySecret: k.keySecret.trim(), webhookSecret: secret } };
     try {
       if (action === 'test') {
-        const r = await api<{ ok: boolean; error?: string }>(`${SAVE}/test`, { json, timeoutMs: 60_000 });
+        const r = await api<{ ok: boolean; error?: string }>(`${PROVIDER}/test`, { json, timeoutMs: 60_000 });
         if (!r.ok) { setError(`Razorpay did not accept these keys. ${r.error ?? ''}`); return; }
         setKeys({ ...k, webhookSecret: secret, tested: typed });
         toast('Razorpay accepted your keys. They are saved in step 4.');
@@ -62,7 +66,7 @@ export function LiveSetup({ s, restaurantId, keys: k, setKeys, reload }: { s: Se
 
   async function disconnect() {
     if (busy) return;
-    if ((await sure('Confirm disconnecting Razorpay', { title: 'Disconnect Razorpay?', body: `${openPaymentsText(s.openPayments)} New customers cannot pay with these keys after this. If a parent brand has Razorpay connected, this restaurant starts using that account and the money goes there.`, yes: 'Disconnect', no: 'Keep it connected', danger: true })) === null) return;
+    if ((await sure('Confirm disconnecting Razorpay', { title: `Disconnect Razorpay of ${name}?`, body: `${openPaymentsText(s.openPayments)} New customers cannot pay with these keys after this. If a parent brand has Razorpay connected, this restaurant starts using that account and the money goes there.`, yes: 'Disconnect', no: 'Keep it connected', danger: true })) === null) return;
     setBusy('off');
     try { await api(SAVE, { method: 'DELETE' }); toast('Razorpay disconnected.'); go('keys'); } catch (e) { toast(saidBy(e), 'danger'); } finally { await reload(); setBusy(null); }
   }

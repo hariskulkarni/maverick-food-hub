@@ -39,7 +39,7 @@ export default function ReviewList() {
   const [further, setFurther] = useState<{ query: string; rows: Review[]; cursor: string | null } | null>(null);
   const [busy, setBusy] = useState<'sync' | 'more' | null>(null);
   const [notConnected, setNotConnected] = useState(false);
-  const seen = seenReview.use();
+  const seen = seenReview.useValue();
 
   const more = further?.query === query ? further : null;
   const first = load.data?.reviews ?? [];

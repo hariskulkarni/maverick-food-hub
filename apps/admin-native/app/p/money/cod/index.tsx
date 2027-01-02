@@ -36,11 +36,14 @@ export default function Cash() {
   const bad = (v: string) => (v && !readDay(v) ? 'Write the day like 31/12/2026.' : null);
 
   async function share() {
+    const file = new File(Paths.cache, 'flavrly-cash.csv');
     try {
-      const file = new File(Paths.cache, 'flavrly-cash.csv');
       await file.write(`\uFEFF${codCsv(rows)}`); // the mark makes Excel read it as UTF-8
       await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: 'flavrly-cash.csv' });
-    } catch { toast('The file could not be opened.', 'danger'); }
+    } catch { toast('The file could not be opened.', 'danger'); } finally {
+      // It names people. The other app may still be reading it.
+      setTimeout(() => { try { if (file.exists) file.delete(); } catch { /* the system clears its cache */ } }, 60_000);
+    }
   }
 
   return (

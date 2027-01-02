@@ -19,12 +19,12 @@ interface Saved { token: string; next?: string }
 /** For the lock screen, before anybody is signed in. Set as long as this phone has a saved login. */
 export interface Who { id: string; name: string | null; email: string | null; restaurant: string | null }
 const who = createStore(readJson<Who>(WHO));
-export const useSavedWho = who.use;
+export const useSavedWho = who.useValue;
 export const getSavedWho = who.get;
 
 export interface SavedState { saved: boolean; signedInAt: string; usedAt: string; endsAt: string }
 const state = createStore<SavedState | null>(null);
-export const useSavedState = state.use;
+export const useSavedState = state.useValue;
 
 const write = (s: Saved) => SecureStore.setItemAsync(TOKEN, JSON.stringify(s));
 

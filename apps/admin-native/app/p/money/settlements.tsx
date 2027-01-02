@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useFiles } from '@/components/menu/files';
 import { Fold, Heading, Line, MoneyList, Pick, useAct } from '@/components/platform-money';
 import { readDay } from '@/components/platform/rules';
 import { Badge, Button, Card, Chips, Empty, Field, Screen, Skeleton, Txt } from '@/components/ui';
 import { collectedBy, heldBack, lineParts, readRupees, rupees, type SettlementReport } from '@/lib/money-rules';
 import { space } from '@/lib/theme';
+import { useExport } from '@/components/reports/export';
 import { useLoad } from '@/lib/use-load';
 
 interface Setup { restaurants: { id: string; name: string }[]; taxes: { tcsPct: number; tdsPct: number } }
@@ -24,7 +24,7 @@ export default function Settlements() {
   const setup = useLoad<Setup>('/api/app/admin/money/restaurants');
   const query = `restaurantId=${encodeURIComponent(restaurantId)}${period}`;
   const report = useLoad<{ report: SettlementReport }>(restaurantId ? `/api/platform/settlements?${query}` : null);
-  const files = useFiles();
+  const files = useExport();
   const { act, busy, notice } = useAct(async () => { await Promise.all([setup.reload(), report.reload()]); });
   const [tcs, setTcs] = useState<string | null>(null);
   const [tds, setTds] = useState<string | null>(null);

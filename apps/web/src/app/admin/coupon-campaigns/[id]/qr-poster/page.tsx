@@ -91,7 +91,7 @@ export default async function QrPosterPage({ params }: { params: Promise<{ id: s
           <div className="w-full">
             <p className="text-base text-zinc-700">{subheading}</p>
             <div className="mt-6 text-[11px] text-zinc-500 leading-relaxed space-y-0.5">
-              {campaign.minOrderAmount && (
+              {campaign.minOrderAmount != null && (
                 <div>Minimum order {money(Number(campaign.minOrderAmount))}.</div>
               )}
               {campaign.perUserLimit > 0 && (

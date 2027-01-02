@@ -113,6 +113,13 @@ describe('wallet adjustment', () => {
     expect((await patchUser(send({ walletDelta: -20 }, 'PATCH'), ctx)).status).toBe(200);
     expect(m.db.wallet.updateMany).toHaveBeenCalledWith({ where: { id: 'w1', balance: { gte: 20 } }, data: { balance: { increment: -20 } } });
   });
+  it('books the same request once', async () => {
+    m.db.wallet.updateMany.mockResolvedValue({ count: 1 });
+    m.db.walletTransaction.create.mockRejectedValueOnce(Object.assign(new Error('exists'), { code: 'P2002' }));
+    const r = await patchUser(send({ walletDelta: 20, requestId: 'app-0123456789abcdef' }, 'PATCH'), ctx);
+    expect([r.status, (await r.json()).repeated]).toEqual([200, true]);
+    expect(m.audit).not.toHaveBeenCalled();
+  });
   it('answers 400 and writes nothing when the balance is too low', async () => {
     m.db.wallet.updateMany.mockResolvedValue({ count: 0 });
     expect((await patchUser(send({ walletDelta: -20, name: 'New' }, 'PATCH'), ctx)).status).toBe(400);

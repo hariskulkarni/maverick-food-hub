@@ -1,7 +1,7 @@
 /** The menu of the chosen branch for every menu screen, and sending photos and files. */
 import { useSyncExternalStore } from 'react';
 import { File } from 'expo-file-system';
-import { api, API_BASE, ApiError, USER_AGENT } from './api';
+import { api, API_BASE, ApiError, restaurantHeader, USER_AGENT } from './api';
 import { refusedFields, type Menu } from './menu-rules';
 import { useSession } from './session';
 import { useLoad } from './use-load';
@@ -50,7 +50,7 @@ export async function bytesOf(path: string, json?: unknown): Promise<Uint8Array>
   try {
     const r = await fetch(API_BASE + path, {
       method: json === undefined ? 'GET' : 'POST', credentials: 'include', signal: ctl.signal,
-      headers: { 'User-Agent': USER_AGENT, ...(json === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { 'User-Agent': USER_AGENT, ...restaurantHeader(), ...(json === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: json === undefined ? undefined : JSON.stringify(json),
     });
     if (r.ok) return new Uint8Array(await r.arrayBuffer());
@@ -78,6 +78,7 @@ export function uploadPhoto(photo: Photo, folder: string, onProgress?: (part: nu
     x.timeout = 120_000;
     x.setRequestHeader('Accept', 'application/json');
     x.setRequestHeader('User-Agent', USER_AGENT);
+    for (const [name, value] of Object.entries(restaurantHeader())) x.setRequestHeader(name, value);
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
     x.onerror = x.ontimeout = () => fail(new ApiError(0, 'No connection to Flavrly. Check the internet and try again.'));
     x.onload = () => {

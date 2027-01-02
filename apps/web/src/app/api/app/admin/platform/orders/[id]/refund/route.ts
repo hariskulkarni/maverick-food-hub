@@ -12,7 +12,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const order = await prisma.order.findUnique({
     where: { id: (await params).id },
     select: {
-      id: true, status: true, total: true, walletApplied: true, paymentMethod: true,
+      id: true, code: true, status: true, total: true, walletApplied: true, paymentMethod: true,
+      branch: { select: { restaurant: { select: { name: true } } } },
       codCollection: { select: { status: true, amountCollected: true } },
       payments: { select: { id: true, status: true, amount: true, providerName: true, credentialOwnerId: true, extraCapturedAt: true, gatewayPaymentId: true, providerRef: true } },
       refunds: { select: { amount: true, status: true, paymentId: true } }
@@ -21,7 +22,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (!order) return Response.json({ error: 'Order not found.' }, { status: 404 });
   const { remaining, suggested, alreadyRefunded, accepted, preselected, blocked, manual, holder } = refundPlan(JSON.parse(JSON.stringify(order)) as RefundableOrder);
   return Response.json({
-    remaining, suggested, alreadyRefunded, preselected, blocked, manual,
+    code: order.code, restaurantName: order.branch.restaurant.name, remaining, suggested, alreadyRefunded, preselected, blocked, manual,
     destinations: accepted.map((id) => ({ id, note: holderNote(holder, id) }))
   }, { headers: { 'Cache-Control': 'no-store' } });
 }

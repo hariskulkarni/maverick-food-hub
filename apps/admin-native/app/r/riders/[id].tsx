@@ -16,7 +16,7 @@ export default function MyRider() {
 
   const remove = async () => {
     if (!r) return;
-    const yes = await ask({ title: 'Remove this rider?', body: 'The rider no longer rides only for you and goes back to all Flavrly orders. You can ask them again later by phone number.', yes: 'Remove rider', danger: true });
+    const yes = await ask({ title: `Remove ${r.name ?? r.phone ?? 'this rider'}?`, body: 'The rider no longer rides only for you and goes back to all Flavrly orders. You can ask them again later by phone number.', yes: 'Remove rider', danger: true });
     if (yes === null) return;
     setBusy(true);
     try {

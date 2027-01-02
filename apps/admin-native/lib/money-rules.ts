@@ -312,7 +312,7 @@ interface Queue { oldestPendingAgeSec: number; retrying: number }
 export interface PgOps {
   exceptions: PgException[];
   pendingEntries: { id: string; direction: string; amountPaise: number; bankReference: string; valueAt: string; enteredById: string | null; narrationRedacted: string | null; createdAt: string; restaurantName: string | null }[];
-  proposals: { id: string; attemptId: string | null; bankTransactionId: string | null; amountPaise: number | null; proposedById: string | null; reason: string; createdAt: string; bankTxnStatus: string | null; decision: 'APPROVED' | 'REJECTED' | null }[];
+  proposals: { id: string; restaurantName: string | null; attemptId: string | null; bankTransactionId: string | null; amountPaise: number | null; proposedById: string | null; reason: string; createdAt: string; bankTxnStatus: string | null; decision: 'APPROVED' | 'REJECTED' | null }[];
   opsProposals: { id: string; action: string; attemptId: string | null; bankTransactionId: string | null; amountPaise: number | null; proposedById: string | null; reason: string; restaurantName: string | null; createdAt: string }[];
   deadInbox: { id: string; providerEventId: string | null; eventType: string; attempts: number; error: string | null; createdAt: string; redacted: boolean }[];
   deadOutbox: { id: string; topic: string; aggregateId: string; attempts: number; lastError: string | null; createdAt: string }[];

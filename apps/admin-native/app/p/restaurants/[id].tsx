@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { notApproved, ownerNoticeText, restaurantActions, restaurantLook, waitingToGoLive, type OwnerNotice, type RestaurantAction } from '@/components/platform/rules';
 import { Badge, Button, Card, Chips, Field, Row, Screen, Sheet, StatTile, Txt, useFeedback } from '@/components/ui';
 import { api, API_BASE, ApiError } from '@/lib/api';
+import { confirmOwner } from '@/lib/app-lock';
 import { clock, day, dayClock, money } from '@/lib/format';
 import { PAUSE_REASONS, PAUSE_TIMES, pausedText } from '@/lib/orders';
 import { useSession } from '@/lib/session';
@@ -60,6 +61,10 @@ export default function RestaurantPage() {
   };
   const act = async (a: RestaurantAction) => {
     const s = step![a];
+    if (!request && (a === 'suspend' || a === 'archive')) {
+      const no = await confirmOwner(s.title);
+      if (no !== null) { if (no) toast(no, 'danger'); return; }
+    }
     const reason = await ask({
       title: s.title, body: request ? `${s.body} A super admin must approve it first. Until then nothing changes.` : s.body, yes: request ? 'Ask for approval' : s.yes, danger: s.danger,
       ...(s.reason ? { reason: { label: 'Reason for the owner', min: 3, max: 500 } } : {}),

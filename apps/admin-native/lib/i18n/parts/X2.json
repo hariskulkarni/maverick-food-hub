@@ -1,0 +1,16 @@
+{
+  "Put {0} in the group of {1}?": "{0}ను {1} గ్రూప్‌లో పెట్టాలా?",
+  "Take {0} out of its group?": "{0}ను దాని గ్రూప్ నుంచి తీసేయాలా?",
+  "Order {0} of {1}. It goes to {2}. This cannot be undone.": "{1} ఆర్డర్ {0}. డబ్బు వెళ్లేది: {2}. దీన్ని వెనక్కి తీసుకోలేరు.",
+  "{0}, {1}. If the customer has paid, they are refunded. This cannot be undone.": "{0}, {1}. కస్టమర్ చెల్లించి ఉంటే, వారికి రీఫండ్ అవుతుంది. దీన్ని వెనక్కి తీసుకోలేరు.",
+  "{0}, {1}. On a cash order the rider is recorded as holding the cash. This cannot be undone.": "{0}, {1}. క్యాష్ ఆర్డర్ అయితే, క్యాష్ రైడర్ దగ్గర ఉన్నట్లు నమోదవుతుంది. దీన్ని వెనక్కి తీసుకోలేరు.",
+  "Save these Razorpay keys for {0}?": "ఈ Razorpay కీలను {0} కోసం సేవ్ చేయాలా?",
+  "Key ID {0}. From now on the money of new online orders goes to the Razorpay account of these keys.": "కీ ID {0}. ఇకపై కొత్త ఆన్‌లైన్ ఆర్డర్ల డబ్బు ఈ కీలకు చెందిన Razorpay ఖాతాకు వెళ్తుంది.",
+  "This is for {0}. It takes effect only after Flavrly has verified the bank account.": "ఇది {0} కోసం. Flavrly బ్యాంక్ ఖాతాను వెరిఫై చేసిన తర్వాతే ఇది అమల్లోకి వస్తుంది.",
+  "Another restaurant is open now. Go back and open this page again.": "ఇప్పుడు వేరే రెస్టారెంట్ తెరిచి ఉంది. వెనక్కి వెళ్లి ఈ పేజీని మళ్లీ తెరవండి.",
+  "Go back from {0} to {1}?": "{0} నుంచి {1}కి తిరిగి వెళ్ళాలా?",
+  "They are signed out now and can no longer open {0}.": "వారు ఇప్పుడే సైన్ అవుట్ అవుతారు, ఇకపై {0} తెరవలేరు.",
+  "Block {0} from signing in too?": "{0} సైన్ ఇన్ కూడా బ్లాక్ చేయాలా?",
+  "Let {0} work again?": "{0} మళ్లీ పని చేయవచ్చా?",
+  "Reject the application of {0}?": "{0} అప్లికేషన్‌ను తిరస్కరించాలా?"
+}

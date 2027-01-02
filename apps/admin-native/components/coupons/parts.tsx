@@ -53,7 +53,7 @@ export function useRun() {
   async function run(key: string, work: () => Promise<unknown>, making = false): Promise<boolean> {
     setBusy(key);
     try { await work(); return true; } catch (e) {
-      toast(making && e instanceof ApiError && e.offline ? 'No answer from Flavrly. Look in the list first, it may be saved already.' : said(e), 'danger');
+      toast(making && e instanceof ApiError && (e.offline || e.status >= 500) ? 'No answer from Flavrly. Look in the list first, it may be saved already.' : said(e), 'danger');
       return false;
     } finally { setBusy(null); }
   }

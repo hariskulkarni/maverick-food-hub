@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { confirmIdentity } from '@/components/platform/hooks';
 import { readAmount, refundState, resultText, type Destination } from '@/components/platform/rules';
@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { exact } from '@/lib/orders';
 import { useLoad } from '@/lib/use-load';
 
-interface Plan { remaining: number; suggested: number; alreadyRefunded: number; preselected: Destination | null; blocked: string | null; manual: boolean; destinations: { id: Destination; note: string | null }[] }
+interface Plan { code: string; restaurantName: string; remaining: number; suggested: number; alreadyRefunded: number; preselected: Destination | null; blocked: string | null; manual: boolean; destinations: { id: Destination; note: string | null }[] }
 
 export default function Refund() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,6 +18,7 @@ export default function Refund() {
   const [text, setText] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const running = useRef(false); // two quick taps come before the next render
   const [result, setResult] = useState<{ status: string; text: string } | null>(null);
 
   const dest = to ?? d?.preselected ?? null;
@@ -26,8 +27,13 @@ export default function Refund() {
   const both = (d?.destinations.length ?? 0) > 1;
 
   const send = async () => {
-    if (!dest || amount === null) return;
-    const yes = await ask({ title: `Refund ${exact(amount)}?`, body: `It goes to ${dest === 'WALLET' ? "the customer's wallet" : 'the original payment method'}. This cannot be undone.`, yes: `Refund ${exact(amount)}`, danger: true });
+    if (running.current) return;
+    running.current = true;
+    try { await refund(); } finally { running.current = false; }
+  };
+  const refund = async () => {
+    if (!d || !dest || amount === null) return;
+    const yes = await ask({ title: `Refund ${exact(amount)}?`, body: `Order ${d.code} of ${d.restaurantName}. It goes to ${dest === 'WALLET' ? "the customer's wallet" : 'the original payment method'}. This cannot be undone.`, yes: `Refund ${exact(amount)}`, danger: true });
     if (yes === null) return;
     const refused = await confirmIdentity('Confirm the refund');
     if (refused !== null) { if (refused) toast(refused, 'danger'); return; }
@@ -40,7 +46,7 @@ export default function Refund() {
       // As on the website: what is left is never filled in by itself.
       if (r.status !== 'FAILED') { setText(''); setReason(''); }
     } catch (e) {
-      const x = e as ApiError;
+      const x = e instanceof ApiError ? e : new ApiError(0, String(e));
       const unsure = x.status === 0 || x.status >= 500;
       setResult({ status: 'ERROR', text: unsure ? 'We could not confirm this refund. It may have gone through. Check the refunds of the order before you try again.' : x.message });
       toast(unsure ? 'We could not confirm this refund.' : x.message, 'danger');
@@ -54,7 +60,7 @@ export default function Refund() {
 
   return (
     <Screen title="Refund" back load={load}
-      footer={d && !d.blocked && <Button kind="danger" icon="return-down-back" busy={busy} disabled={!dest || amount === null} onPress={send}
+      footer={d && !d.blocked && <Button kind="danger" icon="return-down-back" busy={busy} disabled={!dest || amount === null || !!load.error} onPress={send}
         title={!dest ? 'Choose where to send the money' : amount === null ? 'Enter an amount' : `Refund ${exact(amount)}`} />}>
       {result && (
         <Card tone={result.status === 'ERROR' || result.status === 'FAILED' ? 'danger' : 'success'}>

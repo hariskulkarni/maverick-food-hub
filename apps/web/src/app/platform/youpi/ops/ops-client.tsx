@@ -20,7 +20,7 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN'
 const age = (sec: number) => (sec < 120 ? `${sec}s` : sec < 7200 ? `${Math.round(sec / 60)}m` : `${Math.round(sec / 3600)}h`);
 const selectCls = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm';
 
-async function postJson(url: string, body?: unknown): Promise<{ ok: boolean; data: { error?: string } }> {
+async function postJson(url: string, body?: unknown): Promise<{ ok: boolean; data: { error?: string; ok?: boolean; duplicate?: boolean } }> {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   return { ok: res.ok, data: await res.json().catch(() => ({})) };
 }
@@ -139,6 +139,13 @@ export function OpsClient({ currentUserId, ops }: { currentUserId: string; ops: 
         const msg = r.data.error || 'Action failed.';
         if (onErr) onErr(msg);
         else toast.error(msg);
+        return false;
+      }
+      // Answered, but nothing was done: a credit that was not counted, or a bank reference that is already there.
+      if (r.data.ok === false || r.data.duplicate) {
+        const msg = r.data.duplicate ? 'This bank reference was entered before. Nothing new was saved.' : 'The credit was not counted as the payment of this order. Look at the exceptions.';
+        if (onErr) onErr(msg); else toast.error(msg);
+        router.refresh();
         return false;
       }
       toast.success(ok);
