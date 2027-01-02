@@ -9,6 +9,7 @@ CREATE TABLE "RiderBirthDate" (
     CONSTRAINT "RiderBirthDate_pkey" PRIMARY KEY ("riderId")
 );
 ALTER TABLE "RiderBirthDate" ADD CONSTRAINT "RiderBirthDate_riderId_fkey" FOREIGN KEY ("riderId") REFERENCES "RiderProfile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "RiderBirthDate" ENABLE ROW LEVEL SECURITY;
 
 -- The rider agreement accepted at sign-up, copied to the rider on approval. Language: en or te.
 ALTER TABLE "RiderApplication" ADD COLUMN "agreementVersion" TEXT;
