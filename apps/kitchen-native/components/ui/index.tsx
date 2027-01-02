@@ -305,7 +305,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 // ── Small parts ─────────────────────────────────────────────────────────────
 export function Note({ children, tone = 'warning' }: { children: ReactNode; tone?: 'warning' | 'danger' | 'info' | 'neutral' }) {
   const k = useTheme().tone(tone);
-  return <View style={{ backgroundColor: k.bg, borderRadius: radius.md, padding: space.md }}><Txt style={{ color: tone === 'neutral' ? undefined : k.fg }}>{children}</Txt></View>;
+  return <View style={{ backgroundColor: k.bg, borderRadius: radius.md, padding: space.md }}><Txt style={tone !== 'neutral' && { color: k.fg }}>{children}</Txt></View>;
 }
 
 /** A line with a tick box. */
