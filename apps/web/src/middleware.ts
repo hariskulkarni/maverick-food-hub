@@ -242,7 +242,7 @@ async function apiRateLimit(req: NextRequest, path: string): Promise<NextRespons
 }
 
 
-const ASSET_RE = /\.(?:png|jpg|jpeg|webp|gif|svg|ico|avif|mp4|webm|woff2?|ttf|otf|css|js|map|json|txt|xml|wasm)$/i;
+const ASSET_RE = /\.(?:png|jpg|jpeg|webp|gif|svg|ico|avif|mp3|mp4|webm|woff2?|ttf|otf|css|js|map|json|txt|xml|wasm)$/i;
 
 const DEMO_COOKIE = 'flavrly_demo_gate';
 
@@ -381,7 +381,7 @@ export async function middleware(req: NextRequest) {
       path === '/manifest.webmanifest' ||
       path === '/sw.js' ||
       path === '/llms.txt' ||
-      /\.(?:png|jpg|jpeg|webp|gif|svg|ico|avif|mp4|webm|woff2?|ttf|otf|css|js|map|json|txt|xml|wasm)$/i.test(path) ||
+      ASSET_RE.test(path) ||
       // API surface: the gate is a WEB-UI gate. Mobile clients (rider APK),
       // payment webhooks, and any cookie-less caller authenticate via Bearer
       // tokens / their own auth and must not be funnelled to a password form.
@@ -417,6 +417,7 @@ export async function middleware(req: NextRequest) {
     // bypass cookies are host-only, so an operator must be able to claim one
     // on the portal without being bounced to the customer site.
     !isMaintenanceInfraPath(path) &&
+    !path.startsWith('/uploads/') && // .mov and .pdf uploads are not in ASSET_RE
     !ASSET_RE.test(path)
   ) {
     const isLoginPath = path === '/login' || path.startsWith('/login/');

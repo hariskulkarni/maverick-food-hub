@@ -517,7 +517,7 @@
     .hero-device, .fc-pop, .fc-ripple, .fc-ride, .fc-steam, .fc-flame,
     .savings-splash, .savings-card, .savings-overlay,
     .ob-enter-fwd, .ob-enter-back, .ob-bob, .ob-steam, .ob-wiggle, .ob-drop, .ob-twinkle,
-    .ob-digit-pop, .ob-shake { animation: none !important; }
+    .ob-digit-pop, .ob-shake, .pop-in, .slide-in-r { animation: none !important; }
     .ob-confetti { display: none; }
     .hero-device { transform: perspective(1200px) rotateY(-7deg) rotateX(3deg); }
     .card-lift, .tap-press, .hero-pulse-card { transition: none; }

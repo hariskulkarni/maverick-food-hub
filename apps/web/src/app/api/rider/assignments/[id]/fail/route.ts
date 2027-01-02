@@ -24,6 +24,8 @@ import { releaseAssignmentBeforePickup } from '@/server/rider-assignment-release
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
 import { publish } from '@/server/realtime';
+import { log } from '@/server/log';
+import { alertOperators } from '@/server/razorpay/shared';
 import { notifyRidersOfNewOrder } from '@/server/rider-push';
 import { AssignmentStatus, CancellationReason, OrderStatus, PaymentStatus } from '@prisma/client';
 
@@ -104,8 +106,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (capturedPayment) {
     try {
       await transitionOrder(a.orderId, OrderStatus.REFUND_PENDING, { actorId: session.user.id, note: `Auto-queued after delivery failure (${reason})`, eventSource: 'RIDER' });
-    } catch {
-      // Some prior state may block the transition — admin can still drive it manually.
+    } catch (e) {
+      // No list shows a paid order left in DELIVERY_FAILED, so tell the people who can refund it.
+      log.error({ orderId: a.orderId, err: (e as Error).message }, 'failed delivery: paid order not queued for refund');
+      void alertOperators({
+        ownerId: capturedPayment.credentialOwnerId,
+        kind: 'refund.not-queued',
+        entityId: a.orderId,
+        windowMin: 24 * 60,
+        subject: 'A paid order that was not delivered needs a refund check',
+        body: `The delivery of paid order ${a.order.code} failed, and the order could not be put in the refund queue.\nOpen the order: if no refund is there, a super admin can send it from the order.`,
+      });
     }
   }
 

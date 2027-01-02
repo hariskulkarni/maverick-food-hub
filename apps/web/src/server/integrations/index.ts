@@ -15,7 +15,9 @@
 import { prisma } from '../db';
 import { decryptJSON, encryptJSON, maskSecret } from '../crypto';
 import { audit } from '../audit';
+import { log } from '../log';
 import { PROVIDERS, PROVIDER_LIST, ProviderKey } from './providers';
+import { UnusableKeysError } from './unusable-keys';
 import { wrap, invalidateTag, keys as cacheKeys } from '../cache';
 import { saveRazorpayKeys, wrongKeyMode } from '../payments/razorpay-creds';
 
@@ -48,7 +50,9 @@ export async function getConfig(restaurantId: string, provider: ProviderKey): Pr
         // `_history` holds replaced Razorpay keys (payments/razorpay-creds.ts); no caller here may see them.
         const { _history, ...config } = decryptJSON<Record<string, string>>(row.configEncrypted);
         return config;
-      } catch {
+      } catch (e) {
+        // Name only: the message of a JSON error quotes the decrypted text.
+        log.error({ restaurantId, provider, err: (e as Error).name }, 'integration: stored credentials cannot be read');
         return null;
       }
     },
@@ -82,8 +86,9 @@ export interface InheritedConfig {
  * Only the id lookups are uncached (they are indexed primary-key reads); the
  * credential decrypt itself still goes through the cached getConfig above.
  *
- * Razorpay fails closed: a row that exists but cannot be used throws instead of
- * sending the outlet's money to the parent's account.
+ * Payment gateways fail closed: Razorpay keys that exist but cannot be used, and
+ * connected PhonePe keys that cannot be read, throw instead of sending the
+ * outlet's money to the parent's account.
  */
 export async function getConfigInherited(
   restaurantId: string,
@@ -100,12 +105,13 @@ export async function getConfigInherited(
     if (config) {
       return { config, ownerRestaurantId: currentId, inherited: currentId !== restaurantId };
     }
-    if (provider === 'RAZORPAY') {
+    if (provider === 'RAZORPAY' || provider === 'PHONEPE') {
       const row = await prisma.integrationCredential.findUnique({
         where: { restaurantId_provider: { restaurantId: currentId, provider } },
         select: { status: true },
       });
-      if (row && row.status !== 'DISCONNECTED') throw new Error(`Razorpay keys of restaurant ${currentId} cannot be used`);
+      // PhonePe keys that failed their test are readable, and inherit from the parent.
+      if (row && (provider === 'PHONEPE' ? row.status === 'CONNECTED' : row.status !== 'DISCONNECTED')) throw new UnusableKeysError(provider, currentId);
     }
 
     const row: { parentId: string | null } | null = await prisma.restaurant.findUnique({

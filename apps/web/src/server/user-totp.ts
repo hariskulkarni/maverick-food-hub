@@ -62,7 +62,13 @@ export function isBreakGlassEmail(email: string | null | undefined): boolean {
 const enc = (secret: string): string => encryptJSON({ s: secret });
 const dec = (blob: string | null | undefined): string | null => {
   if (!blob) return null;
-  try { return decryptJSON<{ s: string }>(blob).s ?? null; } catch { return null; }
+  try {
+    return decryptJSON<{ s: string }>(blob).s ?? null;
+  } catch (e) {
+    // Name only: the message of a JSON error quotes the decrypted text.
+    log.error({ err: (e as Error).name }, 'two-step sign-in: stored secret cannot be read');
+    return null;
+  }
 };
 
 /** Constant-ish verify of a raw base32 secret against a submitted code. */

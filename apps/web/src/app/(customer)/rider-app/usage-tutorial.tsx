@@ -1,14 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { LogIn, Wifi, BellRing, Package, Navigation, KeyRound, Check } from 'lucide-react';
+import { useState, useEffect, type ReactNode } from 'react';
+import { LogIn, Wifi, BellRing, Package, KeyRound, Check, type LucideIcon } from 'lucide-react';
 
-/**
- * 5-step rider-flow tutorial. Auto-advances every 4 s, but pauses the moment
- * the user taps a tab (or hovers on desktop) so they can read at their own
- * pace. Each step swaps in a small phone-screen mockup illustrating that
- * specific moment in the rider experience.
- */
+export interface TutorialStep { n: number; icon: LucideIcon; title: string; body: string }
 
 const STEPS = [
   {
@@ -36,36 +31,42 @@ const STEPS = [
     title: 'Deliver',
     body: 'Hand over the food, type the delivery code the customer gives you and tap "Confirm delivery". Your pay for the delivery is then added to your earnings.',
   },
-] as const;
+];
 
 export function UsageTutorial() {
+  return <StepTutorial steps={STEPS} screens={[<LoginMockup key="1" />, <OnlineMockup key="2" />, <AcceptMockup key="3" />, <PickupMockup key="4" />, <DeliveredMockup key="5" />]} />;
+}
+
+/**
+ * Steps beside a phone that shows each of them. Auto-advances, but pauses the moment
+ * the user taps a step (or hovers on desktop) so they can read at their own pace.
+ * Who prefers reduced motion moves it by hand.
+ */
+export function StepTutorial({ steps, screens }: { steps: readonly TutorialStep[]; screens: ReactNode[] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
 
+  useEffect(() => { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true); }, []);
   useEffect(() => {
     if (paused) return;
-    const id = window.setInterval(() => setActive((a) => (a + 1) % STEPS.length), 4500);
+    const id = window.setInterval(() => setActive((a) => (a + 1) % steps.length), 4500);
     return () => window.clearInterval(id);
-  }, [paused]);
+  }, [paused, steps.length]);
 
   return (
     <div
       className="grid gap-8 lg:grid-cols-[440px_1fr] items-start"
       onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseLeave={() => setPaused(window.matchMedia('(prefers-reduced-motion: reduce)').matches)}
       onTouchStart={() => setPaused(true)}
     >
       {/* Phone preview */}
       <div className="lg:sticky lg:top-24">
-        <div className="relative mx-auto max-w-[360px]">
+        <div className="relative mx-auto max-w-[240px] lg:max-w-[360px]">
           <div aria-hidden className="relative aspect-[9/19.5] rounded-[2.5rem] border-[8px] border-foreground/80 bg-card shadow-2xl overflow-hidden">
             <div className="absolute top-2 left-1/2 -translate-x-1/2 h-5 w-24 rounded-full bg-foreground/80 z-10" />
             <div key={active} className="absolute inset-0 slide-in-r">
-              {active === 0 && <LoginMockup />}
-              {active === 1 && <OnlineMockup />}
-              {active === 2 && <AcceptMockup />}
-              {active === 3 && <PickupMockup />}
-              {active === 4 && <DeliveredMockup />}
+              {screens[active]}
             </div>
           </div>
         </div>
@@ -73,13 +74,14 @@ export function UsageTutorial() {
 
       {/* Steps list */}
       <ol className="space-y-3">
-        {STEPS.map((s, i) => {
+        {steps.map((s, i) => {
           const isActive = i === active;
           const isDone = i < active;
           return (
             <li key={s.n}>
               <button
                 type="button"
+                aria-current={isActive ? 'step' : undefined}
                 onClick={() => { setActive(i); setPaused(true); }}
                 className={`w-full text-left rounded-2xl border-2 p-5 transition-all ${
                   isActive
@@ -120,7 +122,7 @@ export function UsageTutorial() {
 }
 
 // ─────────────────────────── Phone screen mockups ───────────────────────────
-function PhoneFrame({ children, accent = 'from-primary to-berry' }: { children: React.ReactNode; accent?: string }) {
+export function PhoneFrame({ children, accent = 'from-primary to-berry' }: { children: React.ReactNode; accent?: string }) {
   return <div className={`absolute inset-0 bg-gradient-to-br ${accent} text-white p-6 pt-12 flex flex-col items-center justify-center text-center`}>{children}</div>;
 }
 

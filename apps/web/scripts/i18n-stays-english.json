@@ -275,6 +275,7 @@
   "(none)",
   "(platform/env)",
   ", immutable",
+  "bytes */{0}",
   "0 auto 20px",
   "Button",
   "Cannot bootstrap platform security: no SUPER_ADMIN user exists.",

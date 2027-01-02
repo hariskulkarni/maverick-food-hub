@@ -34,7 +34,9 @@ import {
 } from './phonepe-api';
 import { paymentStatusFromPhonePe, phonePeErrorMessage, toPhonePeState } from './phonepe-events';
 import { getConfigInherited } from '../integrations';
+import { UnusableKeysError } from '../integrations/unusable-keys';
 import { brand } from '@/lib/brand';
+import { log } from '../log';
 import { keyModeHere } from './razorpay-creds';
 
 export const PHONEPE_PROVIDER_NAME = 'phonepe';
@@ -89,7 +91,8 @@ export const sandboxOnLiveSite = (c: Pick<PhonePeConfig, 'env'>): boolean => c.e
  *
  * Mirrors the precedence the Razorpay path already uses, so a tenant that has
  * not onboarded its own merchant account still transacts through the platform
- * account when one is configured.
+ * account when one is configured. Keys that exist but cannot be read give null:
+ * the money must not move to another account.
  */
 export async function resolvePhonePeConfig(restaurantId?: string | null): Promise<PhonePeConfig | null> {
   if (restaurantId) {
@@ -97,8 +100,10 @@ export async function resolvePhonePeConfig(restaurantId?: string | null): Promis
       const found = await getConfigInherited(restaurantId, 'PHONEPE');
       const stored = phonePeConfigFromStored(found?.config ?? null);
       if (stored) return stored;
-    } catch {
-      // Fall through to env — a decrypt/DB hiccup must not take checkout down.
+    } catch (e) {
+      log.error({ restaurantId, err: (e as Error).message }, 'phonepe: credentials cannot be resolved');
+      if (e instanceof UnusableKeysError) return null;
+      // Otherwise fall through to env — a DB hiccup must not take checkout down.
     }
   }
   return envConfig();

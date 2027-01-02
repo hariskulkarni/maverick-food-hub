@@ -21,6 +21,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Role, type Prisma } from '@prisma/client';
 import { prisma } from './db';
+import { log } from './log';
 import { audit } from './audit';
 import { verifyOtp } from './otp';
 import { verifyWidgetAccessToken } from './msg91-widget';
@@ -199,7 +200,7 @@ export async function linkGoogleToPhoneAccount(ticket: string): Promise<{ id: st
     });
   });
   if (linked) {
-    if (await claimPhoneOrderAccount(linked.id)) await grantSignupBonus(linked.id, { phone: c.phone }).catch(() => {});
+    if (await claimPhoneOrderAccount(linked.id)) await grantSignupBonus(linked.id, { phone: c.phone }).catch((e) => log.error({ userId: linked.id, err: (e as Error).message }, 'signup bonus not granted'));
     await audit('customer.google.linked', {
       actorId: linked.id, actorRole: Role.CUSTOMER, entityType: 'User', entityId: linked.id,
       after: { mergedFrom: c.from },

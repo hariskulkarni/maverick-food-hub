@@ -2,6 +2,9 @@ import type { MetadataRoute } from 'next';
 import { prisma } from '@/server/db';
 import { getDiscoveryConfig } from '@/server/discovery-cms';
 
+// Without this the list of restaurants stays as it was when the site was built.
+export const revalidate = 3600;
+
 const SITE = 'https://flavrly.in';
 
 // Static info/marketing pages that actually exist under src/app/(customer).

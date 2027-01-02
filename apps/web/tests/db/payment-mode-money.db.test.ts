@@ -66,7 +66,7 @@ beforeAll(async () => {
   await prisma.riderIncentive.updateMany({ data: { isActive: false } });
   await prisma.deliveryPayoutRule.deleteMany();
   // 400 a trip and 100 more on the third trip of the day: two real trips must never reach it.
-  await prisma.deliveryPayoutRule.create({ data: { name: 'Money test', baseAmount: 400, perKmAmount: 0, dailyTripBonusThreshold: 3, dailyTripBonusAmount: 100, effectiveFrom: since } });
+  await prisma.deliveryPayoutRule.create({ data: { name: 'Money test', baseAmount: 400, perKmAmount: 0, lunchPeakBonus: 0, dinnerPeakBonus: 0, dailyTripBonusThreshold: 3, dailyTripBonusAmount: 100, effectiveFrom: since } });
   incentiveId = (await prisma.riderIncentive.create({ data: { title: 'Three today', period: 'DAILY', targetDeliveries: 3, bonusAmount: 60 } })).id;
   shop = await makeRestaurant();
   rider = await makeRider();
