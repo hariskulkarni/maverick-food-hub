@@ -18,6 +18,8 @@ const SCREENS: [RegExp, string][] = [
   [/^\/admin\/training\/([\w-]+)$/, '/r/help/training/$1'],
   [/^\/admin\/settings\/order-flow$/, '/r/settings/order-flow'],
   [/^\/admin\/branches\/new$/, '/r/settings/new-branch'],
+  [/^\/admin\/storefront\/promotions\/(challenges|coupons)$/, '/r/$1'],
+  [/^\/admin\/storefront\/promotions(?:\/|$)/, '/r/offers'],
   [/^\/admin\/storefront\/kitchen(?:\/|$)/, '/r/storefront/kitchen'],
   [/^\/admin\/storefront\/integrations(?:\/|$)/, '/r/storefront/integrations'],
   [/^\/platform\/payment-gateways\/razorpay(?:\/|$)/, '/p/money/razorpay'],
