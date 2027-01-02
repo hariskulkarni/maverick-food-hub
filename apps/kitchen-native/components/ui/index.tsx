@@ -98,7 +98,7 @@ export function Badge({ text, tone = 'neutral', icon }: { text: string; tone?: T
 }
 
 /** One line of a list or a setting. `right` may be text, a Badge or a Switch. */
-export function Row({ title, sub, icon, tone = 'neutral', right, onPress, raw }: { title: string; sub?: string; icon?: IconName; tone?: Tone; right?: ReactNode; onPress?: () => void; /** Title and sub are names, not texts of the app. */ raw?: boolean }) {
+export function Row({ title, sub, icon, tone = 'neutral', right, onPress, raw }: { title: string; sub?: string; icon?: IconName; tone?: Tone; right?: ReactNode; onPress?: () => void; /** Title and sub are names, not texts of the app. 'title': only the title. */ raw?: boolean | 'title' }) {
   const { c, tone: T } = useTheme();
   const k = T(tone);
   const body = (
@@ -106,7 +106,7 @@ export function Row({ title, sub, icon, tone = 'neutral', right, onPress, raw }:
       {icon && <View style={{ width: 40, height: 40, borderRadius: radius.sm, backgroundColor: k.bg, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={20} color={k.fg} /></View>}
       <View style={{ flex: 1, gap: 1 }}>
         <Txt v="strong" translate={raw ? 'no' : undefined}>{title}</Txt>
-        {sub ? <Txt v="small" color="muted" translate={raw ? 'no' : undefined}>{sub}</Txt> : null}
+        {sub ? <Txt v="small" color="muted" translate={raw === true ? 'no' : undefined}>{sub}</Txt> : null}
       </View>
       {typeof right === 'string' ? <Txt v="strong" num>{right}</Txt> : right}
       {onPress && <Ionicons name="chevron-forward" size={18} color={c.muted} />}

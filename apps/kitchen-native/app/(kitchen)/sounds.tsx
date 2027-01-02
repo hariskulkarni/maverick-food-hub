@@ -147,7 +147,7 @@ function EventCard({ kind, e, sound, own, vibrates, open, onOpen, onChange, onCh
           {(!vital || !e.on) && <Toggle title="Sound" value={e.on} onChange={(on) => onChange({ on })} />}
           {e.on && (
             <>
-              <Row icon="musical-note" title={sound} raw={own} sub={own ? undefined : 'Change the sound'} onPress={onChoose} />
+              <Row icon="musical-note" title={sound} raw={own ? 'title' : false} sub="Change the sound" onPress={onChoose} />
               {own && vital && <Note>Tap play and listen from where you cook. The app cannot tell when your own sound is too quiet.</Note>}
               <Txt v="strong">Volume</Txt>
               <Slider label={`Volume: ${title}`} min={vital ? alarm.VOLUME_FLOOR : undefined} value={shown} onChange={(v) => { setLevel(v); alarm.preview({ ...e, volume: v, vibrate: 'off' }); }} onDone={(volume) => { setLevel(null); onChange({ volume }); }} />
