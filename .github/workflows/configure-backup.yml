@@ -1,0 +1,39 @@
+name: Configure backup (Google Drive)
+# Owner-triggered: connects the nightly backup to Google Drive, makes one backup now and checks that it arrived.
+# First run scripts/backup-drive-mac.sh on the owner's Mac; it sets the two secrets used here
+# (deploy/README.md, "Backups in Google Drive"). Run again after a new login.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+  queue: max # wait, do not replace another waiting run
+jobs:
+  configure:
+    name: Configure backup
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH
+        env:
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "${VPS_KNOWN_HOSTS}" ]; then echo "::error::VPS_KNOWN_HOSTS secret is not set."; exit 1; fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${VPS_KNOWN_HOSTS}" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+      - name: Connect Google Drive and make one backup
+        env:
+          APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
+          BACKUP_RCLONE_CONF: ${{ secrets.BACKUP_RCLONE_CONF }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        run: |
+          if [ -z "$BACKUP_RCLONE_CONF" ] || [ -z "$BACKUP_AGE_RECIPIENT" ]; then
+            echo "::error::Run scripts/backup-drive-mac.sh on the owner's Mac first."
+            exit 1
+          fi
+          # Both go over standard input, so they are on no command line.
+          remote="cd $(printf '%q' "$APP_DIR") && APP_DIR=$(printf '%q' "$APP_DIR") bash scripts/configure-backup.sh"
+          printf '%s\n%s\n' "$BACKUP_AGE_RECIPIENT" "$BACKUP_RCLONE_CONF" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "$remote"

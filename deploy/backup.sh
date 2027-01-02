@@ -14,7 +14,8 @@
 #  is not on this server.
 #
 #  Settings (environment, else apps/web/.env): BACKUP_DIR, YOUPI_DB, PRIVATE_UPLOADS_DIR and,
-#  for the off-server copy, RCLONE_REMOTE (e.g. "b2:bucket") plus a recipient:
+#  for the off-server copy, RCLONE_REMOTE (e.g. "b2:bucket"), RCLONE_CONFIG (the rclone settings file,
+#  when it is not the default one) plus a recipient. Google Drive: scripts/configure-backup.sh sets them.
 #    BACKUP_AGE_RECIPIENT=age1...      or BACKUP_GPG_RECIPIENT=<key id>   (age wins)
 #  Only ENCRYPTED copies leave the server (threat model T-22) unless
 #  BACKUP_ALLOW_PLAINTEXT_OFFHOST=1. The owner keeps the private key offline.
@@ -39,6 +40,8 @@ KEEP_FILES_DAILY="$(setting KEEP_FILES_DAILY 3)"
 KEEP_FILES_WEEKLY="$(setting KEEP_FILES_WEEKLY 2)"
 RCLONE_REMOTE="$(setting RCLONE_REMOTE)"
 RCLONE_PATH="$(setting RCLONE_PATH restaurant-manager)"
+RCLONE_CONFIG="$(setting RCLONE_CONFIG)"
+if [ -n "$RCLONE_CONFIG" ]; then export RCLONE_CONFIG; else unset RCLONE_CONFIG; fi
 BACKUP_AGE_RECIPIENT="$(setting BACKUP_AGE_RECIPIENT)"
 BACKUP_GPG_RECIPIENT="$(setting BACKUP_GPG_RECIPIENT)"
 BACKUP_ALLOW_PLAINTEXT_OFFHOST="$(setting BACKUP_ALLOW_PLAINTEXT_OFFHOST 0)"
@@ -222,12 +225,28 @@ if [ -n "$RCLONE_REMOTE" ]; then
         exit 3
     fi
     command -v rclone >/dev/null 2>&1 || { log "ERROR: RCLONE_REMOTE is set but rclone is not installed" >&2; exit 1; }
+    STEP=off-server-space
+    # Empty when the login fails or this kind of storage does not tell; then the copy itself is the test.
+    free="$(rclone about "${RCLONE_REMOTE%%:*}:" --json 2>/dev/null | sed -n 's/.*"free": *\([0-9][0-9]*\).*/\1/p')" || free=""
+    need=$(( 2 * $(cat "$DB_FILE$ENC_EXT" "$FILES_FILE$ENC_EXT" | wc -c) )) || exit 1
+    if [ -n "$free" ] && [ "$free" -lt "$need" ]; then
+        log "ERROR: the off-server storage is almost full: $((free / 1048576)) MB free, need $((need / 1048576)) MB" >&2
+        exit 1
+    fi
+    STEP=off-server-copy
     for d in daily weekly; do
-        rclone copy "$BACKUP_DIR/$d" "$RCLONE_REMOTE/$RCLONE_PATH/$d" --include "*.gz$ENC_EXT" --transfers=2 --checkers=2 --retries=3 || exit 1
+        dest="$RCLONE_REMOTE/$RCLONE_PATH/$d"
+        rclone mkdir "$dest" || exit 1   # weekly/ has no file before the first Sunday
+        rclone copy "$BACKUP_DIR/$d" "$dest" --include "*.gz$ENC_EXT" --transfers=2 --checkers=2 --retries=3 || exit 1
+        rclone check "$BACKUP_DIR/$d" "$dest" --one-way --include "*.gz$ENC_EXT" || exit 1   # size and hash
     done
-    rclone delete "$RCLONE_REMOTE/$RCLONE_PATH/daily" --min-age "${KEEP_DAILY}d" || log "WARNING: old daily copies were not removed"
-    rclone delete "$RCLONE_REMOTE/$RCLONE_PATH/weekly" --min-age "$((KEEP_WEEKLY * 7))d" || log "WARNING: old weekly copies were not removed"
     record '{"offsite":true}' || exit 1
+    # Only after a good copy, so an outage never empties the storage. A failure here fails the run:
+    # old copies that stay would fill the storage unseen.
+    STEP=off-server-cleanup
+    export RCLONE_DRIVE_USE_TRASH=false   # files in Google Drive's bin still count against the storage
+    rclone delete "$RCLONE_REMOTE/$RCLONE_PATH/daily" --min-age "${KEEP_DAILY}d" || exit 1
+    rclone delete "$RCLONE_REMOTE/$RCLONE_PATH/weekly" --min-age "$((KEEP_WEEKLY * 7))d" || exit 1
     log "off-server copy done"
 else
     log "WARNING: no off-server copy (RCLONE_REMOTE is not set): losing this server loses these backups"
