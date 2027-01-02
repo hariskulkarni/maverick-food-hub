@@ -49,18 +49,17 @@ export function Frame({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [open]);
 
-  const follow = {
-    onActivate: () => { 'worklet'; from.set(at.get()); },
-    onUpdate: (e: { translationX: number }) => { 'worklet'; at.set(Math.max(0, Math.min(1, from.get() + e.translationX / width))); },
-    onDeactivate: (e: { velocityX: number }) => {
-      'worklet';
-      const to = Math.abs(e.velocityX) > 500 ? e.velocityX > 0 : at.get() > 0.5;
-      at.set(withTiming(to ? 1 : 0, { duration: MS * 0.8 }));
-      scheduleOnRN(settled, to, from.get() > 0.5);
-    },
+  // Worklets cannot take a spread object, so both drags name the three steps.
+  const grab = () => { 'worklet'; from.set(at.get()); };
+  const drag = (e: { translationX: number }) => { 'worklet'; at.set(Math.max(0, Math.min(1, from.get() + e.translationX / width))); };
+  const letGo = (e: { velocityX: number }) => {
+    'worklet';
+    const to = Math.abs(e.velocityX) > 500 ? e.velocityX > 0 : at.get() > 0.5;
+    at.set(withTiming(to ? 1 : 0, { duration: MS * 0.8 }));
+    scheduleOnRN(settled, to, from.get() > 0.5);
   };
-  const pull = usePanGesture({ enabled: place !== 'full' && onTab && !open && !quick && ready, hitSlop: { left: 0, width: EDGE }, activeOffsetX: 14, failOffsetY: [-12, 12], ...follow });
-  const push = usePanGesture({ enabled: open, activeOffsetX: -14, failOffsetY: [-12, 12], ...follow });
+  const pull = usePanGesture({ enabled: place !== 'full' && onTab && !open && !quick && ready, hitSlop: { left: 0, width: EDGE }, activeOffsetX: 14, failOffsetY: [-12, 12], onActivate: grab, onUpdate: drag, onDeactivate: letGo });
+  const push = usePanGesture({ enabled: open, activeOffsetX: -14, failOffsetY: [-12, 12], onActivate: grab, onUpdate: drag, onDeactivate: letGo });
 
   const page = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() * 24 }, { scale: 1 - at.get() * 0.04 }] }));
   const panel = useAnimatedStyle(() => ({ transform: [{ translateX: (at.get() - 1) * width }] }));

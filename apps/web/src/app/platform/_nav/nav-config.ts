@@ -135,6 +135,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { href: '/platform/system-health', label: 'System health', icon: 'health', keywords: ['status', 'uptime', 'jobs', 'cron'] },
       { href: '/platform/observability', label: 'Observability', icon: 'observability', keywords: ['logs', 'alerts', 'errors', 'monitoring'] },
       { href: '/platform/bugs', label: 'Bug reports', icon: 'bugs', keywords: ['report a bug', 'screenshot', 'problem', 'claude'] },
+      { href: '/download/admin-app', label: 'Get the Android app', icon: 'appReleases', keywords: ['apk', 'phone', 'download', 'mobile'] },
     ],
   },
 ];

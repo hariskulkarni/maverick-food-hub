@@ -459,5 +459,7 @@ case "${1:-}" in
   cleanup-stale-orders-dryrun) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply)  load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply) 2>&1 | mask | hide_codes ;;
   cleanup-stale-orders-apply-paid) load_node && (cd "$WEB_DIR" && npx tsx scripts/cleanup-stale-orders.ts --days 7 --apply --include-paid) 2>&1 | mask | hide_codes ;;
+  # Called by .github/workflows/publish-app.yml only, with the APK on stdin.
+  publish-app) load_node && (cd "$WEB_DIR" && npx tsx scripts/publish-app.ts "${@:2}") 2>&1 | mask | hide ;;
   *) sed -n '2,33p' "$0"; exit 1 ;;
 esac

@@ -28,6 +28,8 @@ const PREVIOUS_LINKS = [
 const ADDED_LINKS = ['/platform/users/test-accounts', '/platform/payment-gateways/razorpay'];
 // Top-level pages added after the grouping (platform:admin, so no delegated role sees them).
 const NEW_PAGES = ['/platform/novaryq', '/platform/safety-alerts', '/platform/challenges', '/platform/bugs'];
+// Shared with restaurant admins, so it lies outside /platform.
+const STAFF_APP = '/download/admin-app';
 // Owner's rule (31 Dec): only admin assistants take phone orders and set up printers here, not even the super admin.
 const ASSISTANT_PAGES = ['/platform/phone-orders', '/platform/printers'];
 
@@ -35,7 +37,7 @@ describe('platform nav config', () => {
   it('keeps every previous link, each exactly once', () => {
     const hrefs = allHrefs();
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect([...hrefs].sort()).toEqual([...PREVIOUS_LINKS, ...ADDED_LINKS, ...NEW_PAGES, ...ASSISTANT_PAGES].sort());
+    expect([...hrefs].sort()).toEqual([...PREVIOUS_LINKS, ...ADDED_LINKS, ...NEW_PAGES, ...ASSISTANT_PAGES, STAFF_APP].sort());
   });
 
   it('links every top-level /platform page and only real pages', () => {
@@ -43,7 +45,7 @@ describe('platform nav config', () => {
     const pages = readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && !/^[_[]/.test(d.name) && existsSync(path.join(dir, d.name, 'page.tsx')))
       .map((d) => `/platform/${d.name}`);
-    const topLevel = allHrefs().filter((h) => !ADDED_LINKS.includes(h));
+    const topLevel = allHrefs().filter((h) => !ADDED_LINKS.includes(h) && h !== STAFF_APP);
     expect([...topLevel].sort()).toEqual(['/platform', ...pages].sort());
     // Nested menu entries must be real pages too.
     for (const href of ADDED_LINKS) {
@@ -101,7 +103,7 @@ describe('filterNavByAccess (capability filtering stays server-side)', () => {
     filterNavByAccess(PLATFORM_NAV, (href) => can(role, pageGateFor(href))).flatMap((g) => g.items.map((it) => it.href));
 
   it('shows SUPER_ADMIN every page', () => {
-    expect(visible('SUPER_ADMIN').length).toBe(PREVIOUS_LINKS.length + ADDED_LINKS.length + NEW_PAGES.length);
+    expect(visible('SUPER_ADMIN').length).toBe(PREVIOUS_LINKS.length + ADDED_LINKS.length + NEW_PAGES.length + 1); // and the Android app
   });
 
   it('shows phone orders and printers to admin assistants only', () => {
@@ -130,7 +132,7 @@ describe('filterNavByAccess (capability filtering stays server-side)', () => {
 
   it('matches the old per-link filtering for every delegated role', () => {
     for (const role of ['ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST']) {
-      const expected = PREVIOUS_LINKS.filter((href) => can(role, pageGateFor(href))).sort();
+      const expected = [...PREVIOUS_LINKS.filter((href) => can(role, pageGateFor(href))), STAFF_APP].sort();
       expect(visible(role).sort()).toEqual(expected);
     }
   });
