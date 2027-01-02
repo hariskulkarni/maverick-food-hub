@@ -51,6 +51,9 @@ class OwnSounds(private val dir: File, private val load: () -> List<OwnSound>, p
       return playable(to)?.let { Copy.Good(it.coerceIn(1, MAX_SECONDS)) } ?: Copy.Refused("unreadable")
     }
 
+    /** A quarter: the length of an MP3 can be an estimate. */
+    fun brokeOff(playedMs: Long, lengthMs: Int) = playedMs * 4 < lengthMs
+
     const val MAX_BYTES = 10L * 1024 * 1024
     const val MAX_SECONDS = 30
     private const val PREFIX = "own-"

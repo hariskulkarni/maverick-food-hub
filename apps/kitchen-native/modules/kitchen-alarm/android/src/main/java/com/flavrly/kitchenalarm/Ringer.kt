@@ -14,6 +14,7 @@ import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
@@ -114,6 +115,8 @@ class Ringer(private val context: Context, private val handler: Handler, private
     if (mine != turn) return
     val targets = targets(output)
     var over = false
+    var began = 0L
+    var length = 0
     // It sounds after all. When Android refused the volume, its own sound must go on beside this one.
     fun sounded() { started(); if (!volumeRefused) Notices.cancelBackup(context) }
     fun finish() { if (mine == turn && !over) { over = true; done() } }
@@ -135,14 +138,19 @@ class Ringer(private val context: Context, private val handler: Handler, private
         // The first decides: the built-in speaker, whenever it takes part.
         if (i == 0) {
           p.setOnErrorListener { _, what, _ -> fail("error $what"); true }
-          p.setOnCompletionListener { if (mine == turn && !over) sounded(); finish() }
+          p.setOnCompletionListener {
+            // Android ends a file that is damaged inside early, without an error.
+            if (uri.scheme == "file" && OwnSounds.brokeOff(SystemClock.elapsedRealtime() - began, length)) fail("ended early")
+            else { if (mine == turn && !over) sounded(); finish() }
+          }
         } else p.setOnErrorListener { _, _, _ -> true }
         p.prepare()
         if (Build.VERSION.SDK_INT >= 28 && device != null) p.setPreferredDevice(device)
         boost(p, boost)
       }
       val first = players.first()
-      val length = first.duration.coerceIn(200, OWN_MS)
+      length = first.duration.coerceIn(200, OWN_MS)
+      began = SystemClock.elapsedRealtime()
       players.forEach { it.start() }
       // A player can also stand still without an error. On a slow tablet the first sound after a pause takes more than a second.
       handler.postDelayed({

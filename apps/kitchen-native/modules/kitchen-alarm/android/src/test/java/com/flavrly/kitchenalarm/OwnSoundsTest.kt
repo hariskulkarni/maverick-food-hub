@@ -36,6 +36,11 @@ class OwnSoundsTest {
     assertEquals(emptyList<OwnSound>(), saved)
   }
 
+  @Test fun aFileThatEndsEarlyIsDamaged() {
+    assertTrue(OwnSounds.brokeOff(500, 6_000))
+    assertFalse(OwnSounds.brokeOff(5_900, 6_000) || OwnSounds.brokeOff(3_000, 6_000) || OwnSounds.brokeOff(900, 1_000))
+  }
+
   @Test fun onlyCopiesThatAreUsedStay() {
     saved = listOf(OwnSound(OwnSounds.FIRST, "Old", 5)) // of version 1.0.0
     file(OwnSounds.FIRST).writeText("old")
