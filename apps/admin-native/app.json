@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Flavrly Admin",
+    "slug": "flavrly-admin",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/images/icon.png",
+    "scheme": "flavrlyadmin",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android"],
+    "android": {
+      "package": "com.flavrly.admin",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#26121f",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true,
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "image": "./assets/images/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#fff7f8", "dark": { "backgroundColor": "#1a0f16" } }],
+      "expo-secure-store",
+      ["expo-local-authentication", {}],
+      ["expo-camera", { "cameraPermission": "Flavrly Admin uses the camera for dish photos, documents and QR codes.", "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-image-picker", { "cameraPermission": "Flavrly Admin uses the camera for dish photos and documents.", "microphonePermission": false }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": false } }],
+      "@maplibre/maplibre-react-native",
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
+      "expo-font", "expo-image", "expo-status-bar", "expo-web-browser", "expo-sharing"
+    ],
+    "experiments": { "typedRoutes": false, "reactCompiler": true }
+  }
+}
