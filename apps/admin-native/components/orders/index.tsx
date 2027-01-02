@@ -101,7 +101,7 @@ export function OrderCard({ order: o, onPress, actions, place }: { order: Order;
           {o.status === 'RECEIVED' ? <WaitTimer since={o.placedAt} /> : <Txt v="small" color="muted">{ago(o.placedAt)}</Txt>}
         </View>
         <Badges o={o} />
-        <Txt translate="no" numberOfLines={4}>{o.items.map((i) => `${i.quantity}× ${i.name}${itemOptions(i) ? ` (${itemOptions(i)})` : ''}${i.notes ? ` “${i.notes}”` : ''}`).join(', ')}</Txt>
+        {o.items.length > 0 && <Txt translate="no" numberOfLines={4}>{o.items.map((i) => `${i.quantity}× ${i.name}${itemOptions(i) ? ` (${itemOptions(i)})` : ''}${i.notes ? ` “${i.notes}”` : ''}`).join(', ')}</Txt>}
         {o.customerNotes ? <Note text={o.customerNotes} /> : null}
         {gift && <Wrap><Badge text="Free gift" tone="success" icon="gift" /><Txt v="small" translate="no">{gift.name}</Txt></Wrap>}
         <ReadyLine order={o} />
