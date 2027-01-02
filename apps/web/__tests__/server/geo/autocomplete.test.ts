@@ -76,7 +76,7 @@ describe('autocomplete (Photon)', () => {
       { label: 'MG Road, Bengaluru, India', lat: 12.97, lng: 77.59 }
     ]);
     const [url, init] = f.mock.calls[0] as [string, { headers: Record<string, string>; signal: AbortSignal }];
-    expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({ q: 'brod', lat: '20.5937', lon: '78.9629' });
+    expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({ q: 'brod', lat: '16.3067', lon: '80.4365' });
     expect(init.headers['User-Agent']).toMatch(/^\S+\/1\.0 \(\+https?:\/\/[^@]+\)$/);
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });

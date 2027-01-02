@@ -3,7 +3,8 @@ import { geocoderJson } from '@/server/geocoding';
 import { inIndia, type LatLng, type Place } from '@/lib/geo/place';
 import { ownJson } from './own-json';
 
-const INDIA_CENTROID = { lat: 20.5937, lng: 78.9629 };
+/** Guntur, where our restaurants are. Used when the caller has no place to prefer; towns elsewhere are still found by name. */
+const HOME = { lat: 16.3067, lng: 80.4365 };
 const PUBLIC_PHOTON = 'https://photon.komoot.io';
 const OWN_TIMEOUT_MS = 2000;
 const INDIA_BBOX = '68,6,97.5,37.5';
@@ -35,13 +36,13 @@ function searchParams(query: string, near: LatLng) {
 }
 
 /** Throws when Photon cannot answer; [] means it found nothing. */
-export async function autocomplete(query: string, near: LatLng = INDIA_CENTROID): Promise<Place[]> {
+export async function autocomplete(query: string, near: LatLng = HOME): Promise<Place[]> {
   if (ownPhotonUrl()) return suggest(query, near);
   return readPlaces(await geocoderJson<PhotonAnswer>('photon', `${PUBLIC_PHOTON}/api/?${searchParams(query, near)}`));
 }
 
 /** Search on our own server: no queue, so it can follow somebody's typing. Throws without one. */
-export async function suggest(query: string, near: LatLng = INDIA_CENTROID): Promise<Place[]> {
+export async function suggest(query: string, near: LatLng = HOME): Promise<Place[]> {
   return askOwn(`api?${searchParams(query, near)}`);
 }
 
