@@ -403,7 +403,7 @@ export async function reconcilePhonePeRefund(
   if (full && refund.payment) {
     await prisma.payment
       .update({ where: { id: refund.payment.id }, data: { status: PaymentStatus.REFUNDED } })
-      .catch(() => {});
+      .catch((e) => log.error({ err: (e as Error).message, refundId: refund.id, orderId: refund.orderId }, 'phonepe: payment not marked refunded'));
   }
   // Money paid twice (cash and online) does not refund the order when it goes back.
   const twice = paidTwice(refund.order);

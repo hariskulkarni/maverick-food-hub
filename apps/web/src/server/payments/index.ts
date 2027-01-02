@@ -20,6 +20,8 @@ import { RAZORPAY_PLATFORM_OWNER, resolveRazorpayForNew } from './razorpay-creds
 import { phonepeProvider, phonePeConfigFromStored, resolvePhonePeConfig, sandboxOnLiveSite, PHONEPE_PROVIDER_NAME } from './phonepe';
 import { youpiProvider, resolveYoupiConfig, YOUPI_PROVIDER_NAME } from './youpi';
 import { getConfigInherited } from '../integrations';
+import { UnusableKeysError } from '../integrations/unusable-keys';
+import { log } from '../log';
 import { mayUsePlatformGateway } from './platform-scope';
 
 /** Gateways that take money online (as opposed to COD/wallet settlement). */
@@ -148,13 +150,19 @@ export async function resolveGatewayKey(restaurantId?: string | null, test?: boo
   if (restaurantId) {
     // Inherited lookups so a child outlet in a restaurant group routes through
     // the parent brand's gateway without being connected individually.
-    const pp = await getConfigInherited(restaurantId, 'PHONEPE').catch(() => null);
+    let brokenOwner: string | null = null; // whose PhonePe keys exist but cannot be read
+    const pp = await getConfigInherited(restaurantId, 'PHONEPE').catch((e) => {
+      if (e instanceof UnusableKeysError) brokenOwner = e.ownerRestaurantId;
+      log.error({ restaurantId, err: (e as Error).message }, 'phonepe: credentials cannot be resolved');
+      return null;
+    });
     const ppConfig = phonePeConfigFromStored(pp?.config);
     const phonePe = ppConfig && !sandboxOnLiveSite(ppConfig) ? pp : null;
     try {
       const rp = await getConfigInherited(restaurantId, 'RAZORPAY');
       if (rp?.config.keyId && rp.config.keySecret) {
-        if (!phonePe) return 'RAZORPAY';
+        // Its own PhonePe keys are broken: the money must not move to the parent's Razorpay account.
+        if (!phonePe) return rp.inherited && brokenOwner === restaurantId ? null : 'RAZORPAY';
         return (rp.inherited && !phonePe.inherited) || !(await resolveRazorpayForNew(restaurantId, false)) ? 'PHONEPE' : 'RAZORPAY';
       }
     } catch {
@@ -162,6 +170,7 @@ export async function resolveGatewayKey(restaurantId?: string | null, test?: boo
       return phonePe ? 'PHONEPE' : null;
     }
     if (phonePe) return 'PHONEPE';
+    if (brokenOwner) return null; // nor to the platform account
   }
   const which = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
   if (which && restaurantId && !(await mayUsePlatformGateway(restaurantId))) return null;

@@ -6,8 +6,8 @@
  *   • lands files inside the already-gitignored `public/uploads/` directory
  *     (so deploys never clean them out and they never get accidentally
  *     committed by a `git add .`),
- *   • can never collide with any current or future App Router route, since no
- *     `/uploads/*` route exists,
+ *   • never collides with a page: the only route under `/uploads/` is the one that
+ *     serves these same files when `next start` does not know them yet,
  *   • is a single, predictable static-asset namespace the middleware can
  *     exempt from the demo gate.
  */
@@ -15,6 +15,7 @@ import { createReadStream, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { nanoid } from 'nanoid';
+import { log } from './log';
 
 export interface StorageDriver {
   put(file: { name: string; type: string; data: Buffer }, opts?: { folder?: string }): Promise<{ url: string; key: string }>;
@@ -33,6 +34,13 @@ export function privateUploadsRoot(): string {
 }
 
 const PRIVATE_PREFIX = 'private:';
+
+/** For a file read that answers null: a missing file is normal, anything else is logged (code only, a path names a person). */
+export function logReadError(e: unknown): null {
+  const { code, name } = e as NodeJS.ErrnoException;
+  if (code !== 'ENOENT' && name !== 'NoSuchKey') log.error({ err: code ?? name }, 'storage: a stored file cannot be read');
+  return null;
+}
 
 export function isPrivateRef(ref: string): boolean {
   return ref.startsWith(PRIVATE_PREFIX);
@@ -131,7 +139,7 @@ class LocalStorage implements StorageDriver {
   async getPrivate(ref: string) {
     const key = privateKey(ref);
     if (!key) return null;
-    return fs.readFile(path.join(privateUploadsRoot(), key)).catch(() => null);
+    return fs.readFile(path.join(privateUploadsRoot(), key)).catch(logReadError);
   }
 }
 
@@ -188,8 +196,8 @@ class S3Storage implements StorageDriver {
       const out = await client.send(new mod.GetObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key }));
       const bytes = await out.Body?.transformToByteArray?.();
       return bytes ? Buffer.from(bytes) : null;
-    } catch {
-      return null;
+    } catch (e) {
+      return logReadError(e);
     }
   }
 }
@@ -230,7 +238,7 @@ export async function openPrivateStream(ref: string): Promise<{ stream: Readable
     if (!st.isFile()) return null;
     const stream = Readable.toWeb(createReadStream(full)) as unknown as ReadableStream<Uint8Array>;
     return { stream, size: st.size };
-  } catch {
-    return null;
+  } catch (e) {
+    return logReadError(e);
   }
 }

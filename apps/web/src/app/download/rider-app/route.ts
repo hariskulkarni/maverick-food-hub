@@ -3,8 +3,8 @@
  *
  * Public download of the active rider app release (default: stable Android).
  *   - Hosted APK  → streamed from PRIVATE storage (never a static URL) with
- *                   Content-Type, Content-Disposition, Content-Length and the
- *                   SHA-256 in X-Checksum-SHA256.
+ *                   Content-Type, Content-Disposition and the SHA-256 in
+ *                   X-Checksum-SHA256. Next drops Content-Length from a stream.
  *   - External    → 302 to the registered download URL / store listing, after
  *                   checking that the link still works.
  *   - Rider agreement not accepted, in this browser or by the rider signed in → 302 to /rider-app, which asks for it.
