@@ -35,7 +35,7 @@ object OwnSounds {
       if (samples.size < rate / 20) throw Refused("broken")
       if (Wav.empty(samples)) throw Refused("quiet")
       val id = System.currentTimeMillis().toString(36)
-      put(file(context, id, MAX_LEVEL), Wav.write(samples, rate))
+      put(file(context, id, MAX_LEVEL), Wav.write(Wav.full(samples), rate))
       return id
     } finally {
       copy.delete()

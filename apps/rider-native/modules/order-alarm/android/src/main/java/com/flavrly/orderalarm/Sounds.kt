@@ -102,6 +102,12 @@ object Wav {
     return ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(40) + HEAD.toLong() == length
   }
 
+  /** Its loudest moment at full strength, so that a quiet recording cannot go below what the steps promise. */
+  fun full(samples: ShortArray): ShortArray {
+    val peak = samples.maxOfOrNull { abs(it.toInt()) }?.takeIf { it > 0 } ?: return samples
+    return ShortArray(samples.size) { (samples[it] * 32767L / peak).toInt().toShort() }
+  }
+
   /** Nothing to hear in it. A very quiet recording still passes: the rider tests it with Play. */
   fun empty(samples: ShortArray) = samples.none { abs(it.toInt()) > 300 }
 }

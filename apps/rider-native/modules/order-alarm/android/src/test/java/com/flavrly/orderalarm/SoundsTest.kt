@@ -68,6 +68,8 @@ class SoundsTest {
     val three = Wav.quieter(loud, 3)
     assertTrue(Wav.whole(three.copyOf(44), three.size.toLong()))
     assertEquals(3162, (three[46].toInt() and 255) or (three[47].toInt() shl 8)) // -10 dB
+    assertEquals(listOf<Short>(0, 16383, -32767), Wav.full(shortArrayOf(0, 2000, -4000)).toList())
+    assertEquals(listOf<Short>(-32767), Wav.full(shortArrayOf(Short.MIN_VALUE)).toList())
     assertTrue(Wav.empty(shortArrayOf(0, 100, -200)))
     assertFalse(Wav.empty(shortArrayOf(0, 5000)))
   }
