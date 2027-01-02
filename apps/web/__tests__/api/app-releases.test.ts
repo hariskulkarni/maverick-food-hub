@@ -91,6 +91,8 @@ import { POST as deactivate } from '@/app/api/platform/app-releases/[id]/deactiv
 import { POST as rollback } from '@/app/api/platform/app-releases/rollback/route';
 import { POST as upload } from '@/app/api/platform/app-releases/upload/route';
 import { GET as latest } from '@/app/api/app/rider/latest/route';
+import { GET as kitchenLatest } from '@/app/api/app/kitchen/latest/route';
+import { GET as kitchenDownload } from '@/app/api/app/kitchen/download/route';
 import { GET as adminLatest } from '@/app/api/app/admin/latest/route';
 import { GET as adminDownload } from '@/app/api/app/admin/download/route';
 import { GET as download, POST as acceptAndDownload } from '@/app/download/rider-app/route';
@@ -337,5 +339,21 @@ describe('the rider app and the admin app do not mix', () => {
     expect((await file(link.search)).status).toBe(302);
     m.session = { user: { id: 'a', role: 'ADMIN' } };
     expect((await file()).status).toBe(302);
+  });
+
+  it('the kitchen app: its own release, for kitchen logins too, and a link of one app does not open the other', async () => {
+    await publish(json('/api/platform/app-releases', { ...base, app: 'kitchen', downloadUrl: 'https://expo.dev/artifacts/eas/kitchen.apk', activate: true }));
+    const kitchenFile = (query = '') => kitchenDownload(new NextRequest(`https://portal.flavrly.in/api/app/kitchen/download${query}`));
+    const kitchenCheck = async () => (await (await kitchenLatest(new NextRequest('https://portal.flavrly.in/api/app/kitchen/latest?versionCode=1'))).json()).latest.downloadUrl;
+    for (const [role, status] of [['KITCHEN', 302], ['ADMIN', 302], ['SUPER_ADMIN', 302], ['CUSTOMER', 401], ['RIDER', 401]] as const) {
+      m.session = { user: { id: 'x', role } };
+      expect((await kitchenFile()).status, role).toBe(status);
+    }
+    m.session = { user: { id: 'x', role: 'KITCHEN' } };
+    const link = new URL(await kitchenCheck());
+    m.session = null;
+    expect(await kitchenCheck()).toBe('https://portal.flavrly.in/download/kitchen-app');
+    expect((await kitchenFile(link.search)).headers.get('location')).toBe('https://expo.dev/artifacts/eas/kitchen.apk');
+    expect((await file(link.search)).status).toBe(401);
   });
 });

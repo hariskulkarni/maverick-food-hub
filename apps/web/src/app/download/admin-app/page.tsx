@@ -3,8 +3,7 @@ import { redirect, notFound } from 'next/navigation';
 import { Download } from 'lucide-react';
 import { auth } from '@/server/auth';
 import { ADMIN_APP, formatBytes, getDownloadableRelease } from '@/server/app-releases';
-import { ADMIN_APP_FILE } from '@/server/admin-app-download';
-import { ADMIN_APP_ROLES } from '@/server/sessions';
+import { appFile, DOWNLOAD_ROLES } from '@/server/staff-app-download';
 import { Button } from '@/components/ui/button';
 
 export const metadata = { title: 'Flavrly Admin app', robots: { index: false } };
@@ -13,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminAppPage() {
   const user = (await auth())?.user;
   if (!user) redirect('/login?next=/download/admin-app&mode=admin');
-  if (!ADMIN_APP_ROLES.includes(user.role)) notFound();
+  if (!DOWNLOAD_ROLES.admin.includes(user.role)) notFound();
   const release = await getDownloadableRelease('ANDROID', 'STABLE', ADMIN_APP);
   return (
     <main className="mx-auto max-w-lg space-y-5 p-6 py-12">
@@ -22,7 +21,7 @@ export default async function AdminAppPage() {
         <>
           <p className="text-muted-foreground">For restaurant admins and the Flavrly team. It is not on Google Play. Do not pass the file on.</p>
           <Button asChild size="lg" className="w-full">
-            <a href={ADMIN_APP_FILE}><Download /> Download version {release.versionName}</a>
+            <a href={appFile('admin')}><Download /> Download version {release.versionName}</a>
           </Button>
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li>Open this page on your Android phone and download the file.</li>

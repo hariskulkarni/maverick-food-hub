@@ -1,6 +1,6 @@
 name: Publish app
 # Puts a finished Android build on the website, without an upload in the browser: the rider app on /rider-app,
-# the admin app on /download/admin-app. Installed apps then offer it as an update.
+# the admin app on /download/admin-app, the kitchen app on /download/kitchen-app. Installed apps then offer it as an update.
 # The address of the build is the secret APP_APK_URL, so that the public log does not show it.
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ on:
         options:
           - admin
           - rider
+          - kitchen
       sha256:
         description: "SHA-256 of the APK"
         type: string
@@ -51,6 +52,7 @@ jobs:
           case "$APP" in
             admin) signer=3659147b3dfe6514c039b077ae68f54b45ae49411a88639960ade324c77d2463 ;;
             rider) signer=1fe4f488abd3bd8f251feef2abe29408f7145d5f2213c304fb68fabefb67a0d5 ;;
+            kitchen) echo "::error::The kitchen app has no signing key yet. Put the SHA-256 of its certificate here first."; exit 1 ;;
             *) echo "::error::Unknown app"; exit 1 ;;
           esac
           certs=$("${tools}apksigner" verify --print-certs app.apk | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | sort -u)
