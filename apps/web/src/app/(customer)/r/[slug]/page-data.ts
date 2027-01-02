@@ -239,6 +239,7 @@ export async function loadRestaurantPageData(slug: string, query = ''): Promise<
         menuItemId: { not: null },
         order: {
           branchId: branch.id,
+          isTest: false,
           status: REVENUE_STATUS_FILTER,
           placedAt: { gte: new Date(Date.now() - 30 * 86_400_000) }
         }

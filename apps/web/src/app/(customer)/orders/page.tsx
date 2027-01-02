@@ -45,6 +45,7 @@ export default async function OrdersPage() {
       payment: PAYMENT_STATE_LABEL[orderPaymentState(o)],
       items: o.items.map((i: any) => ({ id: i.id, name: i.name, quantity: i.quantity })),
       deliveredAt: delivered ? new Date(delivered).toISOString() : null,
+      isTest: o.isTest,
       feedback: o.feedback
         ? JSON.parse(JSON.stringify(o.feedback))
         : null

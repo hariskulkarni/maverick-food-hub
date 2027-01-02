@@ -9,7 +9,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const { from, to, format } = parseRange(new URL(req.url));
 
   const cods = await prisma.codCollection.findMany({
-    where: { createdAt: { gte: from, lte: to } },
+    where: { createdAt: { gte: from, lte: to }, order: { isTest: false } },
     select: {
       riderId: true,
       amountToCollect: true,

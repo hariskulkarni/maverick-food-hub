@@ -192,7 +192,7 @@ export async function maybeOfferAsBatch(
       if (detourKm > MAX_DETOUR_KM) continue;
 
       // Earnings: ₹10 base + ₹5 / detour km, rounded.
-      const extraEarnings = Math.round(10 + 5 * detourKm);
+      const extraEarnings = order.isTest ? 0 : Math.round(10 + 5 * detourKm);
 
       // Pickup ETA: 30 kph average → 2 minutes per km, ceil so we never under-promise.
       const pickupEtaMin = Math.ceil(riderToPickup * 2);

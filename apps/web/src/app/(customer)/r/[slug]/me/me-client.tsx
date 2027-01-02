@@ -35,6 +35,7 @@ import {
   User as UserIcon, ChevronRight, LogOut, ArrowRight, Plus,
   Receipt, Star, Gift
 } from 'lucide-react';
+import { TestBadge } from '@/components/test-mode';
 
 // ── Prop types ──────────────────────────────────────────────────────────────
 // Kept inline (rather than in a shared types file) because the page is the
@@ -397,6 +398,7 @@ function RecentOrdersCard({ orders }: { orders: RecentOrderProp[] }) {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-sm truncate">{o.code}</span>
+                      <TestBadge code={o.code} />
                       <OrderStatusBadge status={o.status as any} fulfillmentType={o.fulfillmentType} />
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">{fmtDate(o.placedAt)}</div>

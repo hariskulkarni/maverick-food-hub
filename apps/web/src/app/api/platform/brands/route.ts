@@ -8,7 +8,7 @@ import { audit } from '@/server/audit';
 import { slugifyName } from '@/server/brands';
 import { imageRef, optionalString } from '@/server/zod-helpers';
 import { clientIp } from '@/server/http/client-ip';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 
 // ─── GET ────────────────────────────────────────────────────────────────────
 // Returns every brand on the platform, with cuisine counts and a cheap
@@ -44,7 +44,7 @@ export async function GET(_req: NextRequest) {
       by: ['branchId'],
       where: {
         branchId: { in: allBranchIds },
-        status: REVENUE_STATUS_FILTER
+        ...REVENUE_ORDER
       },
       _sum: { total: true },
       _count: { _all: true }

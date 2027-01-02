@@ -27,6 +27,7 @@ import { PushToggle } from '@/components/push/push-toggle';
 import { CallRiderButton } from '@/components/rider/call-rider-button';
 import { IST_TIME_ZONE } from '@/lib/ist';
 import { GoogleReviewBlock } from '@/components/reviews/google-review-button';
+import { TestBadge } from '@/components/test-mode';
 
 /** What the page uses from GET /api/delivery/eta/[orderId]. */
 interface LiveEta { etaMin: number | null; remainingKm?: number; polyline?: string; source: string; routeSource?: string }
@@ -185,6 +186,7 @@ export function OrderTrackerClient({
         <div>
           <h1 className="display text-xl md:text-2xl lg:text-3xl font-semibold flex items-center gap-2 md:gap-3 flex-wrap">
             <span>Order <span className="font-mono">{order.code}</span></span>
+            <TestBadge code={order.code} />
             <OrderStatusBadge status={underReview ? events.at(-1)?.status ?? order.status : order.status} fulfillmentType={order.fulfillmentType} />
           </h1>
           {order.branch?.restaurant && <p className="font-medium" translate="no">{order.branch.restaurant.name}</p>}

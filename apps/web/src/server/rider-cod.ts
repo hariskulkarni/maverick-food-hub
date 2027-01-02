@@ -149,14 +149,14 @@ export async function markCodCollectedOnDelivery(tx: Prisma.TransactionClient, o
 
 /**
  * Flavrly's cash the rider is holding (collected, not yet reconciled/deposited), missing amounts included.
- * A dedicated rider hands the cash to the restaurant, so they never hold any of Flavrly's.
+ * A dedicated rider hands the cash to the restaurant, so they never hold any of Flavrly's. Cash of a test order is not real.
  */
 export async function codCashInHand(
   db: Pick<Prisma.TransactionClient, 'codCollection'>,
   riderId: string,
 ): Promise<number> {
   const rows = await db.codCollection.findMany({
-    where: { riderId, status: { in: COD_CASH_HELD_STATUSES }, rider: { riderType: { not: 'DEDICATED' } } },
+    where: { riderId, status: { in: COD_CASH_HELD_STATUSES }, rider: { riderType: { not: 'DEDICATED' } }, order: { isTest: false } },
     select: { status: true, amountToCollect: true, amountCollected: true },
   });
   return Math.round(rows.reduce((s, c) => s + codCashOwed(c), 0) * 100) / 100;
@@ -208,7 +208,7 @@ export async function codLimitAllows(
         riderId,
         status: 'PENDING_COLLECTION',
         orderId: orderId ? { not: orderId } : undefined,
-        order: { assignment: { riderId, status: { in: ['PENDING', 'ACCEPTED', 'PICKED_UP'] } } },
+        order: { isTest: false, assignment: { riderId, status: { in: ['PENDING', 'ACCEPTED', 'PICKED_UP'] } } },
       },
       _sum: { amountToCollect: true },
     }),

@@ -13,6 +13,7 @@ import { riderApi, rupees, fmtDateTime } from '../_lib/api';
 import type { Assignment, EarningsSummary, KycResponse, RiderMe } from '../_lib/types';
 import { ErrorPanel, Panel, Stat, useLoad } from '../_components/bits';
 import { KeepScreenOn } from '../_components/keep-screen-on';
+import { TestBadge } from '@/components/test-mode';
 
 const ACTIVE = new Set(['PENDING', 'ACCEPTED', 'PICKED_UP']);
 const STATUS_LABEL: Record<string, string> = {
@@ -104,7 +105,7 @@ export function Dashboard({ firstName, children }: { firstName: string | null; c
               return (
                 <li key={a.id} className="rounded-xl border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-semibold">Order #{a.order.code}</div>
+                    <div className="font-semibold">Order #{a.order.code} <TestBadge code={a.order.code} /></div>
                     <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{STATUS_LABEL[a.status] ?? a.status}</span>
                   </div>
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">

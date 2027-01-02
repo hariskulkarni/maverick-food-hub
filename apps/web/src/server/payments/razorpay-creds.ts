@@ -18,6 +18,10 @@ import { mayUsePlatformGateway } from './platform-scope';
 import { RazorpayApiError, razorpayRequest, type RazorpayCreds } from './razorpay-api';
 
 export const RAZORPAY_PLATFORM_OWNER = 'platform';
+/** Start of the owner id of a restaurant's test keys: on test payments, and in the test webhook URL. */
+export const TEST_OWNER = 'test_';
+/** The restaurant behind an owner id, or null for the platform. */
+export const ownerRestaurantId = (ownerId: string) => (ownerId === RAZORPAY_PLATFORM_OWNER ? null : ownerId.startsWith(TEST_OWNER) ? ownerId.slice(TEST_OWNER.length) : ownerId);
 export const RAZORPAY_WEBHOOK_EVENTS = [
   'payment.authorized', 'payment.captured', 'payment.failed', 'order.paid', 'payment_link.paid',
   'refund.created', 'refund.processed', 'refund.failed', 'refund.speed_changed',
@@ -81,18 +85,18 @@ export function readRazorpayRow(row: Pick<IntegrationCredential, 'configEncrypte
   }
 }
 
-const findRow = (restaurantId: string) =>
-  prisma.integrationCredential.findUnique({ where: { restaurantId_provider: { restaurantId, provider: 'RAZORPAY' } } });
+const findRow = (restaurantId: string, provider: 'RAZORPAY' | 'RAZORPAY_TEST' = 'RAZORPAY') =>
+  prisma.integrationCredential.findUnique({ where: { restaurantId_provider: { restaurantId, provider } } });
 
 type Found = { ownerId: string; row: IntegrationCredential | null };
 
 /** Nearest restaurant, from this one upwards, whose row passes `accept`; otherwise the platform account. */
-async function nearestOwner(restaurantId: string, accept: (row: IntegrationCredential) => boolean): Promise<Found> {
+async function nearestOwner(restaurantId: string, accept: (row: IntegrationCredential) => boolean, provider?: 'RAZORPAY_TEST'): Promise<Found> {
   let id: string | null = restaurantId;
   const seen = new Set<string>();
   while (id && !seen.has(id) && seen.size < MAX_GROUP_DEPTH) {
     seen.add(id);
-    const row = await findRow(id);
+    const row = await findRow(id, provider);
     if (row && accept(row)) return { ownerId: id, row };
     const r: { parentId: string | null } | null = await prisma.restaurant.findUnique({ where: { id }, select: { parentId: true } });
     id = r?.parentId ?? null;
@@ -122,9 +126,19 @@ function keyBlockers(found: Found, keys: Loaded | null): RzpBlocker[] {
 const loadFound = (f: Found): Loaded | null =>
   f.row ? readRazorpayRow(f.row) : process.env.PAYMENT_PROVIDER?.toLowerCase() === 'razorpay' ? platformKeys() : null;
 
-/** The account a new payment must use, or null when Razorpay cannot take one. Never falls through a broken row. */
-export async function resolveRazorpayForNew(restaurantId: string): Promise<RazorpayOwner | null> {
+/** Test keys of the nearest restaurant that saved some. Nothing else stands in for them, above all no live key. */
+async function testOwnerForNew(restaurantId: string): Promise<RazorpayOwner | null> {
+  const { ownerId, row } = await nearestOwner(restaurantId, (r) => r.status === 'CONNECTED', 'RAZORPAY_TEST');
+  return row && razorpayOwnerById(TEST_OWNER + ownerId);
+}
+
+/**
+ * The account a new payment must use, or null when Razorpay cannot take one. Never falls through a broken row.
+ * `test` comes from the order, or from the payment mode when there is no order yet.
+ */
+export async function resolveRazorpayForNew(restaurantId: string, test: boolean): Promise<RazorpayOwner | null> {
   if (razorpayNewPaymentsDisabled()) return null;
+  if (test) return testOwnerForNew(restaurantId);
   const found = await connectedOwner(restaurantId);
   if (!found.row && !(await mayUsePlatformGateway(restaurantId))) return null;
   const keys = loadFound(found);
@@ -139,6 +153,11 @@ export async function resolveRazorpayForNew(restaurantId: string): Promise<Razor
 /** All keys of one owner, connected or not. */
 async function loadOwner(ownerId: string): Promise<Loaded | null> {
   if (ownerId === RAZORPAY_PLATFORM_OWNER) return platformKeys();
+  if (ownerId.startsWith(TEST_OWNER)) {
+    const testRow = await findRow(ownerId.slice(TEST_OWNER.length), 'RAZORPAY_TEST');
+    const keys = testRow && readRazorpayRow(testRow);
+    return keys?.current.keyId.startsWith('rzp_test_') ? keys : null; // checked on every use, not only when saved
+  }
   const row = await findRow(ownerId);
   return row && readRazorpayRow(row);
 }
@@ -217,7 +236,7 @@ export async function razorpayKeySecrets(ownerId: string): Promise<string[]> {
   return keys ? [...new Set([keys.current, ...keys.history].map((k) => k.keySecret))] : [];
 }
 
-/** Every account we may still have to talk to, disconnected ones included. */
+/** Every live account we may still have to talk to, disconnected ones included. */
 export async function listRazorpayOwners(): Promise<RazorpayOwner[]> {
   const rows = await prisma.integrationCredential.findMany({ where: { provider: 'RAZORPAY' }, orderBy: { createdAt: 'asc' } });
   const out: RazorpayOwner[] = [];
@@ -260,7 +279,7 @@ export const maskKeyId = (id: string) => `${id.slice(0, 9)}••••${id.slic
 /** Everything a screen needs to say whether Razorpay works for this restaurant and, if not, why. */
 export async function razorpaySetupStatus(restaurantId: string): Promise<RzpSetupStatus> {
   const { resolveGatewayKey } = await import('./index');
-  const [found, own, activeGateway] = await Promise.all([connectedOwner(restaurantId), findRow(restaurantId), resolveGatewayKey(restaurantId)]);
+  const [found, own, activeGateway] = await Promise.all([connectedOwner(restaurantId), findRow(restaurantId), resolveGatewayKey(restaurantId, false)]);
   const keys = loadFound(found);
   const isPlatform = !found.row;
   const has = !isPlatform || !!keys;

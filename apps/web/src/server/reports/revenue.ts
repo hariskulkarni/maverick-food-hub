@@ -31,6 +31,9 @@ export const REVENUE_STATUSES: OrderStatus[] = [
 /** Prisma `status` filter for revenue-counting orders. */
 export const REVENUE_STATUS_FILTER = { in: REVENUE_STATUSES };
 
+/** Spread into an order `where`: orders that count as sales. One placed in payment test mode never does. */
+export const REVENUE_ORDER = { isTest: false, status: REVENUE_STATUS_FILTER };
+
 /** The parts of an order's value, for a Prisma `select` or `_sum`. */
 export const ORDER_VALUE = { subtotal: true, discountAmount: true, taxAmount: true, deliveryFee: true, packagingFee: true } as const;
 

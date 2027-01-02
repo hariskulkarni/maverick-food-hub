@@ -104,7 +104,7 @@ export function startOfWeek(d: Date): Date {
 }
 
 /**
- * Count a rider's DELIVERED assignments delivered on/after `since`. Used to
+ * Count a rider's DELIVERED assignments delivered on/after `since`, test orders left out. Used to
  * compute live incentive progress for the current day / week.
  */
 export async function countDeliveriesSince(riderProfileId: string, since: Date): Promise<number> {
@@ -113,6 +113,7 @@ export async function countDeliveriesSince(riderProfileId: string, since: Date):
       riderId: riderProfileId,
       status: 'DELIVERED',
       deliveredAt: { gte: since },
+      order: { isTest: false },
     },
   });
 }

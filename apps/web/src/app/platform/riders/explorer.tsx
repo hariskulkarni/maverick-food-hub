@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { ratingText } from '@/lib/rider-rating-text';
 import { Search, X, Bike, Phone, Star, Wallet, Plus, Minus, Save, Loader2, MapPin, Activity } from 'lucide-react';
 import { PayoutOverridePanel } from './payout-override-panel';
+import { TestBadge } from '@/components/test-mode';
 
 interface RiderRow {
   id: string;
@@ -280,7 +281,7 @@ function RiderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         <ul className="divide-y text-sm">
           {data.recent.slice(0, 12).map((a: any) => (
             <li key={a.id} className="p-3 flex items-center gap-3">
-              <div className="font-mono text-xs">{a.order.code}</div>
+              <div className="font-mono text-xs">{a.order.code} <TestBadge code={a.order.code} /></div>
               <div className="flex-1 min-w-0">
                 <div className="font-medium text-xs truncate" translate="no">{a.order.branch.restaurant.name}</div>
                 <div className="text-[10px] text-muted-foreground">{new Date(a.assignedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} · ₹{Number(a.earningsAmt).toLocaleString('en-IN')}{Number(a.tipAmt) > 0 ? ` + ₹${Number(a.tipAmt)} tip` : ''}</div>

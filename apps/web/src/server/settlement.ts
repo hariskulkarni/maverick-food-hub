@@ -346,7 +346,7 @@ export async function buildSettlementReport(restaurantId: string, from: Date, to
 
   const range = { gte: from, lte: to };
   const orders = await prisma.order.findMany({
-    where: { branchId: { in: branchIds }, OR: [{ deliveredAt: range }, { deliveredAt: null, placedAt: range, status: { in: [DELIVERED, ...ENDED] } }] },
+    where: { branchId: { in: branchIds }, isTest: false, OR: [{ deliveredAt: range }, { deliveredAt: null, placedAt: range, status: { in: [DELIVERED, ...ENDED] } }] },
     orderBy: { placedAt: 'asc' },
     select: SETTLEMENT_ORDER_SELECT,
   });

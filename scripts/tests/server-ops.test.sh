@@ -94,16 +94,38 @@ roads maps-remove; is "remove: setting and engine gone" "$RC:$(uses):$(grep -c u
 is "nothing left in /var/tmp" "$(find /var/tmp -maxdepth 1 -name 'flavrly-roads.*' 2>/dev/null | grep -c '')" 0
 
 echo "== e-mail settings"
-printf '#!/usr/bin/env bash\n[ "$SMTP_PASS" = right-key ]\n' > "$T/bin/node"; chmod +x "$T/bin/node"
-mail() { printf 'login\n%s\n' "$1" | PATH="$T/bin:$PATH" HOME="$T/home" APP_DIR="$APP" SMTP_HOST=smtp-relay.brevo.com SMTP_FROM="${2:-noreply@flavrly.in}" bash "$REPO_ROOT/scripts/configure-email.sh" 2>&1; }
+# A mail server that, like Hostinger, takes only the login mailbox as the sender.
+mkdir -p "$APP/apps/web/node_modules/nodemailer"
+cat > "$APP/apps/web/node_modules/nodemailer/index.js" <<'JS'
+exports.createTransport = (o) => ({ sendMail: async (m) => {
+  const no = (code, responseCode) => { throw Object.assign(new Error(`refused ${o.auth.user}`), { code, responseCode }); };
+  if (!o.requireTLS || o.auth.pass !== 'right-key') no('EAUTH', 535);
+  if (m.from !== o.auth.user) no('EENVELOPE', 553);
+  require('fs').appendFileSync(process.env.T + '/mails', `${m.from}>${m.to}\n`);
+} });
+JS
+mail() { printf 'login@flavrly.in\n%s\n' "$1" | PATH="$T/bin:$PATH" HOME="$T/home" APP_DIR="$APP" SMTP_HOST="${HOST:-smtp.hostinger.com}" SMTP_FROM="${2:-}" bash "$REPO_ROOT/scripts/configure-email.sh" 2>&1; }
 before="$(cat "$APP/apps/web/.env")"
 OUT="$(mail wrong-key)"; is "a refused login changes nothing" "$(cat "$APP/apps/web/.env")" "$before"
 mail 'a"b' >/dev/null; mail 'a$b' >/dev/null; mail right-key 'x y@z' >/dev/null; is "odd values change nothing" "$(cat "$APP/apps/web/.env")" "$before"
+OUT="$(mail right-key noreply@flavrly.in)"; is "a refused sender fails the run and changes nothing" "$?:$(grep -c 553 <<<"$OUT"):$(cat "$APP/apps/web/.env")" "1:1:$before"
+is "the account is not in the log" "$(grep -c 'login@' <<<"$OUT")" 0
+OUT="$(HOST=smtp-relay.brevo.com mail right-key)"; is "Brevo without a sender is refused" "$?" 1
+for v in 'x y@z.in' $'a@b.in\nOTP_DEMO_MODE=true' 'a@b'; do OUT="$(NEXT_PUBLIC_CAREERS_EMAIL="$v" mail right-key)"; is "a bad public address changes nothing" "$?:$(cat "$APP/apps/web/.env")" "1:$before"; done
+is "no test mail so far" "$(cat "$T/mails" 2>/dev/null)" ""
+curl_ok="$(cat "$T/bin/curl")"; stub curl 'exit 1'
+OUT="$(mail right-key)"; is "an unhealthy site gets its old settings back" "$?:$(cat "$APP/apps/web/.env")" "4:$before"
+printf '%s\n' "$curl_ok" > "$T/bin/curl"; : > "$T/mails"
 printf 'SMTP_PASS=old\n' >> "$APP/apps/web/.env"
 OUT="$(mail right-key)"; is "written once" "$(grep -c '^SMTP_PASS=' "$APP/apps/web/.env"):$(grep -c '^SMTP_PASS=right-key$' "$APP/apps/web/.env")" 1:1
 is "other settings stay" "$(grep -c '^OTP_DEMO_MODE=' "$APP/apps/web/.env")" 1
 is "the key is not in the log" "$(grep -cE 'right-key|login' <<<"$OUT")" 0
-rm "$T/bin/node"
+is "one test mail, to itself; the login is the sender" "$(cat "$T/mails"):$(grep -c '^SMTP_FROM=login@flavrly.in$' "$APP/apps/web/.env")" "login@flavrly.in>login@flavrly.in:1"
+is "no public address unless given" "$(grep -c '^NEXT_PUBLIC_' "$APP/apps/web/.env"):$(grep -c deploy <<<"$OUT")" 0:0
+printf 'NEXT_PUBLIC_SUPPORT_EMAIL=old@flavrly.in\nNEXT_PUBLIC_CAREERS_EMAIL=jobs@flavrly.in\n' >> "$APP/apps/web/.env"
+OUT="$(NEXT_PUBLIC_SUPPORT_EMAIL=support@flavrly.in NEXT_PUBLIC_PRIVACY_EMAIL=privacy@flavrly.in mail right-key)"
+is "public addresses: given ones written once, the other kept" "$(grep '^NEXT_PUBLIC_' "$APP/apps/web/.env" | sort)" $'NEXT_PUBLIC_CAREERS_EMAIL=jobs@flavrly.in\nNEXT_PUBLIC_PRIVACY_EMAIL=privacy@flavrly.in\nNEXT_PUBLIC_SUPPORT_EMAIL=support@flavrly.in'
+is "the run says a deploy is needed" "$(grep -c 'after a deploy' <<<"$OUT")" 1
 
 echo "== cron jobs"
 : > "$T/args"; : > "$T/headers"

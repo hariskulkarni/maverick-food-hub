@@ -86,6 +86,7 @@ export async function firstOrderUsed(db: Prisma.TransactionClient, userId: strin
   const earlier = await db.order.count({
     where: {
       customerId: userId,
+      isTest: false,
       source: 'ONLINE', // an order a restaurant took by phone must not use up what the person gets when they sign up
       ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}),
       OR: [
@@ -602,6 +603,7 @@ export async function loadAndApplyOffers(
     customerOrderCount = await prisma.order.count({
       where: {
         customerId: ctx.customerId,
+        isTest: false,
         source: 'ONLINE',
         status: { notIn: NOT_ORDERED }
       }

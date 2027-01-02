@@ -1454,7 +1454,6 @@
  "Paused{0}{1}": "పాజ్‌లో ఉంది{0}{1}",
  "Payment confirmation is observer-based (bank SMS/email parsing) and is NOT a guarantee of settlement.": "పేమెంట్ కన్ఫర్మేషన్ బ్యాంక్ SMS/ఈమెయిల్ చదివి ఇస్తాం. డబ్బు సెటిల్ అయిందని ఇది గ్యారంటీ కాదు.",
  "Payment mix (today)": "పేమెంట్ రకాలు (ఈరోజు)",
- "Payment mode": "పేమెంట్ విధానం",
  "Payment not received": "పేమెంట్ అందలేదు",
  "Payments stay pending until the bank credit is confirmed on your statement. A per-day transaction cap applies. {0}": "డబ్బు జమ అయినట్టు మీ బ్యాంక్ స్టేట్‌మెంట్‌లో కన్ఫర్మ్ అయ్యే వరకు పేమెంట్లు పెండింగ్‌లో ఉంటాయి. రోజుకు లావాదేవీల పరిమితి వర్తిస్తుంది. {0}",
  "Peak hours": "రద్దీ టైమ్",

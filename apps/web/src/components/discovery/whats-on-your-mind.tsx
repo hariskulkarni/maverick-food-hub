@@ -15,12 +15,9 @@ import { DISCOVERY_CATEGORIES } from '@/lib/discovery-categories';
  * We now pass BOTH the CMS image (if any) as the primary `src` AND a list of
  * curated category images as the `fallbackSrc` to <ImageWithFallback>. When
  * the primary 404s, the component transparently tries each fallback before
- * giving up on the gradient. End-user experience: tiles ALWAYS show an
- * image now, even if the CMS save was incomplete or the file vanished.
+ * giving up on the gradient. No picture at all is better than one of another
+ * dish: a generic photo once showed meat on vegetarian tiles.
  */
-const GENERIC_FOOD_IMAGE =
-  'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=500&auto=format&fit=crop&q=80';
-
 function buildTileImageCascade(tile: { slug: string; label: string; image: string }) {
   // Primary: CMS-saved value if it looks like a real URL (not blank, not the
   // dev-mode gradient string we used to leak through).
@@ -29,7 +26,7 @@ function buildTileImageCascade(tile: { slug: string; label: string; image: strin
       ? tile.image
       : '';
   // Fallback ladder: curated catalogue matched by slug, then by label
-  // keyword, then a neutral generic food shot. ImageWithFallback walks down
+  // keyword. ImageWithFallback walks down
   // the list whenever the previous one errors at the browser layer.
   const fallbacks: string[] = [];
   const bySlug = DISCOVERY_CATEGORIES.find((c) => c.slug === tile.slug);
@@ -39,13 +36,12 @@ function buildTileImageCascade(tile: { slug: string; label: string; image: strin
     (c) => c.label.toLowerCase() === labelLow || c.match.some((m) => labelLow.includes(m)),
   );
   if (byLabel?.image && byLabel.image !== bySlug?.image) fallbacks.push(byLabel.image);
-  fallbacks.push(GENERIC_FOOD_IMAGE);
   // If there's no primary, use the first fallback as primary so we don't
   // start the cascade on an empty string (which would short-circuit to the
   // gradient).
   if (!primary) {
     const [first, ...rest] = fallbacks;
-    return { src: first, fallbackSrc: rest };
+    return { src: first ?? '', fallbackSrc: rest };
   }
   return { src: primary, fallbackSrc: fallbacks };
 }

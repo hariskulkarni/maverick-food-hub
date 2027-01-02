@@ -130,6 +130,9 @@ export async function refundOrder(input: RefundInput): Promise<RefundResult> {
     return refundFlavrlyPgOrder(input, amount, order.id);
   }
 
+  // Test money is not real, the wallet is.
+  if (order.isTest && input.destination === 'WALLET') throw new RefundError('This was a test order, so nothing goes to the wallet.');
+
   if (!REFUNDABLE.includes(order.status)) {
     throw new RefundError(`Order in status ${order.status} cannot be refunded.`);
   }

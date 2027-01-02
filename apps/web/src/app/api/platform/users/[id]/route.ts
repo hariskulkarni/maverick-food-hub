@@ -8,7 +8,7 @@ import { auth } from '@/server/auth';
 import { optionalString, parseOrJsonError } from '@/server/zod-helpers';
 import { clientIp } from '@/server/http/rate-limit';
 import { adminSetSuspended } from '@/server/platform-user-admin';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 
 /**
  * GET    — return a full user profile (orders, wallet, loyalty, addresses, recent notifications)
@@ -55,7 +55,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (!u) return new Response('Not found', { status: 404 });
 
   const aggregate = await prisma.order.aggregate({
-    where: { customerId: id, status: REVENUE_STATUS_FILTER },
+    where: { customerId: id, ...REVENUE_ORDER },
     _sum: { total: true },
     _count: true
   });

@@ -138,19 +138,39 @@ async function sendSmtp(cfg: { host: string; port: string; username: string; pas
   try {
     const { default: nodemailer } = await import('nodemailer').catch(() => ({ default: null as any }));
     if (!nodemailer) return sendMock('EMAIL', args);
+    const port = Number(cfg.port);
     const transporter = (nodemailer as any).createTransport({
       host: cfg.host,
       tls: cfg.tls,
-      port: Number(cfg.port),
-      secure: cfg.secure === 'true' || Number(cfg.port) === 465,
+      port,
+      secure: cfg.secure === 'true' || port === 465,
+      requireTLS: port === 587,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
       auth: { user: cfg.username, pass: cfg.password }
     });
-    const info = await transporter.sendMail({
+    // The text starts to flow only after the server accepted sender and recipient.
+    let handedOver = false;
+    transporter.use('stream', (mail: any, done: () => void) => {
+      mail.message.processFunc((text: NodeJS.ReadableStream) => text.once('resume', () => { handedOver = true; }));
+      done();
+    });
+    const send = () => transporter.sendMail({
       from: cfg.fromEmail,
       to: args.to,
       subject: args.subject || 'Notification',
       text: args.body,
       ...(args.html ? { html: args.html } : {})
+    });
+    const info = await send().catch(async (e: { code?: string; responseCode?: number }) => {
+      // Once more, only when the mail cannot have gone out: a 4xx answer, or a connection lost before the text was sent.
+      const temporary = e.responseCode
+        ? e.responseCode >= 400 && e.responseCode < 500
+        : !handedOver && ['ECONNECTION', 'ESOCKET', 'ETIMEDOUT', 'EDNS'].includes(e.code ?? '');
+      if (!temporary) throw e;
+      await new Promise((r) => setTimeout(r, 2000));
+      return send();
     });
     return { ok: true, providerId: info.messageId };
   } catch (e) {

@@ -12,6 +12,7 @@ import { Switch } from '@/components/ui/switch';
 import { COUPON_KEY, useCart } from '../cart-context';
 import { toast } from 'sonner';
 import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
+import { TestNote } from '@/components/test-mode';
 import { launchPayment } from '@/lib/launch-payment';
 import { loadRazorpay } from '@/lib/razorpay-checkout';
 import { apiErrorMessage, checkoutAttempt, exactMoney, lostReplyMessage, MAX_SCHEDULE_DAYS, PICKUP_PREPAID, submitMethod, TOO_FAR_AHEAD, tooFarAhead, WALLET_MAX_PER_ORDER, type CheckoutAttempt } from '@/lib/checkout-helpers';
@@ -49,7 +50,7 @@ interface FulfillmentCtx {
   reservationDiscountPct: number;
 }
 
-export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly', initialNotes = '', notTakingOrders = null, closedLabel = null }: {
+export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly', initialNotes = '', notTakingOrders = null, closedLabel = null, testMode = false }: {
   branchId: string;
   addresses: Addr[];
   walletBalance: number;
@@ -68,6 +69,8 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   notTakingOrders?: string | null;
   /** Set while the restaurant is outside its opening hours, e.g. "Closed — opens Monday 11:00 AM". */
   closedLabel?: string | null;
+  /** The payment mode this page was drawn with. An order sent in the other mode is refused. */
+  testMode?: boolean;
 }) {
   const { lines, clear, hydrated } = useCart();
   const router = useRouter();
@@ -76,8 +79,11 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   /** The customer took the automatic coupon off. */
   const [autoDeclined, setAutoDeclined] = useState(false);
-  const [walletApply, setWalletApply] = useState(false);
-  const [loyaltyApply, setLoyaltyApply] = useState(false);
+  const [walletOn, setWalletOn] = useState(false);
+  const [loyaltyOn, setLoyaltyOn] = useState(false);
+  // A test order spends no real balance.
+  const walletApply = walletOn && !testMode;
+  const loyaltyApply = loyaltyOn && !testMode;
   // The online choice submits the tenant's actual gateway as the PaymentMethod,
   // so Order.paymentMethod records which rail was used. RAZORPAY labels the
   // dev/demo mock when no gateway is configured (only offered when onlineAvailable).
@@ -216,7 +222,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       if (!cancelled) { setPricing(null); setQuoteError('We could not price your cart. Check your connection and try again.'); }
     }).finally(() => { if (!cancelled) setQuoting(false); });
     return () => { cancelled = true; };
-  }, [priceRound, otherBranch, lines, addressId, appliedCoupon, autoDeclined, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType, slotIso]);
+  }, [priceRound, otherBranch, lines, addressId, appliedCoupon, autoDeclined, walletApply, loyaltyApply, branchId, walletBalance, loyaltyPoints, isDelivery, fulfillmentType, slotIso, testMode]);
 
   // Re-check the qualifying freebie whenever the subtotal changes. Public
   // endpoint, resolved by restaurant slug — reuses the core selection engine.
@@ -329,7 +335,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The total shown goes along, so the server never charges another one unseen.
-        body: JSON.stringify({ ...order, clientRequestId: attempt.current.id, expectedTotal: pricing?.total })
+        body: JSON.stringify({ ...order, clientRequestId: attempt.current.id, expectedTotal: pricing?.total, testMode })
       }).catch(lost);
       if (res.status === 403) {
         // No verified mobile yet → the phone step, then back to checkout.
@@ -503,19 +509,21 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-5 space-y-3">
-            <h3 className="font-semibold">Use rewards</h3>
-            <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="flex items-center gap-2"><Wallet className="size-4" /><div><div className="text-sm">Wallet — {exactMoney(walletBalance)} available</div><div className="text-xs text-muted-foreground">Up to {exactMoney(WALLET_MAX_PER_ORDER)} per order</div></div></div>
-              <Switch checked={walletApply} onCheckedChange={setWalletApply} />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="flex items-center gap-2"><Sparkles className="size-4" /><div><div className="text-sm">Loyalty — {loyaltyPoints} pts (1 pt = ₹1)</div><div className="text-xs text-muted-foreground">Up to {LOYALTY_MAX_REDEEM_PER_ORDER} pts per order</div></div></div>
-              <Switch checked={loyaltyApply} onCheckedChange={setLoyaltyApply} />
-            </label>
-          </CardContent>
-        </Card>
+        {!testMode && (
+          <Card>
+            <CardContent className="p-5 space-y-3">
+              <h3 className="font-semibold">Use rewards</h3>
+              <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="flex items-center gap-2"><Wallet className="size-4" /><div><div className="text-sm">Wallet — {exactMoney(walletBalance)} available</div><div className="text-xs text-muted-foreground">Up to {exactMoney(WALLET_MAX_PER_ORDER)} per order</div></div></div>
+                <Switch checked={walletApply} onCheckedChange={setWalletOn} />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="flex items-center gap-2"><Sparkles className="size-4" /><div><div className="text-sm">Loyalty — {loyaltyPoints} pts (1 pt = ₹1)</div><div className="text-xs text-muted-foreground">Up to {LOYALTY_MAX_REDEEM_PER_ORDER} pts per order</div></div></div>
+                <Switch checked={loyaltyApply} onCheckedChange={setLoyaltyOn} />
+              </label>
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardContent className="p-5">
@@ -646,6 +654,12 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
               <div role="alert" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm break-words">
                 {blocked}
               </div>
+            )}
+            {testMode && (
+              <TestNote className="mt-3">
+                <p>Test mode. Orders placed now are not cooked or delivered, and no real money is taken.</p>
+                {gateway === 'RAZORPAY' && payingOnline && !useYoupi && <p className="mt-1"><a href="https://razorpay.com/docs/payments/payments/test-card-details/" target="_blank" rel="noreferrer" className="underline">Card numbers for testing, on Razorpay’s own page</a></p>}
+              </TestNote>
             )}
             <Button className="mt-4 w-full" size="lg" onClick={placeOrder} disabled={busy || quoting || !!blocked || !pricing || !!quoteError || (isDelivery && !!zoneBlock)}>
               {busy ? 'Placing order…' : quoting ? 'Working out the total…' : !pricing ? 'Place order' : payingOnline && pricing?.total > 0 ? `Pay ${exactMoney(pricing.total)}` : `Place order · ${exactMoney(pricing?.total ?? 0)}`}

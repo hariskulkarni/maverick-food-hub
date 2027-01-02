@@ -72,7 +72,7 @@ export async function findOrderMatch(
   const to = review.reviewCreatedAt;
   const from = new Date(to.getTime() - MATCH_WINDOW_HOURS * 3_600_000);
   const orders = await prisma.order.findMany({
-    where: { branch: { restaurantId }, status: 'DELIVERED', deliveredAt: { gte: from, lte: to } },
+    where: { branch: { restaurantId }, isTest: false, status: 'DELIVERED', deliveredAt: { gte: from, lte: to } },
     select: { id: true, deliveredAt: true, customer: { select: { name: true } } },
     take: 500,
   });

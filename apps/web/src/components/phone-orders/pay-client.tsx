@@ -7,12 +7,13 @@ import { brand } from '@/lib/brand';
 import { exactMoney } from '@/lib/checkout-helpers';
 import { launchPayment, type PaymentSessionLike } from '@/lib/launch-payment';
 import type { PayState, PayView } from '@/lib/phone-order';
-import { fmtDate } from '@/lib/utils';
+import { fmtDate, isTestCode } from '@/lib/utils';
 import { call } from './api';
 import { clock, msLeft, useNow } from './countdown';
 import { whenText } from './draft';
 import { Note } from './parts';
 import { pollDelay, screenFor, takeToken, type Local } from './pay-state';
+import { TestBadge, TestOrderNote } from '@/components/test-mode';
 
 const CLOSED: Partial<Record<PayState, { title: string; body: string }>> = {
   EXPIRED: { title: 'This payment link has expired', body: 'Nothing was cooked and you do not have to pay. Call the restaurant if you still want the order.' },
@@ -192,6 +193,7 @@ export function PayClient() {
         </div>
       </header>
 
+      {isTestCode(view.code) && <TestOrderNote />}
       {offline && <Note tone="warn" role="status" className="flex items-center gap-2"><WifiOff className="size-5 shrink-0" aria-hidden /> {offline}</Note>}
 
       <div aria-live="polite" className="space-y-4">
@@ -222,7 +224,7 @@ export function PayClient() {
               {busy ? <><Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> Opening payment…</> : local === 'idle' ? `Pay ${exactMoney(view.total)}` : `Try again: pay ${exactMoney(view.total)}`}
             </Button>
             {view.methods.length > 0 && <p className="text-center text-sm text-muted-foreground">{view.methods.join(', ')}</p>}
-            <p className="text-center text-sm">The restaurant starts cooking after you pay.</p>
+            {!isTestCode(view.code) && <p className="text-center text-sm">The restaurant starts cooking after you pay.</p>}
           </div>
           <Note className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden /><span><b>We never ask for your PIN or OTP</b> by phone or message. Type them only in your own bank or UPI app.</span></Note>
           {callButton('outline')}
@@ -267,7 +269,7 @@ function Message({ icon, title, body, children }: { icon: ReactNode; title: stri
 function Order({ view }: { view: PayView }) {
   return (
     <section aria-label={`Order ${view.code}`} className="rounded-2xl border bg-card p-4">
-      <div className="flex flex-wrap justify-between gap-x-3 text-sm text-muted-foreground"><span>For {view.firstName}</span><span>{view.code}</span></div>
+      <div className="flex flex-wrap justify-between gap-x-3 text-sm text-muted-foreground"><span>For {view.firstName}</span><span>{view.code} <TestBadge code={view.code} /></span></div>
       <ul className="mt-3 space-y-2">
         {view.items.map((i, n) => (
           <li key={n} className="flex justify-between gap-3">

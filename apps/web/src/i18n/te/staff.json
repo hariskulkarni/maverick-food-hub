@@ -673,6 +673,7 @@
  "Payment gateway message contents (the event record stays)": "పేమెంట్ గేట్‌వే మెసేజ్‌లలోని వివరాలు (ఈవెంట్ రికార్డు ఉంటుంది)",
  "Payment gateways": "పేమెంట్ గేట్‌వేలు",
  "Payment is still pending": "పేమెంట్ ఇంకా పెండింగ్‌లో ఉంది",
+ "Payment mode": "పేమెంట్ మోడ్",
  "Payment not confirmed. If your bank debited you, it will be reconciled — contact support with your UPI reference (UTR).": "పేమెంట్ కన్ఫర్మ్ కాలేదు. మీ బ్యాంక్ నుండి డబ్బు కట్ అయి ఉంటే, లెక్క సరిచూస్తాం. మీ UPI రిఫరెన్స్ (UTR)తో సపోర్ట్‌ను సంప్రదించండి.",
  "Payment page ended unpaid.": "చెల్లించకుండానే పేమెంట్ పేజీ ముగిసింది.",
  "Payment seen, waiting for bank confirmation. Please do not pay again.": "పేమెంట్ కనబడింది, బ్యాంక్ కన్ఫర్మ్ చేయాలి. మళ్లీ చెల్లించకండి.",

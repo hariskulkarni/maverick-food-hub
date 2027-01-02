@@ -13,6 +13,7 @@ import { STATUS_LABELS, cn } from '@/lib/utils';
 import { clock, msLeft, useNow } from './countdown';
 import { digitGroups, isWaiting, shouldCall, whenText } from './draft';
 import { useStaff } from './staff';
+import { TestBadge } from '@/components/test-mode';
 
 const STAGE: Record<PhoneOrderStage, { label: string; tone: BadgeProps['variant'] }> = {
   NOT_SENT: { label: 'Not sent', tone: 'secondary' },
@@ -66,6 +67,7 @@ function RowCard({ row, now, onRow, onSend, onEdit }: { row: PhoneOrderRow; now:
           <div className="flex flex-wrap items-center gap-2">
             <b className="text-base">{row.callerName}</b>
             <Badge variant={stage.tone} className="text-foreground">{stage.label}</Badge>
+            <TestBadge code={row.code} />
           </div>
           <div className="mt-0.5 text-sm tabular-nums text-muted-foreground">{digitGroups(row.phone)}, {row.code}</div>
         </div>

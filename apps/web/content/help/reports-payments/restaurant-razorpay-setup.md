@@ -31,6 +31,8 @@ The setup page has two tabs. Each has its own keys and its own webhook, and one 
 
 To practise, open the **Test Mode** tab, save your test keys, add the test webhook, then make a test payment and refund it. The list at the top shows what already works. When every line says **OK**, continue to Live Mode.
 
+Flavrly can also put the whole platform in test mode for a while. Every page then shows a **Test mode** notice, new orders have a code that starts with **TEST-** and are marked **Test**, and no real money is taken. Do not cook or hand over food for a test order. When the notice is gone, new orders are real.
+
 ## Good to know
 
 - **Customers pay through** on the setup page should say Razorpay. If it names another service, contact Flavrly support.

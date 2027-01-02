@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const h = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('@/server/log', () => ({ log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/server/payments/razorpay-creds', () => ({
+  TEST_OWNER: 'test_',
   RAZORPAY_PLATFORM_OWNER: 'platform',
   razorpayOwnerById: async (id: string) => (id === 'r1' ? { ownerId: 'r1', creds: {}, webhookSecrets: ['now', 'before'], mode: 'test' } : null),
 }));

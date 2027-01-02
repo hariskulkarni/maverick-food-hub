@@ -22,6 +22,7 @@ import { PrintLink } from '@/components/printers/print-link';
 import { useNotificationSound } from '@/hooks/use-notification-sound';
 import { SoundToggle } from '@/components/sound-toggle';
 import { PrepExtend, PrepMinutes } from '@/components/orders/prep-time';
+import { TestBadge } from '@/components/test-mode';
 // AssignRiderDialog removed — riders self-claim from the platform pool now.
 
 type Order = any;
@@ -411,6 +412,7 @@ export function OrdersBoard({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href={`/admin/orders/${o.id}`} className="font-semibold hover:text-primary">{o.code}</Link>
+                  <TestBadge code={o.code} />
                   {isGroup && o._label && <RestaurantLabel label={o._label} />}
                   <OrderStatusBadge status={o.status} />
                   <FulfillmentPill type={o.fulfillmentType} />

@@ -13,6 +13,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   const orders = await prisma.order.findMany({
     where: {
+      isTest: false,
       branchId: { in: branchIds },
       // P1-7: a cancellation that was later refunded has moved on to REFUND_*,
       // so match on the cancellation stamp (set by every CANCELLED_* transition)

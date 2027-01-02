@@ -15,6 +15,7 @@
 
 import { mockProvider } from './mock';
 import { razorpayProvider } from './razorpay';
+import { inTestMode } from './mode';
 import { RAZORPAY_PLATFORM_OWNER, resolveRazorpayForNew } from './razorpay-creds';
 import { phonepeProvider, phonePeConfigFromStored, resolvePhonePeConfig, sandboxOnLiveSite, PHONEPE_PROVIDER_NAME } from './phonepe';
 import { youpiProvider, resolveYoupiConfig, YOUPI_PROVIDER_NAME } from './youpi';
@@ -138,8 +139,12 @@ export interface PaymentProvider {
  * cannot take a payment now, or when the restaurant has its own PhonePe and only
  * its parent's Razorpay: its money must not move to another account.
  * This picks for NEW payments; an existing one is checked and refunded where it was made.
+ *
+ * `test` is the order's own `isTest`. Leave it out only when there is no order yet: then the payment mode decides.
+ * A test order is paid with Razorpay test keys or not online at all.
  */
-export async function resolveGatewayKey(restaurantId?: string | null): Promise<GatewayKey | null> {
+export async function resolveGatewayKey(restaurantId?: string | null, test?: boolean): Promise<GatewayKey | null> {
+  if (test ?? (await inTestMode())) return restaurantId && (await resolveRazorpayForNew(restaurantId, true)) ? 'RAZORPAY' : null;
   if (restaurantId) {
     // Inherited lookups so a child outlet in a restaurant group routes through
     // the parent brand's gateway without being connected individually.
@@ -150,7 +155,7 @@ export async function resolveGatewayKey(restaurantId?: string | null): Promise<G
       const rp = await getConfigInherited(restaurantId, 'RAZORPAY');
       if (rp?.config.keyId && rp.config.keySecret) {
         if (!phonePe) return 'RAZORPAY';
-        return (rp.inherited && !phonePe.inherited) || !(await resolveRazorpayForNew(restaurantId)) ? 'PHONEPE' : 'RAZORPAY';
+        return (rp.inherited && !phonePe.inherited) || !(await resolveRazorpayForNew(restaurantId, false)) ? 'PHONEPE' : 'RAZORPAY';
       }
     } catch {
       // This restaurant has Razorpay keys that cannot be used. Its money must not move to the platform account.
@@ -169,9 +174,10 @@ export async function resolveGatewayKey(restaurantId?: string | null): Promise<G
 }
 
 /** The gateway to offer at checkout: like resolveGatewayKey, but null when Razorpay cannot take a payment now. */
-export async function checkoutGateway(restaurantId: string): Promise<GatewayKey | null> {
-  const key = await resolveGatewayKey(restaurantId);
-  return key === 'RAZORPAY' && !(await resolveRazorpayForNew(restaurantId)) ? null : key;
+export async function checkoutGateway(restaurantId: string, forOrder?: boolean): Promise<GatewayKey | null> {
+  const test = forOrder ?? (await inTestMode());
+  const key = await resolveGatewayKey(restaurantId, test);
+  return key === 'RAZORPAY' && !(await resolveRazorpayForNew(restaurantId, test)) ? null : key;
 }
 
 /**
@@ -193,8 +199,9 @@ export function youpiNewPaymentsEnabled(): boolean {
 
 export async function paymentProvider(
   restaurantId?: string | null,
-  opts?: { prefer?: 'youpi' },
+  opts?: { prefer?: 'youpi'; test?: boolean },
 ): Promise<PaymentProvider> {
+  const test = opts?.test ?? (await inTestMode());
   // Flavrly PG is opt-in per call. An explicit Flavrly PG request never falls back to
   // another gateway: if it is not APPROVED/configured we fail loud.
   if (opts?.prefer === 'youpi') {
@@ -210,7 +217,7 @@ export async function paymentProvider(
     );
   }
 
-  const key = await resolveGatewayKey(restaurantId);
+  const key = await resolveGatewayKey(restaurantId, test);
 
   if (key === 'PHONEPE') {
     const cfg = await resolvePhonePeConfig(restaurantId);
@@ -221,7 +228,7 @@ export async function paymentProvider(
   }
 
   if (key === 'RAZORPAY') {
-    const owner = restaurantId ? await resolveRazorpayForNew(restaurantId) : null;
+    const owner = restaurantId ? await resolveRazorpayForNew(restaurantId, test) : null;
     if (owner) return razorpayProvider(owner);
     throw new Error(`Razorpay is configured for restaurant ${restaurantId ?? '(none)'} but cannot take new payments.`);
   }
@@ -246,7 +253,7 @@ export async function paymentProvider(
 
 /** Whether to offer Flavrly PG at checkout: APPROVED + verified, enabled merchant binding. */
 export async function youpiEnabledForRestaurant(restaurantId?: string | null): Promise<boolean> {
-  return youpiNewPaymentsEnabled() && !!(await resolveYoupiConfig(restaurantId, { forNew: true }));
+  return youpiNewPaymentsEnabled() && !(await inTestMode()) && !!(await resolveYoupiConfig(restaurantId, { forNew: true }));
 }
 
 /** True when a stored `Payment.providerName` denotes the PhonePe rail. */

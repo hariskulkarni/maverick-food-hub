@@ -79,18 +79,23 @@ type Tx = Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction'
  * affects 0 rows → we return null and the order simply gets no freebie. This
  * is the concurrency-safe gate; never decrement stock outside a txn.
  *
+ * `isTest`: a test order shows the gift but takes no stock.
+ *
  * Returns the OrderItem create-input for the gift line, or null if the unit
  * couldn't be claimed (out of stock at commit time).
  */
 export async function grantFreebieTx(
   tx: Tx,
-  freebie: QualifyingFreebie
+  freebie: QualifyingFreebie,
+  isTest = false
 ): Promise<{ menuItemId: string; name: string; quantity: number; unitPrice: Prisma.Decimal; isFreebie: true } | null> {
-  const claimed = await tx.freebieRule.updateMany({
-    where: { id: freebie.ruleId, stock: { gt: 0 } },
-    data: { stock: { decrement: 1 }, totalGranted: { increment: 1 } },
-  });
-  if (claimed.count === 0) return null; // lost the race for the last unit
+  if (!isTest) {
+    const claimed = await tx.freebieRule.updateMany({
+      where: { id: freebie.ruleId, stock: { gt: 0 } },
+      data: { stock: { decrement: 1 }, totalGranted: { increment: 1 } },
+    });
+    if (claimed.count === 0) return null; // lost the race for the last unit
+  }
   return {
     menuItemId: freebie.menuItemId,
     name: freebie.itemName,

@@ -20,6 +20,7 @@ import { isOnlineMethod, precheckYoupiPayment, startOnlinePayment } from './paym
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { isDirectUpiPrepayment } from './payments/youpi-order-policy';
 import { youpiEnabledForRestaurant } from './payments';
+import { inTestMode } from './payments/mode';
 import { isCategoryAvailableNow, isDishAvailableNow, notServedMessage, servingTime } from './category-availability';
 import { log } from './log';
 import { brand } from '@/lib/brand';
@@ -145,6 +146,8 @@ export interface PlaceOrderInput {
   scheduledFor?: Date | string | null;
   /** DINE_IN only — the confirmed reservation this order redeems. */
   reservationId?: string | null;
+  /** The payment mode of the page the customer ordered from. Another mode now refuses the order. */
+  expectTest?: boolean;
   /** Unique per customer: a second order with the same value is refused by the database. */
   clientRequestId?: string;
   /**
@@ -155,6 +158,11 @@ export interface PlaceOrderInput {
 }
 
 export async function placeOrder(input: PlaceOrderInput) {
+  // Read once: everything about this order follows `isTest`, also when the switch is turned meanwhile.
+  const isTest = await inTestMode();
+  if (input.expectTest !== undefined && input.expectTest !== isTest) {
+    throw new CheckoutRejectedError(isTest ? 'Flavrly is in test mode now and takes no real orders. Load the page again.' : 'Flavrly takes real orders again. Load the page again before you order.');
+  }
   const directUpiAwaitingBank = isDirectUpiPrepayment(input.paymentMethod, input.paymentRail);
   // Every online order (Flavrly PG, PhonePe, Razorpay) waits in PAYMENT_PENDING — hidden from the
   // kitchen, KOT, riders, auto-accept and GMV — until a server-verified capture moves it to RECEIVED
@@ -377,7 +385,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   // calculation has the right denominator. We hold the amount inside the
   // order-create transaction below so concurrent checkouts can't double-claim.
   const subtotalForBonus = clampTwo(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
-  const bonusPreview = input.phone ? { appliedAmount: 0 } : await previewSignupBonusForUser(input.customerId, subtotalForBonus);
+  const bonusPreview = input.phone || isTest ? { appliedAmount: 0 } : await previewSignupBonusForUser(input.customerId, subtotalForBonus);
 
   // Freebie/gift resolution — does this order's subtotal earn a free gift?
   // Read-only selection here (best qualifying in-stock rule); the actual
@@ -492,8 +500,9 @@ export async function placeOrder(input: PlaceOrderInput) {
     ...basePrice,
     coupon,
     offers: offerWinners,
-    walletApplied: Math.min(input.walletApply ?? 0, WALLET_MAX_PER_ORDER),
-    loyaltyApplied: Math.min(input.loyaltyApply ?? 0, LOYALTY_MAX_REDEEM_PER_ORDER),
+    // A test order spends nothing real. quoteCart leaves the same things out.
+    walletApplied: isTest ? 0 : Math.min(input.walletApply ?? 0, WALLET_MAX_PER_ORDER),
+    loyaltyApplied: isTest ? 0 : Math.min(input.loyaltyApply ?? 0, LOYALTY_MAX_REDEEM_PER_ORDER),
     signupBonusApplied: bonusPreview.appliedAmount
   });
 
@@ -542,8 +551,9 @@ export async function placeOrder(input: PlaceOrderInput) {
     // unit, build the ₹0 gift line + record the rule id on the order so we can
     // restore stock on cancel/removal. If the last unit was lost to a race,
     // freebieLine is null and the order simply ships without a gift.
-    const freebieLine = qualifyingFreebie ? await grantFreebieTx(tx, qualifyingFreebie) : null;
-    const grantedFreebieRuleId = freebieLine ? qualifyingFreebie!.ruleId : null;
+    const freebieLine = qualifyingFreebie ? await grantFreebieTx(tx, qualifyingFreebie, isTest) : null;
+    // Without the rule id nothing goes back on cancel: a test order took no stock.
+    const grantedFreebieRuleId = freebieLine && !isTest ? qualifyingFreebie!.ruleId : null;
 
     const itemCreates = lines.map((l) => ({
       name: l.name,
@@ -569,7 +579,8 @@ export async function placeOrder(input: PlaceOrderInput) {
 
     const o = await tx.order.create({
       data: {
-        code: genOrderCode(),
+        code: genOrderCode(isTest),
+        isTest,
         clientRequestId: input.clientRequestId,
         source: input.phone ? OrderSource.PHONE : OrderSource.ONLINE,
         branchId: branch.id,
@@ -614,7 +625,8 @@ export async function placeOrder(input: PlaceOrderInput) {
       });
     }
     // P1-10: consume the legacy coupon only when pricing actually applied it (min order met, >₹0).
-    if (coupon && priced.couponApplied) {
+    // A test order gets the discount but leaves no redemption, so it uses up no limit and a cancel gives none back.
+    if (!isTest && coupon && priced.couponApplied) {
       // A coupon is never combined with an offer (chooseDiscounts), so the whole discount is the coupon's.
       const couponAmount = priced.discountAmount;
       // H19: enforce Coupon.perUserLimit, which the order path never checked
@@ -651,7 +663,7 @@ export async function placeOrder(input: PlaceOrderInput) {
     }
     // Offer-engine redemptions: one row per winning offer. Audit logs fire
     // after the txn commits (audit() is best-effort and must not roll us back).
-    for (const w of offerWinners) {
+    for (const w of isTest ? [] : offerWinners) {
       await recordRedemption(tx, w.id, o.id, input.customerId, w.amountOff, w.breakdown, 'ONLINE').catch((e) => {
         // Its own refusals (used up, first order only) are plain Errors for the customer; database errors are not.
         throw e instanceof Error && e.constructor === Error ? new CheckoutRejectedError(e.message) : e;
@@ -690,7 +702,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   // Audit each applied offer. audit() is best-effort and never throws — we
   // intentionally fire these AFTER the order txn commits so a log failure
   // can't roll back a paid order.
-  for (const w of offerWinners) {
+  for (const w of isTest ? [] : offerWinners) {
     await audit('offer.applied', {
       actorId: input.phone?.staffId ?? input.customerId,
       restaurantId: branch.restaurantId,
@@ -703,7 +715,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   // Audit each happy-hour rule that locked a discounted price on this order.
   // We snapshot original + effective prices so any post-hoc dispute can show
   // exactly what the customer paid and which rule rewrote the price.
-  for (const hh of hhAppliedByLine) {
+  for (const hh of isTest ? [] : hhAppliedByLine) {
     await audit('happyhour.applied', {
       actorId: input.phone?.staffId ?? input.customerId,
       restaurantId: branch.restaurantId,
@@ -961,7 +973,7 @@ export async function transitionOrder(
     if (next === OrderStatus.DELIVERED) {
       // Earn loyalty (rate shared with customer copy: src/lib/loyalty.ts)
       const account = await tx.loyaltyAccount.upsert({ where: { userId: order.customerId }, update: {}, create: { userId: order.customerId } });
-      const points = loyaltyPointsForSubtotal(Number(order.subtotal));
+      const points = order.isTest ? 0 : loyaltyPointsForSubtotal(Number(order.subtotal));
       if (points > 0) {
         await tx.loyaltyAccount.update({ where: { id: account.id }, data: { pointsBalance: { increment: points }, lifetimeEarn: { increment: points } } });
         await tx.loyaltyTransaction.create({ data: { accountId: account.id, orderId, type: 'EARN', points } });
@@ -982,7 +994,7 @@ export async function transitionOrder(
           await tx.riderProfile.update({
             where: { id: a.riderId },
             data: {
-              totalDeliveries: { increment: 1 },
+              totalDeliveries: { increment: order.isTest ? 0 : 1 }, // decides the rider's level
               totalEarnings: { increment: a.earningsAmt.minus(a.tipAmt) } // an old tip was never charged to the customer
             }
           });
@@ -1123,7 +1135,7 @@ export async function transitionOrder(
   }
   if (order.customer?.id && !quiet) {
     await pushOrderMilestone({ orderId, code: order.code, customerId: order.customer.id, status: next, fulfillmentType: order.fulfillmentType, readyAt: updated.estimatedReadyAt });
-    if (next === OrderStatus.DELIVERED) {
+    if (next === OrderStatus.DELIVERED && !order.isTest) {
       await requestFeedbackOnDelivered({
         orderId,
         code: order.code,

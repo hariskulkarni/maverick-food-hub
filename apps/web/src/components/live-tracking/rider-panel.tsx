@@ -21,6 +21,7 @@ import { deviceReason, SIGNAL_LABEL, signalState, type DeviceHealth } from '@/li
 import { DeviceFacts, ReasonLine } from './device-status';
 import { LegLine, SIGNAL_DOT } from './rider-list';
 import { ReassignModal } from './reassign-modal';
+import { TestBadge } from '@/components/test-mode';
 
 export interface RiderPanelRider {
   riderId: string;
@@ -209,7 +210,7 @@ export function RiderPanel({ rider, isSuperAdmin, route, following, onFollow, tr
             {/* Order summary */}
             <div className="rounded-lg border p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <div className="font-mono text-xs text-muted-foreground">{active.order.code}</div>
+                <div className="font-mono text-xs text-muted-foreground">{active.order.code} <TestBadge code={active.order.code} /></div>
                 <Badge variant="outline" className="text-[10px]">{active.status.replace('_', ' ')}</Badge>
               </div>
               <div className="font-medium flex items-center gap-1.5">

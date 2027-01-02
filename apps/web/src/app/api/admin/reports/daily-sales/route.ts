@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { istDayKey } from '@/lib/ist';
-import { ORDER_VALUE, orderValue, REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { ORDER_VALUE, orderValue, REVENUE_ORDER } from '@/server/reports/revenue';
 import { orderRefunds, SETTLEMENT_ORDER_SELECT } from '@/server/settlement';
 import { requireAdminReportScope } from '@/server/reports/admin-branch';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
@@ -16,7 +16,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
     where: {
       branchId: { in: branchIds },
       placedAt: { gte: from, lte: to },
-      status: REVENUE_STATUS_FILTER
+      ...REVENUE_ORDER
     },
     select: { placedAt: true, ...ORDER_VALUE, refunds: SETTLEMENT_ORDER_SELECT.refunds }
   });

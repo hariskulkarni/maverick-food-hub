@@ -74,7 +74,7 @@ function timelineCte(f: InsightFilters, slaMin: number): Prisma.Sql {
       JOIN "Branch" b ON b.id = o."branchId"
       WHERE o.status IN (${statuses})
         AND o."placedAt" >= ${utcTs(start)} AND o."placedAt" < ${utcTs(end)}
-        AND o."fulfillmentType" = 'DELIVERY'
+        AND o."fulfillmentType" = 'DELIVERY' AND NOT o."isTest"
         ${restaurant} ${city}
         -- Unpaid online orders are closed as cancelled after a day; same rule as moneyNeverArrived.
         AND NOT (o.status::text LIKE 'CANCELLED%' AND o."paymentMethod" IN ('RAZORPAY', 'PHONEPE')
@@ -227,7 +227,7 @@ export async function getDispatchInsights(f: InsightFilters, opts: { slaMin: num
       FROM "BatchInvitation" bi
       JOIN "Order" o ON o.id = bi."orderId"
       JOIN "Branch" b ON b.id = o."branchId"
-      WHERE bi."invitedAt" >= ${utcTs(start)} AND bi."invitedAt" < ${utcTs(end)} ${restaurantFilter} ${cityFilter}
+      WHERE NOT o."isTest" AND bi."invitedAt" >= ${utcTs(start)} AND bi."invitedAt" < ${utcTs(end)} ${restaurantFilter} ${cityFilter}
       GROUP BY bi.status`),
     prisma.$queryRaw<{ rider_hours: number | null }[]>(Prisma.sql`
       SELECT (sum("idleRiders" + "busyRiders") * 5.0 / 60.0)::float8 AS rider_hours
@@ -238,7 +238,7 @@ export async function getDispatchInsights(f: InsightFilters, opts: { slaMin: num
       JOIN "Branch" b ON b.id = o."branchId"
       LEFT JOIN "RiderAssignment" ra ON ra."orderId" = o.id
       LEFT JOIN "OrderDispatchPlan" p ON p."orderId" = o.id
-      WHERE ra.id IS NULL
+      WHERE ra.id IS NULL AND NOT o."isTest"
         AND o."fulfillmentType" = 'DELIVERY'
         AND o.status IN ('READY'::"OrderStatus", 'ACCEPTED'::"OrderStatus", 'PREPARING'::"OrderStatus")
         AND (

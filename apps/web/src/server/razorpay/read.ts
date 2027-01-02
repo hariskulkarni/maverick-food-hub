@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { prisma } from '../db';
 import { decimalToPaise } from '../pg/money';
 import type { RzpAttention, RzpDisputeRow, RzpPage, RzpPaymentFilter, RzpPaymentRow, RzpRefundFilter, RzpRefundRow, RzpSettlementRow } from '@/lib/razorpay-types';
+import { TEST_OWNER } from '../payments/razorpay-creds';
 import { CLOSED_STATUSES, NOT_ACCEPTED } from '../payments/razorpay-reconcile';
 import { gatewayPaymentIdOf } from './shared';
 
@@ -28,7 +29,7 @@ const text = (data: Prisma.JsonValue, key: string): string | null => {
   return typeof v === 'string' ? v : null;
 };
 
-/** What the attention cards count and what "Show them" lists: one clause each, so the two cannot differ. */
+/** What the attention cards count and what "Show them" lists: one clause each, so the two cannot differ. Test orders need nobody: the plain lists show them by their TEST- code. */
 const PAYMENT_FILTERS: Record<RzpPaymentFilter, Prisma.PaymentWhereInput> = {
   EXTRA: { extraCapturedAt: { not: null }, status: { not: PaymentStatus.REFUNDED } },
   WRONG_AMOUNT: { errorMessage: { startsWith: NOT_ACCEPTED } },
@@ -46,7 +47,7 @@ const owedRefunds = async (restaurantId: string | null): Promise<Prisma.RefundWh
     JOIN "Payment" p ON p."id" = f."paymentId"
     JOIN "Order" o ON o."id" = f."orderId"
     JOIN "Branch" b ON b."id" = o."branchId"
-    WHERE f."status" = 'FAILED' AND p."providerName" = 'razorpay' AND p."status" <> 'REFUNDED'
+    WHERE f."status" = 'FAILED' AND p."providerName" = 'razorpay' AND p."status" <> 'REFUNDED' AND NOT o."isTest"
       ${restaurantId ? Prisma.sql`AND b."restaurantId" = ${restaurantId}` : Prisma.empty}
       AND NOT EXISTS (
         SELECT 1 FROM "Refund" n WHERE n."paymentId" = f."paymentId" AND n."createdAt" > f."createdAt" AND n."amount" >= f."amount")`;
@@ -60,7 +61,7 @@ const RefundFilter = z.enum(['OWED']);
 const paymentWhere = (restaurantId: string | null, status?: PaymentStatus | RzpPaymentFilter): Prisma.PaymentWhereInput => {
   const filter = PaymentFilter.safeParse(status);
   const scope = { providerName: 'razorpay', order: ofOrder(restaurantId) };
-  if (filter.success) return { AND: [scope, PAYMENT_FILTERS[filter.data]] };
+  if (filter.success) return { AND: [scope, { order: { isTest: false } }, PAYMENT_FILTERS[filter.data]] };
   if (status === PaymentStatus.PENDING) return { ...scope, status, NOT: { order: { status: { in: GIVEN_UP } } } };
   if (status === PaymentStatus.FAILED) return { ...scope, OR: [{ status }, { status: PaymentStatus.PENDING, order: { status: { in: GIVEN_UP } } }] };
   return { ...scope, status: status as PaymentStatus | undefined };
@@ -129,9 +130,9 @@ async function refunds(restaurantId: string | null, status?: RefundStatus | RzpR
   }));
 }
 
-/** A restaurant sees disputes on its own orders and every dispute on its own Razorpay account. */
-const disputeScope = (restaurantId: string | null) =>
-  restaurantId ? Prisma.sql`(d."credentialOwnerId" = ${restaurantId} OR b."restaurantId" = ${restaurantId})` : Prisma.sql`TRUE`;
+/** A restaurant sees disputes on its own orders and every dispute on its own Razorpay account. Disputes of test keys cost nothing. */
+const disputeScope = (restaurantId: string | null) => Prisma.sql`NOT starts_with(d."credentialOwnerId", ${TEST_OWNER})
+  ${restaurantId ? Prisma.sql`AND (d."credentialOwnerId" = ${restaurantId} OR b."restaurantId" = ${restaurantId})` : Prisma.empty}`;
 const disputeFrom = Prisma.sql`
   FROM "RazorpayDispute" d
   LEFT JOIN "Order" o ON o."id" = d."orderId"
@@ -223,7 +224,7 @@ export async function razorpayAttention(restaurantId: string | null): Promise<Rz
     prisma.payment.count({ where: paymentWhere(restaurantId, 'WRONG_AMOUNT') }),
     prisma.payment.count({ where: paymentWhere(restaurantId, 'CASH_TOO') }),
     prisma.paymentWebhookEvent.count({
-      where: { provider: 'razorpay', processed: false, deadLetteredAt: { not: null }, ...(restaurantId ? { restaurantId } : {}) },
+      where: { provider: 'razorpay', processed: false, deadLetteredAt: { not: null }, ...(restaurantId ? { restaurantId } : { OR: [{ restaurantId: null }, { restaurantId: { not: { startsWith: TEST_OWNER } } }] }) },
     }),
   ]);
   return {

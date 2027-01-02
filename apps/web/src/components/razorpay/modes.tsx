@@ -5,8 +5,8 @@ import { RazorpaySetup } from './setup';
 import { RazorpayTestMode } from './test-mode';
 
 /** Live keys for customers and test keys for practice, side by side. Neither replaces the other. */
-export function RazorpayModes({ restaurantId, scope, demo }: { restaurantId: string; scope: 'admin' | 'platform'; demo: boolean }) {
-  const [mode, setMode] = useState('live');
+export function RazorpayModes({ restaurantId, scope, demo, start = 'live' }: { restaurantId: string; scope: 'admin' | 'platform'; demo: boolean; start?: 'live' | 'test' }) {
+  const [mode, setMode] = useState<string>(start);
   return (
     <Tabs value={mode} onValueChange={setMode} className="space-y-4">
       <TabsList aria-label="Razorpay mode" className="grid h-auto w-full grid-cols-2 sm:w-96">

@@ -12,6 +12,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   const orders = await prisma.order.findMany({
     where: {
+      isTest: false,
       // A refund moves the order on to REFUND_*, so the cancellation stamp counts; old rows without it go by status.
       OR: [
         { cancelledAt: { gte: from, lte: to } },

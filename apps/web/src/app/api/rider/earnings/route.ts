@@ -56,7 +56,8 @@ export async function GET() {
   const todayStart = istStartOfDay(now);
   const weekStart = istStartOfWeek(now);
   const sevenDaysStart = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
-  const delivered = { riderId: profile.id, status: 'DELIVERED' as const };
+  // A test delivery stays in the recent list (TEST- code, ₹0) but counts nowhere.
+  const delivered = { riderId: profile.id, status: 'DELIVERED' as const, order: { isTest: false } };
   const [todayAgg, weekAgg, lastSeven, goals, cancelled] = await Promise.all([
     prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: todayStart } }, _sum: { earningsAmt: true, tipAmt: true }, _count: { _all: true } }),
     prisma.riderAssignment.aggregate({ where: { ...delivered, deliveredAt: { gte: weekStart } }, _sum: { earningsAmt: true, tipAmt: true }, _count: { _all: true } }),

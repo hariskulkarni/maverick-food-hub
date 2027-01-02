@@ -22,6 +22,7 @@ import {
   AlertTriangle, Clock, Bike, Phone, Wallet, RefreshCw, ArrowUpRight, Loader2, Check,
   CheckCircle2, MapPin, ShieldAlert, Route, Store, WifiOff
 } from 'lucide-react';
+import { TestBadge } from '@/components/test-mode';
 
 type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 type Status = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'IGNORED';
@@ -212,6 +213,7 @@ function AlertCard({
                 <Badge variant="muted" className="text-[10px] uppercase tracking-wider">Acknowledged</Badge>
               )}
               <span className="font-mono text-xs font-semibold">{esc.order.code}</span>
+              <TestBadge code={esc.order.code} />
               <span className="text-xs text-muted-foreground">· {suspended && esc.type === 'RIDER_NOT_MOVING' ? 'Rider suspended' : humanType(esc.type)}</span>
               <span className="text-xs text-muted-foreground ml-auto tabular-nums">{ageFrom(esc.createdAt)}</span>
             </div>
@@ -293,7 +295,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
     <DetailDrawer
       open
       onOpenChange={(v) => !v && onClose()}
-      title={<span className="font-mono">{o.code}</span>}
+      title={<span className="font-mono">{o.code} <TestBadge code={o.code} /></span>}
       subtitle={`Placed ${fmtDate(o.placedAt)} · ${o.branch.restaurant.name}`}
       badge={<Badge variant="muted" className="text-[10px] uppercase">{o.status.replace(/_/g, ' ')}</Badge>}
       width="640px"

@@ -21,6 +21,7 @@ import {
   type ChildBreakdownRow,
 } from './reports/_group-metrics';
 import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
+import { TestBadge } from '@/components/test-mode';
 
 // CRITICAL: every other /admin page sets dynamic = 'force-dynamic' (see
 // orders/page.tsx, settings/page.tsx, etc.). This dashboard was missed,
@@ -216,7 +217,7 @@ export default async function AdminDashboardPage() {
         <ul className="divide-y text-sm">
           {latest.map((o) => (
             <li key={o.id} className="flex items-center justify-between py-2">
-              <Link href={`/admin/orders/${o.id}`} className="hover:text-primary"><span className="font-medium">{o.code}</span> · {STATUS_LABELS[o.status]}</Link>
+              <Link href={`/admin/orders/${o.id}`} className="hover:text-primary"><span className="font-medium">{o.code}</span> <TestBadge code={o.code} /> · {STATUS_LABELS[o.status]}</Link>
               <span className="text-muted-foreground">{staffCustomerName(o) ?? o.customer.phone}</span>
               <span className="font-semibold">{money(o.total as any)}</span>
             </li>

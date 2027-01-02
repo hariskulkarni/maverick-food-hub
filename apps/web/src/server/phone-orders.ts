@@ -31,6 +31,7 @@ import { CheckoutRejectedError, OrderTransitionError, placeOrder, publishPhoneOr
 import { ONLINE_MIN_MESSAGE, RAZORPAY_MIN_PAISE } from './payments/razorpay';
 import { razorpaySiteUrl } from './payments/razorpay-creds';
 import { checkPaymentLink, closePaymentLinks, extendPaymentLinks, linkTextAccount, linkTextState, textPaymentLink } from './payments/razorpay-link';
+import { inTestMode } from './payments/mode';
 import { isLinkRow } from './payments/razorpay-reconcile';
 import { reconcileRazorpayPayment } from './payments/reconcile';
 import { maskPhone, toIndianMobileE164 } from './phone';
@@ -166,7 +167,8 @@ export async function lookupCaller(staff: Staff, rawPhone: string): Promise<Phon
   const addresses = new Map(orders.filter((o) => o.address?.userId === user.id).map((o) => [o.addressId!, savedAddress(o.address!)]));
   const recentOrders = [];
   for (const o of cooked.slice(0, 5)) recentOrders.push({ id: o.id, code: o.code, placedAt: o.placedAt.toISOString(), total: Number(o.total), items: await pastLines(o) });
-  const open = orders.find((o) => o.phoneOrder && !o.phoneOrder.closedReason && (isUnpaid(o.status) || o.cancelReason === PHONE_ORDER_CHANGED));
+  const isTest = await inTestMode();
+  const open = orders.find((o) => o.isTest === isTest && o.phoneOrder && !o.phoneOrder.closedReason && (isUnpaid(o.status) || o.cancelReason === PHONE_ORDER_CHANGED));
   return {
     known: true,
     // The name on their account only when they ordered here themselves; otherwise the one they gave on a call.
@@ -256,10 +258,17 @@ export async function phoneMenu(staff: Staff, branchId: string, scheduledFor?: s
   };
 }
 
+/** The order a changed one takes the place of. */
+type Replaced = { id: string; isTest: boolean };
+/** A caller who was told a real price must not end up with a test order, or the other way round. */
+const modeChangedMessage = (wasTest: boolean) =>
+  wasTest ? 'This is a test order, but Flavrly takes real orders now. Cancel it and start a new one.' : 'This is a real order, but Flavrly is in test mode now. It can be changed again when test mode is off.';
+
 /** The price and every reason the order could not be placed. */
-async function price(staff: Staff, input: CartInput, customerId: string | null, replaces?: string): Promise<PhoneOrderQuote> {
+async function price(staff: Staff, input: CartInput, customerId: string | null, replaces?: Replaced): Promise<PhoneOrderQuote> {
   const branch = await branchOf(staff, input.branchId);
   const problems: string[] = [];
+  if (replaces && replaces.isTest !== (await inTestMode())) problems.push(modeChangedMessage(replaces.isTest));
   const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : null;
   if (!(await phonePaymentsAvailable(staff.restaurantId))) problems.push(NO_PHONE_PAYMENTS);
   if (scheduledFor && !branch.restaurant.scheduledOrdersEnabled) problems.push('Scheduled orders are switched off for this restaurant.');
@@ -290,7 +299,7 @@ async function price(staff: Staff, input: CartInput, customerId: string | null, 
 
   const q = await quoteCart({
     branchId: branch.id, items: itemsOf(input.lines), fulfillmentType: input.fulfillmentType, couponCode: input.couponCode || undefined,
-    customerId, address, phoneOrder: true, exceptOrderId: replaces,
+    customerId, address, phoneOrder: true, exceptOrderId: replaces?.id,
   });
   if ('error' in q) return { subtotal: 0, discount: 0, delivery: 0, packing: 0, tax: 0, total: 0, minOrderShort: 0, gift: null, serviceable: null, distanceKm: null, etaMin: null, problems: [...problems, q.error!] };
 
@@ -320,7 +329,7 @@ async function price(staff: Staff, input: CartInput, customerId: string | null, 
 export async function quotePhoneOrder(staff: Staff, input: z.infer<typeof PhoneQuoteBody>): Promise<PhoneOrderQuote> {
   const user = input.phone ? await findUserByPhone(phoneOf(input.phone)) : null;
   const replaces = input.phoneOrderId ? await loadOwn(staff, input.phoneOrderId) : null;
-  return price(staff, input, user && canOrder(user) ? user.id : null, replaces?.orderId);
+  return price(staff, input, user && canOrder(user) ? user.id : null, replaces?.order);
 }
 
 // ── Rows ─────────────────────────────────────────────────────────────────────
@@ -397,7 +406,7 @@ async function toRow(p: LoadedPhoneOrder, razorpayTexts?: boolean): Promise<Phon
     fulfillmentType: o.fulfillmentType, scheduledFor: o.scheduledFor?.toISOString() ?? null, stage, orderStatus: o.status,
     expiresAt: p.expiresAt.toISOString(), sendCount: p.sendCount, lastSentAt: p.lastSentAt?.toISOString() ?? null, openedAt: p.openedAt?.toISOString() ?? null, paidAt: paidAt?.toISOString() ?? null,
     link, message, whatsappUrl: whatsappUrl(phone, message), smsUrl: smsUrl(phone, message), 
-    canAutoSend: { sms: senders.sms || (razorpayTexts ?? !!(await linkTextAccount(p.restaurantId))), whatsapp: senders.whatsapp },
+    canAutoSend: { sms: senders.sms || (!o.isTest && (razorpayTexts ?? !!(await linkTextAccount(p.restaurantId, false)))), whatsapp: senders.whatsapp },
     text: linkTextState(o.payments, now.getTime()),
     takenBy: { name: taker?.name ?? 'Staff', role: taker?.role === Role.ADMIN_ASSIST ? 'ADMIN_ASSIST' : 'ADMIN' },
     canEdit: live && !confirming, canCancel: live && !confirming, refund,
@@ -418,7 +427,7 @@ export async function listPhoneOrders(staff: Staff): Promise<PhoneOrderRow[]> {
     orderBy: { createdAt: 'desc' },
     take: 200,
   });
-  const texts = !!(await linkTextAccount(staff.restaurantId));
+  const texts = !!(await linkTextAccount(staff.restaurantId, false));
   const look = () => lookForLinkPayments(rows);
   try {
     after(look);
@@ -472,7 +481,7 @@ function expiryFor(minutes: number, scheduledFor: Date | null, now = new Date())
 /** Same id and same order: the same request, sent again after a lost answer. */
 const requestKey = ({ clientRequestId, allowSecond: _asked, ...body }: OrderInput) => `${clientRequestId}.${createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 32)}`;
 
-async function place(staff: Staff, input: OrderInput, customer: { id: string }, save: (tx: Prisma.TransactionClient, orderId: string) => Promise<void>) {
+async function place(staff: Staff, input: OrderInput, customer: { id: string }, save: (tx: Prisma.TransactionClient, orderId: string) => Promise<void>, expectTest?: boolean) {
   let addressId = input.fulfillmentType === 'DELIVERY' ? input.addressId : undefined;
   let made: string | null = null;
   if (input.fulfillmentType === 'DELIVERY' && !addressId) {
@@ -487,7 +496,7 @@ async function place(staff: Staff, input: OrderInput, customer: { id: string }, 
     const { order } = await placeOrder({
       branchId: input.branchId, customerId: customer.id, addressId, items: itemsOf(input.lines), couponCode: input.couponCode || undefined, offerCode: input.couponCode || undefined,
       paymentMethod: 'RAZORPAY', customerNotes: input.notes || undefined, fulfillmentType: input.fulfillmentType, scheduledFor: input.scheduledFor,
-      clientRequestId: requestKey(input), phone: { staffId: staff.userId, save },
+      clientRequestId: requestKey(input), expectTest, phone: { staffId: staff.userId, save },
     });
     return order;
   } catch (e) {
@@ -503,15 +512,15 @@ async function announce(p: { id: string; branchId: string; restaurantId: string 
   publishPhoneOrder(p.id, p.branchId, await groupRootIdFor(p.restaurantId));
 }
 
-const refuseProblems = async (staff: Staff, input: OrderInput, customerId: string | null, replaces?: string) => {
+const refuseProblems = async (staff: Staff, input: OrderInput, customerId: string | null, replaces?: Replaced) => {
   const { problems } = await price(staff, input, customerId, replaces);
   if (problems[0]) throw new PhoneOrderError(problems[0], 'rejected', 400);
 };
 
-/** An unpaid phone order of this number at this branch, also one whose change was not saved. */
-const openOrder = (db: Prisma.TransactionClient, customerId: string, branchId: string) =>
+/** An unpaid phone order of this number at this branch, also one whose change was not saved. A test order never stands in the way of a real one. */
+const openOrder = (db: Prisma.TransactionClient, customerId: string, branchId: string, isTest: boolean) =>
   db.phoneOrder.findFirst({
-    where: { branchId, closedReason: null, order: { customerId, OR: [{ status: { in: ['PAYMENT_PENDING', 'PAYMENT_FAILED'] } }, { cancelReason: PHONE_ORDER_CHANGED }] } },
+    where: { branchId, closedReason: null, order: { customerId, isTest, OR: [{ status: { in: ['PAYMENT_PENDING', 'PAYMENT_FAILED'] } }, { cancelReason: PHONE_ORDER_CHANGED }] } },
     orderBy: { createdAt: 'desc' },
     select: { id: true },
   });
@@ -535,13 +544,14 @@ export async function createPhoneOrder(staff: Staff, input: OrderInput): Promise
   const earlier = await repeated();
   if (earlier) return earlier;
 
-  const open = known && !input.allowSecond && (await openOrder(prisma, known.id, input.branchId));
+  const isTest = await inTestMode();
+  const open = known && !input.allowSecond && (await openOrder(prisma, known.id, input.branchId, isTest));
   if (open) throw secondOrder(await getRow(staff, open.id));
 
   const now = new Date();
   const [thisHour, today] = await Promise.all([
-    prisma.phoneOrder.count({ where: { restaurantId: staff.restaurantId, createdAt: { gt: new Date(now.getTime() - 3_600_000) } } }),
-    known ? prisma.phoneOrder.count({ where: { order: { customerId: known.id }, createdAt: { gt: new Date(now.getTime() - 86_400_000) } } }) : 0,
+    prisma.phoneOrder.count({ where: { restaurantId: staff.restaurantId, order: { isTest }, createdAt: { gt: new Date(now.getTime() - 3_600_000) } } }),
+    known ? prisma.phoneOrder.count({ where: { order: { customerId: known.id, isTest }, createdAt: { gt: new Date(now.getTime() - 86_400_000) } } }) : 0,
   ]);
   if (thisHour >= PER_RESTAURANT_PER_HOUR || today >= PER_NUMBER_PER_DAY) {
     throw new PhoneOrderError(today >= PER_NUMBER_PER_DAY ? 'This number has had too many phone orders today.' : 'Too many phone orders in the last hour. Please try again later.', 'too_many', 429);
@@ -557,16 +567,16 @@ export async function createPhoneOrder(staff: Staff, input: OrderInput): Promise
         // Two different saves for one number at the same moment: the second waits here, then sees the first.
         // Not a lock on the user row: both orders already hold a share of it, so they would block each other.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`phone-order:${customer.id}`}))`;
-        if (await openOrder(tx, customer.id, input.branchId)) throw secondOrder();
+        if (await openOrder(tx, customer.id, input.branchId, isTest)) throw secondOrder();
       }
       await tx.phoneOrder.create({
         data: { id, orderId, restaurantId: staff.restaurantId, branchId: input.branchId, callerName: input.callerName, tokenHash: phoneTokenHash(phoneOrderToken(id)), expiresAt, createdById: staff.userId },
       });
-    });
+    }, isTest);
   } catch (e) {
     const first = await repeated(); // two identical requests at once: the database let one through
     if (first) return first;
-    const other = e instanceof PhoneOrderError && e.reason === 'open_order_exists' && (await openOrder(prisma, customer.id, input.branchId));
+    const other = e instanceof PhoneOrderError && e.reason === 'open_order_exists' && (await openOrder(prisma, customer.id, input.branchId, isTest));
     throw other ? secondOrder(await getRow(staff, other.id)) : e;
   }
   const row = await getRow(staff, id);
@@ -614,7 +624,7 @@ export async function updatePhoneOrder(staff: Staff, id: string, input: OrderInp
   }
   const expiresAt = expiryFor(input.expiresInMin ?? DEFAULT_EXPIRY_MIN, input.scheduledFor ? new Date(input.scheduledFor) : null);
   if (input.fulfillmentType === 'DELIVERY' && !input.addressId && !input.address) throw new PhoneOrderError('Add the delivery address first.', 'address_required', 400);
-  await refuseProblems(staff, input, p.order.customerId, p.orderId);
+  await refuseProblems(staff, input, p.order.customerId, p.order);
 
   if (!isChanging(p)) await closeUnpaid(p, OrderStatus.CANCELLED_BY_ADMIN, { note: PHONE_ORDER_CHANGED, actorId: staff.userId });
   const order = await place(staff, input, p.order.customer, async (tx, orderId) => {
@@ -623,7 +633,7 @@ export async function updatePhoneOrder(staff: Staff, id: string, input: OrderInp
       data: { orderId, branchId: input.branchId, callerName: input.callerName, expiresAt, sendCount: 0, lastSentAt: null, openedAt: null },
     });
     if (moved.count !== 1) throw new PhoneOrderError('Somebody else has just changed this order. Refresh to see it.', 'changed');
-  });
+  }, p.order.isTest);
   await audit('phone_order.update', {
     actorId: staff.userId, actorRole: staff.role, restaurantId: staff.restaurantId, entityType: 'PhoneOrder', entityId: id,
     before: { orderId: p.orderId, total: Number(p.order.total) }, after: { orderId: order.id, total: Number(order.total) },
@@ -684,7 +694,7 @@ type Channel = 'SMS' | 'WHATSAPP';
 async function deliver(p: LoadedPhoneOrder, channel: Channel): Promise<boolean> {
   const row = await toRow(p);
   const restaurantName = p.order.branch.restaurant.name;
-  const razorpay = channel === 'SMS' ? await linkTextAccount(p.restaurantId) : null;
+  const razorpay = channel === 'SMS' ? await linkTextAccount(p.restaurantId, p.order.isTest) : null;
   if (razorpay) {
     return textPaymentLink(razorpay, {
       orderId: p.orderId, code: row.code, total: p.order.total, restaurantName, phone: row.phone, expiresAt: p.expiresAt,
@@ -732,7 +742,7 @@ async function sendNow(staff: Staff, p: LoadedPhoneOrder, channels: Channel[]): 
 async function sendOnSave(staff: Staff, id: string): Promise<PhoneOrderRow> {
   try {
     const p = await loadOwn(staff, id);
-    const channels: Channel[] = [...((await linkTextAccount(p.restaurantId)) ? ['SMS' as const] : []), ...(phoneOrderSenders().whatsapp ? ['WHATSAPP' as const] : [])];
+    const channels: Channel[] = [...((await linkTextAccount(p.restaurantId, p.order.isTest)) ? ['SMS' as const] : []), ...(phoneOrderSenders().whatsapp ? ['WHATSAPP' as const] : [])];
     if (channels.length) await sendNow(staff, p, channels);
   } catch (e) {
     log.error({ phoneOrderId: id, err: (e as Error).name }, 'phone order: saved, but the link was not sent');
@@ -744,7 +754,7 @@ async function sendOnSave(staff: Staff, id: string): Promise<PhoneOrderRow> {
 export async function sendPhoneOrder(staff: Staff, id: string, channel: Channel): Promise<PhoneOrderRow> {
   const p = await loadOwn(staff, id);
   assertSendable(p);
-  const texts = channel === 'SMS' && !!(await linkTextAccount(p.restaurantId));
+  const texts = channel === 'SMS' && !!(await linkTextAccount(p.restaurantId, p.order.isTest));
   if (!texts && !phoneOrderSenders()[channel === 'SMS' ? 'sms' : 'whatsapp']) throw new PhoneOrderError('Automatic sending is not set up. Send the link from your own phone.', 'not_configured');
   const gone = await orderUnavailable(p.orderId);
   if (gone) throw new PhoneOrderError(`${gone} Change the order first.`, 'unavailable');

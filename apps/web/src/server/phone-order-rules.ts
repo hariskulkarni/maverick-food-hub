@@ -22,8 +22,8 @@ export function phoneOrderToken(id: string): string {
 export const phoneTokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Only Razorpay sends late and double payments back by itself. The test gateway stands in for it outside production. */
-export async function phonePaymentsAvailable(restaurantId: string): Promise<boolean> {
-  const key = await checkoutGateway(restaurantId);
+export async function phonePaymentsAvailable(restaurantId: string, forOrder?: boolean): Promise<boolean> {
+  const key = await checkoutGateway(restaurantId, forOrder);
   return key === 'RAZORPAY' || (!key && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true'));
 }
 export const NO_PHONE_PAYMENTS = 'Payment links need Razorpay. Connect Razorpay in Settings to take phone orders.';

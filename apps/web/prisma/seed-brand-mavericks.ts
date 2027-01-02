@@ -70,8 +70,6 @@ const BRAND_LOGO =
   'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=300&auto=format&fit=crop&q=80';
 const BRAND_COVER =
   'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1600&auto=format&fit=crop&q=80';
-const FALLBACK_FOOD_IMAGE =
-  'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&auto=format&fit=crop&q=80';
 
 // ─── types ────────────────────────────────────────────────────────────────
 type ItemSeed = {
@@ -815,7 +813,7 @@ async function seedCuisine(c: CuisineSeed, brandId: string, adminPass: string, k
         isVeg: it.isVeg,
         spicyLevel: it.spicy ?? 0,
         prepTimeMin: it.prep ?? 20,
-        imageUrl: it.image ?? FALLBACK_FOOD_IMAGE,
+        imageUrl: it.image ?? null,
         isAvailable: true,
         categoryId,
         sortOrder: i
@@ -830,7 +828,7 @@ async function seedCuisine(c: CuisineSeed, brandId: string, adminPass: string, k
         isVeg: it.isVeg,
         spicyLevel: it.spicy ?? 0,
         prepTimeMin: it.prep ?? 20,
-        imageUrl: it.image ?? FALLBACK_FOOD_IMAGE,
+        imageUrl: it.image ?? null,
         isAvailable: true,
         sortOrder: i
       }

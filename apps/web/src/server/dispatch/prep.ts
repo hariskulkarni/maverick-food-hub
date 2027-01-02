@@ -130,7 +130,7 @@ export async function computePrepStats(now: Date = new Date()): Promise<{ restau
       ) fe ON true
       WHERE o."placedAt" >= ${utcTs(new Date(since.getTime() - 86_400_000))}
         AND o."acceptedAt" >= ${utcTs(since)}
-        AND o."acceptedAt" IS NOT NULL
+        AND o."acceptedAt" IS NOT NULL AND NOT o."isTest"
         AND COALESCE(fe.at, o."readyAt") IS NOT NULL
         AND (fe.source IS NULL OR fe.source <> 'RIDER')
     )

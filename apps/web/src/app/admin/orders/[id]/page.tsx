@@ -17,6 +17,7 @@ import { OrderPrintLinks } from '@/components/printers/print-link';
 import { PAYMENT_STATE_LABEL, exactMoney, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
 import { formatIst } from '@/lib/ist';
 import { staffCustomerName } from '@/lib/phone-order';
+import { TestBadge } from '@/components/test-mode';
 
 const TAG_LABEL: Record<string, string> = {
   MISSING_ITEM: 'Missing item', WRONG_ITEM: 'Wrong item', COLD_FOOD: 'Cold food',
@@ -58,7 +59,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
     <div className="p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="display text-2xl font-semibold flex flex-wrap items-center gap-3">{o.code} <OrderStatusBadge status={o.status} /> {o.source === 'PHONE' && <PhoneBadge />}</h1>
+          <h1 className="display text-2xl font-semibold flex flex-wrap items-center gap-3">{o.code} <TestBadge code={o.code} /> <OrderStatusBadge status={o.status} /> {o.source === 'PHONE' && <PhoneBadge />}</h1>
           <p className="text-sm text-muted-foreground">
             {formatIst(o.placedAt)} · {FULFILLMENT_LABEL[o.fulfillmentType] ?? o.fulfillmentType}
             {o.reservation?.table?.name ? ` · Table ${o.reservation.table.name}` : ''}

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const env = vi.hoisted(() => ({ saved: 'SANDBOX' }));
 vi.mock('@/server/db', () => ({ prisma: {} as any }));
+vi.mock('@/server/payments/mode', () => ({ inTestMode: async () => false }));
 vi.mock('@/server/integrations', () => ({
   getConfigInherited: vi.fn(async (_id: string, provider: string) =>
     provider === 'PHONEPE' ? { config: { clientId: 'a', clientSecret: 'b', env: env.saved }, inherited: false, ownerRestaurantId: 'r1' } : null),

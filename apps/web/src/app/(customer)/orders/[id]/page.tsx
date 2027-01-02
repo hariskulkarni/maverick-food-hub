@@ -7,6 +7,7 @@ import { OrderTrackerClient } from './tracker-client';
 import { moneyBack, refundBankRef, sentAgain } from '@/lib/checkout-helpers';
 import { WALLET_RESTORE_NOTE } from '@/server/order-benefits';
 import { CUSTOMER_ORDER_INCLUDE, withoutUnpaidCodes } from '@/server/customer-order-view';
+import { TestOrderNote } from '@/components/test-mode';
 
 export const metadata = { title: 'Order' };
 
@@ -26,7 +27,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const { moderatedByUserId, moderatedAt, flagReason, replyByUserId, ...feedback } = ((await findFeedbackByOrder(id)) ?? {}) as any;
   const delivered: Date | null =
     (o.assignment as any)?.deliveredAt ?? (o as any).deliveredAt ?? (o.status === 'DELIVERED' ? o.updatedAt : null);
-  const windowEndsAt = delivered ? new Date(delivered.getTime() + FEEDBACK_WINDOW_MS) : null;
+  // A test order is not rated, so its window is already over.
+  const windowEndsAt = o.isTest ? new Date(0) : delivered ? new Date(delivered.getTime() + FEEDBACK_WINDOW_MS) : null;
   // Google review link + tracked token (if a review ask exists) for the
   // post-delivery "Review us on Google" block — shown the same at every rating.
   // Resolved up front so the block appears when the live tracker flips to DELIVERED.
@@ -48,24 +50,27 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   ]);
 
   return (
-    <OrderTrackerClient
-      order={JSON.parse(JSON.stringify(withoutUnpaidCodes(o)))}
-      // providerData stays on the server; only the bank reference goes to the browser.
-      refunds={refunds.filter((r) => !sentAgain(r, refunds)).map((r) => ({
-        id: r.id,
-        amount: Number(r.amount),
-        destination: r.destination,
-        status: r.status,
-        createdAt: r.createdAt.toISOString(),
-        bankRef: refundBankRef(r.providerData)
-      }))}
-      noRefund={moneyBack(payments, refunds) === 'NOT_REFUNDED'}
-      returned={{ wallet: Number(walletBack?.amount ?? 0), points: pointsBack?.points ?? 0 }}
-      existingFeedback={feedback.id ? JSON.parse(JSON.stringify(feedback)) : null}
-      deliveredAt={delivered ? delivered.toISOString() : null}
-      feedbackWindowEndsAt={windowEndsAt ? windowEndsAt.toISOString() : null}
-      googleReviewUrl={google.url}
-      reviewToken={reviewRequest?.token ?? null}
-    />
+    <>
+      {o.isTest && <div className="container max-w-4xl pt-4"><TestOrderNote /></div>}
+      <OrderTrackerClient
+        order={JSON.parse(JSON.stringify(withoutUnpaidCodes(o)))}
+        // providerData stays on the server; only the bank reference goes to the browser.
+        refunds={refunds.filter((r) => !sentAgain(r, refunds)).map((r) => ({
+          id: r.id,
+          amount: Number(r.amount),
+          destination: r.destination,
+          status: r.status,
+          createdAt: r.createdAt.toISOString(),
+          bankRef: refundBankRef(r.providerData)
+        }))}
+        noRefund={moneyBack(payments, refunds) === 'NOT_REFUNDED'}
+        returned={{ wallet: Number(walletBack?.amount ?? 0), points: pointsBack?.points ?? 0 }}
+        existingFeedback={feedback.id ? JSON.parse(JSON.stringify(feedback)) : null}
+        deliveredAt={delivered ? delivered.toISOString() : null}
+        feedbackWindowEndsAt={windowEndsAt ? windowEndsAt.toISOString() : null}
+        googleReviewUrl={o.isTest ? null : google.url}
+        reviewToken={reviewRequest?.token ?? null}
+      />
+    </>
   );
 }

@@ -16,9 +16,10 @@ const minutesBetween = (from: Date, to: Date) => (to.getTime() - from.getTime())
  */
 export async function addDeliveryExtras(tx: Prisma.TransactionClient, a: RiderAssignment, deliveredAt: Date): Promise<number> {
   const trips = (since: Date) =>
-    tx.riderAssignment.count({ where: { riderId: a.riderId, status: 'DELIVERED', deliveredAt: { gte: since }, id: { not: a.id } } });
+    tx.riderAssignment.count({ where: { riderId: a.riderId, status: 'DELIVERED', deliveredAt: { gte: since }, id: { not: a.id }, order: { isTest: false } } });
   const { rule } = await getEffectivePayoutRule(a.riderId, a.assignedAt, tx);
   const order = await tx.order.findUniqueOrThrow({ where: { id: a.orderId }, include: { branch: true, address: true } });
+  if (order.isTest) return 0;
   // The arrival is measured from the rider's location, not from the "I'm here" button.
   const arrival = await tx.riderArrival.findUnique({ where: { orderId_phase: { orderId: a.orderId, phase: 'pickup' } } });
   // An order can change hands: this rider waits from their own assignment on.
@@ -46,7 +47,8 @@ export async function addDeliveryExtras(tx: Prisma.TransactionClient, a: RiderAs
 /** The order was cancelled with the food already on the road: replace the trip's pay with the cancellation share. */
 export async function payCancelledTrip(tx: Prisma.TransactionClient, a: RiderAssignment): Promise<void> {
   const { rule } = await getEffectivePayoutRule(a.riderId, a.assignedAt, tx);
-  const pay = cancelledTripPay(rule);
+  const { isTest } = await tx.order.findUniqueOrThrow({ where: { id: a.orderId }, select: { isTest: true } });
+  const pay = isTest ? 0 : cancelledTripPay(rule);
   await tx.riderAssignment.update({
     where: { id: a.id },
     data: { baseEarningsAmt: pay, bonusAmt: 0, tipAmt: 0, earningsAmt: pay, cancelPaidAt: pay > 0 ? new Date() : null },

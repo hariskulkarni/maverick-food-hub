@@ -537,7 +537,7 @@ describe('keys', () => {
     vi.stubEnv('RAZORPAY_KEY_SECRET', parent.secret);
     vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'w');
     await prisma.integrationCredential.update({ where: { restaurantId_provider: { restaurantId: child.id, provider: 'RAZORPAY' } }, data: { configEncrypted: 'garbage' } });
-    expect(await resolveRazorpayForNew(child.id)).toBeNull();
+    expect(await resolveRazorpayForNew(child.id, false)).toBeNull();
     expect(await checkoutGateway(child.id)).toBeNull();
     vi.stubEnv('NODE_ENV', 'production'); // elsewhere the mock gateway steps in
     await expect(startOnlinePayment((await newOrder(child)).id)).rejects.toMatchObject({ status: 503 });
@@ -545,16 +545,16 @@ describe('keys', () => {
     vi.stubEnv('NODE_ENV', 'test');
     // Disconnected on purpose means "use the parent's".
     await disconnect(child.id, 'RAZORPAY');
-    expect((await resolveRazorpayForNew(child.id))?.ownerId).toBe(parent.id);
+    expect((await resolveRazorpayForNew(child.id, false))?.ownerId).toBe(parent.id);
   });
 
   it('a failed key test leaves the working keys in place; no webhook secret, no saving', async () => {
     const s = await shop();
     const bad = await testAndSave(s.id, 'RAZORPAY', { keyId: 'rzp_test_nope', keySecret: 'nope', webhookSecret: 'x' }).catch((e) => e);
     expect(JSON.stringify(bad)).not.toContain('CONNECTED');
-    expect((await resolveRazorpayForNew(s.id))?.creds.keyId).toBe(s.keyId);
+    expect((await resolveRazorpayForNew(s.id, false))?.creds.keyId).toBe(s.keyId);
     await testAndSave(s.id, 'RAZORPAY', { keyId: s.keyId, keySecret: s.secret, webhookSecret: '' }).catch(() => {});
-    expect((await resolveRazorpayForNew(s.id))?.webhookSecrets[0]).toBe(s.hook);
+    expect((await resolveRazorpayForNew(s.id, false))?.webhookSecrets[0]).toBe(s.hook);
   });
 });
 

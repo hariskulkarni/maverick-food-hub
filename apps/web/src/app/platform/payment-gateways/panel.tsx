@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/select';
 import { IntegrationsSection } from '../../admin/settings/integrations-section';
 import { RazorpayModes } from '@/components/razorpay/modes';
+import { PaymentModeCard } from './payment-mode-card';
 import { CreditCard, CornerDownRight, Info } from 'lucide-react';
 import { reportApiError } from '@/lib/api-error';
 
@@ -23,6 +24,14 @@ export function PaymentGatewaysPanel({ demo }: { demo: boolean }) {
   const [restaurants, setRestaurants] = useState<Row[]>([]);
   const [selected, setSelected] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  /** Counted up by "Test keys" in the mode card: opens that restaurant on its test tab. */
+  const [testKeys, setTestKeys] = useState(0);
+
+  function openTestKeys(id: string) {
+    setSelected(id);
+    setTestKeys((n) => n + 1);
+    requestAnimationFrame(() => document.getElementById('razorpay-setup')?.scrollIntoView());
+  }
 
   useEffect(() => {
     (async () => {
@@ -60,10 +69,12 @@ export function PaymentGatewaysPanel({ demo }: { demo: boolean }) {
         </div>
       </div>
 
+      <PaymentModeCard demo={demo} onTestKeys={openTestKeys} />
+
       <Card>
         <CardContent className="p-5 space-y-3">
           <label className="text-xs font-medium">Restaurant</label>
-          <Select value={selected} onValueChange={setSelected}>
+          <Select value={selected} onValueChange={(id) => { setSelected(id); setTestKeys(0); }}>
             <SelectTrigger className="max-w-md">
               <SelectValue placeholder={loading ? 'Loading…' : 'Choose a restaurant'} />
             </SelectTrigger>
@@ -103,7 +114,7 @@ export function PaymentGatewaysPanel({ demo }: { demo: boolean }) {
       {selected && (
         <>
           <section id="razorpay-setup" aria-label="Razorpay setup" className="scroll-mt-20">
-            <RazorpayModes demo={demo} key={selected} restaurantId={selected} scope="platform" />
+            <RazorpayModes demo={demo} key={`${selected}.${testKeys}`} start={testKeys ? 'test' : 'live'} restaurantId={selected} scope="platform" />
           </section>
           <section id="gateways" aria-label="Payment gateways" className="scroll-mt-20">
             <IntegrationsSection key={selected} restaurantId={selected} only={['PHONEPE', 'RAZORPAY']} />

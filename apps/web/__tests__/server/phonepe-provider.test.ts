@@ -27,6 +27,7 @@ vi.mock('@/server/payments/phonepe-api', async (importOriginal) => {
   return { ...actual, ...api };
 });
 vi.mock('@/server/integrations', () => integrations);
+vi.mock('@/server/payments/mode', () => ({ inTestMode: async () => false }));
 vi.mock('@/lib/brand', () => ({ brand: { name: 'Flavrly', url: 'https://flavrly.test' } }));
 
 import {

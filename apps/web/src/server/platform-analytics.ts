@@ -7,7 +7,7 @@ import { ACTIVE_RIDER, ONLINE_RIDER, RATING_COUNT, earnedRating } from './active
 import { prisma } from './db';
 import { EXISTING_ACCOUNT } from './erase-customer';
 import { PLATFORM_RESTAURANT_ID } from './2fa';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
@@ -19,10 +19,10 @@ export async function platformKpis() {
     prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER' } }),
     prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.riderProfile.count({ where: ONLINE_RIDER }),
-    prisma.order.count({ where: { placedAt: { gte: since30 }, status: REVENUE_STATUS_FILTER } }),
-    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: since30 }, status: REVENUE_STATUS_FILTER } }),
-    prisma.order.count({ where: { placedAt: { gte: istStartOfDay() }, status: REVENUE_STATUS_FILTER } }),
-    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: istStartOfDay() }, status: REVENUE_STATUS_FILTER } })
+    prisma.order.count({ where: { placedAt: { gte: since30 }, ...REVENUE_ORDER } }),
+    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: since30 }, ...REVENUE_ORDER } }),
+    prisma.order.count({ where: { placedAt: { gte: istStartOfDay() }, ...REVENUE_ORDER } }),
+    prisma.order.aggregate({ _sum: { total: true }, where: { placedAt: { gte: istStartOfDay() }, ...REVENUE_ORDER } })
   ]);
   return {
     restaurants, pending, customers, riders, online,
@@ -36,7 +36,7 @@ export async function platformKpis() {
 export async function gmvSeries(days = 30) {
   const keys = lastIstDayKeys(days);
   const rows = await prisma.order.findMany({
-    where: { placedAt: { gte: istStartOfDay(keys[0]) }, status: REVENUE_STATUS_FILTER },
+    where: { placedAt: { gte: istStartOfDay(keys[0]) }, ...REVENUE_ORDER },
     select: { placedAt: true, total: true }
   });
   const buckets = new Map(keys.map((k) => [k, 0]));
@@ -53,7 +53,7 @@ export async function topRestaurants(limit = 10) {
     by: ['branchId'],
     _sum: { total: true },
     _count: { _all: true },
-    where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER },
+    where: { placedAt: { gte: since }, ...REVENUE_ORDER },
     orderBy: { _sum: { total: 'desc' } },
     take: limit
   });
@@ -75,7 +75,7 @@ export async function topProducts(limit = 10) {
   const rows = await prisma.orderItem.groupBy({
     by: ['name'],
     _sum: { quantity: true },
-    where: { order: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER } },
+    where: { order: { placedAt: { gte: since }, ...REVENUE_ORDER } },
     orderBy: { _sum: { quantity: 'desc' } },
     take: limit
   });
@@ -84,7 +84,7 @@ export async function topProducts(limit = 10) {
 
 export async function peakHours() {
   const since = daysAgo(14);
-  const rows = await prisma.order.findMany({ where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER }, select: { placedAt: true } });
+  const rows = await prisma.order.findMany({ where: { placedAt: { gte: since }, ...REVENUE_ORDER }, select: { placedAt: true } });
   const buckets = new Array(24).fill(0);
   for (const r of rows) buckets[istHour(r.placedAt)]++;
   return buckets.map((count, hour) => ({ hour, count }));
@@ -96,7 +96,7 @@ export async function paymentSplit() {
     by: ['paymentMethod'],
     _sum: { total: true },
     _count: { _all: true },
-    where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER }
+    where: { placedAt: { gte: since }, ...REVENUE_ORDER }
   });
   return rows.map((r) => ({ method: r.paymentMethod, count: r._count._all, gmv: Number(r._sum.total ?? 0) }));
 }
@@ -118,7 +118,7 @@ export async function spendDistribution() {
   // Bucketize order totals to a histogram
   const since = daysAgo(30);
   const rows = await prisma.order.findMany({
-    where: { placedAt: { gte: since }, status: REVENUE_STATUS_FILTER },
+    where: { placedAt: { gte: since }, ...REVENUE_ORDER },
     select: { total: true }
   });
   const buckets = [

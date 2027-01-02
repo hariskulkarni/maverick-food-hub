@@ -40,7 +40,7 @@ async function* orderBatches<T extends Record<string, unknown>>(branchIds: strin
   let cursor: string | undefined;
   for (;;) {
     const batch = await prisma.order.findMany({
-      where: { branchId: { in: branchIds }, placedAt: { gte: range.from, lte: range.to } },
+      where: { branchId: { in: branchIds }, isTest: false, placedAt: { gte: range.from, lte: range.to } },
       select: { ...select, id: true },
       orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
       take: EXPORT_BATCH,
@@ -83,7 +83,7 @@ export function ordersCsvStream(branchIds: string[], range: ExportRange): Readab
 export class ExportTooLargeError extends Error {}
 
 export async function ordersToXlsx(branchIds: string[], range: ExportRange, owner?: string): Promise<Buffer> {
-  const total = await prisma.order.count({ where: { branchId: { in: branchIds }, placedAt: { gte: range.from, lte: range.to } } });
+  const total = await prisma.order.count({ where: { branchId: { in: branchIds }, isTest: false, placedAt: { gte: range.from, lte: range.to } } });
   if (total > XLSX_MAX_ROWS) throw new ExportTooLargeError(`That range has ${total} orders — pick a shorter range or download CSV.`);
   const wb = newWorkbook();
   const ws = wb.addWorksheet('Orders');
@@ -116,6 +116,7 @@ const IST_STAMP: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit
 
 type Num = { toString(): string } | number;
 export interface InvoiceOrder {
+  isTest?: boolean;
   subtotal: Num; taxAmount: Num; deliveryFee: Num; packagingFee: Num; discountAmount: Num;
   walletApplied: Num; loyaltyApplied: Num; signupBonusApplied: Num; reservationDepositApplied: Num; total: Num;
   branch: { name: string; line1: string; city: string; state: string | null; postalCode: string; fssaiLicenseNumber: string | null; taxRatePct: number;
@@ -153,7 +154,7 @@ export function invoiceContent(o: InvoiceOrder): { title: string; seller: string
   const gap = clampTwo(total - lines.reduce((s, [, amount]) => s + amount, 0));
   if (gap !== 0) lines.push(['Other adjustment', gap]);
   return {
-    title: gstin ? 'Tax invoice' : 'Bill of supply / receipt',
+    title: o.isTest ? 'Test order: not a bill' : gstin ? 'Tax invoice' : 'Bill of supply / receipt',
     seller: [
       restaurant.legalName?.trim() ? `Legal name: ${restaurant.legalName.trim()}` : '',
       `${o.branch.line1}, ${o.branch.city}, ${[o.branch.state, o.branch.postalCode].filter(Boolean).join(' ')}`,

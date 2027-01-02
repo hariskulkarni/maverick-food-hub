@@ -17,6 +17,7 @@ import { ReorderButton } from './reorder-button';
 import { FeedbackBanner } from './feedback-banner';
 import { FeedbackDialog, type FeedbackLite } from './feedback-dialog';
 import { MessageSquarePlus, MessageSquareText, Lock } from 'lucide-react';
+import { TestBadge } from '@/components/test-mode';
 
 export interface OrderRow {
   id: string;
@@ -29,6 +30,7 @@ export interface OrderRow {
   payment: string;
   items: { id: string; name: string; quantity: number }[];
   deliveredAt: string | null;
+  isTest: boolean;
   feedback: FeedbackLite | null;
 }
 
@@ -63,10 +65,11 @@ export function OrdersClient({ orders }: { orders: OrderRow[] }) {
             <Card key={o.id}>
               <CardContent className="p-5 flex flex-wrap items-center gap-4">
                 <div className="flex-1 min-w-[200px]">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/orders/${o.id}`} className="font-semibold hover:text-primary">
                       {o.code}
                     </Link>
+                    <TestBadge code={o.code} />
                     <OrderStatusBadge status={o.status} fulfillmentType={o.fulfillmentType} />
                   </div>
                   <div className="text-sm font-medium mt-1" translate="no">{o.restaurantName}</div>
@@ -142,6 +145,7 @@ function FeedbackCTA({ order, onClick }: { order: OrderRow; onClick: () => void 
 }
 
 function isWindowClosed(order: OrderRow): boolean {
+  if (order.isTest) return true; // a test order is not rated
   if (order.feedback) {
     return new Date(order.feedback.windowEndsAt).getTime() < Date.now();
   }

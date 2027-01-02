@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 import { requireAdminReportScope } from '@/server/reports/admin-branch';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { splitPgPaymentModes } from '@/server/payment-mode-label';
@@ -15,7 +15,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const where: Prisma.OrderWhereInput = {
     branchId: { in: branchIds },
     placedAt: { gte: from, lte: to },
-    status: REVENUE_STATUS_FILTER
+    ...REVENUE_ORDER
   };
   const rows = await prisma.order.groupBy({
     by: ['paymentMethod'],

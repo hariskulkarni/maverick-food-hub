@@ -91,7 +91,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
         }),
     branchIds.length === 0
       ? Promise.resolve(0)
-      : prisma.order.count({ where: { customerId: userId, branchId: { in: branchIds }, status: REVENUE_STATUS_FILTER } }),
+      : prisma.order.count({ where: { customerId: userId, branchId: { in: branchIds }, isTest: false, status: REVENUE_STATUS_FILTER } }),
     branchIds.length === 0
       ? Promise.resolve([] as Array<{ menuItemId: string | null; _sum: { quantity: number | null } }>)
       : prisma.orderItem.groupBy({
@@ -99,7 +99,7 @@ export default async function CustomerMePage({ params }: { params: Promise<{ slu
           _sum: { quantity: true },
           where: {
             menuItemId: { not: null },
-            order: { customerId: userId, branchId: { in: branchIds }, status: REVENUE_STATUS_FILTER }
+            order: { customerId: userId, branchId: { in: branchIds }, isTest: false, status: REVENUE_STATUS_FILTER }
           },
           orderBy: { _sum: { quantity: 'desc' } },
           take: 4

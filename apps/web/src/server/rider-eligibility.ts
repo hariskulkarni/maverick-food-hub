@@ -45,7 +45,7 @@ export async function activeAssignmentCount(riderId: string): Promise<number> {
 
 export async function checkRiderEligibility(
   riderId: string,
-  order: OrderWithRestaurant & { id?: string; paymentMethod?: PaymentMethod | null; total?: Prisma.Decimal | number },
+  order: OrderWithRestaurant & { id?: string; paymentMethod?: PaymentMethod | null; total?: Prisma.Decimal | number; isTest?: boolean },
   opts: EligibilityOpts = {},
 ): Promise<Eligibility> {
   const rider = await prisma.riderProfile.findUnique({
@@ -114,8 +114,8 @@ export async function checkRiderEligibility(
   }
 
   // A dedicated rider hands the cash to the restaurant, so Flavrly never
-  // reconciles it and a limit here would block them for good.
-  if (order.paymentMethod === PaymentMethod.COD && rider.riderType !== 'DEDICATED') {
+  // reconciles it and a limit here would block them for good. Cash of a test order is not real.
+  if (order.paymentMethod === PaymentMethod.COD && rider.riderType !== 'DEDICATED' && !order.isTest) {
     const cod = await codLimitAllows(prisma, rider.id, Number(order.total ?? 0), order.id);
     if (!cod.ok) {
       return {
