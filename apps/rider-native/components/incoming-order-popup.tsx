@@ -2,10 +2,9 @@
  * IncomingOrderPopup — full-screen, attention-grabbing modal that appears the
  * moment a brand-new pool order lands while the rider is online.
  *
- * Visceral feedback stack:
- *   - Plays a sound + vibrates (via useOrderSound) on mount
- *   - Slides up from the bottom (Animated, no extra deps)
- *   - Semi-transparent backdrop dims the rest of the app
+ *   - Plays the alarm sound the rider chose + vibrates (via useOrderSound)
+ *   - Slides up from the bottom (stands still with reduced motion)
+ *   - Semi-transparent backdrop dims the rest of the app; only the buttons close it
  *   - Auto-dismisses after 20s if untouched
  *
  * Mounted at the (app) layout level so it floats over every tab regardless of
@@ -17,15 +16,18 @@ import {
   Animated,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
   Easing,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { rupees } from '../lib/money';
-import { colors, spacing, radius, font, shadow } from '../lib/theme';
+import { colors, spacing, radius, font, shadow, TOUCH } from '../lib/theme';
 import { useOrderSound } from '../lib/use-order-sound';
+import { useTapGuard } from '../lib/use-tap-guard';
 
 export interface IncomingOrderPopupOrder {
   id: string;
@@ -48,7 +50,10 @@ const AUTO_DISMISS_MS = 20_000;
 
 export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props) {
   const slide = useRef(new Animated.Value(0)).current;
-  const sound = useOrderSound();
+  const still = useReducedMotion();
+  const shownId = visible && order ? order.id : null;
+  useOrderSound(shownId);
+  const guard = useTapGuard(shownId);
 
   // Drive the slide-up + sound/vibration whenever a new order becomes visible.
   useEffect(() => {
@@ -57,11 +62,9 @@ export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props)
       return;
     }
 
-    sound.playNewOrder();
-
     Animated.timing(slide, {
       toValue: 1,
-      duration: 320,
+      duration: still ? 0 : 320,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -71,8 +74,7 @@ export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props)
     }, AUTO_DISMISS_MS);
 
     return () => clearTimeout(timer);
-    // sound is stable across renders (hook returns stable callbacks); we only
-    // want to re-trigger when the order identity changes.
+    // Only another order starts it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, order?.id]);
 
@@ -92,20 +94,17 @@ export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props)
       statusBarTranslucent
     >
       <View style={styles.backdrop}>
-        {/* Tap the backdrop to dismiss — same as pressing DISMISS. */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} />
-
         <Animated.View
           style={[styles.cardWrap, { transform: [{ translateY }] }]}
         >
-          <View style={styles.card}>
+          <ScrollView style={styles.card} contentContainerStyle={styles.cardInner} accessibilityViewIsModal accessibilityLiveRegion="assertive">
             <View style={styles.header}>
               <View style={styles.iconBadge}>
                 <Ionicons name="flash" size={20} color={colors.white} />
               </View>
               <View style={styles.headerText}>
                 <Text style={styles.headline}>New order ready</Text>
-                <Text style={styles.subhead} numberOfLines={1}>
+                <Text style={styles.subhead}>
                   Tap VIEW ORDER to claim it
                 </Text>
               </View>
@@ -146,7 +145,8 @@ export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props)
 
             <View style={styles.actions}>
               <Pressable
-                onPress={onDismiss}
+                onPress={() => guard(onDismiss)}
+                accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.btn,
                   styles.btnGhost,
@@ -156,7 +156,8 @@ export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props)
                 <Text style={styles.btnGhostText}>DISMISS</Text>
               </Pressable>
               <Pressable
-                onPress={onView}
+                onPress={() => guard(onView)}
+                accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.btn,
                   styles.btnPrimary,
@@ -167,7 +168,7 @@ export function IncomingOrderPopup({ visible, order, onView, onDismiss }: Props)
                 <Text style={styles.btnPrimaryText}>VIEW ORDER</Text>
               </Pressable>
             </View>
-          </View>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -188,7 +189,7 @@ function Row({
       <Ionicons name={icon} size={18} color={colors.primaryText} />
       <View style={styles.rowText}>
         <Text style={styles.rowLabel}>{label}</Text>
-        <Text style={styles.rowValue} numberOfLines={1}>
+        <Text style={styles.rowValue} numberOfLines={2}>
           {value}
         </Text>
       </View>
@@ -203,17 +204,19 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   cardWrap: {
+    maxHeight: '92%',
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.xl,
   },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    padding: spacing.lg,
     borderWidth: 1,
     borderColor: colors.primary,
+    flexGrow: 0,
     ...shadow.card,
   },
+  cardInner: { padding: spacing.lg },
 
   header: {
     flexDirection: 'row',
@@ -244,7 +247,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.pill,
-    maxWidth: 110,
+    maxWidth: '40%',
   },
   codePillText: {
     fontSize: font.size.xs,
@@ -261,8 +264,7 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1 },
   rowLabel: {
-    fontSize: 10,
-    letterSpacing: 1,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.textMuted,
   },
@@ -284,8 +286,7 @@ const styles = StyleSheet.create({
   metaCell: { flex: 1, alignItems: 'center' },
   metaDivider: { width: 1, height: 28, backgroundColor: colors.border },
   metaLabel: {
-    fontSize: 10,
-    letterSpacing: 1,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.textMuted,
   },
@@ -309,11 +310,13 @@ const styles = StyleSheet.create({
   },
   btn: {
     flex: 1,
+    minHeight: TOUCH + 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs + 2,
-    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
     borderRadius: radius.md,
   },
   btnGhost: {
@@ -323,17 +326,19 @@ const styles = StyleSheet.create({
   },
   btnGhostPressed: { backgroundColor: colors.bg },
   btnGhostText: {
-    fontSize: font.size.sm,
+    fontSize: font.size.md,
     fontWeight: font.weight.bold,
     color: colors.textMuted,
-    letterSpacing: 1,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   btnPrimary: { backgroundColor: colors.primary },
   btnPrimaryPressed: { backgroundColor: colors.primaryDark },
   btnPrimaryText: {
-    fontSize: font.size.sm,
+    fontSize: font.size.md,
     fontWeight: font.weight.bold,
     color: colors.white,
-    letterSpacing: 1,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });

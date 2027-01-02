@@ -3,7 +3,7 @@
  *
  * Shown when the dispatcher has invited this rider to batch a new order onto
  * their current trip. The modal:
- *   - Pops with a strong scale-in animation + 3 short vibration pulses
+ *   - Pops in (stands still with reduced motion), with the alarm sound the rider chose + vibration
  *   - Counts down a big circular ring from 15s → 0; ring turns red below 5s
  *   - Shows: extra earnings (BIG ₹), detour distance, pickup ETA
  *   - Auto-declines silently when the timer hits 0
@@ -15,13 +15,16 @@ import {
   Animated,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
-  Vibration,
   View,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, font, radius, spacing, shadow } from '../lib/theme';
+import { colors, font, radius, spacing, shadow, TOUCH } from '../lib/theme';
+import { useOrderSound } from '../lib/use-order-sound';
+import { useTapGuard } from '../lib/use-tap-guard';
 import type { BatchInvitation } from '../lib/api';
 
 interface Props {
@@ -33,7 +36,6 @@ interface Props {
 
 const RING_SIZE = 120;
 const RING_THICKNESS = 10;
-const VIBRATION_PATTERN = [0, 300, 100, 300, 100, 300];
 
 export function BatchInvitationModal({
   visible,
@@ -41,13 +43,17 @@ export function BatchInvitationModal({
   onAccept,
   onDecline,
 }: Props) {
+  const still = useReducedMotion();
+  const shownId = visible && invitation ? invitation.id : null;
+  useOrderSound(shownId);
+  const guard = useTapGuard(shownId);
   // Pop-in scale animation drives both the modal entrance and the ring's
   // "drawing in" feel. Starts at 0.6 and springs to 1.0.
   const scale = useRef(new Animated.Value(0.6)).current;
   // Local countdown: re-seeded every time a fresh invitation appears.
   const [secondsLeft, setSecondsLeft] = useState(15);
-  // The invitation id we last fired the vibrate / animation for — prevents a
-  // re-render from re-vibrating on every secondsLeft tick.
+  // The invitation id we last fired the animation for — prevents a
+  // re-render from animating again on every secondsLeft tick.
   const lastFiredIdRef = useRef<string | null>(null);
 
   // Total window (for ring progress). Server stamps invitedAt/expiresAt so
@@ -63,19 +69,10 @@ export function BatchInvitationModal({
     }
 
     if (lastFiredIdRef.current !== invitation.id) {
-      // Fresh invitation — kick off the entry animation + vibration once.
+      // Fresh invitation — kick off the entry animation once.
       lastFiredIdRef.current = invitation.id;
-      try {
-        Vibration.vibrate(VIBRATION_PATTERN);
-      } catch {
-        /* swallow */
-      }
-      Animated.spring(scale, {
-        toValue: 1,
-        useNativeDriver: true,
-        friction: 6,
-        tension: 90,
-      }).start();
+      if (still) scale.setValue(1);
+      else Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 6, tension: 90 }).start();
 
       const total = Math.max(
         1,
@@ -92,7 +89,7 @@ export function BatchInvitationModal({
       // and client agree.
       setSecondsLeft(Math.max(0, invitation.secondsLeft));
     }
-  }, [visible, invitation, scale]);
+  }, [visible, invitation, scale, still]);
 
   // Per-second client-side countdown. The poll only ticks every 3s, so this
   // gives the rider a smooth 1Hz number to look at between server checks.
@@ -129,6 +126,7 @@ export function BatchInvitationModal({
     >
       <View style={styles.backdrop}>
         <Animated.View style={[styles.card, { transform: [{ scale }] }]}>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.cardInner} accessibilityViewIsModal>
           <View style={styles.headerRow}>
             <Ionicons name="flash" size={18} color={colors.primaryText} />
             <Text style={styles.eyebrow}>Quick batch offer</Text>
@@ -143,10 +141,10 @@ export function BatchInvitationModal({
           <View style={styles.ringWrap}>
             <CountdownRing color={ringColor} progress={progress} />
             <View style={styles.ringCenter} pointerEvents="none">
-              <Text style={[styles.ringNum, isUrgent && { color: colors.dangerText }]}>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.ringNum, isUrgent && { color: colors.dangerText }]}>
                 {secondsLeft}
               </Text>
-              <Text style={styles.ringLabel}>seconds</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.ringLabel}>seconds</Text>
             </View>
           </View>
 
@@ -176,7 +174,8 @@ export function BatchInvitationModal({
 
           <View style={styles.actions}>
             <Pressable
-              onPress={() => onDecline(invitation.id)}
+              onPress={() => guard(() => onDecline(invitation.id))}
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.btn,
                 styles.declineBtn,
@@ -186,7 +185,8 @@ export function BatchInvitationModal({
               <Text style={styles.declineLabel}>Decline</Text>
             </Pressable>
             <Pressable
-              onPress={() => onAccept(invitation.id)}
+              onPress={() => guard(() => onAccept(invitation.id))}
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.btn,
                 styles.acceptBtn,
@@ -196,6 +196,7 @@ export function BatchInvitationModal({
               <Text style={styles.acceptLabel}>Accept</Text>
             </Pressable>
           </View>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -282,12 +283,13 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 380,
+    maxHeight: '96%',
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    padding: spacing.lg,
-    alignItems: 'center',
     ...shadow.card,
   },
+  scroll: { flexGrow: 0 },
+  cardInner: { padding: spacing.lg, alignItems: 'center' },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -298,8 +300,6 @@ const styles = StyleSheet.create({
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.primaryText,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
   },
   title: {
     fontSize: font.size.xl,
@@ -332,11 +332,9 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   ringLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.semibold,
     color: colors.textMuted,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
   },
   earningsBlock: {
     marginTop: spacing.md,
@@ -346,7 +344,6 @@ const styles = StyleSheet.create({
     fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.successText,
-    letterSpacing: 1.5,
   },
   earningsAmount: {
     fontSize: 48,
@@ -384,7 +381,8 @@ const styles = StyleSheet.create({
   },
   btn: {
     flex: 1,
-    paddingVertical: 14,
+    minHeight: TOUCH + 8,
+    padding: spacing.sm,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
