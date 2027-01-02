@@ -26,6 +26,7 @@ import {
   type Assignment,
   type EarningsSummary,
 } from '../../lib/api';
+import { LoadError } from '../../components/load-error';
 import { colors, spacing, radius, font } from '../../lib/theme';
 import { orderHold } from '../../lib/order-hold';
 import { IST } from '../../lib/ist';
@@ -107,7 +108,7 @@ function buildFeed(
       when: r.deliveredAt,
       amount: r.earnings,
       icon: 'checkmark-circle',
-      iconColor: colors.success,
+      iconColor: colors.successText,
     });
   }
 
@@ -126,12 +127,12 @@ export default function ActivityScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const [assignments, earnings] = await Promise.all([
         api.assignments(),
         api.earnings(),
       ]);
+      setError(null);
       setFeed(buildFeed(assignments, earnings));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your activity.');
@@ -161,7 +162,7 @@ export default function ActivityScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       </SafeAreaView>
     );
@@ -181,9 +182,11 @@ export default function ActivityScreen() {
         }
       >
         <Text style={styles.title}>Activity</Text>
-        {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+        {error && feed.length > 0 ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
-        {feed.length === 0 ? (
+        {error && feed.length === 0 ? (
+          <LoadError message={error} onRetry={load} />
+        ) : feed.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons name="receipt-outline" size={32} color={colors.textMuted} />
             <Text style={styles.emptyTitle}>Nothing here yet</Text>

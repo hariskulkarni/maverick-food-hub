@@ -154,7 +154,7 @@ export function PlaceSearch({
           ) : null}
           <View style={styles.actions}>
             <Pressable style={styles.navBtn} onPress={() => void navigate(place)} accessibilityRole="button">
-              <Ionicons name="navigate" size={18} color={colors.card} />
+              <Ionicons name="navigate" size={18} color={colors.white} />
               <Text style={styles.navText}>Google Maps</Text>
             </Pressable>
             <Pressable
@@ -223,7 +223,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.primary,
   },
-  navText: { color: colors.card, fontSize: font.size.md, fontWeight: font.weight.bold },
+  navText: {
+    fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.white },
   shareBtn: {
     flexDirection: 'row',
     alignItems: 'center',

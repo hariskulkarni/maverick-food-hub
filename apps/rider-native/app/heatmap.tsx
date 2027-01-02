@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { dispatch, type HeatmapPoint, type DemandIntensity } from '../lib/api-dispatch';
 import { ApiError } from '../lib/api';
@@ -33,7 +34,7 @@ import { ScreenHeader } from '../components/screen-header';
 /** Chip colour treatment for each intensity band. */
 const INTENSITY_CHIP: Record<DemandIntensity, { bg: string; fg: string; label: string }> = {
   HIGH: { bg: colors.primarySoft, fg: colors.primaryText, label: 'High' },
-  MEDIUM: { bg: '#fdf4e3', fg: colors.warningText, label: 'Medium' },
+  MEDIUM: { bg: colors.warningSoft, fg: colors.warningText, label: 'Medium' },
   LOW: { bg: colors.bg, fg: colors.textMuted, label: 'Low' },
 };
 
@@ -53,7 +54,7 @@ function HotspotRow({ point, rank }: { point: HeatmapPoint; rank: number }) {
         <Text style={styles.rankText}>{rank}</Text>
       </View>
       <View style={styles.hotspotBody}>
-        <Text style={styles.hotspotName} numberOfLines={1}>
+        <Text style={styles.hotspotName}>
           {point.name}
         </Text>
         <Text style={styles.hotspotMeta}>
@@ -101,9 +102,9 @@ export default function HeatmapScreen() {
   }, []);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const res = await dispatch.heatmap();
+      setError(null);
       setPoints(res.points);
       setTotalOpen(res.totalOpen);
     } catch (e) {
@@ -138,7 +139,7 @@ export default function HeatmapScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -159,10 +160,10 @@ export default function HeatmapScreen() {
               ? `${totalOpen} open order${totalOpen === 1 ? '' : 's'} across ${
                   points.length
                 } hotspot${points.length === 1 ? '' : 's'}`
-              : 'The order pool is quiet right now'}
+              : error ? '' : 'The order pool is quiet right now'}
           </Text>
 
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error && points.length > 0 ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           <View style={styles.searchWrap}>
             <PlaceSearch
@@ -178,7 +179,9 @@ export default function HeatmapScreen() {
           </View>
           <OfflineMapCard rider={rider} />
 
-          {points.length === 0 ? (
+          {error && points.length === 0 ? (
+            <LoadError message={error} onRetry={load} />
+          ) : points.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="map-outline" size={32} color={colors.textMuted} />
               <Text style={styles.emptyTitle}>No demand yet</Text>

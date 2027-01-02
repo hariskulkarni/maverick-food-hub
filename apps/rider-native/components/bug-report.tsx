@@ -189,11 +189,12 @@ const styles = StyleSheet.create({
   preview: { width: 110, height: 170, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border },
   noPicture: { alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
   actions: { justifyContent: 'center' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   actionText: { fontSize: font.size.sm, fontWeight: font.weight.semibold, color: colors.primaryText },
-  input: { minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.card, paddingHorizontal: spacing.sm, color: colors.text, fontSize: font.size.md },
+  input: {
+    borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.card, paddingHorizontal: spacing.sm, color: colors.text, fontSize: font.size.md, minHeight: 48 },
   message: { minHeight: 90, paddingTop: spacing.sm, textAlignVertical: 'top' },
   error: { fontSize: font.size.sm, color: colors.dangerText },
-  send: { height: 50, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs },
+  send: { minHeight: 50, paddingVertical: spacing.xs, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs },
   sendText: { color: colors.white, fontSize: font.size.md, fontWeight: font.weight.bold },
 });

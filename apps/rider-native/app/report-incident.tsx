@@ -24,7 +24,6 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -38,6 +37,7 @@ import {
   type IncidentStatus,
 } from '../lib/api-safety';
 import { ApiError } from '../lib/api';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { ScreenHeader } from '../components/screen-header';
 import { IST } from '../lib/ist';
@@ -58,7 +58,7 @@ const TYPE_LABEL: Record<IncidentType, string> = INCIDENT_TYPES.reduce(
 );
 
 const STATUS_META: Record<IncidentStatus, { label: string; bg: string; fg: string }> = {
-  OPEN: { label: 'Open', bg: '#fdf0e0', fg: colors.warningText },
+  OPEN: { label: 'Open', bg: colors.warningSoft, fg: colors.warningText },
   UNDER_REVIEW: { label: 'Under review', bg: colors.primarySoft, fg: colors.onPrimarySoft },
   RESOLVED: { label: 'Resolved', bg: colors.successSoft, fg: colors.successText },
   CLOSED: { label: 'Closed', bg: colors.successSoft, fg: colors.successText },
@@ -83,13 +83,16 @@ export default function ReportIncidentScreen() {
 
   const [past, setPast] = useState<IncidentReport[]>([]);
   const [pastLoading, setPastLoading] = useState(true);
+  const [pastFailed, setPastFailed] = useState(false);
 
   const loadPast = useCallback(async () => {
     try {
       const res = await safety.incidents();
       setPast(res.incidents);
+      setPastFailed(false);
     } catch {
-      // Past reports are non-critical — leave the list as-is on a network blip.
+      // Keep what is on screen.
+      setPastFailed(true);
     }
   }, []);
 
@@ -246,7 +249,7 @@ export default function ReportIncidentScreen() {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <Text style={styles.intro}>
@@ -260,7 +263,7 @@ export default function ReportIncidentScreen() {
             {INCIDENT_TYPES.map((t) => {
               const selected = type === t.value;
               return (
-                <Pressable
+                <Pressable accessibilityRole="radio" accessibilityState={{ selected }}
                   key={t.value}
                   style={[styles.chip, selected && styles.chipSelected]}
                   onPress={() => setType(t.value)}
@@ -295,7 +298,7 @@ export default function ReportIncidentScreen() {
           {/* Optional photo */}
           <Text style={styles.sectionLabel}>PHOTO (OPTIONAL)</Text>
           {photoUri ? (
-            <Pressable style={styles.photoPreviewWrap} onPress={choosePhoto}>
+            <Pressable accessibilityRole="button" style={styles.photoPreviewWrap} onPress={choosePhoto}>
               <Image source={{ uri: photoUri }} style={styles.photoPreview} />
               <View style={styles.photoOverlay}>
                 <Ionicons name="camera-reverse-outline" size={18} color={colors.white} />
@@ -303,14 +306,14 @@ export default function ReportIncidentScreen() {
               </View>
             </Pressable>
           ) : (
-            <Pressable style={styles.photoButton} onPress={choosePhoto}>
+            <Pressable accessibilityRole="button" style={styles.photoButton} onPress={choosePhoto}>
               <Ionicons name="camera-outline" size={20} color={colors.primaryText} />
               <Text style={styles.photoButtonText}>Add a photo</Text>
             </Pressable>
           )}
 
           {/* Submit */}
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={[styles.submitBtn, submitting && styles.submitBtnDisabled]}
             onPress={confirmSubmit}
             disabled={submitting}
@@ -328,6 +331,8 @@ export default function ReportIncidentScreen() {
             <View style={styles.loadingBox}>
               <ActivityIndicator color={colors.primaryText} />
             </View>
+          ) : pastFailed && past.length === 0 ? (
+            <LoadError message="Could not load your past reports." onRetry={loadPast} />
           ) : past.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>
@@ -402,7 +407,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.border, minHeight: 48,
   },
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: {
@@ -435,7 +440,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.primary,
@@ -474,7 +479,7 @@ const styles = StyleSheet.create({
 
   submitBtn: {
     marginTop: spacing.xl,
-    height: 56,
+    minHeight: 56, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -534,7 +539,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   statusBadgeText: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     letterSpacing: 0.5,
   },
@@ -556,7 +561,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   resolutionLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.successText,
     letterSpacing: 1,

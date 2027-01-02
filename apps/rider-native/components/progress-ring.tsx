@@ -7,7 +7,7 @@
  * Center shows a big `value` and a small `label`.
  */
 import { View, Text, StyleSheet } from 'react-native';
-import { colors, font } from '../lib/theme';
+import { colors, font, spacing } from '../lib/theme';
 
 interface ProgressRingProps {
   /** 0–1; clamped internally. */
@@ -100,7 +100,7 @@ export function ProgressRing({
         <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
           {value}
         </Text>
-        <Text style={styles.label} numberOfLines={1}>
+        <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit>
           {label}
         </Text>
       </View>
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   center: {
     position: 'absolute',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', paddingHorizontal: spacing.sm,
   },
   value: {
     fontSize: font.size.lg,
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   },
   label: {
     marginTop: 2,
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.semibold,
     color: colors.textMuted,
     letterSpacing: 0.5,

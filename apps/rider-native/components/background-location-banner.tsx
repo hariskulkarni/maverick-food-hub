@@ -56,10 +56,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.sm,
     backgroundColor: colors.warning,
   },
   btnPressed: { opacity: 0.85 },
-  btnText: { color: colors.white, fontSize: font.size.sm, fontWeight: font.weight.bold },
+  btnText: { color: colors.white, fontSize: font.size.sm, fontWeight: font.weight.bold, flexShrink: 1 },
 });

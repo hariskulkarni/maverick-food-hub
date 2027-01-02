@@ -20,6 +20,7 @@ import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { payments, type CodResponse, type CodCollection, type CodStatus } from '../lib/api-payments';
 import { rupees } from '../lib/money';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
@@ -43,7 +44,7 @@ interface StatusMeta {
 const STATUS_META: Record<CodStatus, StatusMeta> = {
   PENDING_COLLECTION: {
     label: 'To collect',
-    bg: '#fdf4e3',
+    bg: colors.warningSoft,
     fg: colors.warningText,
     group: 'Still to collect',
     order: 0,
@@ -57,14 +58,14 @@ const STATUS_META: Record<CodStatus, StatusMeta> = {
   },
   PARTIAL_COLLECTED: {
     label: 'Partial',
-    bg: '#fdf4e3',
+    bg: colors.warningSoft,
     fg: colors.warningText,
     group: 'Cash in hand — deposit soon',
     order: 1,
   },
   DEPOSIT_PENDING: {
     label: 'Deposit pending',
-    bg: '#fdf4e3',
+    bg: colors.warningSoft,
     fg: colors.warningText,
     group: 'Cash in hand — deposit soon',
     order: 1,
@@ -91,6 +92,12 @@ const STATUS_META: Record<CodStatus, StatusMeta> = {
     order: 3,
   },
 };
+
+/** The server writes this sentence (RESTAURANT_HAS_CASH) when a dedicated rider gave the cash to the restaurant. */
+const metaOf = (c: CodCollection): StatusMeta =>
+  c.status === 'WAIVED' && c.notes?.includes('The restaurant has this cash.')
+    ? { ...STATUS_META.RECONCILED, label: 'Given to the restaurant' }
+    : STATUS_META[c.status];
 
 interface Section {
   title: string;
@@ -119,9 +126,9 @@ export default function CodTrackerScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await payments.cod());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your COD collections.');
     }
@@ -155,8 +162,10 @@ export default function CodTrackerScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
+      ) : !data ? (
+        <LoadError message={error} onRetry={load} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}
@@ -169,7 +178,7 @@ export default function CodTrackerScreen() {
             />
           }
         >
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           {/* Cash hero */}
           <View style={styles.hero}>
@@ -206,7 +215,7 @@ export default function CodTrackerScreen() {
                 <Text style={styles.sectionLabel}>{section.title.toUpperCase()}</Text>
                 <View style={styles.list}>
                   {section.items.map((c) => {
-                    const meta = STATUS_META[c.status];
+                    const meta = metaOf(c);
                     const shown =
                       c.amountCollected != null ? c.amountCollected : c.amountToCollect;
                     return (
@@ -223,7 +232,7 @@ export default function CodTrackerScreen() {
                             </Text>
                           ) : null}
                           {c.notes ? (
-                            <Text style={styles.rowNotes} numberOfLines={2}>
+                            <Text style={styles.rowNotes}>
                               {c.notes}
                             </Text>
                           ) : null}
@@ -275,7 +284,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   heroLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.white,
     opacity: 0.85,
@@ -366,7 +375,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.pill,
   },
-  statusChipText: { fontSize: 10, fontWeight: font.weight.bold, letterSpacing: 0.4 },
+  statusChipText: { fontSize: font.size.xs, fontWeight: font.weight.bold, letterSpacing: 0.4 },
 
   emptyCard: {
     backgroundColor: colors.card,

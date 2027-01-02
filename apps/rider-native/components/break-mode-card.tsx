@@ -143,7 +143,7 @@ export function BreakModeCard({
             </Text>
           </View>
         </View>
-        <Pressable
+        <Pressable accessibilityRole="button"
           onPress={endBreak}
           disabled={saving}
           style={({ pressed }) => [
@@ -181,7 +181,7 @@ export function BreakModeCard({
         <>
           <View style={styles.chipRow}>
             {DURATIONS.map((mins) => (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={mins}
                 onPress={() => startBreak(mins)}
                 disabled={saving}
@@ -195,12 +195,12 @@ export function BreakModeCard({
               </Pressable>
             ))}
           </View>
-          <Pressable onPress={() => setPicking(false)} disabled={saving} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => setPicking(false)} disabled={saving} style={styles.cancelBtn}>
             <Text style={styles.cancelLink}>Cancel</Text>
           </Pressable>
         </>
       ) : (
-        <Pressable
+        <Pressable accessibilityRole="button"
           onPress={() => setPicking(true)}
           style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}
         >
@@ -221,8 +221,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     ...shadow.card,
   },
-  cardLoading: { alignItems: 'center', justifyContent: 'center', minHeight: 96 },
-  cardOnBreak: { borderColor: colors.warning, backgroundColor: '#fdf4e3' },
+  cardLoading: { alignItems: 'center', justifyContent: 'center', minHeight: 148 },
+  cardOnBreak: { borderColor: colors.warning, backgroundColor: colors.warningSoft },
 
   headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   iconBubble: {
@@ -237,9 +237,8 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.white,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', backgroundColor: colors.card,
   },
   headText: { flex: 1 },
   title: {
@@ -261,7 +260,7 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', gap: spacing.sm },
   durationChip: {
     flex: 1,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
@@ -269,12 +268,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  durationChipPressed: { backgroundColor: colors.primary },
+  durationChipPressed: { opacity: 0.7 },
   durationChipText: {
     fontSize: font.size.sm,
     fontWeight: font.weight.bold,
     color: colors.primaryText,
   },
+  cancelBtn: { minHeight: 48, justifyContent: 'center' },
   cancelLink: {
     fontSize: font.size.sm,
     color: colors.textMuted,
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   },
 
   primaryBtn: {
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',

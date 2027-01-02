@@ -47,7 +47,7 @@ interface NavCardProps {
 
 function NavCard({ icon, title, subtitle, onPress, busy }: NavCardProps) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={({ pressed }) => [styles.navCard, pressed && styles.navCardPressed]}
       onPress={onPress}
       disabled={busy}

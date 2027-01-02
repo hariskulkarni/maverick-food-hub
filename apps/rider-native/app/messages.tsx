@@ -73,7 +73,7 @@ function ThreadRow({
   const unread = conversation?.unreadCount ?? 0;
 
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={({ pressed }) => [
         styles.row,
         pressed && !disabled && styles.rowPressed,
@@ -89,7 +89,7 @@ function ThreadRow({
         <View style={styles.rowTitleLine}>
           <Text
             style={[styles.rowTitle, disabled && styles.rowTitleDisabled]}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {title}
           </Text>
@@ -97,7 +97,7 @@ function ThreadRow({
             <Text style={styles.rowTime}>{fmtWhen(last.createdAt)}</Text>
           ) : null}
         </View>
-        <Text style={styles.rowSubtitle} numberOfLines={1}>
+        <Text style={styles.rowSubtitle} numberOfLines={2}>
           {subtitle}
         </Text>
         <Text
@@ -128,12 +128,12 @@ export default function MessagesScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const [convRes, meRes] = await Promise.all([
         api.conversations(),
         api.me().catch(() => null),
       ]);
+      setError(null);
       setConversations(convRes.conversations);
       if (meRes) setMe(meRes);
     } catch (e) {
@@ -189,7 +189,7 @@ export default function MessagesScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && conversations.length === 0 ? (
         <View style={styles.center}>
@@ -199,7 +199,7 @@ export default function MessagesScreen() {
             color={colors.textMuted}
           />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.retryBtn}
             onPress={() => {
               setLoading(true);
@@ -221,7 +221,7 @@ export default function MessagesScreen() {
             />
           }
         >
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           <Text style={styles.intro}>
             Chat directly with Flavrly staff — your restaurant&apos;s team
@@ -231,7 +231,7 @@ export default function MessagesScreen() {
           <View style={styles.list}>
             <ThreadRow
               icon="headset-outline"
-              tint={colors.primary}
+              tint={colors.primaryText}
               title="Platform Support"
               subtitle="Flavrly support desk"
               conversation={platformConv}
@@ -239,7 +239,7 @@ export default function MessagesScreen() {
             />
             <ThreadRow
               icon="restaurant-outline"
-              tint={colors.success}
+              tint={colors.successText}
               title="My Restaurant"
               subtitle={restaurantName}
               conversation={restaurantConv}
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primary, minHeight: 48, justifyContent: 'center',
   },
   retryBtnText: {
     color: colors.primaryText,
@@ -363,16 +363,15 @@ const styles = StyleSheet.create({
 
   unreadBadge: {
     minWidth: 22,
-    height: 22,
     borderRadius: 11,
     paddingHorizontal: 6,
     backgroundColor: colors.primary,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', minHeight: 22,
   },
   unreadBadgeText: {
     color: colors.white,
-    fontSize: 11,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
   },
 

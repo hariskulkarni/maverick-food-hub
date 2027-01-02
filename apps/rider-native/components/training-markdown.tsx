@@ -12,7 +12,7 @@ function Inline({ spans }: { spans: InlineSpan[] }) {
         if (s.t === 'italic') return <Text key={i} style={styles.italic}>{s.v}</Text>;
         if (s.t === 'link') {
           return (
-            <Text key={i} style={styles.link} onPress={() => Linking.openURL(s.href).catch(() => {})}>
+            <Text key={i} style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(s.href).catch(() => {})}>
               {s.v}
             </Text>
           );

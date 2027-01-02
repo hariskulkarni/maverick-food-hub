@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError, type EarningsSummary } from '../../lib/api';
+import { LoadError } from '../../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 import { ProgressRing } from '../../components/progress-ring';
 import { SurgeBanner } from '../../components/surge-banner';
@@ -41,7 +42,7 @@ function PayTile({
   route: string;
 }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={({ pressed }) => [styles.payTile, pressed && styles.payTilePressed]}
       onPress={() => router.push(route as never)}
     >
@@ -118,9 +119,9 @@ export default function EarningsScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await api.earnings());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your earnings.');
     }
@@ -183,8 +184,16 @@ export default function EarningsScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!data) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <LoadError message={error} onRetry={load} />
       </SafeAreaView>
     );
   }
@@ -204,7 +213,7 @@ export default function EarningsScreen() {
       >
         <View style={styles.titleRow}>
           <Text style={styles.title}>Earnings</Text>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={({ pressed }) => [
               styles.exportBtn,
               pressed && styles.exportBtnPressed,
@@ -216,7 +225,7 @@ export default function EarningsScreen() {
             <Text style={styles.exportBtnText}>Export</Text>
           </Pressable>
         </View>
-        {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+        {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
         <View style={styles.surgeSlot}>
           <SurgeBanner />
@@ -320,7 +329,7 @@ export default function EarningsScreen() {
               const isToday = d.key === week[week.length - 1].key;
               return (
                 <View key={d.key} style={styles.barCol}>
-                  <Text style={styles.barValue} numberOfLines={1}>
+                  <Text style={styles.barValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                     {d.total > 0 ? rupees(d.total) : ''}
                   </Text>
                   <View style={styles.barTrack}>
@@ -434,7 +443,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.primarySoft, minHeight: 48,
   },
   exportBtnPressed: { opacity: 0.6 },
   exportBtnText: {
@@ -445,9 +454,10 @@ const styles = StyleSheet.create({
 
   surgeSlot: { marginBottom: spacing.md },
 
-  payRow: { flexDirection: 'row', gap: spacing.sm },
+  payRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   payTile: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 130,
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -471,7 +481,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   payTileHint: {
-    fontSize: 11,
+    fontSize: font.size.xs,
     color: colors.textMuted,
   },
   errorBanner: {
@@ -491,7 +501,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   heroLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.white,
     opacity: 0.85,
@@ -575,7 +585,7 @@ const styles = StyleSheet.create({
   },
   streakHint: {
     marginTop: spacing.xs,
-    fontSize: 11,
+    fontSize: font.size.xs,
     color: colors.textMuted,
     lineHeight: 15,
   },
@@ -593,7 +603,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 140,
+    minHeight: 140,
   },
   barCol: {
     flex: 1,
@@ -601,7 +611,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   barValue: {
-    fontSize: 9,
+    fontSize: font.size.xs,
     color: colors.textMuted,
     marginBottom: spacing.xs,
     fontWeight: font.weight.semibold,

@@ -138,8 +138,8 @@ export function DeliveryMap({
         />
         {onward ? <RouteLine line={onward} onward /> : null}
         {line ? <RouteLine line={line} /> : null}
-        {pickup ? <Pin at={pickup} title="Pickup" icon="restaurant" color={colors.primaryText} /> : null}
-        {drop ? <Pin at={drop} title="Drop-off" icon="home" color={colors.successText} /> : null}
+        {pickup ? <Pin at={pickup} title="Pickup" icon="restaurant" color={colors.primary} /> : null}
+        {drop ? <Pin at={drop} title="Drop-off" icon="home" color={colors.success} /> : null}
         {found ? <Pin at={found} title={found.label} icon="search" color="#7c3aed" /> : null}
         {/* A position means the rider has allowed location, which this needs. */}
         {rider ? <NativeUserLocation mode={following ? 'course' : 'default'} /> : null}

@@ -103,7 +103,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minWidth: 72,
   },
-  bonusPillAchieved: { backgroundColor: colors.white },
+  bonusPillAchieved: {
+    backgroundColor: colors.card },
   bonusAmount: {
     fontSize: font.size.md,
     fontWeight: font.weight.bold,
@@ -111,7 +112,7 @@ const styles = StyleSheet.create({
   },
   bonusAmountAchieved: { color: colors.successText },
   bonusLabel: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.semibold,
     color: colors.textMuted,
     letterSpacing: 0.5,
@@ -136,7 +137,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.sm,
+    marginTop: spacing.sm, flexWrap: 'wrap', gap: spacing.xs,
   },
   countText: { fontSize: font.size.sm },
   countDone: {

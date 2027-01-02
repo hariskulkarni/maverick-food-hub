@@ -23,9 +23,9 @@ export default function CustomerFeedbackScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await growth.feedback());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load feedback.');
     }
@@ -55,13 +55,13 @@ export default function CustomerFeedbackScreen() {
       <ScreenHeader title="Customer Feedback" />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
           <Text style={styles.muted}>{error}</Text>
-          <Pressable style={styles.retry} onPress={() => { setLoading(true); load().then(() => setLoading(false)); }}>
+          <Pressable accessibilityRole="button" style={styles.retry} onPress={() => { setLoading(true); load().then(() => setLoading(false)); }}>
             <Text style={styles.retryText}>Try again</Text>
           </Pressable>
         </View>
@@ -119,6 +119,6 @@ const styles = StyleSheet.create({
   rating: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   comment: { fontSize: font.size.sm, color: colors.text, lineHeight: 20 },
   date: { fontSize: font.size.xs, color: colors.textMuted },
-  retry: { backgroundColor: colors.primary, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill },
+  retry: { backgroundColor: colors.primary, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, minHeight: 48, justifyContent: 'center' },
   retryText: { color: colors.white, fontWeight: font.weight.bold },
 });

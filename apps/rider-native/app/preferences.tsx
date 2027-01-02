@@ -25,6 +25,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import {
   dispatch,
@@ -47,9 +48,9 @@ export default function PreferencesScreen() {
   const [zoneDraft, setZoneDraft] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const res = await dispatch.preferences();
+      setError(null);
       setPrefs(res.preferences);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your preferences.');
@@ -139,15 +140,10 @@ export default function PreferencesScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !prefs ? (
-        <View style={styles.center}>
-          <Text style={styles.errorText}>{error}</Text>
-          <Pressable onPress={load} style={styles.retryBtn}>
-            <Text style={styles.retryText}>Try again</Text>
-          </Pressable>
-        </View>
+        <LoadError message={error} onRetry={load} />
       ) : prefs ? (
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.headline}>Tune your dispatch</Text>
@@ -165,6 +161,7 @@ export default function PreferencesScreen() {
                 </Text>
               </View>
               <Switch
+                accessibilityLabel="Auto-accept orders"
                 value={prefs.autoAccept}
                 onValueChange={setAutoAccept}
                 trackColor={{ false: colors.border, true: colors.primary }}
@@ -180,7 +177,7 @@ export default function PreferencesScreen() {
               How many orders you&apos;re willing to carry on one trip.
             </Text>
             <View style={styles.stepperRow}>
-              <Pressable
+              <Pressable accessibilityRole="button" accessibilityLabel="Fewer orders"
                 onPress={() => setBatch(prefs.maxBatchSize - 1)}
                 disabled={prefs.maxBatchSize <= BATCH_MIN}
                 style={({ pressed }) => [
@@ -197,7 +194,7 @@ export default function PreferencesScreen() {
                   order{prefs.maxBatchSize === 1 ? '' : 's'}
                 </Text>
               </View>
-              <Pressable
+              <Pressable accessibilityRole="button" accessibilityLabel="More orders"
                 onPress={() => setBatch(prefs.maxBatchSize + 1)}
                 disabled={prefs.maxBatchSize >= BATCH_MAX}
                 style={({ pressed }) => [
@@ -221,7 +218,7 @@ export default function PreferencesScreen() {
               {RADIUS_OPTIONS.map((km) => {
                 const active = km === prefs.notifyRadiusKm;
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button" accessibilityState={{ selected: active }}
                     key={km}
                     onPress={() => setRadius(km)}
                     style={[styles.radiusChip, active && styles.radiusChipActive]}
@@ -249,7 +246,7 @@ export default function PreferencesScreen() {
             {prefs.preferredZones.length > 0 ? (
               <View style={styles.chipWrap}>
                 {prefs.preferredZones.map((zone) => (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={zone}
                     onPress={() => removeZone(zone)}
                     style={styles.zoneChip}
@@ -274,7 +271,7 @@ export default function PreferencesScreen() {
                 maxLength={60}
                 returnKeyType="done"
               />
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={addZone}
                 disabled={!zoneDraft.trim()}
                 style={({ pressed }) => [
@@ -325,23 +322,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 
-  errorText: {
-    fontSize: font.size.sm,
-    color: colors.dangerText,
-    textAlign: 'center',
-  },
-  retryBtn: {
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  retryText: {
-    color: colors.white,
-    fontSize: font.size.sm,
-    fontWeight: font.weight.bold,
-  },
 
   card: {
     backgroundColor: colors.card,
@@ -377,14 +357,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   stepperBtn: {
-    width: 44,
-    height: 44,
     borderRadius: radius.md,
     backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', width: 48, height: 48,
   },
   stepperBtnPressed: { backgroundColor: colors.primarySoft },
   stepperBtnDisabled: { opacity: 0.4 },
@@ -411,7 +389,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.border, minHeight: 48, justifyContent: 'center',
   },
   radiusChipActive: {
     backgroundColor: colors.primary,
@@ -433,7 +411,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primary, minHeight: 48,
   },
   zoneChipText: {
     fontSize: font.size.sm,
@@ -453,7 +431,7 @@ const styles = StyleSheet.create({
   },
   zoneInput: {
     flex: 1,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.bg,
     borderWidth: 1,
@@ -464,7 +442,7 @@ const styles = StyleSheet.create({
   },
   zoneAddBtn: {
     paddingHorizontal: spacing.lg,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',

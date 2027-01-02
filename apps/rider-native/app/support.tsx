@@ -31,6 +31,7 @@ import {
   type TicketCategory,
   type TicketStatus,
 } from '../lib/api-growth';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST, istDayKey } from '../lib/ist';
 
@@ -46,8 +47,8 @@ const CATEGORIES: { value: TicketCategory; label: string }[] = [
 
 const STATUS_STYLE: Record<TicketStatus, { bg: string; fg: string; label: string }> = {
   OPEN: { bg: colors.primarySoft, fg: colors.primaryText, label: 'Open' },
-  IN_PROGRESS: { bg: '#fdf4e3', fg: colors.warningText, label: 'In progress' },
-  WAITING_ON_RIDER: { bg: '#fdf4e3', fg: colors.warningText, label: 'Needs your reply' },
+  IN_PROGRESS: { bg: colors.warningSoft, fg: colors.warningText, label: 'In progress' },
+  WAITING_ON_RIDER: { bg: colors.warningSoft, fg: colors.warningText, label: 'Needs your reply' },
   RESOLVED: { bg: colors.successSoft, fg: colors.successText, label: 'Resolved' },
   CLOSED: { bg: colors.bg, fg: colors.textMuted, label: 'Closed' },
 };
@@ -74,9 +75,9 @@ export default function SupportScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await growth.supportTickets());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your tickets.');
     }
@@ -139,8 +140,10 @@ export default function SupportScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
+      ) : !data ? (
+        <LoadError message={error} onRetry={load} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}
@@ -154,7 +157,7 @@ export default function SupportScreen() {
           }
           keyboardShouldPersistTaps="handled"
         >
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           {/* Raise a ticket */}
           {showForm ? (
@@ -165,6 +168,7 @@ export default function SupportScreen() {
                 <TextInput
                   style={styles.input}
                   value={subject}
+                    accessibilityLabel="Subject"
                   onChangeText={setSubject}
                   placeholder="Short summary of your issue"
                   placeholderTextColor={colors.textMuted}
@@ -177,8 +181,8 @@ export default function SupportScreen() {
                   {CATEGORIES.map((c) => {
                     const active = c.value === category;
                     return (
-                      <Pressable
-                        key={c.value}
+                      <Pressable accessibilityRole="radio" accessibilityState={{ selected: active }}
+                          key={c.value}
                         style={[styles.chip, active && styles.chipActive]}
                         onPress={() => setCategory(c.value)}
                       >
@@ -197,6 +201,7 @@ export default function SupportScreen() {
                 <TextInput
                   style={[styles.input, styles.inputMultiline]}
                   value={message}
+                    accessibilityLabel="Describe your issue"
                   onChangeText={setMessage}
                   placeholder="Give us the details — order code, what happened, when…"
                   placeholderTextColor={colors.textMuted}
@@ -205,7 +210,7 @@ export default function SupportScreen() {
                   maxLength={4000}
                 />
                 <View style={styles.formActions}>
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     style={[styles.formBtn, styles.formBtnGhost]}
                     onPress={() => {
                       setShowForm(false);
@@ -217,7 +222,7 @@ export default function SupportScreen() {
                   >
                     <Text style={styles.formBtnGhostText}>Cancel</Text>
                   </Pressable>
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     style={[styles.formBtn, styles.formBtnPrimary]}
                     onPress={onSubmit}
                     disabled={submitting}
@@ -232,7 +237,7 @@ export default function SupportScreen() {
               </View>
             </View>
           ) : (
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={({ pressed }) => [styles.raiseBtn, pressed && styles.pressed]}
               onPress={() => setShowForm(true)}
             >
@@ -261,7 +266,7 @@ export default function SupportScreen() {
               {tickets.map((t: TicketSummary, i) => {
                 const s = STATUS_STYLE[t.status];
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={t.id}
                     style={({ pressed }) => [
                       styles.ticketRow,
@@ -273,7 +278,7 @@ export default function SupportScreen() {
                     }
                   >
                     <View style={styles.ticketLeft}>
-                      <Text style={styles.ticketSubject} numberOfLines={1}>
+                      <Text style={styles.ticketSubject} numberOfLines={2}>
                         {t.subject}
                       </Text>
                       {t.lastMessage ? (
@@ -352,7 +357,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 54,
+    minHeight: 54, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     ...shadow.card,
@@ -401,7 +406,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.bg, minHeight: 48, justifyContent: 'center',
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: {
@@ -413,7 +418,7 @@ const styles = StyleSheet.create({
   formActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
   formBtn: {
     flex: 1,
-    height: 46,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -471,14 +476,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.sm, flexWrap: 'wrap',
   },
   statusChip: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
     borderRadius: radius.pill,
   },
-  statusChipText: { fontSize: 10, fontWeight: font.weight.bold, letterSpacing: 0.5 },
+  statusChipText: { fontSize: font.size.xs, fontWeight: font.weight.bold, letterSpacing: 0.5 },
   ticketTime: { fontSize: font.size.xs, color: colors.textMuted },
 
   emptyCard: {

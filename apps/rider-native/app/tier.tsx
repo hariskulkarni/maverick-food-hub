@@ -34,9 +34,9 @@ export default function TierScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       setData(await growth.tier());
+      setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your tier.');
     }
@@ -67,13 +67,13 @@ export default function TierScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().then(() => setLoading(false)); }}>
+          <Pressable accessibilityRole="button" style={styles.retryBtn} onPress={() => { setLoading(true); load().then(() => setLoading(false)); }}>
             <Text style={styles.retryBtnText}>Try again</Text>
           </Pressable>
         </View>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.primary, minHeight: 48, justifyContent: 'center',
   },
   retryBtnText: {
     color: colors.primaryText,
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   },
   youPillText: {
     color: colors.white,
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     letterSpacing: 1,
   },

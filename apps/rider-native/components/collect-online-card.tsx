@@ -198,7 +198,7 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
           <Text style={styles.waitingText}>{phase === 'closing' ? 'Closing the payment page…' : 'Confirming payment…'}</Text>
         </View>
       ) : (
-        <Pressable
+        <Pressable accessibilityRole="button"
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
           onPress={confirmStart}
           disabled={phase === 'opening'}
@@ -214,12 +214,12 @@ export function CollectOnlineCard({ assignmentId, amount, onCollected }: Props) 
       )}
 
       {phase === 'waiting' || phase === 'failed' ? (
-        <Pressable style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]} onPress={takeCash}>
+        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]} onPress={takeCash}>
           <Text style={styles.buttonText}>Take cash instead</Text>
         </Pressable>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
     </View>
   );
 }
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
     paddingVertical: 12,
-    alignItems: 'center',
+    alignItems: 'center', minHeight: 48, justifyContent: 'center',
   },
   buttonPressed: { opacity: 0.7 },
   buttonText: { color: colors.onPrimarySoft, fontWeight: '600', fontSize: 15 },

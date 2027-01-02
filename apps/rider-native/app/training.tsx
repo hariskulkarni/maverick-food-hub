@@ -116,7 +116,7 @@ export default function TrainingScreen() {
       <ScreenHeader
         title="Training"
         right={
-          <Pressable onPress={() => router.push('/training-certificates')} hitSlop={10} accessibilityLabel="Certificates">
+          <Pressable accessibilityRole="button" onPress={() => router.push('/training-certificates')} style={styles.headerBtn} accessibilityLabel="Certificates">
             <Ionicons name="ribbon-outline" size={22} color={colors.primaryText} />
           </Pressable>
         }
@@ -124,13 +124,13 @@ export default function TrainingScreen() {
 
       {loading && !data ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : error && !data ? (
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryBtn} onPress={onRefresh}>
+          <Pressable accessibilityRole="button" style={styles.retryBtn} onPress={onRefresh}>
             <Text style={styles.retryBtnText}>Try again</Text>
           </Pressable>
         </View>
@@ -183,7 +183,7 @@ export default function TrainingScreen() {
           {langs.length > 1 ? (
             <View style={styles.langRow}>
               {langs.map(({ code, name }) => (
-                <Pressable key={code} onPress={() => switchLang(code)} style={[styles.langChip, lang === code && styles.langChipOn]}>
+                <Pressable accessibilityRole="button" accessibilityState={{ selected: lang === code }} key={code} onPress={() => switchLang(code)} style={[styles.langChip, lang === code && styles.langChipOn]}>
                   <Text translate="no" style={[styles.langText, lang === code && styles.langTextOn]}>{name}</Text>
                 </Pressable>
               ))}
@@ -215,7 +215,7 @@ function Section({ title, modules }: { title: string; modules: TrainingModuleSum
           const label = st ? (st.overdue && !m.completed ? 'Overdue' : STATE_LABEL[st.state] ?? st.state) : m.completed ? 'Completed' : 'Start';
           const bad = !m.completed && (st?.overdue || st?.needsRecert);
           return (
-            <Pressable
+            <Pressable accessibilityRole="button"
               key={m.id}
               style={({ pressed }) => [styles.moduleRow, i === modules.length - 1 && styles.moduleRowLast, pressed && styles.moduleRowPressed]}
               onPress={() => router.push({ pathname: '/training-module', params: { id: m.id } })}
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   errorText: { fontSize: font.size.sm, color: colors.textMuted, textAlign: 'center' },
-  retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary },
+  retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary, minHeight: 48, justifyContent: 'center' },
   retryBtnText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.sm },
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl, gap: spacing.md },
   offline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.sm },
@@ -266,8 +266,9 @@ const styles = StyleSheet.create({
   bannerDanger: { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
   bannerTitle: { fontSize: font.size.sm, fontWeight: font.weight.bold, color: colors.text },
   bannerBody: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 2, lineHeight: 17 },
-  langRow: { flexDirection: 'row', gap: spacing.sm },
-  langChip: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  headerBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  langRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  langChip: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, minHeight: 48, justifyContent: 'center' },
   langChipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   langText: { fontSize: font.size.sm, color: colors.textMuted, fontWeight: font.weight.medium },
   langTextOn: { color: colors.primaryText },

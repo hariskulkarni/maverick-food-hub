@@ -40,7 +40,7 @@ export function UpdateBanner({ latest, onDismiss }: { latest: LatestRelease; onD
             {latest.releaseNotes?.trim() || 'Tap to download the latest Flavrly Rider app.'}
           </Text>
         </Pressable>
-        <Pressable onPress={onDismiss} hitSlop={12} accessibilityRole="button" accessibilityLabel="Dismiss update banner">
+        <Pressable onPress={onDismiss} hitSlop={14} accessibilityRole="button" accessibilityLabel="Dismiss update banner">
           <Ionicons name="close" size={20} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -118,7 +118,7 @@ export function UpdateRequiredScreen({ latest, currentVersionName }: { latest: L
         <View style={styles.divider} />
         <Text style={styles.emTitle}>Need help right now?</Text>
         {token ? <SosButton /> : null}
-        <Pressable style={styles.secondaryBtn} onPress={() => Linking.openURL('tel:112')} accessibilityRole="button" accessibilityLabel="Call emergency services 112">
+        <Pressable style={styles.secondaryBtn} onPress={call112} accessibilityRole="button" accessibilityLabel="Call emergency services 112">
           <Ionicons name="call" size={18} color={colors.dangerText} />
           <Text style={[styles.secondaryText, { color: colors.dangerText }]}>Emergency · call 112</Text>
         </Pressable>
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
-  bannerBody: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  bannerBody: { flex: 1, justifyContent: 'center', minHeight: 48 },
   bannerTitle: { fontSize: font.size.sm, fontWeight: font.weight.bold, color: colors.text },
   bannerText: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 2 },
   reqRoot: { flex: 1, backgroundColor: colors.bg },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   reqHint: { marginTop: spacing.sm, fontSize: font.size.xs, color: colors.textMuted, textAlign: 'center' },
   primaryBtn: {
     marginTop: spacing.lg,
-    height: 52,
+    minHeight: 52, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     flexDirection: 'row',
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.lg },
   emTitle: { fontSize: font.size.sm, fontWeight: font.weight.bold, color: colors.text, marginBottom: spacing.sm },
   sosBtn: {
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.danger,
     flexDirection: 'row',
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   },
   sosText: { color: colors.white, fontSize: font.size.md, fontWeight: font.weight.bold },
   secondaryBtn: {
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,

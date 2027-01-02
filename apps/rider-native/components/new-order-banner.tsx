@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Animated, Pressable, Text, StyleSheet, Easing } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
 const AUTO_DISMISS_MS = 4000;
@@ -17,19 +18,20 @@ export function NewOrderBanner({
   onDismiss: () => void;
 }) {
   // 0 = hidden (above + transparent), 1 = resting in place.
+  const still = useReducedMotion();
   const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.timing(anim, {
       toValue: 1,
-      duration: 280,
+      duration: still ? 0 : 280,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
 
     const timer = setTimeout(onDismiss, AUTO_DISMISS_MS);
     return () => clearTimeout(timer);
-  }, [anim, onDismiss]);
+  }, [anim, onDismiss, still]);
 
   const translateY = anim.interpolate({
     inputRange: [0, 1],

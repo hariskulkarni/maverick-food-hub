@@ -14,6 +14,7 @@ import { ApiError } from '../lib/api';
 import { ScreenHeader } from '../components/screen-header';
 import { growth, type TrainingCertificate } from '../lib/api-growth';
 import { cacheKeys, getTrainingLang, readCache, savedAgo, writeCache } from '../lib/training-cache';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import { IST } from '../lib/ist';
 
@@ -24,9 +25,9 @@ export default function TrainingCertificatesScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const { certificates } = await growth.certificates(await getTrainingLang());
+      setError(null);
       setCerts(certificates);
       setOfflineSince(null);
       writeCache(cacheKeys.certificates(), certificates);
@@ -57,12 +58,9 @@ export default function TrainingCertificatesScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScreenHeader title="Certificates" />
       {!certs && !error ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.primaryText} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} /></View>
       ) : !certs ? (
-        <View style={styles.center}>
-          <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
-          <Text style={styles.muted}>{error}</Text>
-        </View>
+        <LoadError message={error} onRetry={load} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}

@@ -22,8 +22,8 @@ interface TierStyle {
 }
 
 const TIER_STYLES: Record<TierName, TierStyle> = {
-  BRONZE: { bg: '#b08d57', fg: '#ffffff', icon: 'shield-outline', label: 'Bronze' },
-  SILVER: { bg: '#9ca3af', fg: '#ffffff', icon: 'shield-half', label: 'Silver' },
+  BRONZE: { bg: '#8a6632', fg: '#ffffff', icon: 'shield-outline', label: 'Bronze' },
+  SILVER: { bg: '#5f6875', fg: '#ffffff', icon: 'shield-half', label: 'Silver' },
   GOLD: { bg: colors.primary, fg: '#ffffff', icon: 'shield', label: 'Gold' },
   PLATINUM: { bg: '#3b4a6b', fg: '#ffffff', icon: 'diamond', label: 'Platinum' },
 };

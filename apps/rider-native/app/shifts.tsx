@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 import {
   dispatch,
@@ -108,7 +109,7 @@ function ShiftCard({
         <View style={styles.shiftActions}>
           {shift.status === 'BOOKED' ? (
             <>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={onStart}
                 disabled={busy}
                 style={({ pressed }) => [
@@ -120,7 +121,7 @@ function ShiftCard({
               >
                 <Text style={styles.actionPrimaryText}>Start shift</Text>
               </Pressable>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={onCancel}
                 disabled={busy}
                 style={({ pressed }) => [
@@ -134,7 +135,7 @@ function ShiftCard({
               </Pressable>
             </>
           ) : (
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={onComplete}
               disabled={busy}
               style={({ pressed }) => [
@@ -208,7 +209,7 @@ function BookingForm({
         {days.map((d) => {
           const active = d.key === date;
           return (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: active }}
               key={d.key}
               onPress={() => setDate(d.key)}
               style={[styles.dayChip, active && styles.dayChipActive]}
@@ -229,7 +230,7 @@ function BookingForm({
         {TIME_SLOTS.map((t) => {
           const active = t === startTime;
           return (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: active }}
               key={`s-${t}`}
               onPress={() => setStartTime(t)}
               style={[styles.timeChip, active && styles.timeChipActive]}
@@ -248,7 +249,7 @@ function BookingForm({
           const active = t === endTime;
           const disabled = t <= startTime;
           return (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: active, disabled }}
               key={`e-${t}`}
               onPress={() => !disabled && setEndTime(t)}
               disabled={disabled}
@@ -282,7 +283,7 @@ function BookingForm({
         maxLength={60}
       />
 
-      <Pressable
+      <Pressable accessibilityRole="button"
         onPress={submit}
         disabled={submitting || !valid}
         style={({ pressed }) => [
@@ -311,9 +312,9 @@ export default function ShiftsScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
       const res = await dispatch.shifts();
+      setError(null);
       setShifts(res.shifts);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your shifts.');
@@ -400,7 +401,7 @@ export default function ShiftsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryText} />
+          <ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} />
         </View>
       ) : (
         <ScrollView
@@ -420,11 +421,13 @@ export default function ShiftsScreen() {
             rider who is online.
           </Text>
 
-          {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+          {error && shifts.length > 0 ? <Text style={styles.errorBanner} accessibilityRole="alert">{error}</Text> : null}
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Upcoming shifts</Text>
-            {shifts.length === 0 ? (
+            {error && shifts.length === 0 ? (
+              <LoadError message={error} onRetry={load} />
+            ) : shifts.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Ionicons name="calendar-outline" size={32} color={colors.textMuted} />
                 <Text style={styles.emptyTitle}>No shifts booked</Text>
@@ -527,7 +530,7 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -616,7 +619,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
-    minWidth: 64,
+    minWidth: 64, minHeight: 48, justifyContent: 'center',
   },
   dayChipActive: {
     backgroundColor: colors.primary,
@@ -641,7 +644,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.border, minHeight: 48, justifyContent: 'center',
   },
   timeChipActive: {
     backgroundColor: colors.primary,
@@ -657,7 +660,7 @@ const styles = StyleSheet.create({
   timeChipTextDisabled: { color: colors.textMuted },
 
   input: {
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.bg,
     borderWidth: 1,
@@ -669,7 +672,7 @@ const styles = StyleSheet.create({
 
   bookBtn: {
     marginTop: spacing.lg,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.primary,
     alignItems: 'center',

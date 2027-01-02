@@ -19,7 +19,6 @@ import {
   Alert,
   Switch,
   KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -27,6 +26,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { safety, type EmergencyContact, type ContactInput } from '../lib/api-safety';
 import { ScreenHeader } from '../components/screen-header';
 import { ApiError } from '../lib/api';
+import { LoadError } from '../components/load-error';
 import { colors, spacing, radius, font, shadow } from '../lib/theme';
 
 interface FormState {
@@ -153,7 +153,7 @@ export default function EmergencyContactsScreen() {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <Text style={styles.intro}>
@@ -161,22 +161,13 @@ export default function EmergencyContactsScreen() {
             emergency contacts with your location. Add at least one person you trust.
           </Text>
 
+          {error && contacts.length > 0 ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}
           {loading ? (
             <View style={styles.loadingBox}>
               <ActivityIndicator color={colors.primaryText} />
             </View>
-          ) : error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-              <Pressable
-                onPress={() => {
-                  setLoading(true);
-                  load().finally(() => setLoading(false));
-                }}
-              >
-                <Text style={styles.retryText}>Tap to retry</Text>
-              </Pressable>
-            </View>
+          ) : error && contacts.length === 0 ? (
+            <LoadError message={error} onRetry={load} />
           ) : contacts.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
@@ -212,16 +203,14 @@ export default function EmergencyContactsScreen() {
                     </Text>
                   </View>
                   <View style={styles.contactActions}>
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${c.name}`}
                       onPress={() => startEdit(c)}
-                      hitSlop={8}
                       style={styles.iconBtn}
                     >
                       <Ionicons name="pencil" size={18} color={colors.primaryText} />
                     </Pressable>
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${c.name}`}
                       onPress={() => confirmDelete(c)}
-                      hitSlop={8}
                       style={styles.iconBtn}
                       disabled={deletingId === c.id}
                     >
@@ -246,6 +235,7 @@ export default function EmergencyContactsScreen() {
             <TextInput
               style={styles.input}
               value={form.name}
+              accessibilityLabel="Name"
               onChangeText={(t) => setForm((f) => ({ ...f, name: t }))}
               placeholder="e.g. Priya Sharma"
               placeholderTextColor={colors.textMuted}
@@ -256,6 +246,7 @@ export default function EmergencyContactsScreen() {
             <TextInput
               style={styles.input}
               value={form.phone}
+              accessibilityLabel="Phone number"
               onChangeText={(t) => setForm((f) => ({ ...f, phone: t }))}
               placeholder="e.g. +91 98765 43210"
               placeholderTextColor={colors.textMuted}
@@ -267,6 +258,7 @@ export default function EmergencyContactsScreen() {
             <TextInput
               style={styles.input}
               value={form.relation}
+              accessibilityLabel="Relationship (optional)"
               onChangeText={(t) => setForm((f) => ({ ...f, relation: t }))}
               placeholder="e.g. Spouse, Parent, Friend"
               placeholderTextColor={colors.textMuted}
@@ -281,6 +273,7 @@ export default function EmergencyContactsScreen() {
                 </Text>
               </View>
               <Switch
+                accessibilityLabel="Set as primary contact"
                 value={form.isPrimary}
                 onValueChange={(v) => setForm((f) => ({ ...f, isPrimary: v }))}
                 trackColor={{ false: colors.border, true: colors.primary }}
@@ -290,7 +283,7 @@ export default function EmergencyContactsScreen() {
 
             <View style={styles.formActions}>
               {editingId ? (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={[styles.formBtn, styles.formBtnGhost]}
                   onPress={resetForm}
                   disabled={saving}
@@ -298,7 +291,7 @@ export default function EmergencyContactsScreen() {
                   <Text style={styles.formBtnGhostText}>Cancel</Text>
                 </Pressable>
               ) : null}
-              <Pressable
+              <Pressable accessibilityRole="button"
                 style={[styles.formBtn, styles.formBtnPrimary]}
                 onPress={submit}
                 disabled={saving}
@@ -341,20 +334,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: 'center',
   },
-  errorBox: {
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.danger,
-  },
-  errorText: { fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20 },
-  retryText: {
-    marginTop: spacing.sm,
-    fontSize: font.size.sm,
-    fontWeight: font.weight.bold,
-    color: colors.dangerText,
-  },
+  errorText: { fontSize: font.size.sm, color: colors.dangerText, lineHeight: 20, marginBottom: spacing.md },
 
   emptyCard: {
     backgroundColor: colors.card,
@@ -398,11 +378,9 @@ const styles = StyleSheet.create({
   contactRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.border, gap: spacing.sm, paddingHorizontal: spacing.md,
   },
   contactAvatar: {
     width: 44,
@@ -418,7 +396,7 @@ const styles = StyleSheet.create({
     fontWeight: font.weight.bold,
   },
   contactInfo: { flex: 1 },
-  contactNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  contactNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   contactName: {
     fontSize: font.size.md,
     fontWeight: font.weight.semibold,
@@ -436,18 +414,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   primaryBadgeText: {
-    fontSize: 10,
+    fontSize: font.size.xs,
     fontWeight: font.weight.bold,
     color: colors.successText,
     letterSpacing: 0.8,
   },
-  contactActions: { flexDirection: 'row', gap: spacing.xs },
+  contactActions: { flexDirection: 'row', gap: 0 },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', width: 48, height: 48, borderRadius: 24,
   },
 
   sectionLabel: {
@@ -479,7 +454,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    height: 48,
+    minHeight: 48, paddingVertical: spacing.xs,
     fontSize: font.size.md,
     color: colors.text,
   },
@@ -508,7 +483,7 @@ const styles = StyleSheet.create({
   },
   formBtn: {
     flex: 1,
-    height: 50,
+    minHeight: 50, paddingVertical: spacing.xs,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',

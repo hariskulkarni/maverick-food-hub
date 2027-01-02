@@ -168,12 +168,12 @@ export default function TrainingModuleScreen() {
       <ScreenHeader title={mod?.title ?? 'Module'} />
 
       {loading && !mod ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.primaryText} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" accessibilityLabel="Loading" color={colors.primaryText} /></View>
       ) : error && !mod ? (
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={40} color={colors.textMuted} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load(lang, true).then(() => setLoading(false)); }}>
+          <Pressable accessibilityRole="button" style={styles.retryBtn} onPress={() => { setLoading(true); load(lang, true).then(() => setLoading(false)); }}>
             <Text style={styles.retryBtnText}>Try again</Text>
           </Pressable>
         </View>
@@ -217,7 +217,7 @@ export default function TrainingModuleScreen() {
             <View style={styles.card}>
               <TrainingMarkdown source={mod.contentBody} />
               {!certified ? (
-                <Pressable style={styles.primaryBtn} onPress={legacyComplete} disabled={busy}>
+                <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={legacyComplete} disabled={busy}>
                   {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryBtnText}>Mark complete</Text>}
                 </Pressable>
               ) : null}
@@ -226,7 +226,7 @@ export default function TrainingModuleScreen() {
             <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.steps}>
                 {lessons.map((l, i) => (
-                  <Pressable key={l.id} onPress={() => { setStep(i); setResult(null); }} style={[styles.stepChip, step === i && styles.stepChipOn]}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ selected: step === i }} key={l.id} onPress={() => { setStep(i); setResult(null); }} style={[styles.stepChip, step === i && styles.stepChipOn]}>
                     <Ionicons
                       name={done.has(l.id) ? 'checkmark-circle' : 'ellipse-outline'}
                       size={14}
@@ -236,7 +236,7 @@ export default function TrainingModuleScreen() {
                   </Pressable>
                 ))}
                 {quiz ? (
-                  <Pressable onPress={() => setStep(lessons.length)} style={[styles.stepChip, onQuiz && styles.stepChipOn]}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ selected: onQuiz }} onPress={() => setStep(lessons.length)} style={[styles.stepChip, onQuiz && styles.stepChipOn]}>
                     <Ionicons name={certified ? 'checkmark-circle' : 'help-circle-outline'} size={14} color={certified ? colors.successText : onQuiz ? colors.primaryText : colors.textMuted} />
                     <Text style={[styles.stepText, onQuiz && styles.stepTextOn]}>Quiz</Text>
                   </Pressable>
@@ -251,7 +251,7 @@ export default function TrainingModuleScreen() {
                     <Image source={{ uri: lesson.mediaUrl }} style={styles.media} resizeMode="cover" accessibilityLabel={lesson.title} />
                   ) : null}
                   {lesson.kind === 'VIDEO' && lesson.mediaUrl ? (
-                    <Pressable style={styles.videoBtn} onPress={() => WebBrowser.openBrowserAsync(lesson.mediaUrl!).catch(() => {})}>
+                    <Pressable accessibilityRole="button" style={styles.videoBtn} onPress={() => WebBrowser.openBrowserAsync(lesson.mediaUrl!).catch(() => {})}>
                       <Ionicons name="play-circle" size={28} color={colors.primaryText} />
                       <Text style={styles.videoText}>Watch the video</Text>
                       <Ionicons name="open-outline" size={16} color={colors.textMuted} />
@@ -265,14 +265,14 @@ export default function TrainingModuleScreen() {
                       <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
                       <Text style={styles.doneText}>Done</Text>
                       {step + 1 < lessons.length || quiz ? (
-                        <Pressable style={styles.secondaryBtn} onPress={() => setStep(step + 1)}>
+                        <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={() => setStep(step + 1)}>
                           <Text style={styles.secondaryBtnText}>Next</Text>
                           <Ionicons name="chevron-forward" size={16} color={colors.primaryText} />
                         </Pressable>
                       ) : null}
                     </View>
                   ) : (
-                    <Pressable style={styles.primaryBtn} onPress={markDone} disabled={busy}>
+                    <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={markDone} disabled={busy}>
                       {busy ? (
                         <ActivityIndicator color={colors.white} />
                       ) : (
@@ -329,7 +329,7 @@ export default function TrainingModuleScreen() {
                           })}
                         </View>
                       ))}
-                      <Pressable style={[styles.primaryBtn, !allAnswered && styles.btnDisabled]} onPress={submitQuiz} disabled={!allAnswered || busy}>
+                      <Pressable accessibilityRole="button" style={[styles.primaryBtn, !allAnswered && styles.btnDisabled]} onPress={submitQuiz} disabled={!allAnswered || busy}>
                         {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryBtnText}>Submit answers</Text>}
                       </Pressable>
                     </>
@@ -339,7 +339,7 @@ export default function TrainingModuleScreen() {
             </>
           )}
 
-          {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
+          {actionError ? <Text style={styles.actionError} accessibilityRole="alert">{actionError}</Text> : null}
         </ScrollView>
       ) : null}
     </SafeAreaView>
@@ -347,7 +347,7 @@ export default function TrainingModuleScreen() {
 }
 
 function Chip({ text, icon, tone }: { text: string; icon?: keyof typeof Ionicons.glyphMap; tone?: 'primary' | 'success' | 'danger' }) {
-  const c = tone === 'primary' ? colors.primary : tone === 'success' ? colors.success : tone === 'danger' ? colors.danger : colors.textMuted;
+  const c = tone === 'primary' ? colors.primaryText : tone === 'success' ? colors.successText : tone === 'danger' ? colors.dangerText : colors.textMuted;
   const bg = tone === 'primary' ? colors.primarySoft : tone === 'success' ? colors.successSoft : tone === 'danger' ? colors.dangerSoft : colors.card;
   return (
     <View style={[styles.chip, { backgroundColor: bg }]}>
@@ -414,7 +414,7 @@ function Results({ quiz, result, answers, onRetake }: { quiz: NonNullable<Traini
         );
       })}
       {!result.passed ? (
-        <Pressable style={styles.secondaryBtnWide} onPress={onRetake}>
+        <Pressable accessibilityRole="button" style={styles.secondaryBtnWide} onPress={onRetake}>
           <Ionicons name="refresh" size={16} color={colors.primaryText} />
           <Text style={styles.secondaryBtnText}>Review lessons and retake</Text>
         </Pressable>
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   errorText: { fontSize: font.size.sm, color: colors.textMuted, textAlign: 'center' },
-  retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary },
+  retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary, minHeight: 48, justifyContent: 'center' },
   retryBtnText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.sm },
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
   offline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.sm },
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
   certTitle: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text },
   certMeta: { fontSize: font.size.xs, color: colors.textMuted, marginTop: 2 },
   steps: { gap: spacing.xs, paddingVertical: 2 },
-  stepChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, minHeight: 36 },
+  stepChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, minHeight: 48 },
   stepChipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   stepText: { fontSize: font.size.sm, color: colors.textMuted, fontWeight: font.weight.semibold },
   stepTextOn: { color: colors.primaryText },
@@ -451,10 +451,10 @@ const styles = StyleSheet.create({
   stepLabel: { fontSize: font.size.xs, fontWeight: font.weight.bold, color: colors.textMuted, letterSpacing: 1 },
   lessonTitle: { fontSize: font.size.lg, fontWeight: font.weight.bold, color: colors.text },
   media: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.border },
-  videoBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md },
+  videoBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, minHeight: 48 },
   videoText: { flex: 1, fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   checklist: { gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md },
-  checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, minHeight: 32 },
+  checkRow: { flexDirection: 'row', gap: spacing.sm, minHeight: 48, alignItems: 'center' },
   checkBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   checkBoxOn: { backgroundColor: colors.success, borderColor: colors.success },
   checkText: { flex: 1, fontSize: font.size.md, lineHeight: 22, color: colors.text },
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   btnDisabled: { opacity: 0.5 },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },
   doneText: { flex: 1, fontSize: font.size.sm, color: colors.successText, fontWeight: font.weight.semibold },
-  secondaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary },
+  secondaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary, minHeight: 48 },
   secondaryBtnWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingVertical: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primary, minHeight: 48 },
   secondaryBtnText: { color: colors.primaryText, fontWeight: font.weight.semibold, fontSize: font.size.sm },
   quizMeta: { fontSize: font.size.xs, color: colors.textMuted, marginTop: -spacing.sm },
