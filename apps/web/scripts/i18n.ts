@@ -15,10 +15,12 @@ import ts from 'typescript';
 const WEB = path.resolve(__dirname, '..');
 const RIDER = path.resolve(WEB, '../rider-native');
 const ADMIN_APP = path.resolve(WEB, '../admin-native');
+const KITCHEN_APP = path.resolve(WEB, '../kitchen-native');
 const PER_FILE = 700;
-const AREAS = ['shared', 'customer', 'staff', 'admin', 'platform', 'rider-web', 'server', 'rider-app', 'admin-app'] as const;
+const AREAS = ['shared', 'customer', 'staff', 'admin', 'platform', 'rider-web', 'server', 'rider-app', 'admin-app', 'kitchen-app'] as const;
 type Area = (typeof AREAS)[number];
-const dictionaryFile = (a: Area) => (a === 'rider-app' ? path.join(RIDER, 'lib/i18n/te.json') : a === 'admin-app' ? path.join(ADMIN_APP, 'lib/i18n/te.json') : path.join(WEB, `src/i18n/te/${a}.json`));
+const APPS: Partial<Record<Area, string>> = { 'rider-app': RIDER, 'admin-app': ADMIN_APP, 'kitchen-app': KITCHEN_APP };
+const dictionaryFile = (a: Area) => (APPS[a] ? path.join(APPS[a], 'lib/i18n/te.json') : path.join(WEB, `src/i18n/te/${a}.json`));
 
 /** Stays English: printed paper, sample data, SMS and email templates, developer-only text. */
 const SKIP = [
@@ -291,7 +293,7 @@ export function catalogue(): Record<Area, Entry[]> {
       if (!shown.has(key) && shown.add(key)) out.shared.push({ key, where: TOPICS, te: '' });
       if (!out['rider-app'].some((e) => e.key === key)) out['rider-app'].push({ key, where: TOPICS, te: '' });
     }
-  for (const [area, root] of [['rider-app', RIDER], ['admin-app', ADMIN_APP]] as const) {
+  for (const [area, root] of Object.entries(APPS) as [Area, string][]) {
     const seen = new Set<string>();
     for (const f of ['app', 'components', 'lib'].flatMap((d) => files(path.join(root, d)))) {
       if (/\/lib\/i18n\//.test(f)) continue;
@@ -336,7 +338,7 @@ export function problem(e: Entry): string | undefined {
 }
 
 /** The website is one place; each app has its own meanings ("About"). */
-const textId = (area: string, key: string) => `${/^(rider|admin)-app/.exec(area)?.[0] ?? 'web'}\n${key}`;
+const textId = (area: string, key: string) => `${/^(rider|admin|kitchen)-app/.exec(area)?.[0] ?? 'web'}\n${key}`;
 function filled(folder: string): Map<string, string> {
   const texts = new Map<string, string>();
   for (const f of readdirSync(folder).filter((x) => x.endsWith('.json')).sort())
