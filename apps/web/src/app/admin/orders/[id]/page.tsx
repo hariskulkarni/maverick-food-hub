@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 import imageLoader from '@/lib/image-loader';
 import Link from 'next/link';
-import { prisma } from '@/server/db';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -9,9 +8,8 @@ import { OrderStatusBadge } from '@/components/order-status-badge';
 import { PhoneBadge } from '@/components/phone-orders/phone-badge';
 import { STATUS_LABELS } from '@/lib/utils';
 import { Phone, Star, MessageSquare } from 'lucide-react';
-import { findFeedbackByOrder, visibleForRole } from '@/server/feedback';
+import { loadAdminOrderDetail } from '@/server/admin-order-detail';
 import { accessibleOrderScope, requireTenantAdmin } from '@/server/tenancy';
-import { STAFF_USER_SELECT } from '@/server/staff-orders';
 import { itemOptions, FULFILLMENT_LABEL } from '@/lib/kot';
 import { OrderPrintLinks } from '@/components/printers/print-link';
 import { PAYMENT_STATE_LABEL, exactMoney, moneyNeverArrived, orderPaymentState } from '@/lib/checkout-helpers';
@@ -34,26 +32,9 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
   // lookup was by bare id, so any admin could open any tenant's order).
   const scope = await accessibleOrderScope({ adminOnly: true });
   if (!scope) return notFound();
-  const o = await prisma.order.findFirst({
-    where: { id, branchId: { in: scope.branchIds } },
-    include: {
-      customer: { select: STAFF_USER_SELECT },
-      phoneOrder: { select: { callerName: true } },
-      items: true,
-      address: true,
-      branch: true,
-      payments: true,
-      statusEvents: { orderBy: { createdAt: 'asc' } },
-      assignment: { include: { rider: { include: { user: { select: STAFF_USER_SELECT } } } } },
-      reservation: { select: { table: { select: { name: true } } } },
-    }
-  });
-  if (!o) return notFound();
-
-  // Customer feedback — projected through the ADMIN role gate so delivery
-  // rating and rider-related tags never reach this page.
-  const rawFeedback = await findFeedbackByOrder(id);
-  const feedback = rawFeedback ? visibleForRole(rawFeedback, 'ADMIN') : null;
+  const found = await loadAdminOrderDetail(id, scope.branchIds);
+  if (!found) return notFound();
+  const { order: o, feedback } = found;
 
   return (
     <div className="p-4 sm:p-6 space-y-4">

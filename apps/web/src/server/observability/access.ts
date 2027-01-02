@@ -8,7 +8,7 @@
  *      DEVELOPER / QA / GUEST / ADMIN / KITCHEN / RIDER / CUSTOMER are refused;
  *   3. a 2FA session: the user has Google Authenticator enrolled, is not a
  *      break-glass account (those log in single-factor), and the CURRENT
- *      session (User.currentSessionId) was started at/after TOTP enrolment —
+ *      session (the caller's own) was started at/after TOTP enrolment —
  *      i.e. this login actually presented a TOTP code.
  */
 import { Role } from '@prisma/client';
@@ -50,8 +50,9 @@ async function evaluate(): Promise<{ ok: ObsSession } | { deny: ObsDenyReason }>
     select: { email: true, name: true, role: true, totpEnabledAt: true, currentSessionId: true },
   });
   let sessionStartedAt: Date | null = null;
-  if (user?.currentSessionId) {
-    const s = await prisma.userSession.findUnique({ where: { id: user.currentSessionId }, select: { createdAt: true, revokedAt: true } });
+  const sid = session.sid ?? user?.currentSessionId;
+  if (sid) {
+    const s = await prisma.userSession.findUnique({ where: { id: sid }, select: { createdAt: true, revokedAt: true } });
     if (s && !s.revokedAt) sessionStartedAt = s.createdAt;
   }
   const reason = decideObservabilityAccess({

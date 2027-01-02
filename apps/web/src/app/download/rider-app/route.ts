@@ -15,9 +15,7 @@
  * POST (the form on /rider-app) records that the rider agreement was accepted, then starts the download.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/server/db';
-import { openPrivateStream } from '@/server/storage';
-import { APK_MIME, downloadFileName, getActiveRelease, parseChannel, parsePlatform, workingSource } from '@/server/app-releases';
+import { getActiveRelease, parseChannel, parsePlatform, releaseFile } from '@/server/app-releases';
 import { RIDER_AGREEMENT, RIDER_AGREEMENT_APPROVED } from '@/lib/rider-consent';
 import { AGREEMENT_COOKIE, riderAgreementAccepted } from '@/server/agreement-cookie';
 import { audit } from '@/server/audit';
@@ -25,7 +23,6 @@ import { requestLocale } from '@/i18n/request-locale';
 import { clientIp } from '@/server/http/client-ip';
 import { csrfGuard } from '@/server/http/csrf';
 import { rateLimit } from '@/server/http/rate-limit';
-import { log } from '@/server/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,37 +42,7 @@ export async function GET(req: NextRequest) {
   if (!(await riderAgreementAccepted())) return backToPage('agreement');
 
   const release = await getActiveRelease(platform, channel);
-  if (!release) return backToPage('unavailable');
-
-  const source = await workingSource(release);
-  if (!source) {
-    log.error({ releaseId: release.id }, 'rider-app download: the registered link is dead');
-    return backToPage('unavailable');
-  }
-
-  const count = () =>
-    prisma.appRelease.update({ where: { id: release.id }, data: { downloadCount: { increment: 1 } } }).catch(() => {});
-
-  if (source.kind === 'file') {
-    const file = await openPrivateStream(source.ref);
-    if (!file) {
-      log.error({ releaseId: release.id }, 'rider-app download: release file missing from private storage');
-      return backToPage('unavailable');
-    }
-    await count();
-    const headers = new Headers({
-      'Content-Type': APK_MIME,
-      'Content-Disposition': `attachment; filename="${downloadFileName(release)}"`,
-      'Content-Length': String(file.size),
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    if (release.sha256) headers.set('X-Checksum-SHA256', release.sha256);
-    return new Response(file.stream, { status: 200, headers });
-  }
-
-  await count();
-  return new Response(null, { status: 302, headers: { Location: source.url, 'Cache-Control': 'no-store' } });
+  return (release && (await releaseFile(release))) ?? backToPage('unavailable');
 }
 
 export async function POST(req: NextRequest) {

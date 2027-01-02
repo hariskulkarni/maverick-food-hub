@@ -78,6 +78,8 @@ const PatchBody = z.object({
   name: optionalString(80),
   walletDelta: z.number().min(-100_000).max(100_000).optional(),
   walletNote: z.string().max(300).optional(),
+  /** Made once per wallet change by the app: sending it again books nothing. */
+  requestId: z.string().regex(/^[\w-]{16,64}$/).optional(),
   suspended: z.boolean().optional(),
   suspendReason: z.string().max(300).optional(),
   /** Riders only: stop the work, keep sign-in, pay and support. */
@@ -107,6 +109,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       if (moved.count === 0) return false;
       await tx.walletTransaction.create({
         data: {
+          id: data.requestId,
           walletId: w.id,
           amount: data.walletDelta as any,
           type: 'ADJUSTMENT',
@@ -118,7 +121,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       await tx.user.update({ where: { id }, data: { name: data.name } });
     }
     return true;
+  }).catch((e: unknown) => {
+    // The row with this id exists, and the balance change above was rolled back.
+    if (data.requestId && (e as { code?: string }).code === 'P2002') return 'repeated' as const;
+    throw e;
   });
+  if (enough === 'repeated') return Response.json({ ok: true, repeated: true, heldOrders: 0 });
   if (!enough) return new Response('Cannot go negative', { status: 400 });
 
   if (data.name && data.name !== before.name) {

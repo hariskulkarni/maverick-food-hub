@@ -22,7 +22,7 @@
  * member of. If the cookie is missing/invalid we fall back to the first grant.
  */
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { auth } from './auth';
 import { prisma } from './db';
 import { Role } from '@prisma/client';
@@ -31,6 +31,8 @@ import { can, type Capability } from './permissions';
 import { notApproved } from '@/lib/onboarding/approval';
 
 export const ACTIVE_RESTAURANT_COOKIE = 'active_restaurant';
+/** The staff app names the restaurant on its screen here. */
+export const MEANT_RESTAURANT_HEADER = 'x-flavrly-restaurant';
 
 const TENANT_ROLES: Role[] = [Role.ADMIN, Role.KITCHEN];
 
@@ -142,6 +144,11 @@ export async function activeMembership(): Promise<{ restaurant: RestaurantRecord
     ? set.get(activeId)!
     // Fallback: first accessible restaurant (explicit grants ordered first).
     : entries[0];
+  // Access to the open restaurant may have ended: what was meant for it must not reach another one.
+  const meant = (await headers()).get(MEANT_RESTAURANT_HEADER);
+  if (meant && meant !== entry.restaurant.id) {
+    throw Response.json({ error: 'Your access to this restaurant has changed. Nothing was saved.', code: 'tenant/other-restaurant' }, { status: 409 });
+  }
   return { restaurant: entry.restaurant, role: entry.role, userId: session.user.id };
 }
 

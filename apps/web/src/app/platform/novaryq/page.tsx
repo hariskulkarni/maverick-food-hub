@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
-import { platformNovaryqConsole, type ConsoleRow, type ConsoleView, type IntegrationState } from '@/server/novaryq/platform';
+import { novaryqProblems, platformNovaryqConsole, type ConsoleRow, type ConsoleView, type IntegrationState } from '@/server/novaryq/platform';
 import type { Health } from '@/server/novaryq/health';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -48,12 +47,7 @@ export default async function PlatformNovaryqPage({ searchParams }: { searchPara
   const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : 'all') as ConsoleView;
   const [c, problems] = await Promise.all([
     platformNovaryqConsole({ q, view }),
-    prisma.novaryqOrderSync.findMany({
-      where: { state: { in: ['FAILED', 'DEAD'] } },
-      orderBy: { updatedAt: 'desc' },
-      take: 25,
-      select: { id: true, state: true, attempts: true, lastError: true, updatedAt: true, restaurantId: true, restaurant: { select: { name: true } }, order: { select: { code: true } } },
-    }),
+    novaryqProblems(),
   ]);
   const href = (v: ConsoleView) => `/platform/novaryq?${new URLSearchParams({ ...(q ? { q } : {}), ...(v !== 'all' ? { view: v } : {}) })}`;
 

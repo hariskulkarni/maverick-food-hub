@@ -1,12 +1,9 @@
 import Link from 'next/link';
-import { prisma } from '@/server/db';
 import { requireTenantAdmin } from '@/server/tenancy';
 import { MenuManager } from './menu-manager';
-import { isCategoryAvailableNow } from '@/server/category-availability';
 import { NoBranchNotice } from '../no-branch-notice';
 import { cn } from '@/lib/utils';
-import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
-import { menuMasterState } from '@/server/novaryq/menu-master';
+import { loadMenuWorkspace } from '@/server/menu-workspace';
 
 /**
  * MenuWorkspace — the full menu management surface (menu tools +
@@ -19,48 +16,9 @@ import { menuMasterState } from '@/server/novaryq/menu-master';
  */
 export async function MenuWorkspace({ branchId }: { branchId?: string }) {
   const restaurant = await requireTenantAdmin();
-  const branches = await prisma.branch.findMany({
-    where: { restaurantId: restaurant.id },
-    orderBy: STAFF_BRANCH_ORDER,
-    select: { id: true, name: true },
-  });
-  const branch = branches.find((b) => b.id === branchId) ?? branches[0];
-  if (!branch) return <NoBranchNotice />;
-  // Include availability rows so the schedule editor opens pre-populated
-  // and the row badge can resolve current status without a follow-up fetch.
-  const categories = await prisma.category.findMany({
-    where: { branchId: branch.id },
-    orderBy: { sortOrder: 'asc' },
-    include: { availabilities: true },
-  });
-  const items = await prisma.menuItem.findMany({
-    where: { branchId: branch.id },
-    orderBy: { sortOrder: 'asc' },
-    include: {
-      variants: { select: { id: true, name: true, price: true }, orderBy: { sortOrder: 'asc' } },
-      modifierGroups: { select: { required: true, minSelect: true, options: { select: { priceDelta: true } } } },
-    },
-  });
-
-  // Decorate each category with its server-resolved availability snapshot so
-  // the badge is correct on first paint. Client never recomputes — it just
-  // polls /api/admin/menu/categories/[id]/schedule when the editor saves.
-  const decorated = categories.map((c) => ({
-    ...c,
-    statusNow: isCategoryAvailableNow({
-      id: c.id,
-      name: c.name,
-      isActive: c.isActive,
-      scheduleEnabled: c.scheduleEnabled,
-      availabilities: c.availabilities,
-    }),
-  }));
-
-  // "POS: Novaryq": linked items are read-only here; spreadsheet import is replaced by the Novaryq import.
-  const master = await menuMasterState(restaurant.id);
-  const lockedIds = master.on
-    ? (await prisma.novaryqItemLink.findMany({ where: { restaurantId: restaurant.id, menuItem: { branchId: branch.id } }, select: { menuItemId: true } })).map((l) => l.menuItemId)
-    : [];
+  const workspace = await loadMenuWorkspace(restaurant.id, branchId);
+  if (!workspace.branch) return <NoBranchNotice />;
+  const { branches, branch, categories, items, master, lockedIds } = workspace;
 
   return (
     <>
@@ -83,7 +41,7 @@ export async function MenuWorkspace({ branchId }: { branchId?: string }) {
       <MenuManager
         key={branch.id}
         branchId={branch.id}
-        categories={JSON.parse(JSON.stringify(decorated))}
+        categories={JSON.parse(JSON.stringify(categories))}
         items={JSON.parse(JSON.stringify(items))}
         novaryq={master.on ? { lockedIds, manageUrl: master.manageUrl, allowPriceOverride: master.allowPriceOverride } : undefined}
       />

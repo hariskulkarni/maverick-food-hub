@@ -1,11 +1,9 @@
 import Link from 'next/link';
-import { prisma } from '@/server/db';
-import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { requireCapability } from '@/server/tenancy';
 import { can, canRequestApproval } from '@/server/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { restaurantFssaiBlocker } from '@/server/food-license';
+import { loadPlatformRestaurants } from '@/server/platform-restaurants';
 import { RestaurantsExplorer } from './explorer';
 import { Building2, CheckCircle2, Clock, Pause, XCircle, Plus, Network } from 'lucide-react';
 
@@ -19,52 +17,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
   const q = sp.q ?? '';
   const cuisine = sp.cuisine ?? '';
 
-  const where: any = { id: { not: PLATFORM_RESTAURANT_ID } }; // our own settings row is not a restaurant
-  if (['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'].includes(status)) where.status = status;
-  if (cuisine) where.cuisine = cuisine;
-  if (q) {
-    where.OR = [
-      { name:    { contains: q, mode: 'insensitive' } },
-      { tagline: { contains: q, mode: 'insensitive' } },
-      { cuisine: { contains: q, mode: 'insensitive' } },
-      { slug:    { contains: q, mode: 'insensitive' } }
-    ];
-  }
-
-  const [rows, statusGroups, cuisines, groupTops] = await Promise.all([
-    prisma.restaurant.findMany({
-      where,
-      // This list goes to the browser: only what the cards show (no PAN, GSTIN or bank digits).
-      select: {
-        id: true, name: true, status: true, approvedAt: true, tagline: true, cuisine: true, logoUrl: true, coverImageUrl: true, commissionPct: true, createdAt: true,
-        owner: { select: { name: true, email: true, emailConfirmation: { select: { confirmedAt: true } } } },
-        branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiCheckedOn: true } },
-        _count: { select: { branches: true, children: true } }
-      },
-      // sortOrder = curated sequence (super-admin drag-and-drop); status keeps
-      // pending/active/etc. groups apart; createdAt is the final tiebreaker.
-      orderBy: [{ sortOrder: 'asc' }, { status: 'asc' }, { createdAt: 'desc' }]
-    }),
-    prisma.restaurant.groupBy({ by: ['status'], where: { id: { not: PLATFORM_RESTAURANT_ID } }, _count: true }),
-    prisma.restaurant.findMany({ where: { cuisine: { not: null } }, distinct: ['cuisine'], select: { cuisine: true } }),
-    // Group tree: top-level restaurants that actually have children.
-    prisma.restaurant.findMany({
-      where: { parentId: null, children: { some: {} } },
-      orderBy: { name: 'asc' },
-      select: { id: true, name: true, children: { orderBy: { name: 'asc' }, select: { id: true, name: true, status: true } } }
-    })
-  ]);
-
-  const counts = { ALL: 0, PENDING: 0, ACTIVE: 0, SUSPENDED: 0, REJECTED: 0 } as Record<string, number>;
-  for (const g of statusGroups) { counts[g.status] = g._count; counts.ALL += g._count; }
-
-  // Flagged for anything live or waiting for approval; shown on the card.
-  const withFssai = rows.map(({ branches, ...r }) => ({
-    ...r,
-    // Only signups have a confirmation row; every other account counts as fine.
-    ownerEmailUnconfirmed: !!r.owner.email && !!r.owner.emailConfirmation && !r.owner.emailConfirmation.confirmedAt,
-    fssaiIssue: r.status === 'ACTIVE' || r.status === 'PENDING' ? restaurantFssaiBlocker(branches, r._count.children > 0) : null
-  }));
+  const { restaurants, counts, cuisines, groupTops } = await loadPlatformRestaurants({ status, q, cuisine });
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -110,8 +63,8 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
       )}
 
       <RestaurantsExplorer
-        initial={JSON.parse(JSON.stringify(withFssai))}
-        cuisines={cuisines.map((c) => c.cuisine!).filter(Boolean)}
+        initial={JSON.parse(JSON.stringify(restaurants))}
+        cuisines={cuisines}
         filters={{ status, q, cuisine }}
         canOpen={can(user.role, 'ops:read')}
         canManage={can(user.role, 'restaurants:write')}

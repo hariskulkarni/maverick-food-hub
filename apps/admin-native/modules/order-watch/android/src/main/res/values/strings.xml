@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="orderwatch_tile">Order alerts</string>
+  <string name="orderwatch_channel_late">Orders waiting too long</string>
+  <string name="orderwatch_channel_sos">Rider SOS</string>
+  <string name="orderwatch_channel_bookings">Table bookings</string>
+  <string name="orderwatch_channel_approvals">Approvals</string>
+  <string name="orderwatch_channel_other">Other messages</string>
+  <string name="orderwatch_channel_watch">Order alerts are on</string>
+  <string name="orderwatch_watching">Watching for orders</string>
+  <string name="orderwatch_checked">Last check %1$s</string>
+  <string name="orderwatch_checking">Checking now</string>
+  <string name="orderwatch_offline">No answer from Flavrly. New orders cannot ring now. Last check %1$s</string>
+  <string name="orderwatch_offline_title">Order alerts have no connection</string>
+  <string name="orderwatch_offline_body">New orders cannot ring on this phone. Check the internet.</string>
+  <string name="orderwatch_never">not yet</string>
+  <string name="orderwatch_stop">Stop</string>
+  <string name="orderwatch_open">Open</string>
+  <string name="orderwatch_silence">Silence</string>
+  <string name="orderwatch_new_order">New order</string>
+  <string name="orderwatch_new_order_code">New order %1$s</string>
+  <string name="orderwatch_late_code">Order %1$s is still waiting</string>
+  <string name="orderwatch_late_body">Nobody has accepted it yet.</string>
+  <string name="orderwatch_sos_title">SOS: a rider needs help</string>
+  <string name="orderwatch_sos_body">Open the alert and call the rider now.</string>
+  <string name="orderwatch_booking_code">New table booking %1$s</string>
+  <string name="orderwatch_approval_title">An approval is waiting</string>
+  <string name="orderwatch_approval_body">Open Approvals to decide.</string>
+  <string name="orderwatch_signin_title">Order alerts are off: sign in again</string>
+  <string name="orderwatch_signin_body">New orders do not ring on this phone until you sign in.</string>
+  <string name="orderwatch_ending_title">Your sign-in on this phone ends soon</string>
+  <string name="orderwatch_ending_body">On %1$s it ends, and new orders stop ringing here. Open the app to go on.</string>
+  <string name="orderwatch_refused_title">Order alerts are off</string>
+  <string name="orderwatch_refused_body">This account gets no order alerts.</string>
+  <string name="orderwatch_test_title">Test alert</string>
+  <string name="orderwatch_test_body">This is only a test, not an order.</string>
+  <string name="orderwatch_stopped_title">Order alerts have stopped</string>
+  <string name="orderwatch_stopped_body">Open the app to start them again.</string>
+  <string name="orderwatch_sound_alarm">New orders: alarm</string>
+  <string name="orderwatch_sound_bell">New orders: bell</string>
+  <string name="orderwatch_sound_siren">New orders: siren</string>
+  <plurals name="orderwatch_items">
+    <item quantity="one">%1$d item</item>
+    <item quantity="other">%1$d items</item>
+  </plurals>
+  <plurals name="orderwatch_people">
+    <item quantity="one">Table for %1$d</item>
+    <item quantity="other">Table for %1$d</item>
+  </plurals>
+  <plurals name="orderwatch_new_orders">
+    <item quantity="one">%1$d new order</item>
+    <item quantity="other">%1$d new orders</item>
+  </plurals>
+  <plurals name="orderwatch_waiting">
+    <item quantity="one">%1$d waiting</item>
+    <item quantity="other">%1$d waiting</item>
+  </plurals>
+</resources>

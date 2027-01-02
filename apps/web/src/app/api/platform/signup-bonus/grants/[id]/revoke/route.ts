@@ -34,10 +34,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const remaining = Math.max(0, Number(grant.totalAmount) - Number(grant.usedAmount));
 
   const updated = await prisma.$transaction(async (tx: any) => {
-    const u = await tx.signupBonusGrant.update({
-      where: { id },
-      data: { revokedAt: new Date(), revokedReason: reason }
+    const revokedAt = new Date();
+    const { count } = await tx.signupBonusGrant.updateMany({
+      where: { id, revokedAt: null },
+      data: { revokedAt, revokedReason: reason }
     });
+    if (count === 0) return null;
     await tx.signupBonusLedger.create({
       data: {
         grantId: id,
@@ -47,8 +49,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         note: `Revoked by super-admin — ${reason}`
       }
     });
-    return u;
+    return { revokedAt };
   });
+  if (!updated) return new Response('Already revoked', { status: 409 });
 
   await audit('signup_bonus.revoked' as any, {
     actorId: session.user.id,

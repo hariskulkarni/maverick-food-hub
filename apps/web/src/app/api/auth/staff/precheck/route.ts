@@ -7,6 +7,7 @@
  *   { ok:false }                              → bad credentials / not staff
  *   { ok:false, locked:true, retryAfterSeconds } → too many failures; wait
  *   { ok:false, suspended|closed:true, message } → correct password, blocked account
+ *   { ok:false, wrongApp:true, message }     → correct password, but a kitchen login in the admin app
  *   { ok:true, status:'change_password' }     → temp password: set a new one
  *                                               via /api/auth/staff/change-password
  *   { ok:true, status:'enroll', qr, secret }  → first-time: scan QR then confirm
@@ -16,6 +17,8 @@
  * caller can never trigger or read an enrollment.
  */
 import { NextRequest } from 'next/server';
+import { Role } from '@prisma/client';
+import { isAdminAppAgent } from '@/server/sessions';
 import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/http/rate-limit';
 import { requestMeta } from '@/server/http/client-ip';
@@ -72,6 +75,10 @@ export async function POST(req: NextRequest) {
   }
   if (user.suspendedAt) {
     return Response.json({ ok: false, suspended: true, message: 'This account is suspended. Contact your platform super admin.' });
+  }
+
+  if (user.role === Role.KITCHEN && isAdminAppAgent(meta.userAgent)) {
+    return Response.json({ ok: false, wrongApp: true, message: 'This is a kitchen login. It works on the kitchen screen at portal.flavrly.in, not in this app.' });
   }
 
   // A SUPER_ADMIN-issued password must be replaced before anything else.

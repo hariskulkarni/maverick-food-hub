@@ -1,8 +1,7 @@
-import { prisma } from '@/server/db';
+import { loadCodCollections } from '@/server/platform-money';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/utils';
-import { istStartOfDay } from '@/lib/ist';
 import { Coins, Wallet, AlertTriangle } from 'lucide-react';
 import { CodClient } from './cod-client';
 
@@ -11,40 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PlatformCodPage() {
   await requireCapability('finance:read');
-  const startOfToday = istStartOfDay();
-  const real = { order: { isTest: false } }; // nobody has to hand over the cash of a test order
-
-  const [collections, riders, pendingAgg, collectedTodayAgg, mismatchCount] = await Promise.all([
-    prisma.codCollection.findMany({
-      where: real,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        order: { select: { code: true, total: true } },
-        rider: { select: { id: true, user: { select: { name: true, phone: true } } } }
-      },
-      take: 500
-    }),
-    prisma.riderProfile.findMany({
-      where: { approvedAt: { not: null } },
-      orderBy: { user: { name: 'asc' } },
-      include: { user: { select: { name: true, phone: true } } }
-    }),
-    prisma.codCollection.aggregate({
-      where: { ...real, status: { in: ['PENDING_COLLECTION', 'PARTIAL_COLLECTED'] } },
-      _sum: { amountToCollect: true }
-    }),
-    prisma.codCollection.aggregate({
-      where: { ...real, collectedAt: { gte: startOfToday }, status: { in: ['COLLECTED', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING', 'RECONCILED'] } },
-      _sum: { amountCollected: true }
-    }),
-    prisma.codCollection.count({ where: { ...real, status: 'MISMATCH' } })
-  ]);
-
-  const kpi = {
-    pending: Number(pendingAgg._sum.amountToCollect ?? 0),
-    collectedToday: Number(collectedTodayAgg._sum.amountCollected ?? 0),
-    mismatches: mismatchCount
-  };
+  const { collections, riders, kpi } = await loadCodCollections();
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -61,7 +27,7 @@ export default async function PlatformCodPage() {
 
       <CodClient
         initial={JSON.parse(JSON.stringify(collections))}
-        riders={JSON.parse(JSON.stringify(riders.map((r: any) => ({ id: r.id, name: r.user.name, phone: r.user.phone }))))}
+        riders={riders}
       />
     </div>
   );

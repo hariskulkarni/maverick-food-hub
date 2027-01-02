@@ -1,4 +1,4 @@
-import { prisma } from '@/server/db';
+import { loadYoupi } from '@/server/platform-money';
 import { requireSuperAdmin } from '@/server/tenancy';
 import Link from 'next/link';
 import { YoupiAdminClient } from './youpi-client';
@@ -10,17 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformYoupiPage() {
   await requireSuperAdmin();
 
-  const [cred, requests] = await Promise.all([
-    prisma.integrationCredential.findUnique({
-      where: { restaurantId_provider: { restaurantId: '__platform__', provider: 'YOUPI' as any } },
-      select: { status: true, summary: true },
-    }),
-    prisma.youpiFeatureRequest.findMany({
-      orderBy: { requestedAt: 'desc' },
-      take: 500,
-      include: { restaurant: { select: { name: true } } },
-    }),
-  ]);
+  const { configured, summary, requests } = await loadYoupi();
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
@@ -38,17 +28,7 @@ export default async function PlatformYoupiPage() {
           </Link>
         </nav>
       </header>
-      <YoupiAdminClient
-        configured={cred?.status === 'CONNECTED'}
-        summary={(cred?.summary as Record<string, unknown> | null) ?? null}
-        initialRequests={requests.map((r) => ({
-          id: r.id,
-          restaurantId: r.restaurantId,
-          restaurantName: r.restaurant?.name ?? r.restaurantId,
-          status: r.status as string,
-          requestedAt: r.requestedAt.toISOString(),
-        }))}
-      />
+      <YoupiAdminClient configured={configured} summary={summary} initialRequests={requests} />
     </div>
   );
 }

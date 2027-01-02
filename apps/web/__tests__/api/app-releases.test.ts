@@ -91,6 +91,8 @@ import { POST as deactivate } from '@/app/api/platform/app-releases/[id]/deactiv
 import { POST as rollback } from '@/app/api/platform/app-releases/rollback/route';
 import { POST as upload } from '@/app/api/platform/app-releases/upload/route';
 import { GET as latest } from '@/app/api/app/rider/latest/route';
+import { GET as adminLatest } from '@/app/api/app/admin/latest/route';
+import { GET as adminDownload } from '@/app/api/app/admin/download/route';
 import { GET as download, POST as acceptAndDownload } from '@/app/download/rider-app/route';
 import { RIDER_AGREEMENT } from '@/lib/rider-consent';
 import { updateStatus, signUploadToken, MAX_APK_BYTES } from '@/server/app-releases';
@@ -127,7 +129,7 @@ describe('publishing is super-admin only', () => {
   it.each([null, { user: { id: 'g', role: 'ADMIN_ASSIST' } }, { user: { id: 'r', role: 'RIDER' } }])('rejects %o', async (s) => {
     m.session = s as any;
     expect((await publish(json('/api/platform/app-releases', base))).status).toBeGreaterThanOrEqual(401);
-    expect((await listReleases()).status).toBeGreaterThanOrEqual(401);
+    expect((await listReleases(new NextRequest('https://portal.flavrly.in/api/platform/app-releases'))).status).toBeGreaterThanOrEqual(401);
     expect((await activate(new Request('https://x'), params('rel1'))).status).toBeGreaterThanOrEqual(401);
     expect((await rollback(json('/api/platform/app-releases/rollback', { platform: 'ANDROID', channel: 'STABLE' }))).status).toBeGreaterThanOrEqual(401);
     expect(m.rows).toHaveLength(0);
@@ -241,7 +243,7 @@ describe('APK upload → publish → download', () => {
 
   it('a dead external link is never handed out, counted or offered as an update', async () => {
     await publish(json('/api/platform/app-releases', { ...base, downloadUrl: 'https://example.com/dead.apk', activate: true }));
-    expect((await (await listReleases()).json()).releases[0]).toMatchObject({ isActive: true, broken: true });
+    expect((await (await listReleases(new NextRequest('https://portal.flavrly.in/api/platform/app-releases'))).json()).releases[0]).toMatchObject({ isActive: true, broken: true });
     const r = await download(new NextRequest('https://flavrly.in/download/rider-app'));
     expect(r.headers.get('location')).toContain('/rider-app?download=unavailable');
     expect(m.rows[0].downloadCount).toBe(0);
@@ -290,5 +292,50 @@ describe('the rider agreement comes before the download', () => {
       expect(res.headers.get('set-cookie')).toBeNull();
     }
     expect(m.audits).toEqual([]);
+  });
+});
+
+describe('the rider app and the admin app do not mix', () => {
+  const list = async (app: string) => (await (await listReleases(new NextRequest(`https://portal.flavrly.in/api/platform/app-releases?app=${app}`))).json()).releases;
+  const check = async (code = 1) => (await adminLatest(new NextRequest(`https://portal.flavrly.in/api/app/admin/latest?versionCode=${code}`))).json();
+  const file = (query = '') => adminDownload(new NextRequest(`https://portal.flavrly.in/api/app/admin/download${query}`));
+  const adminUrl = 'https://expo.dev/artifacts/eas/admin.apk';
+  beforeEach(async () => {
+    await publish(json('/api/platform/app-releases', { ...base, activate: true }));
+    await publish(json('/api/platform/app-releases', { ...base, app: 'admin', downloadUrl: adminUrl, activate: true }));
+  });
+
+  it('the same version code can be live in both, and each list, check and download has its own', async () => {
+    expect(m.rows.filter((r) => r.isActive).map((r) => r.app)).toEqual(['rider', 'admin']);
+    expect((await list('admin')).map((r: Row) => r.externalUrl)).toEqual([adminUrl]);
+    expect((await list('rider')).map((r: Row) => r.externalUrl)).toEqual([base.downloadUrl]);
+    expect((await listReleases(new NextRequest('https://portal.flavrly.in/api/platform/app-releases?app=other'))).status).toBe(400);
+    expect((await file()).headers.get('location')).toBe(adminUrl);
+    expect((await download(new NextRequest('https://flavrly.in/download/rider-app'))).headers.get('location')).toBe(base.downloadUrl);
+  });
+
+  it('a rollback of one leaves the other', async () => {
+    await publish(json('/api/platform/app-releases', { ...base, app: 'admin', versionCode: 2, minSupportedVersionCode: 2, activate: true }));
+    expect(await check()).toMatchObject({ updateRequired: true });
+    const rider = await (await latest(new NextRequest('https://flavrly.in/api/app/rider/latest?versionCode=1'))).json();
+    expect(rider).toMatchObject({ updateAvailable: false, updateRequired: false });
+    await rollback(json('/api/platform/app-releases/rollback', { app: 'admin', platform: 'ANDROID', channel: 'STABLE' }));
+    expect(m.rows.filter((r) => r.isActive).map((r) => [r.app, r.versionCode])).toEqual([['rider', 1], ['admin', 1]]);
+  });
+
+  it('only staff get the admin app; the link in the signed-in app works without a session and is not guessable', async () => {
+    const link = new URL((await check()).latest.downloadUrl);
+    expect(link.pathname).toBe('/api/app/admin/download');
+    for (const role of ['CUSTOMER', 'RIDER', 'KITCHEN']) {
+      m.session = { user: { id: 'x', role } };
+      expect((await file()).status).toBe(401);
+    }
+    m.session = null;
+    expect((await check()).latest.downloadUrl).toBe('https://portal.flavrly.in/download/admin-app');
+    expect((await file()).status).toBe(401);
+    expect((await file('?token=a.b')).status).toBe(401);
+    expect((await file(link.search)).status).toBe(302);
+    m.session = { user: { id: 'a', role: 'ADMIN' } };
+    expect((await file()).status).toBe(302);
   });
 });

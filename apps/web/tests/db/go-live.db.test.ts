@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 const h = vi.hoisted(() => ({ user: null as null | { id: string; role: string } }));
 vi.mock('@/server/auth', () => ({ auth: async () => (h.user ? { user: h.user } : null) }));
 vi.mock('@/server/api-auth', async (load) => ({ ...(await load<object>()), requireSuperAdminApi: async () => ({ user: { id: 's', role: 'SUPER_ADMIN' } }) }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock('@/server/audit', () => ({ audit: async () => {} }));
 vi.mock('@/server/notifications', () => ({ notify: { email: async () => ({ ok: true }), sms: async () => ({ ok: true }) } }));
 

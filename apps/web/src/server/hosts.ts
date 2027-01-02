@@ -38,7 +38,7 @@ export function hostSplitActive(h: string | null | undefined): boolean {
 }
 
 /** Route prefixes that belong ONLY to the staff portal. */
-export const STAFF_PREFIXES = ['/platform', '/admin', '/kitchen'];
+export const STAFF_PREFIXES = ['/platform', '/admin', '/kitchen', '/download/admin-app'];
 
 export function isStaffPath(path: string): boolean {
   return STAFF_PREFIXES.some((p) => path === p || path.startsWith(p + '/'));

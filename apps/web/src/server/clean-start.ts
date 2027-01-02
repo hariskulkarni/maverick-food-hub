@@ -85,7 +85,7 @@ export const CLEAN_START: Record<Prisma.ModelName, Rule> = {
   Offer: { remove: `"id" IN (SELECT "offerId" FROM "ChallengeReward")`, reset: [`"usedCount" = 0`, `"usedCount" <> 0`] },
   ChallengeReward: ALL, ChallengeProgress: ALL,
   Wallet: ALL, LoyaltyAccount: ALL, SignupBonusGrant: ALL, Referral: ALL,
-  PasswordResetToken: mine, EmailConfirmation: mine, UserSession: mine, Address: mine, WebPushSubscription: mine, FavoriteRestaurant: mine,
+  PasswordResetToken: mine, EmailConfirmation: mine, StaffDevice: mine, UserSession: mine, Address: mine, WebPushSubscription: mine, FavoriteRestaurant: mine,
   FavoriteItem: mine, TotpRecoveryCode: mine, TrainingLessonCompletion: mine, TrainingQuizAttempt: mine, TrainingCertificate: mine,
   HelpArticleFeedback: mine,
   OtpToken: { remove: `"phone" NOT IN (SELECT "phone" FROM "User" WHERE "phone" IS NOT NULL AND NOT ${gone('id')})` },

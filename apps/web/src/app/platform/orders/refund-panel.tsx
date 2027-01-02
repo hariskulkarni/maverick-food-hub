@@ -4,61 +4,10 @@ import { CreditCard, Loader2, Undo2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { BusyButton, StatusBadge } from '@/components/razorpay/parts';
 import { Input } from '@/components/ui/input';
-import { paidTwice } from '@/lib/checkout-helpers';
+import { holderNote, refundPlan, resultText, type Destination, type RefundableOrder } from '@/lib/refund-options';
 import { money } from '@/lib/utils';
 
-const REFUNDABLE = ['DELIVERED', 'DELIVERY_FAILED', 'CANCELLED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTAURANT', 'CANCELLED_BY_ADMIN', 'REFUND_PENDING', 'REFUND_INITIATED'];
-type Destination = 'WALLET' | 'ORIGINAL_PAYMENT';
-
-interface RefundableOrder {
-  id: string;
-  status: string;
-  total: number | string;
-  walletApplied?: number | string;
-  paymentMethod: string;
-  codCollection?: { status: string; amountCollected: number | string | null } | null;
-  payments?: { id?: string; status: string; amount?: number | string; providerName: string | null; credentialOwnerId?: string | null; extraCapturedAt?: string | null; gatewayPaymentId?: string | null; providerRef?: string | null }[];
-  refunds?: { amount: number | string; status: string; paymentId?: string | null }[];
-}
-
 const rupees = (n: number) => money(n, { decimal: true });
-
-type Holder = 'RESTAURANT' | 'FLAVRLY' | 'UNKNOWN' | 'CASH' | 'WALLET' | 'NO_GATEWAY' | 'UNPAID';
-
-/** Who holds the money the customer paid. UNKNOWN is only for gateway payments: cash and wallet never had an account. */
-export function collectedBy(order: Pick<RefundableOrder, 'payments' | 'paymentMethod'>): Holder {
-  const paid = order.payments?.find((p) => p.status === 'CAPTURED' && !p.extraCapturedAt);
-  if (!paid) return order.paymentMethod === 'COD' ? 'CASH' : 'UNPAID';
-  switch (paid.providerName) {
-    case 'youpi': return 'RESTAURANT';
-    case 'cod': return 'CASH';
-    case 'wallet': return 'WALLET';
-    case 'razorpay':
-    case 'phonepe':
-      return !paid.credentialOwnerId ? 'UNKNOWN' : paid.credentialOwnerId === 'platform' ? 'FLAVRLY' : 'RESTAURANT';
-    default: return 'NO_GATEWAY';
-  }
-}
-
-/** The destinations refundOrder() accepts for this order. */
-export function destinations(order: Pick<RefundableOrder, 'payments'>): Destination[] {
-  const paid = order.payments?.find((p) => p.status === 'CAPTURED' && !p.extraCapturedAt);
-  // Direct UPI: the restaurant's bank has the money, and wallet credit is refused.
-  if (paid ? paid.providerName === 'youpi' : order.payments?.some((p) => p.providerName === 'youpi')) return ['ORIGINAL_PAYMENT'];
-  const reversible =
-    paid?.providerName === 'razorpay' ? !!paid.gatewayPaymentId || !!paid.providerRef?.startsWith('pay_')
-    : paid?.providerName === 'phonepe' ? !!paid.providerRef
-    : !!paid && (!paid.providerName || paid.providerName === 'mock');
-  return reversible ? ['ORIGINAL_PAYMENT', 'WALLET'] : ['WALLET'];
-}
-
-const HOLDER_NOTE: Partial<Record<Holder, string>> = {
-  UNKNOWN: 'We have no record of whose account collected this payment. Check that first. If the restaurant collected it, a wallet refund makes Flavrly owe the money.',
-  CASH: 'This is a cash order, so no online payment can be returned. The refund goes to the wallet. Check that the cash was really paid.',
-  WALLET: 'The customer paid from their Flavrly wallet, so the refund goes back there.',
-  NO_GATEWAY: 'No payment gateway is recorded for this payment. A refund to the original payment is only written down here, and no money moves.',
-  UNPAID: 'No completed payment is recorded for this order. Check that the customer really paid before you refund.',
-};
 
 /** A gateway refund is not finished until the gateway confirms it; Flavrly PG refunds are sent by hand. */
 export function RefundStatus({ status, manual }: { status: string; manual: boolean }) {
@@ -68,27 +17,10 @@ export function RefundStatus({ status, manual }: { status: string; manual: boole
 }
 
 export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone: () => void }) {
-  // As on the server: failed refunds moved no money, and refunds of an extra payment are not this order's money.
-  const extra = new Set((order.payments ?? []).filter((p) => p.extraCapturedAt).map((p) => p.id));
-  const live = (order.refunds ?? []).filter((r) => r.status !== 'FAILED' && !(r.paymentId && extra.has(r.paymentId)));
-  const alreadyRefunded = live.reduce((s, r) => s + Number(r.amount), 0);
-  const waiting = live.some((r) => r.status === 'PENDING');
-  const holder = collectedBy(order);
-  // A wallet order has a total of 0. Its money is still out only while the order was never cancelled: cancelling gives it back.
-  const paid = holder === 'WALLET' && ['DELIVERED', 'DELIVERY_FAILED'].includes(order.status) ? Number(order.walletApplied ?? 0) : Number(order.total);
-  // Cash and online both kept: both can go back, and the one paid too much is suggested first.
-  const twice = paidTwice({ ...order, payments: (order.payments ?? []).map((p) => ({ ...p, amount: p.amount ?? 0 })) });
-  const remaining = Math.max(0, Math.round((paid + twice - alreadyRefunded) * 100) / 100);
-  const extraLeft = Math.round((twice - alreadyRefunded) * 100) / 100;
-  const manual = !!order.payments?.some((p) => p.status === 'CAPTURED' && p.providerName === 'youpi');
+  const { holder, twice, remaining, alreadyRefunded, manual, accepted, suggested, preselected, blocked } = refundPlan(order);
 
-  const [amount, setAmount] = useState<number>(extraLeft > 0 ? extraLeft : remaining);
-  const accepted = destinations(order);
-  // The original payment method is what /refunds promises. The wallet is preselected only for cash and wallet orders.
-  const [destination, setDestination] = useState<Destination | null>(() => {
-    if (accepted.includes('ORIGINAL_PAYMENT')) return 'ORIGINAL_PAYMENT';
-    return holder === 'CASH' || holder === 'WALLET' ? 'WALLET' : null;
-  });
+  const [amount, setAmount] = useState<number>(suggested);
+  const [destination, setDestination] = useState<Destination | null>(preselected);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ status: string; text: string } | null>(null);
@@ -137,18 +69,9 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
     </div>
   );
 
-  if (remaining <= 0) {
-    return (
-      <div className="space-y-3 p-4 text-sm text-muted-foreground">
-        {outcome}
-        <p>{holder === 'WALLET' && order.status.startsWith('CANCELLED') ? 'The customer paid from their Flavrly wallet. Cancelling the order puts that money back by itself, so there is nothing to refund here.' : waiting ? 'The full amount has been requested. It is complete once every refund above is confirmed.' : 'Fully refunded. Nothing left to refund.'}</p>
-      </div>
-    );
-  }
-  if (!REFUNDABLE.includes(order.status)) {
-    return <div className="space-y-3 p-4 text-sm text-muted-foreground">{outcome}<p>This order cannot be refunded at its current stage.</p></div>;
-  }
+  if (blocked) return <div className="space-y-3 p-4 text-sm text-muted-foreground">{outcome}<p>{blocked}</p></div>;
 
+  const note = holderNote(holder, destination);
   const options: { id: Destination; icon: typeof Wallet; title: string; hint: string; disabled?: boolean }[] = [
     { id: 'ORIGINAL_PAYMENT', icon: CreditCard, title: 'Original payment', hint: accepted.includes('ORIGINAL_PAYMENT') ? 'Back to how the customer paid' : 'No online payment to return', disabled: !accepted.includes('ORIGINAL_PAYMENT') },
     { id: 'WALLET', icon: Wallet, title: 'Customer wallet', hint: accepted.includes('WALLET') ? accepted.includes('ORIGINAL_PAYMENT') ? 'Only if the customer asked for it' : 'Instant Flavrly credit' : 'Not possible for direct UPI', disabled: !accepted.includes('WALLET') },
@@ -175,15 +98,8 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
         </div>
       </fieldset>
 
-      {holder === 'RESTAURANT' && (
-        <p className={`rounded-lg border p-3 text-sm ${destination === 'WALLET' ? 'border-warning/50 bg-warning/10' : 'bg-muted/30'}`}>
-          {destination === 'WALLET'
-            ? 'The restaurant collected this money in its own account. If you refund to the wallet, Flavrly owes the customer this amount and must recover it from the restaurant.'
-            : 'The restaurant collected this money in its own account, so the refund comes from there.'}
-        </p>
-      )}
-      {HOLDER_NOTE[holder] && (
-        <p className={`rounded-lg border p-3 text-sm ${holder === 'CASH' || holder === 'WALLET' ? 'bg-muted/30' : 'border-warning/50 bg-warning/10'}`}>{HOLDER_NOTE[holder]}</p>
+      {note && (
+        <p className={`rounded-lg border p-3 text-sm ${holder === 'CASH' || holder === 'WALLET' || (holder === 'RESTAURANT' && destination !== 'WALLET') ? 'bg-muted/30' : 'border-warning/50 bg-warning/10'}`}>{note}</p>
       )}
 
       <div className="grid gap-2 sm:grid-cols-2">
@@ -200,11 +116,4 @@ export function RefundPanel({ order, onDone }: { order: RefundableOrder; onDone:
       </BusyButton>
     </div>
   );
-}
-
-export function resultText(status: string, destination: Destination, amount: string, note?: string): string {
-  if (note) return note;
-  if (status === 'COMPLETED') return destination === 'WALLET' ? `${amount} is in the customer's wallet.` : `${amount} was returned to the original payment method.`;
-  if (status === 'FAILED') return `The gateway refused this refund of ${amount}. No money was returned.`;
-  return `${amount} was sent to the payment gateway. It is not final yet. This page shows Refunded once the gateway confirms.`;
 }

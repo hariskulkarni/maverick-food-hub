@@ -25,6 +25,10 @@ const YOUPI_BLOCKED = () =>
 const NOVARYQ_BLOCKED = () =>
   Response.json({ error: 'Novaryq is configured at /admin/integrations, not this endpoint.' }, { status: 403 });
 
+/** The page was opened for one restaurant and another one is active now. */
+const OTHER_RESTAURANT = () =>
+  Response.json({ error: 'Another restaurant is open now. Go back and open this page again.' }, { status: 409 });
+
 function diffFields(before: Record<string, string> | null, after: Record<string, string>): Record<string, { from: string; to: string }> {
   const a = maskCredentials(before ?? {});
   const b = maskCredentials(after);
@@ -43,8 +47,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ prov
   if (p === 'NOVARYQ') return NOVARYQ_BLOCKED();
 
   const session = await auth();
-  const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId'));
+  const named = req.nextUrl.searchParams.get('restaurantId');
+  const restaurant = await tenantAdminOrError(named);
   if (restaurant instanceof Response) return restaurant;
+  if (named && named !== restaurant.id) return OTHER_RESTAURANT();
   const input = await parseJsonBody(req, Body);
   if (!input.ok) return input.response;
   const { config } = input.data;
@@ -110,8 +116,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ p
   if (p === 'YOUPI') return YOUPI_BLOCKED();
   if (p === 'NOVARYQ') return NOVARYQ_BLOCKED();
   const session = await auth();
-  const restaurant = await tenantAdminOrError(req.nextUrl.searchParams.get('restaurantId'));
+  const named = req.nextUrl.searchParams.get('restaurantId');
+  const restaurant = await tenantAdminOrError(named);
   if (restaurant instanceof Response) return restaurant;
+  if (named && named !== restaurant.id) return OTHER_RESTAURANT();
 
   const before = await getConfig(restaurant.id, p).catch(() => null);
   const cred = await prisma.integrationCredential.findUnique({

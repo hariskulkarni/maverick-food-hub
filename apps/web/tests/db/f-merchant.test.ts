@@ -12,7 +12,7 @@ const h = vi.hoisted(() => {
   return { session: null as null | { user: { id: string; role: string } } };
 });
 vi.mock('@/server/auth', () => ({ auth: vi.fn(async () => h.session) }));
-vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({ get: () => undefined })) }));
+vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({ get: () => undefined })), headers: async () => new Headers() }));
 vi.mock('@/server/realtime', () => ({ publish: vi.fn() }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: vi.fn(async () => undefined) } }));
 vi.mock('@/server/push/milestones', () => ({ pushOrderMilestone: vi.fn(async () => undefined) }));

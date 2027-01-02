@@ -201,3 +201,34 @@ jobs:
 
       - name: Dependency audit
         run: npm audit --audit-level=high
+
+  admin-native:
+    name: Admin app (apps/admin-native)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin-native
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node 22 (LTS)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/admin-native/package-lock.json
+
+      - name: Install (npm ci)
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Android bundle
+        run: npx expo export -p android
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high

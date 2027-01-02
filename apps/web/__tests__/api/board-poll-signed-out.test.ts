@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ auth: vi.fn() }));
 vi.mock('@/server/auth', () => ({ auth: h.auth }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock('@/server/db', () => ({
   prisma: { restaurantUser: { findMany: async () => [] }, restaurant: { findMany: async () => [] } },
 }));

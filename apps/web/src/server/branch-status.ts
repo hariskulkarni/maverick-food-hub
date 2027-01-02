@@ -1,5 +1,6 @@
 /** What customers find right now at a branch: open, paused, outside opening hours, or switched off. */
-import { branchOrdering } from './branch-pause';
+import { prisma } from './db';
+import { branchOrdering, isPaused, pausedMessage, STAFF_BRANCH_ORDER } from './branch-pause';
 import { isBranchOpenAt, type OperatingHoursRow } from './operating-hours';
 import { formatIst, istDayKey } from '@/lib/ist';
 
@@ -15,4 +16,25 @@ export async function branchState(branch: { id: string; isActive: boolean; hours
   }
   const hours = isBranchOpenAt(branch.hours, now);
   return { state: hours.isOpen ? 'open' : 'closed', label: hours.label };
+}
+
+/** Every branch of a restaurant with its pause, for the screens that pause and resume. `customerSees` only while paused. */
+export async function branchControls(restaurantId: string) {
+  const branches = await prisma.branch.findMany({
+    where: { restaurantId },
+    orderBy: STAFF_BRANCH_ORDER,
+    select: { id: true, name: true, isActive: true, hours: { select: { dayOfWeek: true, openMin: true, closeMin: true } } },
+  });
+  return Promise.all(branches.map(async (b) => {
+    const pause = await isPaused(b.id);
+    return {
+      id: b.id,
+      name: b.name,
+      ...(await branchState(b)),
+      paused: pause.paused,
+      reason: pause.reason ?? null,
+      until: pause.until ?? null,
+      customerSees: pause.paused ? pausedMessage(pause.until) : null,
+    };
+  }));
 }

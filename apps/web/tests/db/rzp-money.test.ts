@@ -13,7 +13,7 @@ vi.mock('@/server/realtime', () => ({ publish: vi.fn() }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: vi.fn(async () => undefined), email: emails } }));
 vi.mock('@/server/push/milestones', () => ({ pushOrderMilestone: vi.fn(async () => undefined) }));
 vi.mock('@/server/auth', () => ({ auth: vi.fn(async () => who.session) }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: who.restaurantId }) }) }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: who.restaurantId }) }), headers: async () => new Headers() }));
 
 import { prisma } from '@/server/db';
 import { saveRazorpayKeys } from '@/server/payments/razorpay-creds';

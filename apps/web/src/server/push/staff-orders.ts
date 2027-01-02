@@ -77,7 +77,7 @@ export async function alertUnacceptedOrder(orderId: string, waitingMin: number):
     if ((await checkAndStamp('Order', o.id, 'staff.order_unaccepted', { waitingMin }, UNACCEPTED_REPEAT_MIN)).skipped) return NOBODY;
     const result = await pushToStaff(
       await staffIds(o),
-      { title: `Order ${o.code} is still waiting`, body: `${o.branch.name}: not accepted for ${waitingMin} min. Tap to accept or reject it.`, url: '/kitchen', tag: `order-${o.id}` },
+      { title: `Order ${o.code} is still waiting`, body: `${o.branch.name}: not accepted for ${waitingMin} min. Tap to accept or reject it.`, url: '/kitchen', tag: `order-${o.id}`, kind: 'late' },
       'staff.order_unaccepted',
     );
     if (!(await checkAndStamp('Order', o.id, 'staff.order_unaccepted.message', {}, ONCE_MIN)).skipped) {

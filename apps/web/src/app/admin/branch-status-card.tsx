@@ -1,7 +1,5 @@
 import Link from 'next/link';
-import { prisma } from '@/server/db';
-import { branchState, type BranchState } from '@/server/branch-status';
-import { STAFF_BRANCH_ORDER } from '@/server/branch-pause';
+import { branchControls, type BranchState } from '@/server/branch-status';
 import { Card, CardContent } from '@/components/ui/card';
 
 const TONE: Record<BranchState['state'], string> = {
@@ -13,12 +11,7 @@ const TONE: Record<BranchState['state'], string> = {
 
 /** Whether each branch is really taking orders right now. */
 export async function BranchStatusCard({ restaurantId }: { restaurantId: string }) {
-  const branches = await prisma.branch.findMany({
-    where: { restaurantId },
-    orderBy: STAFF_BRANCH_ORDER,
-    select: { id: true, name: true, isActive: true, hours: { select: { dayOfWeek: true, openMin: true, closeMin: true } } },
-  });
-  const rows = await Promise.all(branches.map(async (b) => ({ ...b, now: await branchState(b) })));
+  const rows = await branchControls(restaurantId);
   return (
     <Card><CardContent className="p-5">
       <div className="flex items-center justify-between gap-3">
@@ -29,7 +22,7 @@ export async function BranchStatusCard({ restaurantId }: { restaurantId: string 
         {rows.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span className="font-medium" translate="no">{b.name}</span>
-            <span className={`rounded-full px-3 py-1 text-xs font-medium ${TONE[b.now.state]}`}>{b.now.label}</span>
+            <span className={`rounded-full px-3 py-1 text-xs font-medium ${TONE[b.state]}`}>{b.label}</span>
           </li>
         ))}
       </ul>

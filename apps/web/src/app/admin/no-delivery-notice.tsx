@@ -1,12 +1,9 @@
 import Link from 'next/link';
-import { prisma } from '@/server/db';
+import { branchesWithoutDelivery } from '@/server/admin-dashboard';
 
 /** Names the branches that checkout refuses delivery for: not on the map and without a delivery zone. */
 export async function NoDeliveryNotice({ restaurantId }: { restaurantId: string }) {
-  const branches = await prisma.branch.findMany({
-    where: { restaurantId, OR: [{ latitude: null }, { longitude: null }, { latitude: 0, longitude: 0 }], deliveryZones: { none: { isActive: true } } },
-    select: { id: true, name: true },
-  });
+  const branches = await branchesWithoutDelivery(restaurantId);
   if (branches.length === 0) return null;
   return (
     <div role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">

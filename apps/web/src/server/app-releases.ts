@@ -1,11 +1,13 @@
 /**
- * Native app releases (rider app today) — publish, activate, roll back, serve.
+ * Native app releases (rider app and staff admin app) — publish, activate, roll back, serve.
  *
  *   - Super-admin uploads an APK (streamed to PRIVATE storage, size/type/magic
  *     validated, SHA-256 computed server-side) or registers an external URL.
  *   - Exactly one release per (app, platform, channel) is active.
  *   - /download/rider-app streams the active stable Android APK (counted);
  *     /api/app/rider/latest answers the app's update check.
+ *   - The admin app has the same pair for signed-in staff: /download/admin-app
+ *     (page), /api/app/admin/download (file) and /api/app/admin/latest.
  */
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -14,11 +16,15 @@ import { promises as fs, createWriteStream } from 'node:fs';
 import { nanoid } from 'nanoid';
 import type { AppRelease } from '@prisma/client';
 import { prisma } from './db';
-import { privateUploadsRoot, storage } from './storage';
+import { PORTAL_HOST } from './hosts';
+import { log } from './log';
+import { openPrivateStream, privateUploadsRoot, storage } from './storage';
 
 export const APK_MIME = 'application/vnd.android.package-archive';
 export const MAX_APK_BYTES = 200 * 1024 * 1024; // 200 MB
 export const RIDER_APP = 'rider';
+export const ADMIN_APP = 'admin';
+export const RELEASE_APPS = [RIDER_APP, ADMIN_APP] as const;
 
 export type ReleasePlatform = 'ANDROID' | 'IOS';
 export type ReleaseChannel = 'STABLE' | 'BETA';
@@ -85,7 +91,8 @@ export function toPublicDto(r: AppRelease): PublicReleaseDto {
     sha256: r.sha256,
     releaseNotes: r.releaseNotes,
     publishedAt: r.publishedAt.toISOString(),
-    downloadUrl: `${publicBaseUrl()}${downloadPath(platform, channel)}`,
+    // The admin app has a page for signed-in staff, on their own host.
+    downloadUrl: r.app === ADMIN_APP ? `https://${PORTAL_HOST}/download/admin-app` : `${publicBaseUrl()}${downloadPath(platform, channel)}`,
     storeUrl: r.storeUrl,
     hostedFile: !!r.fileRef,
   };
@@ -265,10 +272,10 @@ export function verifyUploadToken(token: string, uid: string): UploadClaims | nu
   }
 }
 
-/** Safe download filename: flavrly-rider-<versionName>.apk */
-export function downloadFileName(r: Pick<AppRelease, 'versionName'>): string {
+/** Safe download filename: flavrly-<app>-<versionName>.apk */
+export function downloadFileName(r: Pick<AppRelease, 'app' | 'versionName'>): string {
   const v = r.versionName.replace(/[^0-9A-Za-z._-]/g, '').slice(0, 40) || 'latest';
-  return `flavrly-rider-${v}.apk`;
+  return `flavrly-${r.app === ADMIN_APP ? ADMIN_APP : RIDER_APP}-${v}.apk`;
 }
 
 /** "84.3 MB" */
@@ -309,9 +316,30 @@ export async function workingSource(r: AppRelease): Promise<{ kind: 'file'; ref:
   return null;
 }
 
+/** The APK itself, or a redirect to where it is hosted, counted as a download. Null when nobody can get it. */
+export async function releaseFile(release: AppRelease): Promise<Response | null> {
+  const source = await workingSource(release);
+  const file = source?.kind === 'file' ? await openPrivateStream(source.ref) : null;
+  if (!source || (source.kind === 'file' && !file)) {
+    log.error({ releaseId: release.id, releaseOf: release.app }, file === null && source ? 'app download: release file missing from private storage' : 'app download: the registered link is dead');
+    return null;
+  }
+  await prisma.appRelease.update({ where: { id: release.id }, data: { downloadCount: { increment: 1 } } }).catch(() => {});
+  if (source.kind === 'url') return new Response(null, { status: 302, headers: { Location: source.url, 'Cache-Control': 'no-store' } });
+  const headers = new Headers({
+    'Content-Type': APK_MIME,
+    'Content-Disposition': `attachment; filename="${downloadFileName(release)}"`,
+    'Content-Length': String(file!.size),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (release.sha256) headers.set('X-Checksum-SHA256', release.sha256);
+  return new Response(file!.stream, { status: 200, headers });
+}
+
 /** The active release, only when people can actually download it. */
-export async function getDownloadableRelease(platform: ReleasePlatform, channel: ReleaseChannel = 'STABLE'): Promise<AppRelease | null> {
-  const r = await getActiveRelease(platform, channel);
+export async function getDownloadableRelease(platform: ReleasePlatform, channel: ReleaseChannel = 'STABLE', app: string = RIDER_APP): Promise<AppRelease | null> {
+  const r = await getActiveRelease(platform, channel, app);
   return r && (await workingSource(r)) ? r : null;
 }
 

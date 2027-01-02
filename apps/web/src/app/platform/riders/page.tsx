@@ -10,7 +10,7 @@ import { RidersExplorer } from './explorer';
 import { PlatformRiderActions } from './row-actions';
 import { Ban, Bike, Wifi, WifiOff, Wallet, Trophy } from 'lucide-react';
 import { money } from '@/lib/utils';
-import { requiredGapsForUsers } from '@/server/training/service';
+import { loadRiderApplications, loadRiderDirectory } from '@/server/platform-riders';
 
 export const metadata = { title: 'Platform · Riders' };
 export const dynamic = 'force-dynamic';
@@ -18,37 +18,14 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformRidersPage() {
   const { user } = await requireCapability('riders:read');
   const [riders, applications, top] = await Promise.all([
-    prisma.riderProfile.findMany({
-      // This list goes to the browser: only the columns RidersExplorer shows, never a whole User row.
-      select: {
-        id: true, vehicleType: true, vehicleNumber: true, isOnline: true, currentLat: true, currentLng: true, currentLoad: true,
-        rating: true, totalDeliveries: true, totalEarnings: true, totalTips: true, approvedAt: true, _count: RATING_COUNT,
-        user: { select: { id: true, name: true, phone: true, createdAt: true, suspendedAt: true, deletedAt: true, isTestAccount: true } },
-        branch: { select: { name: true } }
-      },
-      orderBy: [{ isOnline: 'desc' }, { totalDeliveries: 'desc' }]
-    }),
-    prisma.riderApplication.findMany({
-      where: { status: 'PENDING' },
-      include: { restaurant: { select: { name: true } } },
-      orderBy: { createdAt: 'desc' }
-    }),
+    loadRiderDirectory(),
+    loadRiderApplications(),
     prisma.riderProfile.findMany({
       orderBy: { totalEarnings: 'desc' },
       take: 5,
       include: { user: { select: { name: true, phone: true } }, _count: RATING_COUNT }
     })
   ]);
-
-  // Flag riders missing required training (no current certificate).
-  const gaps = await requiredGapsForUsers(
-    riders.map((r) => ({ id: r.user.id, since: r.user.createdAt })),
-    'RIDER',
-  );
-  const ridersWithTraining = riders.map((r) => {
-    const g = gaps.get(r.user.id) ?? [];
-    return { ...r, active: isActiveRider(r), rating: earnedRating(r), training: { missing: g.length, overdue: g.filter((x) => x.overdue).length, titles: g.map((x) => x.title) } };
-  });
 
   const active = riders.filter(isActiveRider);
   const online = active.filter((r) => r.isOnline).length;
@@ -79,7 +56,7 @@ export default async function PlatformRidersPage() {
         </TabsList>
 
         <TabsContent value="active">
-          <RidersExplorer initial={JSON.parse(JSON.stringify(ridersWithTraining))} />
+          <RidersExplorer initial={JSON.parse(JSON.stringify(riders))} />
         </TabsContent>
 
         <TabsContent value="pending">

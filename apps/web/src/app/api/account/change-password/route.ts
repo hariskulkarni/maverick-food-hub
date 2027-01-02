@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
+import { revokeOtherSessions } from '@/server/sessions';
 import { requestMeta } from '@/server/http/client-ip';
 import { rateLimit } from '@/server/http/rate-limit';
 
@@ -46,20 +47,13 @@ export async function POST(req: NextRequest) {
   }
 
   const passwordHash = await argon2.hash(newPassword);
-  const now = new Date();
-  // A kitchen login is open on several tablets and currentSessionId is only the
-  // newest of them, not necessarily this one, so all of them sign in again.
-  const keepId = user.role === 'KITCHEN' ? null : user.currentSessionId;
+  // A kitchen login is open on several tablets; all of them sign in again.
+  const keepId = user.role === 'KITCHEN' ? null : (session.sid ?? user.currentSessionId);
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { passwordHash, mustChangePassword: false } });
-    await tx.userSession.updateMany({
-      where: {
-        userId: user.id,
-        revokedAt: null,
-        ...(keepId ? { id: { not: keepId } } : {}),
-      },
-      data: { revokedAt: now, revokedReason: 'password_changed' },
-    });
+    await revokeOtherSessions(tx, user.id, keepId, 'password_changed');
+    // The phone that asks stays signed in, but its saved login was made with the old password.
+    if (keepId) await tx.userSession.updateMany({ where: { id: keepId }, data: { savedHash: null } });
   });
 
   await audit('account.password.change', {

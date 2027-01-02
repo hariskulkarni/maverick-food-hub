@@ -117,3 +117,12 @@ export async function platformNovaryqConsole(opts: { q?: string; view?: ConsoleV
     },
   };
 }
+
+/** The latest failed and dead syncs of all restaurants. */
+export const novaryqProblems = () =>
+  prisma.novaryqOrderSync.findMany({
+    where: { state: { in: ['FAILED', 'DEAD'] } },
+    orderBy: { updatedAt: 'desc' },
+    take: 25,
+    select: { id: true, state: true, attempts: true, lastError: true, updatedAt: true, restaurantId: true, restaurant: { select: { name: true } }, order: { select: { code: true } } },
+  });

@@ -4,17 +4,17 @@
   "private": true,
   "description": "Maverick Food Hub — multi-tenant food delivery platform (Next.js web + Expo rider app).",
   "scripts": {
-    "install:all": "npm --prefix apps/web install && npm --prefix apps/rider-native install",
-    "ci:install": "npm --prefix apps/web ci && npm --prefix apps/rider-native ci",
+    "install:all": "npm --prefix apps/web install && npm --prefix apps/rider-native install && npm --prefix apps/admin-native install",
+    "ci:install": "npm --prefix apps/web ci && npm --prefix apps/rider-native ci && npm --prefix apps/admin-native ci",
     "db:generate": "npm --prefix apps/web run db:generate",
     "db:migrate": "npm --prefix apps/web run db:migrate",
     "db:deploy": "npm --prefix apps/web run db:deploy",
-    "typecheck": "npm --prefix apps/web run typecheck && npm --prefix apps/rider-native run typecheck",
-    "lint": "npm --prefix apps/web run lint && npm --prefix apps/rider-native run lint",
+    "typecheck": "npm --prefix apps/web run typecheck && npm --prefix apps/rider-native run typecheck && npm --prefix apps/admin-native run typecheck",
+    "lint": "npm --prefix apps/web run lint && npm --prefix apps/rider-native run lint && npm --prefix apps/admin-native run lint",
     "test": "npm --prefix apps/web run test",
     "test:ci": "npm --prefix apps/web run test:ci",
     "build": "npm --prefix apps/web run build",
-    "audit:all": "npm --prefix apps/web audit && npm --prefix apps/rider-native audit",
+    "audit:all": "npm --prefix apps/web audit && npm --prefix apps/rider-native audit && npm --prefix apps/admin-native audit",
     "ci": "npm run db:generate && npm run typecheck && npm run lint && npm run test:ci"
   },
   "engines": {

@@ -23,7 +23,7 @@ import type { PayView, PhoneOrderPastLine, PhoneOrderQuote, PhoneOrderRow } from
 
 const h = vi.hoisted(() => ({ role: null as string | null, member: 'ADMIN' }));
 vi.mock('@/server/auth', () => ({ auth: async () => (h.role ? { user: { id: 'u1', role: h.role } } : null) }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock('@/server/db', () => ({
   prisma: {
     branchUser: { findMany: async () => [] }, restaurantUser: { findMany: async () => [{ restaurantId: 'r1', role: h.member, restaurant: { id: 'r1', name: 'Test Kitchen', status: 'ACTIVE', parentId: null } }] },

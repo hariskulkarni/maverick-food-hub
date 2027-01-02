@@ -75,7 +75,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { href: '/platform/surge-zones', label: 'Surge zones', icon: 'surge', keywords: ['demand', 'pricing', 'zones'] },
       { href: '/platform/rider-settings', label: 'Rider settings', icon: 'settings', keywords: ['kyc gate', 'config'] },
       { href: '/platform/training-modules', label: 'Training modules', icon: 'training', keywords: ['courses', 'quiz', 'certificate', 'lms'] },
-      { href: '/platform/app-releases', label: 'Rider app releases', icon: 'appReleases', keywords: ['apk', 'android', 'version', 'update'] },
+      { href: '/platform/app-releases', label: 'App releases', icon: 'appReleases', keywords: ['apk', 'android', 'version', 'update'] },
     ],
   },
   {
@@ -135,6 +135,7 @@ export const PLATFORM_NAV: PlatformNavGroup[] = [
       { href: '/platform/system-health', label: 'System health', icon: 'health', keywords: ['status', 'uptime', 'jobs', 'cron'] },
       { href: '/platform/observability', label: 'Observability', icon: 'observability', keywords: ['logs', 'alerts', 'errors', 'monitoring'] },
       { href: '/platform/bugs', label: 'Bug reports', icon: 'bugs', keywords: ['report a bug', 'screenshot', 'problem', 'claude'] },
+      { href: '/download/admin-app', label: 'Get the Android app', icon: 'appReleases', keywords: ['apk', 'phone', 'download', 'mobile'] },
     ],
   },
 ];

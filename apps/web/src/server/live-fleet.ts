@@ -199,3 +199,20 @@ export async function adminFleetBranches(restaurantId: string) {
   });
   return { isGroup: group.isGroup, branches };
 }
+
+type FleetBranches = Awaited<ReturnType<typeof adminFleetBranches>>;
+
+/** Branch pins of a restaurant's live map. In a group each carries its restaurant's name, so the parent can tell them apart. */
+export const adminBranchPins = ({ isGroup, branches }: FleetBranches) =>
+  branches
+    .filter((b) => b.latitude != null && b.longitude != null)
+    .map((b) => ({ id: b.id, name: isGroup && b.restaurant?.name ? `${b.restaurant.name} — ${b.name}` : b.name, lat: b.latitude!, lng: b.longitude! }));
+
+/** Branch pins of the platform's live map: every active branch with a place. */
+export async function platformBranchPins() {
+  const branches = await prisma.branch.findMany({
+    where: { isActive: true, latitude: { not: null }, longitude: { not: null } },
+    select: { id: true, name: true, latitude: true, longitude: true },
+  });
+  return branches.map((b) => ({ id: b.id, name: b.name, lat: b.latitude!, lng: b.longitude! }));
+}

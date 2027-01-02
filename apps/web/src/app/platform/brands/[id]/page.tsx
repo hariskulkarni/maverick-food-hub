@@ -1,6 +1,7 @@
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { getBrandSalesRollup } from '@/server/brands';
+import { unassignedRestaurants } from '@/server/content-pickers';
 import { notFound } from 'next/navigation';
 import { BrandDetailClient } from './brand-detail-client';
 
@@ -21,12 +22,7 @@ export default async function BrandDetailPage({ params }: { params: Promise<{ id
   });
   if (!brand) notFound();
 
-  // Unassigned, ACTIVE-only restaurants for the picker.
-  const unassigned: any[] = await (prisma as any).restaurant.findMany({
-    where: { brandId: null, status: 'ACTIVE' },
-    orderBy: { name: 'asc' },
-    select: { id: true, name: true, slug: true, cuisine: true, _count: { select: { branches: true } } }
-  });
+  const unassigned = await unassignedRestaurants();
 
   const to   = new Date();
   const from = new Date(to.getTime() - 30 * 86_400_000);
@@ -56,9 +52,7 @@ export default async function BrandDetailPage({ params }: { params: Promise<{ id
           cuisine: r.cuisine,
           branchCount: r._count.branches
         }))}
-        unassigned={unassigned.map((r: any) => ({
-          id: r.id, name: r.name, slug: r.slug, cuisine: r.cuisine, branchCount: r._count.branches
-        }))}
+        unassigned={unassigned}
         initialReport={rollup}
       />
     </div>

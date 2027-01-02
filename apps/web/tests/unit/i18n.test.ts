@@ -120,6 +120,14 @@ describe('catalogues', () => {
     expect(problem({ key: 'It is {0} so.', where: 'x | {0} = <a> "Terms" })', te: 'కాదు' })).toBe('lost slot {0}');
   });
 
+  it('lets braces stand that the English text shows too', () => {
+    const e = { key: '{name} becomes the guest, {dish} the dish.', where: 'x', te: '{dish} చోట ఐటమ్, {name} చోట గెస్ట్.' };
+    expect(problem(e)).toBeUndefined();
+    expect(problem({ ...e, te: '{nam} చోట గెస్ట్, {dish} చోట ఐటమ్.' })).toBe('broken slot');
+    expect(problem({ ...e, te: '{name చోట గెస్ట్, {dish} చోట ఐటమ్.' })).toBe('broken slot');
+    expect(problem({ key: 'Pay {0} now', where: 'x', te: '{0} {name}' })).toBe('broken slot');
+  });
+
   // `npx tsx scripts/i18n.ts check` compares with the source too; that takes half a minute.
   it('has no broken translation', () => {
     const files = [...['shared', 'customer', 'staff', 'admin', 'platform', 'rider-web', 'server'].map((a) => `../../src/i18n/te/${a}.json`), '../../../rider-native/lib/i18n/te.json'];
@@ -139,7 +147,7 @@ describe('boundaries', () => {
       /@\/i18n\/(t|translate|server|browser)'|__flavrlyI18n/.test(readFileSync(f, 'utf8')),
     );
     // A push and a message from Flavrly are read on the phone as sent, so the rider's own language is chosen here.
-    expect(calls.map((f) => path.relative(src, f))).toEqual(['server/rider-messaging.ts', 'server/rider-push.ts']);
+    expect(calls.map((f) => path.relative(src, f))).toEqual(['server/push/staff-devices.ts', 'server/rider-messaging.ts', 'server/rider-push.ts']);
   });
 
   it('the rider app has the same translator', () => {

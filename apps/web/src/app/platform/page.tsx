@@ -1,11 +1,7 @@
-import { istStartOfDay } from '@/lib/ist';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ACTIVE_RIDER, ONLINE_RIDER } from '@/server/active-rider';
-import { prisma } from '@/server/db';
-import { EXISTING_ACCOUNT } from '@/server/erase-customer';
-import { PLATFORM_RESTAURANT_ID } from '@/server/2fa';
 import { can } from '@/server/permissions';
+import { loadPlatformDashboard } from '@/server/platform-dashboard';
 import { requireCapability } from '@/server/tenancy';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -18,155 +14,19 @@ import {
 import { STATUS_LABELS, money } from '@/lib/utils';
 import { isCancelledStatus } from '@/lib/order-actions';
 import { PushToggle } from '@/components/push/push-toggle';
-import { REVENUE_ORDER } from '@/server/reports/revenue';
 import { TestBadge } from '@/components/test-mode';
 
 export const metadata = { title: 'Platform · Dashboard' };
 export const dynamic = 'force-dynamic';
 
-function daysAgo(n: number) { return new Date(Date.now() - n * 86_400_000); }
-
 export default async function PlatformDashboard() {
   const session = await requireCapability('platform:view');
-  // Same rule as /platform/orders: customer names and phones need ops:read.
-  const canSeeOrders = can(session.user.role, 'ops:read');
-  // Money totals: the same people who may open single orders, not Developer, QA or Guest.
-  const canSeeMoney = canSeeOrders;
-  const canSeeRiders = can(session.user.role, 'riders:read');
   const isPlatformAdmin = can(session.user.role, 'platform:admin');
-  const now = new Date();
-  const today = istStartOfDay(now);
-  const yesterday = istStartOfDay(daysAgo(1));
-  const sevenDaysAgo = istStartOfDay(daysAgo(7));
-  const fourteenDaysAgo = istStartOfDay(daysAgo(14));
-  const thirtyDaysAgo = istStartOfDay(daysAgo(30));
-
-  const REAL = { id: { not: PLATFORM_RESTAURANT_ID } }; // our own settings row is not a restaurant
-
-  const [
-    restaurants, pendingRestaurants, suspendedRestaurants,
-    totalOrders,
-    paidAggLifetime,
-    paidAggThisWeek, paidAggLastWeek,
-    ordersThisWeek, ordersLastWeek,
-    customersThisWeek, customersLastWeek,
-    ridersOnline, totalRiders, ridersWithPendingApp,
-    totalCustomers,
-    latestOrders,
-    last30Orders,
-    topRestaurants30d,
-    topRiders30d,
-    statusMix
-  ] = await Promise.all([
-    prisma.restaurant.count({ where: REAL }),
-    prisma.restaurant.count({ where: { ...REAL, status: 'PENDING', approvedAt: null } }),
-    prisma.restaurant.count({ where: { ...REAL, status: 'SUSPENDED' } }),
-    prisma.order.count({ where: REVENUE_ORDER }),
-    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, where: REVENUE_ORDER }),
-    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...REVENUE_ORDER, placedAt: { gte: sevenDaysAgo } } }),
-    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...REVENUE_ORDER, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.order.count({ where: { ...REVENUE_ORDER, placedAt: { gte: sevenDaysAgo } } }),
-    prisma.order.count({ where: { ...REVENUE_ORDER, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
-    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.riderProfile.count({ where: ONLINE_RIDER }),
-    prisma.riderProfile.count({ where: ACTIVE_RIDER }),
-    prisma.riderApplication.count({ where: { status: 'PENDING' } }),
-    prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER' } }),
-    !canSeeOrders ? [] : prisma.order.findMany({
-      orderBy: { placedAt: 'desc' },
-      take: 12,
-      include: { customer: { select: { name: true, phone: true } }, branch: { include: { restaurant: { select: { name: true, logoUrl: true } } } } }
-    }),
-    // 30-day window grouped per-day for sparkline. Pulling raw rows is cheap at our volumes.
-    prisma.order.findMany({
-      where: { ...REVENUE_ORDER, placedAt: { gte: thirtyDaysAgo } },
-      select: { placedAt: true, total: canSeeMoney }
-    }),
-    prisma.order.groupBy({
-      by: ['branchId'],
-      where: { ...REVENUE_ORDER, placedAt: { gte: thirtyDaysAgo } },
-      _sum: { total: true },
-      _count: true,
-      orderBy: { _sum: { total: 'desc' } },
-      take: 5
-    }),
-    prisma.riderAssignment.groupBy({
-      by: ['riderId'],
-      where: { status: 'DELIVERED', deliveredAt: { gte: thirtyDaysAgo }, order: { isTest: false } },
-      _sum: { earningsAmt: true, tipAmt: true },
-      _count: true,
-      orderBy: { _sum: { earningsAmt: 'desc' } },
-      take: 5
-    }),
-    prisma.order.groupBy({
-      by: ['status'],
-      where: { isTest: false, placedAt: { gte: thirtyDaysAgo } },
-      _count: true
-    })
-  ]);
-
-  // ── Derive: daily GMV/orders for last 30 days
-  const firstDay = istStartOfDay(daysAgo(29)); // 30 India days, today included
-  const dailyGmv: number[] = Array.from({ length: 30 }, () => 0);
-  const dailyOrders: number[] = Array.from({ length: 30 }, () => 0);
-  for (const o of last30Orders) {
-    const dayIdx = Math.floor((+o.placedAt - +firstDay) / 86_400_000);
-    if (dayIdx < 0 || dayIdx > 29) continue;
-    dailyGmv[dayIdx] += Number(o.total ?? 0);
-    dailyOrders[dayIdx] += 1;
-  }
-
-  // ── Top restaurants — hydrate names/logos
-  const branchIds = topRestaurants30d.map((r) => r.branchId);
-  const branches = await prisma.branch.findMany({
-    where: { id: { in: branchIds } },
-    include: { restaurant: { select: { name: true, logoUrl: true, slug: true } } }
-  });
-  const topRestaurantRows = topRestaurants30d.map((r) => {
-    const b = branches.find((x) => x.id === r.branchId);
-    return {
-      branchId: r.branchId,
-      restaurantName: b?.restaurant.name ?? 'Unknown',
-      restaurantSlug: b?.restaurant.slug,
-      logoUrl: b?.restaurant.logoUrl,
-      gmv: canSeeMoney ? Number(r._sum.total ?? 0) : null,
-      orders: r._count
-    };
-  });
-
-  // ── Top riders — hydrate names
-  const riderIds = topRiders30d.map((r) => r.riderId);
-  const riderProfiles = await prisma.riderProfile.findMany({
-    where: { id: { in: riderIds } },
-    include: { user: { select: { name: true, phone: true } } }
-  });
-  const topRiderRows = topRiders30d.map((r) => {
-    const p = riderProfiles.find((x) => x.id === r.riderId);
-    return {
-      riderId: r.riderId,
-      name: p?.user?.name ?? p?.user?.phone ?? 'Unknown',
-      earnings: Number(r._sum.earningsAmt ?? 0) - Number(r._sum.tipAmt ?? 0), // old tips were never charged
-      trips: r._count
-    };
-  });
-
-  // ── Status mix
-  const statusOrder = ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
-  const byStatus = new Map(statusOrder.map((s) => [s, 0]));
-  for (const m of statusMix) {
-    const s = isCancelledStatus(m.status) ? 'CANCELLED' : m.status;
-    byStatus.set(s, (byStatus.get(s) ?? 0) + m._count);
-  }
-  const statusCounts = [...byStatus].map(([status, count]) => ({ status, count }));
-  const totalStatus = statusCounts.reduce((s, x) => s + x.count, 0);
-
-  // ── Deltas vs last week
-  const gmvThis = Number(paidAggThisWeek?._sum.total ?? 0);
-  const gmvLast = Number(paidAggLastWeek?._sum.total ?? 0);
-  const gmvDelta = gmvLast === 0 ? (gmvThis > 0 ? 100 : 0) : ((gmvThis - gmvLast) / gmvLast) * 100;
-  const ordersDelta = ordersLastWeek === 0 ? (ordersThisWeek > 0 ? 100 : 0) : ((ordersThisWeek - ordersLastWeek) / ordersLastWeek) * 100;
-  const customersDelta = customersLastWeek === 0 ? (customersThisWeek > 0 ? 100 : 0) : ((customersThisWeek - customersLastWeek) / customersLastWeek) * 100;
+  const {
+    now, canSeeOrders, canSeeMoney, canSeeRiders, restaurants, pendingRestaurants, suspendedRestaurants, totalOrders, totalCustomers,
+    gmvLifetime, gmvThis, gmvDelta, ordersThisWeek, ordersDelta, customersThisWeek, customersDelta,
+    ridersOnline, totalRiders, ridersWithPendingApp, dailyGmv, dailyOrders, statusCounts, totalStatus, topRestaurantRows, topRiderRows, latestOrders
+  } = await loadPlatformDashboard(session.user.role);
 
   const trendFor = (delta: number) => delta > 1 ? 'up' as const : delta < -1 ? 'down' as const : 'flat' as const;
 
@@ -204,7 +64,7 @@ export default async function PlatformDashboard() {
 
       {/* KPI strip */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 reveal-stagger">
-        {canSeeMoney && <KpiCard
+        {gmvThis !== null && gmvDelta !== null && dailyGmv && <KpiCard
           title="GMV · 7 days"
           value={money(gmvThis)}
           icon={Wallet}
@@ -244,13 +104,13 @@ export default async function PlatformDashboard() {
         <SmallStat icon={Building2}  label="Total restaurants" value={restaurants.toLocaleString('en-IN')} sub={`${pendingRestaurants} pending · ${suspendedRestaurants} suspended`} href="/platform/restaurants" />
         <SmallStat icon={Users}      label="Total customers"   value={totalCustomers.toLocaleString('en-IN')} sub="all-time signups" href={isPlatformAdmin ? '/platform/users?role=CUSTOMER' : undefined} />
         <SmallStat icon={ScrollText} label="Lifetime orders"   value={totalOrders.toLocaleString('en-IN')} sub={`avg ${totalOrders > 0 ? Math.round(totalOrders / Math.max(1, restaurants)) : 0} per restaurant`} href={canSeeOrders ? '/platform/orders' : undefined} />
-        {canSeeMoney && <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(Number(paidAggLifetime?._sum.total ?? 0))} sub="online, wallet and cash orders" />}
+        {canSeeMoney && <SmallStat icon={Wallet}     label="GMV · lifetime"    value={money(gmvLifetime ?? 0)} sub="online, wallet and cash orders" />}
       </div>
 
       {/* Body grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 reveal-stagger">
         {/* 30-day revenue chart */}
-        {canSeeMoney && <Card className="lg:col-span-2">
+        {dailyGmv && <Card className="lg:col-span-2">
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-3">
               <div>

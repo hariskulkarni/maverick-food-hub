@@ -6,7 +6,7 @@
  * Role enforcement happens here (in `authorize`) and again in middleware + route helpers.
  */
 
-import NextAuth, { type NextAuthConfig, type Session } from 'next-auth';
+import NextAuth, { CredentialsSignin, type NextAuthConfig, type Session } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import { prisma } from './db';
@@ -33,10 +33,14 @@ import { claimPhoneOrderAccount, findUserByEmail, findUserByPhone, normalizeEmai
 import { unprovenSignupPath } from './auth/email-confirmation';
 import { alertSuperAdminSignIn } from './auth/signin-alert';
 import { passwordMatches } from './auth/password';
+import { rateLimit } from './http/rate-limit';
+import { SAVED_LOGIN, exchangeSavedLogin } from './saved-login';
 import { log } from './log';
 
 declare module 'next-auth' {
   interface Session {
+    /** UserSession.id of this very session: an account may have one in the browser and one in the admin app. */
+    sid?: string;
     user: {
       id: string;
       role: Role;
@@ -301,6 +305,20 @@ export const authConfig: NextAuthConfig = {
         return { id: user.id, name: user.name ?? null, email: user.email ?? null };
       }
     }),
+    // The Flavrly Admin app, after the person unlocked it: a saved login for a new session (server/saved-login.ts).
+    Credentials({
+      id: SAVED_LOGIN,
+      name: 'Saved login of the admin app',
+      credentials: { token: { type: 'text' }, next: { type: 'text' } },
+      async authorize(creds, req) {
+        // The app reads `code`: only 'ended' makes it forget the saved login.
+        const refuse = (code: string) => Object.assign(new CredentialsSignin(), { code });
+        if (!(await rateLimit(req, { name: SAVED_LOGIN, limit: 30, windowMs: 600_000 })).ok) throw refuse('later');
+        const r = await exchangeSavedLogin(String(creds?.token ?? ''), String(creds?.next ?? ''), requestMeta(req.headers));
+        if (!r.ok) throw refuse(r.code);
+        return r.user;
+      }
+    }),
     // Google OAuth — customer sign-in on tenant login pages. Conditional on env so
     // local/dev builds without Google credentials still boot.
     ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
@@ -377,13 +395,16 @@ export const authConfig: NextAuthConfig = {
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       // Fresh login: `user` is only present on the first call right after
       // authorize(). Mint a new session (revoking the user's other devices) and
       // stamp its id into the token. Capture device/IP best-effort for history.
       if (user?.id) {
         token.uid = user.id;
-        const sid = await startSession(user.id, await currentRequestMeta());
+        // A saved login has made its session already, in the same step that used up the old token.
+        const sid = account?.provider === SAVED_LOGIN
+          ? (user as { sid?: string }).sid
+          : await startSession(user.id, await currentRequestMeta());
         // Without a session row this login could never be revoked, so refuse it.
         if (!sid) throw new Error('Could not start a session. Please try again.');
         token.sid = sid;
@@ -431,6 +452,7 @@ export const authConfig: NextAuthConfig = {
         return null as unknown as Session;
       }
       const s = session as Session;
+      s.sid = token.sid as string | undefined;
       s.user.id = (token.uid as string) ?? '';
       s.user.role = (token.role as Role) ?? Role.CUSTOMER;
       s.user.phone = (token.phone as string | null) ?? null;
