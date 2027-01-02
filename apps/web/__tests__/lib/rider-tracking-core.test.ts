@@ -1,6 +1,6 @@
 /** The rider phone app has no test runner of its own, so its phone-free tracking rules are tested here. */
 import { describe, expect, it } from 'vitest';
-import { LOCATION_NOTICE, makerSteps, phoneProblems, savesBattery, sharesPhoneState, standsStill } from '../../../rider-native/lib/tracking-core';
+import { LOCATION_NOTICE, makerSteps, phoneProblems, savesBattery, sharesPhoneState, standsStill, updatesStep } from '../../../rider-native/lib/tracking-core';
 
 const HERE = { lat: 16.3, lng: 80.44 };
 /** This many metres north of HERE. */
@@ -12,6 +12,15 @@ describe('rider app: what is sent', () => {
     expect(sharesPhoneState(0, LOCATION_NOTICE)).toBe(false);
     expect(sharesPhoneState(2, null)).toBe(false);
     expect(sharesPhoneState(2, '2026-12-29')).toBe(false);
+  });
+
+  it('changes the settings of the tracking only with the app open', () => {
+    const step = (started: boolean, sameSettings: boolean, background: boolean) => updatesStep({ started, sameSettings, background });
+    expect(step(true, false, true)).toBe('keep'); // accepted, delivered or battery low, phone in the pocket
+    expect(step(true, false, false)).toBe('start');
+    expect(step(true, true, false)).toBe('keep');
+    expect(step(false, false, false)).toBe('start');
+    expect(step(false, false, true)).toBe('keep'); // refused by Android anyway
   });
 
   it('uses the lighter pace below 20 percent, not while charging or when the level is unknown', () => {
