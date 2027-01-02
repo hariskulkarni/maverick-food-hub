@@ -67,6 +67,12 @@
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "8c742fa4-7d42-4671-b799-83bfb7d2d928"
+      }
+    },
+    "owner": "maverick_here"
   }
 }
