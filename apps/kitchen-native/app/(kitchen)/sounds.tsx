@@ -7,6 +7,8 @@ import { EVENT, repeatLabel } from '@/lib/alarm-words';
 import { space, TOUCH, useTheme } from '@/lib/theme';
 import * as alarm from '@/modules/kitchen-alarm';
 
+/** Not 'changed': the server has nothing yet that changes an order after it was placed. */
+const RINGS = alarm.ALERT_KINDS.filter((k) => k !== 'changed');
 const BOOST: { id: alarm.AlarmSettings['boost']; label: string }[] = [{ id: 'off', label: 'Normal' }, { id: 'loud', label: 'Loud' }, { id: 'extra', label: 'Extra loud' }];
 const OUTPUT: { id: alarm.AlarmSettings['output']; label: string }[] = [{ id: 'both', label: 'Both' }, { id: 'speaker', label: 'This tablet' }, { id: 'connected', label: 'Connected speaker' }];
 const VOICES: { id: alarm.AlarmSettings['speechLang']; label: string; raw: true }[] = [{ id: 'en', label: 'English', raw: true }, { id: 'te', label: 'తెలుగు', raw: true }, { id: 'hi', label: 'हिन्दी', raw: true }];
@@ -57,7 +59,7 @@ export default function Sounds() {
       {!s.followRestaurant && <Button kind="outline" icon="refresh" title="Use the restaurant’s sounds again" onPress={() => void follow()} />}
 
       <Txt v="heading" accessibilityRole="header">What rings</Txt>
-      {alarm.ALERT_KINDS.map((kind) => <EventCard key={kind} kind={kind} e={s.events[kind]} sound={nameOf(s.events[kind].sound)} open={open === kind} onOpen={() => setOpen(open === kind ? null : kind)} onTurn={(on) => void turn(kind, on)} onChange={(x) => event(kind, x)} onChoose={() => setChoosing(kind)} />)}
+      {RINGS.map((kind) => <EventCard key={kind} kind={kind} e={s.events[kind]} sound={nameOf(s.events[kind].sound)} open={open === kind} onOpen={() => setOpen(open === kind ? null : kind)} onTurn={(on) => void turn(kind, on)} onChange={(x) => event(kind, x)} onChoose={() => setChoosing(kind)} />)}
 
       <Txt v="heading" accessibilityRole="header">How loud</Txt>
       <Card>

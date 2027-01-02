@@ -12,7 +12,7 @@ import * as alarm from '@/modules/kitchen-alarm';
 const THEMES: { id: Prefs['theme']; label: string }[] = [{ id: 'restaurant', label: 'As the restaurant chose' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'device', label: 'Like the tablet' }];
 const SIZES: { id: Prefs['textSize']; label: string }[] = [{ id: 'restaurant', label: 'As the restaurant chose' }, { id: 'S', label: 'Small' }, { id: 'M', label: 'Normal' }, { id: 'L', label: 'Large' }, { id: 'XL', label: 'Very large' }];
 
-export default function More() {
+export default function About() {
   const router = useRouter();
   const { me, signOut } = useSession();
   const { ask, toast } = useFeedback();
@@ -31,7 +31,7 @@ export default function More() {
     try { toast((await checkUpdate()) ? 'There is a new version. Download it below.' : 'This is the newest version.', 'info'); } catch { toast('No answer. Check the internet and try again.', 'danger'); } finally { setBusy(null); }
   }
   return (
-    <Screen title="More">
+    <Screen title="About">
       <Card>
         <Row icon="shield-checkmark" tone="primary" title="Alarm check" sub="Is everything ready to ring? Try it here." onPress={() => router.push('/check')} />
         <Row icon="book" title="Help" sub="Guides for the kitchen" onPress={() => router.push('/help')} />
@@ -53,8 +53,7 @@ export default function More() {
         <Button kind="outline" icon="log-out" title="Sign out" busy={busy === 'out'} onPress={() => void leave()} />
       </Card>
       <Card>
-        <Txt v="heading">About this app</Txt>
-        <Txt color="muted">{`Flavrly Kitchen, version ${APP_VERSION}`}</Txt>
+        <Txt>{`Flavrly Kitchen, version ${APP_VERSION}`}</Txt>
         <Button kind="outline" icon="cloud-download" title="Look for a new version" busy={busy === 'update'} onPress={() => void update()} />
       </Card>
     </Screen>

@@ -16,11 +16,11 @@ import { useSession } from '@/lib/session';
 import { radius, space, TOUCH, useTheme, type Tone } from '@/lib/theme';
 import * as alarm from '@/modules/kitchen-alarm';
 
-const PLACES: { to: '/board' | '/dishes' | '/sounds' | '/more'; label: string; icon: IconName }[] = [
+const PLACES: { to: '/board' | '/dishes' | '/sounds' | '/about'; label: string; icon: IconName }[] = [
   { to: '/board', label: 'Orders', icon: 'receipt' },
   { to: '/dishes', label: 'Dishes', icon: 'restaurant' },
-  { to: '/sounds', label: 'Sounds', icon: 'volume-high' },
-  { to: '/more', label: 'More', icon: 'menu' },
+  { to: '/sounds', label: 'Sounds and alerts', icon: 'volume-high' },
+  { to: '/about', label: 'About', icon: 'information-circle' },
 ];
 
 /** The board is always below the other screens, so "back" ends there. */
@@ -99,7 +99,7 @@ function Places({ row }: { row?: boolean }) {
   const go = useGo();
   const { data } = useBoard();
   const fresh = data ? inColumn(data.orders, 'new').length : 0;
-  const here = (to: string) => path.startsWith(to) || (to === '/more' && path.startsWith('/help')) || (to === '/sounds' && path === '/check');
+  const here = (to: string) => path.startsWith(to) || (to === '/about' && path.startsWith('/help')) || (to === '/sounds' && path === '/check');
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: row ? space.xs : 0 }}>
       {PLACES.map((p) => {
@@ -108,7 +108,7 @@ function Places({ row }: { row?: boolean }) {
           <Tap key={p.to} feel="select" onPress={() => go(p.to)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={p.label}
             style={[{ minHeight: row ? TOUCH : 64, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' }, row ? { flexDirection: 'row', gap: 6, paddingHorizontal: space.md, backgroundColor: on ? c.primarySoft : undefined } : { flex: 1 }]}>
             <Ionicons name={p.icon} size={24} color={on ? c.primary : c.muted} />
-            <Txt v="small" numberOfLines={1} color={on ? 'primary' : 'muted'}>{p.label}</Txt>
+            <Txt v="small" numberOfLines={2} style={{ textAlign: 'center' }} color={on ? 'primary' : 'muted'}>{p.label}</Txt>
             {p.to === '/board' && fresh > 0 && <View style={[{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: c.danger, alignItems: 'center', justifyContent: 'center' }, !row && { position: 'absolute', top: 2, right: '18%' }]}><Txt v="small" num maxFontSizeMultiplier={1} style={{ color: c.card }}>{fresh}</Txt></View>}
           </Tap>
         );
