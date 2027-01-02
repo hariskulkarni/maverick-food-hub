@@ -9,6 +9,7 @@
 #   bash scripts/server-ops.sh backup-status     # read-only: newest backups and their age; fails when older than 30 h
 #   bash scripts/server-ops.sh restore-drill     # restore the newest backup into a throwaway database, check, drop it
 #   bash scripts/server-ops.sh notify-check      # read-only: which push, e-mail and SMS settings exist (never values)
+#   bash scripts/server-ops.sh code-errors       # read-only: why the SMS provider refused the last login codes (no numbers or ids)
 #   bash scripts/server-ops.sh push-keys         # make the web push keys when .env has none (never replaces), restart
 #   bash scripts/server-ops.sh novaryq-on        # NOVARYQ_INTEGRATION_ENABLED=true in .env, then restart rm-web
 #   bash scripts/server-ops.sh novaryq-off       # NOVARYQ_INTEGRATION_ENABLED=false in .env, then restart rm-web
@@ -442,6 +443,8 @@ case "${1:-}" in
   backup-status) backup_status 2>&1 | hide ;;
   restore-drill) bash "$APP_DIR/deploy/restore-drill.sh" "flavrly_drill_$(date +%Y%m%d%H%M%S)" 2>&1 | hide ;;
   notify-check) notify_check ;;
+  # Why MSG91 refused a code: our own one-line warnings, without numbers and ids.
+  code-errors) load_node || true; pm2 logs "$PM2_APP" --nostream --lines 3000 2>&1 | grep -aoE '\[msg91[a-z-]*\].{0,200}' | tail -15 | sed -E 's/[0-9A-Za-z]{16,}/[id]/g; s/[0-9]{4,}/[number]/g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/[address]/g' | mask | hide || echo "  (no refusal in the recent log)" ;;
   push-keys) node "$APP_DIR/scripts/ensure-vapid.cjs" 2>&1 | hide && pm2 restart "$PM2_APP" >/dev/null && sleep 8 && curl -fsS --max-time 10 http://127.0.0.1:3000/api/health && echo ;;
   novaryq-on) set_flag NOVARYQ_INTEGRATION_ENABLED true ;;
   novaryq-off) set_flag NOVARYQ_INTEGRATION_ENABLED false ;;

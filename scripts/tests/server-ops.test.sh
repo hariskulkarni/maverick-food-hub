@@ -28,7 +28,7 @@ ops() { OUT="$(PATH="$T/bin:$PATH" APP_DIR="$APP" bash "$REPO_ROOT/scripts/serve
 names() { grep -cE '[A-Z]+_[A-Z]+' <<<"$OUT"; }
 
 echo "== public log"
-for a in status notify-check push-keys novaryq-on signups-closed; do ops "$a"; is "$a: exit code" "$RC" 0; is "$a: no setting names" "$(names)" 0; done
+for a in status notify-check code-errors push-keys novaryq-on signups-closed; do ops "$a"; is "$a: exit code" "$RC" 0; is "$a: no setting names" "$(names)" 0; done
 ops status; is "status gives totals" "$(grep -c 'settings checked, [0-9]* missing' <<<"$OUT")" 1
 is "status hides order codes" "$(grep -c 'AB12CD' <<<"$OUT")" 0
 ops backup-now; is "backup: its own exit code" "$RC" 3; is "backup: no setting names" "$(names)" 0
