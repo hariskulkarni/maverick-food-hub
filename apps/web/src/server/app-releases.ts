@@ -1,5 +1,5 @@
 /**
- * Native app releases (rider app and staff admin app) — publish, activate, roll back, serve.
+ * Native app releases (rider app, staff admin app and kitchen app) — publish, activate, roll back, serve.
  *
  *   - Super-admin uploads an APK (streamed to PRIVATE storage, size/type/magic
  *     validated, SHA-256 computed server-side) or registers an external URL.
@@ -7,7 +7,8 @@
  *   - /download/rider-app streams the active stable Android APK (counted);
  *     /api/app/rider/latest answers the app's update check.
  *   - The admin app has the same pair for signed-in staff: /download/admin-app
- *     (page), /api/app/admin/download (file) and /api/app/admin/latest.
+ *     (page), /api/app/admin/download (file) and /api/app/admin/latest. The kitchen
+ *     app too, with `kitchen` in the place of `admin` (server/staff-app-download.ts).
  */
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -24,7 +25,10 @@ export const APK_MIME = 'application/vnd.android.package-archive';
 export const MAX_APK_BYTES = 200 * 1024 * 1024; // 200 MB
 export const RIDER_APP = 'rider';
 export const ADMIN_APP = 'admin';
-export const RELEASE_APPS = [RIDER_APP, ADMIN_APP] as const;
+export const KITCHEN_APP = 'kitchen';
+export const RELEASE_APPS = [RIDER_APP, ADMIN_APP, KITCHEN_APP] as const;
+export type ReleaseApp = (typeof RELEASE_APPS)[number];
+export const releaseApp = (v: string | null | undefined): ReleaseApp => RELEASE_APPS.find((a) => a === v) ?? RIDER_APP;
 
 export type ReleasePlatform = 'ANDROID' | 'IOS';
 export type ReleaseChannel = 'STABLE' | 'BETA';
@@ -91,8 +95,8 @@ export function toPublicDto(r: AppRelease): PublicReleaseDto {
     sha256: r.sha256,
     releaseNotes: r.releaseNotes,
     publishedAt: r.publishedAt.toISOString(),
-    // The admin app has a page for signed-in staff, on their own host.
-    downloadUrl: r.app === ADMIN_APP ? `https://${PORTAL_HOST}/download/admin-app` : `${publicBaseUrl()}${downloadPath(platform, channel)}`,
+    // The staff apps have a page for signed-in staff, on their own host.
+    downloadUrl: releaseApp(r.app) !== RIDER_APP ? `https://${PORTAL_HOST}/download/${r.app}-app` : `${publicBaseUrl()}${downloadPath(platform, channel)}`,
     storeUrl: r.storeUrl,
     hostedFile: !!r.fileRef,
   };
@@ -275,7 +279,7 @@ export function verifyUploadToken(token: string, uid: string): UploadClaims | nu
 /** Safe download filename: flavrly-<app>-<versionName>.apk */
 export function downloadFileName(r: Pick<AppRelease, 'app' | 'versionName'>): string {
   const v = r.versionName.replace(/[^0-9A-Za-z._-]/g, '').slice(0, 40) || 'latest';
-  return `flavrly-${r.app === ADMIN_APP ? ADMIN_APP : RIDER_APP}-${v}.apk`;
+  return `flavrly-${releaseApp(r.app)}-${v}.apk`;
 }
 
 /** "84.3 MB" */

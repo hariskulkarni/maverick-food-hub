@@ -16,7 +16,7 @@ import { PLATFORM_ROLES, pageGateFor, can } from '@/server/permissions';
 import { PUBLIC_HOST, PORTAL_HOST, isPortalHost, normalizeHost, hostSplitActive, isStaffPath } from '@/server/hosts';
 import { clientIp, ipLimitKey } from '@/server/http/client-ip';
 import { csrfGuard, isWebhookPath } from '@/server/http/csrf';
-import { isAuthRateLimitPath, isSharedIpAuthPath } from '@/server/http/rate-limit-paths';
+import { isAuthRateLimitPath, isPerTabletPath, isSharedIpAuthPath } from '@/server/http/rate-limit-paths';
 
 const { auth } = NextAuth(authEdgeConfig);
 
@@ -213,7 +213,7 @@ async function apiRateLimit(req: NextRequest, path: string): Promise<NextRespons
     // Per-IP window. Auth paths get a strict cap; on breach we escalate a
     // doubling cooldown (2s, 4s, 8s … capped at 15 min) to defeat brute force.
     const ipLimit = shared ? 120 : authTier ? 20 : 600;
-    const ipCount = rlHit(`${shared ? 's' : authTier ? 'a' : 'g'}:ip:${ip}`, windowMs, now);
+    const ipCount = isPerTabletPath(path) ? 0 : rlHit(`${shared ? 's' : authTier ? 'a' : 'g'}:ip:${ip}`, windowMs, now);
     if (ipCount > ipLimit) {
       if (authTier) {
         const pen = RL_AUTH_PENALTY.get(penKey) ?? { until: 0, strikes: 0 };

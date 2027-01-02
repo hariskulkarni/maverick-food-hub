@@ -130,7 +130,7 @@ describe('catalogues', () => {
 
   // `npx tsx scripts/i18n.ts check` compares with the source too; that takes half a minute.
   it('has no broken translation', () => {
-    const files = [...['shared', 'customer', 'staff', 'admin', 'platform', 'rider-web', 'server'].map((a) => `../../src/i18n/te/${a}.json`), '../../../rider-native/lib/i18n/te.json'];
+    const files = [...['shared', 'customer', 'staff', 'admin', 'platform', 'rider-web', 'server'].map((a) => `../../src/i18n/te/${a}.json`), ...['rider', 'admin', 'kitchen'].map((a) => `../../../${a}-native/lib/i18n/te.json`)];
     const texts = files.flatMap((f) => Object.entries(JSON.parse(readFileSync(path.join(__dirname, f), 'utf8')) as Record<string, string>));
     expect(texts.length).toBeGreaterThan(10_000);
     expect(texts.filter(([key, te]) => /^(unknown|broken)/.test(problem({ key, where: '', te }) ?? ''))).toEqual([]);
@@ -150,8 +150,8 @@ describe('boundaries', () => {
     expect(calls.map((f) => path.relative(src, f))).toEqual(['server/push/staff-devices.ts', 'server/rider-messaging.ts', 'server/rider-push.ts']);
   });
 
-  it('the rider app has the same translator', () => {
+  it.each(['rider', 'admin', 'kitchen'])('the %s app has the same translator', (app) => {
     const read = (f: string) => readFileSync(path.join(src, f), 'utf8');
-    expect(read('../../rider-native/lib/i18n/translate.ts')).toBe(read('i18n/translate.ts'));
+    expect(read(`../../${app}-native/lib/i18n/translate.ts`)).toBe(read('i18n/translate.ts'));
   });
 });

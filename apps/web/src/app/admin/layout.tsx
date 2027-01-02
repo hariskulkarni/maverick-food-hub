@@ -6,7 +6,7 @@ import {
   LayoutDashboard, ScrollText, CalendarClock, Armchair, Radio, Building2,
   Bike, ShieldAlert, MessagesSquare, BarChart3, History, MessageSquare,
   Settings, Paintbrush, Star, MapPinned, LifeBuoy, Rocket, GraduationCap,
-  Landmark, Plug, CreditCard, Users, PhoneCall, Printer, Smartphone,
+  Landmark, Plug, CreditCard, Users, PhoneCall, Printer, Smartphone, ChefHat,
 } from 'lucide-react';
 import { LogoutButton } from '../(customer)/profile/logout-button';
 import { RestaurantSwitcher } from './restaurant-switcher';
@@ -60,6 +60,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/admin/settings',       icon: <Settings className={ICON} />,        label: 'Settings' },
       { href: '/admin/help',           icon: <LifeBuoy className={ICON} />,        label: 'Help center' },
       { href: '/download/admin-app',   icon: <Smartphone className={ICON} />,      label: 'Get the Android app' },
+      { href: '/download/kitchen-app', icon: <ChefHat className={ICON} />,         label: 'Kitchen app' },
     ],
   },
 ];

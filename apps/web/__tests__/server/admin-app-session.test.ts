@@ -48,6 +48,13 @@ describe('first step of the sign-in', () => {
     h.passwordOk = false;
     expect(await ask('KITCHEN', APP)).toEqual({ ok: false });
   });
+  it('the kitchen app takes kitchen logins only', async () => {
+    const KITCHEN_APP = 'FlavrlyKitchen/1.0.0 (Android 15; Tablet)';
+    expect(await ask('KITCHEN', KITCHEN_APP)).toEqual({ ok: true, status: 'totp' });
+    for (const role of ['ADMIN', 'SUPER_ADMIN']) expect(await ask(role, KITCHEN_APP)).toMatchObject({ ok: false, wrongApp: true, message: expect.stringContaining('Flavrly Admin app') });
+    h.passwordOk = false;
+    expect(await ask('ADMIN', KITCHEN_APP)).toEqual({ ok: false });
+  });
   it.each(['CUSTOMER', 'RIDER'])('%s gets the same plain no as a wrong password, and it counts as a failure', async (role) => {
     expect(await ask(role, APP)).toEqual({ ok: false });
     expect(h.failures).toBe(1);

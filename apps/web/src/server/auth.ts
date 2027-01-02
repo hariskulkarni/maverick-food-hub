@@ -309,10 +309,10 @@ export const authConfig: NextAuthConfig = {
         return { id: user.id, name: user.name ?? null, email: user.email ?? null };
       }
     }),
-    // The Flavrly Admin app, after the person unlocked it: a saved login for a new session (server/saved-login.ts).
+    // The Flavrly Admin app, after the person unlocked it, and the Flavrly Kitchen app: a saved login for a new session (server/saved-login.ts).
     Credentials({
       id: SAVED_LOGIN,
-      name: 'Saved login of the admin app',
+      name: 'Saved login of a staff app',
       credentials: { token: { type: 'text' }, next: { type: 'text' } },
       async authorize(creds, req) {
         // The app reads `code`: only 'ended' makes it forget the saved login.

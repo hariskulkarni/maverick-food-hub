@@ -2200,12 +2200,14 @@
  "The 12 to 22 letters and digits your bank or UPI app shows for this transfer.": "ఈ ట్రాన్స్‌ఫర్‌కు మీ బ్యాంక్ లేదా UPI యాప్ చూపించే 12 నుంచి 22 అక్షరాలు, అంకెలు.",
  "The APK is too large for the server (max 200 MB).": "APK సైజు సర్వర్ పరిమితి కంటే ఎక్కువగా ఉంది (గరిష్ఠం 200 MB).",
  "The Flavrly Admin app for restaurant admins and the Flavrly team. Signed-in staff download the active stable Android release from {0}. The installed app offers it as an update.": "రెస్టారెంట్ అడ్మిన్‌లు, Flavrly టీమ్ కోసం Flavrly Admin యాప్. సైన్ ఇన్ చేసిన స్టాఫ్ ఆన్‌లో ఉన్న stable Android రిలీజ్‌ను {0} నుంచి డౌన్‌లోడ్ చేసుకుంటారు. ఇన్‌స్టాల్ అయిన యాప్ దాన్ని అప్‌డేట్‌గా చూపిస్తుంది.",
+ "The Flavrly Kitchen app for kitchen tablets. Signed-in staff download the active stable Android release from {0}. The installed app offers it as an update.": "కిచెన్ ట్యాబ్లెట్‌ల కోసం Flavrly Kitchen యాప్. సైన్ ఇన్ చేసిన స్టాఫ్ {0} నుంచి ప్రస్తుత స్టేబుల్ Android రిలీజ్ డౌన్‌లోడ్ చేసుకుంటారు. ఇన్‌స్టాల్ అయిన యాప్ దీన్ని అప్‌డేట్‌గా చూపిస్తుంది.",
  "The access keys could not be loaded.": "యాక్సెస్ కీలు లోడ్ కాలేదు.",
  "The amount a rider is promised for each friend they refer. It applies to new referrals; those already on the list keep their amount. Default: ₹500.": "రైడర్ రిఫర్ చేసే ప్రతి ఫ్రెండ్‌కు ఇస్తామని చెప్పే మొత్తం. ఇది కొత్త రిఫరల్స్‌కు వర్తిస్తుంది. ఇప్పటికే లిస్ట్‌లో ఉన్నవాటి మొత్తం మారదు. డిఫాల్ట్: ₹500.",
  "The connection dropped. Check the status above before you try again.": "కనెక్షన్ పోయింది. మళ్లీ ప్రయత్నించే ముందు పైన స్టేటస్ చూడండి.",
  "The connection dropped. Refresh the page and check before you try again.": "కనెక్షన్ పోయింది. మళ్లీ ప్రయత్నించే ముందు పేజీ రిఫ్రెష్ చేసి చూడండి.",
  "The connection dropped. The refund may have gone through. Check the refund list above before you try again.": "కనెక్షన్ పోయింది. రీఫండ్ వెళ్లిపోయి ఉండవచ్చు. మళ్లీ ప్రయత్నించే ముందు పైన రీఫండ్ల జాబితా చూడండి.",
  "The credit is marked REVERSED and its allocation is released. The order and payment are {0} changed automatically; a REVERSAL exception is opened for follow-up (recovery or refund decision by the owner).": "క్రెడిట్ REVERSED గా మార్క్ అవుతుంది, దాని కేటాయింపు విడుదలవుతుంది. ఆర్డర్, పేమెంట్ ఆటోమేటిక్‌గా మారవు. తర్వాతి చర్య కోసం REVERSAL ఎక్సెప్షన్ తెరుచుకుంటుంది (డబ్బు రాబట్టాలా, రీఫండ్ చేయాలా అన్నది ఓనర్ నిర్ణయిస్తారు).",
+ "The credit was not counted as the payment of this order. Look at the exceptions.": "ఈ జమను ఈ ఆర్డర్ చెల్లింపుగా లెక్కించలేదు. మినహాయింపులు చూడండి.",
  "The current rule stays until this one starts.": "ఇది మొదలయ్యే వరకు ప్రస్తుత రూల్ ఉంటుంది.",
  "The customer paid from their Flavrly wallet, so the refund goes back there.": "కస్టమర్ Flavrly వాలెట్ నుంచి చెల్లించారు, కాబట్టి రీఫండ్ అక్కడికే వెళ్తుంది.",
  "The customer paid from their Flavrly wallet. Cancelling the order puts that money back by itself, so there is nothing to refund here.": "కస్టమర్ Flavrly వాలెట్ నుంచి చెల్లించారు. ఆర్డర్ రద్దు చేస్తే ఆ డబ్బు ఆటోమేటిక్‌గా వాలెట్‌కు తిరిగి వెళ్తుంది, కాబట్టి ఇక్కడ రీఫండ్ చేయాల్సిందేమీ లేదు.",
@@ -2234,6 +2236,7 @@
  "These restaurants have no working live keys. Customers can pay them only with cash on delivery:": "ఈ రెస్టారెంట్లకు పనిచేసే లైవ్ కీలు లేవు. కస్టమర్లు వీటికి క్యాష్ ఆన్ డెలివరీతో మాత్రమే చెల్లించగలరు:",
  "This action requires platform super-admin access.": "దీనికి ప్లాట్‌ఫామ్ సూపర్ అడ్మిన్ యాక్సెస్ కావాలి.",
  "This alert is already closed.": "ఈ అలర్ట్ ఇప్పటికే మూసేశారు.",
+ "This bank reference was entered before. Nothing new was saved.": "ఈ బ్యాంక్ రిఫరెన్స్ ఇంతకు ముందే నమోదైంది. కొత్తగా ఏదీ సేవ్ కాలేదు.",
  "This brand is suspended. Its page is hidden from customers.": "ఈ బ్రాండ్ సస్పెండ్ అయింది. దాని పేజీ కస్టమర్లకు కనిపించదు.",
  "This browser cannot receive alerts. Use Chrome, or on iPhone add this site to the Home Screen first.": "ఈ బ్రౌజర్‌లో అలర్ట్స్ రావు. Chrome వాడండి, లేదా iPhoneలో ముందుగా ఈ సైట్‌ను హోమ్ స్క్రీన్‌కు జోడించండి.",
  "This cash is settled and can no longer be changed.": "ఈ క్యాష్ లెక్క పూర్తయింది, ఇక మార్చలేరు.",
@@ -2751,7 +2754,5 @@
  "₹ per minute waiting": "వెయిటింగ్ నిమిషానికి ₹",
  "₹{0}/km (vs ₹{1})": "₹{0}/కి.మీ (డిఫాల్ట్ ₹{1})",
  "← Back to articles": "← ఆర్టికల్స్‌కు వెనక్కి",
- "→ ongoing": "→ ఇంకా ఉంది",
- "This bank reference was entered before. Nothing new was saved.": "ఈ బ్యాంక్ రిఫరెన్స్ ఇంతకు ముందే నమోదైంది. కొత్తగా ఏదీ సేవ్ కాలేదు.",
- "The credit was not counted as the payment of this order. Look at the exceptions.": "ఈ జమను ఈ ఆర్డర్ చెల్లింపుగా లెక్కించలేదు. మినహాయింపులు చూడండి."
+ "→ ongoing": "→ ఇంకా ఉంది"
 }
