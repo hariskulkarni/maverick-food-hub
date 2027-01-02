@@ -24,14 +24,15 @@ export const SAVED_LOGIN = 'saved-login';
 export const SAVED_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
-const ROLES: Record<string, readonly Role[] | undefined> = { [ADMIN_APP_CLIENT]: ADMIN_APP_ROLES, [KITCHEN_APP_CLIENT]: [Role.KITCHEN] };
+const rolesOf = (client: string | null): readonly Role[] =>
+  client === ADMIN_APP_CLIENT ? ADMIN_APP_ROLES : client === KITCHEN_APP_CLIENT ? [Role.KITCHEN] : [];
 
 type Account = Pick<User, 'email' | 'role' | 'suspendedAt' | 'deletedAt' | 'totpEnabledAt' | 'mustChangePassword'>;
 /** Why this account may have no saved login: the gates of the sign-in with a password. */
 function refusal(u: Account, signedInAt: Date, client: string | null): string | null {
   return u.deletedAt ? 'deleted'
     : u.suspendedAt ? 'suspended'
-    : !ROLES[client ?? '']?.includes(u.role) ? 'role'
+    : !rolesOf(client).includes(u.role) ? 'role'
     : u.mustChangePassword ? 'must_change_password'
     : isBreakGlassEmail(u.email) ? 'breakglass' // never proved an authenticator
     : !u.totpEnabledAt || u.totpEnabledAt > signedInAt ? 'totp_not_enrolled' // or set up anew since
