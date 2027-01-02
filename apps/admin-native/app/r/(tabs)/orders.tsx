@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, View, type TextInput } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -7,7 +7,6 @@ import { onQuickScroll, QUICK_SPACE, useQuickActions } from '@/components/shell'
 import { OrderCard } from '@/components/orders';
 import { useOrderActions } from '@/components/orders/actions';
 import { usePrint } from '@/components/orders/print';
-import { useLive } from '@/components/orders/use-live';
 import { GROUPS, NO_FILTERS, PAYMENTS, search, sortBoard, type BranchNow, type Filters, type GroupId, type Order } from '@/lib/orders';
 import { space, useTheme } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
@@ -40,7 +39,6 @@ export default function Orders() {
   const load = useLoad<Board>('/api/admin/orders/snapshot', { everyMs: 15_000, on: 'orders' });
   const around = useLoad<Around>('/api/app/admin/orders', { everyMs: 30_000, on: 'orders' });
   const { mutate, reload } = load;
-  useLive(around.data?.channel, reload);
   const patch = useCallback((id: string, change: Partial<Order>) => mutate((d) => ({ ...d, orders: d.orders.map((o) => (o.id === id ? { ...o, ...change } : o)) })), [mutate]);
   const act = useOrderActions({ patch, reload });
   const print = usePrint();
