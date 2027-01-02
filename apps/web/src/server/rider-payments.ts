@@ -7,6 +7,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import { prisma } from './db';
+import { log } from './log';
 import { audit } from './audit';
 import { codCashInHand } from './rider-cod';
 import { istDayKey, istParts, istStartOfDay, istStartOfWeek } from '@/lib/ist';
@@ -231,8 +232,9 @@ export async function applyIncentivesForDelivery(riderProfileId: string, now = n
     }
 
     return outcomes;
-  } catch {
+  } catch (e) {
     // Incentives must never break delivery confirmation.
+    log.error({ riderProfileId, err: (e as Error).message }, 'rider incentives not applied after a delivery');
     return [];
   }
 }

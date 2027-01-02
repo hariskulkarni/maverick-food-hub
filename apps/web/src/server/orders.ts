@@ -1024,8 +1024,9 @@ export async function transitionOrder(
     try {
       const { applyIncentivesForDelivery } = await import('./rider-payments');
       await applyIncentivesForDelivery(forceDeliveredRiderId);
-    } catch {
+    } catch (e) {
       /* incentives must never break a transition */
+      log.error({ orderId, err: (e as Error).message }, 'rider incentives not applied after a delivery');
     }
   }
 
