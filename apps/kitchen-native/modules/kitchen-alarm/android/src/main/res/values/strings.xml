@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kitchenalarm_channel_ring">New orders and warnings</string>
+  <string name="kitchenalarm_channel_backup">Backup alarm</string>
+  <string name="kitchenalarm_channel_quiet">While the app is open</string>
+  <string name="kitchenalarm_channel_watch">Watching for orders</string>
+  <string name="kitchenalarm_delivery">Delivery</string>
+  <string name="kitchenalarm_pickup">Pickup</string>
+  <string name="kitchenalarm_dine_in">Dine-in</string>
+  <string name="kitchenalarm_open">Open</string>
+  <string name="kitchenalarm_quiet">Quiet for 1 minute</string>
+  <string name="kitchenalarm_new_order">New order</string>
+  <string name="kitchenalarm_new_order_number">New order %1$s</string>
+  <string name="kitchenalarm_cancelled">Order %1$s is cancelled</string>
+  <string name="kitchenalarm_rider">The rider for order %1$s is here</string>
+  <string name="kitchenalarm_changed">Order %1$s has changed</string>
+  <string name="kitchenalarm_late">Order %1$s is late</string>
+  <string name="kitchenalarm_offline_title">No connection to Flavrly</string>
+  <string name="kitchenalarm_offline_body">New orders cannot ring here. Check the internet.</string>
+  <string name="kitchenalarm_signed_out_title">This tablet is signed out</string>
+  <string name="kitchenalarm_signed_out_body">New orders cannot ring here. Open the app and sign in.</string>
+  <string name="kitchenalarm_stopped_title">The order alarm has stopped</string>
+  <string name="kitchenalarm_stopped_body">Open the Flavrly Kitchen app to start it again.</string>
+  <string name="kitchenalarm_watching">Ready for new orders</string>
+  <string name="kitchenalarm_checked">Last check %1$s</string>
+  <string name="kitchenalarm_last_contact">Last contact %1$s. Check the internet.</string>
+  <string name="kitchenalarm_never">not yet</string>
+  <string name="kitchenalarm_say_new">New order, number %1$s, %2$s</string>
+  <string name="kitchenalarm_sound_classic">Classic</string>
+  <string name="kitchenalarm_sound_bell">Bell</string>
+  <string name="kitchenalarm_sound_chime">Chime</string>
+  <string name="kitchenalarm_sound_beep">Digital beep</string>
+  <string name="kitchenalarm_sound_alarm">Rising alarm</string>
+  <string name="kitchenalarm_sound_double_bell">Double bell</string>
+  <string name="kitchenalarm_sound_school_bell">School bell</string>
+  <string name="kitchenalarm_sound_siren">Siren</string>
+  <string name="kitchenalarm_sound_buzzer">Buzzer</string>
+  <string name="kitchenalarm_sound_horn">Horn</string>
+  <string name="kitchenalarm_sound_marimba">Marimba</string>
+  <string name="kitchenalarm_sound_phone">Phone ring</string>
+  <string name="kitchenalarm_sound_whistle">Whistle</string>
+  <string name="kitchenalarm_sound_arcade">Arcade</string>
+  <plurals name="kitchenalarm_items">
+    <item quantity="one">%1$d dish</item>
+    <item quantity="other">%1$d dishes</item>
+  </plurals>
+  <plurals name="kitchenalarm_new_orders">
+    <item quantity="one">%1$d new order</item>
+    <item quantity="other">%1$d new orders</item>
+  </plurals>
+  <plurals name="kitchenalarm_waiting_minutes">
+    <item quantity="one">waiting %1$d minute</item>
+    <item quantity="other">waiting %1$d minutes</item>
+  </plurals>
+  <plurals name="kitchenalarm_say_waiting">
+    <item quantity="one">Attention. %1$d order has been waiting for %2$d minutes. Please answer it.</item>
+    <item quantity="other">Attention. %1$d orders are waiting, one for %2$d minutes. Please answer them.</item>
+  </plurals>
+</resources>

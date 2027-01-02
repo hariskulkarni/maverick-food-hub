@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kitchenalarm_channel_ring">కొత్త ఆర్డర్లు, హెచ్చరికలు</string>
+  <string name="kitchenalarm_channel_backup">బ్యాకప్ అలారం</string>
+  <string name="kitchenalarm_channel_quiet">యాప్ తెరిచి ఉన్నప్పుడు</string>
+  <string name="kitchenalarm_channel_watch">ఆర్డర్ల కోసం చూస్తోంది</string>
+  <string name="kitchenalarm_delivery">డెలివరీ</string>
+  <string name="kitchenalarm_pickup">పికప్</string>
+  <string name="kitchenalarm_dine_in">ఇక్కడే తినేందుకు</string>
+  <string name="kitchenalarm_open">తెరవండి</string>
+  <string name="kitchenalarm_quiet">1 నిమిషం నిశ్శబ్దం</string>
+  <string name="kitchenalarm_new_order">కొత్త ఆర్డర్</string>
+  <string name="kitchenalarm_new_order_number">కొత్త ఆర్డర్ %1$s</string>
+  <string name="kitchenalarm_cancelled">ఆర్డర్ %1$s రద్దయింది</string>
+  <string name="kitchenalarm_rider">ఆర్డర్ %1$s కోసం రైడర్ వచ్చారు</string>
+  <string name="kitchenalarm_changed">ఆర్డర్ %1$s మారింది</string>
+  <string name="kitchenalarm_late">ఆర్డర్ %1$s ఆలస్యమైంది</string>
+  <string name="kitchenalarm_offline_title">Flavrlyతో కనెక్షన్ లేదు</string>
+  <string name="kitchenalarm_offline_body">కొత్త ఆర్డర్లు ఇక్కడ మోగవు. ఇంటర్నెట్ చూడండి.</string>
+  <string name="kitchenalarm_signed_out_title">ఈ టాబ్లెట్ సైన్ అవుట్ అయింది</string>
+  <string name="kitchenalarm_signed_out_body">కొత్త ఆర్డర్లు ఇక్కడ మోగవు. యాప్ తెరిచి సైన్ ఇన్ చేయండి.</string>
+  <string name="kitchenalarm_stopped_title">ఆర్డర్ అలారం ఆగిపోయింది</string>
+  <string name="kitchenalarm_stopped_body">మళ్లీ మొదలుపెట్టడానికి Flavrly Kitchen యాప్ తెరవండి.</string>
+  <string name="kitchenalarm_watching">కొత్త ఆర్డర్లకు సిద్ధం</string>
+  <string name="kitchenalarm_checked">చివరిగా చూసింది %1$s</string>
+  <string name="kitchenalarm_last_contact">చివరి కనెక్షన్ %1$s. ఇంటర్నెట్ చూడండి.</string>
+  <string name="kitchenalarm_never">ఇంకా లేదు</string>
+  <string name="kitchenalarm_say_new">కొత్త ఆర్డర్, నంబర్ %1$s, %2$s</string>
+  <string name="kitchenalarm_sound_classic">క్లాసిక్</string>
+  <string name="kitchenalarm_sound_bell">గంట</string>
+  <string name="kitchenalarm_sound_chime">చైమ్</string>
+  <string name="kitchenalarm_sound_beep">డిజిటల్ బీప్</string>
+  <string name="kitchenalarm_sound_alarm">పెరిగే అలారం</string>
+  <string name="kitchenalarm_sound_double_bell">జంట గంట</string>
+  <string name="kitchenalarm_sound_school_bell">బడి గంట</string>
+  <string name="kitchenalarm_sound_siren">సైరన్</string>
+  <string name="kitchenalarm_sound_buzzer">బజర్</string>
+  <string name="kitchenalarm_sound_horn">హారన్</string>
+  <string name="kitchenalarm_sound_marimba">మరింబా</string>
+  <string name="kitchenalarm_sound_phone">ఫోన్ రింగ్</string>
+  <string name="kitchenalarm_sound_whistle">విజిల్</string>
+  <string name="kitchenalarm_sound_arcade">ఆర్కేడ్</string>
+  <plurals name="kitchenalarm_items">
+    <item quantity="one">%1$d వంటకం</item>
+    <item quantity="other">%1$d వంటకాలు</item>
+  </plurals>
+  <plurals name="kitchenalarm_new_orders">
+    <item quantity="one">%1$d కొత్త ఆర్డర్</item>
+    <item quantity="other">%1$d కొత్త ఆర్డర్లు</item>
+  </plurals>
+  <plurals name="kitchenalarm_waiting_minutes">
+    <item quantity="one">%1$d నిమిషం నుంచి ఎదురుచూస్తోంది</item>
+    <item quantity="other">%1$d నిమిషాల నుంచి ఎదురుచూస్తోంది</item>
+  </plurals>
+  <plurals name="kitchenalarm_say_waiting">
+    <item quantity="one">గమనించండి. %1$d ఆర్డర్ %2$d నిమిషాలుగా ఎదురుచూస్తోంది. దయచేసి చూడండి.</item>
+    <item quantity="other">గమనించండి. %1$d ఆర్డర్లు ఎదురుచూస్తున్నాయి, ఒకటి %2$d నిమిషాలుగా. దయచేసి చూడండి.</item>
+  </plurals>
+</resources>

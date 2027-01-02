@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kitchenalarm_channel_ring">नए ऑर्डर और चेतावनियाँ</string>
+  <string name="kitchenalarm_channel_backup">बैकअप अलार्म</string>
+  <string name="kitchenalarm_channel_quiet">जब ऐप खुला हो</string>
+  <string name="kitchenalarm_channel_watch">ऑर्डर पर नज़र</string>
+  <string name="kitchenalarm_delivery">डिलीवरी</string>
+  <string name="kitchenalarm_pickup">पिकअप</string>
+  <string name="kitchenalarm_dine_in">डाइन-इन</string>
+  <string name="kitchenalarm_open">खोलें</string>
+  <string name="kitchenalarm_quiet">1 मिनट शांत</string>
+  <string name="kitchenalarm_new_order">नया ऑर्डर</string>
+  <string name="kitchenalarm_new_order_number">नया ऑर्डर %1$s</string>
+  <string name="kitchenalarm_cancelled">ऑर्डर %1$s रद्द हो गया</string>
+  <string name="kitchenalarm_rider">ऑर्डर %1$s का राइडर आ गया है</string>
+  <string name="kitchenalarm_changed">ऑर्डर %1$s बदल गया है</string>
+  <string name="kitchenalarm_late">ऑर्डर %1$s में देर हो गई है</string>
+  <string name="kitchenalarm_offline_title">Flavrly से कनेक्शन नहीं है</string>
+  <string name="kitchenalarm_offline_body">नए ऑर्डर यहाँ नहीं बजेंगे। इंटरनेट देखें।</string>
+  <string name="kitchenalarm_signed_out_title">यह टैबलेट साइन आउट हो गया है</string>
+  <string name="kitchenalarm_signed_out_body">नए ऑर्डर यहाँ नहीं बजेंगे। ऐप खोलकर साइन इन करें।</string>
+  <string name="kitchenalarm_stopped_title">ऑर्डर अलार्म रुक गया है</string>
+  <string name="kitchenalarm_stopped_body">फिर से शुरू करने के लिए Flavrly Kitchen ऐप खोलें।</string>
+  <string name="kitchenalarm_watching">नए ऑर्डर के लिए तैयार</string>
+  <string name="kitchenalarm_checked">पिछली जाँच %1$s</string>
+  <string name="kitchenalarm_last_contact">पिछला संपर्क %1$s। इंटरनेट देखें।</string>
+  <string name="kitchenalarm_never">अभी नहीं</string>
+  <string name="kitchenalarm_say_new">नया ऑर्डर, नंबर %1$s, %2$s</string>
+  <string name="kitchenalarm_sound_classic">क्लासिक</string>
+  <string name="kitchenalarm_sound_bell">घंटी</string>
+  <string name="kitchenalarm_sound_chime">चाइम</string>
+  <string name="kitchenalarm_sound_beep">डिजिटल बीप</string>
+  <string name="kitchenalarm_sound_alarm">चढ़ता अलार्म</string>
+  <string name="kitchenalarm_sound_double_bell">दोहरी घंटी</string>
+  <string name="kitchenalarm_sound_school_bell">स्कूल की घंटी</string>
+  <string name="kitchenalarm_sound_siren">सायरन</string>
+  <string name="kitchenalarm_sound_buzzer">बज़र</string>
+  <string name="kitchenalarm_sound_horn">हॉर्न</string>
+  <string name="kitchenalarm_sound_marimba">मरिम्बा</string>
+  <string name="kitchenalarm_sound_phone">फ़ोन की घंटी</string>
+  <string name="kitchenalarm_sound_whistle">सीटी</string>
+  <string name="kitchenalarm_sound_arcade">आर्केड</string>
+  <plurals name="kitchenalarm_items">
+    <item quantity="one">%1$d डिश</item>
+    <item quantity="other">%1$d डिश</item>
+  </plurals>
+  <plurals name="kitchenalarm_new_orders">
+    <item quantity="one">%1$d नया ऑर्डर</item>
+    <item quantity="other">%1$d नए ऑर्डर</item>
+  </plurals>
+  <plurals name="kitchenalarm_waiting_minutes">
+    <item quantity="one">%1$d मिनट से इंतज़ार में</item>
+    <item quantity="other">%1$d मिनट से इंतज़ार में</item>
+  </plurals>
+  <plurals name="kitchenalarm_say_waiting">
+    <item quantity="one">ध्यान दें। %1$d ऑर्डर %2$d मिनट से इंतज़ार में है। कृपया जवाब दें।</item>
+    <item quantity="other">ध्यान दें। %1$d ऑर्डर इंतज़ार में हैं, एक %2$d मिनट से। कृपया जवाब दें।</item>
+  </plurals>
+</resources>
