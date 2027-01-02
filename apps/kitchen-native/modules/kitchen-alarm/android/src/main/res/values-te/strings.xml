@@ -17,10 +17,11 @@
   <string name="kitchenalarm_late">ఆర్డర్ %1$s ఆలస్యమైంది</string>
   <string name="kitchenalarm_offline_title">Flavrlyతో కనెక్షన్ లేదు</string>
   <string name="kitchenalarm_offline_body">కొత్త ఆర్డర్లు ఇక్కడ మోగవు. ఇంటర్నెట్ చూడండి.</string>
-  <string name="kitchenalarm_signed_out_title">ఈ టాబ్లెట్ సైన్ అవుట్ అయింది</string>
+  <string name="kitchenalarm_signed_out_title">ఈ ట్యాబ్లెట్ సైన్ అవుట్ అయింది</string>
   <string name="kitchenalarm_signed_out_body">కొత్త ఆర్డర్లు ఇక్కడ మోగవు. యాప్ తెరిచి సైన్ ఇన్ చేయండి.</string>
   <string name="kitchenalarm_stopped_title">ఆర్డర్ అలారం ఆగిపోయింది</string>
   <string name="kitchenalarm_stopped_body">మళ్లీ మొదలుపెట్టడానికి Flavrly Kitchen యాప్ తెరవండి.</string>
+  <string name="kitchenalarm_locked_body">ఈ ట్యాబ్లెట్‌ను అన్‌లాక్ చేయండి. అప్పటివరకు కొత్త ఆర్డర్‌లకు అలారం మోగదు.</string>
   <string name="kitchenalarm_watching">కొత్త ఆర్డర్లకు సిద్ధం</string>
   <string name="kitchenalarm_checked">చివరిగా చూసింది %1$s</string>
   <string name="kitchenalarm_last_contact">చివరి కనెక్షన్ %1$s. ఇంటర్నెట్ చూడండి.</string>

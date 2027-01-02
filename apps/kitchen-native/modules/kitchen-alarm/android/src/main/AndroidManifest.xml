@@ -46,6 +46,15 @@
       </intent-filter>
     </receiver>
 
+    <receiver
+      android:name=".LockedReceiver"
+      android:directBootAware="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
+
     <activity
       android:name=".AlarmActivity"
       android:excludeFromRecents="true"

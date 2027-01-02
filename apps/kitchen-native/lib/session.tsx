@@ -132,7 +132,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!me) return;
     const start = () => { alarm.start({ base: API_BASE, lang: getLang() }); alarm.getState(); };
-    void alarm.askPermission().catch(() => false).then(start);
+    start(); // not after the answer: an order must ring while the question is still open
+    void alarm.askPermission().catch(() => false).then(start); // again, so that Android shows its notification now
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') start(); });
     return () => sub.remove();
   }, [me]);

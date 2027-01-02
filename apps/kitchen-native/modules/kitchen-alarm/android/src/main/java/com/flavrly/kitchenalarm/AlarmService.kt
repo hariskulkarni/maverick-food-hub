@@ -1,6 +1,7 @@
 package com.flavrly.kitchenalarm
 
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -214,6 +215,15 @@ class AlarmService : Service() {
     private fun time(iso: String): Long = try {
       SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(iso)!!.time
     } catch (_: java.text.ParseException) { 0 }
+  }
+}
+
+/** A tablet with a PIN was restarted, for example by a power cut, and nobody has unlocked it yet. */
+class LockedReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    val lang = beforeUnlock(context).getString("lang", null) ?: return
+    // Without a PIN Android unlocks by itself a moment later, and then AlarmReceiver starts the alarm.
+    if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) Notices.locked(context, lang)
   }
 }
 

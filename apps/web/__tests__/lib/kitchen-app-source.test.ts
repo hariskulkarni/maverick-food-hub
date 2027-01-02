@@ -30,3 +30,15 @@ it('asks Android for no more than it needs, and belongs to no Expo project yet',
   expect(expo.android.blockedPermissions).toEqual(expect.arrayContaining(['SYSTEM_ALERT_WINDOW', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'].map((p) => `android.permission.${p}`)));
   expect(expo.extra?.eas).toBeUndefined();
 });
+
+it('starts the alarm before it asks for a permission: an order must ring while the question is open', () => {
+  const session = readFileSync(join(root, 'lib/session.tsx'), 'utf8');
+  const first = session.indexOf('\n    start();');
+  expect(first).toBeGreaterThan(0);
+  expect(first).toBeLessThan(session.indexOf('alarm.askPermission('));
+});
+
+it('speaks up after a restart when a PIN keeps the alarm from starting', () => {
+  const manifest = readFileSync(join(root, 'modules/kitchen-alarm/android/src/main/AndroidManifest.xml'), 'utf8');
+  expect(manifest).toMatch(/"\.LockedReceiver"\s+android:directBootAware="true"[\s\S]*?LOCKED_BOOT_COMPLETED/);
+});

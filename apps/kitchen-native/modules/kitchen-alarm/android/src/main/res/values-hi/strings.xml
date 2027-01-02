@@ -21,6 +21,7 @@
   <string name="kitchenalarm_signed_out_body">नए ऑर्डर यहाँ नहीं बजेंगे। ऐप खोलकर साइन इन करें।</string>
   <string name="kitchenalarm_stopped_title">ऑर्डर अलार्म रुक गया है</string>
   <string name="kitchenalarm_stopped_body">फिर से शुरू करने के लिए Flavrly Kitchen ऐप खोलें।</string>
+  <string name="kitchenalarm_locked_body">इस टैबलेट को अनलॉक करें। तब तक नए ऑर्डर पर अलार्म नहीं बजेगा।</string>
   <string name="kitchenalarm_watching">नए ऑर्डर के लिए तैयार</string>
   <string name="kitchenalarm_checked">पिछली जाँच %1$s</string>
   <string name="kitchenalarm_last_contact">पिछला संपर्क %1$s। इंटरनेट देखें।</string>

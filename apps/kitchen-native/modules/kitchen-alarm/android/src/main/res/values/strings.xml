@@ -21,6 +21,7 @@
   <string name="kitchenalarm_signed_out_body">New orders cannot ring here. Open the app and sign in.</string>
   <string name="kitchenalarm_stopped_title">The order alarm has stopped</string>
   <string name="kitchenalarm_stopped_body">Open the Flavrly Kitchen app to start it again.</string>
+  <string name="kitchenalarm_locked_body">Unlock this tablet. Until then no new order can ring.</string>
   <string name="kitchenalarm_watching">Ready for new orders</string>
   <string name="kitchenalarm_checked">Last check %1$s</string>
   <string name="kitchenalarm_last_contact">Last contact %1$s. Check the internet.</string>

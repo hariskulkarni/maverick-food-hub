@@ -1,19 +1,27 @@
 package com.flavrly.kitchenalarm
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Readable before the first unlock after a restart. Only the language, and only while somebody is signed in. */
+fun beforeUnlock(context: Context): SharedPreferences = context.createDeviceProtectedStorageContext().getSharedPreferences("kitchen_alarm_locked", Context.MODE_PRIVATE)
+
 /** What the alarm must still know after a kill or a restart of the tablet. No customer data, no cookie, no token. */
 class AlarmStore(context: Context) {
-  private val prefs = context.applicationContext.getSharedPreferences("kitchen_alarm", Context.MODE_PRIVATE)
+  private val app = context.applicationContext
+  private val prefs = app.getSharedPreferences("kitchen_alarm", Context.MODE_PRIVATE)
 
   /** Somebody is signed in, so it must run. */
   var wanted: Boolean
     get() = prefs.getBoolean("wanted", false)
-    set(v) = prefs.edit { putBoolean("wanted", v) }
+    set(v) {
+      prefs.edit { putBoolean("wanted", v) }
+      beforeUnlock(app).edit { if (v) putString("lang", lang) else clear() }
+    }
   var base: String
     get() = prefs.getString("base", "")!!
     set(v) = prefs.edit { putString("base", v) }
@@ -60,7 +68,10 @@ class AlarmStore(context: Context) {
   val settings get() = own.withRestaurant(toMap(restaurant))
 
   /** After the sign-out. The choices of the tablet stay. */
-  fun forget() = prefs.edit { listOf("wanted", "cursor", "doneEvents", "lastOk", "firstSeen", "restaurant").forEach { remove(it) } }
+  fun forget() {
+    wanted = false
+    prefs.edit { listOf("cursor", "doneEvents", "lastOk", "firstSeen", "restaurant").forEach { remove(it) } }
+  }
 
   private fun json(key: String) = try { JSONObject(prefs.getString(key, null) ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
 }

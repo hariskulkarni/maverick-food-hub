@@ -24,6 +24,7 @@ object Notices {
   private const val RING_ID = 7502
   private const val BACKUP_ID = 7503
   private const val STOPPED_ID = 7504
+  private const val LOCKED_ID = 7505
   private const val EVENT = "event"
   const val RING = "kitchen_ring"
   private const val QUIET = "kitchen_quiet"
@@ -156,7 +157,15 @@ object Notices {
     post(context, null, STOPPED_ID, builder(context, BACKUP, text.getString(R.string.kitchenalarm_stopped_title), text.getString(R.string.kitchenalarm_stopped_body))
       .setPriority(NotificationCompat.PRIORITY_MAX).setSound(backupSound(context), AudioManager.STREAM_ALARM).build())
   }
-  fun cancelStopped(context: Context) = NotificationManagerCompat.from(context).cancel(STOPPED_ID)
+  /** Restarted and waiting for the PIN: until then Android keeps the sign-in of the app shut, so no order can be heard. Two minutes loud, then only to read. */
+  fun locked(context: Context, lang: String) {
+    val text = local(context, lang)
+    fun notice(channel: String) = builder(context, channel, text.getString(R.string.kitchenalarm_stopped_title), text.getString(R.string.kitchenalarm_locked_body)).setPriority(NotificationCompat.PRIORITY_MAX)
+    post(context, null, STOPPED_ID, notice(RING).build())
+    post(context, null, LOCKED_ID, notice(BACKUP).setCategory(NotificationCompat.CATEGORY_ALARM).setSound(backupSound(context), AudioManager.STREAM_ALARM).setTimeoutAfter(2 * 60_000L)
+      .build().apply { flags = flags or Notification.FLAG_INSISTENT })
+  }
+  fun cancelStopped(context: Context) = NotificationManagerCompat.from(context).run { cancel(STOPPED_ID); cancel(LOCKED_ID) }
 
   private fun post(context: Context, tag: String?, id: Int, n: Notification) {
     // Without the permission Android drops it. The sound does not need it, and the alarm check shows it.

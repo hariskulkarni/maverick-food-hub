@@ -112,6 +112,8 @@ class Ringer(private val context: Context, private val handler: Handler, private
     if (mine != turn) return
     val targets = targets(output)
     var over = false
+    // It sounds after all. When Android refused the volume, its own sound must go on beside this one.
+    fun sounded() { started(); if (!volumeRefused) Notices.cancelBackup(context) }
     fun finish() { if (mine == turn && !over) { over = true; done() } }
     fun fail(why: String) {
       if (mine != turn || over) return
@@ -131,7 +133,7 @@ class Ringer(private val context: Context, private val handler: Handler, private
         // The first decides: the built-in speaker, whenever it takes part.
         if (i == 0) {
           p.setOnErrorListener { _, what, _ -> fail("error $what"); true }
-          p.setOnCompletionListener { finish() }
+          p.setOnCompletionListener { if (mine == turn && !over) sounded(); finish() }
         } else p.setOnErrorListener { _, _, _ -> true }
         p.prepare()
         if (Build.VERSION.SDK_INT >= 28 && device != null) p.setPreferredDevice(device)
@@ -140,14 +142,14 @@ class Ringer(private val context: Context, private val handler: Handler, private
       val first = players.first()
       val length = first.duration.coerceIn(200, OWN_MS)
       players.forEach { it.start() }
-      // A player can also stand still without an error.
+      // A player can also stand still without an error. On a slow tablet the first sound after a pause takes more than a second.
       handler.postDelayed({
         if (mine == turn && !over) {
-          if (try { first.currentPosition > 0 || !first.isPlaying } catch (_: IllegalStateException) { false }) started() else fail("no progress")
+          if (try { first.currentPosition > 0 || !first.isPlaying } catch (_: IllegalStateException) { false }) sounded() else fail("no progress")
         }
-      }, minOf(700L, length / 2L))
+      }, STALLED_MS)
       // The end of a long own sound, and of a player that never says that it has ended.
-      handler.postDelayed({ finish() }, if (first.duration > OWN_MS) OWN_MS.toLong() else length + 1_500L)
+      handler.postDelayed({ finish() }, if (first.duration > OWN_MS) OWN_MS.toLong() else length + STALLED_MS + 500)
     } catch (e: Exception) { // IOException, IllegalStateException, and what makers of devices add
       fail(e.javaClass.simpleName)
     }
@@ -273,6 +275,7 @@ class Ringer(private val context: Context, private val handler: Handler, private
     private const val TAG = "KitchenAlarm"
     private const val FALLBACK = "alarm"
     private const val BACKUP_MS = 6_000L
+    private const val STALLED_MS = 2_500L
     const val OWN_MS = 15_000
     private val BUZZ = longArrayOf(0, 700, 200, 700, 200, 700)
     val ALARM: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
