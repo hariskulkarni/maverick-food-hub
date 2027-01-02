@@ -47,7 +47,14 @@ jobs:
           curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --max-filesize 209715200 -o app.apk "$APK_URL"
           echo "$SHA  app.apk" | sha256sum -c -
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-          "${tools}apksigner" verify app.apk
+          # Another signer could be anybody, and Android would refuse every later update.
+          case "$APP" in
+            admin) signer=3659147b3dfe6514c039b077ae68f54b45ae49411a88639960ade324c77d2463 ;;
+            rider) signer=1fe4f488abd3bd8f251feef2abe29408f7145d5f2213c304fb68fabefb67a0d5 ;;
+            *) echo "::error::Unknown app"; exit 1 ;;
+          esac
+          certs=$("${tools}apksigner" verify --print-certs app.apk | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | sort -u)
+          [[ "$certs" == "$signer" ]] || { echo "::error::This APK is not signed with the key of the $APP app."; exit 1; }
           badge=$("${tools}aapt" dump badging app.apk | sed -n 1p)
           [[ "$badge" == "package: name='com.flavrly.$APP' "* ]] || { echo "::error::This APK is not the $APP app."; exit 1; }
           name=$(sed -E "s/.* versionName='([^']*)'.*/\1/" <<<"$badge"); code=$(sed -E "s/.* versionCode='([0-9]+)'.*/\1/" <<<"$badge")

@@ -52,6 +52,7 @@ beforeEach(() => {
   // Default: run the transaction callback against a tx that proxies to the mocks.
   txFn.mockImplementation((cb: any) =>
     cb({
+      $queryRaw: async () => [],
       user: { findUnique: (...a: unknown[]) => userFindUnique(...a), update: (...a: unknown[]) => userUpdate(...a), updateMany: (...a: unknown[]) => userUpdateMany(...a) },
       userSession: {
         findMany: (...a: unknown[]) => sessFindMany(...a),
@@ -147,12 +148,13 @@ describe('KITCHEN tablets', () => {
 
 describe('revokeSession', () => {
   it('marks the session revoked and clears the user pointer', async () => {
-    sessUpdate.mockResolvedValue({});
+    sessFindUnique.mockResolvedValue({ userId: 'u1', client: null, signedInAt: null });
+    sessUpdateMany.mockResolvedValue({ count: 1 });
     userUpdateMany.mockResolvedValue({ count: 1 });
     await revokeSession('sess-A', 'user_terminated');
-    expect(sessUpdate).toHaveBeenCalledWith(
+    expect(sessUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'sess-A' },
+        where: { revokedAt: null, OR: [{ id: 'sess-A' }] },
         data: expect.objectContaining({ revokedReason: 'user_terminated' }),
       })
     );

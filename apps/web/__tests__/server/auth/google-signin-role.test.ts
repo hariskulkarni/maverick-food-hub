@@ -10,6 +10,7 @@ const { db, auditFn } = vi.hoisted(() => ({
     user: { findUnique: vi.fn(), findFirst: vi.fn(async () => null), create: vi.fn(), update: vi.fn() },
     emailConfirmation: { updateMany: vi.fn(async (_a: any) => ({ count: 0 })) },
     auditLog: { findMany: vi.fn(async () => [] as any[]) },
+    $queryRaw: vi.fn(),
     userSession: { updateMany: vi.fn(), create: vi.fn(async () => ({ id: 'marker' })) },
   },
   auditFn: vi.fn(async () => {}),

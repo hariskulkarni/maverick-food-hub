@@ -35,6 +35,7 @@ import { audit } from './audit';
 import { log } from './log';
 import { parkSuspendedRiders } from './rider-suspension';
 import { recordLoginSuccess } from './2fa';
+import { lockUser } from './sessions';
 import { isStaffTotpRole } from './user-totp';
 import { toIndianMobileE164 } from './phone';
 import { tellRider } from './rider-messaging';
@@ -84,7 +85,8 @@ async function isLastActiveSuperAdmin(targetId: string): Promise<boolean> {
  *    and no newer session row they would survive a forced sign-out. The marker
  *    is that newer session. The next real login replaces it.
  */
-export async function revokeAllSessions(tx: Pick<typeof prisma, 'userSession' | 'user'>, userId: string, reason: string) {
+export async function revokeAllSessions(tx: Pick<typeof prisma, 'userSession' | 'user' | '$queryRaw'>, userId: string, reason: string) {
+  await lockUser(tx, userId);
   const now = new Date();
   await tx.userSession.updateMany({
     where: { userId, revokedAt: null },

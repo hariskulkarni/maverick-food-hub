@@ -8,7 +8,7 @@ vi.mock('@/server/auth/signin-alert', () => ({ alertSuperAdminSignIn: async () =
 vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => (h.rate ? { ok: true } : { ok: false, response: new Response(null, { status: 429 }) }) }));
 vi.mock('@/server/2fa', async (orig) => ({ ...(await orig<typeof import('@/server/2fa')>()), getPlatformSecurity: async () => { if (!h.sec) throw new Error('unreadable'); return h.sec; } }));
 vi.mock('@/server/db', () => {
-  const fits = (r: any, where: any) => Object.entries(where).every(([k, v]: any) => (v && typeof v === 'object' && 'not' in v ? r[k] !== v.not : v instanceof Date ? +r[k] === +v : r[k] === v));
+  const fits = (r: any, where: any): boolean => Object.entries(where).every(([k, v]: any) => (k === 'OR' ? v.some((w: any) => fits(r, w)) : v && typeof v === 'object' && 'not' in v ? r[k] !== v.not : v instanceof Date ? +r[k] === +v : r[k] === v));
   const find = ({ where, include }: any) => { const r = h.rows.find((x) => fits(x, where)); return r ? { ...r, ...(include ? { user: h.user } : {}) } : null; };
   const change = ({ where, data }: any) => { const all = h.rows.filter((x) => fits(x, where)); all.forEach((x) => Object.assign(x, data)); return { count: all.length }; };
   const db: any = {

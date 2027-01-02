@@ -11,7 +11,7 @@ import { DELETE as terminate } from '@/app/api/customer/sessions/[id]/route';
 import { POST as terminateOthers } from '@/app/api/customer/sessions/terminate-others/route';
 import { POST as changePassword } from '@/app/api/account/change-password/route';
 import { adminResetPassword, adminResetTotp, adminSetRole, adminSetSuspended, adminSignOut } from '@/server/platform-user-admin';
-import { enableSavedLogin, exchangeSavedLogin } from '@/server/saved-login';
+import { enableSavedLogin, endSavedLogin, exchangeSavedLogin } from '@/server/saved-login';
 import { isSessionActive, listSessions, revokeSession, startSession } from '@/server/sessions';
 
 const APP = { userAgent: 'FlavrlyAdmin/1.0.0 (Android 15; Phone)', ipAddress: '203.0.113.7' };
@@ -75,4 +75,32 @@ it('the list shows one line for the phone, as a saved login with its last use', 
   expect(rows).toHaveLength(2);
   expect(r.ok && (await isSessionActive(p.id, r.user.sid))).toBe(true);
   expect(await isSessionActive(p.id, p.sid)).toBe(false);
+});
+
+describe('ended by an older row or token, after an unlock went on in a newer one', () => {
+  const endings: [string, (p: P) => Promise<unknown>][] = [
+    ['"End it" on a page that was open before', (p) => { h.session = { sid: p.web, user: { id: p.id, role: 'ADMIN' } }; return terminate(new Request('http://x') as never, { params: Promise.resolve({ id: p.sid }) }); }],
+    ['sign-out with the older token', (p) => endSavedLogin(p.saved, APP)],
+  ];
+  it.each(endings)('%s', async (_name, end) => {
+    const p = await phone();
+    const next = token();
+    const r = await exchangeSavedLogin(p.saved, next, APP);
+    await end(p);
+    expect(r.ok && (await isSessionActive(p.id, r.user.sid))).toBe(false);
+    expect(await works(next)).toBe(false);
+    expect(await isSessionActive(p.id, p.web)).toBe(true); // the browser stays
+  });
+});
+
+it.each<[string, (p: P, b: { id: string }) => Promise<unknown>]>([
+  ['sign-out', (p) => revokeSession(p.sid, 'logout')],
+  ['"sign out everywhere"', (p, b) => adminSignOut(b, p.id)],
+])('%s at the same moment as an unlock leaves no app session', async (_name, end) => {
+  const b = await boss();
+  for (let i = 0; i < 15; i++) {
+    const p = await phone();
+    await Promise.all([exchangeSavedLogin(p.saved, token(), APP), end(p, b)]);
+    expect(await prisma.userSession.count({ where: { userId: p.id, client: 'admin-app', revokedAt: null } })).toBe(0);
+  }
 });

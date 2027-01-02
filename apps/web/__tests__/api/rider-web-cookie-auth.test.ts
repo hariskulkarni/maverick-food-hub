@@ -21,8 +21,8 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('@/server/auth', () => ({ auth: async () => ({ user: { id: 'nextauth-user', role: 'CUSTOMER' } }) }));
 vi.mock('@/server/db', () => {
-  const matches = (s: Sess, w: Record<string, unknown>) =>
-    Object.entries(w).every(([k, v]) => (s as Record<string, unknown>)[k] === v);
+  const matches = (s: Sess, w: Record<string, unknown>): boolean =>
+    Object.entries(w).every(([k, v]) => k === 'OR' ? (v as Record<string, unknown>[]).some((x) => matches(s, x)) : (s as Record<string, unknown>)[k] === v);
   const prisma: Record<string, any> = {
     user: { findUnique: async () => m.user, updateMany: async () => ({ count: 0 }) },
     userSession: {
@@ -47,6 +47,7 @@ vi.mock('@/server/db', () => {
     riderHeartbeat: { findUnique: async () => ({ lastSeenAt: new Date('2026-10-25T10:00:00Z') }) },
   };
   prisma.$transaction = async (fn: any) => fn(prisma);
+  prisma.$queryRaw = async () => [];
   return { prisma };
 });
 vi.mock('@/server/audit', () => ({ audit: async () => {} }));

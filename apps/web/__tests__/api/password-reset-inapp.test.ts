@@ -9,6 +9,7 @@ const { db, audit, authMock, argon } = vi.hoisted(() => {
     userSession: { updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn(async () => ({ id: 'marker-1' })) },
   };
   db.$transaction = vi.fn(async (cb: any) => cb(db));
+  db.$queryRaw = vi.fn();
   return {
     db,
     audit: vi.fn(async () => {}),

@@ -15,7 +15,7 @@ import { getPlatformSecurity, ipMatchesAllowlist } from './2fa';
 import { audit } from './audit';
 import { alertSuperAdminSignIn, type SignInMeta } from './auth/signin-alert';
 import { prisma } from './db';
-import { ADMIN_APP_CLIENT, ADMIN_APP_ROLES, appSessionEnd, RENEWED, revokeSession } from './sessions';
+import { ADMIN_APP_CLIENT, ADMIN_APP_ROLES, appSessionEnd, lockUser, RENEWED, revokeSession } from './sessions';
 import { isBreakGlassEmail } from './user-totp';
 
 /** Id of the sign-in provider: POST /api/auth/callback/saved-login. */
@@ -55,8 +55,9 @@ export async function enableSavedLogin(sid: string, token: string, meta: SignInM
 
 /** Ends it from a phone whose session has run out: the token itself proves which one. */
 export async function endSavedLogin(token: string, meta: SignInMeta): Promise<void> {
-  const row = await prisma.userSession.findUnique({ where: { savedHash: hash(token) }, select: { id: true, userId: true, revokedAt: true } });
-  if (!row || row.revokedAt) return;
+  const row = await prisma.userSession.findUnique({ where: { savedHash: hash(token) }, select: { id: true, userId: true, revokedAt: true, revokedReason: true } });
+  // An older token of a saved login that went on ends it too: both belong to this phone, or one of them is a copy.
+  if (!row || (row.revokedAt && row.revokedReason !== RENEWED)) return;
   await revokeSession(row.id, 'logout');
   await audit('auth.saved_login.end', { ...meta, actorId: row.userId, entityType: 'User', entityId: row.userId }).catch(() => {});
 }
@@ -75,7 +76,7 @@ export async function exchangeSavedLogin(token: string, next: string, meta: Sign
   const r = known && await prisma.$transaction(async (tx) => {
     const now = new Date();
     // Waits for a sign-in, a new password or a suspension that is being written, and reads everything after it.
-    await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${known.userId} FOR UPDATE`;
+    await lockUser(tx, known.userId);
     const row = await tx.userSession.findUnique({ where, include: { user: true } });
     if (!row?.signedInAt) return { why: 'unknown' };
     const { user, userId, signedInAt } = row;
