@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
     userSession: { updateMany: vi.fn(), create: vi.fn() },
     riderProfile: { updateMany: vi.fn() },
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   },
 }));
 vi.mock('@/server/observability/access', () => ({ superAdmin2faSession: async () => h.gate }));

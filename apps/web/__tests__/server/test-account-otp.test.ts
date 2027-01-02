@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
     riderProfile: { updateMany: vi.fn() },
     userSession: { updateMany: vi.fn(), create: vi.fn() },
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   },
   sms: vi.fn(),
   whatsapp: vi.fn(),

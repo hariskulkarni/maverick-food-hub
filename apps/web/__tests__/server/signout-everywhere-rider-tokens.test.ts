@@ -31,6 +31,7 @@ const db = vi.hoisted(() => {
     },
   };
   d.$transaction = vi.fn(async (fn: any) => fn(d));
+  d.$queryRaw = vi.fn();
   return d;
 });
 vi.mock('@/server/db', () => ({ prisma: db }));
