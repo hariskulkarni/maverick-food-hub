@@ -121,7 +121,8 @@ export function LockSetup({ user, onDone, onCancel }: { user: string; onDone: ()
         {guard && <Row icon="apps" tone="primary" title="Pattern" sub={bio ? 'Join the dots, with your face or fingerprint if you like' : 'Join the dots, only for this app'} onPress={() => start('pattern')} />}
         {can?.screenLock && <Row icon={bioIcon(can)} tone="primary" title="Screen lock of this phone" sub="What you use to open the phone itself" onPress={() => void askPhone('Open Flavrly Admin').then((ok) => { if (ok) void save('phone', false); })} />}
       </Card>
-      <Button title="No lock: ask for my password each time" kind="plain" disabled={busy} onPress={() => void save('off', false)} />
+      <Txt v="small" color="muted" style={{ textAlign: 'center' }}>Without a lock, anybody who holds this phone can open the app, until you sign out or do not use it for 8 hours.</Txt>
+      <Button title="Go on without a lock" kind="plain" disabled={busy} onPress={() => void save('off', false)} />
       {onCancel && <Button title="Cancel" kind="outline" disabled={busy} onPress={onCancel} style={{ alignSelf: 'stretch' }} />}
     </LockPage>
   );
