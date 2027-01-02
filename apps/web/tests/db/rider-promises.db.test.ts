@@ -30,10 +30,13 @@ import { POST as ask } from '@/app/api/admin/dedicated-riders/route';
 import { DELETE as remove } from '@/app/api/admin/dedicated-riders/[id]/route';
 import { PATCH as dispatch } from '@/app/api/platform/riders/[id]/dispatch/route';
 import { POST as waive } from '@/app/api/platform/cod/[id]/waive/route';
+import { paidTwice } from '@/lib/checkout-helpers';
 import { codCashInHand } from '@/server/rider-cod';
 import { SETTLEMENT_ORDER_SELECT, settlementLineOf } from '@/server/settlement';
 import { POST as answer } from '@/app/api/rider/dedicated/route';
 import { GET as me } from '@/app/api/rider/me/route';
+import { GET as appRefund } from '@/app/api/app/admin/platform/orders/[id]/refund/route';
+import { cashHeld } from '../../../admin-native/lib/fleet';
 import { makeAssignment, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
 
 const req = (body: unknown = {}) => new Request('http://t/x', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) as any;
@@ -147,7 +150,7 @@ it('deletion takes name, phone and UPI ID out of closed records, keeps amounts, 
   await ticket(DELETION_TICKET_SUBJECT, 'OPEN');
   const incident = await prisma.riderIncidentReport.create({ data: { riderId: profile.id, type: 'OTHER', description: text } });
   const sos = await prisma.sosAlert.create({ data: { riderId: profile.id, status: 'RESOLVED', note: text } });
-  const payout = await prisma.riderPayout.create({ data: { riderId: profile.id, amount: 70, status: 'PAID', upiId: encryptField('zubin@upi'), reference: '412345678901' } });
+  const payout = await prisma.riderPayout.create({ data: { riderId: profile.id, amount: 70, status: 'PAID', upiId: encryptField('zubin@upi'), reference: '412345678912' } });
   await prisma.riderProfile.update({ where: { id: profile.id }, data: { totalEarnings: 70 } });
   const other = await makeRider();
   const referral = await prisma.riderReferral.create({ data: { referrerId: other.profile.id, code: `c-${phone}`, refereePhone: phone, refereeName: 'Zubin', bonusAmount: 500 } });
@@ -157,7 +160,7 @@ it('deletion takes name, phone and UPI ID out of closed records, keeps amounts, 
   expect(await prisma.riderSupportMessage.findUniqueOrThrow({ where: { id: old.messages[0]!.id } })).toMatchObject({ authorName: null, body: clean });
   expect((await prisma.sosAlert.findUniqueOrThrow({ where: { id: sos.id } })).note).toBe(clean);
   const paid = await prisma.riderPayout.findUniqueOrThrow({ where: { id: payout.id } });
-  expect([Number(paid.amount), paid.reference, paid.upiId]).toEqual([70, '412345678901', null]);
+  expect([Number(paid.amount), paid.reference, paid.upiId]).toEqual([70, '412345678912', null]);
   expect(await prisma.riderReferral.findUniqueOrThrow({ where: { id: referral.id } })).toMatchObject({ refereePhone: null, refereeName: null });
   expect((await prisma.riderIncidentReport.findUniqueOrThrow({ where: { id: incident.id } })).description).toBe(text); // still open
 
@@ -305,5 +308,101 @@ describe('riding for one restaurant only', () => {
     expect(await codCashInHand(prisma, profile.id)).toBe(0);
     expect(await line()).toEqual(before); // Flavrly does not pay out cash that the restaurant has
     expect((await remove(req(), at(profile.id))).status).toBe(404);
+  });
+
+  describe('the restaurant confirms that it has the cash', () => {
+    const line = async (orderId: string, cfg: object) =>
+      settlementLineOf(await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: SETTLEMENT_ORDER_SELECT }), cfg as never);
+    const cashOrder = async (riderId: string, branchId: string, amount: number) => {
+      const { order } = await makeOrder(branchId, { status: OrderStatus.DELIVERED, total: amount });
+      await prisma.order.update({ where: { id: order.id }, data: { deliveredAt: new Date() } });
+      await prisma.codCollection.create({ data: { orderId: order.id, riderId, amountToCollect: amount, amountCollected: amount, status: 'COLLECTED' } });
+      return order.id;
+    };
+    const cod = (orderId: string) => prisma.codCollection.findUniqueOrThrow({ where: { orderId } });
+    const received = (amount: unknown) => req({ cashReceived: true, amount });
+    async function dedicated() {
+      const s = await setup();
+      const staff = await prisma.user.create({ data: { role: 'ADMIN', name: 'Meena' } });
+      session = { user: { id: staff.id, role: 'ADMIN' } };
+      await prisma.riderProfile.update({ where: { id: s.profile.id }, data: { riderType: 'DEDICATED', dedicatedRestaurantId: restaurantId } });
+      return { ...s, staff };
+    }
+
+    it('settles exactly the amount shown, tells the rider, and settlement stays the same', async () => {
+      const { profile, branch, restaurant, staff } = await dedicated();
+      const orders = [await cashOrder(profile.id, branch.id, 500), await cashOrder(profile.id, branch.id, 250.5)];
+      const before = await Promise.all(orders.map((o) => line(o, restaurant)));
+      const shown = await remove(req(), at(profile.id));
+      const refusal = await shown.json();
+      expect([shown.status, refusal]).toEqual([409, expect.objectContaining({ reason: 'cash_open', amount: 750.5 })]);
+      expect(cashHeld({ body: refusal })).toBe(750.5); // what the staff app asks about
+      for (const bad of [received(undefined), received(-1), received('750.5')]) expect((await remove(bad, at(profile.id))).status).toBe(400);
+
+      orders.push(await cashOrder(profile.id, branch.id, 100)); // one more delivery before the admin confirms
+      before.push(await line(orders[2]!, restaurant));
+      const changed = await remove(received(750.5), at(profile.id));
+      expect([changed.status, (await changed.json()).amount]).toEqual([409, 850.5]);
+      expect([(await row(profile.id)).riderType, (await cod(orders[0]!)).status, await messages(profile.id)]).toEqual(['DEDICATED', 'COLLECTED', []]);
+
+      expect((await remove(received(850.5), at(profile.id))).status).toBe(200);
+      expect((await row(profile.id)).riderType).toBe('FLEET');
+      for (const o of orders) expect(await cod(o)).toMatchObject({ status: 'WAIVED', reconciledBy: staff.id, notes: 'The restaurant has this cash.' });
+      expect(await messages(profile.id)).toEqual([expect.stringMatching(/handed over ₹850\.50? in cash/)]);
+      expect(await codCashInHand(prisma, profile.id)).toBe(0);
+      expect(await Promise.all(orders.map((o) => line(o, restaurant)))).toEqual(before);
+      expect(before[0]!.collectedByMerchant).toBe(500);
+      const log = await prisma.auditLog.findMany({ where: { action: 'cod.restaurant_received', entityId: profile.id } });
+      expect(log).toEqual([expect.objectContaining({ actorId: staff.id, restaurantId, after: expect.objectContaining({ amount: 850.5 }) })]);
+    });
+
+    it('leaves the cash of another restaurant alone: it is Flavrly\'s again; the cash of the group is included', async () => {
+      const { profile, branch } = await dedicated();
+      const other = await makeRestaurant();
+      const child = await makeRestaurant();
+      await prisma.restaurant.update({ where: { id: child.restaurant.id }, data: { parentId: restaurantId } });
+      const [own, group, foreign] = [await cashOrder(profile.id, branch.id, 500), await cashOrder(profile.id, child.branch.id, 200), await cashOrder(profile.id, other.branch.id, 300)];
+      expect((await remove(received(1000), at(profile.id))).status).toBe(409);
+      expect((await remove(received(700), at(profile.id))).status).toBe(200);
+      expect([(await cod(own)).status, (await cod(group)).status]).toEqual(['WAIVED', 'WAIVED']);
+      expect(await cod(foreign)).toMatchObject({ status: 'COLLECTED', notes: null, reconciledBy: null });
+      expect(await codCashInHand(prisma, profile.id)).toBe(300);
+    });
+
+    it('works for the restaurant of the rider only, and not while a cash order is on the way', async () => {
+      const { profile, branch } = await dedicated();
+      const mine = restaurantId;
+      await cashOrder(profile.id, branch.id, 500);
+      restaurantId = (await makeRestaurant()).restaurant.id;
+      expect((await remove(received(500), at(profile.id))).status).toBe(404);
+      restaurantId = mine;
+      const { order } = await makeOrder(branch.id, { status: OrderStatus.OUT_FOR_DELIVERY, total: 80 });
+      await makeAssignment({ orderId: order.id, riderId: profile.id, status: AssignmentStatus.PICKED_UP, baseEarningsAmt: 40, bonusAmt: 0, earningsAmt: 40 });
+      await prisma.codCollection.create({ data: { orderId: order.id, riderId: profile.id, amountToCollect: 80, status: 'PENDING_COLLECTION' } });
+      const r = await remove(received(500), at(profile.id));
+      expect([r.status, (await r.json()).reason]).toEqual([409, 'cash_delivery']);
+      expect((await row(profile.id)).riderType).toBe('DEDICATED');
+    });
+
+    it('two presses settle once', async () => {
+      const { profile, branch } = await dedicated();
+      await cashOrder(profile.id, branch.id, 500);
+      const both = await Promise.all([remove(received(500), at(profile.id)), remove(received(500), at(profile.id))]);
+      expect(both.map((r) => r.status).sort()).toEqual([200, 404]);
+      expect(await messages(profile.id)).toHaveLength(1);
+      expect(await prisma.auditLog.count({ where: { action: 'cod.restaurant_received', entityId: profile.id } })).toBe(1);
+    });
+
+    it('an order that was also paid online still counts as paid twice', async () => {
+      const { profile, branch, restaurant } = await dedicated();
+      const orderId = await cashOrder(profile.id, branch.id, 500);
+      await prisma.payment.create({ data: { orderId, method: 'RAZORPAY', status: 'CAPTURED', amount: 500, currency: 'INR', providerName: 'razorpay', credentialOwnerId: 'platform' } });
+      const before = await line(orderId, restaurant);
+      expect((await remove(received(500), at(profile.id))).status).toBe(200);
+      expect(await line(orderId, restaurant)).toEqual(before);
+      const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { payments: true, codCollection: true } });
+      expect(paidTwice(order)).toBe(500);
+      expect(await (await appRefund(req(), at(orderId))).json()).toMatchObject({ remaining: 1000, suggested: 500 });
+    });
   });
 });

@@ -334,7 +334,7 @@ export async function reconcilePhonePeRefund(
         select: {
           id: true, status: true, total: true, paymentMethod: true, branch: { select: { restaurantId: true } },
           payments: { select: { providerName: true, status: true, amount: true, extraCapturedAt: true } },
-          codCollection: { select: { status: true, amountCollected: true } },
+          codCollection: { select: { status: true, amountCollected: true, notes: true } },
         },
       },
     },

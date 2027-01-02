@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     select: {
       id: true, code: true, status: true, total: true, walletApplied: true, paymentMethod: true,
       branch: { select: { restaurant: { select: { name: true } } } },
-      codCollection: { select: { status: true, amountCollected: true } },
+      codCollection: { select: { status: true, amountCollected: true, notes: true } },
       payments: { select: { id: true, status: true, amount: true, providerName: true, credentialOwnerId: true, extraCapturedAt: true, gatewayPaymentId: true, providerRef: true } },
       refunds: { select: { amount: true, status: true, paymentId: true } }
     }

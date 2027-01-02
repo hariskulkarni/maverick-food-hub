@@ -44,7 +44,9 @@ The list shows each rider's name, phone, **Online** or **Offline** status, ratin
 
 Use the remove action on the rider's row, then tap **Remove rider** in the confirmation. The rider returns to the platform-wide fleet and gets a message about it. To get them back later, ask them again by phone number.
 
-You cannot remove a rider who still has cash from your orders or is delivering a cash order. Take the cash, then ask Flavrly support to clear it.
+If the rider still holds cash from your orders, the dialog shows the amount. Take the cash, tick **I have received this cash from the rider** and tap **Remove rider** again. The cash is then recorded as handed to you, and the rider gets a message with the amount. Tick it only when you have the money: it cannot be undone.
+
+While the rider is delivering a cash order of yours, you cannot remove them. Wait until the delivery is finished.
 
 ## Good to know
 

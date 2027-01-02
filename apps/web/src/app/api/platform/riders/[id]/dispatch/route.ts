@@ -11,7 +11,6 @@ import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { prisma } from '@/server/db';
 import { askToBeDedicated, endDedicated } from '@/server/dedicated-request';
-import { hasRestaurantCash } from '@/server/rider-cod';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { auth } from '@/server/auth';
 import { audit } from '@/server/audit';
@@ -54,10 +53,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if ('error' in ask) return new Response(ask.error, { status: 409 });
     riderTold = await ask.told;
   } else if (before.riderType === 'DEDICATED' && before.dedicatedRestaurant) {
-    if (await hasRestaurantCash(prisma, id)) {
+    const end = await endDedicated(id, before.dedicatedRestaurant);
+    if ('refused' in end) {
+      if (end.refused === 'gone') return new Response('This rider was just changed. Refresh the page.', { status: 409 });
       return new Response('This rider still has cash that belongs to the restaurant, or is delivering a cash order now. When the restaurant has the cash, use Waive on the Cash on delivery page. Then try again.', { status: 409 });
     }
-    await endDedicated(id, before.dedicatedRestaurant);
   } else {
     await prisma.riderProfile.update({ where: { id }, data: { riderType: 'FLEET', dedicatedRestaurantId: null, dedicatedAskedRestaurantId: null } });
   }

@@ -26,6 +26,7 @@ export default function MyRider() {
       router.back();
     } catch (e) {
       const held = cashHeld(e);
+      if (held === 0) return send(riderId); // settled by someone else meanwhile
       if (held === null) {
         toast(saidBy(e), 'danger');
         void load.reload();

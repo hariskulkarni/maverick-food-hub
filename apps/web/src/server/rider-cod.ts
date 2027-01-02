@@ -15,6 +15,7 @@
  */
 import { PaymentMethod, Prisma, type CodStatus } from '@prisma/client';
 import { z } from 'zod';
+import { RESTAURANT_HAS_CASH } from '@/lib/checkout-helpers';
 import { OPEN_ASSIGNMENT } from './active-rider';
 import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 
@@ -164,23 +165,31 @@ export async function codCashInHand(
 }
 
 /**
- * Does a dedicated rider still hold, or is about to take, cash of the restaurant? As a fleet rider they would owe it
- * to Flavrly, so they stay dedicated until it is cleared.
+ * Cash of these restaurants that their dedicated rider still holds, and whether a cash order is on the way now. As a
+ * fleet rider they would owe it to Flavrly. Cash of any other restaurant was taken on as a fleet rider: Flavrly's.
  */
-export async function hasRestaurantCash(db: Pick<Prisma.TransactionClient, 'codCollection'>, riderId: string): Promise<boolean> {
+export async function restaurantCash(db: Pick<Prisma.TransactionClient, 'codCollection'>, riderId: string, restaurantIds: string[]) {
+  const ours = { isTest: false, branch: { restaurantId: { in: restaurantIds } } };
   const rows = await db.codCollection.findMany({
     where: {
       riderId,
-      order: { isTest: false },
       OR: [
-        { status: { in: COD_CASH_HELD_STATUSES } },
-        { status: 'PENDING_COLLECTION', order: { assignment: { riderId, status: { in: OPEN_ASSIGNMENT } } } },
+        { status: { in: COD_CASH_HELD_STATUSES }, order: ours },
+        { status: 'PENDING_COLLECTION', order: { ...ours, assignment: { riderId, status: { in: OPEN_ASSIGNMENT } } } },
       ],
     },
-    select: { status: true, amountToCollect: true, amountCollected: true },
+    select: { id: true, status: true, amountToCollect: true, amountCollected: true, notes: true },
   });
-  return rows.some((c) => c.status === 'PENDING_COLLECTION' || codCashOwed(c) > 0);
+  const held = rows.filter((c) => codCashOwed(c) > 0);
+  return {
+    delivering: rows.some((c) => c.status === 'PENDING_COLLECTION'),
+    held,
+    amount: Math.round(held.reduce((s, c) => s + codCashOwed(c), 0) * 100) / 100,
+  };
 }
+
+/** The notes of a cash record that the restaurant now has. */
+export const withRestaurantHasCash = (notes: string | null | undefined) => [notes, RESTAURANT_HAS_CASH].filter(Boolean).join(' ');
 
 /** A dedicated rider's cash is not counted, so a rider who still holds Flavrly's cash may not become one. */
 export const CASH_BEFORE_DEDICATED_ERROR = 'This rider still holds cash that belongs to Flavrly. Settle it on the Cash on delivery page first.';

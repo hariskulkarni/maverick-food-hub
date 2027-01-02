@@ -19,7 +19,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       branch: { include: { restaurant: { select: { id: true, name: true, slug: true } } } },
       assignment: { include: { rider: { select: { id: true, vehicleType: true, vehicleNumber: true, user: { select: { id: true, name: true, phone: true } } } } } },
       payments: true,
-      codCollection: { select: { status: true, amountCollected: true } },
+      codCollection: { select: { status: true, amountCollected: true, notes: true } },
       statusEvents: { orderBy: { createdAt: 'asc' } },
       refunds: { orderBy: { createdAt: 'desc' } }
     }

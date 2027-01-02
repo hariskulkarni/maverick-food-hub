@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { reportApiError } from '@/lib/api-error';
-import { fmtDate } from '@/lib/utils';
+import { fmtDate, money } from '@/lib/utils';
 
 type DispatchMode = 'FLEET_ONLY' | 'DEDICATED_ONLY' | 'DEDICATED_FIRST';
 
@@ -376,6 +376,7 @@ function RosterCard({
         onAsked={(a) => setAsked((prev) => [a, ...prev.filter((p) => p.ending !== a.ending)])}
       />
       <RemoveRiderDialog
+        key={removing?.id ?? 'none'}
         rider={removing}
         onOpenChange={(o) => !o && setRemoving(null)}
         onRemoved={(id) => {
@@ -501,12 +502,27 @@ function RemoveRiderDialog({
   onRemoved: (id: string) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  // What the server says the rider still holds. The dialog has a key per rider, so this starts empty.
+  const [cash, setCash] = useState<{ amount: number; changed: boolean } | null>(null);
+  const [received, setReceived] = useState(false);
 
   async function confirm() {
     if (!rider) return;
     setSubmitting(true);
     try {
-      const r = await fetch(`/api/admin/dedicated-riders/${rider.id}`, { method: 'DELETE' });
+      const r = await fetch(`/api/admin/dedicated-riders/${rider.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cash && received ? { cashReceived: true, amount: cash.amount } : {})
+      });
+      if (r.status === 409) {
+        const j = await r.clone().json().catch(() => null);
+        if (j?.reason === 'cash_open') {
+          setCash(j.amount > 0 ? { amount: j.amount, changed: !!cash } : null);
+          setReceived(false);
+          return;
+        }
+      }
       if (!r.ok) { await reportApiError(r, 'Failed to remove rider'); return; }
       toast.success(`${rider.name ?? 'Rider'} returned to the platform fleet.`);
       onRemoved(rider.id);
@@ -527,11 +543,21 @@ function RemoveRiderDialog({
             platform-wide fleet pool. We tell the rider. You can ask them again later by phone number.
           </DialogDescription>
         </DialogHeader>
+        {cash && (
+          <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+            {cash.changed && <p className="font-medium">The amount has changed. Please check it again.</p>}
+            <p>This rider still holds {money(cash.amount, { decimal: true })} in cash from your orders. Take the cash before you remove the rider. We tell the rider the amount.</p>
+            <label className="mt-2 flex min-h-11 items-center gap-3 font-medium">
+              <input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} className="size-5 shrink-0 accent-primary" />
+              <span>I have received this cash from the rider</span>
+            </label>
+          </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={confirm} disabled={submitting}>
+          <Button variant="destructive" onClick={confirm} disabled={submitting || (!!cash && !received)}>
             {submitting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
             Remove rider
           </Button>
