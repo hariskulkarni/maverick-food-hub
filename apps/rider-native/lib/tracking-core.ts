@@ -31,6 +31,13 @@ export const sharesPhoneState = (serverFields: number, acceptedNotice: string | 
 export const savesBattery = (battery: number | undefined, charging: boolean | undefined) =>
   battery !== undefined && battery < 20 && !charging;
 
+/**
+ * Order, battery or language changed: do the position updates need a start with new settings? Never from the
+ * background, where Android refuses it: an order accepted with the phone in the pocket must not end the tracking.
+ */
+export const updatesStep = (now: { started: boolean; sameSettings: boolean; background: boolean }): 'start' | 'keep' =>
+  now.background || (now.started && now.sameSettings) ? 'keep' : 'start';
+
 /** With a position every 30 s this sends every 60 s: one lost message still keeps the rider inside the 2-minute window. */
 const STILL_MS = 40_000;
 const STILL_KM = 0.05;

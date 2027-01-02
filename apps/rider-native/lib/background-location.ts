@@ -36,6 +36,7 @@
  * (delivered / cancelled / closed by support / reassigned), or the server
  * rejects the token (401/403).
  */
+import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as Notifications from 'expo-notifications';
@@ -45,7 +46,7 @@ import { API_BASE, getAuthToken } from './api';
 import { readDeviceContext } from './device-context';
 import { getLang, t } from './i18n';
 import { checkForWork, clearWork } from './order-watch';
-import { savesBattery, standsStill } from './tracking-core';
+import { savesBattery, standsStill, updatesStep } from './tracking-core';
 
 export const DELIVERY_LOCATION_TASK = 'flavrly-delivery-location';
 
@@ -389,8 +390,9 @@ export function trackingMode(target: { online: boolean; orderId: string | null }
  * online with a delivery → delivery settings, tagged with the order; online
  * and idle → low-power online settings. Returns false when background
  * permission isn't granted or the OS refused — the caller then relies on
- * foreground-only tracking. Must be called with the app in the foreground
- * (Android won't start a foreground service from the background).
+ * foreground-only tracking. In the background Android refuses to start a
+ * foreground service: running updates then keep their settings until the app
+ * is open again, and only the order they are tagged with changes.
  */
 export async function setTrackingTarget(target: { online: boolean; orderId: string | null }): Promise<boolean> {
   const mode = trackingMode(target);
@@ -408,26 +410,26 @@ export async function setTrackingTarget(target: { online: boolean; orderId: stri
     const low = savesBattery(device?.battery, device?.charging);
     const wanted = `${mode}:${low}:${getLang()}`;
     const started = await Location.hasStartedLocationUpdatesAsync(DELIVERY_LOCATION_TASK);
-    if (started && running !== wanted) {
-      // Switch settings (idle ⇄ delivery, low battery): restart the updates with the new options.
-      await Location.stopLocationUpdatesAsync(DELIVERY_LOCATION_TASK);
+    const step = updatesStep({ started, sameSettings: running === wanted, background: AppState.currentState === 'background' });
+    if (step === 'keep') {
+      bgActive = started;
+      return started;
     }
-    if (!started || running !== wanted) {
-      if (!(await readState()).online) return false; // went offline meanwhile
-      const options = mode === 'delivery' ? TRACKING_OPTIONS : ONLINE_OPTIONS;
-      const note = options.foregroundService!;
-      await Location.startLocationUpdatesAsync(DELIVERY_LOCATION_TASK, {
-        ...options,
-        ...(low ? { timeInterval: LOW_BATTERY_MS } : {}),
-        foregroundService: { ...note, notificationTitle: t(note.notificationTitle), notificationBody: t(note.notificationBody) },
-      });
-    }
+    if (!(await readState()).online) return false; // went offline meanwhile
+    const options = mode === 'delivery' ? TRACKING_OPTIONS : ONLINE_OPTIONS;
+    const note = options.foregroundService!;
+    // Running updates take the new options without a stop, so a refused start leaves them running.
+    await Location.startLocationUpdatesAsync(DELIVERY_LOCATION_TASK, {
+      ...options,
+      ...(low ? { timeInterval: LOW_BATTERY_MS } : {}),
+      foregroundService: { ...note, notificationTitle: t(note.notificationTitle), notificationBody: t(note.notificationBody) },
+    });
     running = wanted;
     bgActive = true;
     return true;
   } catch {
-    bgActive = false;
-    return false;
+    bgActive = await Location.hasStartedLocationUpdatesAsync(DELIVERY_LOCATION_TASK).catch(() => false);
+    return bgActive;
   }
 }
 
