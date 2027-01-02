@@ -18,9 +18,9 @@ The last step of the form shows the standard commission and fees before you subm
 ## Become a rider
 
 1. Go to [Become a rider](/signup/rider).
-2. If you like, choose a **Favourite restaurant**. It is only a hint for our team: you get orders from every restaurant. Enter your name, mobile number and date of birth (you must be 18 or older), choose your vehicle (Bike, Scooter, Bicycle or Car) and add your vehicle number. You can also note your availability or preferred zones.
+2. If you like, choose a **Favourite restaurant**. It is only a hint for our team and does not link you to that restaurant. Enter your name, a mobile number that has no Flavrly account yet (also not as a customer) and date of birth (you must be 18 or older), choose your vehicle (Bike, Scooter, Bicycle or Car) and add your vehicle number. You can also note your availability or preferred zones.
 3. Read the rider agreement and tick **I have read this and I agree**.
-4. Tap **Apply**. Once the team approves you, you can see ready orders from restaurants in a shared pool and pick the ones that fit your route.
+4. Tap **Apply**. Once the team approves you, you can see ready orders from restaurants in a shared pool and pick the ones that fit your route. Later, a restaurant can ask you to ride only for them. You can say yes or no.
 
 Riders are paid per delivery. Peak-hour and rain bonuses may be added on top. Learn more about the rider app on the [rider app page](/rider-app).
 

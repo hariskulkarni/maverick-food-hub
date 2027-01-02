@@ -211,6 +211,8 @@ describe("a dedicated rider's cash belongs to the restaurant", () => {
     expect((await toDedicated()).status).toBe(409);
     expect((await reconcile(req(), at(row.id))).status).toBe(200);
     expect((await toDedicated()).status).toBe(200);
+    // That only asked; this is the rider's yes.
+    await prisma.riderProfile.update({ where: { id: profile.id }, data: { riderType: 'DEDICATED', dedicatedRestaurantId: restaurant.id } });
 
     await cashRow(profile.id, 'COLLECTED', 900);
     expect(await computeAvailableBalance(profile.id)).toBe(2000);

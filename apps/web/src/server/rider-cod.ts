@@ -15,6 +15,7 @@
  */
 import { PaymentMethod, Prisma, type CodStatus } from '@prisma/client';
 import { z } from 'zod';
+import { OPEN_ASSIGNMENT } from './active-rider';
 import { getPlatformSecurity, setPlatformSecurity } from './2fa';
 
 /** Statuses where the rider still has to hand over cash. */
@@ -160,6 +161,25 @@ export async function codCashInHand(
     select: { status: true, amountToCollect: true, amountCollected: true },
   });
   return Math.round(rows.reduce((s, c) => s + codCashOwed(c), 0) * 100) / 100;
+}
+
+/**
+ * Does a dedicated rider still hold, or is about to take, cash of the restaurant? As a fleet rider they would owe it
+ * to Flavrly, so they stay dedicated until it is cleared.
+ */
+export async function hasRestaurantCash(db: Pick<Prisma.TransactionClient, 'codCollection'>, riderId: string): Promise<boolean> {
+  const rows = await db.codCollection.findMany({
+    where: {
+      riderId,
+      order: { isTest: false },
+      OR: [
+        { status: { in: COD_CASH_HELD_STATUSES } },
+        { status: 'PENDING_COLLECTION', order: { assignment: { riderId, status: { in: OPEN_ASSIGNMENT } } } },
+      ],
+    },
+    select: { status: true, amountToCollect: true, amountCollected: true },
+  });
+  return rows.some((c) => c.status === 'PENDING_COLLECTION' || codCashOwed(c) > 0);
 }
 
 /** A dedicated rider's cash is not counted, so a rider who still holds Flavrly's cash may not become one. */

@@ -8,7 +8,7 @@ export interface RiderMe {
   riderType: 'FLEET' | 'DEDICATED';
   dedicatedRestaurant: { id: string; name: string } | null;
   /** A restaurant that asks this rider to ride only for it. */
-  dedicatedAskedBy?: { id: string; name: string } | null;
+  dedicatedAskedBy?: { id: string; name: string; ordersToOwnRiders: boolean } | null;
   avatarUrl: string | null;
   /** Absent when nothing is asked. */
   agreement?: { version: string; accepted: boolean };

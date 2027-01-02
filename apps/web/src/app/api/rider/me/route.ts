@@ -62,7 +62,7 @@ export async function GET() {
   }
   // Only the web portal can show and answer this question (POST /api/rider/dedicated).
   const askedBy = profile.riderType === 'FLEET' && profile.dedicatedAskedRestaurantId
-    ? await prisma.restaurant.findUnique({ where: { id: profile.dedicatedAskedRestaurantId }, select: { id: true, name: true } })
+    ? await prisma.restaurant.findUnique({ where: { id: profile.dedicatedAskedRestaurantId }, select: { id: true, name: true, riderDispatchMode: true } })
     : null;
   const hb = await prisma.riderHeartbeat.findUnique({
     where: { riderId: profile.id },
@@ -75,7 +75,8 @@ export async function GET() {
     dedicatedRestaurant: profile.dedicatedRestaurant
       ? { id: profile.dedicatedRestaurant.id, name: profile.dedicatedRestaurant.name }
       : null,
-    dedicatedAskedBy: askedBy,
+    // ordersToOwnRiders false: the restaurant sends its orders to fleet riders only.
+    dedicatedAskedBy: askedBy && { id: askedBy.id, name: askedBy.name, ordersToOwnRiders: askedBy.riderDispatchMode !== 'FLEET_ONLY' },
     avatarUrl: profile.user?.avatarUrl ?? null,
     ...shared
   });
