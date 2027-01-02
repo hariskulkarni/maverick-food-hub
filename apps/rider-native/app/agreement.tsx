@@ -1,7 +1,7 @@
 /**
  * The rider agreement about location and phone status. The text comes from the server, so it is
- * written in one place; the last copy stays on the phone. It is asked for when going online and can
- * be skipped: it never stops a rider from working.
+ * written in one place; the last copy stays on the phone. The server lets nobody go online without it
+ * (POST /api/rider/online), so this screen says so and offers only Close, never "Not now".
  */
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -21,6 +21,7 @@ export default function AgreementScreen() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (!loading) return;
     let live = true;
     void loadAgreement().then((a) => {
       if (!live) return;
@@ -30,7 +31,7 @@ export default function AgreementScreen() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [loading]);
 
   async function accept() {
     if (!agreement || busy) return;
@@ -69,6 +70,9 @@ export default function AgreementScreen() {
       ) : (
         <View style={[styles.flex, styles.center]}>
           <Text style={styles.body}>Could not load the agreement. You can read it on the Flavrly website.</Text>
+          <Pressable style={styles.secondary} onPress={() => setLoading(true)} accessibilityRole="button">
+            <Text style={styles.link}>Try again</Text>
+          </Pressable>
           <Pressable
             style={styles.secondary}
             onPress={() => void Linking.openURL(`${API_BASE}/rider/agreement`).catch(() => {})}
@@ -79,6 +83,9 @@ export default function AgreementScreen() {
         </View>
       )}
       <View style={styles.actions}>
+        {text && !agreement?.accepted ? (
+          <Text style={styles.note}>You can go online after you accept. You can finish an order that you already have.</Text>
+        ) : null}
         {text && agreement?.accepted ? (
           <Text style={styles.body}>
             {agreement.acceptedAt
@@ -95,7 +102,7 @@ export default function AgreementScreen() {
           </Pressable>
         ) : null}
         <Pressable style={styles.secondary} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={styles.secondaryText}>{text && !agreement?.accepted ? 'Not now' : 'Close'}</Text>
+          <Text style={styles.secondaryText}>Close</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -111,6 +118,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm, ...shadow.card },
   title: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.text },
   body: { fontSize: font.size.sm, color: colors.text, lineHeight: 21 },
+  note: { fontSize: font.size.sm, color: colors.textMuted, lineHeight: 20, textAlign: 'center' },
   link: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
   actions: { padding: spacing.md, gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
   primary: { minHeight: 52, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', padding: spacing.sm },

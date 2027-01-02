@@ -65,6 +65,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** Home lies under a screen that a notification or a shortcut opens, so Back works. */
+export const unstable_settings = { initialRouteName: '(app)' };
+
 function RootNavigator() {
   const { loading, token } = useAuth();
   const router = useRouter();

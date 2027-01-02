@@ -1198,6 +1198,7 @@
  "{0} \"{1}\" is not a number": "{0} లో \"{1}\" సంఖ్య కాదు",
  "{0} (automatic refund)": "{0} (ఆటోమేటిక్ రీఫండ్)",
  "{0} Refund the late payment instead.": "{0} దాని బదులు ఆలస్యంగా వచ్చిన పేమెంట్‌ను రీఫండ్ చేయండి.",
+ "{0} asks you to ride only for them. You would then get orders only from them or their group. You may say no. To answer, open Home in the Flavrly rider app or at flavrly.in/rider.": "తమకు మాత్రమే డెలివరీ చేయమని {0} అడుగుతోంది. అప్పుడు వాళ్ల లేదా వాళ్ల గ్రూప్ ఆర్డర్లు మాత్రమే మీకు వస్తాయి. మీరు వద్దనవచ్చు. సమాధానం ఇవ్వడానికి Flavrly రైడర్ యాప్‌లో లేదా flavrly.in/rider లో హోమ్ తెరవండి.",
  "{0} asks you to ride only for them. You would then get orders only from them or their group. You may say no. To answer, sign in at flavrly.in/rider and open Home.": "తమకు మాత్రమే డెలివరీ చేయమని {0} అడుగుతోంది. అప్పుడు వాళ్ల లేదా వాళ్ల గ్రూప్ ఆర్డర్లు మాత్రమే మీకు వస్తాయి. మీరు వద్దనవచ్చు. సమాధానం ఇవ్వడానికి flavrly.in/rider లో సైన్ ఇన్ చేసి, హోమ్ తెరవండి.",
  "{0} cannot be cleared": "{0} ఖాళీ చేయలేం",
  "{0} cannot be negative": "{0} సున్నా కంటే తక్కువ ఉండకూడదు",

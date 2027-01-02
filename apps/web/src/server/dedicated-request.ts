@@ -53,7 +53,7 @@ export async function askToBeDedicated(
   return {
     told: tellRider(
       rider.id,
-      `${restaurant.name} asks you to ride only for them. You would then get orders only from them or their group. You may say no. To answer, sign in at flavrly.in/rider and open Home.`,
+      `${restaurant.name} asks you to ride only for them. You would then get orders only from them or their group. You may say no. To answer, open Home in the Flavrly rider app or at flavrly.in/rider.`,
     ),
   };
 }

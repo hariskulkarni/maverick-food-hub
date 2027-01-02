@@ -35,17 +35,17 @@ import * as Haptics from 'expo-haptics';
 import { api, ApiError, type Assignment, type AssignmentStatus, type KycGating, type RiderMe } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { rupees } from '../../lib/money';
-import { colors, spacing, radius, font, shadow } from '../../lib/theme';
+import { colors, spacing, radius, font, shadow, TOUCH } from '../../lib/theme';
 import { orderHold } from '../../lib/order-hold';
 import { OnboardingTour, useTourSeen } from '../../components/onboarding-tour';
 import { SurgeBanner } from '../../components/surge-banner';
 import { TrainingBanner } from '../../components/training-banner';
 import { BreakModeCard } from '../../components/break-mode-card';
+import { DedicatedQuestion } from '../../components/dedicated-question';
 import { StopList } from '../../components/stop-list';
 import { useRiderLocation } from '../../lib/use-rider-location';
 import { pickTrackedOrderId, syncDeliveryTracking } from '../../lib/delivery-tracking';
 import { hasBackgroundPermission, sendingStatus, stopDeliveryTracking } from '../../lib/background-location';
-import { loadAgreement } from '../../lib/agreement';
 import { noteServerFields, noticeAccepted, readDeviceContext, readPhoneState } from '../../lib/device-context';
 import { phoneProblems, type CheckId } from '../../lib/tracking-core';
 import { readCache, writeCache } from '../../lib/training-cache';
@@ -67,11 +67,12 @@ function QuickAction({
     <Pressable
       style={({ pressed }) => [styles.quickAction, pressed && styles.quickActionPressed]}
       onPress={() => router.push(route as never)}
+      accessibilityRole="button"
     >
       <View style={[styles.quickIcon, { backgroundColor: tint + '1a' }]}>
         <Ionicons name={icon} size={22} color={tint} />
       </View>
-      <Text style={styles.quickLabel} numberOfLines={2}>
+      <Text style={styles.quickLabel}>
         {label}
       </Text>
     </Pressable>
@@ -95,7 +96,7 @@ const STATUS_META: Record<
   AssignmentStatus,
   { label: string; bg: string; fg: string }
 > = {
-  PENDING: { label: 'New request', bg: '#fdf0e0', fg: colors.warningText },
+  PENDING: { label: 'New request', bg: colors.warningSoft, fg: colors.warningText },
   ACCEPTED: { label: 'Heading to pickup', bg: colors.primarySoft, fg: colors.onPrimarySoft },
   PICKED_UP: { label: 'Out for delivery', bg: colors.successSoft, fg: colors.successText },
   DELIVERED: { label: 'Delivered', bg: colors.successSoft, fg: colors.successText },
@@ -104,7 +105,7 @@ const STATUS_META: Record<
 };
 
 const HOLD_META = {
-  unreachable: { label: 'Customer unreachable', bg: '#fdf0e0', fg: colors.warningText },
+  unreachable: { label: 'Customer unreachable', bg: colors.warningSoft, fg: colors.warningText },
   locked: { label: 'Delivery code locked', bg: colors.dangerSoft, fg: colors.dangerText },
   closed: { label: 'Closed by support', bg: colors.dangerSoft, fg: colors.dangerText },
 } as const;
@@ -138,7 +139,7 @@ function AssignmentCard({ a }: { a: Assignment }) {
           <View style={[styles.routeDot, { backgroundColor: colors.primary }]} />
           <View style={styles.routeText}>
             <Text style={styles.routeLabel}>PICKUP</Text>
-            <Text style={styles.routeValue} numberOfLines={1}>
+            <Text style={styles.routeValue} numberOfLines={2}>
               {o.branch?.restaurantName ?? o.branch?.name ?? 'Restaurant'}
             </Text>
             {o.branch?.restaurantName && o.branch?.name ? (
@@ -153,7 +154,7 @@ function AssignmentCard({ a }: { a: Assignment }) {
           <View style={[styles.routeDot, { backgroundColor: colors.success }]} />
           <View style={styles.routeText}>
             <Text style={styles.routeLabel}>DROP</Text>
-            <Text style={styles.routeValue} numberOfLines={1}>
+            <Text style={styles.routeValue} numberOfLines={3}>
               {drop}
             </Text>
           </View>
@@ -210,18 +211,9 @@ async function offerPhoneCheck() {
   if (problems.some((id) => !seen.includes(id))) router.push('/phone-check');
 }
 
-let agreementShown = false;
-/** The agreement is asked for once per session until it is accepted; it never stops a rider. */
-async function offerAgreement(me: RiderMe | null): Promise<boolean> {
-  if (agreementShown || !me?.agreement || me.agreement.accepted || !(await loadAgreement())) return false;
-  agreementShown = true;
-  router.push('/agreement');
-  return true;
-}
-
 /** One screen at most after going online, the most important first. */
 async function offerAfterOnline(me: RiderMe | null) {
-  if ((await offerBackgroundLocation(me)) || (await offerAgreement(me))) return;
+  if (await offerBackgroundLocation(me)) return;
   await offerPhoneCheck();
 }
 
@@ -270,7 +262,9 @@ export default function DashboardScreen() {
     setError(null);
     const asked = switchCount.current;
     try {
-      const [meRes, list] = await Promise.all([api.me(), api.assignments()]);
+      const meRes = await api.me();
+      // A paused rider may not read orders and has none.
+      const list = meRes.paused ? [] : await api.assignments();
       if (settled(asked)) {
         if (onlineRef.current && !meRes.online) notifySetOffline();
         setOnline(meRes.online);
@@ -373,6 +367,11 @@ export default function DashboardScreen() {
 
   async function toggleOnline(next: boolean) {
     if (toggling) return;
+    if (next && me?.agreement?.accepted === false) {
+      // The server refuses without it; no need to ask it first.
+      router.push('/agreement');
+      return;
+    }
     // Tactile confirmation the moment the rider flips their status.
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     let askAgain = false;
@@ -412,6 +411,8 @@ export default function DashboardScreen() {
           { text: 'Later', style: 'cancel' },
           { text: 'Open training', onPress: () => router.push('/training') },
         ]);
+      } else if (e instanceof ApiError && e.status === 409 && (e.body as { code?: string } | null)?.code === 'agreement/required') {
+        router.push('/agreement');
       } else if (e instanceof ApiError && e.status === 409 && (e.body as { error?: string } | null)?.error === 'kyc_incomplete') {
         // KYC gate: a required document is missing, rejected or expired.
         Alert.alert('Documents needed', e.message, [
@@ -487,6 +488,29 @@ export default function DashboardScreen() {
           </View>
         </View>
 
+        {me?.paused ? (
+          <View style={styles.notice} accessibilityRole="alert">
+            <Text style={styles.noticeTitle}>Your account is paused. You cannot go online or get orders.</Text>
+            {me.paused.reason ? (
+              <>
+                <Text style={styles.noticeText}>Reason:</Text>
+                <Text translate="no" style={styles.noticeText}>{me.paused.reason}</Text>
+              </>
+            ) : null}
+            <Text style={styles.noticeText}>You can still see your pay, ask for a withdrawal and ask us to delete your account.</Text>
+            <Pressable style={styles.noticeButton} onPress={() => router.push('/support')} accessibilityRole="button">
+              <Text style={styles.noticeButtonText}>Write to support</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {me?.agreement?.accepted === false ? (
+          <Pressable style={styles.notice} onPress={() => router.push('/agreement')} accessibilityRole="button">
+            <Text style={styles.noticeTitle}>Read and accept the rider agreement before you go online.</Text>
+            <Text style={styles.noticeText}>You can finish an order that you already have.</Text>
+          </Pressable>
+        ) : null}
+        {me?.dedicatedAskedBy ? <DedicatedQuestion key={me.dedicatedAskedBy.id} restaurant={me.dedicatedAskedBy} onDone={load} /> : null}
+
         {/* Surge — renders nothing when there's no live surge */}
         <View style={styles.surgeSlot}>
           <SurgeBanner />
@@ -520,13 +544,14 @@ export default function DashboardScreen() {
           <Switch
             value={online}
             onValueChange={toggleOnline}
-            disabled={toggling}
+            disabled={toggling || !!me?.paused}
+            accessibilityLabel="Online"
             trackColor={{ false: colors.border, true: colors.success }}
             thumbColor={colors.white}
           />
         </View>
         {!online && kycGate && !kycGate.canGoOnline && kycGate.message ? (
-          <Pressable style={styles.kycGate} onPress={() => router.push('/kyc')}>
+          <Pressable style={styles.kycGate} onPress={() => router.push('/kyc')} accessibilityRole="button">
             <Ionicons name="document-text-outline" size={18} color={colors.dangerText} />
             <Text style={styles.kycGateText}>{kycGate.message}</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.dangerText} />
@@ -548,7 +573,12 @@ export default function DashboardScreen() {
           </Text>
         </View>
 
-        {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+        {error ? (
+          <Pressable onPress={() => void onRefresh()} accessibilityRole="button" style={styles.errorButton}>
+            <Text style={styles.errorBanner}>{error}</Text>
+            <Text style={styles.noticeButtonText}>Try again</Text>
+          </Pressable>
+        ) : null}
 
         {/* Break mode — pause pings without going offline */}
         <View style={styles.breakSlot}>
@@ -563,6 +593,7 @@ export default function DashboardScreen() {
             <Pressable
               key={a.id}
               onPress={() => router.push({ pathname: '/delivery/[id]', params: { id: a.id } })}
+              accessibilityRole="button"
             >
               <AssignmentCard a={a} />
             </Pressable>
@@ -585,25 +616,25 @@ export default function DashboardScreen() {
             icon="map-outline"
             label="Demand Map"
             route="/heatmap"
-            tint={colors.primary}
+            tint={colors.primaryText}
           />
           <QuickAction
             icon="shield-checkmark-outline"
             label="Safety"
             route="/safety"
-            tint={colors.danger}
+            tint={colors.dangerText}
           />
           <QuickAction
             icon="calendar-outline"
             label="Shifts"
             route="/shifts"
-            tint={colors.success}
+            tint={colors.successText}
           />
           <QuickAction
             icon="gift-outline"
             label="Incentives"
             route="/incentives"
-            tint={colors.warning}
+            tint={colors.warningText}
           />
         </View>
 
@@ -616,6 +647,20 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  notice: {
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    gap: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    backgroundColor: colors.warningSoft,
+  },
+  noticeTitle: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.text, lineHeight: 22 },
+  noticeText: { fontSize: font.size.sm, color: colors.text, lineHeight: 20 },
+  noticeButton: { minHeight: TOUCH, justifyContent: 'center' },
+  noticeButtonText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
+  errorButton: { minHeight: TOUCH, gap: spacing.sm, marginBottom: spacing.sm },
   kycGate: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -672,7 +717,7 @@ const styles = StyleSheet.create({
   },
   riderPillText: {
     color: colors.white,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: font.weight.bold,
     letterSpacing: 1.5,
   },
@@ -737,10 +782,12 @@ const styles = StyleSheet.create({
 
   quickRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   quickAction: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -760,12 +807,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Fixed two-line height so every tile is the same size and the icons line
-  // up across the row whether the label is one word or two.
   quickLabel: {
-    fontSize: 11,
-    lineHeight: 14,
-    height: 28,
+    fontSize: font.size.sm,
     fontWeight: font.weight.semibold,
     color: colors.text,
     textAlign: 'center',
@@ -790,6 +833,7 @@ const styles = StyleSheet.create({
   },
   cardTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
@@ -816,7 +860,7 @@ const styles = StyleSheet.create({
   routeDot: { width: 10, height: 10, borderRadius: 5, marginTop: 4, marginRight: spacing.md },
   routeText: { flex: 1 },
   routeLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: font.weight.bold,
     color: colors.textMuted,
     letterSpacing: 1,
@@ -846,6 +890,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
