@@ -29,7 +29,7 @@ function sorted<T extends Sum & { name: string }>(rows: T[], sort: Sort, low: 'l
 export default function PlatformFeedback() {
   const { c } = useTheme();
   const router = useRouter();
-  const load = useLoad<Answer>('/api/app/admin/support/feedback');
+  const load = useLoad<Answer>('/api/app/admin/support/feedback', { everyMs: 60_000, on: 'support' });
   const [tab, setTab] = useState<Tab>('restaurants');
   const [sort, setSort] = useState<Sort>('low');
   const [sorting, setSorting] = useState(false);

@@ -31,7 +31,7 @@ export function RiderCard({ rider, scope, now, route, following, trail, waiting,
   const { me } = useSession();
   const live = rider.live;
   const working = !!live && isBusy(live);
-  const load = useLoad<Job | null>(working ? `/api/platform/riders/${rider.id}/active-order` : null, { everyMs: 20_000 });
+  const load = useLoad<Job | null>(working ? `/api/platform/riders/${rider.id}/active-order` : null, { everyMs: 15_000, on: ['riders', 'orders'] });
   const { reload } = load;
   // The order or the leg changed: the old answer is about something else.
   useEffect(() => { void reload(); }, [live?.status, live?.orderId, reload]);

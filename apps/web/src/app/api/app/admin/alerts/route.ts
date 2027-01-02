@@ -17,7 +17,8 @@ const OVERLAP_MS = 30_000;
 /**
  * GET /api/app/admin/alerts?since=<now of the last answer>&device=<id from /device>
  * The order watch of the admin app asks this every 10 to 15 seconds. A restaurant admin gets their own branches,
- * platform staff what their role covers.
+ * platform staff what their role covers. `?waiting=1` adds the numbers on the tabs, by the rule of the screens behind
+ * them: every unanswered order, also one too old to ring for.
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -39,6 +40,11 @@ export async function GET(req: NextRequest) {
   const end = own?.client === ADMIN_APP_CLIENT ? appSessionEnd(own) : null;
   if (end && +end - +now < DAY_MS) alerts.push({ key: `session-${+end}`, kind: 'session', path: '/', at: end.toISOString() });
 
+  const waiting = params.has('waiting') && {
+    orders: scope ? await prisma.order.count({ where: { branchId: { in: scope.branchIds }, status: 'RECEIVED' } }) : 0,
+    approvals: can(user.role, 'approvals:review') ? await prisma.approvalRequest.count({ where: { status: 'PENDING' } }) : 0,
+  };
+
   const device = params.get('device');
   if (device) {
     await prisma.staffDevice.updateMany({
@@ -46,5 +52,5 @@ export async function GET(req: NextRequest) {
       data: { watchedAt: now, lastSeenAt: now },
     });
   }
-  return Response.json({ now: now.toISOString(), alerts }, { headers: { 'Cache-Control': 'no-store' } });
+  return Response.json({ now: now.toISOString(), alerts, ...(waiting && { waiting }) }, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -7,6 +7,7 @@ import { novaryqCategoryLock } from '@/server/novaryq/menu-master';
 import { currentRestaurant } from '@/server/tenancy';
 import { imageRef, parseOrJsonError } from '@/server/zod-helpers';
 import { notFound } from '../../_tenant';
+import { changed } from '@/server/changes';
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,6 +25,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       { branchIds: [category.branchId], action: 'delete', actorId: gate.user.id, summary: `Deleted the category ${category.name}` },
       (tx) => tx.category.deleteMany({ where: mine }),
     );
+    changed('menu', { restaurantId: restaurant.id });
     return Response.json({ ok: true });
   } catch (e) {
     return Response.json(
@@ -58,5 +60,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     { branchIds: [category.branchId], action: 'category', actorId: gate.user.id, summary: `Changed the category ${category.name}` },
     (tx) => tx.category.update({ where: { id }, data: patch }),
   );
+  changed('menu', { restaurantId: restaurant!.id });
   return Response.json({ ok: true });
 }

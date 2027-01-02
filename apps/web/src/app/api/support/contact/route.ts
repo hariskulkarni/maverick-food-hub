@@ -14,6 +14,7 @@ import { auth } from '@/server/auth';
 import { rateLimit } from '@/server/http/rate-limit';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { pushToPlatformOps } from '@/server/safety/staff-alert';
+import { changed } from '@/server/changes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest) {
     },
     select: { id: true }
   });
+  changed('support');
   void pushToPlatformOps({ title: 'New contact message', body: 'Open Support to read and answer it.', url: '/platform/support', tag: `ticket-${ticket.id}` }, 'support.contact.staff');
   return Response.json({ ok: true, ticketId: ticket.id }, { status: 201 });
 }

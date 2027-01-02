@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, Chips, Empty, Row, Screen, Txt } from '@/components/ui';
@@ -10,7 +10,6 @@ import { SalesChart } from '@/components/orders/sales-chart';
 import { money } from '@/lib/format';
 import type { BranchNow, GroupId } from '@/lib/orders';
 import { space } from '@/lib/theme';
-import { setBadge } from '@/lib/badges';
 import { useLoad } from '@/lib/use-load';
 
 interface HomeData {
@@ -27,13 +26,11 @@ export default function Home() {
   const router = useRouter();
   const [branch, setBranch] = useState('ALL');
   const q = branch === 'ALL' ? '' : `?branchId=${branch}`;
-  const load = useLoad<HomeData>(`/api/app/admin/home${q}`, { everyMs: 60_000 });
-  const more = useLoad<MoreData>(`/api/app/admin/home/more${q}`);
+  const load = useLoad<HomeData>(`/api/app/admin/home${q}`, { everyMs: 30_000, on: 'orders' });
+  const more = useLoad<MoreData>(`/api/app/admin/home/more${q}`, { everyMs: 60_000 });
   // The chips stay while one branch loads for the first time.
   const all = useLoad<HomeData>(branch === 'ALL' ? null : '/api/app/admin/home');
   const d = load.data;
-  const unanswered = branch === 'ALL' ? d?.kpi.pending : undefined;
-  useEffect(() => { if (unanswered !== undefined) setBadge('orders', unanswered); }, [unanswered]);
   const branches = (d ?? all.data)?.branches ?? [];
   const shown = d?.branches.filter((b) => branch === 'ALL' || b.id === branch) ?? [];
   const orders = (group: GroupId) => router.push({ pathname: '/r/orders', params: { group, at: String(Date.now()), find: '' } });

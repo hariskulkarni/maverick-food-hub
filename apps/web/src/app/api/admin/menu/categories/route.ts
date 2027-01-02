@@ -6,6 +6,7 @@ import { nameKey } from '@/lib/menu-names';
 import { uniqueSlug } from '@/server/menu-io';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, notFound } from '../_tenant';
+import { changed } from '@/server/changes';
 
 const Body = z.object({ branchId: z.string(), name: z.string().trim().min(1).max(120), sortOrder: z.number().optional() });
 
@@ -23,7 +24,9 @@ export async function POST(req: NextRequest) {
   const taken = () => Response.json({ error: `There is already a category called ${data.name}.`, reason: 'name_taken' }, { status: 409 });
   if (existing.some((c) => nameKey(c.name) === nameKey(data.name))) return taken();
   try {
-    return Response.json(await prisma.category.create({ data: { ...data, slug: uniqueSlug(data.name, new Set(existing.map((c) => c.slug))) } }));
+    const made = await prisma.category.create({ data: { ...data, slug: uniqueSlug(data.name, new Set(existing.map((c) => c.slug))) } });
+    changed('menu', { restaurantId });
+    return Response.json(made);
   } catch (e) {
     if ((e as { code?: string })?.code === 'P2002') return taken(); // added twice at the same moment
     throw e;

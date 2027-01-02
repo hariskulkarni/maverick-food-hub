@@ -15,6 +15,7 @@ import { haptic } from '@/lib/haptics';
 import { saidBy, setPicked, useMenu, usePicked } from '@/lib/menu';
 import { dishCount, filterChips, listRows, shownDishes, type Category, type Dish, type Filter, type ListRow } from '@/lib/menu-rules';
 import { radius, space, useTheme } from '@/lib/theme';
+import { changed } from '@/lib/use-load';
 
 const EDGE = { paddingHorizontal: space.lg };
 const TOOLS = [
@@ -31,7 +32,7 @@ const TOOLS = [
 export default function MenuScreen() {
   const router = useRouter();
   const { toast } = useFeedback();
-  const { load, menu, setBranch } = useMenu();
+  const { load, menu, setBranch } = useMenu(true);
   const { mutate, reload } = load;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -56,7 +57,7 @@ export default function MenuScreen() {
   const setDish = useCallback(async (d: Dish, isAvailable: boolean) => {
     const put = (on: boolean) => mutate((m) => ({ ...m, dishes: m.dishes.map((x) => (x.id === d.id ? { ...x, isAvailable: on } : x)) }));
     put(isAvailable);
-    try { await api(`/api/admin/menu/items/${d.id}`, { method: 'PATCH', json: { isAvailable } }); } catch (e) { put(!isAvailable); toast(saidBy(e), 'danger'); }
+    try { await api(`/api/admin/menu/items/${d.id}`, { method: 'PATCH', json: { isAvailable } }); changed('menu'); } catch (e) { put(!isAvailable); toast(saidBy(e), 'danger'); }
   }, [mutate, toast]);
   const setCategory = useCallback(async (x: Category, isActive: boolean) => {
     const put = (on: boolean) => mutate((m) => ({ ...m, categories: m.categories.map((y) => (y.id === x.id ? { ...y, isActive: on } : y)) }));

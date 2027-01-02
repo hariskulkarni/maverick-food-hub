@@ -49,7 +49,7 @@ export default function FeedbackScreen() {
   /** Hide and Show must not reach feedback that left the list. */
   const other = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPicked((p) => p && []); };
   const from = since(days);
-  const load = useLoad<Answer>(`/api/admin/feedback?from=${encodeURIComponent(from)}${filter === 'LOW' ? '&lowOnly=1' : ''}`);
+  const load = useLoad<Answer>(`/api/admin/feedback?from=${encodeURIComponent(from)}${filter === 'LOW' ? '&lowOnly=1' : ''}`, { everyMs: 30_000, on: 'support' });
   const s = load.data?.summary;
   const all = load.data?.rows;
   const rows = useMemo(() => sorted((all ?? []).filter((r) => filter === 'ALL' || filter === 'LOW' || r.moderationStatus === filter), sort), [all, filter, sort]);

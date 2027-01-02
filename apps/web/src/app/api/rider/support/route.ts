@@ -7,6 +7,7 @@ import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { pushToPlatformOps } from '@/server/safety/staff-alert';
 import type { RiderTicketCategory } from '@prisma/client';
+import { changed } from '@/server/changes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -130,6 +131,7 @@ export async function POST(req: Request) {
     },
   });
 
+  changed('support');
   void pushToPlatformOps({ title: 'A rider needs support', body: 'Open Rider support to read and answer it.', url: '/platform/rider-support', tag: `rider-ticket-${ticket.id}` }, 'support.rider.staff');
   return Response.json(
     {

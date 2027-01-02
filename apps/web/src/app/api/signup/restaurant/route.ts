@@ -16,6 +16,7 @@ import { fssaiBlocker } from '@/server/food-license';
 import { claimSignupUploads } from '@/server/signup-uploads';
 import { saysNonVeg } from '@/lib/veg-mark';
 import { validateFssai, validateIndianPhone, validateIndiaLatLng, validatePinCode } from '@/lib/onboarding/validators';
+import { changed } from '@/server/changes';
 
 const HoursDay = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
@@ -228,6 +229,7 @@ export async function POST(req: NextRequest) {
     return new Response('That restaurant name was just taken. Please try again.', { status: 409 });
   }
 
+  changed('approvals');
   const [branch] = restaurant.branches;
   if (branch?.fssaiCheckedOn) {
     await audit('restaurant.settings.update', {

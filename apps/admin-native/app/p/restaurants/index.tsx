@@ -30,7 +30,7 @@ export default function Restaurants() {
   const [text, setText] = useState('');
   const q = useDebounced(text).trim();
   const paused = state === 'PAUSED';
-  const load = useKept(useLoad<List>(`/api/app/admin/platform/restaurants?${new URLSearchParams({ status: paused ? '' : state, q })}`));
+  const load = useKept(useLoad<List>(`/api/app/admin/platform/restaurants?${new URLSearchParams({ status: paused ? '' : state, q })}`, { everyMs: 30_000, on: ['approvals', 'orders'] }));
   const rows = (load.data?.restaurants ?? []).filter((r) => !paused || r.pausedBranches > 0);
   const canOpen = !!me?.can.includes('ops:read');
 

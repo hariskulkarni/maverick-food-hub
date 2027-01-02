@@ -17,7 +17,7 @@ export default function Coupons() {
   const { me } = useSession();
   const { toast } = useFeedback();
   const { busy, run } = useRun();
-  const load = useLoad<List>('/api/admin/coupons');
+  const load = useLoad<List>('/api/admin/coupons', { everyMs: 60_000 });
   const list = load.data?.coupons ?? [];
   const shop = me?.restaurants.find((r) => r.id === me.activeRestaurantId);
   const first = shop ? welcomeCode(shop.name) : null;

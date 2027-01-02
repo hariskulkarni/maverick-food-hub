@@ -32,7 +32,7 @@ const Head = ({ children }: { children: string }) => <Txt v="heading" accessibil
 export default function PlatformHome() {
   const router = useRouter();
   const { me } = useSession();
-  const load = useLoad<Dashboard>('/api/app/admin/platform/dashboard');
+  const load = useLoad<Dashboard>('/api/app/admin/platform/dashboard', { everyMs: 30_000, on: ['orders', 'riders', 'approvals'] });
   const live = useLiveOps();
   const d = load.data;
   const ops = live.load.data;

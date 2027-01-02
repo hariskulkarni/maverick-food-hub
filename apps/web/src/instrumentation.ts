@@ -30,6 +30,12 @@ export async function register() {
     } catch {
       /* the in-memory fallback keeps working */
     }
+    try {
+      const { watchOrderEvents } = await import('./server/changes');
+      watchOrderEvents();
+    } catch {
+      /* staff screens go on with their timers */
+    }
   }
 }
 

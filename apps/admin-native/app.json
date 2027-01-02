@@ -2,7 +2,7 @@
   "expo": {
     "name": "Flavrly Admin",
     "slug": "flavrly-admin",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "flavrlyadmin",

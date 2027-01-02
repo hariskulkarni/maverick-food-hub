@@ -22,7 +22,7 @@ const DECISION: Record<PgDecision, { label: string; body: string; done: string; 
 };
 
 export default function FlavrlyPg() {
-  const load = useLoad<Youpi>('/api/app/admin/money/youpi');
+  const load = useLoad<Youpi>('/api/app/admin/money/youpi', { everyMs: 30_000, on: 'money' });
   const { act, busy, notice } = useAct(load.reload);
   const [f, setF] = useState(EMPTY);
   const [edit, setEdit] = useState(false);

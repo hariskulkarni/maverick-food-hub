@@ -19,7 +19,7 @@ const FleetOnly = ({ onChange }: { onChange: () => void }) => (
 export default function MyRiders() {
   const router = useRouter();
   const { toast } = useFeedback();
-  const load = useLoad<Roster>(ROSTER, { everyMs: 30_000 });
+  const load = useLoad<Roster>(ROSTER, { everyMs: 30_000, on: 'riders' });
   const { active } = useSos('r');
   const [adding, setAdding] = useState(false);
   const [phone, setPhone] = useState('');

@@ -14,8 +14,9 @@
  *   branch:{branchId}:riders        → ADMIN of that branch's restaurant, or SUPER_ADMIN.
  *   group:{rootId}:orders           → ADMIN/KITCHEN whose accessible group root is
  *                                     rootId, or SUPER_ADMIN. (Primary orders feed.)
+ *   group:{rootId}:changes          → the same people as group:{rootId}:orders.
  *   rider:{riderId}[:*]             → that rider, or SUPER_ADMIN.
- *   platform:riders                 → platform roles holding ops:read.
+ *   platform:riders, platform:changes → platform roles holding ops:read.
  *
  * Lives outside realtime.ts (kept dependency-light) because this needs Prisma +
  * the tenancy helpers. Kept lazy/awaitable so callers can `return 403` cleanly.
@@ -30,6 +31,16 @@ export interface RealtimeUser {
   role: Role;
 }
 
+/**
+ * The channels behind the name `changes`: what the screens of this login wait for. Empty for a login limited to some
+ * branches, because the feed of a group speaks of every branch.
+ */
+export async function changesChannels(user: RealtimeUser): Promise<string[]> {
+  if (user.role !== Role.ADMIN) return ['platform:changes'];
+  const mine = [...(await accessibleSet(user.id)).values()].filter((e) => e.role === Role.ADMIN && !e.branchIds);
+  return [...new Set(mine.map((e) => `group:${e.restaurant.parentId ?? e.restaurant.id}:changes`))];
+}
+
 /** Resolve whether `user` may subscribe to `channel`. Deny-by-default. */
 export async function authorizeRealtimeChannel(
   user: RealtimeUser | null | undefined,
@@ -41,7 +52,7 @@ export async function authorizeRealtimeChannel(
   if (user.role === Role.SUPER_ADMIN) return true;
 
   // Platform firehose — same capability as the live map page.
-  if (channel === 'platform:riders') return can(user.role, 'ops:read');
+  if (channel === 'platform:riders' || channel === 'platform:changes') return can(user.role, 'ops:read');
 
   // ── order:{orderId} ───────────────────────────────────────────────────────
   if (channel.startsWith('order:')) {
@@ -90,7 +101,7 @@ export async function authorizeRealtimeChannel(
   // ── group:{rootId}:orders (the primary group-wide orders feed) ────────────
   if (channel.startsWith('group:')) {
     const [rootId, sub] = channel.slice('group:'.length).split(':');
-    if (!rootId || sub !== 'orders') return false;
+    if (!rootId || (sub !== 'orders' && sub !== 'changes')) return false;
     if (user.role !== Role.ADMIN && user.role !== Role.KITCHEN) return false;
     for (const e of (await accessibleSet(user.id)).values()) {
       if (e.branchIds) continue; // this channel carries the orders of every branch

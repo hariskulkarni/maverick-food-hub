@@ -28,7 +28,7 @@ export default function Novaryq() {
   const [text, setText] = useState('');
   const [view, setView] = useState('all');
   const q = useDebounced(text).trim();
-  const load = useKept(useLoad<Answer>(`/api/app/admin/system/novaryq?${new URLSearchParams({ q, view })}`));
+  const load = useKept(useLoad<Answer>(`/api/app/admin/system/novaryq?${new URLSearchParams({ q, view })}`, { everyMs: 30_000 }));
   const d = load.data;
   const open = (id: string, name: string) => router.push({ pathname: '/p/system/novaryq/[id]', params: { id, name } });
   return (

@@ -27,7 +27,7 @@ export default function Bugs() {
   const [alike, setAlike] = useState('');
   const [filters, setFilters] = useState(false);
   const query = new URLSearchParams(Object.entries({ status, area, role, fingerprint: alike || 'ALL' }).filter(([, v]) => v !== 'ALL')).toString();
-  const load = useLoad<Answer>(`/api/platform/bugs?${query}`);
+  const load = useLoad<Answer>(`/api/platform/bugs?${query}`, { everyMs: 30_000, on: 'support' });
   // Pages after the first, for one set of filters only.
   const [older, setOlder] = useState<{ query: string; rows: BugRow[]; more: boolean } | null>(null);
   const [busy, setBusy] = useState(false);

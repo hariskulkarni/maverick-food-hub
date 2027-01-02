@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { clock } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { space } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 import {
   CANCEL_REASONS, canReject, freeGift, isBeforeCooking, isCooking, needsRider, nextStep, OWN_DELIVERY_CONFIRM, PREP_CHOICES, refundText, type Order,
 } from '@/lib/orders';
@@ -33,6 +33,7 @@ export function useOrderActions({ patch, reload }: { patch: (id: string, change:
       toast(e instanceof ApiError ? e.message : 'Flavrly could not do this. Try again.', 'danger');
     } finally {
       setBusy((b) => ({ ...b, [o.id]: false }));
+      changed('orders');
       void reload();
     }
   }
@@ -144,7 +145,7 @@ function CancelSheet({ order, onClose, onCancel }: { order: Order; onClose: () =
 
 function RiderSheet({ order, busy, onClose, run }: { order: Order; busy: boolean; onClose: () => void; run: (call: () => Promise<void>) => Promise<void> }) {
   const { toast } = useFeedback();
-  const load = useLoad<Rider[]>(`/api/admin/orders/${order.id}/suggest-riders`);
+  const load = useLoad<Rider[]>(`/api/admin/orders/${order.id}/suggest-riders`, { everyMs: 15_000, on: 'riders' });
   const give = (r: Rider) => run(async () => {
     await api(`/api/admin/orders/${order.id}/assign`, { json: { riderId: r.riderId } });
     toast(`Assigned to ${r.riderName}`);

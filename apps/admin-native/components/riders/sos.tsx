@@ -9,6 +9,7 @@ import { haptic } from '@/lib/haptics';
 import type { Scope, Sos } from '@/lib/map-data';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
+import { changed } from '@/lib/use-load';
 import { CallButton, saidBy } from './parts';
 
 const who = (a: Sos) => a.rider.name ?? a.rider.phone ?? 'Rider';
@@ -25,6 +26,7 @@ export function SosCard({ alert: a, scope, onDone, onMap }: { alert: Sos; scope:
     setBusy(name);
     try { await go(); toast(done); } catch (e) { toast(saidBy(e), 'danger'); }
     setBusy('');
+    changed('riders');
     onDone();
   };
   const close = async (status: 'RESOLVED' | 'CANCELLED') => {

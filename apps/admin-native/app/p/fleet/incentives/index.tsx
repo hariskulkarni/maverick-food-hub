@@ -17,7 +17,7 @@ export default function Incentives() {
   const { me } = useSession();
   const { ask, toast } = useFeedback();
   const { busy, run } = useRun();
-  const load = useLoad<{ incentives: Incentive[] }>('/api/platform/rider-incentives');
+  const load = useLoad<{ incentives: Incentive[] }>('/api/platform/rider-incentives', { everyMs: 60_000 });
   const rows = load.data?.incentives ?? [];
   const on = rows.filter((i) => i.isActive);
   const decides = me?.role === 'SUPER_ADMIN';

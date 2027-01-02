@@ -5,7 +5,7 @@ import { readAmount, refundState, resultText, type Destination } from '@/compone
 import { Badge, Button, Card, Field, Row, Screen, Txt, useFeedback } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { exact } from '@/lib/orders';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 interface Plan { code: string; restaurantName: string; remaining: number; suggested: number; alreadyRefunded: number; preselected: Destination | null; blocked: string | null; manual: boolean; destinations: { id: Destination; note: string | null }[] }
 
@@ -53,6 +53,7 @@ export default function Refund() {
       // After an unclear answer nothing is filled in, so a second press cannot repeat the refund.
       if (unsure) setText('');
     } finally {
+      changed('orders', 'money');
       await load.reload();
       setBusy(false);
     }

@@ -16,6 +16,7 @@ import { prisma } from './db';
 import { log } from './log';
 import type { Prisma } from '@prisma/client';
 import { formatIst, istDayKey } from '@/lib/ist';
+import { changed } from './changes';
 
 export const BRANCH_PAUSE = 'BRANCH_PAUSE';
 
@@ -86,6 +87,7 @@ export async function pauseBranch(branchId: string, minutes: number | null, reas
   });
 
   await prisma.branch.update({ where: { id: branchId }, data: { isActive: false } });
+  changed('orders', { branchId });
 
   return created;
 }
@@ -96,6 +98,7 @@ export async function unpauseBranch(branchId: string) {
     data: { status: JobStatus.CANCELLED }
   });
   await prisma.branch.update({ where: { id: branchId }, data: { isActive: true } });
+  changed('orders', { branchId });
 }
 
 export async function isPaused(branchId: string): Promise<{ paused: boolean; reason?: string; until?: Date; indefinite?: boolean }> {
@@ -177,7 +180,10 @@ export async function sweepExpiredPauses() {
       continue;
     }
     try {
-      if (await reopenAfterPause(j, branchId)) processed++;
+      if (await reopenAfterPause(j, branchId)) {
+        processed++;
+        changed('orders', { branchId });
+      }
     } catch (e) {
       failed++; // the row stays PENDING, so the next run tries again
       log.error({ branchId, err: (e as Error).message }, 'branch pause sweep: branch not reopened');

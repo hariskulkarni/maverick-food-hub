@@ -10,6 +10,7 @@ import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { toTrimmedString } from '@/server/rider-safety';
 import { serializeRiderSos } from '@/server/safety/sos';
+import { changed } from '@/server/changes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,5 +57,6 @@ export async function POST(
     },
   });
 
+  changed('riders');
   return Response.json({ alert: serializeRiderSos(updated) });
 }

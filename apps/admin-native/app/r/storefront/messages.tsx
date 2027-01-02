@@ -35,7 +35,7 @@ export default function Messages() {
   useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 400); return () => clearTimeout(t); }, [typed]);
   // The server does not read `restaurant`: it keeps the kept answers of two restaurants apart.
   const query = new URLSearchParams({ limit: '100', ...(channel === 'ALL' ? {} : { channel }), ...(status === 'ALL' ? {} : { status }), ...(q ? { q } : {}), restaurant: me?.activeRestaurantId ?? '' });
-  const load = useLoad<Message[]>(`/api/admin/notifications?${query}`);
+  const load = useLoad<Message[]>(`/api/admin/notifications?${query}`, { everyMs: 30_000, on: 'messages' });
   return (
     <Screen title="Sent messages" sub="The newest 100" back load={load} scroll={false}
       top={

@@ -16,7 +16,7 @@ export default function NovaryqLog() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [state, setState] = useState('');
   const over = useLoad<Overview>(at(id));
-  const load = useKept(useLoad<{ syncs: Sync[]; events: Message[] }>(at(id, `/syncs${state && `?state=${state}`}`)));
+  const load = useKept(useLoad<{ syncs: Sync[]; events: Message[] }>(at(id, `/syncs${state && `?state=${state}`}`), { everyMs: 30_000 }));
   const { busy, run, toast } = useSteps(load.reload);
   const d = load.data;
   const again = (s: Sync) => void run(s.id, async () => { await send(id, `/syncs/${encodeURIComponent(s.id)}/replay`, 'POST'); toast('It is sent again soon'); });

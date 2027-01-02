@@ -15,7 +15,7 @@ export default function RecoveryList() {
   const { c } = useTheme();
   const router = useRouter();
   const [status, setStatus] = useState<RecoveryStatus | 'ALL'>('OPEN');
-  const load = useLoad<Recovery>(`/api/admin/reviews/recovery${status === 'ALL' ? '' : `?status=${status}`}`);
+  const load = useLoad<Recovery>(`/api/admin/reviews/recovery${status === 'ALL' ? '' : `?status=${status}`}`, { everyMs: 30_000, on: 'support' });
   return (
     <Screen title="Service recovery" sub="Low ratings to follow up" back load={load} scroll={false}
       top={<Chips<RecoveryStatus | 'ALL'> value={status} onChange={setStatus} items={[...(Object.keys(RECOVERY) as RecoveryStatus[]).map((id) => ({ id, label: RECOVERY[id].text })), { id: 'ALL', label: 'All' }]} />}>

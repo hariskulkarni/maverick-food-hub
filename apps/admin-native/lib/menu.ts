@@ -20,10 +20,11 @@ export const menuPath = (restaurantId: string, branchId?: string) =>
   // `restaurant` is not read by the server: it keeps the kept answers of two restaurants apart.
   `/api/app/admin/menu?restaurant=${restaurantId}${branchId ? `&branch=${branchId}` : ''}`;
 
-export function useMenu() {
+/** `live`: for a list. An editor must not get new data while somebody types. */
+export function useMenu(live = false) {
   const restaurantId = useSession().me?.activeRestaurantId ?? null;
   const branchId = useSyncExternalStore(subscribe, () => (restaurantId ? shared.branch[restaurantId] : undefined));
-  const load = useLoad<Menu>(restaurantId && menuPath(restaurantId, branchId));
+  const load = useLoad<Menu>(restaurantId && menuPath(restaurantId, branchId), live ? { everyMs: 60_000, on: 'menu' } : undefined);
   const setBranch = (id: string) => { if (restaurantId) { shared.branch = { ...shared.branch, [restaurantId]: id }; shared.picked = null; tell(); } };
   return { load, menu: load.data, setBranch };
 }

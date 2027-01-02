@@ -1,22 +1,38 @@
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Tap, Txt, type IconName } from '@/components/ui';
 import { areasFor, type Area } from '@/lib/areas';
-import { useBadges } from '@/lib/badges';
+import { setBadge, useBadges } from '@/lib/badges';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { setBarHeight, useMenuPlace } from '@/lib/shell-state';
 import { radius, space, TOUCH, useTheme } from '@/lib/theme';
+import { useLoad } from '@/lib/use-load';
 
 const file = (a: Area) => a.to.slice(3); // "/r/home" is home.tsx
+
+/** Keeps the two counts right on every tab, from the short list that the order watch asks for too. */
+function useCounts() {
+  const { me } = useSession();
+  const restaurant = me?.role === 'ADMIN';
+  const reviewer = !!me?.can.includes('approvals:review');
+  const { data } = useLoad<{ waiting: { orders: number; approvals: number } }>(restaurant || reviewer ? '/api/app/admin/alerts?waiting=1' : null, { everyMs: 30_000, on: restaurant ? 'orders' : 'approvals' });
+  useEffect(() => {
+    // A website from before this app version sends no numbers.
+    const key = restaurant ? 'orders' : 'approvals';
+    if (data?.waiting) setBadge(key, data.waiting[key]);
+  }, [data, restaurant]);
+}
 
 /** At the bottom on an upright phone. On a wide screen the rail beside the page does this. */
 export function AppTabs() {
   const { c } = useTheme();
   const { me } = useSession();
   const tabs = me ? areasFor(me).filter((a) => a.tab) : [];
+  useCounts();
   const bottom = useMenuPlace() === 'hidden';
   return (
     <Tabs tabBar={(p) => (bottom ? <Bar {...p} tabs={tabs} /> : null)} screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: c.bg } }}>

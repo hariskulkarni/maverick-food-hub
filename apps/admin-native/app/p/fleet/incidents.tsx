@@ -26,7 +26,7 @@ const LIMIT = 500;
 export default function Incidents() {
   const { c } = useTheme();
   const { me } = useSession();
-  const load = useLoad<Answer>('/api/app/admin/fleet/incidents', { everyMs: 60_000 });
+  const load = useLoad<Answer>('/api/app/admin/fleet/incidents', { everyMs: 15_000, on: 'riders' });
   const [status, setStatus] = useState<Status | 'ALL'>('ALL');
   const [type, setType] = useState('');
   const [picking, setPicking] = useState(false);

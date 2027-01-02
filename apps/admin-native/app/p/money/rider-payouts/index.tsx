@@ -15,7 +15,7 @@ export default function Payouts() {
   const p = useLocalSearchParams<{ show?: string }>();
   const [show, setShow] = useState(p.show ?? 'ALL');
   const [q, setQ] = useState('');
-  const load = useLoad<RiderPayouts>('/api/app/admin/money/rider-payouts');
+  const load = useLoad<RiderPayouts>('/api/app/admin/money/rider-payouts', { everyMs: 30_000, on: 'money' });
   const { act, busy, notice } = useAct(load.reload);
   const { toast } = useFeedback();
   const mayAct = useSuperAdmin();

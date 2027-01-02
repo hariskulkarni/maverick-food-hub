@@ -30,7 +30,7 @@ const FILTERS: { id: string; label: string; match: (r: Phone) => boolean }[] = [
 export default function Phones() {
   const { c } = useTheme();
   const router = useRouter();
-  const load = useLoad<{ now: number; rows: Phone[] }>('/api/app/admin/fleet/phones', { everyMs: 60_000 });
+  const load = useLoad<{ now: number; rows: Phone[] }>('/api/app/admin/fleet/phones', { everyMs: 30_000, on: 'riders' });
   const files = useTableFile();
   // The clock of the server: a wrong phone clock must not make a rider look silent.
   const now = useNow() + (load.data && load.at ? load.data.now - load.at : 0);

@@ -20,7 +20,7 @@ export default function Surge() {
   const { me } = useSession();
   const { ask, toast } = useFeedback();
   const { busy, run } = useRun();
-  const load = useLoad<{ zones: SurgeZone[] }>('/api/platform/surge-zones');
+  const load = useLoad<{ zones: SurgeZone[] }>('/api/platform/surge-zones', { everyMs: 60_000 });
   /** One zone fills the map after a press. */
   const [near, setNear] = useState<string | null>(null);
   const zones = load.data?.zones ?? [];

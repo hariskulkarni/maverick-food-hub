@@ -17,7 +17,7 @@ const SORTS: { id: TierSort; label: string }[] = [{ id: 'tier', label: 'Highest 
 export default function Tiers() {
   const { c } = useTheme();
   const router = useRouter();
-  const load = useLoad<{ riders: TierRow[]; distribution: Record<Tier, number> }>('/api/platform/rider-tiers');
+  const load = useLoad<{ riders: TierRow[]; distribution: Record<Tier, number> }>('/api/platform/rider-tiers', { everyMs: 60_000 });
   const [tier, setTier] = useState<Tier | 'ALL'>('ALL');
   const [sort, setSort] = useState<TierSort>('tier');
   const [sorting, setSorting] = useState(false);

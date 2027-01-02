@@ -12,6 +12,7 @@ import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { ownAssignmentId, toFiniteNumber, toTrimmedString } from '@/server/rider-safety';
 import { runSosRound, serializeRiderSos, SOS_RESPONSE_WAIT_MS } from '@/server/safety/sos';
+import { changed } from '@/server/changes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -73,6 +74,7 @@ export async function POST(req: Request) {
     },
   });
 
+  changed('riders');
   // The alert row is already saved. Wait briefly so the rider sees real results;
   // a slow provider keeps running and the app's next poll picks the result up.
   await Promise.race([runSosRound(alert.id), new Promise((r) => setTimeout(r, SOS_RESPONSE_WAIT_MS))]);

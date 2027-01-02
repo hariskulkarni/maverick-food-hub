@@ -17,7 +17,7 @@ export default function SupportTicket() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { me } = useSession();
-  const load = useLoad<Tickets>('/api/app/admin/support/tickets');
+  const load = useLoad<Tickets>('/api/app/admin/support/tickets', { everyMs: 30_000, on: 'support' });
   const t = load.data?.tickets.find((x) => x.id === id);
   const { busy, run } = useRun();
   const [notes, setNotes, clear] = useDraft(`ticket/${id}`, t?.resolution ?? '');

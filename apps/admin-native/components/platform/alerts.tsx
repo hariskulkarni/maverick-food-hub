@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { ago } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 import { alertLabel, isSuspended, SEVERITY, sortAlerts, type Alert } from './rules';
 
 export interface Sos { id: string; riderId: string; name: string | null; phone: string | null; note: string | null; triggeredAt: string }
@@ -25,7 +25,7 @@ const big = { minHeight: 48 } as const;
 /** The website refreshes the same list every 30 seconds. */
 export function useLiveOps() {
   const { me } = useSession();
-  const load = useLoad<LiveOps>(me?.can.includes('ops:read') ? '/api/app/admin/platform/live-ops' : null, { everyMs: 30_000 });
+  const load = useLoad<LiveOps>(me?.can.includes('ops:read') ? '/api/app/admin/platform/live-ops' : null, { everyMs: 15_000, on: ['orders', 'riders'] });
   const { toast } = useFeedback();
   const [busy, setBusy] = useState<string | null>(null);
   const act = async (a: Alert, kind: 'acknowledge' | 'resolve') => {
@@ -34,13 +34,14 @@ export function useLiveOps() {
       await api(`/api/platform/escalations/${a.id}/${kind}`, { method: 'POST' });
       load.mutate((d) => ({ ...d, alerts: kind === 'resolve' ? d.alerts.filter((x) => x.id !== a.id) : d.alerts.map((x) => (x.id === a.id ? { ...x, status: 'ACKNOWLEDGED' } : x)) }));
       toast(kind === 'resolve' ? 'Alert resolved' : 'You have taken this alert');
+      changed('orders');
       await load.reload();
     } catch (e) { toast((e as ApiError).message, 'danger'); } finally { setBusy(null); }
   };
   const [scanning, setScanning] = useState(false);
   const scan = async () => {
     setScanning(true);
-    try { await api('/api/platform/escalations/scan', { method: 'POST', timeoutMs: 60_000 }); await load.reload(); toast('All orders checked'); }
+    try { await api('/api/platform/escalations/scan', { method: 'POST', timeoutMs: 60_000 }); changed('orders'); await load.reload(); toast('All orders checked'); }
     catch (e) { toast((e as ApiError).message, 'danger'); } finally { setScanning(false); }
   };
   return { load, busy, act, scan, scanning, alerts: sortAlerts(load.data?.alerts ?? []), canAct: !!me?.can.includes('ops:write') };

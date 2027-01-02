@@ -36,7 +36,7 @@ export default function PersonPage() {
   const { me } = useSession();
   // The same change sent again after a lost answer keeps its id, so the server books it once.
   const change = useRef({ what: '', id: '' });
-  const load = useLoad<Profile>(`/api/platform/users/${id}`);
+  const load = useLoad<Profile>(`/api/platform/users/${id}`, { everyMs: 30_000 });
   const { busy, guard, ask, toast } = useSteps(load.reload);
   const [open, setOpen] = useState<Open>(null);
   const [temp, setTemp] = useState<string | null>(null);
@@ -260,7 +260,7 @@ function WalletSheet({ balance, onClose, send }: { balance: number; onClose: () 
 }
 
 function ActivityCards({ id }: { id: string }) {
-  const load = useLoad<Activity>(`/api/platform/users/${id}/activity`);
+  const load = useLoad<Activity>(`/api/platform/users/${id}/activity`, { everyMs: 30_000 });
   const a = load.data;
   if (!a) return <Card><Txt color="muted">{load.error ? load.error.message : 'Loading'}</Txt>{load.error && <Button kind="outline" title="Try again" onPress={load.refresh} busy={load.refreshing} />}</Card>;
   return (

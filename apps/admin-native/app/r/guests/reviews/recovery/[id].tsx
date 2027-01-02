@@ -19,7 +19,7 @@ export default function RecoveryTicketScreen() {
   const router = useRouter();
   const { toast } = useFeedback();
   // The website has no route for one ticket.
-  const load = useLoad<Recovery>('/api/admin/reviews/recovery');
+  const load = useLoad<Recovery>('/api/admin/reviews/recovery', { everyMs: 30_000, on: 'support' });
   const x = load.data?.tickets.find((y) => y.id === id);
   const [notes, setNotes, clearNotes] = useDraft(`recovery-notes/${id}`, x?.notes ?? '');
   const [goodwill, setGoodwill, clearGoodwill] = useDraft(`recovery-goodwill/${id}`, x?.goodwillNote ?? '');

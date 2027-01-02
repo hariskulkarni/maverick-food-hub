@@ -6,7 +6,7 @@ import { Button, Empty, Sheet, Tap, Txt, useFeedback } from '@/components/ui';
 import { api } from '@/lib/api';
 import { kmText } from '@/lib/map-core';
 import { radius, space, useTheme } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 import { saidBy } from './parts';
 
 interface Candidate { riderId: string; riderName: string | null; distanceKm: number | null; currentLoad: number }
@@ -16,7 +16,7 @@ export interface AssignJob { orderId: string; code: string; move: boolean; /** W
 export function AssignSheet({ job, onClose, onDone }: { job: AssignJob; onClose: () => void; onDone: () => void }) {
   const { c } = useTheme();
   const { toast } = useFeedback();
-  const load = useLoad<Candidate[]>(job.move ? `/api/app/admin/riders/platform/candidates?orderId=${job.orderId}` : `/api/admin/orders/${job.orderId}/suggest-riders`);
+  const load = useLoad<Candidate[]>(job.move ? `/api/app/admin/riders/platform/candidates?orderId=${job.orderId}` : `/api/admin/orders/${job.orderId}/suggest-riders`, { everyMs: 15_000, on: 'riders' });
   const [pick, setPick] = useState<Candidate | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -31,6 +31,7 @@ export function AssignSheet({ job, onClose, onDone }: { job: AssignJob; onClose:
         : await api<Given>(`${url}/${job.move ? 'reassign' : 'assign'}`, { json: { riderId: pick!.riderId, ...(job.move ? { reason: 'Ops reassign from live map' } : {}) } });
       onClose();
       toast(a.status === 'PENDING' ? 'The rider was asked and has to accept.' : 'The rider has the order.');
+      changed('orders', 'riders');
       onDone();
     } catch (e) {
       setError(saidBy(e));

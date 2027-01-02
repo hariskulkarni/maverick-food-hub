@@ -8,6 +8,8 @@
  *   branch:{branchId}:riders     — live rider positions for restaurant ops view
  *   rider:{riderId}              — assignments, pickups, deliveries
  *   platform:riders              — super-admin firehose of all rider positions
+ *   platform:changes             — staff screens: what kind of thing changed (changes.ts)
+ *   group:{rootId}:changes       — the same for one restaurant group
  *
  * In addition to fan-out, every published event is appended to an in-memory
  * ring buffer (cap RING_CAP per channel, oldest dropped). The poll endpoint
@@ -37,7 +39,11 @@ export const bus = global.__bus ?? new Bus();
 bus.setMaxListeners(0);
 global.__bus = bus;
 
+/** What staff screens can wait for. The admin app has the same list in lib/use-load.ts. */
+export type Topic = 'orders' | 'riders' | 'approvals' | 'support' | 'bookings' | 'phone' | 'messages' | 'menu' | 'money';
+
 export type RealtimeEvent =
+  | { kind: 'changed'; topic: Topic; at: string }
   | { kind: 'status'; orderId: string; status: string; at: string; estimatedReadyAt?: Date | null }
   // The kitchen moved the ready time (customer order page + staff boards)
   | { kind: 'eta'; orderId: string; readyAt?: string; deliveryAt?: string }
@@ -59,6 +65,10 @@ export interface BufferedEvent {
   at: string; // ISO timestamp the bus saw it
   event: RealtimeEvent;
 }
+
+/** Events about an order, once more on a name that only this process hears: the Redis bridge skips names with `__`. */
+export const ORDER_EVENTS = '__order';
+const ABOUT_ORDERS: ReadonlySet<string> = new Set<RealtimeEvent['kind']>(['status', 'eta', 'assigned', 'order:new', 'order:claimed', 'phone-order.updated', 'rider_arrived']);
 
 const RING_CAP = 100;
 
@@ -84,6 +94,7 @@ export function publish(channel: string, event: RealtimeEvent): void {
   appendToRing(channel, event);
   const listenerCount = bus.listenerCount(channel);
   bus.emit(channel, event);
+  if (ABOUT_ORDERS.has(event.kind)) bus.emit(ORDER_EVENTS, event);
   // Structured operational log so production drift ("orders not syncing")
   // is diagnosable without source access. Grep `pm2 logs rm-web | grep
   // bus.publish` to see every event + how many open SSE subscribers it

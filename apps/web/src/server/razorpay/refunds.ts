@@ -20,6 +20,7 @@ import { RazorpayApiError, razorpayRequest } from '../payments/razorpay-api';
 import { resolveRazorpayForPayment, type RazorpayOwner } from '../payments/razorpay-creds';
 import { RefundError } from '../refund-error';
 import { alertOperators, gatewayPaymentIdOf, ownedPayment } from './shared';
+import { changed } from '../changes';
 
 type Tx = Prisma.TransactionClient;
 type PaymentFacts = Pick<Payment, 'providerName' | 'status' | 'extraCapturedAt'>;
@@ -217,6 +218,7 @@ async function refuse(refundId: string, payment: Payment, ownerId: string, reaso
     where: { id: refundId, status: RefundStatus.PENDING, providerRef: null },
     data: { status: RefundStatus.FAILED, providerData: { provider: 'razorpay', error: reason.slice(0, 300) } },
   });
+  changed('money', { orderId: payment.orderId });
   if (count) await alertFailed(refundId, payment, ownerId, reason);
 }
 
@@ -276,6 +278,10 @@ async function applyEntity(payment: Payment, ownerId: string, e: Entity): Promis
     },
     { isolationLevel: 'ReadCommitted' },
   );
+  if (result.changed) {
+    changed('money', { orderId: payment.orderId });
+    changed('orders', { orderId: payment.orderId });
+  }
   if (result.status === RefundStatus.FAILED) {
     if (result.changed) await alertFailed(result.id, payment, ownerId, 'Razorpay reported the refund as failed.');
   } else {

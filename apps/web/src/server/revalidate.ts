@@ -1,4 +1,5 @@
 import { revalidatePath } from 'next/cache';
+import { changed } from './changes';
 
 /**
  * Bust the Next.js Router / Data caches for every surface that renders a
@@ -35,6 +36,8 @@ export function revalidateRestaurantSurfaces(...slugs: Array<string | null | und
   for (const p of paths) {
     try { revalidatePath(p); } catch { /* best-effort */ }
   }
+
+  changed('approvals');
 
   // Per-restaurant storefront pages. De-dupe so a rename that passes old+new
   // (which may coincide) doesn't double-fire.

@@ -21,8 +21,8 @@ export default function Payments() {
   const [tab, setTab] = useState<Tab>('payments');
   const [status, setStatus] = useState('');
   const path = `/api/admin/razorpay/${tab}?status=${status}`;
-  const load = useLoad<Page>(path);
-  const attention = useLoad<Attention>('/api/admin/razorpay/attention');
+  const load = useLoad<Page>(path, { everyMs: 30_000, on: 'money' });
+  const attention = useLoad<Attention>('/api/admin/razorpay/attention', { everyMs: 30_000, on: 'money' });
   /** Everything read before the newest page, so a refresh of the first page leaves no gap. */
   const [older, setOlder] = useState<{ path: string; rows: MoneyRow[]; cursor: string | null }>({ path: '', rows: [], cursor: null });
   const [more, setMore] = useState<{ path: string; busy: boolean; error?: string } | null>(null);

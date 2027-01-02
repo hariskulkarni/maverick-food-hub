@@ -55,6 +55,15 @@ describe('GET alerts', () => {
     expect(where('sosAlert').rider).toEqual({ riderType: 'DEDICATED', dedicatedRestaurantId: { in: ['r1'] } });
   });
 
+  it('the numbers on the tabs count every unanswered order of the own branches, however old, and only when asked', async () => {
+    as('ADMIN');
+    h.scope = { branchIds: ['b1'], restaurantIds: ['r1'] };
+    expect(await (await get()).json()).not.toHaveProperty('waiting');
+    h.q = [];
+    expect((await (await get('?waiting=1')).json()).waiting).toMatchObject({ approvals: 0 });
+    expect(h.q.find((x) => x.op === 'count')).toMatchObject({ model: 'order', args: { where: { branchId: { in: ['b1'] }, status: 'RECEIVED' } } });
+  });
+
   it('says a day before that the sign-in of this phone ends, and nothing in a browser or earlier', async () => {
     as('QA');
     const ago = (days: number) => new Date(Date.now() - days * 86_400_000);

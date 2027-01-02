@@ -8,7 +8,7 @@ import { Button, Card, Row, SearchField, Sheet, Txt, useFeedback } from '@/compo
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space, useTheme } from '@/lib/theme';
-import type { useLoad } from '@/lib/use-load';
+import { changed, type useLoad } from '@/lib/use-load';
 
 type Question = Parameters<ReturnType<typeof useFeedback>['ask']>[0];
 interface Act {
@@ -56,10 +56,12 @@ export function useAct(reload: () => Promise<void>) {
         const unsure = x.status === 0 || x.status >= 500;
         setProblem(unsure ? 'We could not confirm this. It may have worked. Look at what is shown now before you try again.' : said(x));
         toast(unsure ? 'We could not confirm this.' : said(x), 'danger'); // the card above may be out of sight
+        changed('money');
         await reload();
         return null;
       }
       if (a.done) toast(a.done);
+      changed('money');
       await reload();
       return result ?? ({} as T);
     } finally { running.current = false; setBusy(null); }

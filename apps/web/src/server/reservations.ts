@@ -21,6 +21,7 @@ import { istClock } from '@/lib/ist-time';
 import { prisma } from './db';
 import { fmtTime, isOpenThroughout, type OperatingHoursRow } from './operating-hours';
 import { ReservationStatus, Prisma } from '@prisma/client';
+import { changed } from './changes';
 
 const RSV_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no ambiguous chars
 
@@ -178,7 +179,7 @@ export async function createReservation(input: CreateReservationInput) {
   const problem = bookingTimeProblem(branch.hours, input.reservedAt, durationMin);
   if (problem) throw new Error(problem);
 
-  return prisma.$transaction(async (tx) => {
+  const made = await prisma.$transaction(async (tx) => {
     await lockTables(tx, input.branchId);
     const upcoming = await tx.reservation.count({
       where: { branchId: input.branchId, customerId: input.customerId, reservedAt: { gt: new Date() }, ...holdsTable() },
@@ -214,6 +215,8 @@ export async function createReservation(input: CreateReservationInput) {
       },
     });
   });
+  changed('bookings', { branchId: input.branchId });
+  return made;
 }
 
 /**
@@ -245,6 +248,7 @@ export async function confirmReservation(
     });
     return { lost, count, row: await tx.reservation.findUniqueOrThrow({ where: { id } }) };
   });
+  changed('bookings', { branchId: result.row.branchId });
   if (!result.count) throw new Error(`Reservation cannot be confirmed from status ${result.row.status}`);
   if (result.lost) throw new Error('Your payment came after this table was given to another guest. Please ask the restaurant to return your deposit.');
   return result.row;
@@ -288,6 +292,7 @@ export async function cancelReservation(id: string, by: string, reason?: string)
     data: { status: ReservationStatus.CANCELLED, cancelledBy: by, cancelReason: reason ?? null },
   });
   const r = await prisma.reservation.findUniqueOrThrow({ where: { id } });
+  changed('bookings', { branchId: r.branchId });
   if (!count) throw new Error(`Reservation cannot be cancelled from status ${r.status}`);
   return r;
 }
@@ -299,12 +304,15 @@ export async function cancelOwnReservation(id: string, customerId: string) {
     data: { status: ReservationStatus.CANCELLED, cancelledBy: customerId, cancelReason: 'Cancelled by the guest' },
   });
   if (!count) throw new Error('This booking can no longer be cancelled here. Please call the restaurant.');
+  const row = await prisma.reservation.findUnique({ where: { id }, select: { branchId: true } });
+  changed('bookings', { branchId: row?.branchId });
 }
 
 /** One step of a booking's life, checked in the write itself. */
 async function move(id: string, from: ReservationStatus[], to: ReservationStatus) {
   const { count } = await prisma.reservation.updateMany({ where: { id, status: { in: from } }, data: { status: to } });
   const r = await prisma.reservation.findUniqueOrThrow({ where: { id } });
+  changed('bookings', { branchId: r.branchId });
   if (!count) throw new Error(`This booking is ${r.status}, so that is not possible. Refresh the page.`);
   return r;
 }

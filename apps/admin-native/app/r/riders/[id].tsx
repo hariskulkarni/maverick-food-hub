@@ -13,7 +13,7 @@ export default function MyRider() {
   const router = useRouter();
   const { ask, toast } = useFeedback();
   const [busy, setBusy] = useState(false);
-  const load = useLoad<Roster>(ROSTER, { everyMs: 30_000 });
+  const load = useLoad<Roster>(ROSTER, { everyMs: 30_000, on: 'riders' });
   const r = load.data?.riders.find((x) => x.id === id);
 
   /** `received`: the cash that the person has just confirmed. The server refuses any other amount and says the right one. */

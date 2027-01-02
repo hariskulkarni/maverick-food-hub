@@ -10,7 +10,7 @@ import { confirmOwner } from '@/lib/app-lock';
 import { day, dayClock } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { space, type Tone } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 interface Rider {
   id: string; vehicleType: string | null; vehicleNumber: string | null; isOnline: boolean; currentLoad: number; rating: number | null; totalDeliveries: number; approvedAt: string | null;
@@ -31,7 +31,7 @@ export default function PlatformRider() {
   const [busy, setBusy] = useState(false);
   const [pausing, setPausing] = useState(false);
   const [approving, setApproving] = useState(false);
-  const load = useLoad<Rider>(`/api/app/admin/riders/platform/${id}`, { everyMs: 30_000 });
+  const load = useLoad<Rider>(`/api/app/admin/riders/platform/${id}`, { everyMs: 30_000, on: ['riders', 'approvals'] });
   const r = load.data;
   const decides = me?.role === 'SUPER_ADMIN' && !!r && !r.user.deletedAt;
   const stopped = !!r?.user.suspendedAt;
@@ -41,6 +41,7 @@ export default function PlatformRider() {
     setPausing(false);
     if (a?.heldOrders) toast(held, 'danger');
     else toast(done);
+    changed('riders');
     void load.reload();
   };
   const stop = (reason: string, block: boolean) => save({ suspended: true, pause: !block, suspendReason: reason }, block ? 'Account blocked. The rider is signed out everywhere.' : 'Rider paused. The rider got a message with the reason.',
@@ -120,6 +121,7 @@ export default function PlatformRider() {
         await api(`/api/platform/riders/${r.id}`, { method: 'PATCH', json: { approve: true, dateOfBirth } });
         setApproving(false);
         toast('Rider approved. Please call the rider to tell them.');
+        changed('riders', 'approvals');
         void load.reload();
       }} />}
     </Screen>

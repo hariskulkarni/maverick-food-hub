@@ -13,6 +13,7 @@
  */
 import type { RiderStatusEventType } from '@prisma/client';
 import { prisma } from '../db';
+import { changed } from '../changes';
 
 export interface StatusEventInput {
   riderId: string;
@@ -23,6 +24,7 @@ export interface StatusEventInput {
 
 export async function recordStatusEvents(events: StatusEventInput[]): Promise<void> {
   if (events.length === 0) return;
+  changed('riders');
   try {
     await prisma.riderStatusEvent.createMany({
       data: events.map((e) => ({ riderId: e.riderId, type: e.type, source: e.source ?? null, at: e.at ?? new Date() })),

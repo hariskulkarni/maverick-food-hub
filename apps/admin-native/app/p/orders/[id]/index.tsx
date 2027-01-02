@@ -12,7 +12,7 @@ import { dayClock } from '@/lib/format';
 import { exact, type Order } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { radius, space } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 type Rider = { id: string; vehicleNumber?: string | null; user: { name: string | null; phone: string | null } };
 interface PlatformOrder extends Omit<Order, 'assignment' | 'payments' | 'feedback'> {
@@ -35,9 +35,9 @@ export default function PlatformOrderPage() {
   const { ask, toast } = useFeedback();
   // Closing, refunding and the call log are for the super admin, as on the website.
   const manage = me?.role === 'SUPER_ADMIN';
-  const load = useLoad<PlatformOrder>(`/api/platform/orders/${id}`, { everyMs: 30_000 });
-  const feedback = useLoad<{ rows: NonNullable<Order['feedback']>[] }>(`/api/platform/feedback?orderId=${id}`);
-  const calls = useLoad<{ calls: Call[] }>(manage ? `/api/platform/telephony/calls?orderId=${id}` : null);
+  const load = useLoad<PlatformOrder>(`/api/platform/orders/${id}`, { everyMs: 15_000, on: 'orders' });
+  const feedback = useLoad<{ rows: NonNullable<Order['feedback']>[] }>(`/api/platform/feedback?orderId=${id}`, { everyMs: 60_000, on: 'support' });
+  const calls = useLoad<{ calls: Call[] }>(manage ? `/api/platform/telephony/calls?orderId=${id}` : null, { everyMs: 30_000 });
   useLive(manage ? `order:${id}` : null, load.reload);
   const [busy, setBusy] = useState<'CANCEL' | 'DELIVERED' | null>(null);
   const o = load.data;
@@ -61,6 +61,7 @@ export default function PlatformOrderPage() {
       const x = e as ApiError;
       toast(x.status === 0 || x.status >= 500 ? 'We could not confirm this. Check the status before you try again.' : x.message, 'danger');
     } finally {
+      changed('orders', 'money');
       await load.reload();
       setBusy(null);
     }
