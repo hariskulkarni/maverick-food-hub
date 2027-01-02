@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal('fetch', h.fetch);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  for (const [k, v] of Object.entries({ NODE_ENV: 'production', DEMO_MODE: '', NOTIFIER_SMS: 'mock', NOTIFIER_WHATSAPP: '', OTP_DEMO_MODE: '', OTP_DEBUG_LOG: '', MSG91_AUTH_KEY: 'k', MSG91_AUTHKEY: '', MSG91_TEMPLATE_ID: '', MSG91_DLT_TEMPLATE_ID: '', MSG91_SERVER_WIDGET_ID: 'box', NEXT_PUBLIC_MSG91_WIDGET_TOKEN: 'tok' })) vi.stubEnv(k, v);
+  for (const [k, v] of Object.entries({ NODE_ENV: 'production', DEMO_MODE: '', NOTIFIER_SMS: 'mock', NOTIFIER_WHATSAPP: '', OTP_DEMO_MODE: '', OTP_DEBUG_LOG: '', MSG91_AUTH_KEY: 'k', MSG91_AUTHKEY: '', MSG91_TEMPLATE_ID: '', MSG91_DLT_TEMPLATE_ID: '', MSG91_SERVER_WIDGET_ID: 'box' })) vi.stubEnv(k, v);
   h.prisma.$transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
   h.prisma.otpAttempt.upsert.mockResolvedValue({ id: 't', lockedUntil: null, attempts: 0 });
   h.prisma.otpToken.count.mockResolvedValue(0);
@@ -41,7 +41,8 @@ describe('sending', () => {
   it('asks the login box for a 4-digit code and keeps its request id', async () => {
     answers({ type: 'success', message: 'req1' });
     expect(await (await load()).sendOtp({ phone: PHONE, digits: 4 })).toEqual({ ok: true });
-    expect(sent(0)).toEqual({ url: 'https://control.msg91.com/api/v5/widget/sendOtpMobile', body: { widgetId: 'box', tokenAuth: 'tok', identifier: '919999900001' } });
+    expect(sent(0)).toEqual({ url: 'https://control.msg91.com/api/v5/widget/sendOtp', body: { widgetId: 'box', identifier: '919999900001' } });
+    expect(h.fetch.mock.calls[0][1].headers.authkey).toBe('k');
     expect(h.prisma.otpToken.update).toHaveBeenCalledWith({ where: { id: 'row' }, data: { codeHash: 'msg91-widget:req1' } });
   });
 

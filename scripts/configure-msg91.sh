@@ -82,6 +82,16 @@ grep -qE '^MSG91_AUTH_?KEY=.' "$ENV" || { echo "ERROR: the server has no MSG91 k
 for pair in ${SMS_TEMPLATES:-}; do set_env "${pair%%=*}" "${pair#*=}"; done
 set_env OTP_DEMO_MODE false
 
+# Ask MSG91 from this machine about a request that does not exist. Sends no text; shows whether key, box and our address are accepted.
+if [ -n "$MSG91_SERVER_WIDGET_ID" ]; then
+  key="$(grep -E '^MSG91_AUTH_KEY=.' "$ENV" | tail -1 | cut -d= -f2- || true)"
+  [ -n "$key" ] || key="$(grep -E '^MSG91_AUTHKEY=.' "$ENV" | tail -1 | cut -d= -f2-)"
+  key="${key//[\"\']/}"
+  answer="$(printf 'header = "authkey: %s"\ndata = "{\\"widgetId\\":\\"%s\\",\\"reqId\\":\\"000000000000000000000000\\",\\"otp\\":\\"0000\\"}"\n' "$key" "$MSG91_SERVER_WIDGET_ID" \
+    | curl -sS --max-time 20 -K - -H 'Content-Type: application/json' https://control.msg91.com/api/v5/widget/verifyOtp || true)"
+  echo "MSG91 login box check (\"no request found\" is the good answer): $(printf '%s' "$answer" | grep -oE '"message":"[A-Za-z .]{1,60}"' || echo 'no clear answer')"
+fi
+
 # Anyone can read this output on GitHub: no setting names, ids or key lengths.
 echo "Applied the MSG91 config. Texts with a template now: $(grep -cE '^SMS_TEMPLATE_[A-Z_]+=.' "$ENV" || true) (the others stay off)."
 

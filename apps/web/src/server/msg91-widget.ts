@@ -97,22 +97,23 @@ export async function verifyWidgetAccessToken(
 }
 
 /**
- * Codes that our own server asks for (rider app and rider pages). They use a second login box in MSG91,
- * set to "Mobile" so it has no captcha. Its id, MSG91_SERVER_WIDGET_ID, must stay on the server: the
- * widget token is public, so whoever knows the id could send texts around the limits in otp.ts.
+ * Codes that our own server asks for (rider app and rider pages): https://docs.msg91.com/otp-widget.
+ * They use a second login box in MSG91 without captcha, which server calls do not support. Its id,
+ * MSG91_SERVER_WIDGET_ID, must stay on the server: the widget token is public, so whoever knows the id
+ * could send texts around the limits in otp.ts.
  */
 const WIDGET_API = 'https://control.msg91.com/api/v5/widget';
 
 export function msg91ServerWidgetEnabled(): boolean {
-  return !!(process.env.MSG91_SERVER_WIDGET_ID && process.env.NEXT_PUBLIC_MSG91_WIDGET_TOKEN && (process.env.MSG91_AUTH_KEY ?? process.env.MSG91_AUTHKEY));
+  return !!(process.env.MSG91_SERVER_WIDGET_ID && (process.env.MSG91_AUTH_KEY ?? process.env.MSG91_AUTHKEY));
 }
 
 async function callServerWidget(path: string, body: Record<string, string>): Promise<string | null> {
   try {
     const res = await fetch(`${WIDGET_API}/${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ widgetId: process.env.MSG91_SERVER_WIDGET_ID, tokenAuth: process.env.NEXT_PUBLIC_MSG91_WIDGET_TOKEN, ...body }),
+      headers: { 'Content-Type': 'application/json', authkey: (process.env.MSG91_AUTH_KEY ?? process.env.MSG91_AUTHKEY)! },
+      body: JSON.stringify({ widgetId: process.env.MSG91_SERVER_WIDGET_ID, ...body }),
       signal: AbortSignal.timeout(15_000),
     });
     const data = (await res.json()) as { type?: string; message?: unknown; invisibleVerified?: boolean };
@@ -126,7 +127,7 @@ async function callServerWidget(path: string, body: Record<string, string>): Pro
 
 /** Sends a code to +91…; returns MSG91's request id, or null when MSG91 did not take it. */
 export function sendServerWidgetOtp(phone: string): Promise<string | null> {
-  return callServerWidget('sendOtpMobile', { identifier: phone.replace(/\D/g, '') });
+  return callServerWidget('sendOtp', { identifier: phone.replace(/\D/g, '') });
 }
 
 /** True only when MSG91 confirms the code and that it belongs to this number. */
