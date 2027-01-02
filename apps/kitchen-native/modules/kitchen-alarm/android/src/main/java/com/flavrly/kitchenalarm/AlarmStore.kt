@@ -41,12 +41,12 @@ class AlarmStore(context: Context) {
   var askedBattery: Boolean
     get() = prefs.getBoolean("askedBattery", false)
     set(v) = prefs.edit { putBoolean("askedBattery", v) }
-  var ownSoundName: String
-    get() = prefs.getString("ownSoundName", "")!!
-    set(v) = prefs.edit { putString("ownSoundName", v) }
-  var ownSoundSeconds: Int
-    get() = prefs.getInt("ownSoundSeconds", 0)
-    set(v) = prefs.edit { putInt("ownSoundSeconds", v) }
+  /** The sounds chosen from this tablet. Until something is saved here, the one of version 1.0.0. */
+  val ownSounds = OwnSounds(app.filesDir, {
+    val saved = prefs.getString("ownSounds", null)
+    if (saved != null) try { JSONArray(saved).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.map { OwnSound(it.getString("id"), it.getString("name"), it.getInt("seconds")) } } catch (_: org.json.JSONException) { emptyList() }
+    else prefs.getString("ownSoundName", "")!!.takeIf { it.isNotEmpty() }?.let { listOf(OwnSound(OwnSounds.FIRST, it, prefs.getInt("ownSoundSeconds", 1))) } ?: emptyList()
+  }) { all -> prefs.edit { putString("ownSounds", JSONArray(all.map { JSONObject(mapOf("id" to it.id, "name" to it.name, "seconds" to it.seconds)) }).toString()) } }
   var firstSeen: Map<String, Long>
     get() = json("firstSeen").let { o -> o.keys().asSequence().associateWith { o.getLong(it) } }
     set(v) = prefs.edit { putString("firstSeen", JSONObject(v).toString()) }

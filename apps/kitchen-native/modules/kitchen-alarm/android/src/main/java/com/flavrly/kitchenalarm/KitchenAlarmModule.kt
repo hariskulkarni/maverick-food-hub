@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -23,13 +24,14 @@ class KitchenAlarmModule : Module() {
   private val context: Context get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
   private val store get() = AlarmStore(context)
   private val listener: (Map<String, Any?>) -> Unit = { sendEvent("onState", it) }
-  private var picking: Promise? = null
+  /** The question that is open, and the event it is for. */
+  private var picking: Pair<Promise, Kind>? = null
 
   override fun definition() = ModuleDefinition {
     Name("KitchenAlarm")
     Events("onState")
 
-    OnCreate { Engine.init(context) }
+    OnCreate { Engine.init(context); tidy() }
     OnStartObserving("onState") { Engine.onState = listener }
     OnStopObserving("onState") { if (Engine.onState === listener) Engine.onState = null }
     OnDestroy { if (Engine.onState === listener) Engine.onState = null; Engine.setInFront(false) }
@@ -51,11 +53,13 @@ class KitchenAlarmModule : Module() {
     Function("getSettings") { settings() }
     Function("setSettings") { change: Map<String, Any?> ->
       // What is chosen now is what was heard until now, also when that came from the restaurant.
-      store.let { it.own = it.settings.change(change) }
-      Engine.settingsChanged()
+      change { it.choose(change) }
       settings()
     }
-    Function("preview") { sound: String, level: Double -> Engine.preview(sound, level.toInt()) }
+    Function("reset") { change { AlarmSettings() }; tidy(); settings() }
+    Function("removeSound") { id: String -> change { it.without(id) }; tidy(); settings() }
+    Function("tidySounds") { tidy(); settings() }
+    Function("preview") { sound: String, level: Double, vibration: String -> Engine.preview(sound, level.toInt(), vibration) }
     Function("stopSound") { Engine.stopSound() }
     Function("test") { kind: String, inSeconds: Double -> Kind.of(kind)?.let { Engine.test(it, (inSeconds * 1000).toLong().coerceIn(0, 60_000)) }; Unit }
 
@@ -69,19 +73,23 @@ class KitchenAlarmModule : Module() {
       }, Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    AsyncFunction("pickOwnSound") { promise: Promise ->
-      picking?.resolve(mapOf("error" to "cancelled"))
-      picking = promise
-      val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
-      try { activity().startActivityForResult(pick, PICK) } catch (_: RuntimeException) { picking = null; promise.resolve(mapOf("error" to "unreadable")) }
+    AsyncFunction("pickSound") { kind: String, from: String, promise: Promise ->
+      picking?.first?.resolve(mapOf("error" to "cancelled"))
+      picking = promise to (Kind.of(kind) ?: Kind.NEW_ORDER)
+      // Neither needs a permission.
+      val pick = if (from == "file") Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+        else Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+          .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false)
+      try { activity().startActivityForResult(pick, if (from == "file") PICK_FILE else PICK_TONE) } catch (_: RuntimeException) { picking = null; promise.resolve(mapOf("error" to "noPicker")) }
     }
     OnActivityResult { _, result ->
-      if (result.requestCode == PICK) {
-        val promise = picking
+      if (result.requestCode == PICK_FILE || result.requestCode == PICK_TONE) {
+        val (promise, kind) = picking ?: return@OnActivityResult
         picking = null
-        val uri = result.data?.data
-        if (result.resultCode != Activity.RESULT_OK || uri == null) promise?.resolve(mapOf("error" to "cancelled"))
-        else Thread { promise?.resolve(copy(uri)) }.start()
+        val tone = result.requestCode == PICK_TONE
+        @Suppress("DEPRECATION") val uri = if (tone) result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) else result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) promise.resolve(mapOf("error" to "cancelled"))
+        else Thread { promise.resolve(copy(uri, tone, kind)) }.start()
       }
     }
 
@@ -94,9 +102,14 @@ class KitchenAlarmModule : Module() {
   private fun activity(): Activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
 
   private fun settings(): Map<String, Any?> {
-    val own = if (Ringer.ownFile(context).exists()) mapOf("name" to store.ownSoundName, "seconds" to store.ownSoundSeconds) else null
-    return store.settings.toMap() + ("ownSound" to own)
+    return store.settings.toMap() + mapOf("canVibrate" to Engine.canVibrate, "ownSounds" to store.ownSounds.all.map { mapOf("id" to it.id, "name" to it.name, "seconds" to it.seconds) })
   }
+  /** One at a time: a sound that was just copied is chosen on a thread of its own. */
+  private fun change(f: (AlarmSettings) -> AlarmSettings) {
+    synchronized(LOCK) { store.let { it.own = f(it.settings) } }
+    Engine.settingsChanged()
+  }
+  private fun tidy() = synchronized(LOCK) { store.let { it.ownSounds.keep(it.own.ownSounds) } }
 
   private fun askBattery() {
     if (store.askedBattery || Checks.isFreeOfBatteryLimits(context)) return
@@ -104,39 +117,32 @@ class KitchenAlarmModule : Module() {
     try { activity().startActivity(Checks.batteryIntent(context)) } catch (_: Exception) {} // the alarm check shows it
   }
 
-  private fun copy(uri: Uri): Map<String, Any?> {
-    val part = File(context.cacheDir, "kitchen_own_sound.part")
+  /** Copies it, checks that it plays, and lets `kind` ring with it. */
+  private fun copy(uri: Uri, tone: Boolean, kind: Kind): Map<String, Any?> {
+    val part = File.createTempFile("sound", null, context.cacheDir)
     try {
-      val input = context.contentResolver.openInputStream(uri) ?: return mapOf("error" to "unreadable")
-      input.use { from ->
-        part.outputStream().use { to ->
-          val buffer = ByteArray(64 * 1024)
-          var total = 0L
-          while (true) {
-            val n = from.read(buffer)
-            if (n < 0) break
-            total += n
-            if (total > MAX_BYTES) return mapOf("error" to "tooBig")
-            to.write(buffer, 0, n)
-          }
-        }
+      val copy = context.contentResolver.openInputStream(uri)?.use { OwnSounds.copy(it, part, Ringer::playable) } ?: OwnSounds.Copy.Refused("unreadable")
+      if (copy !is OwnSounds.Copy.Good) return mapOf("error" to (copy as OwnSounds.Copy.Refused).why)
+      val name = if (tone) toneName(uri) else fileName(uri)
+      synchronized(LOCK) { // nothing may tidy it up before it is chosen
+        val sound = store.ownSounds.add(part, name, copy.seconds) ?: return mapOf("error" to "noSpace")
+        change { it.choose(mapOf("events" to mapOf(kind.id to mapOf("sound" to sound.id)))) }
+        return mapOf("id" to sound.id, "name" to sound.name, "seconds" to sound.seconds)
       }
-      val seconds = Ringer.seconds(context, Uri.fromFile(part))?.toInt()?.coerceIn(1, Ringer.OWN_MS / 1000) ?: return mapOf("error" to "unreadable")
-      val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "?"
-      part.copyTo(Ringer.ownFile(context), overwrite = true)
-      store.let { it.ownSoundName = name.take(80); it.ownSoundSeconds = seconds }
-      return mapOf("name" to store.ownSoundName, "seconds" to seconds)
     } catch (_: IOException) {
-      return mapOf("error" to "unreadable")
-    } catch (_: RuntimeException) { // what other apps' file providers throw
+      return mapOf("error" to if (context.filesDir.usableSpace < OwnSounds.MAX_BYTES) "noSpace" else "unreadable")
+    } catch (_: RuntimeException) { // what other apps' file providers throw; and a sound that Android shows but does not give
       return mapOf("error" to "unreadable")
     } finally {
       part.delete()
     }
   }
+  private fun fileName(uri: Uri) = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: ""
+  private fun toneName(uri: Uri): String = RingtoneManager.getRingtone(context, uri)?.getTitle(context) ?: ""
 
   private companion object {
-    const val PICK = 7511
-    const val MAX_BYTES = 5L * 1024 * 1024
+    const val PICK_FILE = 7511
+    const val PICK_TONE = 7512
+    val LOCK = Any()
   }
 }
