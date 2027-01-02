@@ -5,6 +5,19 @@ const WAIT_MS = 300;
 /** The server said it has no search server of its own: do not ask again until the page is loaded anew. */
 let off = false;
 
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\d]+/gu, ' ').trim();
+
+/** Places the screen knows itself whose name is typed, in part or with more behind it ("Hotel Asha Guntur"). Five at most. */
+export function matchKnown(text: string, known: Place[]): Place[] {
+  const typed = plain(text);
+  if (typed.length < 3) return [];
+  return known.filter(({ label }) => {
+    // Branch pins are called "Restaurant — Branch". Only the restaurant counts: branches are often named after the town.
+    const name = plain(label.split(' — ')[0]!);
+    return name && (` ${name}`.includes(` ${typed}`) || typed.startsWith(`${name} `));
+  }).slice(0, 5);
+}
+
 /** Three letters at least; links and bare coordinates are for the full search. */
 const worthAsking = (text: string) => !text.includes('://') && (text.match(/[\p{L}\p{M}]/gu)?.length ?? 0) >= 3;
 
