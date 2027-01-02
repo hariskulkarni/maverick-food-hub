@@ -52,7 +52,7 @@ export function PaymentStatusView({ orderId, rail, orderCode, amount, closed, me
       restart();
       router.refresh(); // the new attempt may be on another gateway
     } else {
-      router.push(href);
+      router.replace(href);
     }
   }
 

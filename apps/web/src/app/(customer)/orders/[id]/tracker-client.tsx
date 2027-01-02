@@ -100,12 +100,15 @@ export function OrderTrackerClient({
     }
   });
 
-  // A phone that was locked may have missed live events, such as a new ready time.
+  // A live event can be missed, by a locked phone or a short loss of signal. The hand-over code and the rider come
+  // only from the server, so a running order is loaded again now and then.
+  const over = /^(DELIVER(ED|Y_FAILED)|CANCELLED|REFUND)/.test(order.status);
   useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === 'visible') router.refresh(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [router]);
+    const again = () => { if (document.visibilityState === 'visible') router.refresh(); };
+    document.addEventListener('visibilitychange', again);
+    const timer = over ? undefined : setInterval(again, 30_000);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', again); };
+  }, [router, over]);
 
   // Trigger celebration on DELIVERED transition
   useEffect(() => {
@@ -179,6 +182,13 @@ export function OrderTrackerClient({
   const etaMins = now == null || liveEta ? null : stageEtaMinutes(order, now);
   const prep = now == null ? null : prepMessage(order, now);
 
+  // What the customer has to show or read out. It stands first once it is needed, and above the dishes before that.
+  const codeCard = over || isUnpaid(order.status) ? null
+    : order.fulfillmentType === 'PICKUP'
+      ? order.pickupCode && !order.pickupCodeVerified && <PickupCodeCard code={order.pickupCode} status={order.status} />
+      : order.deliveryOtp && !order.deliveryOtpVerified && <DeliveryOtpCard otp={order.deliveryOtp} status={order.status} />;
+  const codeNow = order.fulfillmentType === 'PICKUP' ? order.status === 'READY' : onTheWay;
+
   return (
     <div className="container py-8 max-w-4xl">
       {celebrating && <Confetti />}
@@ -226,6 +236,8 @@ export function OrderTrackerClient({
         )}
       </header>
 
+      {codeNow && codeCard}
+
       {/* ───────────────────────── Unpaid online order ───────────────────────── */}
       {canPayNow(order) && <PayNowCard order={order} />}
 
@@ -265,6 +277,8 @@ export function OrderTrackerClient({
           </CardContent>
         </Card>
       )}
+
+      {!codeNow && codeCard}
 
       {/* ───────────────────────── Delivered hero ───────────────────────── */}
       {isDelivered && (
@@ -395,14 +409,6 @@ export function OrderTrackerClient({
                 </div>
               </CardContent>
             </Card>
-          )}
-
-          {order.deliveryOtp && !isUnpaid(order.status) && !isDelivered && !isTerminal && !order.deliveryOtpVerified && (
-            <DeliveryOtpCard otp={order.deliveryOtp} status={order.status} />
-          )}
-
-          {order.fulfillmentType === 'PICKUP' && order.pickupCode && !isUnpaid(order.status) && !isDelivered && !isTerminal && !order.pickupCodeVerified && (
-            <PickupCodeCard code={order.pickupCode} status={order.status} />
           )}
 
           {isDelivered && order.assignment?.deliveryPhotoUrl && (
@@ -659,7 +665,7 @@ function DeliveryOtpCard({ otp, status }: { otp: string; status: string }) {
   return (
     <Card
       data-bug-mask
-      className={`card-lift overflow-hidden transition-all ${
+      className={`mb-6 card-lift overflow-hidden transition-all ${
         isHandoffNow
           ? 'border-2 border-primary bg-gradient-to-br from-primary/10 via-warning/5 to-card ring-saffron'
           : 'border-primary/30 bg-gradient-to-br from-primary/5 via-card to-card'
@@ -700,7 +706,7 @@ function DeliveryOtpCard({ otp, status }: { otp: string; status: string }) {
         </div>
 
         {/* Big digit display — 4 boxed digits, monospaced */}
-        <div className={`mt-4 flex gap-2 ${isHandoffNow ? '' : ''}`}>
+        <div className="mt-4 flex max-w-xs gap-2">
           {digits.map((d, i) => (
             <div
               key={i}
@@ -773,7 +779,8 @@ function PickupCodeCard({ code, status }: { code: string; status: string }) {
 
   return (
     <Card
-      className={`card-lift overflow-hidden transition-all ${
+      data-bug-mask
+      className={`mb-6 card-lift overflow-hidden transition-all ${
         isReady
           ? 'border-2 border-primary bg-gradient-to-br from-primary/10 via-warning/5 to-card ring-saffron'
           : 'border-primary/30 bg-gradient-to-br from-primary/5 via-card to-card'
@@ -813,7 +820,7 @@ function PickupCodeCard({ code, status }: { code: string; status: string }) {
           </button>
         </div>
 
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex max-w-xs gap-2">
           {digits.map((d, i) => (
             <div
               key={i}

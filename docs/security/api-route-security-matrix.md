@@ -123,7 +123,7 @@ Most check `auth()` (signed-in user; ownership enforced by matching `userId`/`cu
 |---|---|---|---|---|---|---|---|
 | Profile | GET | Private | Any signed-in (`me` not role-gated) | Self | No | n/a | `customer/me`, `customer/me/[slug]` — page enforces CUSTOMER; route allows any signed-in user to read own profile |
 | Addresses | GET/POST/PATCH/DELETE | Private | signed-in | Self (`userId`) | No | Yes | `customer/addresses`(+`[id]`,`/default`), `customer/addresses/reverse` |
-| Orders/feedback/reorder | GET/POST/PATCH | Private | signed-in (owner check) | Self (`customerId`) | No | Yes | `customer/orders/[id]/feedback`, `customer/recent-orders`, `customer/reorder/[orderId]`, `customer/feedback/pending` |
+| Orders/feedback/reorder | GET/POST/PATCH | Private | signed-in (owner check) | Self (`customerId`) | No | Yes | `customer/orders/[id]/feedback`, `customer/recent-orders`, `customer/running-order`, `customer/reorder/[orderId]`, `customer/feedback/pending` |
 | Rewards / offers / bonus | GET/POST | Private | signed-in | Self | No | Yes | `customer/rewards`, `customer/signup-bonus`(+`/preview`), `customer/challenges` |
 | Favorites / sessions | GET/POST/DELETE | Private | signed-in | Self | No | Yes | `customer/favorites/items`, `/restaurants`, `customer/sessions/[id]`, `customer/sessions/terminate-others` |
 | Cross-sell | GET/POST | signed-in (cart read) | signed-in | Self | No | Yes | `customer/cross-sell`, `customer/cross-sell/cart` |

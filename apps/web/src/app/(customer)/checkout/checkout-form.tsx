@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { Wallet, Sparkles, Bike, ShoppingBag, MapPin, CalendarClock, Gift, Banknote, Loader2, Lock, Smartphone } from 'lucide-react';
 import { TestNote } from '@/components/test-mode';
 import { launchPayment } from '@/lib/launch-payment';
+import { placedOrderHref, rememberPlacedOrder } from '@/lib/placed-order';
 import { loadRazorpay } from '@/lib/razorpay-checkout';
 import { apiErrorMessage, checkoutAttempt, exactMoney, lostReplyMessage, MAX_SCHEDULE_DAYS, PICKUP_PREPAID, submitMethod, TOO_FAR_AHEAD, tooFarAhead, WALLET_MAX_PER_ORDER, type CheckoutAttempt } from '@/lib/checkout-helpers';
 import { LOYALTY_MAX_REDEEM_PER_ORDER } from '@/lib/loyalty';
@@ -50,8 +51,9 @@ interface FulfillmentCtx {
   reservationDiscountPct: number;
 }
 
-export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly', initialNotes = '', notTakingOrders = null, closedLabel = null, testMode = false }: {
+export function CheckoutForm({ branchId, customerId, addresses, walletBalance, loyaltyPoints, fulfillment, gateway = null, youpiEnabled = false, onlineAvailable = gateway !== null, merchantName = 'Flavrly', initialNotes = '', notTakingOrders = null, closedLabel = null, testMode = false }: {
   branchId: string;
+  customerId: string;
   addresses: Addr[];
   walletBalance: number;
   loyaltyPoints: number;
@@ -122,6 +124,27 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     window.addEventListener('pageshow', onShow);
     return () => window.removeEventListener('pageshow', onShow);
   }, [router, placedStatusHref]);
+
+  // Razorpay's window takes its own step back in the history when it closes, and that cancels a move to another page.
+  const leavingTo = useRef<string | null>(null);
+  const leave = (href: string) => {
+    leavingTo.current = href;
+    router.replace(href);
+  };
+  useEffect(() => {
+    const onBack = () => setTimeout(() => {
+      if (leavingTo.current && window.location.pathname === '/checkout') router.replace(leavingTo.current);
+    });
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, [router]);
+
+  // The tab was loaded again during the payment, or Back led here: the order exists, so go to it.
+  const placedBefore = hydrated && !lines.length && !placedStatusHref ? placedOrderHref(customerId) : null;
+  useEffect(() => {
+    // While an order is being placed, placeOrder leads on.
+    if (placedBefore && !submitting.current) router.replace(placedBefore);
+  }, [router, placedBefore]);
 
   // Carry a coupon applied in the cart through to checkout so its discount is
   // reflected in the real order total (the cart stashes it in localStorage).
@@ -258,9 +281,9 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
     );
   }
 
-  if (!hydrated || otherBranch) return <div aria-busy="true" />;
+  if (!hydrated || otherBranch || placedBefore) return <div aria-busy="true" />;
   if (lines.length === 0) {
-    return <div>Your cart is empty. <Link className="text-primary underline" href="/menu">Browse menu</Link></div>;
+    return <div>Your cart is empty. <Link className="text-primary underline" href="/menu">Browse menu</Link> · <Link className="text-primary underline" href="/orders">My orders</Link></div>;
   }
 
   async function applyCoupon() {
@@ -358,9 +381,12 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       placedOrderId = data.orderId;
       attempt.current = null;
       try { window.sessionStorage.removeItem('flavrly_checkout_attempt'); } catch {}
-      if (goesOnline && data.payment) {
-        setPlacedStatusHref(`/checkout/payment-status?orderId=${encodeURIComponent(data.orderId)}${data.payment.providerName === 'youpi' ? '&provider=youpi' : ''}`);
-      }
+      const statusHref = goesOnline && data.payment
+        ? `/checkout/payment-status?orderId=${encodeURIComponent(data.orderId)}${data.payment.providerName === 'youpi' ? '&provider=youpi' : ''}`
+        : null;
+      // Before the cart is emptied: from here on this page has nothing else to go by.
+      rememberPlacedOrder(customerId, statusHref ?? `/orders/${data.orderId}`);
+      setPlacedStatusHref(statusHref);
       clear();
       try { window.localStorage.removeItem(COUPON_KEY); } catch {}
       // Surface the pickup handover code immediately on a successful pickup order.
@@ -369,7 +395,7 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       }
       if (!goesOnline) {
         if (data.fulfillmentType !== 'PICKUP') toast.success('Order placed! Track it now.');
-        router.push(`/orders/${data.orderId}`);
+        leave(`/orders/${data.orderId}`);
         return;
       }
 
@@ -383,17 +409,17 @@ export function CheckoutForm({ branchId, addresses, walletBalance, loyaltyPoints
       if (!payment) {
         // No reason given: an earlier press already placed this order and nothing is left to pay.
         if (data.paymentError) toast.error(`${data.paymentError} You can pay from your order page.`);
-        router.push(`/orders/${data.orderId}`);
+        leave(`/orders/${data.orderId}`);
         return;
       }
 
       const next = await launchPayment(data.orderId, payment, { merchantName });
       if (next.kind === 'redirected') return;
       if (next.notice) toast[next.notice.tone](next.notice.text);
-      router.push(next.href);
+      leave(next.href);
     } catch (e) {
       toast.error((e as Error).message, { duration: 10_000 });
-      if (placedOrderId) router.push(`/orders/${placedOrderId}`);
+      if (placedOrderId) leave(`/orders/${placedOrderId}`);
     } finally {
       // Stay disabled while navigating away.
       if (!leaving) {
