@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 /** What the watch must still know after the app was closed or the phone restarted. No personal data and no cookie. */
 class WatchStore(context: Context) {
@@ -39,6 +40,12 @@ class WatchStore(context: Context) {
   var ringing: List<WatchAlert>
     get() = parseAlerts(JSONArray(prefs.getString("ringing", null) ?: "[]"))
     set(v) = prefs.edit { putString("ringing", JSONArray(v.map(::toJson)).toString()) }
+
+  /** Shows that a tap comes from the app's own notification. Random for each installation. */
+  val tapKey: String
+    get() = synchronized(WatchStore::class.java) {
+      prefs.getString("tapKey", null) ?: UUID.randomUUID().toString().also { prefs.edit { putString("tapKey", it) } }
+    }
 
   /** Another account, or nobody: nothing of the last one may ring or stay. */
   fun forget() = prefs.edit {

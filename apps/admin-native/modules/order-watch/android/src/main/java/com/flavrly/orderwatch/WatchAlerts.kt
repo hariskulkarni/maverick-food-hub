@@ -200,9 +200,14 @@ object WatchAlerts {
       .setOngoing(true).setAutoCancel(false).setSilent(true).setShowWhen(false).setPriority(NotificationCompat.PRIORITY_LOW)
       .setCategory(NotificationCompat.CATEGORY_SERVICE).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .setContentIntent(openApp(context, "/alerts"))
-      .addAction(0, text.getString(R.string.orderwatch_stop), receiver(context, WatchReceiver.STOP))
+      .addAction(stopAction(context, text.getString(R.string.orderwatch_stop)))
       .build()
   }
+
+  /** Like the tile: on a locked phone it needs the owner. Before Android 12 only a screen of the app can ask for that. */
+  private fun stopAction(context: Context, title: String) =
+    if (Build.VERSION.SDK_INT >= 31) NotificationCompat.Action.Builder(0, title, receiver(context, WatchReceiver.STOP)).setAuthenticationRequired(true).build()
+    else NotificationCompat.Action.Builder(0, title, openApp(context, "/alerts")).build()
 
   /** The watch ended by itself: "signin", "refused" or "stopped". */
   fun ended(context: Context, why: String) {
@@ -244,7 +249,8 @@ object WatchAlerts {
 
   fun appIntent(context: Context, path: String, silence: Boolean = false): Intent =
     (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_PATH, path).putExtra(EXTRA_SILENCE, silence)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_PATH, path)
+      .apply { if (silence) putExtra(EXTRA_SILENCE, WatchStore(context).tapKey) }
 
   fun openApp(context: Context, path: String, silence: Boolean = false): PendingIntent =
     PendingIntent.getActivity(context, path.hashCode() + (if (silence) 1 else 0), appIntent(context, path, silence), IMMUTABLE)

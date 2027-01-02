@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 import * as Application from 'expo-application';
 import * as SecureStore from 'expo-secure-store';
-import { api } from './api';
+import { api, API_BASE } from './api';
 
 interface Latest { versionName: string; versionCode: number; downloadUrl: string; releaseNotes: string | null; fileSize: number | null }
 interface Answer { latest: Latest | null; updateAvailable: boolean; updateRequired: boolean }
@@ -13,10 +13,13 @@ const RECHECK_MS = 10 * 60_000;
 
 const ask = () => api<Answer>(`/api/app/admin/latest?versionCode=${Application.nativeBuildVersion ?? ''}`, { anonymous: true });
 
-/** Opens the file in the phone's browser. Asks again first: the link of a signed-in app is good for ten minutes only. */
-export async function openDownload() {
+/** Opens the file in the phone's browser. Asks again first: the link of a signed-in app is good for ten minutes only. False: the address is not on the server of this app, and nothing was opened. */
+export async function openDownload(): Promise<boolean> {
   const { latest } = await ask();
-  if (latest) await Linking.openURL(latest.downloadUrl);
+  if (!latest) return true;
+  if (!latest.downloadUrl.startsWith(`${API_BASE}/`)) return false;
+  await Linking.openURL(latest.downloadUrl);
+  return true;
 }
 
 export function useAppUpdate() {

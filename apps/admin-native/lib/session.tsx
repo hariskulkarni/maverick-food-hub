@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Networking } from 'react-native';
 import { Image } from 'expo-image';
 import { api, ApiError, setOpenRestaurant, setSignedOutHandler } from './api';
-import { forgetLock, isUnlocked, setUnlocked } from './app-lock';
+import { forgetLock, isLockLost, isUnlocked, setUnlocked } from './app-lock';
 import { clearBadges } from './badges';
 import { csrfToken, signInWith } from './credentials';
 import { endSavedLogin, getSavedWho, touchSavedLogin, wantSavedLogin } from './saved-login';
@@ -46,6 +46,7 @@ export const useStartError = startError.useValue;
 /** The same call as the staff website makes. False when the server does not accept the code. */
 export async function signInWithPassword(email: string, password: string, totp: string): Promise<boolean> {
   if ((await signInWith('email-password', { email, password, totp })) !== null) return false;
+  if (isLockLost()) await forgetLock(); // a full sign-in may choose a new one
   wantSavedLogin();
   return true;
 }
