@@ -11,8 +11,9 @@
  *   • is a single, predictable static-asset namespace the middleware can
  *     exempt from the demo gate.
  */
-import { promises as fs } from 'node:fs';
+import { createReadStream, promises as fs } from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { nanoid } from 'nanoid';
 
 export interface StorageDriver {
@@ -227,8 +228,6 @@ export async function openPrivateStream(ref: string): Promise<{ stream: Readable
   try {
     const st = await fs.stat(full);
     if (!st.isFile()) return null;
-    const { createReadStream } = await import('node:fs');
-    const { Readable } = await import('node:stream');
     const stream = Readable.toWeb(createReadStream(full)) as unknown as ReadableStream<Uint8Array>;
     return { stream, size: st.size };
   } catch {
