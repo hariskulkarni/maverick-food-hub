@@ -36,7 +36,7 @@ Every rider starts as a fleet rider. A restaurant that knows your phone number c
 
 After a yes, you get orders only from this restaurant or its group, and you hand cash from customers to the restaurant. If the restaurant sends its orders to fleet riders only, the page tells you before you answer: you may then get no orders. If you hold cash that belongs to Flavrly, hand it in first.
 
-If the restaurant removes you, you get a message and are a fleet rider again. From then on, hand cash from customers to Flavrly.
+If the restaurant removes you, you get a message and are a fleet rider again. If you still held its cash, the message shows the amount that the restaurant recorded as handed over. If that is wrong, write to us in **Messages**. From then on, hand cash from customers to Flavrly.
 
 Your tier badge also appears here once it loads.
 

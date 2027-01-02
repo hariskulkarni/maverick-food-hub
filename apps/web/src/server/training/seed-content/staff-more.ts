@@ -480,7 +480,7 @@ Choose the last one if you have your own riders but not enough for a busy evenin
 
 In **Fleet only** mode your dedicated riders get none of your orders, so choose one of the other two.
 
-**Remove** sends the rider back to the fleet and tells them. It does not delete their account. First take the cash from your orders and ask Flavrly support to clear it.
+**Remove** sends the rider back to the fleet and tells them. It does not delete their account. If the rider holds cash from your orders, take it first and tick that you have received it.
 
 Flavrly sends each order according to your mode. If an order still has no rider, an admin can choose one: open **Live tracking** and press **Assign** next to the order.`,
       },

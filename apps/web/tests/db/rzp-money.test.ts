@@ -544,7 +544,7 @@ describe('rider payout', () => {
     const patch = (body: object) => settlePayout(new Request('http://x/', { method: 'PATCH', body: JSON.stringify(body) }) as never, { params: Promise.resolve({ id: payout.id }) });
     for (const reference of [undefined, '   ', 'paid by hand']) expect((await patch({ status: 'PAID', reference })).status).toBe(400);
     expect((await prisma.riderPayout.findUniqueOrThrow({ where: { id: payout.id } })).status).toBe('REQUESTED');
-    expect((await patch({ status: 'PAID', reference: ' 412345678901 ' })).status).toBe(200);
-    expect(await prisma.riderPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'PAID', reference: '412345678901' });
+    expect((await patch({ status: 'PAID', reference: ' 412345678913 ' })).status).toBe(200);
+    expect(await prisma.riderPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'PAID', reference: '412345678913' });
   });
 });

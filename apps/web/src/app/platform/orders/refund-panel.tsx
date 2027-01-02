@@ -16,7 +16,7 @@ interface RefundableOrder {
   total: number | string;
   walletApplied?: number | string;
   paymentMethod: string;
-  codCollection?: { status: string; amountCollected: number | string | null } | null;
+  codCollection?: { status: string; amountCollected: number | string | null; notes?: string | null } | null;
   payments?: { id?: string; status: string; amount?: number | string; providerName: string | null; credentialOwnerId?: string | null; extraCapturedAt?: string | null; gatewayPaymentId?: string | null; providerRef?: string | null }[];
   refunds?: { amount: number | string; status: string; paymentId?: string | null }[];
 }

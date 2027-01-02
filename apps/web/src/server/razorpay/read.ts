@@ -2,6 +2,7 @@
  * Read side of the Razorpay screens. Every query takes the restaurant to bind to: the admin routes always pass
  * theirs, only the platform routes may pass null (everything). Raw gateway payloads are never selected.
  */
+import { RESTAURANT_HAS_CASH } from '@/lib/checkout-helpers';
 import { OrderStatus, PaymentStatus, Prisma, RefundDestination, RefundStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db';
@@ -37,7 +38,7 @@ const PAYMENT_FILTERS: Record<RzpPaymentFilter, Prisma.PaymentWhereInput> = {
   CASH_TOO: {
     status: PaymentStatus.CAPTURED,
     extraCapturedAt: null,
-    order: { codCollection: { is: { amountCollected: { gt: 0 }, status: { not: 'WAIVED' } } }, refunds: { none: { status: { not: RefundStatus.FAILED } } } },
+    order: { codCollection: { is: { amountCollected: { gt: 0 }, OR: [{ status: { not: 'WAIVED' } }, { notes: { contains: RESTAURANT_HAS_CASH } }] } }, refunds: { none: { status: { not: RefundStatus.FAILED } } } },
   },
 };
 /** Failed refunds nobody has sent again. Same rule as `sentAgain`: a newer attempt on the payment for at least as much replaces it. */

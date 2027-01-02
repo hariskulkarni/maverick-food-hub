@@ -3,8 +3,11 @@
  * the rider says yes (POST /api/rider/dedicated).
  */
 import type { RiderProfile } from '@prisma/client';
+import { money } from '@/lib/utils';
 import { prisma } from './db';
-import { CASH_BEFORE_DEDICATED_ERROR, codCashInHand } from './rider-cod';
+import { resolveGroupContext } from './group-scope';
+import type { requestMeta } from './http/client-ip';
+import { CASH_BEFORE_DEDICATED_ERROR, codCashInHand, restaurantCash, withRestaurantHasCash } from './rider-cod';
 import { tellRider } from './rider-messaging';
 
 export const DEDICATED_WAIT_DAYS = 7;
@@ -55,16 +58,47 @@ export async function askToBeDedicated(
   };
 }
 
-/** Back to the fleet. False: the rider is no longer dedicated to this restaurant. */
-export async function endDedicated(riderId: string, restaurant: { id: string; name: string }): Promise<boolean> {
-  const { count } = await prisma.riderProfile.updateMany({
-    where: { id: riderId, riderType: 'DEDICATED', dedicatedRestaurantId: restaurant.id },
-    data: { riderType: 'FLEET', dedicatedRestaurantId: null, dedicatedAskedRestaurantId: null },
+/**
+ * Back to the fleet, and the rider is told. Refused while a cash order of the restaurant is on the way, and while the
+ * rider holds its cash, unless `received` is exactly that amount: then the cash is recorded as handed to the restaurant.
+ */
+export async function endDedicated(
+  riderId: string,
+  restaurant: { id: string; name: string },
+  received?: { amount: number; by: { id: string; role: string }; meta: ReturnType<typeof requestMeta> },
+): Promise<{ ok: true } | { refused: 'gone' } | { refused: 'delivering' } | { refused: 'cash'; amount: number }> {
+  const { restaurantIds } = await resolveGroupContext(restaurant.id);
+  const done = await prisma.$transaction(async (tx) => {
+    // The rider first, then the cash: the order in which a delivery locks them. A second press waits here.
+    await tx.$queryRaw`SELECT "id" FROM "RiderProfile" WHERE "id" = ${riderId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "CodCollection" WHERE "riderId" = ${riderId} ORDER BY "id" FOR UPDATE`;
+    if (!(await tx.riderProfile.count({ where: { id: riderId, riderType: 'DEDICATED', dedicatedRestaurantId: restaurant.id } }))) return { refused: 'gone' as const };
+    const { delivering, held, amount } = await restaurantCash(tx, riderId, restaurantIds);
+    if (delivering) return { refused: 'delivering' as const };
+    if (amount !== (received?.amount ?? 0)) return { refused: 'cash' as const, amount };
+    if (received && amount > 0) {
+      for (const c of held) {
+        await tx.codCollection.update({
+          where: { id: c.id },
+          data: { status: 'WAIVED', reconciledAt: new Date(), reconciledBy: received.by.id, notes: withRestaurantHasCash(c.notes) },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          action: 'cod.restaurant_received', actorId: received.by.id, actorRole: received.by.role, restaurantId: restaurant.id,
+          entityType: 'RiderProfile', entityId: riderId, after: { amount, collections: held.map((c) => c.id) }, ...received.meta,
+        },
+      });
+    }
+    await tx.riderProfile.update({ where: { id: riderId }, data: { riderType: 'FLEET', dedicatedRestaurantId: null, dedicatedAskedRestaurantId: null } });
+    return { ok: true as const, amount };
   });
-  if (count === 0) return false;
+  if ('refused' in done) return done;
   await tellRider(
     riderId,
-    `You no longer ride only for ${restaurant.name}. You are a Flavrly fleet rider again and can get orders from many restaurants. From now on, hand the cash from customers to Flavrly.`,
+    done.amount > 0
+      ? `You no longer ride only for ${restaurant.name}. The restaurant recorded that you handed over ${money(done.amount, { decimal: true })} in cash. If that is wrong, write to us here. You are a Flavrly fleet rider again and can get orders from many restaurants. From now on, hand the cash from customers to Flavrly.`
+      : `You no longer ride only for ${restaurant.name}. You are a Flavrly fleet rider again and can get orders from many restaurants. From now on, hand the cash from customers to Flavrly.`,
   );
-  return true;
+  return { ok: true };
 }
