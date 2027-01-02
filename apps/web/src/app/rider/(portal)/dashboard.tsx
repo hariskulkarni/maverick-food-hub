@@ -193,7 +193,7 @@ export function Dashboard({ firstName, children }: { firstName: string | null; c
   );
 }
 
-function DedicatedQuestion({ restaurant, onDone }: { restaurant: { id: string; name: string }; onDone: () => Promise<void> }) {
+function DedicatedQuestion({ restaurant, onDone }: { restaurant: NonNullable<RiderMe['dedicatedAskedBy']>; onDone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   async function answer(accept: boolean) {
     setBusy(true);
@@ -211,6 +211,9 @@ function DedicatedQuestion({ restaurant, onDone }: { restaurant: { id: string; n
     <Panel title="Ride for one restaurant only?">
       <p className="text-sm"><span translate="no" className="font-semibold">{restaurant.name}</span> asks you to ride only for them.</p>
       <p className="mt-1 text-sm text-muted-foreground">If you accept, you get orders only from this restaurant or its group, and you hand cash from customers to the restaurant. You may say no. Nothing changes until you accept.</p>
+      {!restaurant.ordersToOwnRiders && (
+        <p className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">Right now this restaurant sends its orders to Flavrly fleet riders, not to its own riders. If you accept, you may get no orders until the restaurant changes this setting. Ask the restaurant first.</p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button className="min-h-11" disabled={busy} onClick={() => answer(true)}>Accept</Button>
         <Button className="min-h-11" variant="outline" disabled={busy} onClick={() => answer(false)}>No, thank you</Button>

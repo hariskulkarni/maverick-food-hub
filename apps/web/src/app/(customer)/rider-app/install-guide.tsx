@@ -8,7 +8,7 @@ import { Download, ShieldCheck, Smartphone, Check, ArrowRight, Fingerprint } fro
  * through manually; the inactive steps stay visible so a first-timer sees the
  * whole journey at a glance.
  *
- * Step 1: Download the APK — size/version come from the active AppRelease.
+ * Step 1: Accept the rider agreement (agreement-gate.tsx), then download the APK — size/version come from the active AppRelease.
  * Step 2: Allow installs from unknown sources (Chrome → Settings → Allow).
  * Step 3: (Optional) verify the SHA-256 shown on the download card.
  * Step 4: Install, open and sign in; later updates are announced in the app.
@@ -19,8 +19,8 @@ function steps(sizeLabel: string | null, versionName: string | null) {
     {
       n: 1,
       icon: Download,
-      title: 'Tap "Download the Rider app"',
-      body: `The APK${versionName ? ` (version ${versionName})` : ''} starts downloading straight away${sizeLabel ? ` — ${sizeLabel}` : ''}. Use Chrome on your Android phone. If it asks "Download anyway?", tap Download.`,
+      title: 'Accept the rider agreement, then download',
+      body: `First read the rider agreement on this page, tick the box and tap "Accept and download". You do this once. Then the APK${versionName ? ` (version ${versionName})` : ''} starts downloading straight away${sizeLabel ? ` — ${sizeLabel}` : ''}. Use Chrome on your Android phone. If it asks "Download anyway?", tap Download.`,
       note: 'When the download finishes, tap the notification (or open Files → Downloads).',
     },
     {

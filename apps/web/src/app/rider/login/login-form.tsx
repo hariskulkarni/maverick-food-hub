@@ -18,7 +18,8 @@ import { errorMessage } from '../_lib/api';
 import { inputCls } from '../_components/bits';
 import { ApplicationStatus } from './application-status';
 
-type Step = 'phone' | 'code';
+/** status: the code box of the application check replaces the one for signing in. */
+type Step = 'phone' | 'code' | 'status';
 
 /** Keep only the 10-digit national number (strips +91 / 0 / spaces). */
 export function normalizeIndianMobile(raw: string): string {
@@ -112,9 +113,22 @@ export function LoginForm() {
     else setError(errorMessage(r.status, r.data));
   }
 
+  const changeNumber = (
+    <button
+      type="button"
+      onClick={() => {
+        setStep('phone');
+        setError(null);
+      }}
+      className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="size-4" /> Change number
+    </button>
+  );
+
   return (
     <div className="mt-6 space-y-4">
-      <div className="rounded-3xl border bg-card p-5 shadow-sm sm:p-6">
+      {step === 'status' ? changeNumber : <div className="rounded-3xl border bg-card p-5 shadow-sm sm:p-6">
         {step === 'phone' ? (
           <form onSubmit={sendCode} className="space-y-4" noValidate>
             <div>
@@ -133,7 +147,7 @@ export function LoginForm() {
                   aria-describedby="phone-help"
                 />
               </div>
-              <p id="phone-help" className="mt-1 text-xs text-muted-foreground">We&apos;ll text you a 4-digit code. No password needed.</p>
+              <p id="phone-help" className="mt-1 text-xs text-muted-foreground">Approved riders get a 4-digit code by SMS. No password needed.</p>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" size="lg" className="min-h-12 w-full rounded-full" disabled={digits.length !== 10 || busy || cooldown > 0}>
@@ -143,18 +157,10 @@ export function LoginForm() {
           </form>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); void verify(); }} className="space-y-4">
-            <button
-              type="button"
-              onClick={() => {
-                setStep('phone');
-                setError(null);
-              }}
-              className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="size-4" /> Change number
-            </button>
+            {changeNumber}
             <div>
-              <Label htmlFor="rider-code">Code sent to +91 {digits}</Label>
+              <Label htmlFor="rider-code">Verification code</Label>
+              <p className="mt-1 text-sm text-muted-foreground">If +91 {digits} belongs to an approved rider, a code is on its way.</p>
               <div className="mt-1">
                 <OtpField length={RIDER_OTP_LENGTH} id="rider-code" value={code} onChange={(c) => { setCode(c); setError(null); }} onComplete={(c) => void verify(c)} disabled={busy} invalid={!!error} />
               </div>
@@ -182,10 +188,10 @@ export function LoginForm() {
             </button>
           </form>
         )}
-      </div>
+      </div>}
 
       {/* For every number: the server does not say whether it belongs to a rider. */}
-      {step === 'code' && <ApplicationStatus phone={phone} />}
+      {step !== 'phone' && <ApplicationStatus phone={phone} onCode={() => setStep('status')} />}
     </div>
   );
 }

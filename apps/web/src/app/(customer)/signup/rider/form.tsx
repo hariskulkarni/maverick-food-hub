@@ -61,6 +61,13 @@ export function RiderSignupForm({ restaurants, agreement, children }: {
             finally { setBusy(false); }
           }}
         >
+          <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+            <p className="font-medium">Two ways to ride</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+              <li>Fleet rider: you get orders from many restaurants. Every new rider starts like this.</li>
+              <li>Dedicated rider: you ride only for one restaurant or its group. After we approve you, a restaurant can ask you by your phone number. You can say yes or no.</li>
+            </ul>
+          </div>
           <div>
             <Label htmlFor="rider-restaurant">Favourite restaurant (optional)</Label>
             <Select value={data.restaurantId} onValueChange={(v) => setData({ ...data, restaurantId: v })}>
@@ -70,10 +77,13 @@ export function RiderSignupForm({ restaurants, agreement, children }: {
                 {restaurants.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}{r.cuisine ? ` · ${r.cuisine}` : ''}</SelectItem>)}
               </SelectContent>
             </Select>
-            <p className="mt-1 text-xs text-muted-foreground">This only tells our team what you like. You will get orders from every restaurant.</p>
+            <p className="mt-1 text-xs text-muted-foreground">This only tells our team what you like. It does not make you a dedicated rider of this restaurant.</p>
           </div>
           <Field label="Your name" value={data.name} onChange={(v) => setData({ ...data, name: v })} required />
-          <Field label="Mobile number" value={data.phone} onChange={(v) => setData({ ...data, phone: v })} placeholder="+919876500099" required />
+          <div>
+            <Field label="Mobile number" value={data.phone} onChange={(v) => setData({ ...data, phone: v })} placeholder="+919876500099" required />
+            <p className="mt-1 text-xs text-muted-foreground">Use a number that has no Flavrly account yet, also not as a customer. We cannot approve a number that already has an account.</p>
+          </div>
           <div>
             <Field label="Date of birth" type="date" autoComplete="bday" value={data.dateOfBirth} onChange={(v) => setData({ ...data, dateOfBirth: v })} required />
             <p className="mt-1 text-xs text-muted-foreground">You must be {RIDER_MIN_AGE} or older. Our team compares the date with your ID document.</p>

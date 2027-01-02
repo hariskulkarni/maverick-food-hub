@@ -26,7 +26,7 @@
  * When the gateway's real fee and tax are stored they replace the estimated payment fee and its GST.
  */
 import { prisma } from './db';
-import { moneyNeverArrived, paidTwice } from '@/lib/checkout-helpers';
+import { moneyNeverArrived, paidTwice, RESTAURANT_HAS_CASH } from '@/lib/checkout-helpers';
 import { OrderStatus, type Prisma } from '@prisma/client';
 import { commissionBase, commissionOn, DEFAULT_TCS_PCT, DEFAULT_TDS_PCT, GST_ON_FEE_PCT, type SettlementTaxes } from '@/lib/platform-fees';
 import { istDayKey } from '@/lib/ist';
@@ -201,7 +201,7 @@ type PaymentLike = {
 };
 
 /** The cash record of a COD order; null when no rider was ever assigned to it. */
-type CashLike = { status: string; rider: { riderType: string } } | null;
+type CashLike = { status: string; notes?: string | null; rider: { riderType: string } } | null;
 
 /** Pure: who holds the money for an order, from its payments. Pass `cash` for a COD order only. */
 export function collectionOf(
@@ -214,7 +214,8 @@ export function collectionOf(
   if (!gateway.length && cash !== undefined) {
     // RECONCILED means the cash reached Flavrly's bank account, whoever carried it.
     const reconciled = cash?.status === 'RECONCILED';
-    if (!cash || (cash.rider.riderType === 'DEDICATED' && !reconciled)) return { directToMerchant: true };
+    const withRestaurant = cash?.rider.riderType === 'DEDICATED' || cash?.notes?.includes(RESTAURANT_HAS_CASH);
+    if (!cash || (withRestaurant && !reconciled)) return { directToMerchant: true };
     return { directToMerchant: false, cashPending: !reconciled && cash.status !== 'WAIVED' };
   }
   const withFee = gateway.find((p) => p.gatewayFeePaise != null);
@@ -247,7 +248,7 @@ export const SETTLEMENT_ORDER_SELECT = {
       pgRecord: { select: { allocationKind: true } },
     },
   },
-  codCollection: { select: { status: true, amountCollected: true, rider: { select: { riderType: true } } } },
+  codCollection: { select: { status: true, amountCollected: true, notes: true, rider: { select: { riderType: true } } } },
 } satisfies Prisma.OrderSelect;
 
 type SettlementOrder = Prisma.OrderGetPayload<{ select: typeof SETTLEMENT_ORDER_SELECT }>;

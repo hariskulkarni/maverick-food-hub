@@ -476,9 +476,11 @@ Choose the last one if you have your own riders but not enough for a busy evenin
 
 ## Add or remove a rider
 
-**Add rider** works with the phone number of an approved rider who already belongs to your restaurant. For anyone else, ask Flavrly support.
+**Add rider** asks an approved Flavrly rider, by phone number, to ride only for you. The rider has to say yes. For privacy, we do not tell you whether a number belongs to a rider. After a no, you can ask again after 7 days.
 
-**Remove** sends the rider back to the fleet. It does not delete their account.
+In **Fleet only** mode your dedicated riders get none of your orders, so choose one of the other two.
+
+**Remove** sends the rider back to the fleet and tells them. It does not delete their account. First take the cash from your orders and ask Flavrly support to clear it.
 
 Flavrly sends each order according to your mode. If an order still has no rider, an admin can choose one: open **Live tracking** and press **Assign** next to the order.`,
       },

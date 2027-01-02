@@ -31,7 +31,7 @@ async function post(url: string, body: unknown) {
   }
 }
 
-export function ApplicationStatus({ phone }: { phone: string }) {
+export function ApplicationStatus({ phone, onCode }: { phone: string; /** The code box of this check is on the screen. */ onCode: () => void }) {
   const [stage, setStage] = useState<'start' | 'code' | 'done' | 'none'>('start');
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
@@ -48,6 +48,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
     if (r.ok) {
       setDevCode(typeof r.data?.devCode === 'string' ? r.data.devCode : null);
       setStage('code');
+      onCode();
     } else setError(errorMessage(r.status, r.data));
   }
 
@@ -116,8 +117,8 @@ export function ApplicationStatus({ phone }: { phone: string }) {
           <p className="text-muted-foreground">Applied on {fmtDate(result.createdAt)}</p>
           {result.status === 'PENDING' && (
             <p className="rounded-xl bg-warning/10 p-3">
-              <span className="font-semibold">Under review.</span> Our team is checking your application. Check this page again later, or
-              sign in above with the same number once it is approved.
+              <span className="font-semibold">Under review.</span> Our team is checking your application. Check again later. Once it is
+              approved, sign in on this page with the same number.
             </p>
           )}
           {result.status === 'APPROVED' && (
@@ -133,7 +134,7 @@ export function ApplicationStatus({ phone }: { phone: string }) {
                 {result.rejectedReason ? ` Reason: ${result.rejectedReason}` : ''}
               </p>
               <p className="mt-1">
-                Fixed the issue (for example missing documents)?{' '}
+                Corrected your details?{' '}
                 <Link href="/signup/rider" className="font-semibold text-primary underline-offset-4 hover:underline">Apply again</Link>{' '}
                 with the same phone number, or contact Flavrly rider support.
               </p>

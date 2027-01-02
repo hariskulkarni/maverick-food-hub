@@ -107,16 +107,17 @@ describe('a restaurant asks only for its own', () => {
     h.rows['branch.findMany'] = [{ id: 'b1', name: 'Main', latitude: 16.3, longitude: 80.4, restaurantId: 'mine', restaurant: { name: 'Mine' } }, { id: 'b2', name: 'No place', latitude: null, longitude: null, restaurantId: 'mine', restaurant: { name: 'Mine' } }];
   });
 
-  it('roster: riders and open questions of this restaurant, with the dispatch mode', async () => {
+  it('roster: riders and asked numbers of this restaurant, with the dispatch mode', async () => {
     h.rows['riderProfile.findMany'] = ({ where }: any) => (where.riderType === 'DEDICATED' ? [{ ...profile, dedicatedRestaurantId: 'mine' }] : []);
+    // Newest first; 0000 is the rider who said yes.
+    h.rows['auditLog.findMany'] = [['0099', 2], ['0000', 2], ['0099', 1]].map(([ending, d]) => ({ after: { ending }, createdAt: new Date(`2027-01-0${d}T10:00:00Z`) }));
     const res = await roster();
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(await res.json()).toMatchObject({ isGroup: false, asked: [], riders: [{ id: 'r1', name: 'Ravi', own: true }], dispatch: { riderDispatchMode: 'DEDICATED_FIRST', fleetFallbackMinutes: 7 } });
-    expect(wheres('riderProfile')).toEqual([
-      { riderType: 'FLEET', dedicatedAskedRestaurantId: { in: ['mine'] } },
-      { riderType: 'DEDICATED', dedicatedRestaurantId: { in: ['mine'] } },
-    ]);
+    expect(await res.json()).toMatchObject({ isGroup: false, asked: [{ ending: '0099', at: '2027-01-02T10:00:00.000Z' }], riders: [{ id: 'r1', name: 'Ravi', own: true }], dispatch: { riderDispatchMode: 'DEDICATED_FIRST', fleetFallbackMinutes: 7 } });
+    // Never from the riders who were asked: that would show which numbers belong to a rider.
+    expect(wheres('riderProfile')).toEqual([{ riderType: 'DEDICATED', dedicatedRestaurantId: { in: ['mine'] } }]);
+    expect(wheres('auditLog')).toEqual([{ action: 'rider.dedicated.ask', restaurantId: { in: ['mine'] }, createdAt: { gt: expect.any(Date) } }]);
   });
 
   it('live: the orders of its branches, and a pin only for a branch on the map', async () => {

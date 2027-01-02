@@ -127,6 +127,9 @@ export const PAYMENT_STATE_LABEL: Record<OrderPaymentState, string> = {
   WALLET: 'Wallet and rewards',
 };
 
+/** In the notes of waived cash that a dedicated rider gave to the restaurant. It stays true when the rider changes. */
+export const RESTAURANT_HAS_CASH = 'The restaurant has this cash.';
+
 /**
  * How much a cash order was paid twice, in rupees: the rider's cash was kept and an online payment arrived too.
  * Giving back up to this much returns extra money and leaves the order as it is. Waived cash went back to the customer.
