@@ -53,6 +53,8 @@ interface Rider {
   vehicleType: string | null;
   vehicleNumber: string | null;
   approvedAt: string | null;
+  /** Dedicated to the active restaurant: only that one may remove the rider. */
+  own: boolean;
   /** Which group restaurant the rider is dedicated to — shown only in a group. */
   restaurantName?: string | null;
 }
@@ -350,15 +352,17 @@ function RosterCard({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setRemoving(r)}
-                        >
-                          <Trash2 className="size-4" />
-                          Remove
-                        </Button>
+                        {r.own && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setRemoving(r)}
+                          >
+                            <Trash2 className="size-4" />
+                            Remove
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}

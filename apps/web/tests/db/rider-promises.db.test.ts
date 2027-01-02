@@ -31,6 +31,7 @@ import { DELETE as remove } from '@/app/api/admin/dedicated-riders/[id]/route';
 import { PATCH as dispatch } from '@/app/api/platform/riders/[id]/dispatch/route';
 import { POST as waive } from '@/app/api/platform/cod/[id]/waive/route';
 import { paidTwice } from '@/lib/checkout-helpers';
+import { loadDedicatedRoster } from '@/server/dedicated-roster';
 import { codCashInHand } from '@/server/rider-cod';
 import { SETTLEMENT_ORDER_SELECT, settlementLineOf } from '@/server/settlement';
 import { POST as answer } from '@/app/api/rider/dedicated/route';
@@ -227,6 +228,22 @@ describe('riding for one restaurant only', () => {
     const log = await prisma.auditLog.findMany({ where: { action: 'rider.dedicated.ask', restaurantId }, orderBy: { createdAt: 'asc' } });
     expect(log.map((l) => l.after)).toEqual([...phones, phone].map((p) => ({ ending: p.slice(-4) })));
     expect((await ask(req({ phone: '12345' }))).status).toBe(400);
+  });
+
+  it('the roster shows an asked rider only as the end of the number, like a number of nobody', async () => {
+    const { restaurant, user, profile, phone, say } = await setup();
+    await prisma.user.update({ where: { id: user.id }, data: { name: 'Asked Rider' } });
+    const nobody = newPhone();
+    for (const p of [phone, nobody]) expect((await ask(req({ phone: p }))).status).toBe(202);
+    const before = await loadDedicatedRoster(restaurant as never);
+    expect(before.riders).toEqual([]);
+    expect(before.asked).toHaveLength(2);
+    for (const a of before.asked) expect(a).toEqual({ ending: expect.stringMatching(/^\d{4}$/), at: expect.any(String) });
+    for (const secret of [profile.id, user.id, 'Asked Rider', phone]) expect(JSON.stringify(before)).not.toContain(secret);
+    expect(await say(true)).toBe(200);
+    const after = await loadDedicatedRoster(restaurant as never);
+    expect(after.riders).toEqual([expect.objectContaining({ id: profile.id, name: 'Asked Rider', own: true })]);
+    expect(after.asked.map((a) => a.ending)).toEqual([nobody.slice(-4)]);
   });
 
   it('a restaurant can ask 20 times a day', async () => {
