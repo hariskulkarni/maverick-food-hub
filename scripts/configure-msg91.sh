@@ -89,7 +89,8 @@ if [ -n "$MSG91_SERVER_WIDGET_ID" ]; then
   key="${key//[\"\']/}"
   answer="$(printf 'header = "authkey: %s"\ndata = "{\\"widgetId\\":\\"%s\\",\\"reqId\\":\\"000000000000000000000000\\",\\"otp\\":\\"0000\\"}"\n' "$key" "$MSG91_SERVER_WIDGET_ID" \
     | curl -sS --max-time 20 -K - -H 'Content-Type: application/json' https://control.msg91.com/api/v5/widget/verifyOtp || true)"
-  echo "MSG91 login box check (\"no request found\" is the good answer): $(printf '%s' "$answer" | grep -oE '"message":"[A-Za-z .]{1,60}"' || echo 'no clear answer')"
+  said="$(printf '%s' "$answer" | sed -nE 's/.*"message":"([A-Za-z .]+)".*/\1/p' | cut -c1-60)"
+  echo "MSG91 login box check (good answer: no request found): ${said:-no clear answer}"
 fi
 
 # Anyone can read this output on GitHub: no setting names, ids or key lengths.
