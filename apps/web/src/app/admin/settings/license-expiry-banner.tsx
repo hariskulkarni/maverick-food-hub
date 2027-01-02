@@ -5,6 +5,7 @@ interface BranchLite {
   name: string;
   fssaiLicenseNumber?: string | null;
   fssaiExpiresOn?: string | Date | null;
+  fssaiCheckedOn?: string | Date | null;
 }
 
 /**
@@ -17,7 +18,7 @@ export function LicenseExpiryBanner({ branches }: { branches: BranchLite[] }) {
   const flagged = branches
     .map((b) => ({
       name: b.name,
-      status: licenseStatus(b.fssaiExpiresOn ?? null, Boolean(b.fssaiLicenseNumber))
+      status: licenseStatus(b.fssaiExpiresOn ?? null, Boolean(b.fssaiLicenseNumber), b.fssaiCheckedOn)
     }))
     .filter((x) => x.status.needsAttention);
 

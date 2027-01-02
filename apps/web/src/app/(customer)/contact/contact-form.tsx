@@ -22,8 +22,8 @@ const TOPICS = [
 /** Public contact form → POST /api/support/contact (creates a support ticket). */
 export function ContactForm({ topic }: { topic?: string | string[] }) {
   const [busy, setBusy] = useState(false);
-  // The ticket number once sent; '' when the server gave none.
-  const [sent, setSent] = useState<string | null>(null);
+  // The ticket number once sent ('' when the server gave none) and the customer's own text.
+  const [sent, setSent] = useState<{ ticketId: string; message: string } | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -49,7 +49,7 @@ export function ContactForm({ topic }: { topic?: string | string[] }) {
       }
       const data = (await res.json().catch(() => ({}))) as { ticketId?: string };
       form.reset();
-      setSent(data.ticketId ?? '');
+      setSent({ ticketId: data.ticketId ?? '', message: body.message });
       toast.success('Message sent. Our support team will reply by email.');
     } catch {
       toast.error('Could not send your message. Check your connection and try again.');
@@ -61,12 +61,15 @@ export function ContactForm({ topic }: { topic?: string | string[] }) {
   if (sent !== null) {
     return (
       <div className="mt-4 rounded-md border bg-muted/30 p-4 text-sm" role="status">
-        {sent && (
+        {sent.ticketId && (
           <p className="mb-2">
-            Your ticket number: <strong className="break-all font-mono">{sent}</strong>. Please keep it.
+            Your ticket number: <strong className="break-all font-mono">{sent.ticketId}</strong>. Please keep it.
           </p>
         )}
-        Thanks — your message has reached our support team. We&apos;ll reply to the email you gave.{' '}
+        <p>Thanks — your message has reached our support team. We&apos;ll reply to the email you gave.</p>
+        <p className="mt-2">We acknowledge every complaint within 24 hours and resolve it within 7 days.</p>
+        <p className="mt-3 font-medium">Your message</p>
+        <p className="mb-3 whitespace-pre-wrap break-words text-muted-foreground" translate="no">{sent.message}</p>
         <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => setSent(null)}>
           Send another
         </button>

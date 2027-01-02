@@ -190,6 +190,8 @@ describe('C8: public restaurant signup', () => {
     ['fssaiExpiresOn', { fssaiExpiresOn: '' }],
     ['fssaiExpiresOn', { fssaiExpiresOn: '2020-01-01' }],
     ['fssaiExpiresOn', { fssaiExpiresOn: '2099-02-31' }],
+    ['fssaiExpiresOn', { fssaiExpiresOn: '2099-02-31', fssaiCheckedOn: '2026-12-30' }],
+    ['fssaiExpiresOn', { fssaiExpiresOn: '', fssaiCheckedOn: '2099-01-01' }],
     ['contactPhone', { contactPhone: '' }],
     ['menuItems', { menuItems: [] }],
   ])('names the wrong field: %s %j', async (field, over) => {
@@ -212,7 +214,9 @@ describe('C8: public restaurant signup', () => {
 
   it('stores the food licence on the branch', async () => {
     expect((await post('a@owner.com')).status).toBe(200);
-    expect(created[1].branches.create).toMatchObject({ fssaiLicenseNumber: '10000000000000', fssaiExpiresOn: new Date('2099-03-31') });
+    expect(created[1].branches.create).toMatchObject({ fssaiLicenseNumber: '10000000000000', fssaiExpiresOn: new Date('2099-03-31'), fssaiCheckedOn: null });
+    expect((await post('b@owner.com', { fssaiExpiresOn: '', fssaiCheckedOn: '2026-12-30' })).status).toBe(200);
+    expect(created.at(-1).branches.create).toMatchObject({ fssaiExpiresOn: null, fssaiCheckedOn: new Date('2026-12-30') });
   });
 
   it('creates a brand-new owner for an unused email', async () => {

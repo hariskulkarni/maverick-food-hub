@@ -147,10 +147,10 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             <Link href="/help" className="text-primary underline">report a problem</Link> and add the order code.
           </li>
           <li>
-            You see a ticket number on the screen at once. This confirms that we have your complaint. Keep the number.
+            You see a ticket number and a copy of what you wrote on the screen at once. This confirms that we have your complaint. Keep both.
             An email does not get a ticket number, so please use the form.
           </li>
-          <li>A person on our team looks at it and replies. We aim to resolve every complaint within one month.</li>
+          <li>A person on our team looks at it and replies. We acknowledge every complaint within 24 hours and resolve it within 7 days.</li>
           <li>Not solved? Send the form again with your ticket number and say that you want a second review.</li>
         </ol>
         <p className="mt-3 text-sm text-muted-foreground">

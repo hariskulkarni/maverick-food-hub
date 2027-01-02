@@ -21,7 +21,8 @@ const assignments: Record<string, any> = {
 };
 
 vi.mock('@/server/rider-auth', () => ({
-  auth: async () => ({ user: { id: sessionUser, role: sessionRole } })
+  auth: async () => ({ user: { id: sessionUser, role: sessionRole } }),
+  riderForbidden: async (r?: Response) => r ?? new Response('Forbidden', { status: 403 }),
 }));
 vi.mock('@/server/realtime', () => ({
   publish: (channel: string, event: unknown) => { published.push({ channel, event }); }

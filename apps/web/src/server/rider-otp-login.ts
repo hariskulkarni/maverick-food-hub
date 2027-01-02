@@ -15,6 +15,8 @@ import { audit } from '@/server/audit';
 import { startRiderSession, type RiderClient } from '@/server/sessions';
 import { requestMeta } from '@/server/http/client-ip';
 import { log } from '@/server/log';
+import { prisma } from '@/server/db';
+import { isPausedRider } from '@/server/active-rider';
 
 
 const Body = z.object({
@@ -41,8 +43,10 @@ export async function verifyRiderOtp(req: NextRequest, client: RiderClient) {
     if (!ok) return Response.json({ error: 'invalid_code' }, { status: 401 });
 
     // Suspended accounts cannot log in (a super-admin has blocked them); said
-    // only after the code proved the caller owns the number.
-    if (user.suspendedAt) {
+    // only after the code proved the caller owns the number. A paused rider may
+    // sign in: every route then decides what stays open (rider-auth auth()).
+    const riderProfile = user.suspendedAt ? await prisma.riderProfile.findUnique({ where: { userId: user.id }, select: { pausedAt: true } }) : null;
+    if (user.suspendedAt && !isPausedRider({ suspendedAt: user.suspendedAt, riderProfile })) {
       await audit('auth.login.failed', {
         ...requestMeta(req.headers),
         actorId: user.id,

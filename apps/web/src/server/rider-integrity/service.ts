@@ -16,6 +16,7 @@
  */
 import type { RiderIntegrityVerdict } from '@prisma/client';
 import { prisma } from '../db';
+import { tellRider } from '../rider-messaging';
 import { recordSpoofIncident } from '../observability/hooks';
 import { getIntegrityConfig } from './config';
 import { evaluateSpoof, MOCK_SCORE, type SpoofPoint, type SpoofSignal } from './heuristics';
@@ -23,6 +24,16 @@ import { isPlayIntegrityConfigured, type IntegrityResult } from './play-integrit
 
 /** Shift suspicion score (heuristics, not mock pings) that also flags for review. */
 export const SPOOF_FLAG_SCORE = 60;
+
+/** Stops new orders and tells the rider why, once per pause. */
+async function pauseOffers(riderId: string): Promise<void> {
+  const { count } = await prisma.riderProfile.updateMany({ where: { id: riderId, offersPaused: false }, data: { offersPaused: true } });
+  if (count === 0) return;
+  await tellRider(
+    riderId,
+    'New orders are paused for you. Your phone sent signs of a false location. This can also be a phone fault, and it is not proof. Finish the orders you have. A person from our team will check it. Turn off any app that changes your location, and answer here to tell us what happened.',
+  );
+}
 
 type TimedPoint = SpoofPoint & { mocked?: boolean };
 
@@ -154,10 +165,10 @@ export async function runLocationIntegrity(input: {
         where: { id: riderId },
         data: {
           locationSuspect: true,
-          // Pause offers ONLY when the platform setting is on — never a silent hard-block.
-          ...(config.autoPauseOffers ? { offersPaused: true } : {}),
         },
       });
+      // Pause offers ONLY when the platform setting is on — never a silent hard-block.
+      if (config.autoPauseOffers) await pauseOffers(riderId);
     }
   } catch {
     // best-effort — never fail the ping
@@ -243,7 +254,6 @@ export async function reviewRider(
       case 'pause':
         stateData.status = 'FLAGGED';
         profileData.locationSuspect = true;
-        profileData.offersPaused = true;
         break;
       case 'resume':
         profileData.offersPaused = false;
@@ -254,6 +264,7 @@ export async function reviewRider(
       prisma.riderIntegrityState.update({ where: { riderId }, data: stateData }),
       prisma.riderProfile.update({ where: { id: riderId }, data: profileData }),
     ]);
+    if (action === 'pause') await pauseOffers(riderId);
 
     const p = await prisma.riderProfile.findUnique({
       where: { id: riderId },

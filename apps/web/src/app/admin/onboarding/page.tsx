@@ -72,7 +72,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       latitude: b.latitude, longitude: b.longitude, serviceRadiusKm: b.serviceRadiusKm,
       baseDeliveryFee: Number(b.baseDeliveryFee), perKmDeliveryFee: Number(b.perKmDeliveryFee),
       fssaiLicenseNumber: b.fssaiLicenseNumber, fssaiLicenseType: b.fssaiLicenseType,
-      fssaiExpiresOn: b.fssaiExpiresOn?.toISOString() ?? null, fssaiLicenseImageUrl: b.fssaiLicenseImageUrl,
+      fssaiExpiresOn: b.fssaiExpiresOn?.toISOString() ?? null, fssaiCheckedOn: b.fssaiCheckedOn?.toISOString() ?? null, fssaiLicenseImageUrl: b.fssaiLicenseImageUrl,
       hours: b.hours.map((h) => ({ dayOfWeek: h.dayOfWeek, openMin: h.openMin, closeMin: h.closeMin })),
       zones: b.deliveryZones.map((z) => ({
         id: z.id, name: z.name, type: z.type, radiusKm: z.radiusKm, isActive: z.isActive,

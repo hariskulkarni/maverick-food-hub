@@ -9,7 +9,11 @@
  * `route.ts` files may only export HTTP handlers + config, so every bit of
  * shared logic for the messaging feature lives here.
  */
+import { Translator } from '@/i18n/translate';
+import serverTe from '@/i18n/te/server.json';
+import staffTe from '@/i18n/te/staff.json';
 import { prisma } from './db';
+import { log } from './log';
 import { publish } from './realtime';
 import { sendStaffMessagePush } from './rider-push';
 import type {
@@ -171,4 +175,22 @@ export async function postMessage(
   if (!fromRider) void sendStaffMessagePush(conversation.riderId, 'message');
 
   return message;
+}
+
+const telugu = new Translator(serverTe, staffTe);
+
+/**
+ * Flavrly writes to one rider in the app's Messages, in the language of their app, with a push. Never throws:
+ * it follows a change that is already saved. False: the rider was not told.
+ */
+export async function tellRider(riderId: string, text: string): Promise<boolean> {
+  try {
+    const prefs = await prisma.riderPreferences.findUnique({ where: { riderId }, select: { preferredLanguage: true } });
+    const conversation = await findOrCreateConversation({ riderId, party: 'SUPER_ADMIN' });
+    await postMessage(conversation.id, 'SUPER_ADMIN', 'Flavrly', prefs?.preferredLanguage === 'te' ? telugu.text(text) : text);
+    return true;
+  } catch (err) {
+    log.error({ err, riderId }, 'message to rider failed');
+    return false;
+  }
 }

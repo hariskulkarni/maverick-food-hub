@@ -1066,6 +1066,10 @@ Open the **Earnings** tab and tap **Cash in Hand**. The top card, **CASH TO DEPO
 
 Give the order codes from the list with the cash. Only the Flavrly team can record it. Neither you nor the restaurant staff can do it. The order moves to **Settled** after Flavrly records it. Pull down on the screen to refresh.
 
+### Your receipt
+
+After Flavrly has recorded your cash, the order shows your receipt: the amount, the date and who took it. You also see it at flavrly.in/rider under **Earnings**. No receipt? Raise a **Payment** ticket. Cash you give to your own restaurant has no Flavrly receipt.
+
 ### There is a limit on cash
 
 A fleet rider can hold only a limited amount of COD cash. The limit is ₹3,000 unless Flavrly has changed it. Cash orders you have taken but not delivered count too. Above the limit you cannot claim more cash orders until you hand some in. Prepaid orders are not affected.
@@ -1095,6 +1099,10 @@ Open **Help & Support**, tap **Raise a ticket**, choose **Payment** and give the
 - **डेडिकेटेड राइडर**: कैश अपने रेस्टोरेंट को दें।
 
 कैश के साथ लिस्ट के ऑर्डर कोड भी दें। इसे सिर्फ़ Flavrly टीम दर्ज कर सकती है। न आप, न रेस्टोरेंट का स्टाफ़। Flavrly के दर्ज करने के बाद ऑर्डर **Settled** में चला जाता है। रीफ़्रेश करने के लिए स्क्रीन को नीचे खींचें।
+
+### आपकी रसीद
+
+Flavrly के कैश दर्ज करने के बाद ऑर्डर पर आपकी रसीद दिखती है: रकम, तारीख और कैश किसने लिया। यह flavrly.in/rider पर **Earnings** में भी दिखती है। रसीद न दिखे तो **Payment** टिकट बनाएं। अपने रेस्टोरेंट को दिए कैश की Flavrly रसीद नहीं होती।
 
 ### कैश की एक सीमा है
 
@@ -1134,7 +1142,7 @@ For example, you have earned ₹2,000, you have made no withdrawals and you carr
 
 ### Good to know
 
-- A withdrawal is a request. The Flavrly team makes the transfer. It is not instant.
+- A withdrawal is a request. The Flavrly team makes the transfer within 3 working days.
 - If the balance looks too low, check **Cash in Hand** first.
 - If something still looks wrong, raise a **Payment** ticket in **Help & Support**.`,
         translations: {
@@ -1158,7 +1166,7 @@ COD कैश आपकी कमाई का हिस्सा नहीं �
 
 ### जानने लायक बातें
 
-- पैसे निकालना एक रिक्वेस्ट है। ट्रांसफ़र Flavrly टीम करती है। यह तुरंत नहीं होता।
+- पैसे निकालना एक रिक्वेस्ट है। Flavrly टीम 3 कामकाजी दिनों में ट्रांसफ़र करती है।
 - बैलेंस कम लगे तो पहले **Cash in Hand** देखें।
 - फिर भी कुछ गलत लगे तो **Help & Support** में **Payment** टिकट बनाएं।`,
           },
@@ -2038,7 +2046,7 @@ The order goes back to other riders.
 
 ![The reasons under Can't deliver](https://flavrly.in/tutorials/rider-a-cant-deliver.webp)
 
-**Mark failed** ends the delivery and cannot be undone in the app. You are not paid for a failed delivery. If the customer only does not answer, use **Customer unreachable** at the door instead. Then write to **Platform Support** with the order code and ask what to do with the food.
+**Mark failed** ends the delivery and cannot be undone in the app. The Flavrly team checks what happened. If it was not your fault, you get the full amount for the trip. If it was your fault, there is no pay. If the customer only does not answer, use **Customer unreachable** at the door instead. Then write to **Platform Support** with the order code and ask what to do with the food.
 
 For **Other**, you must write what happened.
 
@@ -2074,7 +2082,7 @@ After a breakdown or an accident, also file **Report an Incident** in the Safety
 
 ![Can't deliver के अंदर के कारण](https://flavrly.in/tutorials/rider-a-cant-deliver.webp)
 
-**Mark failed** से डिलीवरी ख़त्म हो जाती है और इसे ऐप में वापस नहीं लिया जा सकता। फ़ेल डिलीवरी की कमाई नहीं मिलती। अगर ग्राहक सिर्फ़ जवाब नहीं दे रहा, तो दरवाज़े पर इसकी जगह **Customer unreachable** दबाएं। इसके बाद ऑर्डर कोड के साथ **Platform Support** को लिखें और पूछें कि खाने का क्या करना है।
+**Mark failed** से डिलीवरी ख़त्म हो जाती है और इसे ऐप में वापस नहीं लिया जा सकता। Flavrly टीम देखती है कि क्या हुआ। गलती आपकी न हो, तो ट्रिप की पूरी रकम मिलती है। गलती आपकी हो, तो पैसा नहीं मिलता। अगर ग्राहक सिर्फ़ जवाब नहीं दे रहा, तो दरवाज़े पर इसकी जगह **Customer unreachable** दबाएं। इसके बाद ऑर्डर कोड के साथ **Platform Support** को लिखें और पूछें कि खाने का क्या करना है।
 
 **Other** चुनने पर यह लिखना ज़रूरी है कि क्या हुआ।
 

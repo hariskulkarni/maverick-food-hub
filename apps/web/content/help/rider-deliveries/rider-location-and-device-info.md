@@ -57,7 +57,7 @@ After that it is deleted automatically. A short summary of each delivery (distan
 
 ## What we share, and the rider agreement
 
-Sign in at [flavrly.in/rider](/rider) and open **What we share**. It shows the last phone status we have from you. The full **rider agreement** is linked there.
+Sign in at [flavrly.in/rider](/rider) and open **What we share**. It shows the last phone status we have from you. The full **rider agreement** is linked there. You accept it when you apply. If you have not accepted the current version, you cannot go online or take new orders until you accept it there. You can always finish an order that you already have.
 
 A low battery or a phone setting alone never lowers your pay or rating. The team uses it to help you.
 

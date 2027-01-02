@@ -19,7 +19,7 @@
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { saveRiderPreferences } from '@/server/rider-preferences';
 import { optionalString, optionalEmail } from '@/server/zod-helpers';
@@ -41,7 +41,7 @@ const PATCH_BODY = z.object({
 
 export async function PATCH(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   let raw: unknown;
   try {

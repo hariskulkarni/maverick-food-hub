@@ -32,6 +32,10 @@ export default async function AdminRidersPage() {
   // name lookup for the per-rider "Restaurant" column (only meaningful in a group).
   const restaurantNameById = new Map(group.restaurants.map((r) => [r.id, r.name]));
 
+  const asked = await prisma.riderProfile.findMany({
+    where: { riderType: 'FLEET', dedicatedAskedRestaurantId: { in: groupRestaurantIds } },
+    select: { id: true, user: { select: { name: true } } }
+  });
   const riders = await prisma.riderProfile.findMany({
     where: { riderType: 'DEDICATED', dedicatedRestaurantId: { in: groupRestaurantIds } },
     include: { user: { select: { name: true, phone: true } } },
@@ -79,6 +83,7 @@ export default async function AdminRidersPage() {
       <DedicatedRidersClient
         initialRiders={JSON.parse(JSON.stringify(initialRiders))}
         initialDispatch={JSON.parse(JSON.stringify(initialDispatch))}
+        initialAsked={asked.map((r) => ({ id: r.id, name: r.user.name }))}
         isGroup={group.isGroup}
       />
     </div>

@@ -13,14 +13,16 @@ vi.mock('@/server/db', () => ({
       findUnique: async () => h.row,
       update: async ({ data }: any) => { h.updates.push(data); return { ...h.row, ...data }; },
     },
+    branch: { findFirst: async () => ({ id: 'b1' }), update: async ({ data }: any) => { h.updates.push(data); } },
   },
 }));
 
 import { POST as approve } from '@/app/api/platform/restaurants/[id]/approve/route';
+import { POST as fssai } from '@/app/api/platform/restaurants/[id]/fssai/route';
 import { POST as reject } from '@/app/api/platform/restaurants/[id]/reject/route';
 
 const call = (fn: any, body?: unknown) => fn(new Request('http://x/', { method: 'POST', body: body ? JSON.stringify(body) : undefined }), { params: Promise.resolve({ id: 'r1' }) }) as Promise<Response>;
-const branch = (over = {}) => ({ name: 'Main', isActive: true, fssaiLicenseNumber: '10020042007183', fssaiExpiresOn: new Date('2099-01-31'), ...over });
+const branch = (over = {}) => ({ name: 'Main', isActive: true, fssaiLicenseNumber: '10020042007183', fssaiExpiresOn: new Date('2099-01-31'), fssaiCheckedOn: null, ...over });
 
 beforeEach(() => {
   h.updates.length = 0;
@@ -43,6 +45,11 @@ describe('approve', () => {
     expect((await r.json()).error).toMatch(message);
     expect(h.updates).toHaveLength(0);
     expect(h.email).not.toHaveBeenCalled();
+  });
+
+  it('accepts a licence without an end date once it was checked on FoSCoS', async () => {
+    h.row.branches = [branch({ fssaiExpiresOn: null, fssaiCheckedOn: new Date('2026-12-30') })];
+    expect((await call(approve)).status).toBe(200);
   });
 
   it('ignores closed branches, and needs an active one unless the restaurant has outlets', async () => {
@@ -83,6 +90,27 @@ describe('approve', () => {
     expect(h.sms).not.toHaveBeenCalled();
     expect((await call(approve, { goLive: true })).status).toBe(200);
     expect(h.updates[1].status).toBe('ACTIVE');
+  });
+});
+
+describe('FSSAI form of the platform team', () => {
+  const body = { branchId: 'b1', number: '10020042007183' };
+  it('needs an end date or a FoSCoS check', async () => {
+    expect((await call(fssai, { ...body, expiresOn: '', checkedOn: '' })).status).toBe(400);
+    expect((await call(fssai, { ...body, expiresOn: '', checkedOn: '2099-01-01' })).status).toBe(400);
+    expect(h.updates).toHaveLength(0);
+    expect((await call(fssai, { ...body, expiresOn: '', checkedOn: '2026-12-30' })).status).toBe(200);
+    expect(h.updates[0]).toEqual({ fssaiLicenseNumber: body.number, fssaiExpiresOn: null, fssaiCheckedOn: new Date('2026-12-30') });
+    expect(h.audits[0]).toMatchObject({ actorId: 's', after: { fssaiCheckedOn: new Date('2026-12-30') } });
+  });
+  it('removes or replaces the photo only when told to', async () => {
+    const dated = { ...body, expiresOn: '2099-01-31' };
+    await call(fssai, dated);
+    expect(h.updates[0]).not.toHaveProperty('fssaiLicenseImageUrl');
+    await call(fssai, { ...dated, imageUrl: null });
+    await call(fssai, { ...dated, imageUrl: '/uploads/food-licenses/new.jpg' });
+    expect(h.updates.slice(1).map((u) => u.fssaiLicenseImageUrl)).toEqual([null, '/uploads/food-licenses/new.jpg']);
+    expect((await call(fssai, { ...dated, imageUrl: 'javascript:alert(1)' })).status).toBe(400);
   });
 });
 

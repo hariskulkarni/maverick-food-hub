@@ -200,6 +200,10 @@ export const RIDER_AGREEMENT: { version: string; text: Record<'en' | 'te', Agree
   },
 };
 
+/** True while this rider still has to accept the current agreement. It stops new orders, never one the rider has. */
+export const agreementMissing = (acceptedVersion: string | null | undefined): boolean =>
+  RIDER_AGREEMENT_APPROVED && acceptedVersion !== RIDER_AGREEMENT.version;
+
 /** Versions POST /api/rider/consent accepts. Rider app 1.2.1 still sends the older location notice. */
 export const ACCEPTED_VERSIONS: Record<RiderConsentKind, string[]> = {
   kyc: [RIDER_CONSENT.kyc.version],

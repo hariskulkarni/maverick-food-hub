@@ -11,7 +11,7 @@
  * rider's shift.
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { ShiftStatus } from '@prisma/client';
 import { shiftStartMs } from '@/server/jobs/rider-shift-missed-sweep';
@@ -65,7 +65,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const { id } = await params;
   const owned = await resolveOwnedShift(session.user.id, id);
@@ -110,7 +110,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const { id } = await params;
   const owned = await resolveOwnedShift(session.user.id, id);

@@ -216,8 +216,8 @@ export default function TermsPage() {
             <a href="/contact#grievance" className="text-primary underline">
               contact page
             </a>
-            . You get a ticket number, and we aim to resolve every complaint within one month. For
-            questions about these Terms,{' '}
+            . You get a ticket number. We acknowledge every complaint within 24 hours and resolve it within
+            7 days. For questions about these Terms,{' '}
             <EmailOrForm email={brand.supportEmail} />
             {brand.supportPhone ? <> or call {brand.supportPhone}.</> : '.'}
           </p>

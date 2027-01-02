@@ -112,6 +112,8 @@ To change your phone number, ask the Flavrly team.
 - **Vehicle RC**
 - **Vehicle insurance**
 
+With a bicycle you only need the identity document.
+
 ![A document card with its status](https://flavrly.in/tutorials/rider-b-documents.webp)
 
 ## Upload a document
@@ -143,6 +145,8 @@ Take the photo in good light. All text must be easy to read. In an Aadhaar pictu
 - **Driving licence**
 - **Vehicle RC**
 - **Vehicle insurance**
+
+साइकिल के लिए सिर्फ़ पहचान का दस्तावेज़ चाहिए।
 
 ![दस्तावेज़ का कार्ड और उसका स्टेटस](https://flavrly.in/tutorials/rider-b-documents.webp)
 
@@ -332,12 +336,12 @@ Go offline yourself when you finish work.`,
         prompt: 'Which identity document must you upload?',
         options: ['Aadhaar card or PAN card, one is enough', 'Both Aadhaar card and PAN card', 'No identity document is needed'],
         correctIndex: 0,
-        explanation: 'One of the two is enough. You also need a driving licence, vehicle RC and vehicle insurance.',
+        explanation: 'One of the two is enough. For a motor vehicle you also need a driving licence, vehicle RC and vehicle insurance.',
         translations: {
           hi: {
             prompt: 'पहचान का कौन-सा दस्तावेज़ अपलोड करना ज़रूरी है?',
             options: ['Aadhaar card या PAN card, एक काफ़ी है', 'Aadhaar card और PAN card दोनों', 'पहचान का कोई दस्तावेज़ ज़रूरी नहीं'],
-            explanation: 'दोनों में से एक काफ़ी है। साथ में ड्राइविंग लाइसेंस, गाड़ी की RC और इंश्योरेंस भी चाहिए।',
+            explanation: 'दोनों में से एक काफ़ी है। मोटर गाड़ी के लिए ड्राइविंग लाइसेंस, गाड़ी की RC और इंश्योरेंस भी चाहिए।',
           },
         },
       },
@@ -408,7 +412,7 @@ Go offline yourself when you finish work.`,
         title: 'How the pay for one order adds up',
         body: `## The figure on the order
 
-Every order card in **Orders** shows what you earn. When you claim, your own rate, tier and rating are applied, and the amount is fixed. After that, look at **You earn** on the delivery card on **Home**. That figure counts.
+Every order card in **Orders** shows what you earn, worked out with your own rate, tier and rating. When you claim, the amount is fixed. After that, look at **You earn** on the delivery card on **Home**. That figure counts.
 
 Flavrly sets all amounts and can change them. Do not rely on a figure from a friend or from last month.
 
@@ -437,7 +441,7 @@ For a completed delivery, the amount fixed at claim never goes down.`,
             title: 'एक ऑर्डर की कमाई कैसे बनती है',
             body: `## ऑर्डर पर लिखी रकम
 
-**Orders** में हर ऑर्डर कार्ड पर आपकी कमाई दिखती है। क्लेम करने पर आपका अपना रेट, टियर और रेटिंग लागू होते हैं और रकम तय हो जाती है। उसके बाद **Home** पर डिलीवरी कार्ड में **You earn** देखें। वही रकम मान्य है।
+**Orders** में हर ऑर्डर कार्ड पर आपकी कमाई दिखती है। इसमें आपका अपना रेट, टियर और रेटिंग लागू होते हैं। क्लेम करने पर रकम तय हो जाती है। उसके बाद **Home** पर डिलीवरी कार्ड में **You earn** देखें। वही रकम मान्य है।
 
 सारी रकमें Flavrly तय करता है और बदल सकता है। दोस्त की बताई या पिछले महीने की रकम पर भरोसा न करें।
 
@@ -477,7 +481,9 @@ If an order is cancelled after you picked it up, you get cancellation pay. This 
 
 Mark **I've picked up the order** only when you really have the food, and do it straight away. The app uses this step to know that you had the order.
 
-If the order is cancelled before pickup, there is no cancellation pay. A delivery that support closes as failed does not get cancellation pay either.
+If the order is cancelled before pickup, there is no cancellation pay.
+
+If the delivery fails after pickup, the Flavrly team checks what happened. If it was not your fault, you get the full amount fixed for the order, and the code has **(not delivered)** after it. If it was your fault, there is no pay. You get a message either way.
 
 ## Tips
 
@@ -502,7 +508,9 @@ Customers cannot pay a tip through Flavrly today. That is why no tip shows in yo
 
 **I've picked up the order** तभी दबाएं जब खाना सच में आपके पास हो, और तुरंत दबाएं। ऐप इसी स्टेप से जानता है कि ऑर्डर आपके पास था।
 
-पिकअप से पहले ऑर्डर कैंसल हो, तो कैंसलेशन पे नहीं मिलता। जिस डिलीवरी को सपोर्ट असफल मानकर बंद करे, उस पर भी कैंसलेशन पे नहीं मिलता।
+पिकअप से पहले ऑर्डर कैंसल हो, तो कैंसलेशन पे नहीं मिलता।
+
+पिकअप के बाद डिलीवरी फ़ेल हो जाए, तो Flavrly टीम देखती है कि क्या हुआ। गलती आपकी न हो, तो ऑर्डर की तय की गई पूरी रकम मिलती है और कोड के बाद **(not delivered)** लिखा होता है। गलती आपकी हो, तो पैसा नहीं मिलता। दोनों हालत में आपको मैसेज मिलता है।
 
 ## टिप
 
@@ -603,8 +611,8 @@ Cash from customers is not your pay. Hand it to the Flavrly team, or to your res
 
 1. Open **Earnings**, then **Payouts**.
 2. Type the amount, or tap **MAX**.
-3. Under **Pay to**, choose **UPI** or **Bank account**.
-4. For UPI, type your UPI ID and read it once more. For a bank account, the money goes to the account Flavrly has on file.
+3. Under **Pay to**, type your **UPI ID**.
+4. Read the UPI ID once more. Withdrawals go to UPI only.
 5. Tap **Request withdrawal**.
 6. Check the amount and where it goes. Then tap **Request**.
 
@@ -617,7 +625,7 @@ Your request is under **PAYOUT HISTORY**.
 - **Paid**: the money was sent. A reference may be shown.
 - **Failed**: the transfer did not work. The amount is back in your balance. Check your details and ask again.
 
-The Flavrly team makes each transfer, so the money does not come at once. If something looks wrong, raise a **Payment** ticket.`,
+The Flavrly team makes each transfer. **We pay within 3 working days.** Sunday is not a working day. If something looks wrong, raise a **Payment** ticket.`,
         translations: {
           hi: {
             title: 'अपने पैसे निकालें',
@@ -633,8 +641,8 @@ The Flavrly team makes each transfer, so the money does not come at once. If som
 
 1. **Earnings** खोलें, फिर **Payouts** खोलें।
 2. रकम लिखें या **MAX** दबाएं।
-3. **Pay to** के नीचे **UPI** या **Bank account** चुनें।
-4. UPI के लिए अपनी UPI ID लिखें और दोबारा पढ़ें। Bank account में पैसा उस खाते में जाता है जो Flavrly के पास दर्ज है।
+3. **Pay to** के नीचे अपनी **UPI ID** लिखें।
+4. UPI ID दोबारा पढ़ें। पैसा सिर्फ़ UPI पर भेजा जाता है।
 5. **Request withdrawal** दबाएं।
 6. रकम और जहां पैसा जाएगा, वह जांचें। फिर **Request** दबाएं।
 
@@ -647,7 +655,7 @@ The Flavrly team makes each transfer, so the money does not come at once. If som
 - **Paid**: पैसा भेज दिया गया। रेफ़रेंस नंबर दिख सकता है।
 - **Failed**: ट्रांसफ़र नहीं हुआ। रकम आपके बैलेंस में वापस आ गई है। जानकारी जांचें और फिर से अनुरोध करें।
 
-हर ट्रांसफ़र Flavrly टीम करती है, इसलिए पैसा तुरंत नहीं आता। कुछ गलत लगे, तो **Payment** टिकट बनाएं।`,
+हर ट्रांसफ़र Flavrly टीम करती है। **हम 3 कामकाजी दिनों में पैसा भेजते हैं।** रविवार कामकाजी दिन नहीं है। कुछ गलत लगे, तो **Payment** टिकट बनाएं।`,
           },
         },
       },
@@ -732,7 +740,7 @@ The Flavrly team makes each transfer, so the money does not come at once. If som
           'The money will come tomorrow',
         ],
         correctIndex: 2,
-        explanation: 'A failed transfer goes back to your balance. Check the UPI ID or bank account before you send a new request.',
+        explanation: 'A failed transfer goes back to your balance. Check the UPI ID before you send a new request.',
         translations: {
           hi: {
             prompt: 'आपके withdrawal पर Failed दिखता है। इसका क्या मतलब है?',
@@ -742,7 +750,7 @@ The Flavrly team makes each transfer, so the money does not come at once. If som
               'रकम बैलेंस में वापस आ गई है। जानकारी जांचें और फिर अनुरोध करें',
               'पैसा कल आ जाएगा',
             ],
-            explanation: 'असफल ट्रांसफ़र की रकम बैलेंस में वापस आती है। नया अनुरोध भेजने से पहले UPI ID या बैंक खाता जांचें।',
+            explanation: 'असफल ट्रांसफ़र की रकम बैलेंस में वापस आती है। नया अनुरोध भेजने से पहले UPI ID जांचें।',
           },
         },
       },

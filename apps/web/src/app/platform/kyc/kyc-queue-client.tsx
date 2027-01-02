@@ -180,6 +180,7 @@ export function KycQueueClient({ filters }: { filters: Filters }) {
     setBulkBusy(false);
     setSelected(new Set());
     toast.success(`Approved ${ok} of ${pendingSelectedIds.length}`);
+    if (ok < pendingSelectedIds.length) toast.warning('Open the others one by one: a date of birth may be missing.');
     load();
   }
 
@@ -341,15 +342,31 @@ function ReviewDrawer({ doc, onClose, onChanged }: { doc: KycDoc; onClose: () =>
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason]       = useState('');
   const [busy, setBusy]           = useState<null | 'approve' | 'reject' | 'expire'>(null);
+  const [dob, setDob]             = useState('');
+  const [vehicle, setVehicle]     = useState('');
+
+  useEffect(() => {
+    let open = true;
+    fetch(`/api/platform/kyc/${doc.id}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!open || !j) return;
+        setDob(j.dateOfBirth ?? '');
+        setVehicle(j.document.rider.vehicleType);
+      })
+      .catch(() => {});
+    return () => { open = false; };
+  }, [doc.id]);
 
   async function act(action: 'approve' | 'reject' | 'expire', rejectionReason?: string) {
     setBusy(action);
     const r = await fetch(`/api/platform/kyc/${doc.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: action === 'expire' ? 'mark-expired' : action, ...(rejectionReason ? { rejectionReason } : {}) })
+      body: JSON.stringify({ action: action === 'expire' ? 'mark-expired' : action, ...(rejectionReason ? { rejectionReason } : {}), ...(action === 'approve' && dob ? { dateOfBirth: dob } : {}) })
     });
     setBusy(null);
+    if (r.status === 400 && action === 'approve') return toast.error(await r.text());
     if (!r.ok) return toast.error('Failed: ' + (await r.text()));
     toast.success(action === 'approve' ? 'Approved' : action === 'reject' ? 'Rejected' : 'Marked expired');
     onChanged();
@@ -404,6 +421,7 @@ function ReviewDrawer({ doc, onClose, onChanged }: { doc: KycDoc; onClose: () =>
             </span>
           } />
           <Cell label="Submitted"  value={fmtDate(doc.submittedAt)} />
+          <Cell label="Vehicle"    value={vehicle || '—'} />
           <Cell label="File"       value={doc.fileName ?? '—'} mono />
         </div>
       </DrawerSection>
@@ -428,6 +446,11 @@ function ReviewDrawer({ doc, onClose, onChanged }: { doc: KycDoc; onClose: () =>
       ) : (
         <DrawerSection title="Approval">
           <div className="p-4 space-y-3">
+            <label className="block text-sm">
+              Date of birth of the rider
+              <Input type="date" data-bug-mask value={dob} onChange={(e) => setDob(e.target.value)} className="mt-1 h-9 w-44" />
+              <span className="mt-1 block text-xs text-muted-foreground">Compare it with the ID document, and correct it if needed. Nothing can be approved without it, or for a rider under 18.</span>
+            </label>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="success"

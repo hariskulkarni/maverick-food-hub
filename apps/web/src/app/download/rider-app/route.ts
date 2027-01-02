@@ -7,7 +7,7 @@
  *                   SHA-256 in X-Checksum-SHA256.
  *   - External    → 302 to the registered download URL / store listing, after
  *                   checking that the link still works.
- *   - Rider agreement not accepted in this browser → 302 to /rider-app, which asks for it.
+ *   - Rider agreement not accepted, in this browser or by the rider signed in → 302 to /rider-app, which asks for it.
  *   - None usable → 302 back to /rider-app?download=unavailable.
  * Every successful hand-off increments AppRelease.downloadCount. Rate-limited
  * per IP (the APK is large; this stops a single client hammering it).
@@ -19,7 +19,7 @@ import { prisma } from '@/server/db';
 import { openPrivateStream } from '@/server/storage';
 import { APK_MIME, downloadFileName, getActiveRelease, parseChannel, parsePlatform, workingSource } from '@/server/app-releases';
 import { RIDER_AGREEMENT, RIDER_AGREEMENT_APPROVED } from '@/lib/rider-consent';
-import { AGREEMENT_COOKIE, mayDownloadRiderApp } from '@/server/agreement-cookie';
+import { AGREEMENT_COOKIE, riderAgreementAccepted } from '@/server/agreement-cookie';
 import { audit } from '@/server/audit';
 import { requestLocale } from '@/i18n/request-locale';
 import { clientIp } from '@/server/http/client-ip';
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   const channel = parseChannel(req.nextUrl.searchParams.get('channel'));
   if (!platform || !channel) return new Response('Unknown platform or channel', { status: 400 });
 
-  if (!mayDownloadRiderApp(req.cookies.get(AGREEMENT_COOKIE)?.value)) return backToPage('agreement');
+  if (!(await riderAgreementAccepted())) return backToPage('agreement');
 
   const release = await getActiveRelease(platform, channel);
   if (!release) return backToPage('unavailable');

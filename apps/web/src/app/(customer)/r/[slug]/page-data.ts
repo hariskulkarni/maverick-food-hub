@@ -37,7 +37,6 @@ import { isBranchOpenAt, type BranchOpenStatus } from '@/server/operating-hours'
 import type { CategoryFabEntry } from './category-fab';
 import { cleanRow } from '@/lib/clean-text';
 import { publicFssai } from '@/lib/public-fssai';
-import { fssaiBlocker } from '@/server/food-license';
 import { branchOrdering, STAFF_BRANCH_ORDER } from '@/server/branch-pause';
 import { branchChoices, customerBranches, type BranchOption } from '@/server/customer-branch';
 import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
@@ -85,9 +84,9 @@ export interface RestaurantPageData {
   /** Plain average of published in-app ratings; null when there are none. */
   ratingValue: string | null;
   ratingCount: number;
-  /** The FSSAI number to show, or null when it is missing, malformed or expired. */
+  /** The FSSAI number to show, or null when it may not be shown (see publicFssai). */
   fssaiNumber: string | null;
-  /** Approved by the platform and holding a valid FSSAI number with an expiry date that has not passed. */
+  /** Approved by the platform and holding a valid FSSAI licence. */
   isVerified: boolean;
   dishCount: number;
   now: Date;
@@ -324,8 +323,8 @@ export async function loadRestaurantPageData(slug: string, query = ''): Promise<
   });
   const ratingCount = feedback._count.overallRating ?? 0;
   const ratingValue = ratingCount > 0 ? (feedback._avg.overallRating ?? 0).toFixed(1) : null;
-  const fssaiNumber = publicFssai(branch.fssaiLicenseNumber, branch.fssaiExpiresOn);
-  const isVerified = restaurant.approvedAt != null && fssaiBlocker(branch.fssaiLicenseNumber, branch.fssaiExpiresOn, now) === null;
+  const fssaiNumber = publicFssai(branch.fssaiLicenseNumber, branch.fssaiExpiresOn, branch.fssaiCheckedOn, now);
+  const isVerified = restaurant.approvedAt != null && fssaiNumber !== null;
 
   // Theme CSS variables (accent/secondary/radius/font) applied on the wrapper
   // so the CMS-driven sections (announcement, about, blocks, CTAs, social) pick

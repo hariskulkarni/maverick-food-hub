@@ -5,11 +5,13 @@ import { Loader2, ShieldCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ImageUploader } from '@/components/image-uploader';
+import { FssaiValidity } from '@/components/fssai-validity';
+import { fssaiBlocker } from '@/server/food-license';
 import { validateFssai, validateGstin, validatePan, validateGstinMatchesPan } from '@/lib/onboarding/validators';
 import { StepFrame, Field, apiJson, useDebouncedSave } from '../parts';
 import type { StepProps } from '../wizard-client';
 
-interface BranchLegal { id: string; name: string; fssaiLicenseNumber: string; fssaiLicenseType: string; fssaiExpiresOn: string; fssaiLicenseImageUrl: string }
+interface BranchLegal { id: string; name: string; fssaiLicenseNumber: string; fssaiLicenseType: string; fssaiExpiresOn: string; fssaiCheckedOn: string; fssaiLicenseImageUrl: string }
 interface LegalForm { legalName: string; gstin: string; pan: string; branches: BranchLegal[] }
 
 const LICENCE_TYPES = ['Registration', 'State', 'Central'];
@@ -21,7 +23,7 @@ export function LegalStep({ data, draft, saveDraft, complete, goTo }: StepProps)
     branches: active.map((b) => ({
       id: b.id, name: b.name,
       fssaiLicenseNumber: b.fssaiLicenseNumber ?? '', fssaiLicenseType: b.fssaiLicenseType ?? '',
-      fssaiExpiresOn: b.fssaiExpiresOn ? b.fssaiExpiresOn.slice(0, 10) : '', fssaiLicenseImageUrl: b.fssaiLicenseImageUrl ?? '',
+      fssaiExpiresOn: b.fssaiExpiresOn ? b.fssaiExpiresOn.slice(0, 10) : '', fssaiCheckedOn: b.fssaiCheckedOn?.slice(0, 10) ?? '', fssaiLicenseImageUrl: b.fssaiLicenseImageUrl ?? '',
     })),
   };
   const d = draft as Partial<LegalForm> | undefined;
@@ -39,7 +41,7 @@ export function LegalStep({ data, draft, saveDraft, complete, goTo }: StepProps)
     pan: validatePan(f.pan) ?? validateGstinMatchesPan(f.gstin, f.pan),
     branches: Object.fromEntries(f.branches.map((b) => [b.id, {
       number: validateFssai(b.fssaiLicenseNumber),
-      expiry: b.fssaiExpiresOn && new Date(b.fssaiExpiresOn).getTime() < Date.now() ? 'This date is in the past — the licence has expired. Enter the renewed licence.' : null,
+      expiry: validateFssai(b.fssaiLicenseNumber) ? null : fssaiBlocker(b.fssaiLicenseNumber, b.fssaiExpiresOn, b.fssaiCheckedOn),
     }])) as Record<string, { number: string | null; expiry: string | null }>,
   }), [f]);
   const hasErrors = !!errors.gstin || !!errors.pan || Object.values(errors.branches).some((e) => e.number || e.expiry);
@@ -58,6 +60,7 @@ export function LegalStep({ data, draft, saveDraft, complete, goTo }: StepProps)
         fssaiLicenseNumber: b.fssaiLicenseNumber.replace(/\s+/g, ''),
         fssaiLicenseType: b.fssaiLicenseType || null,
         fssaiExpiresOn: b.fssaiExpiresOn || null,
+        fssaiCheckedOn: b.fssaiCheckedOn || null,
         fssaiLicenseImageUrl: b.fssaiLicenseImageUrl || null,
       }, `Could not save the FSSAI licence for ${b.name}`));
     }
@@ -84,7 +87,7 @@ export function LegalStep({ data, draft, saveDraft, complete, goTo }: StepProps)
               <div className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 text-primary" /> FSSAI — {b.name}</div>
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field label="FSSAI number" required error={touched ? errors.branches[b.id]?.number : null} hint="14 digits, e.g. 10020042007183">
-                  <Input inputMode="numeric" value={b.fssaiLicenseNumber} onChange={(e) => patchBranch(b.id, { fssaiLicenseNumber: e.target.value })} onBlur={() => setTouched(true)} placeholder="10020042007183" />
+                  <Input inputMode="numeric" value={b.fssaiLicenseNumber} onChange={(e) => patchBranch(b.id, { fssaiLicenseNumber: e.target.value, fssaiCheckedOn: '' })} onBlur={() => setTouched(true)} placeholder="10020042007183" />
                 </Field>
                 <Field label="Licence type" hint="Registration: small kitchens; State / Central: larger turnovers.">
                   <select value={b.fssaiLicenseType} onChange={(e) => patchBranch(b.id, { fssaiLicenseType: e.target.value })} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
@@ -92,8 +95,8 @@ export function LegalStep({ data, draft, saveDraft, complete, goTo }: StepProps)
                     {LICENCE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </Field>
-                <Field label="Valid until" error={errors.branches[b.id]?.expiry} hint="We remind you before it expires.">
-                  <Input type="date" value={b.fssaiExpiresOn} onChange={(e) => patchBranch(b.id, { fssaiExpiresOn: e.target.value })} />
+                <Field label="Valid until" required error={touched || b.fssaiExpiresOn ? errors.branches[b.id]?.expiry : null} hint="We remind you before it expires.">
+                  <FssaiValidity label="Valid until" fssaiExpiresOn={b.fssaiExpiresOn} fssaiCheckedOn={b.fssaiCheckedOn} onChange={(dates) => patchBranch(b.id, dates)} />
                 </Field>
               </div>
               <div className="max-w-sm">
@@ -105,10 +108,10 @@ export function LegalStep({ data, draft, saveDraft, complete, goTo }: StepProps)
           <div className="rounded-xl border p-4 space-y-4">
             <div className="font-medium">Tax details <span className="text-xs font-normal text-muted-foreground">(optional)</span></div>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Legal business name" hint="As on your GST/PAN, e.g. Spice Garden Foods LLP">
+              <Field label="Legal business name" hint="As on your GST/PAN, e.g. Spice Garden Foods LLP. Customers see it on your page.">
                 <Input value={f.legalName} onChange={(e) => setF({ ...f, legalName: e.target.value })} placeholder="Spice Garden Foods LLP" />
               </Field>
-              <Field label="GSTIN" error={f.gstin ? errors.gstin : null} hint="15 characters, e.g. 27AAPFU0939F1ZV">
+              <Field label="GSTIN" error={f.gstin ? errors.gstin : null} hint="15 characters, e.g. 27AAPFU0939F1ZV. Customers see it on your page.">
                 <Input value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} className="font-mono uppercase" maxLength={15} placeholder="27AAPFU0939F1ZV" />
               </Field>
               <Field label="PAN" error={f.pan ? errors.pan : null} hint="10 characters, e.g. AAPFU0939F">

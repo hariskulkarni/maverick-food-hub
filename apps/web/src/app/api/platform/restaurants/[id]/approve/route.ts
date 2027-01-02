@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const session = await auth();
   const { id } = await params;
   const goLive = (await req.json().catch(() => null))?.goLive === true;
-  const before = await prisma.restaurant.findUnique({ where: { id }, select: { status: true, approvedAt: true, branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true } }, _count: { select: { children: true } } } });
+  const before = await prisma.restaurant.findUnique({ where: { id }, select: { status: true, approvedAt: true, branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiCheckedOn: true } }, _count: { select: { children: true } } } });
   if (!before || id === PLATFORM_RESTAURANT_ID) return new Response('Restaurant not found', { status: 404 });
   const blocker = restaurantFssaiBlocker(before.branches, before._count.children > 0);
   if (blocker) {

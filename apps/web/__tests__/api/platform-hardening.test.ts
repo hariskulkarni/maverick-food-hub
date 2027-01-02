@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   db: {
     user: { findUnique: vi.fn(), update: vi.fn() },
     riderProfile: { findUnique: vi.fn(), update: vi.fn() },
+    riderBirthDate: { findUnique: vi.fn(async () => ({ dateOfBirth: new Date('1990-05-01') })) },
     riderAssignment: { findMany: vi.fn(async () => []), aggregate: vi.fn(async () => ({})) },
     riderApplication: { updateMany: vi.fn() },
     notificationLog: { create: vi.fn() },

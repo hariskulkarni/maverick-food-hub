@@ -21,7 +21,7 @@ const QUESTIONS = [
   },
   {
     q: 'What documents do I need?',
-    a: 'One identity document (Aadhaar or PAN card, your choice), a valid driving licence, the vehicle RC and vehicle insurance. Upload them in the app under Profile, or on the rider website. You can go online once our team has approved them.',
+    a: 'One identity document (Aadhaar or PAN card, your choice), a valid driving licence, the vehicle RC and vehicle insurance. With a bicycle you only need the identity document. Upload them in the app under Profile, or on the rider website. You can go online once our team has approved them.',
   },
   {
     q: 'What do I do if I have an accident?',

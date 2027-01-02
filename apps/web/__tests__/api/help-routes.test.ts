@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/server/db', () => ({ prisma: h.prisma }));
 vi.mock('@/server/auth', () => ({ auth: async () => h.session }));
-vi.mock('@/server/rider-auth', () => ({ auth: async () => h.riderSession }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => h.riderSession, riderForbidden: async (r?: Response) => r ?? new Response('Forbidden', { status: 403 }) }));
 vi.mock('@/server/audit', () => ({ audit: h.audit }));
 vi.mock('@/server/http/rate-limit', () => ({ rateLimit: async () => ({ ok: true, remaining: 99 }) }));
 vi.mock('@/server/log', () => ({ log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));

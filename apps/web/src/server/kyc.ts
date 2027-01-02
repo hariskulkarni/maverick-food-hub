@@ -21,6 +21,7 @@ import { encryptJSON, decryptJSON, maskSecret } from './crypto';
 import { runLiveVerification } from './kyc-verifiers';
 import type { VerifyInput } from './kyc-verifiers/types';
 import { audit } from './audit';
+import { confirmRiderAge } from './rider-birth-date';
 import { signedKycFileUrl } from './kyc-files';
 
 // ─── Validators ─────────────────────────────────────────────────────────────
@@ -240,6 +241,11 @@ export function assertTransition(from: KycDocumentStatus, to: KycDocumentStatus)
  */
 export async function liveVerifyAndPersist(documentId: string, input: VerifyInput): Promise<void> {
   const outcome = await runLiveVerification(input);
+  // Without a date of birth of 18 years or more the document waits for a person.
+  const oldEnough = async () => {
+    const { riderId } = await prisma.riderKycDocument.findUniqueOrThrow({ where: { id: documentId }, select: { riderId: true } });
+    return (await confirmRiderAge(riderId)) === null;
+  };
   await (prisma as any).riderKycDocument.update({
     where: { id: documentId },
     data: {
@@ -258,7 +264,8 @@ export async function liveVerifyAndPersist(documentId: string, input: VerifyInpu
       outcome.provider !== 'mock' &&
       // A real document in someone else's name also gets PASS, so the name must match too.
       outcome.nameMatch === true &&
-      (input.type === 'PAN_CARD' || input.type === 'DRIVING_LICENSE')
+      (input.type === 'PAN_CARD' || input.type === 'DRIVING_LICENSE') &&
+      (await oldEnough())
         ? { status: 'APPROVED', reviewedAt: new Date() }
         : {})
     }

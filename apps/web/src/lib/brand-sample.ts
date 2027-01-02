@@ -1,12 +1,13 @@
 /** The demo data of prisma/seed-brand-mavericks.ts, as it may still be stored: never shown to customers. */
-const SAMPLE_PHONE = '9900112233';
+/** Invented numbers from the sample data: they can belong to a stranger. */
+const SAMPLE_PHONES = ['9900112233', '8001234567', '8009999500'];
 
 /** An address on a domain that exists only in examples (RFC 2606) reaches nobody. */
 export const realEmail = (v?: string | null): string | null =>
   v && !/(\.|@)(example(\.(com|net|org))?|test|invalid|localhost)$/i.test(v.trim()) ? v.trim() : null;
 
 export const realPhone = (v?: string | null): string | null =>
-  v?.trim() && !v.replace(/\D/g, '').endsWith(SAMPLE_PHONE) ? v.trim() : null;
+  v?.trim() && !SAMPLE_PHONES.includes(v.replace(/\D/g, '').slice(-10)) ? v.trim() : null;
 
 const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const COUNTED = new RegExp(`\\b(${NUMBERS.slice(2).join('|')}|\\d+)((?: distinct| different)? (?:kitchens|restaurants|restaurant concepts))\\b`, 'gi');

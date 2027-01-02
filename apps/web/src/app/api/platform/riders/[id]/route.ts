@@ -4,7 +4,9 @@ import { RATING_COUNT, earnedRating } from '@/server/active-rider';
 import { prisma } from '@/server/db';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { audit } from '@/server/audit';
+import { confirmRiderAge } from '@/server/rider-birth-date';
 import { requestMeta } from '@/server/http/client-ip';
+import { tellRider } from '@/server/rider-messaging';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -45,8 +47,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 
 const PatchBody = z.object({
   earningsBonus: z.number().min(-100_000).max(100_000).optional(),
-  bonusReason: z.string().max(300).optional(),
-  approve: z.boolean().optional()
+  bonusReason: z.string().trim().max(300).optional(),
+  approve: z.boolean().optional(),
+  /** With approve: read from the ID document. */
+  dateOfBirth: z.string().max(10).optional()
+}).refine((b) => !(b.earningsBonus && b.earningsBonus < 0) || (b.bonusReason ?? '').length >= 3, {
+  message: 'Write the reason. The rider gets it in a message.',
+  path: ['bonusReason']
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -58,6 +65,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data = parsed;
   const before = await prisma.riderProfile.findUnique({ where: { id }, select: { userId: true, approvedAt: true, totalEarnings: true } });
   if (!before) return new Response('Not found', { status: 404 });
+  let riderTold: boolean | undefined;
+  if (data.approve && !before.approvedAt) {
+    const ageProblem = await confirmRiderAge(id, data.dateOfBirth);
+    if (ageProblem) return Response.json({ error: ageProblem }, { status: 400 });
+  }
   const who = { actorId: gate.user.id, actorRole: gate.user.role, entityType: 'RiderProfile', entityId: id, ...requestMeta(req.headers) };
 
   if (data.earningsBonus !== undefined && data.earningsBonus !== 0) {
@@ -83,10 +95,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         sentAt: new Date()
       }
     });
+    if (data.earningsBonus < 0) {
+      riderTold = await tellRider(id, `We took ₹${-data.earningsBonus} off your earnings. Reason: ${data.bonusReason!.replace(/[.\s]+$/, '')}. If this is not right, raise a Payment ticket in Help & Support.`);
+    }
   }
   if (data.approve && !before.approvedAt) {
     await prisma.riderProfile.update({ where: { id }, data: { approvedAt: new Date(), approvedById: gate.user.id } });
     await audit('rider.approve', who);
   }
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, riderTold });
 }

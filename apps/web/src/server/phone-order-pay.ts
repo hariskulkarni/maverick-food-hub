@@ -1,4 +1,5 @@
 /** Phone orders, the caller's side: whoever holds the link may see, pay or refuse this one order, and nothing else. */
+import { realPhone } from '@/lib/brand-sample';
 import { OrderStatus, type Payment } from '@prisma/client';
 import { itemOptions } from '@/lib/kot';
 import type { MoneyBackState, PayState, PayView } from '@/lib/phone-order';
@@ -61,7 +62,7 @@ export async function payView(t: string): Promise<PayView> {
   const gone = !p.closedReason && isUnpaid(o.status) && !confirming && p.expiresAt > now ? await orderUnavailable(o.id, now) : null;
   const state: PayState = p.closedReason ?? (paid ? 'PAID' : isChanging(p) ? 'CHANGED' : !isUnpaid(o.status) ? 'CANCELLED' : confirming ? 'PAYING' : p.expiresAt <= now ? 'EXPIRED' : gone ? 'UNAVAILABLE' : 'OPEN');
   const [branch, payable] = await Promise.all([
-    prisma.branch.findUniqueOrThrow({ where: { id: o.branchId }, select: { phone: true, restaurant: { select: { name: true, logoUrl: true, contactPhone: true } } } }),
+    prisma.branch.findUniqueOrThrow({ where: { id: o.branchId }, select: { phone: true, restaurant: { select: { name: true, logoUrl: true } } } }),
     state === 'OPEN' ? phonePaymentsAvailable(p.restaurantId, o.isTest) : false,
   ]);
   const secret = state === 'NOT_MINE'; // the person said it is not theirs: show nothing about it
@@ -69,7 +70,7 @@ export async function payView(t: string): Promise<PayView> {
   return {
     state,
     message: refund ? REFUND[refund] : gone ? `${gone} Please call the restaurant.` : MESSAGE[state] ?? null,
-    restaurant: { name: branch.restaurant.name, logoUrl: branch.restaurant.logoUrl, phone: branch.phone ?? branch.restaurant.contactPhone },
+    restaurant: { name: branch.restaurant.name, logoUrl: branch.restaurant.logoUrl, phone: realPhone(branch.phone) },
     code: o.code,
     firstName: secret ? '' : p.callerName.split(/\s+/)[0]!,
     items: secret ? [] : o.items.map((i) => ({ name: i.name, quantity: i.quantity, options: itemOptions(i) || null, total: Number(i.unitPrice) * i.quantity })),

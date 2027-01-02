@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { publish } from '@/server/realtime';
 import { maybePublishNearby } from '@/server/proximity';
@@ -110,7 +110,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   let raw: unknown;
   try {

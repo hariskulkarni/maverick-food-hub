@@ -18,7 +18,7 @@ const audits: any[] = [];
 const logLines: any[] = [];
 let fetchMock: ReturnType<typeof vi.fn>;
 
-vi.mock('@/server/rider-auth', () => ({ auth: async () => session }));
+vi.mock('@/server/rider-auth', () => ({ auth: async () => session, riderForbidden: async (r?: Response) => r ?? new Response('Forbidden', { status: 403 }) }));
 vi.mock('@/server/audit', () => ({ audit: async (action: string, opts: any) => { audits.push({ action, opts }); } }));
 vi.mock('@/server/log', () => {
   const rec = (level: string) => (...args: any[]) => { logLines.push({ level, args }); };

@@ -29,7 +29,7 @@ You can also write to us from the form on the [contact page](/contact) – no si
 2. Pick a **Topic**: Help with an order, Refund or payment, My account, Restaurant partnership, Riding with us, Complaint, or Something else.
 3. Write your **Message** (include your order code if it's about an order) and tap **Send message**.
 
-Your message opens a support ticket with our team, and you'll see a ticket number. Keep it. Replies come to the email address you entered.
+Your message opens a support ticket with our team, and you'll see a ticket number and a copy of your message. Keep them. We acknowledge every complaint within 24 hours and resolve it within 7 days. Replies come to the email address you entered.
 
 ## Tips for a faster resolution
 

@@ -8,7 +8,7 @@
  * `startTime` / `endTime` are "HH:MM" local strings; `date` is a calendar date
  * stored in a `@db.Date` column.
  */
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { addDaysToKey, isDayKey, istInputToDate, istTodayKey } from '@/lib/ist';
 
@@ -49,7 +49,7 @@ function parseDateOnly(value: unknown): Date | null {
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },
@@ -71,7 +71,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },

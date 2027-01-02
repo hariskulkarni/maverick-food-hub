@@ -6,7 +6,7 @@
  * each tagged with a coarse intensity band so the app can size/colour it.
  * Points are sorted busiest-first.
  */
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { getDemandPoints, intensityForCount } from '@/server/rider-dispatch';
 
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },

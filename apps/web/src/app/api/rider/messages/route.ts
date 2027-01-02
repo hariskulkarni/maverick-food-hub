@@ -23,7 +23,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const session = await auth();
+  const session = await auth({ paused: true });
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
 
   const profile = await prisma.riderProfile.findUnique({
@@ -62,7 +62,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await auth();
+  const session = await auth({ paused: true });
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
 
   const profile = await prisma.riderProfile.findUnique({

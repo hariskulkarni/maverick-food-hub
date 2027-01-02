@@ -5,13 +5,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { riderApi } from '../../_lib/api';
 
-export function AcceptAgreement({ version, label }: { version: string; label: string }) {
+export function AcceptAgreement({ version, language, label }: { version: string; language: 'en' | 'te'; label: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function accept() {
     setBusy(true);
     try {
-      await riderApi('/api/rider/consent', { method: 'POST', body: { kind: 'agreement', version } });
+      await riderApi('/api/rider/consent', { method: 'POST', body: { kind: 'agreement', version, language } });
       toast.success('Thank you. Your answer is saved.');
       router.refresh();
     } catch (e) {

@@ -5,7 +5,7 @@
  * linked to a restaurant.
  */
 import { prisma } from '@/server/db';
-import { auth as riderAuth } from '@/server/rider-auth';
+import { auth as riderAuth, riderForbidden } from '@/server/rider-auth';
 import { auth } from '@/server/auth';
 import { forbidden, unauthenticated } from '@/server/api-auth';
 import { currentRestaurant } from '@/server/tenancy';
@@ -16,7 +16,7 @@ import type { TrainingLanguage } from './types';
 export async function riderLearner(langParam: string | null): Promise<{ learner: Learner; lang: TrainingLanguage } | Response> {
   const session = await riderAuth();
   // Same status the pre-v2 rider routes returned, so old app builds behave identically.
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {

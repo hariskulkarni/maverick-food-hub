@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
 export default async function RiderAgreementPage() {
   const s = await getRiderPortalState();
   if (s.state !== 'ok') redirect('/rider/login');
-  const text = RIDER_AGREEMENT.text[await requestLocale()];
+  const language = await requestLocale();
+  const text = RIDER_AGREEMENT.text[language];
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: s.rider.userId },
     select: { agreementVersion: true, agreementAt: true },
@@ -25,7 +26,7 @@ export default async function RiderAgreementPage() {
       <AgreementSections sections={text.sections} />
       {accepted
         ? <p className="rounded-2xl border border-success/30 bg-success/10 p-4 text-sm"><span className="font-semibold">You accepted this.</span> <span>{formatIst(accepted, { dateStyle: 'medium', timeStyle: 'short' })}</span></p>
-        : RIDER_AGREEMENT_APPROVED && <AcceptAgreement version={RIDER_AGREEMENT.version} label={text.accept} />}
+        : RIDER_AGREEMENT_APPROVED && <AcceptAgreement version={RIDER_AGREEMENT.version} language={language} label={text.accept} />}
       <p className="text-xs text-muted-foreground">Version {RIDER_AGREEMENT.version}</p>
     </div>
   );

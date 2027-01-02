@@ -123,7 +123,7 @@ export function BranchStep({ data, draft, saveDraft, complete, refresh }: StepPr
         <Field label="Branch name" hint="Usually the area, e.g. Brodipet">
           <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Brodipet" />
         </Field>
-        <Field label="Branch phone" error={show('phone')} hint="Optional — if different from your main number.">
+        <Field label="Branch phone" error={show('phone')} hint="Optional. Customers see this number on your page and can call it.">
           <Input inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="+91 80 4123 4567" />
         </Field>
         <Field label="Street address" required error={show('line1')} className="sm:col-span-2">

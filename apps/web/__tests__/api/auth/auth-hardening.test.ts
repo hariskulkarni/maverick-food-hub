@@ -32,6 +32,7 @@ import { POST as subscribe } from '@/app/api/push/subscribe/route';
 import { POST as riderSignup } from '@/app/api/signup/rider/route';
 import { POST as changePassword } from '@/app/api/account/change-password/route';
 import { POST as demoGate } from '@/app/api/demo-gate/route';
+import { RIDER_AGREEMENT } from '@/lib/rider-consent';
 import { passwordMatches } from '@/server/auth/password';
 import { signToken } from '@/server/signed-token';
 import { MAINTENANCE_BYPASS_SCOPE } from '@/server/maintenance-paths';
@@ -78,7 +79,7 @@ describe('push subscription address', () => {
 });
 
 describe('rider application', () => {
-  const apply = async () => { const r = await riderSignup(post({ name: 'Test Rider', phone: '9000000001' })); return { status: r.status, body: await r.json() }; };
+  const apply = async (dateOfBirth = '1990-05-01', agreementVersion: string | undefined = RIDER_AGREEMENT.version) => { const r = await riderSignup(post({ name: 'Test Rider', phone: '9000000001', dateOfBirth, agreementVersion, agreementLanguage: 'te' })); return { status: r.status, body: await r.json() }; };
   it('answers the same for a new, a waiting and an approved number', async () => {
     db.riderApplication.findFirst.mockResolvedValueOnce(null);
     const fresh = await apply();
@@ -89,6 +90,20 @@ describe('rider application', () => {
     }
     expect(db.riderApplication.create).toHaveBeenCalledTimes(1);
     expect(db.riderApplication.update).not.toHaveBeenCalled();
+  });
+  it('refuses without the current rider agreement, and stores version, time and language', async () => {
+    db.riderApplication.findFirst.mockResolvedValue(null);
+    expect((await apply(undefined, '')).status).toBe(400);
+    expect((await apply(undefined, '2020-01-01')).status).toBe(409);
+    expect(db.riderApplication.create).not.toHaveBeenCalled();
+    expect((await apply()).status).toBe(200);
+    const agreement = { agreementVersion: RIDER_AGREEMENT.version, agreementLanguage: 'te', agreementAt: expect.any(Date) };
+    expect(db.riderApplication.create).toHaveBeenCalledWith({ data: expect.objectContaining(agreement) });
+    expect(audit).toHaveBeenCalledWith('rider.consent', expect.objectContaining({ after: { kind: 'agreement', version: RIDER_AGREEMENT.version, language: 'te' } }));
+  });
+  it('refuses a rider under 18 and an empty date of birth', async () => {
+    for (const d of ['', new Date().toISOString().slice(0, 10)]) expect((await apply(d)).status).toBe(400);
+    expect(db.riderApplication.create).not.toHaveBeenCalled();
   });
 });
 

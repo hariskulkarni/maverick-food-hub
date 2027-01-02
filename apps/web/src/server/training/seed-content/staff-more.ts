@@ -76,7 +76,7 @@ Open **Setup guide** in the menu. It covers everything a new restaurant needs:
 ## Have these ready
 
 - Your logo and a contact phone number
-- The FSSAI licence number for every branch, with its expiry date
+- The FSSAI licence number for every branch, with its expiry date if it has one
 - Your GSTIN, if you have one
 - Your address and opening hours`,
       },
@@ -115,7 +115,7 @@ These are required:
 
 - Restaurant name and contact phone
 - At least one active branch with an address and map pin
-- A valid FSSAI licence for every branch: 14 digits and not expired
+- A valid FSSAI licence for every branch: 14 digits and not expired, or without an end date and seen as active on FoSCoS
 - Opening hours
 - At least one dish that is available and priced above ₹0
 - A delivery area

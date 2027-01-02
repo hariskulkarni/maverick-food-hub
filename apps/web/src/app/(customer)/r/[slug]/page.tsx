@@ -27,7 +27,7 @@ import { DeliveryEtaChip } from './delivery-eta-chip';
 import { BrandRibbon } from './brand-ribbon';
 import { CategoryFab } from './category-fab';
 import { ClosedBanner } from './closed-banner';
-import { FoodLicenseFooter } from './food-license-footer';
+import { AboutRestaurant } from './about-restaurant';
 import { JsonLd } from '@/components/seo/json-ld';
 import { brand } from '@/lib/brand';
 import { cleanText } from '@/lib/clean-text';
@@ -52,7 +52,7 @@ const SITE = 'https://flavrly.in';
  *   • bestsellers grid (CMS-configurable)
  *   • combos grid (CMS-configurable)
  *   • MenuClient (the full menu)
- *   • bottom content blocks + FSSAI footer
+ *   • bottom content blocks + business details and FSSAI licence
  *   • floating category FAB
  *
  * The mobile bottom nav independently swaps to the 4-tab restaurant
@@ -568,11 +568,7 @@ export default async function RestaurantPage({ params, searchParams }: {
 
       <StorefrontFooter footerText={cms.footer.text || restaurant.description || ''} social={cms.social} />
 
-      <FoodLicenseFooter
-        licenseNumber={fssaiNumber}
-        licenseImageUrl={(branch as any).fssaiLicenseImageUrl}
-        holder={(branch as any).fssaiLicenseHolder}
-      />
+      <AboutRestaurant restaurant={restaurant} branch={branch} licenseNumber={fssaiNumber} />
 
       {/* Floating Categories Menu (mobile-only). Sits above the bottom nav. */}
       <CategoryFab categories={fabCategories} />

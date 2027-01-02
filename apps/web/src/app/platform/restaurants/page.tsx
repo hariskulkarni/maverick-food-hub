@@ -38,7 +38,7 @@ export default async function PlatformRestaurantsPage({ searchParams }: { search
       select: {
         id: true, name: true, status: true, approvedAt: true, tagline: true, cuisine: true, logoUrl: true, coverImageUrl: true, commissionPct: true, createdAt: true,
         owner: { select: { name: true, email: true, emailConfirmation: { select: { confirmedAt: true } } } },
-        branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true } },
+        branches: { select: { name: true, isActive: true, fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiCheckedOn: true } },
         _count: { select: { branches: true, children: true } }
       },
       // sortOrder = curated sequence (super-admin drag-and-drop); status keeps

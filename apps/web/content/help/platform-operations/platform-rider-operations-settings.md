@@ -13,9 +13,9 @@ Every save takes effect straight away for all riders and is recorded in **Access
 
 ## KYC gate (default: on)
 
-When on, a rider can only go online, claim an order from the pool, accept a batch invitation or be assigned by a restaurant when all four required documents are **approved** and **not expired**: an identity document (Aadhaar or PAN), driving licence, vehicle RC and vehicle insurance.
+When on, a rider can only go online, claim an order from the pool, accept a batch invitation or be assigned by a restaurant when all four required documents are **approved** and **not expired**: an identity document (Aadhaar or PAN), driving licence, vehicle RC and vehicle insurance. A rider with a bicycle only needs the identity document.
 
-- Ask riders to renew before the expiry date. The nightly check marks a document **Expired** on the first night after its date, and an expired document does not count.
+- Ask riders to renew before the expiry date. The nightly check marks a document **Expired** on the first night after its date, and an expired document does not count. There are no extra days. An order that the rider already has can always be finished.
 - **A document is missing or rejected**: a rider who is already online stays online but gets no new orders. After going offline, they can't go online again until their documents are approved.
 - **A document expires**: the nightly check takes the rider offline. It also texts them which document to renew, when text messages other than login codes are switched on.
 

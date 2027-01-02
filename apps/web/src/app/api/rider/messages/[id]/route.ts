@@ -37,7 +37,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await auth();
+  const session = await auth({ paused: true });
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
 
   const profile = await prisma.riderProfile.findUnique({
@@ -72,7 +72,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await auth();
+  const session = await auth({ paused: true });
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
 
   const profile = await prisma.riderProfile.findUnique({

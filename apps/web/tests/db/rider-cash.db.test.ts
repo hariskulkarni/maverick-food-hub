@@ -13,7 +13,7 @@ vi.mock('@/server/api-auth', () => ({
 }));
 vi.mock('@/server/tenancy', () => ({ requireSuperAdmin: async () => session }));
 vi.mock('@/server/notifications', () => ({ notify: { sms: async () => ({}), email: async () => ({}), whatsapp: async () => ({}) } }));
-vi.mock('@/server/rider-push', () => ({ sendOrderLostPush: async () => {}, notifyRidersOfNewOrder: async () => {}, sendBatchInvitationPush: async () => {}, sendAssignmentPush: async () => {} }));
+vi.mock('@/server/rider-push', () => ({ sendOrderLostPush: async () => {}, sendStaffMessagePush: async () => {}, notifyRidersOfNewOrder: async () => {}, sendBatchInvitationPush: async () => {}, sendAssignmentPush: async () => {} }));
 vi.mock('@/server/realtime', () => ({ publish: () => {} }));
 vi.mock('@/server/platform-settings', () => ({
   getRiderKycGate: async () => false,
@@ -228,7 +228,7 @@ describe('bonuses are part of the earnings', () => {
     const target = await prisma.riderIncentive.create({ data: { title: 'First run', period: 'DAILY', targetDeliveries: 1, bonusAmount: 60 } });
     await applyIncentivesForDelivery(profile.id);
     await prisma.riderIncentive.delete({ where: { id: target.id } }); // the bonus was paid all the same
-    expect((await adjust(req({ earningsBonus: -15, bonusReason: 'x' }), at(profile.id))).status).toBe(200);
+    expect((await adjust(req({ earningsBonus: -15, bonusReason: 'Paid twice' }), at(profile.id))).status).toBe(200);
 
     const referee = await makeRider({ approved: false });
     const phone = '9' + String(Date.now()).slice(-9);

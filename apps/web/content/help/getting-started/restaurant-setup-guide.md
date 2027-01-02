@@ -16,7 +16,7 @@ The first time an admin opens the dashboard of a restaurant with no orders yet, 
 ## The ten steps
 
 1. **Business profile & branding** – name, contact, logo and colours, with a live storefront preview. *Required.*
-2. **Legal & compliance** – the FSSAI licence for each branch (14-digit number, **Licence type** and **Valid until**), plus optional GSTIN, PAN and legal name. *Required.*
+2. **Legal & compliance** – the FSSAI licence for each branch (14-digit number, **Licence type** and **Valid until**, or **No end date** with the day you saw it as active on FoSCoS), plus optional GSTIN, PAN and legal name. *Required.*
 3. **Branch & opening hours** – address, map pin (paste your address, a Google Maps link or coordinates in **Find your entrance**) and weekly hours. Presets such as **11:00–23:00 daily** and **Copy to all days** save typing. *Required.*
 4. **Menu** – **Start from a template** (North Indian, South Indian, Chinese, Café / Bakery or Pizza – editable samples), **Import a spreadsheet**, or **Add dishes one by one**. You need at least one available dish to continue. *Required.*
 5. **Delivery zones & fees** – pick a preset such as **3 km, flat ₹30** and tap **Create this zone**. Every branch needs a delivery area to continue. *Required.*

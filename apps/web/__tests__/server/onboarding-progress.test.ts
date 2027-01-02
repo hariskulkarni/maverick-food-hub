@@ -8,7 +8,7 @@ vi.mock('@/server/db', () => ({
   prisma: {
     onboardingProgress: { findUnique: vi.fn(async () => row), upsert: (a: any) => upsert(a), update: (a: any) => update(a) },
     restaurant: { updateMany: vi.fn(async () => ({ count: 0 })), findUnique: vi.fn(async () => ({ name: 'Spice Garden', contactPhone: readinessReady ? '9876543210' : null, logoUrl: null, gstin: null, ownerUserId: 'o' })) },
-    branch: { findMany: vi.fn(async () => [{ id: 'b1', name: 'Main', line1: 'x', city: 'y', postalCode: '560034', latitude: 12.9, longitude: 77.6, serviceRadiusKm: 5, fssaiLicenseNumber: '10020042007183', fssaiExpiresOn: null, hours: [{ openMin: 600, closeMin: 1300 }], _count: { deliveryZones: 0 } }]) },
+    branch: { findMany: vi.fn(async () => [{ id: 'b1', name: 'Main', line1: 'x', city: 'y', postalCode: '560034', latitude: 12.9, longitude: 77.6, serviceRadiusKm: 5, fssaiLicenseNumber: '10020042007183', fssaiExpiresOn: new Date('2099-01-31'), fssaiCheckedOn: null, hours: [{ openMin: 600, closeMin: 1300 }], _count: { deliveryZones: 0 } }]) },
     menuItem: { count: vi.fn(async () => 4) },
     restaurantUser: { count: vi.fn(async () => 0) },
     qrCode: { findFirst: vi.fn(async () => null) },

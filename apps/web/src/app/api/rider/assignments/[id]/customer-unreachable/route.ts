@@ -15,7 +15,7 @@
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { transitionOrder, OrderTransitionError } from '@/server/orders';
 import { pushCustomerUnreachableToStaff } from '@/server/push/staff-orders';
@@ -28,7 +28,7 @@ const Body = z.object({ note: z.string().trim().max(500).optional() });
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
   const a = await prisma.riderAssignment.findUnique({ where: { id } });
   if (!a || !profile || a.riderId !== profile.id) return new Response('Not found', { status: 404 });

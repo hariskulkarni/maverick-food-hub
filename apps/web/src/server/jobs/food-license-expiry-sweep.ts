@@ -6,6 +6,8 @@
  * SMS) via sendLicenseExpiryAlert. That sender debounces per branch so a branch
  * sitting in the window is reminded at most once every ~3 days, not daily.
  *
+ * A licence without an end date has nothing to remind of.
+ *
  * Triggered from /api/platform/jobs/food-license-expiry/run on a daily cron
  * (or on demand from the super-admin dashboard). Mirrors the KYC expiry sweep.
  */
@@ -45,7 +47,7 @@ export async function runFoodLicenseExpirySweep(now: Date = new Date()): Promise
   let notified = 0;
 
   for (const b of due) {
-    const status = licenseStatus(b.fssaiExpiresOn, Boolean(b.fssaiLicenseNumber), now);
+    const status = licenseStatus(b.fssaiExpiresOn, Boolean(b.fssaiLicenseNumber), null, now);
     if (status.state !== 'expiring' && status.state !== 'expired') continue;
     if (status.state === 'expired') expired++;
     else expiring++;

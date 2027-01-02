@@ -8,20 +8,21 @@
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { audit } from '@/server/audit';
 import { clientIp } from '@/server/http/client-ip';
+import { asLocale } from '@/i18n/locale';
 import { ACCEPTED_VERSIONS, RIDER_AGREEMENT, RIDER_AGREEMENT_APPROVED } from '@/lib/rider-consent';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const Body = z.object({ kind: z.enum(['kyc', 'location', 'agreement']), version: z.string().max(40) });
+const Body = z.object({ kind: z.enum(['kyc', 'location', 'agreement']), version: z.string().max(40), language: z.enum(['en', 'te']).optional() });
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   if (!RIDER_AGREEMENT_APPROVED) return Response.json({ agreement: null }, { headers: { 'Cache-Control': 'no-store' } });
   const profile = await prisma.riderProfile.findUnique({
     where: { userId: session.user.id },
@@ -36,7 +37,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'kind and version are required' }, { status: 400 });
   const { kind, version } = parsed.data;
@@ -44,12 +45,15 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'This notice has changed. Reload and read the new one.' }, { status: 409 });
   }
   const at = new Date();
+  // The app does not send the language it showed: it is the one in the rider's preferences.
+  const language = kind !== 'agreement' ? undefined : parsed.data.language
+    ?? asLocale((await prisma.riderPreferences.findFirst({ where: { rider: { userId: session.user.id } }, select: { preferredLanguage: true } }))?.preferredLanguage);
   const profile = await prisma.riderProfile.update({
     where: { userId: session.user.id },
     data:
       kind === 'kyc' ? { kycConsentVersion: version, kycConsentAt: at }
       : kind === 'location' ? { locationConsentVersion: version, locationConsentAt: at }
-      : { agreementVersion: version, agreementAt: at },
+      : { agreementVersion: version, agreementAt: at, agreementLanguage: language },
     select: { id: true },
   });
   await audit('rider.consent', {
@@ -57,7 +61,7 @@ export async function POST(req: NextRequest) {
     actorRole: 'RIDER',
     entityType: 'RiderProfile',
     entityId: profile.id,
-    after: { kind, version, at: at.toISOString() },
+    after: { kind, version, language, at: at.toISOString() },
     ipAddress: clientIp(req.headers) ?? null,
     userAgent: req.headers.get('user-agent'),
   });

@@ -7,7 +7,11 @@ export interface RiderMe {
   lastSeenAt: string | null;
   riderType: 'FLEET' | 'DEDICATED';
   dedicatedRestaurant: { id: string; name: string } | null;
+  /** A restaurant that asks this rider to ride only for it. */
+  dedicatedAskedBy?: { id: string; name: string } | null;
   avatarUrl: string | null;
+  /** Absent when nothing is asked. */
+  agreement?: { version: string; accepted: boolean };
 }
 
 export interface Assignment {
@@ -55,6 +59,11 @@ export interface PayoutsResponse {
   lifetimeEarnings: number;
   totalPaidOut: number;
   payouts: Payout[];
+}
+
+export interface CashResponse {
+  cashInHand: number;
+  collections: { id: string; orderCode: string; receipt: { amount: number; at: string; takenBy: string } | null }[];
 }
 
 export interface Incentive {

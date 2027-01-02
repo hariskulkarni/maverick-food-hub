@@ -3,9 +3,10 @@ import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { riderExtraCredits } from '@/server/rider-payments';
+import { tripLabel } from '@/server/rider-trip-pay';
 
 export const GET = reportRoute(async (req: NextRequest) => {
-  const session = await auth();
+  const session = await auth({ paused: true });
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id } });
   if (!profile) return new Response('No rider profile', { status: 404 });
@@ -23,6 +24,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
     select: {
       deliveredAt: true,
       cancelPaidAt: true,
+      failedTripPay: true,
       baseEarningsAmt: true,
       bonusAmt: true,
       tipAmt: true,
@@ -42,7 +44,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
       ? Number(cod.amountCollected ?? cod.amountToCollect)
       : 0;
     return [
-      a.cancelPaidAt ? `${a.order.code} (cancelled)` : a.order.code,
+      tripLabel(a),
       (a.deliveredAt ?? a.cancelPaidAt)?.toISOString() ?? '',
       Number(a.baseEarningsAmt).toFixed(2),
       Number(a.bonusAmt).toFixed(2),

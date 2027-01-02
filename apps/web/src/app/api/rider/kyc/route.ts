@@ -13,7 +13,7 @@
  *   file        — Blob (jpg/png/webp/pdf, ≤ 8 MB)
  */
 import { NextRequest } from 'next/server';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { storage } from '@/server/storage';
 import { audit } from '@/server/audit';
@@ -29,7 +29,7 @@ import {
 } from '@/server/kyc';
 import { log } from '@/server/log';
 import { KycDocumentType } from '@prisma/client';
-import { IDENTITY_KYC_TYPES, REQUIRED_KYC_TYPES, riderKycGate, kycTypeLabel } from '@/server/rider-kyc-gate';
+import { IDENTITY_KYC_TYPES, REQUIRED_KYC_TYPES, riderKycGate, kycTypeLabel, kycTypeNeeded } from '@/server/rider-kyc-gate';
 import { RIDER_CONSENT } from '@/lib/rider-consent';
 import { removeKycFile } from '@/server/rider-deletion';
 import { clientIp as resolveClientIp } from '@/server/http/client-ip';
@@ -59,6 +59,7 @@ async function resolveRider(userId: string) {
     select: {
       id: true,
       userId: true,
+      vehicleType: true,
       kycConsentVersion: true,
       kycConsentAt: true,
       user: { select: { name: true } }
@@ -68,7 +69,7 @@ async function resolveRider(userId: string) {
 
 export async function GET(_req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await resolveRider(session.user.id);
   if (!profile) return new Response('No rider profile', { status: 404 });
@@ -82,7 +83,7 @@ export async function GET(_req: NextRequest) {
     documents: docs.map(toPublicDoc),
     summary,
     // Drives the rider app's KYC upload screen (P1-14).
-    requirements: KYC_REQUIREMENTS.map((r) => ({ ...r, required: REQUIRED_KYC_TYPES.includes(r.type) && !IDENTITY_KYC_TYPES.includes(r.type) })),
+    requirements: KYC_REQUIREMENTS.filter((r) => kycTypeNeeded(r.type, profile.vehicleType)).map((r) => ({ ...r, required: REQUIRED_KYC_TYPES.includes(r.type) && !IDENTITY_KYC_TYPES.includes(r.type) })),
     // The notice to accept before the first upload (POST /api/rider/consent).
     consent: { ...RIDER_CONSENT.kyc, acceptedAt: profile.kycConsentVersion === RIDER_CONSENT.kyc.version ? profile.kycConsentAt : null },
     accept: [...ALLOWED_MIME].filter((m) => m !== 'image/jpg'),
@@ -93,7 +94,7 @@ export async function GET(_req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   const profile = await resolveRider(session.user.id);
   if (!profile) return new Response('No rider profile', { status: 404 });

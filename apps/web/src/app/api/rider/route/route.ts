@@ -1,6 +1,6 @@
 /** POST /api/rider/route { assignmentId, lat, lng } -> RoutePlan to the next stop of the rider's own order, and before pickup also `onward` to the customer. The server picks the stop. A body, so the rider's position stays out of access logs. */
 import { z } from 'zod';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { planRoute } from '@/server/geo/plan';
 import { IndiaPoint, privateJson, tooMany } from '@/server/geo/request';
@@ -13,7 +13,7 @@ const Body = IndiaPoint.and(z.object({ assignmentId: z.string().min(1).max(64) }
 
 export async function POST(req: Request) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   const limited = await tooMany(req, 'rider-route', session.user.id, 30);
   if (limited) return limited;
   const body = Body.safeParse(await req.json().catch(() => null));

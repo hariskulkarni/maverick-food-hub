@@ -17,7 +17,7 @@ import { audit } from '../audit';
 import { notify } from '../notifications';
 import { brand } from '@/lib/brand';
 import { istStartOfDay } from '@/lib/ist';
-import { kycTypeLabel, riderKycGate } from '../rider-kyc-gate';
+import { kycTypeLabel, kycTypeNeeded, riderKycGate } from '../rider-kyc-gate';
 import { log } from '../log';
 import { recordStatusEvents } from '../rider-insights/status-events';
 
@@ -63,7 +63,7 @@ export async function runKycExpirySweep(now: Date = new Date()): Promise<{
       const gate = await riderKycGate(riderId, now);
       const rider = await prisma.riderProfile.findUnique({
         where: { id: riderId },
-        select: { isOnline: true, user: { select: { id: true, phone: true } } }
+        select: { isOnline: true, vehicleType: true, user: { select: { id: true, phone: true } } }
       });
       if (!rider) continue;
       if (gate.enforced && !gate.canGoOnline && rider.isOnline) {
@@ -71,8 +71,8 @@ export async function runKycExpirySweep(now: Date = new Date()): Promise<{
         await recordStatusEvents([{ riderId, type: 'OFFLINE', source: 'kyc_expiry', at: now }]);
         ridersTakenOffline++;
       }
-      const expiredTypes = due.filter((d) => d.riderId === riderId).map((d) => kycTypeLabel(d.type));
-      if (rider.user.phone) {
+      const expiredTypes = due.filter((d) => d.riderId === riderId && kycTypeNeeded(d.type, rider.vehicleType)).map((d) => kycTypeLabel(d.type));
+      if (rider.user.phone && expiredTypes.length > 0) {
         await notify.sms({
           to: rider.user.phone,
           userId: rider.user.id,
@@ -92,11 +92,11 @@ export async function runKycExpirySweep(now: Date = new Date()): Promise<{
     const to = new Date(from.getTime() + DAY_MS);
     const soon = await prisma.riderKycDocument.findMany({
       where: { status: 'APPROVED', expiresOn: { gte: from, lt: to } },
-      select: { id: true, type: true, rider: { select: { user: { select: { id: true, phone: true } } } } }
+      select: { id: true, type: true, rider: { select: { vehicleType: true, user: { select: { id: true, phone: true } } } } }
     });
     for (const d of soon) {
       const user = d.rider.user;
-      if (!user.phone) continue;
+      if (!user.phone || !kycTypeNeeded(d.type, d.rider.vehicleType)) continue;
       try {
         const already = await prisma.notificationLog.count({
           where: { userId: user.id, template: 'rider.kyc.expiring', createdAt: { gte: today }, body: { contains: kycTypeLabel(d.type) } }

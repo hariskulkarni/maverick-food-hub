@@ -29,7 +29,7 @@ Use this only when there is no way to finish the delivery.
 3. If you pick **Other**, write a note of at least 5 characters.
 4. Tap **Mark failed**.
 
-Flavrly support is alerted. If the customer paid online, a refund is started. A delivery you mark failed adds nothing to your earnings.
+Flavrly support is alerted. If the customer paid online, a refund is started. The Flavrly team then checks what happened. If it was not your fault, for example the customer could not be reached, the address was wrong or the order was refused, you get the full amount fixed for the order. If it was your fault, there is no pay. You get a message either way.
 
 ## Good to know
 

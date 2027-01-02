@@ -18,7 +18,7 @@ The web portal and the app are separate sign-ins. Signing out of one does not si
 ## What you can do
 
 - **Home**: today, this week, lifetime earnings, rating and your current delivery.
-- **Earnings**: earnings, incentives, withdrawals and their history. **Statement (CSV)** downloads a file you can open in a spreadsheet.
+- **Earnings**: earnings, incentives, withdrawals and their history, and receipts for cash you handed in. **Statement (CSV)** downloads a file you can open in a spreadsheet.
 - **Documents**: upload KYC documents and see their status.
 - **Shifts**: book and cancel shifts.
 - **Training**: take lessons and quizzes.
@@ -36,7 +36,7 @@ The website never shares your location. Only the app does, while you are online.
 - Starting and completing a shift
 - SOS and sharing your live trip
 - Messages and support tickets
-- Cash in Hand, Demand Map, My Tier, Refer & Earn and Delivery Preferences
+- The full Cash in Hand list, Demand Map, My Tier, Refer & Earn and Delivery Preferences
 
 ## Check your rider application
 

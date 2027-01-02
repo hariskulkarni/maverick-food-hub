@@ -17,7 +17,7 @@ The form has five steps:
 
 1. **Account** – your name, email and a password of at least 12 characters. You will sign in with this email after approval.
 2. **Identity** – restaurant name, cuisine, tagline, description, contact email and phone, plus a logo and cover image.
-3. **Location** – branch name, address, city, PIN code, optional latitude and longitude, your 14-digit FSSAI number with its expiry date, and your operating hours for each day.
+3. **Location** – branch name, address, city, PIN code, optional latitude and longitude, your 14-digit FSSAI number with its expiry date (or **No end date** and the day you saw it as active on FoSCoS), and your operating hours for each day.
 4. **First menu** – add at least one signature dish (name, price, veg or non-veg, photo). You can add the full menu after approval.
 5. **Submit** – review everything, check the commission, accept the partner terms and tap **Submit for approval**.
 

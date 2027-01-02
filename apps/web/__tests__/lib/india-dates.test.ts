@@ -86,8 +86,8 @@ describe('a machine outside India', () => {
   });
 
   it('counts licence days from the India day', () => {
-    expect(licenseStatus('2026-12-29', true, lateEvening).daysLeft).toBe(0);
-    expect(licenseStatus('2026-12-28', true, lateEvening).state).toBe('expired');
+    expect(licenseStatus('2026-12-29', true, null, lateEvening).daysLeft).toBe(0);
+    expect(licenseStatus('2026-12-28', true, null, lateEvening).state).toBe('expired');
   });
 
   it('counts a weekend order by the India weekend, and keeps a streak saved with the older Saturday key', () => {

@@ -25,7 +25,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!r.ok) return Response.json({ error: r.error }, { status: r.status });
   await audit('rider.deletion.complete', {
     actorId: gate.user.id, actorRole: gate.user.role, entityType: 'RiderProfile', entityId: id,
-    after: { requestedAt: profile.deletionRequestedAt, filesLeft: r.filesLeft }, ipAddress: clientIp(req.headers) ?? null,
+    after: { requestedAt: profile.deletionRequestedAt, filesLeft: r.filesLeft, openCases: r.openCases }, ipAddress: clientIp(req.headers) ?? null,
   });
   return Response.json(r);
 }

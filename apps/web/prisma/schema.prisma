@@ -667,6 +667,11 @@ model RiderApplication {
   phone          String                 @unique
   vehicleType    String                 @default("BIKE")
   vehicleNumber  String?
+  dateOfBirth    DateTime?              @db.Date
+  // The rider agreement accepted at sign-up (lib/rider-consent.ts); copied to the rider on approval.
+  agreementVersion  String?
+  agreementAt       DateTime?
+  agreementLanguage String?
   preferredZone  String?
   notes          String?
   status         RiderApplicationStatus @default(PENDING)
@@ -817,7 +822,8 @@ model Branch {
   fssaiLicenseAddress  String? // premises address as printed on the licence
   fssaiIssuedOn        DateTime?
   fssaiRenewedOn       DateTime?
-  fssaiExpiresOn       DateTime?
+  fssaiExpiresOn       DateTime? // null: no end date, valid only with fssaiCheckedOn
+  fssaiCheckedOn       DateTime? // the day somebody saw it as active on FoSCoS; who is in the audit log
   fssaiLicenseImageUrl String? // uploaded photo/scan of the certificate
   fssaiLicenseNotes    String? // free-text (kind of business, remarks, etc.)
 
@@ -2304,6 +2310,7 @@ model RiderProfile {
   // Fleet vs. restaurant-dedicated. DEDICATED riders carry `dedicatedRestaurantId`.
   riderType             RiderType @default(FLEET)
   dedicatedRestaurantId String? // set when riderType = DEDICATED
+  dedicatedAskedRestaurantId String? // restaurant that asked; the rider has not answered yet
   vehicleType           String    @default("BIKE")
   vehicleNumber         String?
   isOnline              Boolean   @default(false)
@@ -2329,6 +2336,10 @@ model RiderProfile {
   locationConsentAt      DateTime?
   agreementVersion       String?
   agreementAt            DateTime?
+  agreementLanguage      String?
+  // Equal to User.suspendedAt: the suspension is only a pause of rider work, and the rider may still sign in
+  // (server/active-rider.ts isPausedRider). Any other suspension locks the account.
+  pausedAt               DateTime?
   // Rider asked for the account and documents to be deleted.
   deletionRequestedAt    DateTime?
   createdAt             DateTime  @default(now())
@@ -2341,6 +2352,7 @@ model RiderProfile {
   pings               DeliveryLocationPing[]
   codCollections      CodCollection[]
   kycDocuments        RiderKycDocument[]
+  birthDate           RiderBirthDate?
   payoutOverrides     RiderPayoutOverride[]
 
   // Competitor-feature bundles (2026-05-14)
@@ -2387,7 +2399,8 @@ model RiderAssignment {
   acceptedAt       DateTime?
   pickedUpAt       DateTime?
   deliveredAt      DateTime?
-  cancelPaidAt     DateTime? // order cancelled after pickup: earningsAmt holds the cancellation pay
+  cancelPaidAt     DateTime? // paid without a hand-over: cancelled after pickup, or failed and not the rider's fault
+  failedTripPay    String? // staff decision on a trip that failed after pickup: PAID | RIDER_FAULT
   // Earnings breakdown set by super-admin DeliveryPayoutRule + customer tip
   baseEarningsAmt  Decimal          @default(0.00) @db.Decimal(10, 2)
   bonusAmt         Decimal          @default(0.00) @db.Decimal(10, 2) // peak/rain/incentive
@@ -3277,6 +3290,15 @@ enum KycDocumentStatus {
 /// row or move the old one to a history table — for Phase 1 we overwrite and
 /// rely on AuditLog for the trail. Sensitive numbers are encrypted at rest;
 /// only the last 4 chars are stored in plaintext for masked UI display.
+/// Own table, so that no list which loads a whole rider can carry it.
+model RiderBirthDate {
+  riderId     String   @id
+  dateOfBirth DateTime @db.Date
+  updatedAt   DateTime @updatedAt
+
+  rider RiderProfile @relation(fields: [riderId], references: [id], onDelete: Cascade)
+}
+
 model RiderKycDocument {
   id      String            @id @default(cuid())
   riderId String

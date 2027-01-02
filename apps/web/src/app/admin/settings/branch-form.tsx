@@ -20,6 +20,7 @@ const BranchLocationPicker = dynamic(
 import { ImageUploader } from '@/components/image-uploader';
 import { minutesToTime, timeToMinutes } from '../onboarding/parts';
 import { Field } from './field';
+import { FssaiValidity } from '@/components/fssai-validity';
 import { licenseStatus, licenseStatusLabel } from '@/server/food-license';
 
 interface Hours { dayOfWeek: number; openMin: number; closeMin: number }
@@ -51,6 +52,7 @@ interface Branch {
   fssaiIssuedOn?: string | null;
   fssaiRenewedOn?: string | null;
   fssaiExpiresOn?: string | null;
+  fssaiCheckedOn?: string | null;
   fssaiLicenseImageUrl?: string | null;
   fssaiLicenseNotes?: string | null;
 }
@@ -90,6 +92,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
     fssaiIssuedOn: toDateInput(branch.fssaiIssuedOn),
     fssaiRenewedOn: toDateInput(branch.fssaiRenewedOn),
     fssaiExpiresOn: toDateInput(branch.fssaiExpiresOn),
+    fssaiCheckedOn: toDateInput(branch.fssaiCheckedOn),
     fssaiLicenseImageUrl: branch.fssaiLicenseImageUrl ?? (null as string | null),
     fssaiLicenseNotes: branch.fssaiLicenseNotes ?? ''
   });
@@ -173,7 +176,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
         </Field>
         <Field label="Phone">
           <Input value={f.phone} onChange={(e) => set('phone', e.target.value)} />
-          <p className="text-[11px] text-muted-foreground">This location’s direct line (per branch). The number for the whole restaurant is under Branding → Contact phone.</p>
+          <p className="text-[11px] text-muted-foreground">This location’s direct line (per branch). Customers see it on your page and can call it. The number for the whole restaurant is under Branding → Contact phone.</p>
         </Field>
         <Field label="Address" className="md:col-span-2">
           <Input value={f.line1} onChange={(e) => set('line1', e.target.value)} />
@@ -324,7 +327,7 @@ function FoodLicenseSection({
   f: any;
   set: (k: any, v: any) => void;
 }) {
-  const status = licenseStatus(f.fssaiExpiresOn || null, Boolean(f.fssaiLicenseNumber));
+  const status = licenseStatus(f.fssaiExpiresOn || null, Boolean(f.fssaiLicenseNumber), f.fssaiCheckedOn);
   const pill =
     status.state === 'expired'
       ? 'bg-destructive/10 text-destructive border-destructive/30'
@@ -351,7 +354,7 @@ function FoodLicenseSection({
         <Field label="Licence number">
           <Input
             value={f.fssaiLicenseNumber}
-            onChange={(e) => set('fssaiLicenseNumber', e.target.value)}
+            onChange={(e) => { set('fssaiLicenseNumber', e.target.value); set('fssaiCheckedOn', ''); }}
             placeholder="e.g. 10118007000780"
             inputMode="numeric"
           />
@@ -386,7 +389,8 @@ function FoodLicenseSection({
           <Input type="date" value={f.fssaiRenewedOn} onChange={(e) => set('fssaiRenewedOn', e.target.value)} />
         </Field>
         <Field label="Expires on" className="md:col-span-2">
-          <Input type="date" value={f.fssaiExpiresOn} onChange={(e) => set('fssaiExpiresOn', e.target.value)} />
+          <FssaiValidity label="Expires on" fssaiExpiresOn={f.fssaiExpiresOn} fssaiCheckedOn={f.fssaiCheckedOn}
+            onChange={(d) => { set('fssaiExpiresOn', d.fssaiExpiresOn); set('fssaiCheckedOn', d.fssaiCheckedOn); }} />
           <p className="text-[11px] text-muted-foreground">
             We&apos;ll alert you (in-app, email &amp; SMS) starting 30 days before this date.
           </p>

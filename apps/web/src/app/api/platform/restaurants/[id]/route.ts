@@ -43,7 +43,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       branches: {
         select: {
           id: true, name: true, line1: true, city: true, postalCode: true, serviceRadiusKm: true, taxRatePct: true, isActive: true,
-          fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiLicenseImageUrl: true,
+          fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiCheckedOn: true, fssaiLicenseImageUrl: true,
           _count: { select: { menuItems: true, orders: { where: REVENUE_ORDER } } }
         }
       },

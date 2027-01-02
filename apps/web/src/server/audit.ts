@@ -21,7 +21,7 @@ export type AuditAction =
   | 'restaurant.wizard.create'
   // Riders
   | 'rider.approve' | 'rider.reject' | 'rider.suspend' | 'rider.reinstate'
-  | 'rider.earnings.adjust' | 'rider.location.override'
+  | 'rider.earnings.adjust' | 'rider.failed_trip.pay' | 'rider.failed_trip.fault' | 'rider.dedicated.answer' | 'rider.location.override'
   | 'rider.insights.export'
   // Someone opened a rider's route, or their phone history
   | 'rider.trail.view' | 'rider.device_history.view'

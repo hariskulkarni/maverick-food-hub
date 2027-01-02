@@ -32,10 +32,12 @@ interface PayoutRow {
   note: string | null;
   requestedAt: string;
   processedAt: string | null;
+  /** Still open after the 3 working days riders are promised. */
+  late: boolean;
   rider: { name: string | null; phone: string | null };
 }
 
-const STATUS_FILTERS = ['ALL', 'REQUESTED', 'PAID', 'FAILED'] as const;
+const STATUS_FILTERS = ['ALL', 'LATE', 'REQUESTED', 'PAID', 'FAILED'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {
@@ -44,7 +46,7 @@ export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {
   const [settle, setSettle] = useState<{ row: PayoutRow; target: 'PAID' | 'FAILED' } | null>(null);
 
   const rows = useMemo(
-    () => (status === 'ALL' ? initial : initial.filter((r) => r.status === status)),
+    () => (status === 'ALL' ? initial : status === 'LATE' ? initial.filter((r) => r.late) : initial.filter((r) => r.status === status)),
     [initial, status]
   );
 
@@ -62,7 +64,7 @@ export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {
                   status === s ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-accent text-muted-foreground'
                 }`}
               >
-                {s === 'ALL' ? 'All' : prettyStatus(s as PayoutStatus)}
+                {s === 'ALL' ? 'All' : s === 'LATE' ? `Late (${initial.filter((r) => r.late).length})` : prettyStatus(s as PayoutStatus)}
               </button>
             ))}
             <span className="text-xs text-muted-foreground ml-3">{rows.length} row{rows.length === 1 ? '' : 's'}</span>
@@ -103,6 +105,7 @@ export function RiderPayoutsClient({ initial }: { initial: PayoutRow[] }) {
                       <td className="px-4 py-3"><StatusPill status={r.status} /></td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {new Date(r.requestedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
+                        {r.late && <div className="font-medium text-destructive">Older than 3 working days</div>}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {r.processedAt ? new Date(r.processedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—'}

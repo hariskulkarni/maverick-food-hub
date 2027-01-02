@@ -17,7 +17,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function rider() {
-  const session = await auth();
+  const session = await auth({ paused: true });
   if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id }, select: { id: true, deletionRequestedAt: true } });
   if (!profile) return new Response('No rider profile', { status: 404 });

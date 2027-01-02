@@ -27,6 +27,7 @@ import { GET as pool } from '@/app/api/rider/pool/route';
 import { POST as withdraw } from '@/app/api/rider/payouts/route';
 import { POST as reassign } from '@/app/api/admin/orders/[id]/reassign/route';
 import { assignRider, suggestRiders, RiderAssignError } from '@/server/rider-allocator';
+import { RIDER_AGREEMENT } from '@/lib/rider-consent';
 import { createTestAccount } from '@/server/test-accounts';
 import { approveAllKyc, makeOrder, makeRestaurant, makeRider } from './rider-fixtures';
 
@@ -40,7 +41,7 @@ async function testRider() {
   const phone = `+9185${String(Date.now()).slice(-6)}${String(seq++).padStart(2, '0')}`;
   const r = await createTestAccount(phone, undefined, 'RIDER');
   if (!r.ok) throw new Error(r.message);
-  const profile = await prisma.riderProfile.update({ where: { userId: r.userId }, data: { isOnline: true } });
+  const profile = await prisma.riderProfile.update({ where: { userId: r.userId }, data: { isOnline: true, agreementVersion: RIDER_AGREEMENT.version } });
   return { userId: r.userId, profile };
 }
 

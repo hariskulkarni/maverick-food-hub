@@ -7,7 +7,8 @@
  *     DEDICATED_FIRST. Saves via PATCH /api/admin/dispatch-mode.
  *   • Roster table — name, phone, online status, rating, deliveries, vehicle.
  *     Each row has a confirmed "Remove" (un-dedicate → FLEET).
- *   • Add dedicated rider — phone input → POST /api/admin/dedicated-riders.
+ *   • Add dedicated rider — phone input → POST /api/admin/dedicated-riders asks
+ *     the rider, who joins the roster only after saying yes.
  *     Surfaces the API's specific error (not found / not approved / dedicated
  *     elsewhere).
  */
@@ -55,6 +56,12 @@ interface Rider {
   restaurantName?: string | null;
 }
 
+/** A rider who was asked and has not answered. */
+interface Asked {
+  id: string;
+  name: string | null;
+}
+
 interface Dispatch {
   riderDispatchMode: DispatchMode;
   fleetFallbackMinutes: number;
@@ -84,10 +91,12 @@ const MODE_OPTIONS: { value: DispatchMode; label: string; description: string }[
 export function DedicatedRidersClient({
   initialRiders,
   initialDispatch,
+  initialAsked,
   isGroup = false
 }: {
   initialRiders: Rider[];
   initialDispatch: Dispatch;
+  initialAsked: Asked[];
   /** True when the active restaurant is a group parent — riders span the group. */
   isGroup?: boolean;
 }) {
@@ -96,7 +105,7 @@ export function DedicatedRidersClient({
   return (
     <div className="space-y-6">
       <DispatchModeCard initial={initialDispatch} />
-      <RosterCard riders={riders} setRiders={setRiders} isGroup={isGroup} />
+      <RosterCard riders={riders} setRiders={setRiders} initialAsked={initialAsked} isGroup={isGroup} />
     </div>
   );
 }
@@ -220,13 +229,16 @@ function DispatchModeCard({ initial }: { initial: Dispatch }) {
 function RosterCard({
   riders,
   setRiders,
+  initialAsked,
   isGroup
 }: {
   riders: Rider[];
   setRiders: React.Dispatch<React.SetStateAction<Rider[]>>;
+  initialAsked: Asked[];
   isGroup: boolean;
 }) {
   const [addOpen, setAddOpen] = useState(false);
+  const [asked, setAsked] = useState(initialAsked);
   const [removing, setRemoving] = useState<Rider | null>(null);
 
   return (
@@ -251,11 +263,17 @@ function RosterCard({
         </Button>
       </div>
 
+      {asked.length > 0 && (
+        <p role="status" className="rounded-lg border bg-muted/30 p-3 text-sm">
+          Waiting for an answer from: {asked.map((a) => a.name ?? '—').join(', ')}
+        </p>
+      )}
+
       {riders.length === 0 ? (
         <EmptyState
           icon={Bike}
           title="No dedicated riders yet"
-          description="Add an approved platform rider by phone number to dedicate them to your restaurant."
+          description="Ask one of your riders by phone number to ride only for your restaurant. The rider has to agree."
           action={
             <Button onClick={() => setAddOpen(true)} size="sm">
               <Plus className="size-4" />
@@ -334,7 +352,7 @@ function RosterCard({
       <AddRiderDialog
         open={addOpen}
         onOpenChange={setAddOpen}
-        onAdded={(rider) => setRiders((prev) => [rider, ...prev.filter((p) => p.id !== rider.id)])}
+        onAsked={(rider) => setAsked((prev) => [...prev.filter((p) => p.id !== rider.id), rider])}
       />
       <RemoveRiderDialog
         rider={removing}
@@ -353,11 +371,11 @@ function RosterCard({
 function AddRiderDialog({
   open,
   onOpenChange,
-  onAdded
+  onAsked
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onAdded: (r: Rider) => void;
+  onAsked: (r: Asked) => void;
 }) {
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -387,8 +405,9 @@ function AddRiderDialog({
         setError(j?.error ?? `Could not add rider (HTTP ${r.status}).`);
         return;
       }
-      toast.success(`${j.rider?.name ?? 'Rider'} is now dedicated to your restaurant.`);
-      onAdded(j.rider);
+      toast.success(`We asked ${j.asked.name ?? 'the rider'}. They join your list after they say yes at flavrly.in/rider.`);
+      if (!j.riderTold) toast.warning('The message to the rider could not be sent. Please call the rider.');
+      onAsked(j.asked);
       onOpenChange(false);
       reset();
     } catch (e: any) {
@@ -410,8 +429,8 @@ function AddRiderDialog({
         <DialogHeader>
           <DialogTitle>Add dedicated rider</DialogTitle>
           <DialogDescription>
-            Enter the phone number of an approved platform rider. They’ll be moved from the platform fleet to
-            your restaurant’s dedicated roster.
+            Enter the phone number of an approved rider of your restaurant. We ask the rider first. They ride only
+            for you after they say yes at flavrly.in/rider.
           </DialogDescription>
         </DialogHeader>
 

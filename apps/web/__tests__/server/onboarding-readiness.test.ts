@@ -15,7 +15,7 @@ import { loadReadinessSnapshot } from '@/server/onboarding';
 const goodBranch = {
   id: 'b1', name: 'Koramangala', line1: '12, 80 Feet Rd', city: 'Bengaluru', postalCode: '560034',
   latitude: 12.93, longitude: 77.62, serviceRadiusKm: 5, fssaiLicenseNumber: '10020042007183',
-  fssaiExpiresOn: '2030-01-01', hourRows: 7, openDays: 7, activeZones: 1,
+  fssaiExpiresOn: '2030-01-01', fssaiCheckedOn: null, hourRows: 7, openDays: 7, activeZones: 1,
 };
 function snap(over: Partial<ReadinessSnapshot> = {}): ReadinessSnapshot {
   return {
@@ -42,6 +42,9 @@ describe('evaluateReadiness', () => {
     expect(byKey(evaluateReadiness(snap({ branches: [{ ...goodBranch, openDays: 0 }] })), 'hours').ok).toBe(false);
     expect(byKey(evaluateReadiness(snap({ branches: [{ ...goodBranch, hourRows: 0, openDays: 0 }] })), 'hours').detail).toMatch(/No hours saved/);
     expect(byKey(evaluateReadiness(snap({ branches: [{ ...goodBranch, fssaiLicenseNumber: null }] })), 'fssai').detail).toMatch(/14-digit/);
+    const fssai = (over: object) => byKey(evaluateReadiness(snap({ branches: [{ ...goodBranch, fssaiExpiresOn: null, ...over }] })), 'fssai');
+    expect(fssai({})).toMatchObject({ ok: false, detail: expect.stringMatching(/FoSCoS/) });
+    expect(fssai({ fssaiCheckedOn: '2026-01-01' }).ok).toBe(true);
     const expired = evaluateReadiness(snap({ branches: [{ ...goodBranch, fssaiExpiresOn: '2024-01-01' }] }), new Date('2026-10-24'));
     expect(byKey(expired, 'fssai').detail).toMatch(/expired/);
     const phone = evaluateReadiness(snap({ restaurant: { ...snap().restaurant, contactPhone: null } }));

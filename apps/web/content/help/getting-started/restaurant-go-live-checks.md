@@ -17,7 +17,7 @@ language: en
 
 - **Restaurant name and contact phone** – a name and a valid Indian phone number.
 - **At least one active branch with address and map pin** – address, city, a valid PIN code and a map pin for every active branch.
-- **Valid FSSAI licence for every branch** – a 14-digit number that hasn't expired.
+- **Valid FSSAI licence for every branch** – a 14-digit number that hasn't expired, or that has no end date and was seen as active on FoSCoS.
 - **Opening hours set** – saved hours with at least one open day for every branch.
 - **At least one dish available to order** – priced above ₹0, marked available, in an active category.
 - **Delivery area set** – every branch has an active delivery zone, or a map pin and a service radius.

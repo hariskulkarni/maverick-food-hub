@@ -21,6 +21,7 @@
  * The pure formatters + maskSecret are exported separately so unit tests can
  * assert the exact email body without spinning up the DB or the SMTP layer.
  */
+import { realPhone } from '@/lib/brand-sample';
 import { brand } from '@/lib/brand';
 import { prisma } from './db';
 import { notify } from './notifications';
@@ -238,10 +239,10 @@ export async function phoneRecipientsForRestaurant(restaurantId: string, branchI
   });
   if (rest?.owner?.phone) set.add(rest.owner.phone);
   rest?.members.forEach((m) => m.user?.phone && set.add(m.user.phone));
-  if (rest?.contactPhone) set.add(rest.contactPhone);
+  if (realPhone(rest?.contactPhone)) set.add(rest!.contactPhone!);
   if (branchId) {
     const b = await prisma.branch.findUnique({ where: { id: branchId }, select: { phone: true } });
-    if (b?.phone) set.add(b.phone);
+    if (realPhone(b?.phone)) set.add(b!.phone!);
   }
   return Array.from(set).filter(Boolean);
 }

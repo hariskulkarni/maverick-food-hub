@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST() {
   const bearer = await readRiderBearer();
-  if (bearer.kind !== 'valid') return Response.json({ ok: true });
+  if (bearer.kind !== 'valid' && bearer.kind !== 'paused') return Response.json({ ok: true });
   const userId = bearer.user.id;
   if (bearer.claims.sid) {
     await revokeSession(bearer.claims.sid, 'logout');

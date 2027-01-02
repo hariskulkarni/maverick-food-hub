@@ -58,7 +58,7 @@ describe('PATCH /api/platform/users/[id] suspension', () => {
     db.user.findUnique.mockResolvedValue({ id: 'su1', suspendedAt: null });
     const r = await patchUser(new Request('http://x/', { method: 'PATCH', body: JSON.stringify({ suspended: true }) }) as any, { params: Promise.resolve({ id: 'su1' }) });
     expect(r.status).toBe(403);
-    expect(admin.adminSetSuspended).toHaveBeenCalledWith(expect.objectContaining({ id: 'su1' }), 'su1', true, undefined, expect.anything());
+    expect(admin.adminSetSuspended).toHaveBeenCalledWith(expect.objectContaining({ id: 'su1' }), 'su1', true, undefined, expect.anything(), { pause: undefined });
   });
 });
 

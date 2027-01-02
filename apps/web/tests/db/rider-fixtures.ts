@@ -1,6 +1,7 @@
 /** Minimal real-DB fixtures for rider-flow tests. */
 import { PaymentMethod, PaymentStatus, OrderStatus, type Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { RIDER_AGREEMENT } from '@/lib/rider-consent';
 
 let n = 0;
 const uid = () => `${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -17,7 +18,7 @@ export async function makeRestaurant() {
 export async function makeRider(opts: { approved?: boolean; online?: boolean } = {}) {
   const user = await prisma.user.create({ data: { role: 'RIDER', phone: `+9180${uid().slice(-8)}`, name: 'Rider' } });
   const profile = await prisma.riderProfile.create({
-    data: { userId: user.id, approvedAt: opts.approved === false ? null : new Date(), isOnline: opts.online ?? true }
+    data: { userId: user.id, approvedAt: opts.approved === false ? null : new Date(), isOnline: opts.online ?? true, agreementVersion: RIDER_AGREEMENT.version, agreementAt: new Date() }
   });
   return { user, profile };
 }

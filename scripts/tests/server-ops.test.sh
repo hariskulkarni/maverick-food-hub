@@ -127,6 +127,24 @@ OUT="$(NEXT_PUBLIC_SUPPORT_EMAIL=support@flavrly.in NEXT_PUBLIC_PRIVACY_EMAIL=pr
 is "public addresses: given ones written once, the other kept" "$(grep '^NEXT_PUBLIC_' "$APP/apps/web/.env" | sort)" $'NEXT_PUBLIC_CAREERS_EMAIL=jobs@flavrly.in\nNEXT_PUBLIC_PRIVACY_EMAIL=privacy@flavrly.in\nNEXT_PUBLIC_SUPPORT_EMAIL=support@flavrly.in'
 is "the run says a deploy is needed" "$(grep -c 'after a deploy' <<<"$OUT")" 1
 
+echo "== legal details"
+# Ten lines: name, form, address, officer, designation, e-mail, phone, care phone, FSSAI, GSTIN.
+legal() { printf '%s\n' "$@" | PATH="$T/bin:$PATH" HOME="$T/home" APP_DIR="$APP" bash "$REPO_ROOT/scripts/configure-legal.sh" 2>&1; }
+good=('Example Foods & Co' 'Partnership firm' '1 Test Road, Testpur 000000' 'Test Person' Manager officer@example.in '+91 00000 00000' '0000 000000' 10000000000000 00AAAAA0000A1Z0)
+before="$(cat "$APP/apps/web/.env")"
+same() { [ "$(cat "$APP/apps/web/.env")" = "$before" ] && echo yes || echo no; }
+for bad in '0:a"b' '0:a$(id)' '2:a`id`' '2:a#b' $'2:a\nb' '5:not-an-address' '6:12' '8:123' '9:abc'; do
+  v=("${good[@]}"); v[${bad%%:*}]="${bad#*:}"
+  OUT="$(legal "${v[@]}")"; is "legal: a bad value changes nothing (field ${bad%%:*})" "$?:$(same)" 1:yes
+done
+OUT="$(legal '' '' '' '' '' '' '' '' '' '')"; is "legal: all empty is refused" "$?:$(same)" 1:yes
+curl_ok="$(cat "$T/bin/curl")"; stub curl 'exit 1'
+OUT="$(legal "${good[@]}")"; is "legal: an unhealthy site gets its old settings back" "$?:$(same)" 4:yes
+printf '%s\n' "$curl_ok" > "$T/bin/curl"
+OUT="$(legal "${good[@]}")"; is "legal: saved, no value or setting name in the log" "$?:$(grep -cE 'Example|Person|0000|officer@|AAAAA' <<<"$OUT"):$(names)" 0:0:0
+is "legal: read back as entered" "$(set -a; . "$APP/apps/web/.env"; echo "$NEXT_PUBLIC_LEGAL_NAME|$NEXT_PUBLIC_LEGAL_ADDRESS|$NEXT_PUBLIC_GSTIN")" 'Example Foods & Co|1 Test Road, Testpur 000000|00AAAAA0000A1Z0'
+OUT="$(legal 'New Name' '' '' '' '' '' '' '' '' '')"; is "legal: an empty field keeps its value, a given one is written once" "$(grep -c '^NEXT_PUBLIC_LEGAL_NAME=' "$APP/apps/web/.env"):$(grep -c 'New Name' "$APP/apps/web/.env"):$(grep -c '^NEXT_PUBLIC_GRIEVANCE_NAME="Test Person"$' "$APP/apps/web/.env")" 1:1:1
+
 echo "== cron jobs"
 : > "$T/args"; : > "$T/headers"
 jobs="$(grep -E '^[^#[:space:]].* curl ' "$REPO_ROOT/deploy/flavrly-jobs.cron")"

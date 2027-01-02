@@ -27,9 +27,10 @@ The fallback window must be between 1 and 120 minutes (default 5). Tap **Save di
 
 1. Tap **Add rider** (or **Add dedicated rider** when your roster is empty).
 2. Enter the **Rider phone number** of an approved rider who already belongs to your restaurant. For any other rider, ask Flavrly support.
-3. Tap **Add rider**. The rider is added to your roster.
+3. Tap **Add rider**. We ask the rider, who gets a message. The rider has to agree.
+4. The rider signs in at flavrly.in/rider and taps **Accept** or **No, thank you**. Until then you see the name under **Waiting for an answer from**. After a yes, the rider is on your roster.
 
-You will see an error if no rider has that number, the rider is not yet approved, or the rider is already dedicated to another restaurant (or already to yours).
+You will see an error if no rider has that number, you have already asked this rider, the rider is not yet approved, or the rider is already dedicated to another restaurant (or already to yours).
 
 ## Your roster
 

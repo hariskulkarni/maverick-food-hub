@@ -16,7 +16,7 @@
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { auth } from '@/server/rider-auth';
+import { auth, riderForbidden } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
 import { parseOrJsonError } from '@/server/zod-helpers';
 import { isPlayIntegrityConfigured, issueIntegrityNonce, verifyIntegrityToken } from '@/server/rider-integrity/play-integrity';
@@ -29,7 +29,7 @@ const Body = z.object({ token: z.string().min(1).max(8192) });
 
 export async function GET() {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
   if (!isPlayIntegrityConfigured()) return Response.json({ configured: false, nonce: null }, { headers: { 'Cache-Control': 'no-store' } });
   const profile = await prisma.riderProfile.findUnique({ where: { userId: session.user.id }, select: { id: true } });
   if (!profile) return new Response('No rider profile', { status: 404 });
@@ -38,7 +38,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (session?.user.role !== 'RIDER') return new Response('Forbidden', { status: 403 });
+  if (session?.user.role !== 'RIDER') return riderForbidden();
 
   // Not configured → nothing to verify; report cleanly so the app knows.
   if (!isPlayIntegrityConfigured()) {

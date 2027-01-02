@@ -35,20 +35,25 @@ describe('cleanText', () => {
 
 describe('public facts', () => {
   it('shows only configured identity lines', () => {
-    const none = { name: null, address: null, supportPhone: null, grievanceName: null, grievanceDesignation: null };
+    const none = { name: null, form: null, address: null, supportPhone: null, grievanceName: null, grievanceDesignation: null, grievanceEmail: null, grievancePhone: null, fssai: null, gstin: null };
     expect(legalLines(none)).toEqual([]);
     expect(legalLines({ ...none, grievanceDesignation: 'Manager' })).toEqual([]);
     expect(legalLines({ ...none, name: 'Example Foods', grievanceName: 'Test Person', grievanceDesignation: 'Manager' })).toEqual([
       { label: 'Legal name', value: 'Example Foods' },
       { label: 'Grievance officer', value: 'Test Person, Manager' }
     ]);
+    expect(legalLines({ ...none, name: 'Example Foods', form: 'Partnership firm', grievanceName: 'Test Person', grievanceEmail: 'officer@example.in' }).map((l) => l.value)).toEqual(['Example Foods (Partnership firm)', 'Test Person, officer@example.in']);
   });
   it('shows an FSSAI number only when it is well-formed and not expired', () => {
     const now = new Date('2026-12-28T06:00:00Z');
-    expect(publicFssai('1000 0000 000000', '2027-06-01', now)).toBe('10000000000000');
-    expect(publicFssai('10000000000000', '2026-12-01', now)).toBeNull();
-    expect(publicFssai('123', '2027-06-01', now)).toBeNull();
-    expect(publicFssai(null, null, now)).toBeNull();
+    expect(publicFssai('1000 0000 000000', '2027-06-01', null, now)).toBe('10000000000000');
+    expect(publicFssai('10000000000000', '2026-12-01', '2026-12-20', now)).toBeNull();
+    expect(publicFssai('123', '2027-06-01', null, now)).toBeNull();
+    expect(publicFssai(null, null, null, now)).toBeNull();
+    // No end date: only with the day it was seen as active on FoSCoS.
+    expect(publicFssai('10000000000000', null, null, now)).toBeNull();
+    expect(publicFssai('10000000000000', null, '2026-12-28', now)).toBe('10000000000000');
+    expect(publicFssai('10000000000000', null, '2026-12-30', now)).toBeNull();
   });
   it('gives a rating only to restaurants that have one', async () => {
     queryRaw.mockResolvedValue([{ restaurantId: 'a', average: 3.44, count: 2 }]);

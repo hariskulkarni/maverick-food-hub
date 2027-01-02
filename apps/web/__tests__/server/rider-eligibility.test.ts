@@ -17,6 +17,7 @@ vi.mock('@/server/2fa', () => ({ getPlatformSecurity: async () => ({}), setPlatf
 vi.mock('@/server/group-scope', () => ({ resolveGroupContext: async (id: string) => ({ restaurantIds: [id] }) }));
 
 import { checkRiderEligibility } from '@/server/rider-eligibility';
+import { RIDER_AGREEMENT } from '@/lib/rider-consent';
 
 const order = (mode: string, readyAt = new Date(), testCustomer = false) => ({
   fulfillmentType: 'DELIVERY' as const,
@@ -25,7 +26,7 @@ const order = (mode: string, readyAt = new Date(), testCustomer = false) => ({
   branch: { restaurant: { id: 'rest1', riderDispatchMode: mode as any, fleetFallbackMinutes: 10 } }
 });
 const fleet = (over: any = {}) => ({
-  id: 'rp1', approvedAt: new Date(), isOnline: true, riderType: 'FLEET', dedicatedRestaurantId: null,
+  id: 'rp1', approvedAt: new Date(), isOnline: true, agreementVersion: RIDER_AGREEMENT.version, riderType: 'FLEET', dedicatedRestaurantId: null,
   user: { deletedAt: null, suspendedAt: null, isTestAccount: false }, ...over
 });
 
@@ -38,6 +39,12 @@ beforeEach(() => {
 });
 
 describe('checkRiderEligibility', () => {
+  it('gives no order before the current rider agreement is accepted', async () => {
+    for (const agreementVersion of [null, '2020-01-01']) {
+      m.rider = fleet({ agreementVersion });
+      expect(await checkRiderEligibility('rp1', order('FLEET_ONLY'))).toMatchObject({ ok: false, code: 'agreement_required', message: expect.stringContaining('flavrly.in/rider') });
+    }
+  });
   it('accepts an approved, online, KYC-complete fleet rider on a FLEET_ONLY order', async () => {
     expect(await checkRiderEligibility('rp1', order('FLEET_ONLY'), { requireOnline: true })).toEqual({ ok: true });
   });

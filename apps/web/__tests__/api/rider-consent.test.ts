@@ -9,6 +9,7 @@ vi.mock('@/server/storage', () => ({ storage: () => { throw new Error('must not 
 vi.mock('@/server/db', () => ({
   prisma: {
     riderHeartbeat: { findUnique: async () => null },
+    riderPreferences: { findFirst: async () => ({ preferredLanguage: 'te' }) },
     riderProfile: {
       findUnique: async () => m.profile,
       update: async ({ data }: any) => { m.updates.push(data); return { id: 'r1' }; },
@@ -39,7 +40,7 @@ describe('rider consent', () => {
     expect((await post({ kind: 'location', version: '2026-12-29' })).status).toBe(200);
     expect((await post({ kind: 'agreement', version: '2026-12-29' })).status).toBe(409);
     expect((await post({ kind: 'agreement', version: RIDER_AGREEMENT.version })).status).toBe(200);
-    expect(m.updates.at(-1)).toEqual({ agreementVersion: RIDER_AGREEMENT.version, agreementAt: expect.any(Date) });
+    expect(m.updates.at(-1)).toEqual({ agreementVersion: RIDER_AGREEMENT.version, agreementAt: expect.any(Date), agreementLanguage: 'te' });
     m.profile.agreementVersion = RIDER_AGREEMENT.version;
     expect((await (await readConsent()).json()).agreement).toMatchObject({ version: RIDER_AGREEMENT.version, accepted: true });
   });
@@ -82,9 +83,9 @@ describe('identity document', () => {
   const ok = (type: string) => ({ type, status: 'APPROVED', expiresOn: null }) as any;
   const rest = ['DRIVING_LICENSE', 'VEHICLE_RC', 'VEHICLE_INSURANCE'].map(ok);
   it('accepts Aadhaar or PAN, and needs one of them', () => {
-    expect(evaluateKycGate([...rest, ok('PAN_CARD')], true).canGoOnline).toBe(true);
-    expect(evaluateKycGate([...rest, ok('AADHAAR')], true).canGoOnline).toBe(true);
-    const none = evaluateKycGate(rest, true);
+    expect(evaluateKycGate([...rest, ok('PAN_CARD')], true, 'BIKE').canGoOnline).toBe(true);
+    expect(evaluateKycGate([...rest, ok('AADHAAR')], true, 'BIKE').canGoOnline).toBe(true);
+    const none = evaluateKycGate(rest, true, 'BIKE');
     expect(none.canGoOnline).toBe(false);
     expect(none.message).toContain('Aadhaar card or PAN card');
   });

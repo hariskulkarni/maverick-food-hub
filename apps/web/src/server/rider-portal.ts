@@ -15,6 +15,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { prisma } from './db';
+import { isPausedRider } from './active-rider';
 import { RIDER_COOKIE, verifyRiderToken, riderTokenActive } from './rider-auth';
 
 export type RiderPortalState =
@@ -26,6 +27,8 @@ export type RiderPortalState =
   | {
       state: 'ok';
       expiresAt: string;
+      /** Rider work is paused: show why; the rider routes refuse everything but pay, support and deletion. */
+      pause: { reason: string | null } | null;
       rider: {
         userId: string;
         name: string | null;
@@ -33,6 +36,7 @@ export type RiderPortalState =
         email: string | null;
         avatarUrl: string | null;
         profileId: string | null;
+        agreementVersion: string | null;
         approvedAt: string | null;
         riderType: 'FLEET' | 'DEDICATED' | null;
         dedicatedRestaurant: string | null;
@@ -54,20 +58,22 @@ export async function getRiderPortalState(): Promise<RiderPortalState> {
       email: true,
       avatarUrl: true,
       suspendedAt: true,
+      suspendedReason: true,
       deletedAt: true,
       currentSessionId: true,
       riderProfile: {
-        select: { id: true, approvedAt: true, riderType: true, dedicatedRestaurant: { select: { name: true } } },
+        select: { id: true, approvedAt: true, pausedAt: true, agreementVersion: true, riderType: true, dedicatedRestaurant: { select: { name: true } } },
       },
     },
   });
   if (!u || u.deletedAt) return { state: 'deleted' };
   if (u.role !== 'RIDER') return { state: 'not_rider' };
-  if (u.suspendedAt) return { state: 'suspended' };
+  if (u.suspendedAt && !isPausedRider(u)) return { state: 'suspended' };
   if (!(await riderTokenActive(claims, u.currentSessionId))) return { state: 'expired' };
   return {
     state: 'ok',
     expiresAt: new Date(claims.exp * 1000).toISOString(),
+    pause: u.suspendedAt ? { reason: u.suspendedReason } : null,
     rider: {
       userId: u.id,
       name: u.name,
@@ -75,6 +81,7 @@ export async function getRiderPortalState(): Promise<RiderPortalState> {
       email: u.email,
       avatarUrl: u.avatarUrl,
       profileId: u.riderProfile?.id ?? null,
+      agreementVersion: u.riderProfile?.agreementVersion ?? null,
       approvedAt: u.riderProfile?.approvedAt?.toISOString() ?? null,
       riderType: (u.riderProfile?.riderType as 'FLEET' | 'DEDICATED' | undefined) ?? null,
       dedicatedRestaurant: u.riderProfile?.dedicatedRestaurant?.name ?? null,
