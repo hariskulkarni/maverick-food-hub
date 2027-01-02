@@ -119,7 +119,7 @@ class AlarmService : Service() {
           }
           RefusalWatch.Act.SIGNED_OUT -> over()
         }
-        429 -> next = SLOW_POLL_MS
+        429 -> next = SLOW_POLL_MS // only the questions wait: the Engine rings on for the orders it knows
       }
       if (status == 200 && began - slidAt > SLIDE_MS) slide(began)
       show()
@@ -149,8 +149,7 @@ class AlarmService : Service() {
       }
       o.optJSONObject("settings")?.optJSONObject("sounds")?.let { store.restaurant = it }
       store.lastOk = System.currentTimeMillis()
-      Engine.answer(time(o.getString("now")), orders, events)
-      store.cursor = o.optString("cursor")
+      Engine.answer(time(o.getString("now")), orders, events, o.optString("cursor"))
     }
     answer.status
   } catch (e: Exception) {

@@ -10,7 +10,7 @@ import { useSyncExternalStore } from 'react';
 /** What can ring, each with its own settings. 'waiting': a new order that nobody has answered for 2 minutes. */
 export const ALERT_KINDS = ['newOrder', 'waiting', 'cancelled', 'riderArrived', 'changed', 'late', 'offline'] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
-/** 'signedOut' rings with the settings of 'offline'. */
+/** 'signedOut' rings with the sound of 'offline', but always at full volume, also when 'offline' is switched off. */
 export type RingKind = AlertKind | 'signedOut';
 
 /** Each point of the alarm check, the most important first. In `state.problems`: red. Else: green. */

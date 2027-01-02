@@ -144,6 +144,29 @@ class RingLogicTest {
     assertEquals(Step.Idle, logic.step(11_000))
   }
 
+  @Test fun anEventRingsOnceAlsoAfterARestartAndIsNotLostBefore() {
+    val n = event("n", Kind.NEW_ORDER)
+    answer(0, emptyList(), n)
+    play(0)
+    assertTrue(logic.owesEvent) // killed here it must come again
+    assertEquals(emptyList<String>(), logic.doneEvents)
+    logic.finished(1_000)
+    assertFalse(logic.owesEvent)
+    val restarted = RingLogic().apply { doneEvents = logic.doneEvents }
+    restarted.answer(5, server + 2_000, emptyList(), listOf(n))
+    assertEquals(Step.Idle, restarted.step(5))
+  }
+
+  @Test fun signedOutIsLoudEvenWhenTheOfflineSoundIsOff() {
+    change(Kind.OFFLINE, "on" to false, "volume" to 10, "repeat" to "once")
+    logic.offline = true
+    assertEquals(Step.Idle, logic.step(0))
+    logic.signedOut = true
+    val r = rings(0, 60_000)
+    assertTrue(r.size >= 3 && r.all { it.second.kind == Kind.SIGNED_OUT && it.second.settings.volume == 100 })
+    assertEquals(Kind.SIGNED_OUT, r.first().second.speech?.kind)
+  }
+
   @Test fun anEventThatRepeatsEndsAfterAMinute() {
     change(Kind.LATE, "repeat" to 10)
     answer(0, emptyList(), event("l", Kind.LATE))

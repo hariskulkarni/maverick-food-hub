@@ -23,6 +23,10 @@ class AlarmStore(context: Context) {
   var cursor: String
     get() = prefs.getString("cursor", "")!!
     set(v) = prefs.edit { putString("cursor", v) }
+  /** Events that have rung: the server may send one twice. */
+  var doneEvents: List<String>
+    get() = prefs.getString("doneEvents", "")!!.split('\n').filter { it.isNotEmpty() }
+    set(v) = prefs.edit { putString("doneEvents", v.joinToString("\n")) }
   var lastOk: Long
     get() = prefs.getLong("lastOk", 0)
     set(v) = prefs.edit { putLong("lastOk", v) }
@@ -56,7 +60,7 @@ class AlarmStore(context: Context) {
   val settings get() = own.withRestaurant(toMap(restaurant))
 
   /** After the sign-out. The choices of the tablet stay. */
-  fun forget() = prefs.edit { listOf("wanted", "cursor", "lastOk", "firstSeen", "restaurant").forEach { remove(it) } }
+  fun forget() = prefs.edit { listOf("wanted", "cursor", "doneEvents", "lastOk", "firstSeen", "restaurant").forEach { remove(it) } }
 
   private fun json(key: String) = try { JSONObject(prefs.getString(key, null) ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
 }

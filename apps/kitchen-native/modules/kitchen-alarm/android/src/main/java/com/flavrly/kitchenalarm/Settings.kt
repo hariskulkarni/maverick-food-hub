@@ -3,7 +3,7 @@ package com.flavrly.kitchenalarm
 /** What can ring. `id` is the name in JavaScript. */
 enum class Kind(val id: String) {
   NEW_ORDER("newOrder"), WAITING("waiting"), CANCELLED("cancelled"), RIDER_ARRIVED("riderArrived"), CHANGED("changed"), LATE("late"), OFFLINE("offline"),
-  /** Rings with the settings of OFFLINE. */
+  /** Rings with the sound of OFFLINE, but always and loud. */
   SIGNED_OUT("signedOut");
 
   companion object {
@@ -38,7 +38,9 @@ data class AlarmSettings(
   val speakWaiting: Boolean = true,
   val speechLang: String = "en",
 ) {
-  fun of(kind: Kind) = events.getValue(if (kind == Kind.SIGNED_OUT) Kind.OFFLINE else kind)
+  /** Signed out, no order can ring at all: that is never silent or quiet, whatever is chosen for a lost connection. */
+  fun of(kind: Kind) = if (kind != Kind.SIGNED_OUT) events.getValue(kind)
+    else events.getValue(Kind.OFFLINE).let { it.copy(on = true, volume = 100, repeat = if (it.repeat == ONCE) 15 else it.repeat) }
 
   fun change(c: Map<*, *>): AlarmSettings {
     val changes = c["events"] as? Map<*, *>

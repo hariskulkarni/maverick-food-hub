@@ -94,6 +94,7 @@ object Notices {
     return when {
       s.kind == Kind.WAITING -> text.resources.getQuantityString(R.plurals.kitchenalarm_say_waiting, s.waiting, s.waiting, s.minutes)
       s.order != null && s.kind == Kind.NEW_ORDER -> text.getString(R.string.kitchenalarm_say_new, spelled(s.order.number), items(text, s.order.items))
+      s.kind == Kind.SIGNED_OUT -> "${title(text, s.kind)}. ${body(text, s.kind)}"
       else -> title(text, s.kind, 1, s.number?.let(::spelled))
     }
   }

@@ -37,6 +37,13 @@ class RingLogic(var settings: AlarmSettings = AlarmSettings()) {
   private val rung = HashMap<String, Int>()
   private val queue = ArrayList<Pair<Event, Long>>()
   private val known = LinkedHashSet<String>()
+  private val heard = HashSet<String>()
+  /** Events that must not ring again, also after a restart. One that was not heard yet is not among them. */
+  var doneEvents: List<String>
+    get() = queue.map { it.first.id }.filter { it !in heard }.let { owed -> known.filter { it !in owed } }
+    set(ids) { known.addAll(ids) }
+  /** An event still has to ring. Until then the server must be able to send it again after a kill. */
+  val owesEvent get() = queue.any { it.first.id !in heard }
   private var quietUntil = 0L
   private var quietFor = emptySet<String>()
   private class Test(val kind: Kind, val from: Long)
@@ -61,7 +68,7 @@ class RingLogic(var settings: AlarmSettings = AlarmSettings()) {
       queue += e to now
       if (e.kind == Kind.NEW_ORDER) quietUntil = 0
     }
-    while (known.size > 500) known.remove(known.first())
+    while (known.size > 500) known.first().let { known.remove(it); heard.remove(it) }
     // The server sends the oldest first and the sort keeps that order: new orders, then what stops or hurries the cooking.
     queue.sortBy { URGENT.indexOf(it.first.kind) }
   }
@@ -84,7 +91,7 @@ class RingLogic(var settings: AlarmSettings = AlarmSettings()) {
   /** Nothing may ring for the last account. */
   fun clear() {
     waiting = emptyList(); firstSeen = emptyMap(); offline = false; signedOut = false
-    rung.clear(); queue.clear(); known.clear()
+    rung.clear(); queue.clear(); known.clear(); heard.clear()
     quietUntil = 0; test = null
   }
 
@@ -110,7 +117,7 @@ class RingLogic(var settings: AlarmSettings = AlarmSettings()) {
       active(now).isNotEmpty() || (source == ORDERS && playing != null && waiting.any { !hushed(it.id, now) }) -> ORDERS
       test != null -> TEST
       queue.firstOrNull()?.first?.kind == Kind.NEW_ORDER -> queue.first().first.id
-      signedOut && settings.of(Kind.SIGNED_OUT).on && !hushed(SIGNED_OUT, now) -> SIGNED_OUT
+      signedOut && !hushed(SIGNED_OUT, now) -> SIGNED_OUT
       offline && !signedOut && settings.of(Kind.OFFLINE).on && !hushed(OFFLINE, now) -> OFFLINE
       now < quietUntil -> null
       else -> queue.firstOrNull()?.first?.id
@@ -157,7 +164,7 @@ class RingLogic(var settings: AlarmSettings = AlarmSettings()) {
           else -> null
         })
       }
-      SIGNED_OUT -> make(Kind.SIGNED_OUT, speech = if (settings.speakOrders) Speech(Kind.SIGNED_OUT) else null)
+      SIGNED_OUT -> make(Kind.SIGNED_OUT, speech = if ((settings.speakOrders || settings.speakWaiting) && count % 4 == 0) Speech(Kind.SIGNED_OUT) else null)
       OFFLINE -> make(Kind.OFFLINE, speech = if (settings.speakOrders) Speech(Kind.OFFLINE) else null)
       else -> queue.first().first.let { e -> make(e.kind, speech = if (settings.speakOrders && count == 0) Speech(e.kind, number = e.number) else null, event = e) }
     }
@@ -166,6 +173,7 @@ class RingLogic(var settings: AlarmSettings = AlarmSettings()) {
   /** The sound has ended by itself. */
   fun finished(now: Long) {
     val ring = playing ?: return
+    ring.event?.let { heard += it.id }
     playing = null
     count++
     val once = ring.settings.repeat == ONCE

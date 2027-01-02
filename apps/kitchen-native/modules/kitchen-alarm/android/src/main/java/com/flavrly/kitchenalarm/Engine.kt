@@ -81,24 +81,27 @@ object Engine {
   }
   /** The service runs. From now on a minute without an answer is an alarm. */
   fun begin() = safely {
-    if (watch == null) watch = OfflineWatch(now())
+    if (watch == null) { watch = OfflineWatch(now()); logic.firstSeen = store.firstSeen; logic.doneEvents = store.doneEvents; done = store.doneEvents }
     ringer.warmUp(logic.settings)
     tick.run()
   }
-  fun end() = safely { watch = null; logic.clear(); pump() }
+  fun end() = safely { watch = null; cursor = ""; logic.clear(); if (!store.wanted) store.forget(); pump() }
 
-  fun answer(server: Long, orders: List<Order>, events: List<Event>) = safely {
+  private var done = emptyList<String>()
+  private var cursor = ""
+  fun answer(server: Long, orders: List<Order>, events: List<Event>, next: String) = safely {
     watch?.let {
       it.ok(now())
-      logic.signedOut = false
+      if (logic.signedOut) { logic.signedOut = false; logic.doneEvents = store.doneEvents }
       logic.settings = store.settings // the restaurant may have changed them
       val before = logic.firstSeen
       logic.answer(now(), server, orders, events)
+      cursor = next
       if (logic.firstSeen != before) store.firstSeen = logic.firstSeen
       pump()
     }
   }
-  fun signedOut() = safely { if (watch != null) { logic.clear(); store.firstSeen = emptyMap(); logic.signedOut = true; pump() } }
+  fun signedOut() = safely { if (watch != null) { logic.clear(); store.firstSeen = emptyMap(); logic.signedOut = true; pump() } } // the events that have rung stay in the store
 
   // ── From the app ──────────────────────────────────────────────────────────
   fun settingsChanged() = safely { logic.settings = store.settings; ringer.warmUp(logic.settings); pump() }
@@ -145,6 +148,13 @@ object Engine {
       is Step.Idle -> { silence(); rest() }
     }
     show(now)
+    remember()
+  }
+  /** The cursor moves on only when every event was heard. Until then the server sends them again, and `doneEvents` sorts them out. */
+  private fun remember() {
+    if (watch == null || logic.signedOut) return
+    logic.doneEvents.let { if (it != done) { done = it; store.doneEvents = it } }
+    if (cursor.isNotEmpty() && !logic.owesEvent && cursor != store.cursor) store.cursor = cursor
   }
   private fun silence() { if (playing != null) { playing = null; ringer.stopSound() } }
   private fun rest() {
@@ -157,7 +167,7 @@ object Engine {
   private fun start(ring: Ring) {
     playing = ring
     ringingKind = ring.kind
-    ring.event?.let { if (it.kind != Kind.NEW_ORDER) Notices.event(context, it) }
+    ring.event?.let { Notices.event(context, it) }
     val speech = ring.speech?.let { Notices.sentence(context, logic.settings.speechLang, it) }
     ringer.play(ring.settings.sound, ring.settings.volume, ring.gain, ring.extra, logic.settings, speech, { Notices.backup(context, ring.kind) }) {
       safely { if (playing === ring) { playing = null; logic.finished(now()); pump() } }
