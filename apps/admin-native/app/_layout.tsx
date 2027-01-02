@@ -44,6 +44,7 @@ function LinkOpener() {
   return null;
 }
 
+const SIGN_IN = '(auth)/sign-in';
 function Screens() {
   const { c } = useTheme();
   const { me } = useSession();
@@ -51,10 +52,11 @@ function Screens() {
     <>
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
-        <Stack.Protected guard={!me}><Stack.Screen name="(auth)/sign-in" options={{ animation: 'fade' }} /></Stack.Protected>
-        <Stack.Protected guard={!!me && !isPlatform(me)}><Stack.Screen name="r" options={{ animation: 'fade' }} /></Stack.Protected>
-        <Stack.Protected guard={isPlatform(me)}><Stack.Screen name="p" options={{ animation: 'fade' }} /></Stack.Protected>
-        <Stack.Protected guard={!!me}><Stack.Screen name="alerts" /></Stack.Protected>
+        {/* Without redirectTo the screen stays empty when somebody signs out. */}
+        <Stack.Protected guard={!me} redirectTo={isPlatform(me) ? 'p' : 'r'}><Stack.Screen name="(auth)/sign-in" options={{ animation: 'fade' }} /></Stack.Protected>
+        <Stack.Protected guard={!!me && !isPlatform(me)} redirectTo={me ? 'p' : SIGN_IN}><Stack.Screen name="r" options={{ animation: 'fade' }} /></Stack.Protected>
+        <Stack.Protected guard={isPlatform(me)} redirectTo={me ? 'r' : SIGN_IN}><Stack.Screen name="p" options={{ animation: 'fade' }} /></Stack.Protected>
+        <Stack.Protected guard={!!me} redirectTo={SIGN_IN}><Stack.Screen name="alerts" /></Stack.Protected>
       </Stack>
       <LinkOpener />
     </>

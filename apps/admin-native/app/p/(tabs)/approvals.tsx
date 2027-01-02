@@ -59,7 +59,7 @@ export default function Approvals() {
 
   return (
     <Screen title="Approvals" sub={load.data && (reviewer ? 'Requests from the team' : 'What you asked for')} load={load} scroll={false}
-      top={<Chips value={tab} onChange={setTab} items={[{ id: 'WAITING', label: 'Waiting', count: waiting.length }, { id: 'DONE', label: 'History', count: done.length }]} />}>
+      top={<Chips value={tab} onChange={setTab} items={[{ id: 'WAITING', label: 'Waiting', count }, { id: 'DONE', label: 'History', count: load.data && done.length }]} />}>
       <FlashList data={tab === 'WAITING' ? waiting : done} keyExtractor={(r) => r.id} extraData={[busy, now]} onScroll={onQuickScroll} contentContainerStyle={{ padding: space.lg, paddingBottom: QUICK_SPACE }} ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         refreshControl={<RefreshControl refreshing={load.refreshing} onRefresh={load.refresh} colors={[c.primary]} progressBackgroundColor={c.card} />}
         ListEmptyComponent={<Empty icon="shield-checkmark-outline" title={tab === 'WAITING' ? 'Nothing is waiting' : 'No decisions yet'}
