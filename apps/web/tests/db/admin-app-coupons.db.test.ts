@@ -33,10 +33,11 @@ it('campaigns, report and poster stay inside the restaurant', async () => {
   const at = (id: string) => ({ params: Promise.resolve({ id }) });
   const req = () => new NextRequest('http://x/?range=7d');
   for (const route of [report, poster]) expect((await route(req(), at(other.campaign.id))).status).toBe(404);
+  const phone = `+9190${String(Date.now()).slice(-8)}`;
+  await prisma.user.update({ where: { id: mine.order.customerId }, data: { phone } });
   const body = await (await report(req(), at(mine.campaign.id))).json();
   expect(body).toMatchObject({ redeemed: 1, totalDiscount: 30, distributed: 10, code: mine.code });
-  const phone = (await prisma.user.findUniqueOrThrow({ where: { id: mine.order.customerId } })).phone?.replace(/\D/g, '');
-  if (phone && phone.length > 4) expect(JSON.stringify(body)).not.toContain(phone);
+  expect(body.recent[0].phone).toBe(`91******${phone.slice(-4)}`);
   const paper = await (await poster(req(), at(mine.campaign.id))).json();
   expect(paper.url).toContain(`code=${mine.code}`);
   expect(paper.qr).toMatch(/^data:image\/png;base64,/);

@@ -19,6 +19,7 @@ export default defineConfig({
   // As in vitest.config.ts: tests that load pages need JSX compiled.
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') }
+    // `server-only` exists only inside the Next build; here its own empty file stands in.
+    alias: { '@': path.resolve(__dirname, 'src'), 'server-only': path.resolve(__dirname, 'node_modules/next/dist/compiled/server-only/empty.js') }
   }
 });
