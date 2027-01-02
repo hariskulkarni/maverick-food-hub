@@ -96,11 +96,6 @@ const ALARM_TEXT: Record<AlarmCheck, { title: string; good: string; bad: string;
     fix: 'Open do not disturb',
   },
 };
-const SOUNDS: { id: AlarmStatus['sound']; name: string }[] = [
-  { id: 'alarm', name: 'Alarm' },
-  { id: 'bell', name: 'Bell' },
-  { id: 'siren', name: 'Siren' },
-];
 
 /** Opens one page of the Android settings. iPhone, and a phone without that page, gets the page of the app. */
 function openSetting(action: string, extras?: { key: string; value: string }[]) {
@@ -235,7 +230,7 @@ export default function PhoneCheckScreen() {
             })}
           </View>
 
-          {shown.alarm ? <AlarmCard status={shown.alarm} onChange={refresh} /> : null}
+          {shown.alarm ? <AlarmCard status={shown.alarm} /> : null}
 
           {steps ? (
             <View style={styles.card}>
@@ -278,8 +273,9 @@ export default function PhoneCheckScreen() {
   );
 }
 
-/** The alarm for new orders: what the phone holds back, the sound, and a test. */
-function AlarmCard({ status, onChange }: { status: AlarmStatus; onChange: () => void }) {
+/** The alarm for new orders: what the phone holds back, and a test. */
+function AlarmCard({ status }: { status: AlarmStatus }) {
+  const router = useRouter();
   const problems = alarmProblems(status);
   return (
     <View style={styles.card}>
@@ -301,30 +297,12 @@ function AlarmCard({ status, onChange }: { status: AlarmStatus; onChange: () => 
           </View>
         );
       })}
-      <Text style={styles.title}>Sound for new orders</Text>
-      <View style={styles.sounds} accessibilityRole="radiogroup">
-        {SOUNDS.map((s) => {
-          const on = status.sound === s.id;
-          return (
-            <Pressable
-              key={s.id}
-              style={[styles.sound, on && styles.soundOn]}
-              onPress={() => {
-                alarm?.setSound(s.id);
-                onChange();
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-            >
-              <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.onPrimarySoft : colors.textMuted} />
-              <Text style={[styles.soundText, on && styles.soundTextOn]}>{s.name}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
       <Text style={styles.body}>An order for you rings until you open it, for up to 3 minutes, also when the phone is silent or locked.</Text>
       <Pressable style={styles.test} onPress={() => alarm?.test()} accessibilityRole="button">
         <Text style={styles.testText}>Test the alarm</Text>
+      </Pressable>
+      <Pressable style={[styles.fix, styles.sounds]} onPress={() => router.push('/sounds')} accessibilityRole="button">
+        <Text style={styles.fixText}>Change sounds and volume</Text>
       </Pressable>
     </View>
   );
@@ -351,21 +329,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   fixText: { fontSize: font.size.md, fontWeight: font.weight.semibold, color: colors.primaryText },
-  sounds: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  sound: {
-    flexGrow: 1,
-    minHeight: TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  soundOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  soundText: { fontSize: font.size.md, color: colors.text, flexShrink: 1 },
-  soundTextOn: { color: colors.onPrimarySoft, fontWeight: font.weight.semibold },
+  sounds: { marginTop: 0 },
   test: { minHeight: 52, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   testText: { fontSize: font.size.md, fontWeight: font.weight.bold, color: colors.white, textAlign: 'center' },
   result: { fontSize: font.size.md, color: colors.text, lineHeight: 22 },

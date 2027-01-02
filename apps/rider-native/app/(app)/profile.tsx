@@ -23,6 +23,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { api, API_BASE, ApiError, type KycDoc, type KycGating, type RiderMe } from '../../lib/api';
 import { growth, type TierName } from '../../lib/api-growth';
 import { useAuth } from '../../lib/auth';
+import { alarm } from '../../lib/order-watch';
 import { LanguageSwitch } from '../../components/language-switch';
 import { colors, spacing, radius, font, shadow } from '../../lib/theme';
 import { DocumentViewer, type ViewableDoc } from '../../components/document-viewer';
@@ -515,6 +516,14 @@ export default function ProfileScreen() {
             hint="Is this phone ready for tracking and orders?"
             route="/phone-check"
           />
+          {alarm ? (
+            <ToolRow
+              icon="musical-notes-outline"
+              label="Sounds"
+              hint="Sound, volume and vibration of orders and messages"
+              route="/sounds"
+            />
+          ) : null}
           <ToolRow
             icon="eye-outline"
             label="What we share"

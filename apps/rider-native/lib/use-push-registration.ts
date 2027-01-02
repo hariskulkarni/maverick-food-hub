@@ -22,6 +22,7 @@ import { PUSH_TASK } from './background-location';
 import { t, useLang } from './i18n';
 import { alarm, checkForWork } from './order-watch';
 import { pushTarget } from './push-target';
+import { lookAtInvitationsNow } from './use-batch-invitations';
 import { lookAtPoolNow } from './use-pool-watcher';
 import { reportNativeError } from './crash-reporter';
 
@@ -43,6 +44,7 @@ async function openPush(data: Record<string, unknown> | undefined) {
 async function handledByApp(data: Record<string, unknown> | undefined): Promise<boolean> {
   if (!alarm) return false;
   if (data?.kind === 'order:new') return lookAtPoolNow();
+  if (data?.kind === 'batch:invitation') return lookAtInvitationsNow();
   if (data?.kind !== 'assigned') return false;
   // "Order cancelled" has the same kind and must be shown. Android gives this 3 seconds.
   const rings = checkForWork(getAuthToken(), true);
@@ -89,18 +91,18 @@ export function usePushRegistration(enabled: boolean) {
             return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: true };
           },
         });
-        // The alarm part: its language, the shortcuts of the app icon, and a look at the server when a push arrives.
+        // The alarm part: its language and channels, the shortcuts of the app icon, and a look at the server when a push arrives.
         alarm?.setLang(lang);
         if (alarm) await Notifications.registerTaskAsync(PUSH_TASK).catch(() => {});
 
         // Android needs a channel for heads-up display of incoming pings, and
         // Android 13+ only shows the permission prompt once a channel exists.
-        // We have two channels:
+        // The native part makes one channel for each sound the rider can choose. An app without it has two:
         //   - 'orders' at MAX importance → heads-up + sound + vibration, the
         //     loud "new delivery!" channel. Cannot be silenced by the user
         //     short of disabling notifications for the app entirely.
         //   - 'messages' at HIGH importance → admin/super-admin chat pings.
-        if (Platform.OS === 'android') {
+        if (Platform.OS === 'android' && !alarm) {
           await Notifications.setNotificationChannelAsync('orders', {
             name: t('New Orders'),
             importance: Notifications.AndroidImportance.MAX,

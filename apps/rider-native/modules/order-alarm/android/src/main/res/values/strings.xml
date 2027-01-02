@@ -9,9 +9,13 @@
   <string name="orderalarm_pool_body">The first rider to claim it gets it.</string>
   <string name="orderalarm_test_title">Test alarm</string>
   <string name="orderalarm_test_body">This is only a test, not an order.</string>
-  <string name="orderalarm_sound_alarm">New orders: alarm</string>
-  <string name="orderalarm_sound_bell">New orders: bell</string>
-  <string name="orderalarm_sound_siren">New orders: siren</string>
+  <string name="orderalarm_channel_new">New order</string>
+  <string name="orderalarm_channel_changed">Order changed</string>
+  <string name="orderalarm_channel_cancelled">Order cancelled</string>
+  <string name="orderalarm_channel_messages">Messages and support</string>
+  <string name="orderalarm_channel_quiet">Already announced, no sound</string>
+  <string name="orderalarm_ready">Order %1$s is ready</string>
+  <string name="orderalarm_ready_body">Pick it up at the restaurant.</string>
   <string name="orderalarm_short_home">My delivery</string>
   <string name="orderalarm_short_orders">Orders</string>
   <string name="orderalarm_short_earnings">Earnings</string>

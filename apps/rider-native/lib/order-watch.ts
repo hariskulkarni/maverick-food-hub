@@ -6,17 +6,26 @@
 import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { API_BASE, type Assignment, type PoolOrder } from './api';
-import { delivering, freshInPool, waiting, type AlarmStatus } from './order-watch-core';
+import { delivering, foodReadyNow, freshInPool, waiting, type AlarmStatus } from './order-watch-core';
+import type { Refused, SoundChoice, SoundEvent } from './sounds';
 import { readCache, writeCache } from './training-cache';
 
 interface OrderAlarm {
   setLang(lang: string): void;
-  setSound(name: AlarmStatus['sound']): void;
-  setWaiting(list: { id: string; code: string }[]): string[];
+  choices(): SoundChoice[];
+  choose(event: SoundEvent, sound: string, level: number, vibration: number): void;
+  reset(): void;
+  /** Copies the sound into the app and chooses it, or says why not. */
+  addSound(event: SoundEvent, uri: string, name: string): Promise<Refused | null>;
+  pickPhoneSound(title: string): Promise<{ uri: string; name: string } | null>;
+  play(event: SoundEvent): void;
+  stop(): void;
+  plays(): boolean;
+  setWaiting(list: { id: string; code: string; orderId: string }[]): string[];
   silence(opened: string | null): void;
   clear(): void;
-  pool(): void;
-  cue(on: boolean): void;
+  pool(orderIds: string[]): void;
+  foodReady(assignmentId: string, code: string): void;
   test(): void;
   status(): AlarmStatus;
   openSetting(name: string): void;
@@ -27,11 +36,15 @@ export const alarm = requireOptionalNativeModule<OrderAlarm>('OrderAlarm');
 const KNOWN_KEY = 'pool_known';
 /** Grows when the rider goes off duty: an answer that was asked for before that must not ring. */
 let duty = 0;
+let orderStates: Record<string, string> | null = null;
 
 /** A fresh list from the server. Gives back the orders that ring. */
 export function noteAssignments(list: Assignment[]): string[] {
   try {
     const rings = alarm?.setWaiting(waiting(list)) ?? [];
+    const food = foodReadyNow(orderStates, list);
+    orderStates = food.known;
+    for (const a of food.ready) alarm?.foodReady(a.id, a.order.code);
     return list.filter((a) => rings.includes(a.id)).map((a) => a.orderId);
   } catch {
     return [];
@@ -64,6 +77,7 @@ export function silenceOrder(assignmentId: string) {
 /** Offline or signed out: nothing rings, and the next look at the pool is a first look. */
 export function clearWork() {
   duty += 1;
+  orderStates = null;
   writeCache(KNOWN_KEY, null);
   try {
     alarm?.clear();
@@ -95,7 +109,8 @@ async function look(token: string): Promise<string[]> {
     // time: a pool alert would end the alarm of an assigned order, so the pool waits for the next look.
     if (AppState.currentState !== 'active' && rings.length === 0) {
       const pool = await get<PoolOrder>('/api/rider/pool');
-      if (pool && (await notePool(pool)).length > 0 && !delivering(assignments) && asked === duty) alarm?.pool();
+      const fresh = pool ? await notePool(pool) : [];
+      if (fresh.length > 0 && !delivering(assignments) && asked === duty) alarm?.pool(fresh.map((o) => o.orderId));
     }
     return rings;
   } catch {
