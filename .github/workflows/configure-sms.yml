@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       otp_template_id:
-        description: "MSG91 OTP template/flow id (login + phone verification)"
+        description: "MSG91 OTP template/flow id (login + phone verification). Empty: only the rider codes, through the login box in the secret MSG91_SERVER_WIDGET_ID"
         type: string
-        required: true
+        required: false
       sms_templates:
         description: "Other texts, one id each, separated by spaces: SMS_TEMPLATE_ORDER_PLACED=id SMS_TEMPLATE_ORDER_STATUS=id … (docs/SMS-DLT-TEMPLATES.md). Texts left out are not sent."
         type: string
@@ -37,15 +37,16 @@ jobs:
         env:
           APP_DIR: ${{ vars.APP_DIR || '/opt/restaurant-manager' }}
           MSG91_AUTH_KEY: ${{ secrets.MSG91_AUTH_KEY }}
+          MSG91_SERVER_WIDGET_ID: ${{ secrets.MSG91_SERVER_WIDGET_ID }}
         run: |
           # Not through env: GitHub prints a step's env in the log, which anyone can read.
           MSG91_OTP_TEMPLATE_ID=$(jq -r '.inputs.otp_template_id // ""' "$GITHUB_EVENT_PATH")
           SMS_TEMPLATES=$(jq -r '.inputs.sms_templates // ""' "$GITHUB_EVENT_PATH")
-          if [ -z "${MSG91_AUTH_KEY}" ]; then
+          if [ -z "${MSG91_AUTH_KEY}" ] && [ -z "${MSG91_SERVER_WIDGET_ID}" ]; then
             echo "::error::MSG91_AUTH_KEY GitHub Actions secret is not set. Add it in Settings → Secrets → Actions."
             exit 1
           fi
           # The auth key goes over standard input, so it is on no command line.
           remote="cd $(printf '%q' "$APP_DIR") && MSG91_OTP_TEMPLATE_ID=$(printf '%q' "$MSG91_OTP_TEMPLATE_ID") SMS_TEMPLATES=$(printf '%q' "$SMS_TEMPLATES") bash scripts/configure-msg91.sh"
-          printf '%s\n' "$MSG91_AUTH_KEY" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+          printf '%s\n%s\n' "$MSG91_AUTH_KEY" "$MSG91_SERVER_WIDGET_ID" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "$remote"
