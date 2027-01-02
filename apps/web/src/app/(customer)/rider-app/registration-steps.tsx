@@ -88,7 +88,7 @@ function Code() {
     <PhoneFrame accent="from-primary via-primary to-berry">
       <div className="w-full rounded-2xl bg-white p-3 text-left text-xs text-foreground shadow-lg slide-in-r">
         <div className="font-bold">Text message</div>
-        Your code arrives here
+        <div>Your code arrives here</div>
       </div>
       <div className="display mt-8 text-2xl font-extrabold">Enter the code</div>
       <div className="mt-5 flex gap-2">
