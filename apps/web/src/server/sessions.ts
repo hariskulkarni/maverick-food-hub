@@ -63,7 +63,7 @@ export async function startSession(userId: string, meta: NewSessionMeta = {}): P
       const mayUseApp = !!user && ADMIN_APP_ROLES.includes(user.role);
       if (mayUseApp && isAdminAppAgent(meta.userAgent)) {
         // No pointer decides which app session counts, so two sign-ins at once must wait for each other.
-        await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+        await lockUser(tx, userId);
         await tx.userSession.updateMany({
           where: { userId, client: ADMIN_APP_CLIENT, revokedAt: null },
           data: { revokedAt: now, revokedReason: 'superseded' },
@@ -129,12 +129,21 @@ export async function isSessionActive(userId: string, sid: string | undefined | 
   return true;
 }
 
+type Tx = Pick<typeof prisma, 'userSession' | 'user' | '$queryRaw'>;
+/** Whoever ends sessions waits for an unlock that is creating one (exchangeSavedLogin), and the other way round. */
+export const lockUser = (tx: Pick<Tx, '$queryRaw'>, userId: string) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+
 /** Revoke a single session (used by the security UI's "terminate" + on logout). */
 export async function revokeSession(sessionId: string, reason = 'user_terminated'): Promise<void> {
   try {
+    const row = await prisma.userSession.findUnique({ where: { id: sessionId }, select: { userId: true, client: true, signedInAt: true } });
+    if (!row) return;
+    const { userId, client, signedInAt } = row;
     await prisma.$transaction(async (tx) => {
-      await tx.userSession.update({
-        where: { id: sessionId },
+      await lockUser(tx, userId);
+      await tx.userSession.updateMany({
+        // An unlock of the admin app replaces the row, so the one meant here may live on in a newer one.
+        where: { revokedAt: null, OR: [{ id: sessionId }, ...(client === ADMIN_APP_CLIENT && signedInAt ? [{ userId, client, signedInAt }] : [])] },
         data: { revokedAt: new Date(), revokedReason: reason },
       });
       // If this was someone's current session, clear the pointer so the token
@@ -147,7 +156,8 @@ export async function revokeSession(sessionId: string, reason = 'user_terminated
 }
 
 /** End every session of the user except `keepId`: the browser's, the admin app's and a rider's. */
-export async function revokeOtherSessions(tx: Pick<typeof prisma, 'userSession' | 'user'>, userId: string, keepId: string | null, reason: string): Promise<number> {
+export async function revokeOtherSessions(tx: Tx, userId: string, keepId: string | null, reason: string): Promise<number> {
+  await lockUser(tx, userId);
   const { count } = await tx.userSession.updateMany({
     where: { userId, revokedAt: null, ...(keepId ? { id: { not: keepId } } : {}) },
     data: { revokedAt: new Date(), revokedReason: reason },

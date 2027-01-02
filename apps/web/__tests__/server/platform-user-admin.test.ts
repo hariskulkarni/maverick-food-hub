@@ -21,6 +21,7 @@ const { db, auditFn, sec, hash } = vi.hoisted(() => ({
     auditLog: { findMany: vi.fn() },
     riderProfile: { updateMany: vi.fn() },
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   },
   auditFn: vi.fn(async (..._a: any[]) => {}),
   sec: { recordLoginSuccess: vi.fn() },
