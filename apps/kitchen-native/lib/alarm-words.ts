@@ -24,7 +24,7 @@ export const EVENT: Record<AlertKind, { title: string; about: string; icon: 'not
   waiting: { title: 'Nobody has answered', about: 'After 2 minutes, and louder after 5 minutes.', icon: 'hourglass' },
   cancelled: { title: 'Order cancelled', about: 'So that nobody goes on cooking it.', icon: 'close-circle' },
   riderArrived: { title: 'The rider is here', about: 'The rider stands at the counter for an order.', icon: 'bicycle' },
-  changed: { title: 'Order changed', about: 'Something on the ticket is different now.', icon: 'create' },
+  changed: { title: 'Order changed', about: 'Somebody else changed its dishes or moved its ready time.', icon: 'create' },
   late: { title: 'Food is late', about: 'The time promised to the customer has passed.', icon: 'alarm' },
   offline: { title: 'No connection', about: 'No answer from Flavrly for 60 seconds, or the tablet is signed out.', icon: 'cloud-offline' },
 };

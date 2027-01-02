@@ -22,7 +22,11 @@ Keep the tablet plugged in. The app is not on Google Play. When there is a new v
 
 ## Make it loud enough
 
-Open **Sounds and alerts** in the app. Choose a sound, the volume and how often it repeats, and tap play to hear it. Each tablet has its own choice. Until you change something, it follows the kitchen settings of your restaurant.
+Open **Sounds and alerts** in the app. New orders, orders nobody has answered, cancelled, changed and late orders, a rider at the counter and a lost connection each have their own sound, volume, vibration and number of repeats. Tap play to hear it. Each tablet has its own choice. Until you change something, it follows the kitchen settings of your restaurant.
+
+Besides our sounds you can use **Tablet sounds**, or **My own file** such as an MP3 of up to 10 MB. The app keeps a copy on this tablet and plays its first 30 seconds. Listen to it from where you cook: the app cannot tell when a file is too quiet.
+
+New orders, unanswered orders and a lost connection cannot be switched off and stay at 50% volume or more. **Back to standard** undoes all your choices.
 
 A new order rings until somebody accepts or rejects it, on any device.
 

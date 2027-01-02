@@ -267,20 +267,56 @@ class RingLogicTest {
 
   @Test fun aBrokenChoiceNeverSilencesAnOrder() {
     val s = AlarmSettings().change(mapOf("boost" to "x", "events" to mapOf("newOrder" to mapOf("volume" to 0, "sound" to "gone", "repeat" to 7, "on" to null))))
-    assertEquals(EventSettings(true, "classic", 10, 3), s.of(Kind.NEW_ORDER))
+    assertEquals(EventSettings(true, "classic", VOLUME_FLOOR, 3), s.of(Kind.NEW_ORDER))
     assertEquals("loud", s.boost)
     assertEquals(s, AlarmSettings().change(s.toMap()))
   }
 
   @Test fun followsTheRestaurantUntilASoundIsChosenHere() {
     val restaurant = mapOf("volume" to 70, "newOrder" to mapOf("on" to true, "tone" to "bell", "repeat" to "once"), "cancelled" to mapOf("on" to false, "tone" to "beep"))
-    val s = AlarmSettings().change(mapOf("vibrate" to false)).withRestaurant(restaurant)
+    val s = AlarmSettings().change(mapOf("flashScreen" to true)).withRestaurant(restaurant)
     assertEquals(EventSettings(true, "bell", 70, ONCE), s.of(Kind.NEW_ORDER))
     assertFalse(s.of(Kind.CANCELLED).on)
     val own = s.change(mapOf("events" to mapOf("newOrder" to mapOf("sound" to "siren"))))
     assertFalse(own.followRestaurant)
     assertEquals(own, own.withRestaurant(mapOf("volume" to 10)))
     assertTrue(own.change(mapOf("followRestaurant" to true)).withRestaurant(restaurant).of(Kind.NEW_ORDER).sound == "bell")
+  }
+
+  @Test fun vitalSoundsAreNeverSwitchedOffHereNorTooQuiet() {
+    fun all(vararg c: Pair<String, Any?>) = mapOf("events" to Kind.entries.associate { it.id to mapOf(*c) })
+    val s = AlarmSettings().choose(all("on" to false, "volume" to 10))
+    for (kind in AlarmSettings.DEFAULT_EVENTS.keys) {
+      assertEquals(kind.id, kind.vital, s.of(kind).on)
+      assertEquals(kind.id, if (kind.vital) VOLUME_FLOOR else 10, s.of(kind).volume)
+    }
+    assertEquals(VOLUME_FLOOR, AlarmSettings().withRestaurant(mapOf("volume" to 20)).of(Kind.NEW_ORDER).volume)
+  }
+
+  @Test fun theChoicesOfVersionOneAreCarriedOver() {
+    val old = mapOf("followRestaurant" to false, "vibrate" to false, "boost" to "extra", "events" to mapOf(
+      "newOrder" to mapOf("on" to false, "sound" to "own", "volume" to 80, "repeat" to 5), "late" to mapOf("on" to true, "sound" to "gone", "volume" to 30, "repeat" to "once")))
+    val s = AlarmSettings().change(old)
+    assertEquals(EventSettings(false, "own", 80, 5, "off"), s.of(Kind.NEW_ORDER)) // the red warning stays until somebody switches it on
+    assertEquals(EventSettings(true, "horn", 30, ONCE, "off"), s.of(Kind.LATE))
+    assertTrue(s.events.values.all { it.vibrate == "off" })
+    assertEquals(setOf("own"), s.ownSounds)
+    assertFalse(s.choose(mapOf("boost" to "off")).of(Kind.NEW_ORDER).on)
+    assertTrue(s.choose(mapOf("events" to mapOf("newOrder" to mapOf("on" to true)))).of(Kind.NEW_ORDER).on)
+    assertEquals(s, AlarmSettings().change(s.toMap()))
+    assertTrue(AlarmSettings().change(mapOf("vibrate" to true)).events.values.all { it.vibrate == "normal" })
+  }
+
+  @Test fun eachEventRingsWithItsOwnChoice() {
+    val sounds = AlarmSettings.BUILT_IN.takeLast(Kind.entries.size)
+    for ((i, kind) in AlarmSettings.DEFAULT_EVENTS.keys.withIndex()) change(kind, "sound" to sounds[i], "volume" to 60 + i, "vibrate" to "strong", "on" to true)
+    for ((i, kind) in AlarmSettings.DEFAULT_EVENTS.keys.withIndex()) {
+      logic.test(0, kind)
+      assertEquals(EventSettings(true, sounds[i], 60 + i, AlarmSettings.DEFAULT_EVENTS.getValue(kind).repeat, "strong"), play(0).settings)
+      logic.endTest()
+      logic.step(0)
+    }
+    assertEquals("the standard sounds differ", 7, AlarmSettings.DEFAULT_EVENTS.values.map { it.sound }.toSet().size)
   }
 
   // ── Volume ────────────────────────────────────────────────────────────────

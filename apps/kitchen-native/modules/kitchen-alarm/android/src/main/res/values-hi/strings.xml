@@ -41,6 +41,12 @@
   <string name="kitchenalarm_sound_phone">फ़ोन की घंटी</string>
   <string name="kitchenalarm_sound_whistle">सीटी</string>
   <string name="kitchenalarm_sound_arcade">आर्केड</string>
+  <string name="kitchenalarm_sound_gong">गॉन्ग</string>
+  <string name="kitchenalarm_sound_sonar">सोनार</string>
+  <string name="kitchenalarm_sound_cuckoo">कोयल</string>
+  <string name="kitchenalarm_sound_trumpet">तुरही</string>
+  <string name="kitchenalarm_sound_knock">दस्तक</string>
+  <string name="kitchenalarm_sound_falling">उतरता अलार्म</string>
   <plurals name="kitchenalarm_items">
     <item quantity="one">%1$d डिश</item>
     <item quantity="other">%1$d डिश</item>

@@ -98,6 +98,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
             for (const n of next.orders) {
               const o = old.find((x) => x.id === n.id);
               if (o && ticketKey(o) !== ticketKey(n)) notify({ id: `${n.id}-${ticketKey(n)}`, tone: 'warning', icon: 'create', text: `Order ${n.code} was changed. Read it again.`, order: n });
+              // Steps of this tablet are in `old` already.
+              if (o?.estimatedReadyAt && n.estimatedReadyAt && o.status === n.status && o.estimatedReadyAt !== n.estimatedReadyAt) notify({ id: `${n.id}-${n.estimatedReadyAt}`, tone: 'info', icon: 'create', text: `Order ${n.code}: the ready time is now ${clock(n.estimatedReadyAt)}.`, order: n });
             }
           }
         } catch (e) {

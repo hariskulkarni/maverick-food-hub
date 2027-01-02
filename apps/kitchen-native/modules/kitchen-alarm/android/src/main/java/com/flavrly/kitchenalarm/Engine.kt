@@ -107,11 +107,11 @@ object Engine {
   fun settingsChanged() = safely { logic.settings = store.settings; ringer.warmUp(logic.settings); pump() }
   fun quiet(ms: Long) = safely { logic.quiet(now(), ms); pump() }
   fun setInFront(front: Boolean) { inFront = front; safely { pump() } }
-  fun preview(sound: String, percent: Int) = safely {
+  fun preview(sound: String, percent: Int, vibration: String) = safely {
     if (page.ringing && !logic.testing) return@safely
     logic.endTest()
     pump()
-    ringer.play(sound, percent.coerceIn(10, 100), 1f, false, logic.settings.copy(vibrate = false, flashLight = false), null, {}) { if (playing == null) ringer.release() }
+    ringer.play(sound, percent.coerceIn(10, 100), 1f, false, vibration, logic.settings.copy(flashLight = false), null, {}) { if (playing == null) ringer.release() }
   }
   fun stopSound() = safely { logic.endTest(); pump(); if (playing == null) ringer.release() }
   /** With the screen off and without the service the tablet would sleep before the test comes. */
@@ -169,7 +169,7 @@ object Engine {
     ringingKind = ring.kind
     ring.event?.let { Notices.event(context, it) }
     val speech = ring.speech?.let { Notices.sentence(context, logic.settings.speechLang, it) }
-    ringer.play(ring.settings.sound, ring.settings.volume, ring.gain, ring.extra, logic.settings, speech, { Notices.backup(context, ring.kind) }) {
+    ringer.play(ring.settings.sound, ring.settings.volume, ring.gain, ring.extra, ring.settings.vibrate, logic.settings, speech, { Notices.backup(context, ring.kind) }) {
       safely { if (playing === ring) { playing = null; logic.finished(now()); pump() } }
     }
   }
@@ -211,5 +211,6 @@ object Engine {
   private fun problems(offline: Boolean, signedOut: Boolean): List<String> =
     if (!::ringer.isInitialized) emptyList() else Checks.problems(context, store, ringer, offline, signedOut)
 
+  val canVibrate get() = ::ringer.isInitialized && ringer.canVibrate()
   val flashScreen get() = store.settings.flashScreen
 }

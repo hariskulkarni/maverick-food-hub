@@ -296,6 +296,24 @@ describe('what it rings for', () => {
     expect(JSON.stringify(r)).not.toContain(k.acc.customer.email);
   });
 
+  it('changed by somebody else while it is cooked, once for each order', async () => {
+    const k = await kitchen();
+    const cook = await k.user();
+    await as(cook);
+    const start = new Date();
+    const [office, own, done] = [await k.order(k.first, 'PREPARING'), await k.order(k.first, 'PREPARING'), await k.order(k.first, 'DELIVERED')];
+    const elsewhere = await k.order((await kitchen()).first, 'PREPARING');
+    const change = (entityId: string, actorId: string, action = 'order.prep_time') => prisma.auditLog.create({ data: { action, entityType: 'Order', entityId, actorId } });
+    const admin = k.acc.restaurant.ownerUserId;
+    await change(office.id, admin);
+    for (const o of [done, elsewhere]) await change(o.id, admin);
+    await change(own.id, cook);
+    await change(office.id, admin, 'order.view');
+    const last = await change(office.id, admin, 'order.freebie');
+    const r = await ask(start);
+    expect(r.events.map((e: { id: string; kind: string; orderId: string; number: string }) => [e.id, e.kind, e.orderId, e.number])).toEqual([[last.id, 'changed', office.id, office.code]]);
+  });
+
   it('60 questions a minute for each tablet, whatever the others do', async () => {
     const k = await kitchen();
     const id = await k.user();

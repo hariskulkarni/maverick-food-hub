@@ -98,7 +98,7 @@ export function Badge({ text, tone = 'neutral', icon }: { text: string; tone?: T
 }
 
 /** One line of a list or a setting. `right` may be text, a Badge or a Switch. */
-export function Row({ title, sub, icon, tone = 'neutral', right, onPress, raw }: { title: string; sub?: string; icon?: IconName; tone?: Tone; right?: ReactNode; onPress?: () => void; /** Title and sub are names, not texts of the app. */ raw?: boolean }) {
+export function Row({ title, sub, icon, tone = 'neutral', right, onPress, raw }: { title: string; sub?: string; icon?: IconName; tone?: Tone; right?: ReactNode; onPress?: () => void; /** Title and sub are names, not texts of the app. 'title': only the title. */ raw?: boolean | 'title' }) {
   const { c, tone: T } = useTheme();
   const k = T(tone);
   const body = (
@@ -106,7 +106,7 @@ export function Row({ title, sub, icon, tone = 'neutral', right, onPress, raw }:
       {icon && <View style={{ width: 40, height: 40, borderRadius: radius.sm, backgroundColor: k.bg, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={20} color={k.fg} /></View>}
       <View style={{ flex: 1, gap: 1 }}>
         <Txt v="strong" translate={raw ? 'no' : undefined}>{title}</Txt>
-        {sub ? <Txt v="small" color="muted" translate={raw ? 'no' : undefined}>{sub}</Txt> : null}
+        {sub ? <Txt v="small" color="muted" translate={raw === true ? 'no' : undefined}>{sub}</Txt> : null}
       </View>
       {typeof right === 'string' ? <Txt v="strong" num>{right}</Txt> : right}
       {onPress && <Ionicons name="chevron-forward" size={18} color={c.muted} />}
@@ -323,29 +323,29 @@ export function Tick({ title, sub, on, onPress, raw, radio }: { title: string; s
   );
 }
 
-/** From 10 to 100 in steps of 5. `onChange` while it moves, `onDone` when the finger leaves. The buttons are for wet hands. */
-export function Slider({ label, value, onChange, onDone }: { label: string; value: number; onChange: (v: number) => void; onDone: (v: number) => void }) {
+/** From `min` to 100 in steps of 5. `onChange` while it moves, `onDone` when the finger leaves. The buttons are for wet hands. */
+export function Slider({ label, value, min = 10, onChange, onDone }: { label: string; value: number; min?: number; onChange: (v: number) => void; onDone: (v: number) => void }) {
   const { c } = useTheme();
   const width = useRef(1);
   const last = useRef(value);
   useEffect(() => { last.current = value; }, [value]);
   const to = (v: number) => {
-    const next = Math.min(100, Math.max(10, Math.round(v / 5) * 5));
+    const next = Math.min(100, Math.max(min, Math.round(v / 5) * 5));
     if (next !== last.current) { last.current = next; haptic.select(); onChange(next); }
     return next;
   };
-  const at = (e: GestureResponderEvent) => to(10 + (90 * (e.nativeEvent.locationX - KNOB / 2)) / (width.current - KNOB));
+  const at = (e: GestureResponderEvent) => to(min + ((100 - min) * (e.nativeEvent.locationX - KNOB / 2)) / (width.current - KNOB));
   const step = (by: number) => onDone(to(value + by));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
       <IconButton icon="volume-low" label={`${label}: quieter`} onPress={() => step(-10)} />
-      <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min: 10, max: 100, now: value, text: `${value}%` }}
+      <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max: 100, now: value, text: `${value}%` }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 10 : -10)}
         onLayout={(e) => { width.current = e.nativeEvent.layout.width; }}
         onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false} onResponderGrant={(e) => { at(e); }} onResponderMove={(e) => { at(e); }} onResponderRelease={(e) => { onDone(at(e)); }}
         style={{ flex: 1, height: TOUCH, justifyContent: 'center' }}>
-        <View pointerEvents="none" style={{ height: 14, borderRadius: 7, backgroundColor: c.border, overflow: 'hidden' }}><View style={{ height: 14, width: `${((value - 10) / 90) * 100}%`, backgroundColor: c.primary }} /></View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: KNOB }}><View style={{ marginLeft: `${((value - 10) / 90) * 100}%`, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: c.primary, borderWidth: 4, borderColor: c.card, elevation: 3 }} /></View>
+        <View pointerEvents="none" style={{ height: 14, borderRadius: 7, backgroundColor: c.border, overflow: 'hidden' }}><View style={{ height: 14, width: `${((value - min) / (100 - min)) * 100}%`, backgroundColor: c.primary }} /></View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: KNOB }}><View style={{ marginLeft: `${((value - min) / (100 - min)) * 100}%`, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: c.primary, borderWidth: 4, borderColor: c.card, elevation: 3 }} /></View>
       </View>
       <IconButton icon="volume-high" label={`${label}: louder`} onPress={() => step(10)} />
       <Txt v="heading" num style={{ minWidth: 62, textAlign: 'right' }}>{`${value}%`}</Txt>

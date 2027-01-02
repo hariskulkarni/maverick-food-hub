@@ -30,6 +30,9 @@ export const PROBLEMS = [
   'soundFailed', // the last ring could not play the chosen sound
   'speech', // speaking is switched on, but the device has no voice for the language
 ] as const;
+/** An order is lost when nobody hears these: they cannot be switched off, and `volume` stays at VOLUME_FLOOR or above. */
+export const VITAL: readonly AlertKind[] = ['newOrder', 'waiting', 'offline'];
+export const VOLUME_FLOOR = 50;
 export type Problem = (typeof PROBLEMS)[number];
 
 /** Seconds between two rings. 0: without a pause. */
@@ -38,13 +41,14 @@ export const REPEATS: readonly Repeat[] = ['once', 15, 10, 5, 3, 0];
 
 export interface EventSettings {
   on: boolean;
-  /** `id` of one of sounds(), or 'own'. */
+  /** `id` of one of sounds() or of settings.ownSounds. */
   sound: string;
   /** 10 to 100: percent of the loudest the device can do. */
   volume: number;
   repeat: Repeat;
+  vibrate: 'off' | 'normal' | 'strong';
 }
-export interface OwnSound { name: string; /** What is played of it, at most 15. */ seconds: number }
+export interface OwnSound { id: string; name: string; /** What is played of it, at most 30. */ seconds: number }
 export interface AlarmSettings {
   /** True until somebody changes one of `events`: sounds as in the restaurant's kitchen settings. Set it to true to go back to them. */
   followRestaurant: boolean;
@@ -52,7 +56,6 @@ export interface AlarmSettings {
   boost: 'off' | 'loud' | 'extra';
   /** Only matters while a Bluetooth, USB or wired speaker is connected. 'connected' uses the built-in one when there is none. */
   output: 'both' | 'speaker' | 'connected';
-  vibrate: boolean;
   flashScreen: boolean;
   flashLight: boolean;
   /** "New order, number 42, 5 dishes". */
@@ -60,10 +63,12 @@ export interface AlarmSettings {
   /** One sentence after 2 and after 5 minutes without an answer. */
   speakWaiting: boolean;
   speechLang: 'en' | 'te' | 'hi';
-  /** Read only: change it with pickOwnSound(). */
-  ownSound: OwnSound | null;
+  /** Read only: pickSound() adds one, removeSound() takes it away. */
+  ownSounds: OwnSound[];
+  /** Read only. */
+  canVibrate: boolean;
 }
-export type AlarmSettingsChange = Partial<Omit<AlarmSettings, 'events' | 'ownSound'>> & { events?: Partial<Record<AlertKind, Partial<EventSettings>>> };
+export type AlarmSettingsChange = Partial<Omit<AlarmSettings, 'events' | 'ownSounds' | 'canVibrate'>> & { events?: Partial<Record<AlertKind, Partial<EventSettings>>> };
 
 export interface AlarmState {
   /** False in a build without the native part. */
@@ -84,7 +89,7 @@ export interface AlarmState {
   problems: Problem[];
 }
 export interface Sound { id: string; /** In the language given to start(). */ name: string; seconds: number }
-export type PickResult = OwnSound | { error: 'cancelled' | 'tooBig' | 'unreadable' };
+export type PickResult = OwnSound | { error: 'cancelled' | 'tooBig' | 'unreadable' | 'noSpace' | 'noPicker' };
 /** 'none': no saved login here. 'ended': over for good, ask for the password. 'later': no answer, try again. */
 export type LoginResult = 'ok' | 'none' | 'ended' | 'later';
 
@@ -97,10 +102,13 @@ interface Native {
   sounds(): Sound[];
   getSettings(): AlarmSettings;
   setSettings(change: object): AlarmSettings;
-  preview(sound: string, level: number): void;
+  reset(): AlarmSettings;
+  removeSound(id: string): AlarmSettings;
+  tidySounds(): AlarmSettings;
+  preview(sound: string, level: number, vibrate: string): void;
   stopSound(): void;
   test(kind: string, inSeconds: number): void;
-  pickOwnSound(): Promise<PickResult>;
+  pickSound(kind: string, from: string): Promise<PickResult>;
   fix(problem: string): void;
   askPermission(): Promise<boolean>;
   saveLogin(base: string): Promise<boolean>;
@@ -150,35 +158,44 @@ export const refresh = (): void => native?.refresh();
 export const quiet = (seconds: number): void => native?.quiet(seconds);
 
 // ── Sounds and settings ─────────────────────────────────────────────────────
-/** The built-in ones. 'own' is not among them: see settings.ownSound. */
+/** The built-in ones. For the others see settings.ownSounds. */
 export const sounds = (): Sound[] => native?.sounds() ?? [];
 
 const DEFAULTS: AlarmSettings = {
   followRestaurant: true,
   events: {
-    newOrder: { on: true, sound: 'classic', volume: 100, repeat: 3 },
-    waiting: { on: true, sound: 'alarm', volume: 100, repeat: 3 },
-    cancelled: { on: true, sound: 'buzzer', volume: 100, repeat: 'once' },
-    riderArrived: { on: true, sound: 'chime', volume: 80, repeat: 'once' },
-    changed: { on: true, sound: 'doubleBell', volume: 100, repeat: 'once' },
-    late: { on: true, sound: 'horn', volume: 100, repeat: 'once' },
-    offline: { on: true, sound: 'siren', volume: 100, repeat: 15 },
+    newOrder: { on: true, sound: 'classic', volume: 100, repeat: 3, vibrate: 'normal' },
+    waiting: { on: true, sound: 'alarm', volume: 100, repeat: 3, vibrate: 'normal' },
+    cancelled: { on: true, sound: 'buzzer', volume: 100, repeat: 'once', vibrate: 'normal' },
+    riderArrived: { on: true, sound: 'chime', volume: 80, repeat: 'once', vibrate: 'normal' },
+    changed: { on: true, sound: 'doubleBell', volume: 100, repeat: 'once', vibrate: 'normal' },
+    late: { on: true, sound: 'horn', volume: 100, repeat: 'once', vibrate: 'normal' },
+    offline: { on: true, sound: 'siren', volume: 100, repeat: 15, vibrate: 'normal' },
   },
-  boost: 'loud', output: 'both', vibrate: true, flashScreen: false, flashLight: false,
-  speakOrders: false, speakWaiting: true, speechLang: 'en', ownSound: null,
+  boost: 'loud', output: 'both', flashScreen: false, flashLight: false,
+  speakOrders: false, speakWaiting: true, speechLang: 'en', ownSounds: [], canVibrate: false,
 };
 export const getSettings = (): AlarmSettings => native?.getSettings() ?? DEFAULTS;
 /** Give only what changes, also inside `events`. Answers with the settings as they are now. */
 export const setSettings = (change: AlarmSettingsChange): AlarmSettings => native?.setSettings(change) ?? DEFAULTS;
 
+/** Everything as after the install, own sounds included. */
+export const reset = (): AlarmSettings => native?.reset() ?? DEFAULTS;
 /** Plays a sound once at `level` (10 to 100), with the chosen boost and speaker. Does nothing while an order rings. */
-export const preview = (soundId: string, level: number): void => native?.preview(soundId, level);
+export const preview = (e: Pick<EventSettings, 'sound' | 'volume' | 'vibrate'>): void => native?.preview(e.sound, e.volume, e.vibrate);
 /** Ends a preview or a test. Never an order. */
 export const stopSound = (): void => native?.stopSound();
 /** Rings exactly as the real thing, page over the lock screen included, for 20 seconds. Works without a network. */
 export const test = (kind: AlertKind, inSeconds = 0): void => native?.test(kind, inSeconds);
-/** Opens Android's file picker. The sound is copied into the app: up to 5 MB, and its first 15 seconds are played. */
-export const pickOwnSound = async (): Promise<PickResult> => native?.pickOwnSound() ?? { error: 'cancelled' };
+/**
+ * Opens Android's file picker, or its list of ringtones, alarms and notification sounds. The sound is copied into the
+ * app (up to 10 MB, and its first 30 seconds are played) and chosen for `kind`. It never leaves the tablet.
+ */
+export const pickSound = async (kind: AlertKind, from: 'file' | 'tablet'): Promise<PickResult> => native?.pickSound(kind, from) ?? { error: 'cancelled' };
+/** Its events ring with their standard sound again. */
+export const removeSound = (id: string): AlarmSettings => native?.removeSound(id) ?? DEFAULTS;
+/** Deletes the own sounds that no event rings with. Not while somebody is choosing: one tap would lose the other sound. */
+export const tidySounds = (): AlarmSettings => native?.tidySounds() ?? DEFAULTS;
 
 /** Opens the Android page for this problem, or repairs it at once ('volume', 'stopped', 'newOrderOff'). Not for 'signedOut'. */
 export const fix = (problem: Problem): void => native?.fix(problem);

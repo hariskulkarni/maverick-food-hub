@@ -14,6 +14,7 @@ import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
@@ -49,14 +50,15 @@ class Ringer(private val context: Context, private val handler: Handler, private
   fun ownLevel() = (volume.old ?: level()).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
 
   /** `backup`: the sound could not be played, so something else must ring. */
-  fun play(sound: String, percent: Int, gain: Float, extra: Boolean, settings: AlarmSettings, speech: String?, backup: () -> Unit, done: () -> Unit) {
+  fun play(sound: String, percent: Int, gain: Float, extra: Boolean, vibration: String, settings: AlarmSettings, speech: String?, backup: () -> Unit, done: () -> Unit) {
     stopSound()
     val mine = ++turn
+    Log.i(TAG, "ring: $sound at $percent%, vibration $vibration, ${if (extra) "extra" else settings.boost}")
     takeFocus()
     raise(percent)
     if (volumeRefused) backup()
     val boost = if (extra) "extra" else settings.boost
-    if (settings.vibrate) vibrate()
+    if (vibration != "off") vibrate(vibration == "strong")
     if (settings.flashLight) flash(mine, 0)
     speech?.let { prepareSpeech(mine, it, settings.speechLang) }
 
@@ -95,7 +97,8 @@ class Ringer(private val context: Context, private val handler: Handler, private
 
   // ── Sound ─────────────────────────────────────────────────────────────────
   private fun source(sound: String): Uri =
-    if (sound == AlarmSettings.OWN && ownFile(context).exists()) Uri.fromFile(ownFile(context))
+    // Also when the copy is gone: then the start fails, the standard alarm rings, and the alarm check says so.
+    if (OwnSounds.isOwn(sound)) Uri.fromFile(OwnSounds.file(context.filesDir, sound))
     else Uri.parse("android.resource://${context.packageName}/${rawOf(sound)}")
 
   private fun raise(percent: Int) {
@@ -112,6 +115,8 @@ class Ringer(private val context: Context, private val handler: Handler, private
     if (mine != turn) return
     val targets = targets(output)
     var over = false
+    var began = 0L
+    var length = 0
     // It sounds after all. When Android refused the volume, its own sound must go on beside this one.
     fun sounded() { started(); if (!volumeRefused) Notices.cancelBackup(context) }
     fun finish() { if (mine == turn && !over) { over = true; done() } }
@@ -133,14 +138,19 @@ class Ringer(private val context: Context, private val handler: Handler, private
         // The first decides: the built-in speaker, whenever it takes part.
         if (i == 0) {
           p.setOnErrorListener { _, what, _ -> fail("error $what"); true }
-          p.setOnCompletionListener { if (mine == turn && !over) sounded(); finish() }
+          p.setOnCompletionListener {
+            // Android ends a file that is damaged inside early, without an error.
+            if (uri.scheme == "file" && OwnSounds.brokeOff(SystemClock.elapsedRealtime() - began, length)) fail("ended early")
+            else { if (mine == turn && !over) sounded(); finish() }
+          }
         } else p.setOnErrorListener { _, _, _ -> true }
         p.prepare()
         if (Build.VERSION.SDK_INT >= 28 && device != null) p.setPreferredDevice(device)
         boost(p, boost)
       }
       val first = players.first()
-      val length = first.duration.coerceIn(200, OWN_MS)
+      length = first.duration.coerceIn(200, OWN_MS)
+      began = SystemClock.elapsedRealtime()
       players.forEach { it.start() }
       // A player can also stand still without an error. On a slow tablet the first sound after a pause takes more than a second.
       handler.postDelayed({
@@ -186,9 +196,12 @@ class Ringer(private val context: Context, private val handler: Handler, private
 
   // ── Vibration and light ───────────────────────────────────────────────────
   @Suppress("DEPRECATION") private fun vibrator() = (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.takeIf { it.hasVibrator() }
-  @Suppress("DEPRECATION") private fun vibrate() {
+  fun canVibrate() = vibrator() != null
+  @Suppress("DEPRECATION") private fun vibrate(strong: Boolean) {
+    val times = if (strong) STRONG_BUZZ else BUZZ
     try {
-      if (Build.VERSION.SDK_INT >= 26) vibrator()?.vibrate(VibrationEffect.createWaveform(BUZZ, -1), ALARM) else vibrator()?.vibrate(BUZZ, -1, ALARM)
+      if (Build.VERSION.SDK_INT < 26) vibrator()?.vibrate(times, -1, ALARM)
+      else vibrator()?.vibrate(if (strong) VibrationEffect.createWaveform(times, IntArray(times.size) { if (it % 2 == 0) 0 else 255 }, -1) else VibrationEffect.createWaveform(times, -1), ALARM)
     } catch (_: RuntimeException) {}
   }
 
@@ -276,8 +289,9 @@ class Ringer(private val context: Context, private val handler: Handler, private
     private const val FALLBACK = "alarm"
     private const val BACKUP_MS = 6_000L
     private const val STALLED_MS = 2_500L
-    const val OWN_MS = 15_000
+    const val OWN_MS = OwnSounds.MAX_SECONDS * 1_000
     private val BUZZ = longArrayOf(0, 700, 200, 700, 200, 700)
+    private val STRONG_BUZZ = longArrayOf(0, 1_500, 100, 1_500, 100, 1_500)
     val ALARM: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     @SuppressLint("InlinedApi") private val CONNECTED = setOf(
       AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
@@ -285,12 +299,12 @@ class Ringer(private val context: Context, private val handler: Handler, private
       AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_DOCK, AudioDeviceInfo.TYPE_HDMI,
     )
 
-    fun ownFile(context: Context) = File(context.filesDir, "kitchen_own_sound")
-
     private val RAW = mapOf(
       "classic" to R.raw.kitchen_classic, "bell" to R.raw.kitchen_bell, "chime" to R.raw.kitchen_chime, "beep" to R.raw.kitchen_beep, "alarm" to R.raw.kitchen_alarm,
       "doubleBell" to R.raw.kitchen_double_bell, "schoolBell" to R.raw.kitchen_school_bell, "siren" to R.raw.kitchen_siren, "buzzer" to R.raw.kitchen_buzzer,
       "horn" to R.raw.kitchen_horn, "marimba" to R.raw.kitchen_marimba, "phone" to R.raw.kitchen_phone, "whistle" to R.raw.kitchen_whistle, "arcade" to R.raw.kitchen_arcade,
+      "gong" to R.raw.kitchen_gong, "sonar" to R.raw.kitchen_sonar, "cuckoo" to R.raw.kitchen_cuckoo, "trumpet" to R.raw.kitchen_trumpet, "knock" to R.raw.kitchen_knock,
+      "falling" to R.raw.kitchen_falling,
     )
     private val NAMES = mapOf(
       "classic" to R.string.kitchenalarm_sound_classic, "bell" to R.string.kitchenalarm_sound_bell, "chime" to R.string.kitchenalarm_sound_chime,
@@ -298,10 +312,24 @@ class Ringer(private val context: Context, private val handler: Handler, private
       "schoolBell" to R.string.kitchenalarm_sound_school_bell, "siren" to R.string.kitchenalarm_sound_siren, "buzzer" to R.string.kitchenalarm_sound_buzzer,
       "horn" to R.string.kitchenalarm_sound_horn, "marimba" to R.string.kitchenalarm_sound_marimba, "phone" to R.string.kitchenalarm_sound_phone,
       "whistle" to R.string.kitchenalarm_sound_whistle, "arcade" to R.string.kitchenalarm_sound_arcade,
+      "gong" to R.string.kitchenalarm_sound_gong, "sonar" to R.string.kitchenalarm_sound_sonar, "cuckoo" to R.string.kitchenalarm_sound_cuckoo,
+      "trumpet" to R.string.kitchenalarm_sound_trumpet, "knock" to R.string.kitchenalarm_sound_knock, "falling" to R.string.kitchenalarm_sound_falling,
     )
     private fun rawOf(sound: String) = RAW[sound] ?: RAW.getValue("classic")
     /** `text`: a context in the language of the app. */
     fun list(text: Context) = AlarmSettings.BUILT_IN.map { mapOf("id" to it, "name" to text.getString(NAMES.getValue(it)), "seconds" to (seconds(text, Uri.parse("android.resource://${text.packageName}/${rawOf(it)}")) ?: 2.0)) }
+
+    /** Opens the file as a ring does. Null when Android cannot play it, or when it is a film without sound. */
+    fun playable(file: File): Int? = try {
+      val p = MediaPlayer()
+      try {
+        p.setAudioAttributes(ALARM)
+        p.setDataSource(file.path)
+        p.prepare()
+        val kinds = p.trackInfo.map { it.trackType }
+        if (p.duration <= 0 || (MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO in kinds && MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO !in kinds)) null else (p.duration + 999) / 1000
+      } finally { p.release() }
+    } catch (_: Exception) { null }
 
     /** Null when Android cannot play it. */
     fun seconds(context: Context, uri: Uri): Double? = try {

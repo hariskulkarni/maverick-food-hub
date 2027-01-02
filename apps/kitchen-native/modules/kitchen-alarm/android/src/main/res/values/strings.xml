@@ -41,6 +41,12 @@
   <string name="kitchenalarm_sound_phone">Phone ring</string>
   <string name="kitchenalarm_sound_whistle">Whistle</string>
   <string name="kitchenalarm_sound_arcade">Arcade</string>
+  <string name="kitchenalarm_sound_gong">Gong</string>
+  <string name="kitchenalarm_sound_sonar">Sonar</string>
+  <string name="kitchenalarm_sound_cuckoo">Cuckoo</string>
+  <string name="kitchenalarm_sound_trumpet">Trumpet</string>
+  <string name="kitchenalarm_sound_knock">Knocking</string>
+  <string name="kitchenalarm_sound_falling">Falling alarm</string>
   <plurals name="kitchenalarm_items">
     <item quantity="one">%1$d dish</item>
     <item quantity="other">%1$d dishes</item>

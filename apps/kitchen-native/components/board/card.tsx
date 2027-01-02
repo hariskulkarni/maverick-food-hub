@@ -1,6 +1,6 @@
 /** One order as the cook reads it from two metres away. */
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useRecyclingState } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +22,8 @@ const scheduled = (iso: string) => (day(iso) === day(new Date()) ? `Scheduled ${
 export function OrderCard({ order: o, now, screen, restaurant, past, onRefuse }: { order: Order; now: number; screen: ScreenSettings; /** Shown when this login works for more than one. */ restaurant?: string; past?: boolean; onRefuse?: (o: Order) => void }) {
   const { c, tone } = useTheme();
   const z = ZOOM[useTextSize()];
+  // On a phone a long Telugu word does not fit beside the number and would be cut anywhere.
+  const dish = useWindowDimensions().width < 420 ? z * 0.8 : z;
   const minutes = minutesOf(o, now);
   const age = past ? 'ok' : orderAge(o, minutes, screen);
   const fresh = o.status === 'RECEIVED';
@@ -50,7 +52,7 @@ export function OrderCard({ order: o, now, screen, restaurant, past, onRefuse }:
       {restaurant ? <Txt v="strong" color="primary" translate="no">{restaurant}</Txt> : null}
       {screen.showCustomer && o.customer?.name ? <Txt v="small" color="muted" translate="no">{o.customer.name}</Txt> : null}
       {o.customerNotes?.trim() ? <NoteBox title="Note for the whole order" text={o.customerNotes.trim()} z={z} /> : null}
-      <View style={{ gap: space.sm }}>{o.items.map((i) => <Dish key={i.id} line={i} z={z} />)}</View>
+      <View style={{ gap: space.sm }}>{o.items.map((i) => <Dish key={i.id} line={i} z={dish} />)}</View>
       {past ? <PrintButton order={o} wide /> : <Actions order={o} now={now} onRefuse={onRefuse} />}
     </View>
   );

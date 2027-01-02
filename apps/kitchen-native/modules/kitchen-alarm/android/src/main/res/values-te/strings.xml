@@ -41,6 +41,12 @@
   <string name="kitchenalarm_sound_phone">ఫోన్ రింగ్</string>
   <string name="kitchenalarm_sound_whistle">విజిల్</string>
   <string name="kitchenalarm_sound_arcade">ఆర్కేడ్</string>
+  <string name="kitchenalarm_sound_gong">గాంగ్</string>
+  <string name="kitchenalarm_sound_sonar">సోనార్</string>
+  <string name="kitchenalarm_sound_cuckoo">కోకిల</string>
+  <string name="kitchenalarm_sound_trumpet">ట్రంపెట్</string>
+  <string name="kitchenalarm_sound_knock">తలుపు తట్టిన శబ్దం</string>
+  <string name="kitchenalarm_sound_falling">తగ్గే అలారం</string>
   <plurals name="kitchenalarm_items">
     <item quantity="one">%1$d వంటకం</item>
     <item quantity="other">%1$d వంటకాలు</item>

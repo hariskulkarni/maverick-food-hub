@@ -140,7 +140,37 @@ def arcade():
     return drive(series(2.0, [(r * 1.0 + i * 0.09, tone(0.085, f, SQUARE, attack=0.002, release=0.004)) for r in range(2) for i, f in enumerate(notes)]), 2)
 
 
-SOUNDS = [classic, bell, double_bell, school_bell, siren, alarm, beep, buzzer, horn, chime, marimba, phone, whistle, arcade]
+def gong():  # one long, low blow
+    return drive(tone(3.0, 620, [(1, 0.5, 0), (2.0, 1, 0), (2.76, 0.8, 0.5), (3.9, 0.6, 1), (5.1, 0.4, 2)], 0.7, attack=0.01), 6)
+
+
+def sonar():  # a high ping and its echo, far apart
+    ping = tone(0.9, 2600, [(1, 1, 0), (0.5, 0.3, 0)], 2.5, attack=0.003)
+    return drive(series(2.8, [(0, ping), (1.4, ping), (0.35, [0.5 * v for v in ping]), (1.75, [0.5 * v for v in ping])]), 4)
+
+
+def cuckoo():
+    parts = [(1, 1, 0), (2, 0.5, 0), (3, 0.25, 0)]
+    return drive(series(2.4, [(o + t, tone(s, f, parts, 1, attack=0.02, release=0.04)) for o in (0, 1.2) for t, s, f in ((0, 0.25, 1568), (0.4, 0.5, 1245))]), 3)
+
+
+def trumpet():
+    def blow(s, f):
+        return tone(s, lambda t: f * (1 + 0.006 * math.sin(TAU * 6 * t)), buzz(f), attack=0.02, release=0.03)
+    return drive(series(2.0, [(0, blow(0.14, 523)), (0.18, blow(0.14, 523)), (0.36, blow(0.14, 523)), (0.54, blow(0.4, 698)), (1.0, blow(0.2, 523)), (1.24, blow(0.75, 698))]), 3)
+
+
+def knock():  # wood, three at a time
+    hit = tone(0.16, 1150, [(1, 1, 0), (1.9, 0.8, 8), (2.7, 0.5, 15)], 16, attack=0.001)
+    return drive(series(2.0, [(r * 1.0 + i * 0.17, hit) for r in range(2) for i in range(3)]), 8)
+
+
+def falling():
+    fall = tone(0.7, lambda t: 3000 - 2000 * t / 0.7, SQUARE)
+    return drive(series(2.4, [(i * 0.8, fall) for i in range(3)]), 2)
+
+
+SOUNDS = [classic, bell, double_bell, school_bell, siren, alarm, beep, buzzer, horn, chime, marimba, phone, whistle, arcade, gong, sonar, cuckoo, trumpet, knock, falling]
 
 
 def fft(x):
@@ -185,7 +215,7 @@ def main():
         bad |= weak
         print(f'{make.__name__:12} {len(pcm) / RATE:4.1f} {peak:6.1f} {rms:6.1f} {band:7.1f} {share:6.0%}{"   TOO WEAK" if weak else ""}')
     print(f'{total / 1e6:.2f} MB')
-    return bad or total > 2e6
+    return bad or total > 3e6
 
 
 if __name__ == '__main__':

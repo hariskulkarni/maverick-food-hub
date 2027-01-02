@@ -13,6 +13,7 @@ import { parseJsonBody } from '@/server/http/validate';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/server/db';
+import { audit } from '@/server/audit';
 import { restoreFreebieStock } from '@/server/freebies';
 import { menuItemInBranch } from '../../../freebies/_helpers';
 import { requireOwnedOrderForAdmin } from '../../_helpers';
@@ -51,6 +52,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   // H9: restoreFreebieStock now clears order.freebieRuleId atomically as its
   // idempotency guard and restores stock, so we no longer null the link here.
   if (ruleId) await restoreFreebieStock(order.id, ruleId);
+  // Also how the kitchen app hears of it (server/kitchen-app.ts).
+  await audit('order.freebie', { actorId: owned.session.user.id, actorRole: owned.session.user.role, restaurantId: owned.restaurantId, entityType: 'Order', entityId: id, before: { name: freebieLine?.name }, after: { name: null, code: order.code } });
 
   return Response.json({ ok: true, removed: true });
 }
@@ -92,5 +95,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
   });
 
+  await audit('order.freebie', { actorId: owned.session.user.id, actorRole: owned.session.user.role, restaurantId: owned.restaurantId, entityType: 'Order', entityId: id, before: { name: freebieLine.name }, after: { name: updated.name, code: order.code } });
   return Response.json({ ok: true, swapped: true, itemName: updated.name });
 }
