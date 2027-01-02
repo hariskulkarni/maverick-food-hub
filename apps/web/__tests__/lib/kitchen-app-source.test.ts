@@ -24,11 +24,11 @@ it('draws the bar with connection, alarm and problems around every screen', () =
   expect(readFileSync(join(root, 'app/(kitchen)/_layout.tsx'), 'utf8')).toContain('<Frame>');
 });
 
-it('asks Android for no more than it needs, and belongs to no Expo project yet', () => {
+it('asks Android for no more than it needs, and belongs to its own Expo project, not that of another app', () => {
   const { expo } = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8'));
   expect(expo.android.permissions).toEqual(['INTERNET', 'ACCESS_NETWORK_STATE', 'VIBRATE'].map((p) => `android.permission.${p}`));
   expect(expo.android.blockedPermissions).toEqual(expect.arrayContaining(['SYSTEM_ALERT_WINDOW', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'].map((p) => `android.permission.${p}`)));
-  expect(expo.extra?.eas).toBeUndefined();
+  expect(expo.extra.eas.projectId).toBe('8c742fa4-7d42-4671-b799-83bfb7d2d928');
 });
 
 it('starts the alarm before it asks for a permission: an order must ring while the question is open', () => {
