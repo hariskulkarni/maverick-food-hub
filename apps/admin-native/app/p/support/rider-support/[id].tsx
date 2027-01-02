@@ -22,7 +22,7 @@ export default function RiderTicket() {
   const { me } = useSession();
   const { ask, toast } = useFeedback();
   const path = `/api/platform/rider-support/${id}`;
-  const load = useLoad<{ ticket: Ticket }>(path, { everyMs: 10_000 });
+  const load = useLoad<{ ticket: Ticket }>(path, { everyMs: 10_000, on: 'support' });
   const t = load.data?.ticket;
   const canWrite = !!me?.can.includes('riders:write');
   const [open, setOpen] = useState(false);

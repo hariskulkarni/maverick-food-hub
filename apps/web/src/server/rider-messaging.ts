@@ -22,6 +22,7 @@ import type {
   RiderConversationParty,
   RiderMessageSender,
 } from '@prisma/client';
+import { changed } from './changes';
 
 const MAX_BODY = 4000;
 
@@ -142,7 +143,7 @@ export async function postMessage(
 
   const conversation = await prisma.riderConversation.findUnique({
     where: { id: conversationId },
-    select: { id: true, riderId: true },
+    select: { id: true, riderId: true, restaurantId: true },
   });
   if (!conversation) throw new Error('Conversation not found');
 
@@ -172,6 +173,7 @@ export async function postMessage(
     kind: 'message:new',
     conversationId,
   } as any);
+  changed('messages', { restaurantId: conversation.restaurantId });
   if (!fromRider) void sendStaffMessagePush(conversation.riderId, 'message');
 
   return message;

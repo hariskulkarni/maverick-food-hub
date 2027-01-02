@@ -35,7 +35,7 @@ export default function PlatformOrders() {
   if (p.at !== link) { setLink(p.at); setF(fromLink()); setText(''); setTake(PAGE); }
 
   const q = useDebounced(text);
-  const load = useKept(useLoad<List>(ordersPath(f, q, take), { everyMs: 30_000 }));
+  const load = useKept(useLoad<List>(ordersPath(f, q, take), { everyMs: 15_000, on: 'orders' }));
   const d = load.data;
   const rows = d?.orders ?? [];
   const more = !!d && rows.length < Math.min(d.totalMatching, d.max);

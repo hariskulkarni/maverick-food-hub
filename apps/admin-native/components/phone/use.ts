@@ -5,13 +5,13 @@ import { api, ApiError } from '@/lib/api';
 import { emptyDraft, mobileDigits, quoteInput, type Caller, type Draft, type PhoneMenu, type PhoneRow, type Place, type Quote } from '@/lib/phone-order';
 import { beforeSignOut, useSession } from '@/lib/session';
 import { createStore } from '@/lib/store';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 export const PHONE = '/api/admin/phone-orders';
 /** Names the restaurant in every call, so an order never goes to one that was chosen meanwhile. */
 export const phonePath = (restaurantId: string, path = '', more: Record<string, string> = {}) => `${PHONE}${path}?${new URLSearchParams({ ...more, restaurantId })}`;
 export const phoneSend = <T>(restaurantId: string, path: string, body: object, o: { method?: 'POST' | 'PUT'; signal?: AbortSignal } = {}) =>
-  api<T>(`${PHONE}${path}`, { method: o.method ?? 'POST', signal: o.signal, timeoutMs: 45_000, json: { ...body, restaurantId } });
+  api<T>(`${PHONE}${path}`, { method: o.method ?? 'POST', signal: o.signal, timeoutMs: 45_000, json: { ...body, restaurantId } }).then((r) => { if (path !== '/quote' && path !== '/caller') changed('phone', 'orders'); return r; });
 export const said = (e: unknown) => (e instanceof ApiError ? e.message : 'Flavrly could not do this. Try again.');
 
 export interface Taking {
@@ -98,4 +98,4 @@ export const usePhoneMenu = (restaurantId: string, draft: Draft) =>
   useLoad<PhoneMenu>(draft.branchId ? phonePath(restaurantId, '/menu', { branchId: draft.branchId, ...(draft.scheduledFor ? { scheduledFor: draft.scheduledFor } : {}) }) : null);
 
 /** Open phone orders and today's. Asked every 10 seconds as on the website: this also finds payments on texted pages. */
-export const usePhoneOrders = (restaurantId: string | undefined) => useLoad<{ rows: PhoneRow[] }>(restaurantId ? phonePath(restaurantId) : null, { everyMs: 10_000 });
+export const usePhoneOrders = (restaurantId: string | undefined) => useLoad<{ rows: PhoneRow[] }>(restaurantId ? phonePath(restaurantId) : null, { everyMs: 10_000, on: ['phone', 'orders'] });

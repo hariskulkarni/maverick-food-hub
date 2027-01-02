@@ -31,7 +31,7 @@ export default function PosConnection() {
   const load = useOwn<Overview>(API);
   const { c } = useTheme();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('ALL');
-  const log = useLoad<Log>(load.data ? `${API}/syncs${filter === 'ALL' ? '' : `?state=${filter}`}` : null);
+  const log = useLoad<Log>(load.data ? `${API}/syncs${filter === 'ALL' ? '' : `?state=${filter}`}` : null, { everyMs: 30_000 });
   const o = load.data;
   const steps = o ? [
     { done: o.status === 'CONNECTED', text: 'Novaryq account connected' }, { done: o.branches.some((b) => b.location), text: 'Branches linked' }, { done: o.linkedItems > 0, text: `${o.linkedItems} dishes linked` },

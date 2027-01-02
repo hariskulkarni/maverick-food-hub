@@ -15,7 +15,7 @@ const two = (n: number | null) => (n === null ? '–' : n.toFixed(2));
 
 export default function ReviewAnalytics() {
   const router = useRouter();
-  const load = useLoad<Reviews>('/api/platform/reviews-analytics?days=30');
+  const load = useLoad<Reviews>('/api/platform/reviews-analytics?days=30', { everyMs: 60_000 });
   const d = load.data;
   return (
     <Screen title="Review analytics" sub="All restaurants, last 30 days" back load={load}>

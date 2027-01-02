@@ -23,7 +23,7 @@ const METHOD = {
 export default function ReviewInsights() {
   const router = useRouter();
   const { toast } = useFeedback();
-  const load = useLoad<Insights>('/api/admin/reviews/insights');
+  const load = useLoad<Insights>('/api/admin/reviews/insights', { everyMs: 60_000 });
   const [busy, setBusy] = useState(false);
   const d = load.data;
   async function again() {

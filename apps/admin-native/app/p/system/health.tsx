@@ -25,7 +25,7 @@ const BACKUP = { ok: 'The last nightly backup worked', stale: 'Late: no good bac
 
 export default function HealthPage() {
   const router = useRouter();
-  const load = useLoad<Health>('/api/app/admin/system/health', { everyMs: 60_000 });
+  const load = useLoad<Health>('/api/app/admin/system/health', { everyMs: 30_000 });
   const disk = useLoad<Cleanup>('/api/platform/system/cleanup');
   const { busy, guard, toast } = useSteps(disk.reload);
   const d = load.data;

@@ -26,7 +26,7 @@ export default function Integrity() {
   const { me } = useSession();
   const { ask } = useFeedback();
   const { busy, run } = useRun();
-  const load = useLoad<{ queue: Flagged[]; config: Config }>(PATH);
+  const load = useLoad<{ queue: Flagged[]; config: Config }>(PATH, { everyMs: 30_000, on: 'riders' });
   const canWrite = !!me?.can.includes('riders:write');
   const config = load.data?.config;
 

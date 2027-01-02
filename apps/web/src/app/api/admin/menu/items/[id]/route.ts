@@ -8,6 +8,7 @@ import { log } from '@/server/log';
 import { imageRef, parseOrJsonError, priceField } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, categoryInBranch, notFound } from '../../_tenant';
 import { novaryqItemLock } from '@/server/novaryq/menu-master';
+import { changed } from '@/server/changes';
 
 const Patch = z.object({
   name: z.string().trim().min(1, 'Enter a name.').optional(),
@@ -95,6 +96,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
+  changed('menu', { restaurantId });
   return Response.json(u);
 }
 
@@ -222,6 +224,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     );
   }
 
+  changed('menu', { restaurantId: restaurant.id });
   return Response.json({
     ok: true,
     name: item.name,

@@ -10,7 +10,7 @@ import { clock, day, dayClock, money } from '@/lib/format';
 import { PAUSE_REASONS, PAUSE_TIMES, pausedText } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { space, useTheme } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 interface Branch {
   id: string; name: string; line1: string; city: string; postalCode: string; serviceRadiusKm: number; isActive: boolean; pause: { until: string | null; reason: string | null } | null;
@@ -43,7 +43,7 @@ export default function RestaurantPage() {
   const router = useRouter();
   const { me } = useSession();
   const { ask, toast } = useFeedback();
-  const load = useLoad<Detail>(`/api/app/admin/platform/restaurants/${id}`, { everyMs: 60_000 });
+  const load = useLoad<Detail>(`/api/app/admin/platform/restaurants/${id}`, { everyMs: 30_000, on: ['approvals', 'orders'] });
   const [busy, setBusy] = useState<string | null>(null);
   const [pausing, setPausing] = useState<Branch | null>(null);
   const d = load.data;
@@ -57,7 +57,7 @@ export default function RestaurantPage() {
 
   const run = async (key: string, call: () => Promise<void>) => {
     setBusy(key);
-    try { await call(); return true; } catch (e) { toast((e as ApiError).message, 'danger'); return false; } finally { await load.reload(); setBusy(null); }
+    try { await call(); return true; } catch (e) { toast((e as ApiError).message, 'danger'); return false; } finally { changed('approvals', 'orders'); await load.reload(); setBusy(null); }
   };
   const act = async (a: RestaurantAction) => {
     const s = step![a];

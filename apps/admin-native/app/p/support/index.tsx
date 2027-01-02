@@ -18,7 +18,7 @@ export default function Support() {
   const { c } = useTheme();
   const router = useRouter();
   const can = useSession().me?.can ?? [];
-  const load = useLoad<Tickets>('/api/app/admin/support/tickets', { everyMs: 60_000 });
+  const load = useLoad<Tickets>('/api/app/admin/support/tickets', { everyMs: 30_000, on: 'support' });
   const [status, setStatus] = useState<TicketStatus | 'ALL'>('ALL');
   const [priority, setPriority] = useState('ALL');
   const [type, setType] = useState('ALL');

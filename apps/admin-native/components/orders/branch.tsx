@@ -5,6 +5,7 @@ import { Badge, Button, Card, Chips, Sheet, Txt, useFeedback, type IconName } fr
 import { api, ApiError } from '@/lib/api';
 import { PAUSE_REASONS, PAUSE_TIMES, pausedText, type BranchNow } from '@/lib/orders';
 import { space, type Tone } from '@/lib/theme';
+import { changed } from '@/lib/use-load';
 import { useNow } from './index';
 
 const LOOK: Record<BranchNow['state'], { tone: Tone; icon: IconName; text: string }> = {
@@ -40,6 +41,7 @@ export function BranchCard({ branch: b, onChanged }: { branch: BranchNow; onChan
       toast(e instanceof ApiError ? e.message : 'Flavrly could not do this. Try again.', 'danger');
     } finally {
       setOpen(false); // also after a refusal: the message is not seen behind an open sheet
+      changed('orders');
       await onChanged();
       setBusy(false);
     }

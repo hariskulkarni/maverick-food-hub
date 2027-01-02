@@ -12,7 +12,7 @@ import { api, ApiError } from '@/lib/api';
 import { setBadge } from '@/lib/badges';
 import { ago, dayClock } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 interface Request {
   id: string; action: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; summary: string; resourceType: string | null; resourceId: string | null;
@@ -25,7 +25,7 @@ const LOOK = { PENDING: ['Waiting', 'warning', 'time'], APPROVED: ['Approved', '
 export default function Approvals() {
   const { c } = useTheme();
   const { ask, toast } = useFeedback();
-  const load = useLoad<Queue>('/api/app/admin/platform/approvals', { everyMs: 30_000 });
+  const load = useLoad<Queue>('/api/app/admin/platform/approvals', { everyMs: 15_000, on: 'approvals' });
   const now = useNow(60_000);
   const [tab, setTab] = useState<'WAITING' | 'DONE'>('WAITING');
   const [busy, setBusy] = useState<{ id: string; what: 'approve' | 'reject' } | null>(null);
@@ -52,6 +52,7 @@ export default function Approvals() {
       const x = e as ApiError;
       toast(decisionError((x.body as { error?: unknown } | null)?.error) ?? x.message, 'danger');
     } finally {
+      changed('approvals');
       await load.reload();
       setBusy(null);
     }

@@ -20,7 +20,7 @@ export function ChallengeList({ path, manage }: { path: string; manage?: boolean
   const router = useRouter();
   const { ask, toast } = useFeedback();
   const { busy, run } = useRun();
-  const load = useLoad<Challenges>(path);
+  const load = useLoad<Challenges>(path, { everyMs: 60_000 });
   const [state, setState] = useState<State>('active');
   const [type, setType] = useState('all');
   const [search, setSearch] = useState('');

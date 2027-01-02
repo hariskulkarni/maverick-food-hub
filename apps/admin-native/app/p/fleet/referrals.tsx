@@ -21,7 +21,7 @@ export default function Referrals() {
   const { me } = useSession();
   const { ask, toast } = useFeedback();
   const { busy, run } = useRun();
-  const load = useLoad<Answer>('/api/platform/rider-referrals');
+  const load = useLoad<Answer>('/api/platform/rider-referrals', { everyMs: 60_000, on: 'riders' });
   const [state, setState] = useState<Referral | 'ALL'>('ALL');
   const all = load.data?.referrals ?? [];
   const states = Object.keys(REFERRAL) as Referral[];

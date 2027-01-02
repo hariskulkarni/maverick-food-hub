@@ -42,7 +42,7 @@ export default function Dispatch() {
   const [chosen, setChosen] = useState<Filters | null>(null);
   const f = chosen ?? (choices.data ? { ...choices.data.range, restaurantId: '', city: '' } : null);
   const query = f ? new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString() : '';
-  const load = useKept(useLoad<Insights>(f ? `/api/platform/dispatch-insights?${query}` : null));
+  const load = useKept(useLoad<Insights>(f ? `/api/platform/dispatch-insights?${query}` : null, { everyMs: 60_000 }));
   const files = useTableFile();
   const { busy, run } = useRun();
   const [sheet, setSheet] = useState<'filter' | 'file' | null>(null);

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { bus } from '@/server/realtime';
 import { auth } from '@/server/rider-auth';
-import { authorizeRealtimeChannel } from '@/server/realtime-authz';
+import { authorizeRealtimeChannel, changesChannels } from '@/server/realtime-authz';
 
 export const dynamic = 'force-dynamic';
 // Edge would be faster, but we need Node's EventEmitter bus.
@@ -12,8 +12,8 @@ export const runtime = 'nodejs';
 const MAX_STREAM_MS = 15 * 60_000;
 
 export async function GET(req: NextRequest) {
-  const channel = req.nextUrl.searchParams.get('channel');
-  if (!channel) return new Response('Missing channel', { status: 400 });
+  const asked = req.nextUrl.searchParams.get('channel');
+  if (!asked) return new Response('Missing channel', { status: 400 });
 
   // Authorize the subscription. `auth()` here is the rider-aware variant: it
   // accepts a rider Bearer token (native app) and falls back to the NextAuth
@@ -21,8 +21,10 @@ export async function GET(req: NextRequest) {
   // silent subscription to someone else's order/branch/rider stream.
   const session = await auth();
   if (!session?.user) return new Response('Unauthorized', { status: 401 });
-  if (!(await authorizeRealtimeChannel(session.user, channel))) {
-    return new Response('Forbidden', { status: 403 });
+  const channels = asked === 'changes' ? await changesChannels(session.user) : [asked];
+  if (!channels.length) return new Response('Forbidden', { status: 403 });
+  for (const channel of channels) {
+    if (!(await authorizeRealtimeChannel(session.user, channel))) return new Response('Forbidden', { status: 403 });
   }
 
   const stream = new ReadableStream({
@@ -36,7 +38,7 @@ export async function GET(req: NextRequest) {
         }
       };
       const handler = (evt: unknown) => send(evt);
-      bus.on(channel, handler);
+      for (const channel of channels) bus.on(channel, handler);
 
       // 2KB of leading whitespace forces every buffering proxy on the way
       // (nginx without proxy_buffering off, Cloudflare without grey-cloud, any
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest) {
       // a failed connection.
       const padding = ':' + ' '.repeat(2048) + '\n\n';
       controller.enqueue(enc.encode(padding));
-      controller.enqueue(enc.encode(`: connected ${channel}\n\n`));
+      controller.enqueue(enc.encode(`: connected ${channels.join(' ')}\n\n`));
       // Heartbeat every 15s — short enough to keep nginx (default 60s read
       // timeout) and Cloudflare (~100s idle) from killing the connection,
       // long enough that the per-connection overhead is negligible.
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
       }, 15_000);
 
       const onAbort = () => {
-        bus.off(channel, handler);
+        for (const channel of channels) bus.off(channel, handler);
         clearInterval(hb);
         clearTimeout(expiry);
         try { controller.close(); } catch {}

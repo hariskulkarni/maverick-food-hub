@@ -7,6 +7,7 @@
 import { NextRequest } from 'next/server';
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
+import { changed } from '@/server/changes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -129,6 +130,7 @@ export async function POST(
     }),
   ]);
 
+  changed('support');
   const updated = await loadThread(id);
   if (!updated) return new Response('Not found', { status: 404 });
   return Response.json(serialize(updated));

@@ -11,7 +11,7 @@ import { useLoad } from '@/lib/use-load';
 
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const load = useLoad<Order>(`/api/app/admin/orders/${id}`, { everyMs: 15_000 });
+  const load = useLoad<Order>(`/api/app/admin/orders/${id}`, { everyMs: 15_000, on: 'orders' });
   const { data: o, mutate, reload } = load;
   useLive(`order:${id}`, reload);
   const patch = useCallback((_id: string, change: Partial<Order>) => mutate((d) => ({ ...d, ...change })), [mutate]);

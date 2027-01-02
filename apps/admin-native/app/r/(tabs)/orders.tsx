@@ -9,7 +9,6 @@ import { useOrderActions } from '@/components/orders/actions';
 import { usePrint } from '@/components/orders/print';
 import { useLive } from '@/components/orders/use-live';
 import { GROUPS, NO_FILTERS, PAYMENTS, search, sortBoard, type BranchNow, type Filters, type GroupId, type Order } from '@/lib/orders';
-import { setBadge } from '@/lib/badges';
 import { space, useTheme } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
@@ -38,8 +37,8 @@ export default function Orders() {
     return () => clearTimeout(timer);
   }, [link.find, link.at]));
 
-  const load = useLoad<Board>('/api/admin/orders/snapshot', { everyMs: 15_000 });
-  const around = useLoad<Around>('/api/app/admin/orders', { everyMs: 60_000 });
+  const load = useLoad<Board>('/api/admin/orders/snapshot', { everyMs: 15_000, on: 'orders' });
+  const around = useLoad<Around>('/api/app/admin/orders', { everyMs: 30_000, on: 'orders' });
   const { mutate, reload } = load;
   useLive(around.data?.channel, reload);
   const patch = useCallback((id: string, change: Partial<Order>) => mutate((d) => ({ ...d, orders: d.orders.map((o) => (o.id === id ? { ...o, ...change } : o)) })), [mutate]);
@@ -48,8 +47,6 @@ export default function Orders() {
 
   const found = useMemo(() => search(load.data?.orders ?? [], filters, text), [load.data, filters, text]);
   const rows = useMemo(() => sortBoard(found.filter(GROUPS.find((g) => g.id === group)!.match)), [found, group]);
-  const unanswered = load.data?.orders.filter((o) => o.status === 'RECEIVED').length;
-  useEffect(() => { if (unanswered !== undefined) setBadge('orders', unanswered); }, [unanswered]);
   const places = around.data?.places ?? [];
   const placeName = (p?: { restaurantName: string; branchName: string } | null) => (p ? `${p.restaurantName} · ${p.branchName}` : null);
   const active = Object.values(filters).filter((v) => v !== 'ALL').length;

@@ -15,7 +15,7 @@ interface Ticket { id: string; subject: string; category: string; status: RiderS
 export default function RiderSupport() {
   const { c } = useTheme();
   const router = useRouter();
-  const load = useLoad<{ tickets: Ticket[] }>('/api/platform/rider-support', { everyMs: 30_000 });
+  const load = useLoad<{ tickets: Ticket[] }>('/api/platform/rider-support', { everyMs: 30_000, on: 'support' });
   const [status, setStatus] = useState<RiderStatus | 'ALL'>('ALL');
   const all = load.data?.tickets ?? [];
   const rows = status === 'ALL' ? all : all.filter((t) => t.status === status);

@@ -7,12 +7,12 @@ import { ago, dayClock } from '@/lib/format';
 import { dateToTyped } from '@/lib/map-core';
 import { DIRECTORY, type Application, type Directory } from '@/lib/map-data';
 import { useSession } from '@/lib/session';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 export default function Applications() {
   const { me } = useSession();
   const { ask, toast } = useFeedback();
-  const load = useLoad<Directory>(DIRECTORY, { everyMs: 60_000 });
+  const load = useLoad<Directory>(DIRECTORY, { everyMs: 15_000, on: ['riders', 'approvals'] });
   const [open, setOpen] = useState<Application | null>(null);
   const [busy, setBusy] = useState('');
   const decides = me?.role === 'SUPER_ADMIN';
@@ -24,6 +24,7 @@ export default function Applications() {
     setBusy(a.id);
     try { await api(`/api/platform/rider-applications/${a.id}/reject`, { json: { reason } }); toast('Rejected'); } catch (e) { toast(saidBy(e), 'danger'); }
     setBusy('');
+    changed('riders', 'approvals');
     void load.reload();
   };
 
@@ -50,6 +51,7 @@ export default function Applications() {
         await api(`/api/platform/rider-applications/${open.id}/approve`, { json: { dateOfBirth } });
         setOpen(null);
         toast('Rider approved. Please call the rider to tell them.');
+        changed('riders', 'approvals');
         void load.reload();
       }} />}
     </Screen>

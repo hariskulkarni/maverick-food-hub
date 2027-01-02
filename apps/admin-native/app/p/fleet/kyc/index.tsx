@@ -13,7 +13,7 @@ import { confirmOwner } from '@/lib/app-lock';
 import { isExpired, KYC_STATUS, KYC_TYPE, maskNumber, todayIst } from '@/lib/fleet';
 import { day, dayClock } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 interface Queue { documents: KycDoc[]; counts: Record<string, number> }
 const LIMIT = 100;
@@ -33,7 +33,7 @@ export default function Documents() {
   const [chosen, setChosen] = useState<string[] | null>(null);
   const search = useDebounced(text).trim();
   const filters = new URLSearchParams({ take: String(LIMIT), ...(status && { status }), ...(type && { type }), ...(search && { search }) }).toString();
-  const load = useKept(useLoad<Queue>(`/api/platform/kyc?${filters}`, { everyMs: 30_000 }));
+  const load = useKept(useLoad<Queue>(`/api/platform/kyc?${filters}`, { everyMs: 15_000, on: ['approvals', 'riders'] }));
   const rows = [...(load.data?.documents ?? [])].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) * (oldest ? 1 : -1));
   const n = load.data?.counts ?? {};
   const pending = rows.filter((d) => d.status === 'PENDING').map((d) => d.id);
@@ -57,6 +57,7 @@ export default function Documents() {
       return `Approved ${ok} of ${picked.length}`;
     });
     setChosen(null);
+    changed('approvals', 'riders');
     void load.reload();
   };
 

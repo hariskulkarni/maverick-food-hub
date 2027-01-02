@@ -29,7 +29,7 @@ export default function People() {
   const [take, setTake] = useState(STEP);
   const [open, setOpen] = useState<'filters' | 'period' | null>(null);
   const q = useDebounced(text).trim();
-  const load = useKept(useLoad<List>(`/api/app/admin/people/users?${new URLSearchParams({ role, state, period, q, take: String(take) })}`));
+  const load = useKept(useLoad<List>(`/api/app/admin/people/users?${new URLSearchParams({ role, state, period, q, take: String(take) })}`, { everyMs: 60_000 }));
   const d = load.data;
   const rows = d?.users ?? [];
   const n = (...roles: string[]) => roles.reduce((s, r) => s + (d?.byRole[r] ?? 0), 0);

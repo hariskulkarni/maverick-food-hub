@@ -16,7 +16,7 @@ const SORTS = [['NEW', 'Newest'], ['OLD', 'Oldest'], ['DUE', 'Most cash']] as co
 export default function Cash() {
   const router = useRouter();
   const p = useLocalSearchParams<{ status?: string; riderId?: string }>();
-  const load = useLoad<CodBook>('/api/app/admin/money/cod');
+  const load = useLoad<CodBook>('/api/app/admin/money/cod', { everyMs: 30_000, on: 'money' });
   const d = load.data;
   const { toast } = useFeedback();
   const [status, setStatus] = useState(p.status ?? '');

@@ -6,6 +6,7 @@ import { nameKey } from '@/lib/menu-names';
 import { uniqueSlug } from '@/server/menu-io';
 import { imageRef, parseOrJsonError, priceField } from '@/server/zod-helpers';
 import { branchOwned, callerRestaurantId, categoryInBranch, notFound } from '../_tenant';
+import { changed } from '@/server/changes';
 
 const Body = z.object({
   branchId: z.string(),
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
   const slug = uniqueSlug(data.name, new Set(existing.map((i) => i.slug)));
   try {
     const item = await prisma.menuItem.create({ data: { ...data, slug, price: data.price as any } });
+    changed('menu', { restaurantId });
     return Response.json(item);
   } catch (e) {
     // @@unique([branchId, slug]): the same dish was added twice at the same moment.

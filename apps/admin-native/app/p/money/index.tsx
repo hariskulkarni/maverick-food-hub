@@ -16,7 +16,7 @@ interface Overview {
 export default function Money() {
   const router = useRouter();
   const { me } = useSession();
-  const load = useLoad<Overview>('/api/app/admin/money', { everyMs: 60_000 });
+  const load = useLoad<Overview>('/api/app/admin/money', { everyMs: 30_000, on: ['money', 'orders'] });
   const d = load.data;
   const go = (to: string) => () => router.push(to as Href);
   const superAdmin = me?.role === 'SUPER_ADMIN';

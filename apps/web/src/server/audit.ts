@@ -10,6 +10,7 @@
  * write to ErrorLog instead.
  */
 
+import { changed, topicsOf } from './changes';
 import { prisma } from './db';
 import { log } from './log';
 
@@ -104,6 +105,7 @@ export async function audit(action: AuditAction, opts: {
   ipAddress?: string | null;
   userAgent?: string | null;
 }): Promise<void> {
+  for (const topic of topicsOf(action)) changed(topic, { restaurantId: opts.restaurantId });
   try {
     await prisma.auditLog.create({
       data: {

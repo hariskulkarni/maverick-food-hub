@@ -16,7 +16,7 @@ interface Undo { id: string; summary: string; entries: Entry[]; notes: string[];
 export default function History() {
   const { toast } = useFeedback();
   const { load, menu } = useMenu();
-  const list = useLoad<{ changes: Change[] }>(menu?.branchId ? `/api/admin/menu/history?branchId=${menu.branchId}` : null);
+  const list = useLoad<{ changes: Change[] }>(menu?.branchId ? `/api/admin/menu/history?branchId=${menu.branchId}` : null, { everyMs: 30_000, on: 'menu' });
   const [undo, setUndo] = useState<Undo | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   useUnsaved(false, undo && !busy ? () => setUndo(null) : null);

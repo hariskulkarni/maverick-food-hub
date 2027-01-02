@@ -14,7 +14,7 @@ export default function CampaignReport() {
   const router = useRouter();
   const { c } = useTheme();
   const [range, setRange] = useState<'7d' | '30d' | '90d'>('30d');
-  const load = useKept(useLoad<Report>(`/api/app/admin/coupons/campaigns/${id}/report?range=${range}`));
+  const load = useKept(useLoad<Report>(`/api/app/admin/coupons/campaigns/${id}/report?range=${range}`, { everyMs: 60_000 }));
   const r = load.data;
   const online = r && r.redeemed ? Math.round((r.onlineCount / r.redeemed) * 100) : 0;
 

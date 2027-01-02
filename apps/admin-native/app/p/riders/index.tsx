@@ -18,7 +18,7 @@ function Status({ r }: { r: DirectoryRider }) {
 
 export default function PlatformRiders() {
   const router = useRouter();
-  const load = useLoad<Directory>(DIRECTORY, { everyMs: 30_000 });
+  const load = useLoad<Directory>(DIRECTORY, { everyMs: 30_000, on: ['riders', 'approvals'] });
   const { active } = useSos('p');
   const [filter, setFilter] = useState<DirectoryFilter>('ACTIVE');
   const [q, setQ] = useState('');

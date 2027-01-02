@@ -13,7 +13,7 @@ const NEW = '/r/coupons/campaign';
 
 export default function CouponCampaigns() {
   const router = useRouter();
-  const load = useLoad<Campaigns>('/api/app/admin/coupons/campaigns');
+  const load = useLoad<Campaigns>('/api/app/admin/coupons/campaigns', { everyMs: 60_000 });
   const [state, setState] = useState<'all' | Lifecycle>('all');
   const [channel, setChannel] = useState('all');
   const [search, setSearch] = useState('');

@@ -11,7 +11,7 @@ import { clock, day, money } from '@/lib/format';
 import { bookingActions, type Booking, type BookingAction, type BookingStatus } from '@/lib/guests';
 import { saidBy } from '@/lib/menu';
 import { space, useTheme, type Tone } from '@/lib/theme';
-import { useLoad } from '@/lib/use-load';
+import { changed, useLoad } from '@/lib/use-load';
 
 interface Bookings { noBranch: boolean; dineInEnabled: boolean; showBranch: boolean; upcoming: Booking[]; past: Booking[] }
 const LOOK: Record<BookingStatus, { label: string; tone: Tone }> = {
@@ -27,7 +27,7 @@ export default function Reservations() {
   const { c } = useTheme();
   const router = useRouter();
   const { ask, toast } = useFeedback();
-  const load = useLoad<Bookings>('/api/app/admin/guests/reservations', { everyMs: 30_000 });
+  const load = useLoad<Bookings>('/api/app/admin/guests/reservations', { everyMs: 30_000, on: 'bookings' });
   const d = load.data;
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
   const [state, setState] = useState<BookingStatus | 'ALL'>('ALL');
@@ -57,6 +57,7 @@ export default function Reservations() {
       await api(`/api/admin/reservations/${b.id}`, { method: 'PATCH', json: { action, reason } });
       toast('Reservation updated');
     } catch (e) { toast(saidBy(e), 'danger'); }
+    changed('bookings');
     await load.reload();
     setBusy(null);
   }

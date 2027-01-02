@@ -17,7 +17,7 @@ const METHOD: Record<string, string> = { RAZORPAY: 'Razorpay', PHONEPE: 'PhonePe
 
 export default function Analytics() {
   const router = useRouter();
-  const load = useLoad<Figures>('/api/app/admin/reports/platform/analytics');
+  const load = useLoad<Figures>('/api/app/admin/reports/platform/analytics', { everyMs: 60_000 });
   const d = load.data;
   const all = d?.mix.reduce((s, m) => s + m.gmv, 0) || 1;
   return (

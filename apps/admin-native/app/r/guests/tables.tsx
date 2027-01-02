@@ -22,7 +22,7 @@ export default function TablesScreen() {
   const router = useRouter();
   const { ask, toast } = useFeedback();
   const { me } = useSession();
-  const load = useLoad<Tables>('/api/app/admin/guests/tables');
+  const load = useLoad<Tables>('/api/app/admin/guests/tables', { everyMs: 60_000 });
   const d = load.data;
   const [form, setForm] = useState<Form | null>(null);
   const [first, setFirst] = useState('');

@@ -16,7 +16,7 @@ const ROLE: Record<string, string> = { ADMIN: 'Restaurant admin', SUPER_ADMIN: '
 
 export default function Activity() {
   const { c } = useTheme();
-  const load = useLoad<{ rows: Change[] }>('/api/app/admin/reports/activity');
+  const load = useLoad<{ rows: Change[] }>('/api/app/admin/reports/activity', { everyMs: 60_000 });
   const [kind, setKind] = useState('');
   const [span, setSpan] = useState('7');
   const [open, setOpen] = useState<Change | null>(null);

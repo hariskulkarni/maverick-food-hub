@@ -10,7 +10,7 @@ interface Row { id: string; userName: string | null; userPhone: string | null; u
 
 export default function ChallengeProgress() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const load = useLoad<{ challenge: { name: string }; progress: Row[] }>(`/api/admin/challenges/${id}/progress`);
+  const load = useLoad<{ challenge: { name: string }; progress: Row[] }>(`/api/admin/challenges/${id}/progress`, { everyMs: 60_000 });
   return (
     <ListScreen title="Customer progress" load={load} rows={load.data?.progress ?? []}
       header={load.data && <><Txt v="heading" translate="no">{load.data.challenge.name}</Txt><Txt v="small" color="muted">The 50 customers whose progress changed most recently.</Txt></>}

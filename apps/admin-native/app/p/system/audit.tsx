@@ -39,7 +39,7 @@ export default function AuditLog() {
   const days = { from: late.from && readDay(late.from), to: late.to && readDay(late.to) };
   const sp = new URLSearchParams({ take: String(take) });
   for (const [k, v] of Object.entries({ q, action: late.action, entityType: late.entityType, actorId: late.actorId.trim(), from: days.from, to: days.to })) if (v) sp.set(k, v);
-  const load = useKept(useLoad<Log>(`/api/app/admin/system/audit?${sp}`));
+  const load = useKept(useLoad<Log>(`/api/app/admin/system/audit?${sp}`, { everyMs: 60_000 }));
   const d = load.data;
   const rows = oldest ? [...(d?.rows ?? [])].reverse() : d?.rows ?? [];
   const change = (x: Partial<typeof NONE>) => { setF({ ...f, ...x }); setTake(STEP); };

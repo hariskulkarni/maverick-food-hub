@@ -31,7 +31,7 @@ export default function Bug() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { toast } = useFeedback();
   const path = `/api/platform/bugs/${id}`;
-  const load = useLoad<Detail>(path);
+  const load = useLoad<Detail>(path, { everyMs: 30_000, on: 'support' });
   const d = load.data;
   const file = useTableFile();
   const { busy, run } = useRun();

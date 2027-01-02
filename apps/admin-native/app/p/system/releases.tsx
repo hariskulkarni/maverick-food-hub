@@ -19,7 +19,7 @@ export default function Releases() {
   const router = useRouter();
   const p = useLocalSearchParams<{ app?: string }>();
   const [app, setApp] = useState<'rider' | 'admin'>(p.app === 'admin' ? 'admin' : 'rider');
-  const load = useLoad<{ releases: Release[] }>(`${PATH}?app=${app}`);
+  const load = useLoad<{ releases: Release[] }>(`${PATH}?app=${app}`, { everyMs: 60_000 });
   const { busy, guard, toast } = useSteps(load.reload);
   const all = load.data?.releases ?? [];
   const people = app === 'admin' ? 'Staff' : 'Riders';

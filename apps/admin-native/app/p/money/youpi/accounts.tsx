@@ -20,7 +20,7 @@ const EFFECT: Record<AccountAction, string> = {
 };
 
 export default function ReceivingAccounts() {
-  const load = useLoad<Accounts>('/api/app/admin/money/youpi/accounts');
+  const load = useLoad<Accounts>('/api/app/admin/money/youpi/accounts', { everyMs: 30_000, on: 'money' });
   const { act, busy, notice } = useAct(load.reload);
   const [f, setF] = useState(EMPTY);
   const [adding, setAdding] = useState(false);

@@ -21,19 +21,20 @@ export default function Razorpay() {
   const [status, setStatus] = useState(p.status ?? '');
   const [restaurantId, setRestaurantId] = useState('');
   const names = useLoad<{ restaurants: { id: string; name: string }[] }>('/api/app/admin/money/restaurants');
-  const attention = useLoad<RzpAttention>('/api/platform/razorpay/attention');
+  const attention = useLoad<RzpAttention>('/api/platform/razorpay/attention', { everyMs: 30_000, on: 'money' });
   const path = `/api/platform/razorpay/${tab}?${new URLSearchParams({ ...(status ? { status } : {}), ...(restaurantId ? { restaurantId } : {}) })}`;
-  const load = useLoad<Page>(path);
-  const kept = useKept(load);
-  /** Older pages, only for the list they were asked for. */
-  const [more, setMore] = useState<{ path: string; first: Page; rows: RzpRow[]; next: string | null } | null>(null);
+  /** What was shown when older pages were asked for, and those pages; only for that list. A newer first page goes on top of it. */
+  const [more, setMore] = useState<{ path: string; rows: RzpRow[]; next: string | null } | null>(null);
+  const load = useLoad<Page>(path, { everyMs: 30_000, on: 'money' });
+  const kept = useKept({ ...load, refresh: () => { setMore(null); return load.refresh(); } });
   const [loadingMore, setLoadingMore] = useState(false);
   const { toast } = useFeedback();
   const { act, busy, notice } = useAct(async () => { setMore(null); await Promise.all([load.reload(), attention.reload()]); });
 
   const d = load.data;
-  const older = more && more.path === path && more.first === d ? more : null;
-  const rows = [...(d?.rows ?? []), ...(older?.rows ?? [])];
+  const older = more?.path === path ? more : null;
+  const first = d?.rows ?? [];
+  const rows = [...first, ...(older?.rows ?? []).filter((r) => !first.some((f) => f.id === r.id))];
   const next = older ? older.next : d?.nextCursor ?? null;
   const show = (t: RzpTab, s: string) => { setTab(t); setStatus(s); };
 
@@ -42,7 +43,7 @@ export default function Razorpay() {
     setLoadingMore(true);
     try {
       const page = await api<Page>(`${path}&cursor=${encodeURIComponent(next)}`);
-      setMore({ path, first: d, rows: [...(older?.rows ?? []), ...page.rows], next: page.nextCursor });
+      setMore({ path, rows: [...rows, ...page.rows], next: page.nextCursor });
     } catch (e) { toast((e as ApiError).message, 'danger'); } finally { setLoadingMore(false); }
   };
   const recheck = async (r: RzpRow) => {

@@ -26,7 +26,7 @@ const sold = (list: Sold[]) => list.map((x) => ({ id: x.name, label: x.name, n: 
 
 export default function Reports() {
   const router = useRouter();
-  const load = useLoad<Figures>('/api/app/admin/reports');
+  const load = useLoad<Figures>('/api/app/admin/reports', { everyMs: 60_000 });
   const d = load.data;
   const f = d?.figures;
   const k = d?.dispatch;

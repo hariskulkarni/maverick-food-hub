@@ -23,7 +23,7 @@ export default function Shifts() {
   const { c } = useTheme();
   const { me } = useSession();
   const { busy, run } = useRun();
-  const load = useLoad<Answer>('/api/app/admin/fleet/shifts', { everyMs: 60_000 });
+  const load = useLoad<Answer>('/api/app/admin/fleet/shifts', { everyMs: 30_000, on: 'riders' });
   const [status, setStatus] = useState('ALL');
   const [days, setDays] = useState({ from: '', to: '' });
   const [picking, setPicking] = useState(false);

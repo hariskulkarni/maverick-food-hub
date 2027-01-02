@@ -53,7 +53,7 @@ export function useNow(everyMs = 5000) {
 export function useSos(scope: Scope, { all, everyMs = 15_000 }: { all?: boolean; everyMs?: number } = {}) {
   const { me } = useSession();
   const may = all || scope === 'r' || !!me?.can.includes('riders:read');
-  const load = useLoad<{ alerts?: Sos[]; sosAlerts?: Sos[]; incidents?: Incident[] }>(!may ? null : scope === 'r' ? '/api/admin/rider-safety' : `/api/platform/rider-sos${all ? '' : '?status=ACTIVE'}`, { everyMs });
+  const load = useLoad<{ alerts?: Sos[]; sosAlerts?: Sos[]; incidents?: Incident[] }>(!may ? null : scope === 'r' ? '/api/admin/rider-safety' : `/api/platform/rider-sos${all ? '' : '?status=ACTIVE'}`, { everyMs, on: 'riders' });
   const alerts = load.data?.alerts ?? load.data?.sosAlerts ?? [];
   return { load, alerts, active: alerts.filter((a) => a.status === 'ACTIVE'), incidents: load.data?.incidents ?? [] };
 }
@@ -64,9 +64,9 @@ const NOWHERE: LastPlace[] = [];
 export function useFleet(scope: Scope, showLast = false) {
   const { me } = useSession();
   const live = useLoad<Snapshot>(scope === 'p' ? '/api/platform/riders/live' : '/api/admin/live/riders', { everyMs: 4000 });
-  const extras = useLoad<MapExtras>(scope === 'p' ? '/api/app/admin/riders/platform/live' : '/api/app/admin/riders/live', { everyMs: 30_000 });
-  const roster = useLoad<Roster>(scope === 'r' ? ROSTER : null, { everyMs: 60_000 });
-  const directory = useLoad<Directory>(scope === 'p' && me?.can.includes('riders:read') ? DIRECTORY : null, { everyMs: 60_000 });
+  const extras = useLoad<MapExtras>(scope === 'p' ? '/api/app/admin/riders/platform/live' : '/api/app/admin/riders/live', { everyMs: 30_000, on: 'orders' });
+  const roster = useLoad<Roster>(scope === 'r' ? ROSTER : null, { everyMs: 30_000, on: 'riders' });
+  const directory = useLoad<Directory>(scope === 'p' && me?.can.includes('riders:read') ? DIRECTORY : null, { everyMs: 30_000, on: ['riders', 'approvals'] });
   const last = useLoad<{ riders: LastPlace[] }>(scope === 'p' && showLast ? '/api/platform/riders/last-known' : null, { everyMs: 60_000 });
   // The server's clock, so that a phone with a wrong clock does not show an old position as new.
   const now = useNow() + (extras.data && extras.at ? extras.data.now - extras.at : 0);

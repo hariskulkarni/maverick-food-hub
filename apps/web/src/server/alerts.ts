@@ -26,6 +26,7 @@ import { brand } from '@/lib/brand';
 import { prisma } from './db';
 import { notify } from './notifications';
 import { log } from './log';
+import { changed } from './changes';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -295,6 +296,7 @@ export interface SendMenuToggleOpts extends MenuToggleAlertCtx {
 }
 
 export async function sendMenuToggleAlert(opts: SendMenuToggleOpts): Promise<{ sent: boolean; recipients: string[]; reason?: string }> {
+  changed('menu', { restaurantId: opts.restaurantId });
   const debounceKind = `menu.${opts.kind}.toggle`;
   const gate = await checkAndStamp(opts.entityType, opts.entityId, debounceKind, {
     oldStatus: opts.oldStatus, newStatus: opts.newStatus, actor: opts.actorName ?? opts.actorEmail

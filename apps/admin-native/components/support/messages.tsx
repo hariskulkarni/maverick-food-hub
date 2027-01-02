@@ -23,7 +23,7 @@ const has = (q: string, ...of: (string | null | undefined)[]) => of.some((x) => 
 export function MessageList({ side }: { side: Side }) {
   const { c } = useTheme();
   const router = useRouter();
-  const load = useLoad<Inbox>(side.api, { everyMs: 15_000 });
+  const load = useLoad<Inbox>(side.api, { everyMs: 15_000, on: 'messages' });
   const [view, setView] = useState<'chats' | 'riders'>('chats');
   const [text, setText] = useState('');
   const q = text.trim().toLowerCase();
@@ -66,7 +66,7 @@ export function MessageThread({ side }: { side: Side }) {
   const p = useLocalSearchParams<{ id: string; rider?: string; name?: string; phone?: string }>();
   const router = useRouter();
   const fresh = p.id === 'new';
-  const load = useLoad<{ conversation: Conversation }>(fresh ? null : `${side.api}/${p.id}`, { everyMs: 4000 });
+  const load = useLoad<{ conversation: Conversation }>(fresh ? null : `${side.api}/${p.id}`, { everyMs: 4000, on: 'messages' });
   const talk = load.data?.conversation;
   const name = talk?.rider?.name ?? (p.name || null);
   const phone = talk?.rider?.phone ?? (p.phone || null);

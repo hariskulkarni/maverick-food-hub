@@ -143,6 +143,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const setActiveRestaurant = useCallback(async (id: string) => {
     await setActive(id);
+    setOpenRestaurant(id);
     clearLoads();
     clearBadges();
     setMe((m) => m && { ...m, activeRestaurantId: id });

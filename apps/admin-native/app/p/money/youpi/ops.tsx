@@ -21,7 +21,7 @@ const URL = '/api/platform/youpi';
 const Wrap = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{children}</View>;
 
 export default function PgOperations() {
-  const load = useLoad<{ currentUserId: string; ops: PgOps }>('/api/app/admin/money/youpi/ops');
+  const load = useLoad<{ currentUserId: string; ops: PgOps }>('/api/app/admin/money/youpi/ops', { everyMs: 30_000, on: 'money' });
   const { act, busy, notice } = useAct(load.reload);
   const [tab, setTab] = useState<Tab>('exceptions');
   // Kept here: a look at another tab must not lose what was typed.
