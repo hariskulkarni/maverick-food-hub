@@ -84,7 +84,7 @@ export default function SetupStep() {
                 <Row title="Payouts" right={<Txt>{CYCLE[d.restaurant.settlementCycle] ?? 'Every week'}</Txt>} />
                 <Txt v="small" color="muted">Ask Flavrly support to change these.</Txt>
               </Card>
-              <Card><Txt v="heading">Your own payment account</Txt><Connections d={d} ids={['RAZORPAY', 'PHONEPE']} /><Txt v="small" color="muted">You do not need one. Without it, customers pay the way Flavrly set up for your restaurant.</Txt></Card>
+              <Card><Txt v="heading">Your own payment account</Txt><Connections d={d} ids={['RAZORPAY']} /><Txt v="small" color="muted">You do not need one. Without it, customers pay the way Flavrly set up for your restaurant.</Txt></Card>
             </>
           )}
           {step === 'notifications' && SENDERS.map(([title, ids]) => <Card key={title}><Txt v="heading">{title}</Txt><Connections d={d} ids={ids} /></Card>)}

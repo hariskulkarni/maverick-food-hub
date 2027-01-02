@@ -12,7 +12,8 @@ export default function Services() {
   return (
     <Screen title="Connected services" back load={load}>
       <Txt color="muted">Each service is tested before it is saved. Secret keys are kept encrypted, and only their last 4 letters are ever shown again.</Txt>
-      {load.data?.map((s) => {
+      {/* Flavrly takes payments through Razorpay; PhonePe shows only where it is still connected. */}
+      {load.data?.filter((s) => s.provider !== 'PHONEPE' || s.status === 'CONNECTED').map((s) => {
         const state = SERVICE_STATUS[s.status];
         return (
           <Card key={s.provider} label={`${s.title}, ${state.text}`} onPress={() => router.push(s.provider === 'RAZORPAY' ? '/r/money/setup' : { pathname: '/r/storefront/service', params: { provider: s.provider } } as never)}>
