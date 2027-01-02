@@ -21,10 +21,10 @@ Measured on 31 December 2026 in a container with these limits and one processor,
 The road engine: yes. The deploys of 31 December 2026 found 5.9 to 6.1 GB free. A site build takes 3/4 of what is free, 4 GB at
 most (`scripts/deploy-remote.sh`), so it needs 5.5 GB free to stay as it is now, and the road engine leaves that.
 
-Place search as well: not while the site is built on the same machine. It would leave about 4.8 GB, and the build would shrink to
-3.6 GB, which nobody has tried. That is why "Server ops" has no action for it. With a 16 GB server, or a site built elsewhere, use
-`search-server.sh`. Its makers only give numbers for the whole planet (95 GB of disk, 64 GB of memory):
-https://github.com/komoot/photon/blob/1.3.0/README.md
+Place search as well: yes, a little tighter. On 2 January 2027 about 6.0 GB was free with the road engine running. Place search
+keeps 450 to 800 MB of that, which leaves 5.2 to 5.5 GB, so a build gets 3.9 to 4 GB. Look at `maps-status` after the first days,
+and remove it again when a build runs out of memory. The makers of Photon only give numbers for the whole planet (95 GB of disk,
+64 GB of memory): https://github.com/komoot/photon/blob/1.3.0/README.md
 
 The scripts check memory and disk and stop, before changing anything, when there is too little.
 
@@ -46,13 +46,16 @@ By hand on the server: `sudo bash scripts/maps/roads-server.sh install FOLDER`, 
 
 ## Install or refresh place search
 
-`sudo bash scripts/maps/search-server.sh install`, then the `PHOTON_URL` line the first time. Same way back when it fails.
-Never run on a real server so far.
+"Server ops", `maps-install-search`: downloads the program and the places of India to the server (620 MB), starts it and asks it
+for a place. Only when it answers, the site is told to use it, with one restart; if the site is not healthy after that, its old
+settings come back. Run it again every few months for fresh data: no restart, and the old data comes back when the new data fails.
+
+By hand on the server: `sudo bash scripts/maps/search-server.sh install`, then the `PHOTON_URL` line and a restart.
 
 ## Remove
 
-"Server ops", `maps-remove`: the site goes back to estimates (one restart), then the road engine is deleted. Place search: take
-the line out of `.env`, restart, `sudo bash scripts/maps/search-server.sh uninstall`.
+Both take the setting out first (one restart) and then delete the program. "Server ops", `maps-remove`: the road engine, the site
+goes back to estimates. `maps-remove-search`: place search, the site goes back to the public servers and has no suggestions.
 
 ## Good to know
 

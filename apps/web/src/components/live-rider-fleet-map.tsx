@@ -786,7 +786,8 @@ export function LiveRiderFleetMap({
 
   return (
     <div className="space-y-3">
-      <SearchBox onPick={goTo} onClear={() => { setFound(null); setFoundOrder(null); }} near={() => mapRef.current?.getCenter()} />
+      <SearchBox onPick={goTo} onClear={() => { setFound(null); setFoundOrder(null); }} near={() => mapRef.current?.getCenter()}
+        known={branches.map((b) => ({ label: b.name, lat: b.lat, lng: b.lng }))} showFirst />
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_280px]" onKeyDown={onKeyDown}>
       <div className="relative overflow-hidden rounded-xl border" style={{ height }}>
         {/* z-0 keeps Leaflet's own layers under the buttons and panels. */}
