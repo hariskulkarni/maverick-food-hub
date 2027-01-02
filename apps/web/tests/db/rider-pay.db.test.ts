@@ -58,7 +58,7 @@ beforeEach(async () => {
   await prisma.riderProfile.updateMany({ data: { isOnline: false } }); // riders of earlier tests stay out of the way
   await prisma.deliveryPayoutRule.deleteMany();
   await prisma.deliveryPayoutRule.create({
-    data: { name: 'Base', baseAmount: 40, perKmAmount: 5, perMinuteAmount: 1, waitTimeStartMin: 10, waitTimePerMin: 1, dailyTripBonusThreshold: 2, dailyTripBonusAmount: 100, effectiveFrom: ago(600) },
+    data: { name: 'Base', baseAmount: 40, perKmAmount: 5, lunchPeakBonus: 0, dinnerPeakBonus: 0, perMinuteAmount: 1, waitTimeStartMin: 10, waitTimePerMin: 1, dailyTripBonusThreshold: 2, dailyTripBonusAmount: 100, effectiveFrom: ago(600) },
   });
 });
 
