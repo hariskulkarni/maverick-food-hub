@@ -6,6 +6,7 @@ import { istDayKey, istTodayKey } from '@/lib/ist';
 import { cn, fmtDate } from '@/lib/utils';
 import { orderAge, type ScreenSettings } from '@/lib/kitchen-settings';
 import { KotLine } from './kot-line';
+import { TestBadge } from '@/components/test-mode';
 
 /** Grows the whole card, buttons included. Browsers without `zoom` show the normal size. */
 const ZOOM = { S: 0.9, M: undefined, L: 1.2, XL: 1.45 };
@@ -39,7 +40,7 @@ export function OrderCard({ order: o, now, screen, isNew, accent, accentBorder, 
       <CardContent className="p-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="font-mono font-semibold text-base">{o.code}</div>
+            <div className="font-mono font-semibold text-base">{o.code} <TestBadge code={o.code} /></div>
             {screen.showCustomer && <div className="text-xs text-muted-foreground" translate="no">{o.customer.name}</div>}
           </div>
           <div className={cn('shrink-0 whitespace-nowrap text-sm font-medium', age === 'red' && 'text-destructive', age === 'yellow' && 'rounded bg-warning px-1.5 text-warning-foreground')}>

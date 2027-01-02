@@ -324,7 +324,7 @@ export async function refreshChallengeProgressForOrder(orderId: string) {
     where: { id: orderId },
     include: { branch: { include: { restaurant: { select: { id: true, brandId: true } } } }, customer: { select: { id: true, phone: true } } }
   });
-  if (!order) return;
+  if (!order || order.isTest) return;
   const customer = order.customer;
   const restaurantId = order.branch.restaurant.id;
   const brandId = order.branch.restaurant.brandId ?? null;

@@ -4,7 +4,7 @@ import { prisma } from '../db';
 import { log } from '../log';
 import { checkAndStamp, recipientsForRestaurant } from '../alerts';
 import { notify } from '../notifications';
-import { ownerRestaurantId, resolveRazorpayForPayment } from '../payments/razorpay-creds';
+import { ownerRestaurantId, resolveRazorpayForPayment, TEST_OWNER } from '../payments/razorpay-creds';
 import { pushToPlatformOps } from '../safety/staff-alert';
 
 /** Razorpay's id for the money itself (pay_...). Old rows kept it in providerRef. */
@@ -28,6 +28,7 @@ export async function ownedPayment(owner: string, gatewayPaymentId: string): Pro
  * Email the key owner's admins and every super admin, and push to platform staff. True when an email was sent,
  * or with `waitForPush` when a push was. Without it a slow push service holds nobody up.
  * One alert per (kind, entity) within `windowMin`; never throws.
+ * Nobody is woken for a payment made with test keys: it counts as sent, and the Razorpay screens still show it.
  */
 export async function alertOperators(a: {
   ownerId: string | null;
@@ -40,6 +41,10 @@ export async function alertOperators(a: {
   windowMin?: number;
   waitForPush?: boolean;
 }): Promise<boolean> {
+  if (a.ownerId?.startsWith(TEST_OWNER)) {
+    log.info({ kind: a.kind, entityId: a.entityId }, 'razorpay: test payment, no operator alert');
+    return true;
+  }
   try {
     if (a.windowMin && (await checkAndStamp('Razorpay', a.entityId, a.kind, {}, a.windowMin)).skipped) return false;
     const push = pushToPlatformOps(

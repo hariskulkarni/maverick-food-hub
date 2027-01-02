@@ -55,6 +55,8 @@ export function clampTwo(n: number): number {
 export function genOrderCode(test = false): string {
   return (test ? 'TEST-' : 'ORD-') + Math.random().toString(36).slice(2, 8).toUpperCase();
 }
+/** An order placed in payment test mode, for the screens and papers that get only the code. Same as `Order.isTest`. */
+export const isTestCode = (code: string | null | undefined): boolean => !!code?.startsWith('TEST-');
 
 /**
  * Generate the customer's 4-digit hand-over code shown on the order tracker.

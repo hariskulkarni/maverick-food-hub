@@ -15,6 +15,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
 
   const orders = await prisma.order.findMany({
     where: {
+      isTest: false,
       status: 'DELIVERED',
       placedAt: { gte: from, lte: to },
       deliveredAt: { not: null }

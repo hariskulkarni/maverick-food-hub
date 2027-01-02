@@ -65,13 +65,13 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : nul
 
 /** Shared by the per-account URL and the old platform URL. */
 export async function handleRazorpayWebhook(req: Request, ownerId: string): Promise<Response> {
-  if (ownerId.startsWith(TEST_OWNER)) {
-    const answered = await handleRazorpayTestWebhook(req.clone(), ownerId.slice(TEST_OWNER.length));
-    if (answered) return answered; // otherwise it is about an order placed in test mode
-  }
   const raw = (await readBodyCapped(req, MAX_BODY))?.toString('utf8');
   if (raw === undefined) return Response.json({ error: 'Invalid signature' }, { status: 400 });
   const signature = req.headers.get('x-razorpay-signature');
+  if (ownerId.startsWith(TEST_OWNER)) {
+    const answered = await handleRazorpayTestWebhook(raw, signature, ownerId.slice(TEST_OWNER.length));
+    if (answered) return answered; // otherwise it is about an order placed in test mode
+  }
   const owner = signature ? await razorpayOwnerById(ownerId) : null;
   const signed = owner?.webhookSecrets.some((s) => secretMatches(signature, crypto.createHmac('sha256', s).update(raw).digest('hex')));
   // One answer for unknown account and bad signature: do not tell strangers which accounts exist.

@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/server/db', () => ({ prisma: h.prisma }));
+vi.mock('@/server/payments/mode', () => ({ inTestMode: async () => false }));
 vi.mock('@/server/delivery/zones', async () => {
   const actual = await vi.importActual<typeof import('@/server/delivery/zones')>('@/server/delivery/zones');
   return { ...actual, matchZone: h.matchZone, branchHasActiveZones: h.hasZones };

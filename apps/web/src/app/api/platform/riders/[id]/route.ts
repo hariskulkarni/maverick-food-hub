@@ -26,7 +26,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       include: { order: { select: { id: true, code: true, branch: { select: { restaurant: { select: { name: true } } } } } } }
     }),
     prisma.riderAssignment.aggregate({
-      where: { riderId: id, status: 'DELIVERED', deliveredAt: { gte: thirty } },
+      where: { riderId: id, status: 'DELIVERED', deliveredAt: { gte: thirty }, order: { isTest: false } },
       _sum: { earningsAmt: true, tipAmt: true, baseEarningsAmt: true, bonusAmt: true },
       _count: true,
       _avg: { customerRating: true }

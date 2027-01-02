@@ -16,6 +16,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
 vi.mock('@/server/db', () => ({ prisma: {} as any }));
+vi.mock('@/server/payments/mode', () => ({ inTestMode: async () => false }));
 vi.mock('@/server/crypto', () => ({
   encryptJSON: (s: unknown) => `enc(${JSON.stringify(s)})`,
   decryptJSON: <T,>(s: string) => JSON.parse(s.replace(/^enc\((.*)\)$/, '$1')) as T,

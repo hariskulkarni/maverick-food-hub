@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 import { requireSuperAdminApi } from '@/server/api-auth';
 import { parseRange, deliverReport, reportRoute } from '@/server/reports/range';
 import { SETTLEMENT_ORDER_SELECT, settlementLineOf } from '@/server/settlement';
@@ -12,7 +12,7 @@ export const GET = reportRoute(async (req: NextRequest) => {
   const { from, to, format } = parseRange(new URL(req.url));
 
   const orders = await prisma.order.findMany({
-    where: { placedAt: { gte: from, lte: to }, status: REVENUE_STATUS_FILTER },
+    where: { placedAt: { gte: from, lte: to }, ...REVENUE_ORDER },
     select: {
       ...SETTLEMENT_ORDER_SELECT,
       total: true,

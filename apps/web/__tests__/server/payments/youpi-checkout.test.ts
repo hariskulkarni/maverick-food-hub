@@ -26,6 +26,7 @@ import { startOnlinePayment } from '@/server/payments/online';
 import { PgAttemptError } from '@/server/pg/attempts';
 
 const order = (over: any = {}) => ({
+  isTest: false,
   id: 'o1',
   customerId: 'u1',
   code: 'ORD-1',
@@ -123,7 +124,7 @@ describe('startOnlinePayment — Flavrly PG rail', () => {
       }),
     });
     await startOnlinePayment('o1');
-    expect(h.paymentProvider).toHaveBeenCalledWith('r1');
+    expect(h.paymentProvider).toHaveBeenCalledWith('r1', { test: false });
     expect(h.youpiEnabled).not.toHaveBeenCalled();
     expect(h.createPgAttempt).not.toHaveBeenCalled();
   });

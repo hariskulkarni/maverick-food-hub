@@ -15,6 +15,7 @@ import { Search, RefreshCw, Phone, Mail, MapPin, Wallet, Sparkles, Bell, Shoppin
 import { toast } from 'sonner';
 import { AccountControls } from './account-controls';
 import { reportApiError } from '@/lib/api-error';
+import { TestBadge } from '@/components/test-mode';
 
 type Role = 'CUSTOMER' | 'ADMIN' | 'KITCHEN' | 'RIDER' | 'SUPER_ADMIN' | 'ADMIN_ASSIST' | 'DEVELOPER' | 'QA' | 'GUEST';
 const ROLES: Array<Role | 'ALL'> = ['ALL', 'CUSTOMER', 'RIDER', 'ADMIN', 'KITCHEN', 'SUPER_ADMIN', 'ADMIN_ASSIST', 'DEVELOPER', 'QA', 'GUEST'];
@@ -287,7 +288,7 @@ function UserDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                   <li key={o.id} className="p-3 flex items-center gap-3">
                     <ShoppingBag className="size-4 text-muted-foreground shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <div className="font-mono text-xs">{o.code}</div>
+                      <div className="font-mono text-xs">{o.code} <TestBadge code={o.code} /></div>
                       <div className="text-[11px] text-muted-foreground truncate">{o.branch.restaurant.name} · {new Date(o.placedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}</div>
                     </div>
                     <Badge variant="muted" className="text-[10px]">{o.status}</Badge>

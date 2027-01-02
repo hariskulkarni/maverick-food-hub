@@ -46,7 +46,7 @@ const norm = (code?: string | null) => code?.trim().toUpperCase() || null;
 
 /** Online orders that count as "ordered before". */
 export const countOrders = (customerId: string) =>
-  prisma.order.count({ where: { customerId, source: 'ONLINE', status: { notIn: NOT_ORDERED } } });
+  prisma.order.count({ where: { customerId, isTest: false, source: 'ONLINE', status: { notIn: NOT_ORDERED } } });
 
 /** The coupon as pricing() takes it. */
 export const couponAmounts = (c: { flatOff: unknown; percentOff: number | null; minOrderAmount: unknown; maxDiscount: unknown }) => ({

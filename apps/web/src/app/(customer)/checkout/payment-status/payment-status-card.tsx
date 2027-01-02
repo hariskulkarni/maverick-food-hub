@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { brand } from '@/lib/brand';
 import { exactMoney } from '@/lib/checkout-helpers';
 import type { Phase, Rail } from './states';
+import { TestBadge } from '@/components/test-mode';
 
 export interface PaymentStatusCardProps {
   rail: Rail;
@@ -143,7 +144,7 @@ export function PaymentStatusCard(p: PaymentStatusCardProps) {
             {p.orderCode && (
               <div className="flex gap-1.5">
                 <dt className="text-muted-foreground">Order</dt>
-                <dd className="font-mono font-medium">{p.orderCode}</dd>
+                <dd className="font-mono font-medium">{p.orderCode} <TestBadge code={p.orderCode} /></dd>
               </div>
             )}
             {p.amount !== null && (

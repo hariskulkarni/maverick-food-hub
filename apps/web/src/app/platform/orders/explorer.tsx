@@ -17,6 +17,7 @@ import { STATUS_LABELS, fmtDate } from '@/lib/utils';
 import { PAYMENT_STATE_LABEL, orderPaymentState } from '@/lib/checkout-helpers';
 import { itemOptions } from '@/lib/kot';
 import { Search, RefreshCw, ArrowUpRight, X, Loader2, Phone, MapPin, Bike, Clock, CheckCircle2, AlertTriangle, Star, MessageSquare, Wallet, CreditCard } from 'lucide-react';
+import { TestBadge } from '@/components/test-mode';
 
 const STATUS = ['ALL', 'RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'PAYMENT_PENDING', 'PAYMENT_FAILED', 'CANCELLED', 'REFUNDED'] as const;
 const PAYMENTS = ['ALL', 'RAZORPAY', 'COD', 'WALLET', 'UPI'] as const;
@@ -130,7 +131,7 @@ export function OrdersExplorer({ initial, restaurants, filters, canManage }: { c
                 )}
                 {initial.map((o) => (
                   <tr key={o.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => setActiveId(o.id)}>
-                    <td className="px-4 py-3 font-mono text-xs">{o.code}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{o.code} <TestBadge code={o.code} /></td>
                     <td className="px-4 py-3">
                       <div className="font-medium truncate max-w-[180px]" translate="no">{o.branch.restaurant.name}</div>
                       <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">{o.branch.name.replace(/^.*—\s*/, '')}</div>
@@ -189,7 +190,7 @@ function OrderDrawer({ id, canManage, onClose }: { id: string; /** May close, re
     <DetailDrawer
       open
       onOpenChange={(v) => !v && onClose()}
-      title={<span className="font-mono">{o.code}</span>}
+      title={<span className="font-mono">{o.code} <TestBadge code={o.code} /></span>}
       subtitle={`Placed ${fmtDate(o.placedAt)} · ${o.branch.restaurant.name}`}
       badge={<StatusPill status={o.status} />}
       width="640px"

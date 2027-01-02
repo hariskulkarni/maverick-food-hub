@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { riderApi, rupees, fmtDateTime, fmtDate } from '../../_lib/api';
 import type { EarningsSummary, Incentive, Payout, PayoutsResponse } from '../../_lib/types';
 import { ErrorPanel, PageHeader, Panel, Stat, inputCls, useLoad } from '../../_components/bits';
+import { TestBadge } from '@/components/test-mode';
 
 const PAYOUT_STATUS: Record<string, { label: string; cls: string }> = {
   REQUESTED: { label: 'Requested', cls: 'bg-warning/15 text-warning' },
@@ -128,7 +129,7 @@ export function EarningsView() {
             {earn.data.recent.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
-                  <div className="font-medium">{r.extra ? r.orderCode : `#${r.orderCode}`}</div>
+                  <div className="font-medium">{r.extra ? r.orderCode : `#${r.orderCode}`} <TestBadge code={r.orderCode} /></div>
                   <div className="text-xs text-muted-foreground">{fmtDateTime(r.deliveredAt)}</div>
                 </div>
                 <div className="text-right">

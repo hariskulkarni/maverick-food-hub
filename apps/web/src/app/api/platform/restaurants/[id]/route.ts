@@ -7,7 +7,7 @@ import { audit } from '@/server/audit';
 import { log } from '@/server/log';
 import { requestMeta } from '@/server/http/client-ip';
 import { revalidateRestaurantSurfaces } from '@/server/revalidate';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 import { getReadiness } from '@/server/onboarding';
 import { MAX_COMMISSION_PCT } from '@/lib/platform-fees';
 import { isReservedSlug } from '@/server/restaurant-wizard';
@@ -44,7 +44,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
         select: {
           id: true, name: true, line1: true, city: true, postalCode: true, serviceRadiusKm: true, taxRatePct: true, isActive: true,
           fssaiLicenseNumber: true, fssaiExpiresOn: true, fssaiLicenseImageUrl: true,
-          _count: { select: { menuItems: true, orders: { where: { status: REVENUE_STATUS_FILTER } } } }
+          _count: { select: { menuItems: true, orders: { where: REVENUE_ORDER } } }
         }
       },
       members: { select: { user: { select: { id: true, name: true, email: true, role: true } } } },
@@ -57,7 +57,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const thirty = new Date(Date.now() - 30 * 86_400_000);
   const [orders30dAgg, topItems] = await Promise.all([
     prisma.order.aggregate({
-      where: { branchId: { in: branchIds }, placedAt: { gte: thirty }, status: REVENUE_STATUS_FILTER },
+      where: { branchId: { in: branchIds }, placedAt: { gte: thirty }, ...REVENUE_ORDER },
       _sum: { total: true },
       _count: true
     }),
@@ -65,7 +65,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       by: ['menuItemId'],
       where: {
         menuItemId: { not: null },
-        order: { branchId: { in: branchIds }, placedAt: { gte: thirty }, status: REVENUE_STATUS_FILTER }
+        order: { branchId: { in: branchIds }, placedAt: { gte: thirty }, ...REVENUE_ORDER }
       },
       _sum: { quantity: true },
       orderBy: { _sum: { quantity: 'desc' } },

@@ -3,6 +3,7 @@ import { prisma } from '@/server/db';
 import { isDemoMode } from '@/lib/demo';
 import { staffCustomerName } from '@/lib/phone-order';
 import { maskPhone } from '@/server/telephony/phone';
+import { isTestCode } from '@/lib/utils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,6 +67,8 @@ export async function GET() {
     ...a,
     order: {
       ...order,
+      // The installed app shows this note on the delivery page and knows nothing of test orders. It has no language here.
+      customerNotes: isTestCode(order.code) ? ['TEST ORDER: no real money. ఇది టెస్ట్ ఆర్డర్, నిజమైన డబ్బు కాదు.', order.customerNotes].filter(Boolean).join('\n') : order.customerNotes,
       paidOnline: order.paymentMethod !== 'COD' || payments.length > 0,
       deliveryOtp: demo ? order.deliveryOtp : null,
       // Never the real number — name + masked hint only (masked calling).

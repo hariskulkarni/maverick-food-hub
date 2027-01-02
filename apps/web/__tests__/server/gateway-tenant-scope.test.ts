@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({ prisma: { restaurant: { findUnique: vi.fn() }, integrationCredential: { findUnique: vi.fn() } } }));
 vi.mock('@/server/db', () => db);
+vi.mock('@/server/payments/mode', () => ({ inTestMode: async () => false }));
 vi.mock('@/server/crypto', () => ({ decryptJSON: (s: string) => JSON.parse(s), encryptJSON: (o: unknown) => JSON.stringify(o) }));
 vi.mock('@/server/cache', () => ({
   wrap: async (_k: unknown, _o: unknown, fn: () => Promise<unknown>) => fn(),

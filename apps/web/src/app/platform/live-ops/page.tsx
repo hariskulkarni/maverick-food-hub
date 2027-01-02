@@ -68,9 +68,9 @@ export default async function PlatformLiveOpsPage() {
     prisma.riderProfile.count({ where: ONLINE_RIDER }),
     prisma.riderProfile.count({ where: ACTIVE_RIDER }),
     prisma.branch.count({ where: { isActive: false } }),
-    prisma.order.count({ where: { status: 'PAYMENT_PENDING' } }),
+    prisma.order.count({ where: { isTest: false, status: 'PAYMENT_PENDING' } }),
     prisma.codCollection.aggregate({
-      where: { status: { in: ['PENDING_COLLECTION', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING'] } },
+      where: { status: { in: ['PENDING_COLLECTION', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING'] }, order: { isTest: false } },
       _sum: { amountToCollect: true },
       _count: true
     }),

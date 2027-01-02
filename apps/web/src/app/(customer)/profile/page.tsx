@@ -11,6 +11,7 @@ import { remainingBalance } from '@/server/signup-bonus';
 import { LogoutButton } from './logout-button';
 import { PushToggle } from '@/components/push/push-toggle';
 import { EditProfile } from './edit-profile';
+import { TestBadge } from '@/components/test-mode';
 
 export const metadata = { title: 'Profile' };
 // Always render the live profile (addresses, balances) from the DB.
@@ -163,7 +164,7 @@ export default async function ProfilePage() {
                 {recentOrders.map((o) => (
                   <li key={o.id} className="flex items-center justify-between py-3">
                     <div>
-                      <Link href={`/orders/${o.id}`} className="font-medium hover:text-primary">{o.code}</Link>
+                      <Link href={`/orders/${o.id}`} className="font-medium hover:text-primary">{o.code}</Link> <TestBadge code={o.code} />
                       <div className="text-xs text-muted-foreground">{customerStatusLabel(o.status, o.fulfillmentType)} · {fmtDate(o.placedAt)}</div>
                     </div>
                     <div className="text-sm font-semibold">{money(o.total as any)}</div>

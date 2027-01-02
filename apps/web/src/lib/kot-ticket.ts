@@ -7,6 +7,7 @@ import { formatIst } from './ist';
 import { FULFILLMENT_LABEL, itemOptions, type KotItemLike } from './kot';
 import type { TicketSettings } from './kitchen-settings';
 import { isCancelledStatus } from './order-actions';
+import { isTestCode } from './utils';
 
 export interface KotTicketItem extends KotItemLike {
   quantity: number;
@@ -76,6 +77,7 @@ export function renderKotHtml(t: KotTicket, s: TicketSettings, opts: { print?: b
   const px = (n: number) => `${Math.round(n * TEXT_SCALE[s.textSize] * paper.scale * 10) / 10}px`;
   const { show } = s;
   const cancelled = isCancelledStatus(t.status);
+  const test = isTestCode(t.code);
 
   let items = s.combine ? combineItems(t.items) : t.items;
   if (s.itemOrder === 'category') items = [...items].sort(byCategory);
@@ -102,7 +104,7 @@ export function renderKotHtml(t: KotTicket, s: TicketSettings, opts: { print?: b
   // Beside the title, so it takes no paper away from the dishes.
   const title = show.logo ? `<div class="top">${blackLogoSvg(Math.round(22 * paper.scale))}<h1>KOT</h1></div>` : '<h1>KOT</h1>';
   const copy = (n: number) => `
-  ${title}${cancelled ? div('void', 'CANCELLED') : ''}${s.copies > 1 ? div('meta', `Copy ${n} of ${s.copies}`) : ''}${div('svc', s.header)}`
+  ${title}${test ? div('void', 'TEST ORDER') : ''}${cancelled ? div('void', 'CANCELLED') : ''}${s.copies > 1 ? div('meta', `Copy ${n} of ${s.copies}`) : ''}${div('svc', s.header)}`
     + div('svc', show.restaurant && t.restaurantName)
     + div('meta', show.branch && t.branchName)
     + div('meta', show.placedAt ? `${t.code} · ${formatIst(t.placedAt)}` : t.code)
@@ -133,7 +135,7 @@ export function renderKotHtml(t: KotTicket, s: TicketSettings, opts: { print?: b
   .note{font-size:${px(12)};color:#000;font-style:italic}
   .svc{font-size:${px(14)};text-align:center;font-weight:700;margin-top:4px}
   .footer{font-size:${px(11)};text-align:center;margin-top:12px;color:#777}
-  @media print{ body{margin:0} }${paper.css}${cancelled ? `\n  .void{font-size:${px(22)};text-align:center;font-weight:700;border:3px solid #000;padding:4px;margin-bottom:8px}` : ''}${s.copies > 1 ? '\n  .copy{break-after:page}\n  .copy:last-child{break-after:auto}' : ''}${show.logo ? LOGO_ROW_CSS : ''}
+  @media print{ body{margin:0} }${paper.css}${cancelled || test ? `\n  .void{font-size:${px(22)};text-align:center;font-weight:700;border:3px solid #000;padding:4px;margin-bottom:8px}` : ''}${s.copies > 1 ? '\n  .copy{break-after:page}\n  .copy:last-child{break-after:auto}' : ''}${show.logo ? LOGO_ROW_CSS : ''}
 </style>${opts.print === false ? '' : '<script src="/kot-print.js"></script>'}</head>
 <body>${body}</body></html>`;
 }

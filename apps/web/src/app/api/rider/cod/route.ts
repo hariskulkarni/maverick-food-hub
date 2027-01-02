@@ -2,7 +2,7 @@
  * GET /api/rider/cod — this rider's cash-on-delivery collections.
  *
  * `cashInHand` is the money the rider still has to hand over, missing amounts
- * included (see codCashOwed).
+ * included (see codCashOwed). Test orders are left out: their cash is not real.
  */
 import { auth } from '@/server/rider-auth';
 import { prisma } from '@/server/db';
@@ -22,7 +22,7 @@ export async function GET() {
   if (!profile) return new Response('No rider profile', { status: 404 });
 
   const collections = await prisma.codCollection.findMany({
-    where: { riderId: profile.id },
+    where: { riderId: profile.id, order: { isTest: false } },
     orderBy: { createdAt: 'desc' },
     include: { order: { select: { code: true } } },
   });

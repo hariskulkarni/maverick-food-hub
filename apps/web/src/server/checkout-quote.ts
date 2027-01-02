@@ -7,6 +7,7 @@ import { countOrders, couponAmounts, resolveDiscounts } from '@/server/discounts
 import { customerBranches } from '@/server/customer-branch';
 import { resolveDeliveryTerms } from '@/server/delivery/placement';
 import { PIN_REQUIRED, radiusRefusal } from '@/server/checkout-rules';
+import { inTestMode } from '@/server/payments/mode';
 import { resolveLineSelections } from '@/server/menu-selections';
 import { loadRulesForRestaurant, priceForItem, priceForCombo } from '@/server/happy-hours';
 import { clampTwo } from '@/lib/utils';
@@ -70,6 +71,7 @@ async function bestAutoCoupon(customerId: string, restaurantId: string, subtotal
 export async function quoteCart(body: QuoteInput) {
   const branch = await prisma.branch.findUniqueOrThrow({ where: { id: body.branchId } });
   const { customerId, address } = body;
+  const testMode = await inTestMode();
   const fulfillmentType = body.fulfillmentType ?? 'DELIVERY';
 
   // Priced lines. Dishes carry id and category, so that offers for some dishes or categories can be worked out.
@@ -182,7 +184,7 @@ export async function quoteCart(body: QuoteInput) {
 
   // P1-7: placeOrder auto-applies the signup bonus (on the subtotal); the preview must too.
   let bonusApplied = 0;
-  if (customerId && !body.phoneOrder) {
+  if (customerId && !body.phoneOrder && !testMode) {
     const sub = clampTwo(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
     bonusApplied = (await previewSignupBonusForUser(customerId, sub).catch(() => ({ appliedAmount: 0 }))).appliedAmount;
   }
@@ -204,12 +206,14 @@ export async function quoteCart(body: QuoteInput) {
   });
   const r = pricing({
     ...base, coupon, offers,
-    walletApplied: Math.min(body.walletApply ?? 0, WALLET_MAX_PER_ORDER),
-    loyaltyApplied: Math.min(body.loyaltyApply ?? 0, LOYALTY_MAX_REDEEM_PER_ORDER),
+    walletApplied: testMode ? 0 : Math.min(body.walletApply ?? 0, WALLET_MAX_PER_ORDER),
+    loyaltyApplied: testMode ? 0 : Math.min(body.loyaltyApply ?? 0, LOYALTY_MAX_REDEEM_PER_ORDER),
     signupBonusApplied: bonusApplied
   });
   return {
     ...r, taxRatePct: branch.taxRatePct, zone, zoneBlock, autoCoupon,
+    /** A test order: no wallet, points or signup bonus, so the checkout hides them. */
+    testMode,
     /** What became of the entered (or automatic) code. */
     code,
     /** The price of one of each line, in the order sent. */

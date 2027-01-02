@@ -10,6 +10,8 @@ import { BugReportButton } from '@/components/bug-report/button';
 import { LOCALE_COOKIE, asLocale } from '@/i18n/locale';
 import { LocaleProvider } from '@/i18n/provider';
 import { ClientErrorReporter } from '@/components/observability/client-error-reporter';
+import { TestModeNotice } from '@/components/test-mode';
+import { showTestBanner } from '@/server/payments/mode';
 
 // One friendly geometric-sans family across the whole product (body + headings),
 // mirroring Swiggy's single-typeface look. `--font-display` is bound to the same
@@ -67,7 +69,9 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // The cookie already makes every page dynamic, so no stored page can show the other payment mode.
   const locale = asLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+  const testMode = await showTestBanner();
   return (
     // ULTIMATE width safety net:
     //   • html: overflow-x-hidden — any descendant that escapes its bounds
@@ -80,6 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} className={`${latin.variable} ${latinExt.variable} overflow-x-hidden`}>
       <body className="min-h-dvh max-w-[100vw] overflow-x-hidden antialiased flex flex-col">
         <LocaleProvider locale={locale}>
+          <TestModeNotice on={testMode} />
           {/*
             {children} fills the flex column; BuiltCredit sits at the absolute
             bottom of every page (after each layout's own footer if any). It is

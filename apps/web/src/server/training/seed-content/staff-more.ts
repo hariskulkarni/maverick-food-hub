@@ -124,6 +124,8 @@ A logo, GSTIN, a kitchen or manager login and a QR code are recommended. They do
 
 Fix what is missing, press **Re-check**, then press **Go live**. Customers cannot see your restaurant or order from it until you do. A restaurant that was already open stays open.
 
+Flavrly can also put the whole platform in test mode for a while. Every page then shows a **Test mode** notice, new orders have a code that starts with **TEST-** and are marked **Test**, and no real money is taken. Do not cook or hand over food for a test order. When the notice is gone, new orders are real.
+
 ## Finding help
 
 Open **Help center** in the menu and type a few words in the search box. At the end of an article you can say if it helped. If you are still stuck, choose **Contact support**.

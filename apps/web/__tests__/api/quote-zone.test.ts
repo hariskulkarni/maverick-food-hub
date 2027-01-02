@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   bonus: vi.fn()
 }));
 vi.mock('@/server/db', () => ({ prisma: h.prisma }));
+vi.mock('@/server/payments/mode', () => ({ inTestMode: async () => false }));
 vi.mock('@/server/auth', () => ({ auth: async () => h.session }));
 vi.mock('@/server/offers', () => h.offers);
 vi.mock('@/server/signup-bonus', () => ({ previewSignupBonusForUser: h.bonus }));

@@ -7,7 +7,6 @@
  * Whole orders in test mode are something else: see payments/mode.ts. They use the same keys and webhook URL.
  */
 import crypto from 'node:crypto';
-import { readBodyCapped } from '@/server/pg/webhook-auth';
 import type { RazorpayTestPayment } from '@prisma/client';
 import { z } from 'zod';
 import { brand } from '@/lib/brand';
@@ -21,7 +20,6 @@ import { maskKeyId, RAZORPAY_WEBHOOK_EVENTS, razorpayWebhookUrl, readRazorpayRow
 
 const PROVIDER = 'RAZORPAY_TEST' as const;
 const LINK_MS = 20 * 60_000; // Razorpay's minimum life is 15 minutes
-const MAX_BODY = 256 * 1024;
 
 /** A refusal the person at the screen can read. */
 export class TestModeError extends Error {
@@ -226,10 +224,7 @@ const Named = z.object({ entity: z.object({ id: z.string(), order_id: z.string()
 const Event = z.object({ event: z.string(), payload: z.record(z.string(), z.unknown()) });
 
 /** POST /api/payments/rzp/webhook/test_<restaurantId>. Null: signed, but not about a payment of this screen. */
-export async function handleRazorpayTestWebhook(req: Request, restaurantId: string): Promise<Response | null> {
-  const raw = (await readBodyCapped(req, MAX_BODY))?.toString('utf8');
-  if (raw === undefined) return Response.json({ error: 'Invalid signature' }, { status: 400 });
-  const signature = req.headers.get('x-razorpay-signature');
+export async function handleRazorpayTestWebhook(raw: string, signature: string | null, restaurantId: string): Promise<Response | null> {
   const keys = signature ? await loadKeys(restaurantId) : null;
   if (!keys?.webhookSecret || !secretMatches(signature, crypto.createHmac('sha256', keys.webhookSecret).update(raw).digest('hex'))) {
     return Response.json({ error: 'Invalid signature' }, { status: 400 });

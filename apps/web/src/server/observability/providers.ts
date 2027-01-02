@@ -63,10 +63,11 @@ function paymentProvider(key: string, label: string): HealthProvider {
     check: async () => {
       const hourAgo = new Date(Date.now() - 3_600_000);
       const dayAgo = new Date(Date.now() - 86_400_000);
+      const real = { order: { isTest: false } }; // test keys say nothing about the live gateway
       const [rows, lastOk, lastFail, webhooks, webhookErrors] = await Promise.all([
-        prisma.payment.groupBy({ by: ['status'], where: { providerName: key, createdAt: { gte: hourAgo } }, _count: { _all: true } }),
-        prisma.payment.findFirst({ where: { providerName: key, status: { in: ['CAPTURED', 'AUTHORIZED'] } }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
-        prisma.payment.findFirst({ where: { providerName: key, status: 'FAILED' }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true, errorMessage: true } }),
+        prisma.payment.groupBy({ by: ['status'], where: { providerName: key, ...real, createdAt: { gte: hourAgo } }, _count: { _all: true } }),
+        prisma.payment.findFirst({ where: { providerName: key, ...real, status: { in: ['CAPTURED', 'AUTHORIZED'] } }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
+        prisma.payment.findFirst({ where: { providerName: key, ...real, status: 'FAILED' }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true, errorMessage: true } }),
         prisma.paymentWebhookEvent.findFirst({ where: { provider: key }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
         prisma.paymentWebhookEvent.count({ where: { provider: key, createdAt: { gte: dayAgo }, error: { not: null } } }),
       ]);

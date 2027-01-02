@@ -154,7 +154,7 @@ export async function computeBasePayout(orderId: string, opts: ComputeOpts = {})
     earnedRating(opts.riderId)
   ]);
 
-  return computeFromRule(rule, {
+  const pay = computeFromRule(rule, {
     distanceKm: distanceFor(order),
     placedAt: new Date(),
     subtotal: Number(order.subtotal ?? 0),
@@ -164,6 +164,8 @@ export async function computeBasePayout(orderId: string, opts: ComputeOpts = {})
     surgeMultiplier,
     tierSurgeShareBonus: riderTierShare
   });
+  // A trip for an order placed in payment test mode is shown to the rider, but pays nothing.
+  return order.isTest ? { ...pay, baseAmount: 0, payout: 0 } : pay;
 }
 
 /** The rider's average rating; undefined until a customer has rated them (new profiles start at 5.0). */

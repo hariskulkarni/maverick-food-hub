@@ -8,6 +8,7 @@ import { BRAND_SITE, LOGO, PRINT_COLOURS as C } from '@/lib/brand-print';
 import { RESIZABLE } from '@/lib/image-loader';
 import { formatIst } from '@/lib/ist';
 import { legalLines } from '@/lib/legal';
+import { isTestCode } from '@/lib/utils';
 
 export interface InvoiceDocument {
   title: string; seller: string[]; lines: [label: string, amount: number][]; total: number;
@@ -194,6 +195,7 @@ export async function renderInvoicePdf(d: InvoiceDocument): Promise<Buffer> {
   for (let p = 0; p < count; p++) {
     doc.switchToPage(p);
     rule(774);
+    if (isTestCode(d.code)) put('TEST ORDER', LEFT, 14, WIDTH, { size: 12, bold: true, color: C.primary });
     const small = { size: 8, color: C.muted };
     const below = put(particulars, LEFT, 780, WIDTH - 80, small);
     put(`Page ${p + 1} of ${count}`, RIGHT - 80, 780, 80, { ...small, align: 'right' });

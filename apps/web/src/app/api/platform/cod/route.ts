@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
 
-  const where: any = {};
+  const where: any = { order: { isTest: false } };
   if (riderId) where.riderId = riderId;
   if (status)  where.status  = status;
   if (from || to) where.createdAt = { ...(from ? { gte: new Date(from) } : {}), ...(to ? { lte: new Date(to) } : {}) };
@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
   // Per-rider summary for the top strip
   const summary = await prisma.codCollection.groupBy({
     by: ['riderId', 'status'],
+    where: { order: { isTest: false } },
     _sum: { amountToCollect: true, amountCollected: true }
   });
 

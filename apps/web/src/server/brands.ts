@@ -33,7 +33,7 @@ import { hasPriceWhere } from './category-availability';
 import { prisma } from './db';
 import { realEmail, realPhone, withRealCount } from '@/lib/brand-sample';
 import { clampTwo } from '@/lib/utils';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -226,7 +226,7 @@ export async function getBrandSalesRollup(brandId: string, range: BrandReportRan
     where: {
       branch: { restaurantId: { in: restaurantIds } },
       placedAt: { gte: range.from, lt: range.to },
-      status: REVENUE_STATUS_FILTER
+      ...REVENUE_ORDER
     },
     include: { items: true, branch: { select: { restaurantId: true } } }
   });

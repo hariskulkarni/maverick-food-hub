@@ -7,6 +7,7 @@ const { getConfig, getConfigInherited, getYoupiStatus, resolveBinding } = vi.hoi
   resolveBinding: vi.fn(),
 }));
 vi.mock('@/server/db', () => ({ prisma: {} }));
+vi.mock('@/server/payments/mode', () => ({ inTestMode: async () => false }));
 vi.mock('@/server/integrations', () => ({ getConfig, getConfigInherited }));
 vi.mock('@/server/payments/youpi-api', () => ({ getYoupiStatus }));
 vi.mock('@/server/pg/merchant-binding', () => ({ resolveBinding }));

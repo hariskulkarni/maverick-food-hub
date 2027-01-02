@@ -9,7 +9,7 @@ import { OrdersExplorer } from './explorer';
 import { CANCELLED_STATUSES } from '@/lib/order-actions';
 import { money } from '@/lib/utils';
 import { ScrollText, Wallet, Clock, AlertTriangle } from 'lucide-react';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 
 export const metadata = { title: 'Platform · Orders' };
 export const dynamic = 'force-dynamic';
@@ -61,12 +61,12 @@ export default async function PlatformOrdersPage({ searchParams }: { searchParam
     }),
     prisma.order.count({ where }),
     prisma.restaurant.findMany({ where: { id: { not: PLATFORM_RESTAURANT_ID } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
-    prisma.order.aggregate({ where: { AND: [where, { status: REVENUE_STATUS_FILTER }] }, _sum: { total: true }, _count: true }),
-    prisma.order.aggregate({ where: { status: REVENUE_STATUS_FILTER, placedAt: { gte: today } }, _sum: { total: true }, _count: true }),
-    prisma.order.aggregate({ where: { status: REVENUE_STATUS_FILTER, placedAt: { gte: yesterday, lt: today } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { AND: [where, REVENUE_ORDER] }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { ...REVENUE_ORDER, placedAt: { gte: today } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { ...REVENUE_ORDER, placedAt: { gte: yesterday, lt: today } }, _sum: { total: true }, _count: true }),
     // Avg fulfillment time over the matching window for delivered orders
     prisma.order.findMany({
-      where: { ...where, status: 'DELIVERED', placedAt: { not: undefined }, deliveredAt: { not: null } },
+      where: { ...where, isTest: false, status: 'DELIVERED', placedAt: { not: undefined }, deliveredAt: { not: null } },
       select: { placedAt: true, scheduledFor: true, deliveredAt: true },
       take: 500
     })

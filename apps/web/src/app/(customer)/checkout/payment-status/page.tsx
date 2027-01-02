@@ -13,6 +13,7 @@ import { prisma } from '@/server/db';
 import { PAYABLE_ORDER_STATUSES } from '@/lib/checkout-helpers';
 import { PaymentStatusView } from './payment-status-view';
 import type { Rail } from './states';
+import { TestOrderNote } from '@/components/test-mode';
 
 export const metadata = { title: 'Payment status' };
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,7 @@ export default async function PaymentStatusPage({
     where: { id: orderId },
     select: {
       code: true,
+      isTest: true,
       status: true,
       customerId: true,
       total: true,
@@ -50,6 +52,7 @@ export default async function PaymentStatusPage({
 
   return (
     <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
+      {order.isTest && <TestOrderNote className="mb-4" />}
       <PaymentStatusView
         orderId={orderId}
         rail={rail}

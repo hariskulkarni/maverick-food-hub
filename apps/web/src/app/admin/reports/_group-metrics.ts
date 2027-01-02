@@ -13,14 +13,12 @@ import { prisma } from '@/server/db';
 import type { GroupContext } from '@/server/group-scope';
 import { OrderStatus } from '@prisma/client';
 
-import { ORDER_VALUE, orderValue, REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { ORDER_VALUE, orderValue, REVENUE_ORDER } from '@/server/reports/revenue';
 import { istStartOfDay, istEndOfDay, istDayKey, lastIstDayKeys } from '@/lib/ist';
 
 // IST day boundaries (P1-8) and the shared revenue include-list (P1-6).
 const startOfDay = (d = new Date()) => istStartOfDay(d);
 const endOfDay = (d = new Date()) => istEndOfDay(d);
-
-const PAID = REVENUE_STATUS_FILTER;
 
 export { resolveGroupReport, type GroupReport } from '@/server/group-scope';
 
@@ -42,7 +40,7 @@ export async function childBreakdownToday(ctx: GroupContext): Promise<ChildBreak
   const todayEnd = endOfDay();
   const grouped = await prisma.order.groupBy({
     by: ['branchId'],
-    where: { branchId: { in: ctx.branchIds }, placedAt: { gte: today, lte: todayEnd }, status: PAID },
+    where: { branchId: { in: ctx.branchIds }, placedAt: { gte: today, lte: todayEnd }, ...REVENUE_ORDER },
     _sum: ORDER_VALUE,
     _count: { _all: true },
   });
@@ -78,10 +76,10 @@ export async function groupKpis(branchIds: string[]): Promise<GroupKpis> {
   const todayEnd = endOfDay();
   const where = { branchId: { in: branchIds } };
   const [todayOrders, todayPaid, pending, activeDeliveries] = await Promise.all([
-    prisma.order.count({ where: { ...where, placedAt: { gte: today, lte: todayEnd }, status: PAID } }),
+    prisma.order.count({ where: { ...where, placedAt: { gte: today, lte: todayEnd }, ...REVENUE_ORDER } }),
     prisma.order.aggregate({
       _sum: ORDER_VALUE,
-      where: { ...where, placedAt: { gte: today, lte: todayEnd }, status: PAID },
+      where: { ...where, placedAt: { gte: today, lte: todayEnd }, ...REVENUE_ORDER },
     }),
     prisma.order.count({ where: { ...where, status: { in: [OrderStatus.RECEIVED] } } }),
     prisma.order.count({ where: { ...where, status: OrderStatus.OUT_FOR_DELIVERY } }),
@@ -107,7 +105,7 @@ export async function childBreakdownRange(ctx: GroupContext, days = 30): Promise
   const since = new Date(Date.now() - days * 86_400_000);
   const grouped = await prisma.order.groupBy({
     by: ['branchId'],
-    where: { branchId: { in: ctx.branchIds }, placedAt: { gte: since }, status: PAID },
+    where: { branchId: { in: ctx.branchIds }, placedAt: { gte: since }, ...REVENUE_ORDER },
     _sum: ORDER_VALUE,
     _count: { _all: true },
   });
@@ -131,7 +129,7 @@ export async function childBreakdownRange(ctx: GroupContext, days = 30): Promise
 export async function groupSalesSeries(branchIds: string[], days = 14) {
   const keys = lastIstDayKeys(days);
   const rows = await prisma.order.findMany({
-    where: { branchId: { in: branchIds }, placedAt: { gte: istStartOfDay(keys[0]) }, status: PAID },
+    where: { branchId: { in: branchIds }, placedAt: { gte: istStartOfDay(keys[0]) }, ...REVENUE_ORDER },
     select: { placedAt: true, ...ORDER_VALUE },
   });
   const buckets = new Map<string, number>(keys.map((k) => [k, 0]));
@@ -149,7 +147,7 @@ export async function groupPaymentMixToday(branchIds: string[]) {
     by: ['paymentMethod'],
     _sum: { total: true },
     _count: { _all: true },
-    where: { branchId: { in: branchIds }, placedAt: { gte: today }, status: PAID },
+    where: { branchId: { in: branchIds }, placedAt: { gte: today }, ...REVENUE_ORDER },
   });
   return rows.map((r) => ({ method: r.paymentMethod, count: r._count._all, revenue: Number(r._sum.total ?? 0) }));
 }

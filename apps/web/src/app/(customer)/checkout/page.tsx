@@ -3,6 +3,7 @@ import { auth } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { CheckoutForm } from './checkout-form';
 import { checkoutGateway, youpiEnabledForRestaurant } from '@/server/payments';
+import { inTestMode } from '@/server/payments/mode';
 import { welcomeUrl } from '@/lib/onboarding';
 import { branchOrdering } from '@/server/branch-pause';
 import { customerBranches } from '@/server/customer-branch';
@@ -78,7 +79,8 @@ export default async function CheckoutPage({
   // form submits and the label the customer sees. Null (none that can take a payment now)
   // hides the online option — except on dev/demo, where the mock provider completes it
   // (paymentProvider() refuses the mock in production, so the option could never finish).
-  const gateway = await checkoutGateway(branch.restaurantId);
+  const testMode = await inTestMode();
+  const gateway = await checkoutGateway(branch.restaurantId, testMode);
   const mockAllowed = process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
   const onlineAvailable = gateway !== null || mockAllowed;
   // Flavrly PG (experimental) is offered only to restaurants with an APPROVED request.
@@ -97,6 +99,7 @@ export default async function CheckoutPage({
         loyaltyPoints={loyalty?.pointsBalance ?? 0}
         fulfillment={fulfillment}
         gateway={gateway}
+        testMode={testMode}
         youpiEnabled={youpiEnabled}
         onlineAvailable={onlineAvailable}
         merchantName={branch.restaurant.name}

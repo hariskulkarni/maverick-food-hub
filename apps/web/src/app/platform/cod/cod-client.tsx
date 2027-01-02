@@ -22,6 +22,7 @@ import { money } from '@/lib/utils';
 import { reportApiError } from '@/lib/api-error';
 import { formatIst, istDayKey, istEndOfDay, istStartOfDay } from '@/lib/ist';
 import { ArrowUpDown, Phone, Bike, CheckCircle2, AlertTriangle, PiggyBank, Ban, Loader2 } from 'lucide-react';
+import { TestBadge } from '@/components/test-mode';
 
 type CodStatus = 'PENDING_COLLECTION' | 'COLLECTED' | 'PARTIAL_COLLECTED' | 'MISMATCH' | 'DEPOSIT_PENDING' | 'RECONCILED' | 'WAIVED';
 
@@ -166,7 +167,7 @@ export function CodClient({ initial, riders }: { initial: CodRow[]; riders: Ride
                 )}
                 {rows.map((r) => (
                   <tr key={r.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => setActiveId(r.id)}>
-                    <td className="px-4 py-3 font-mono text-xs">{r.order.code}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{r.order.code} <TestBadge code={r.order.code} /></td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-xs truncate max-w-[160px]">{r.rider.user.name ?? '—'}</div>
                       <div className="text-[11px] text-muted-foreground font-mono">{r.rider.user.phone}</div>
@@ -225,7 +226,7 @@ function CodDrawer({ row, onClose, onDone }: { row: CodRow; onClose: () => void;
     <DetailDrawer
       open
       onOpenChange={(v) => !v && onClose()}
-      title={<span className="font-mono">{row.order.code}</span>}
+      title={<span className="font-mono">{row.order.code} <TestBadge code={row.order.code} /></span>}
       subtitle={`Created ${formatIst(new Date(row.createdAt))}`}
       badge={<StatusPill status={row.status} />}
       width="620px"

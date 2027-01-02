@@ -17,7 +17,7 @@ export default async function PayoutRulesPage() {
     getEffectivePayoutRule(),
     prisma.deliveryPayoutRule.findMany({ orderBy: { effectiveFrom: 'desc' }, take: 20 }),
     prisma.riderAssignment.aggregate({
-      where: { status: 'DELIVERED', deliveredAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
+      where: { status: 'DELIVERED', deliveredAt: { gte: new Date(Date.now() - 30 * 86_400_000) }, order: { isTest: false } },
       _avg: { earningsAmt: true },
       _count: true,
       _sum: { earningsAmt: true }

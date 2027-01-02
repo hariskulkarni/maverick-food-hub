@@ -1,7 +1,7 @@
 import { prisma } from '@/server/db';
 import { requireSuperAdmin } from '@/server/tenancy';
 import { BrandsClient } from './brands-client';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
 
 export const metadata = { title: 'Platform · Brands' };
 export const dynamic = 'force-dynamic';
@@ -31,7 +31,7 @@ export default async function PlatformBrandsPage() {
       by: ['branchId'],
       where: {
         branchId: { in: allBranchIds },
-        status: REVENUE_STATUS_FILTER
+        ...REVENUE_ORDER
       },
       _sum: { total: true }
     });

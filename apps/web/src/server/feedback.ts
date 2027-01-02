@@ -44,6 +44,7 @@ export interface OrderLite {
   // Used to compute window. We prefer the rider-assignment.deliveredAt if
   // present (most accurate), else the order's own updatedAt-at-DELIVERED.
   deliveredAt: Date | null;
+  isTest?: boolean;
 }
 
 export interface FeedbackLite {
@@ -65,7 +66,7 @@ export interface FeedbackLite {
 
 export type FeedbackEligibility =
   | { eligible: true; reason?: undefined }
-  | { eligible: false; reason: 'not_delivered' | 'window_expired' | 'already_submitted' | 'not_owner' };
+  | { eligible: false; reason: 'not_delivered' | 'window_expired' | 'already_submitted' | 'not_owner' | 'test_order' };
 
 // ── Pure: eligibility + window math ──────────────────────────────────────
 
@@ -89,6 +90,8 @@ export function canSubmitFeedback(
   now: Date = new Date()
 ): FeedbackEligibility {
   if (order.customerId !== callerUserId) return { eligible: false, reason: 'not_owner' };
+  // A rating counts for the restaurant and the rider.
+  if (order.isTest) return { eligible: false, reason: 'test_order' };
   if (order.status !== 'DELIVERED') return { eligible: false, reason: 'not_delivered' };
   if (existing) return { eligible: false, reason: 'already_submitted' };
   const winEnd = windowEndForOrder(order);
@@ -270,6 +273,7 @@ export async function pendingFeedbackOrdersForCustomer(customerId: string, now: 
   const orders = await prisma.order.findMany({
     where: {
       customerId,
+      isTest: false,
       status: 'DELIVERED',
       updatedAt: { gte: windowStart },
       feedback: null

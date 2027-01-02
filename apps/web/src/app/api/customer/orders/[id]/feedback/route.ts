@@ -89,6 +89,7 @@ async function loadOrderLite(orderId: string): Promise<(OrderLite & { code: stri
       status: true,
       deliveredAt: true,
       updatedAt: true,
+      isTest: true,
       assignment: { select: { deliveredAt: true } }
     }
   });
@@ -101,7 +102,8 @@ async function loadOrderLite(orderId: string): Promise<(OrderLite & { code: stri
     code: o.code,
     customerId: o.customerId,
     status: o.status as string,
-    deliveredAt: delivered
+    deliveredAt: delivered,
+    isTest: o.isTest
   };
 }
 

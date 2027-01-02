@@ -29,6 +29,7 @@ export interface StuckSummary {
 const minsAgo = (m: number) => new Date(Date.now() - m * 60_000);
 const ageMin = (d: Date | null | undefined) => (d ? Math.round((Date.now() - new Date(d).getTime()) / 60_000) : 0);
 
+/** Test orders are left out: these counts page the super admins. */
 export async function stuckOrders(): Promise<StuckSummary[]> {
   const now = new Date();
   const defs: Array<{ key: keyof typeof STUCK; label: string; where: Prisma.OrderWhereInput; ts: 'placedAt' | 'readyAt' | 'outForDeliveryAt' }> = [
@@ -63,10 +64,11 @@ export async function stuckOrders(): Promise<StuckSummary[]> {
   ];
   return Promise.all(
     defs.map(async (d) => {
+      const where = { ...d.where, isTest: false };
       const [count, sample] = await Promise.all([
-        prisma.order.count({ where: d.where }),
+        prisma.order.count({ where }),
         prisma.order.findMany({
-          where: d.where,
+          where,
           orderBy: { [d.ts]: 'asc' },
           take: 5,
           select: { id: true, code: true, status: true, placedAt: true, readyAt: true, outForDeliveryAt: true },
@@ -108,14 +110,14 @@ export async function businessHealth(since: Date, rangeMin: number) {
   ] = await Promise.all([
     prisma.$queryRaw<Array<{ b: Date; n: bigint }>>`
       SELECT date_bin(${interval}::interval, "placedAt", TIMESTAMP '2000-01-01') AS b, COUNT(*) AS n
-      FROM "Order" WHERE "placedAt" >= ${ts(since)} GROUP BY 1 ORDER BY 1`.catch(() => []),
-    prisma.order.groupBy({ by: ['status'], where: { placedAt: { gte: since } }, _count: { _all: true } }).catch(() => []),
+      FROM "Order" WHERE NOT "isTest" AND "placedAt" >= ${ts(since)} GROUP BY 1 ORDER BY 1`.catch(() => []),
+    prisma.order.groupBy({ by: ['status'], where: { isTest: false, placedAt: { gte: since } }, _count: { _all: true } }).catch(() => []),
     prisma.$queryRaw<Array<{ method: string; provider: string | null; status: string; n: bigint }>>`
-      SELECT "method"::text AS method, "providerName" AS provider, "status"::text AS status, COUNT(*) AS n
-      FROM "Payment" WHERE "createdAt" >= ${ts(since)} GROUP BY 1, 2, 3`.catch(() => []),
+      SELECT p."method"::text AS method, p."providerName" AS provider, p."status"::text AS status, COUNT(*) AS n
+      FROM "Payment" p JOIN "Order" o ON o."id" = p."orderId" WHERE NOT o."isTest" AND p."createdAt" >= ${ts(since)} GROUP BY 1, 2, 3`.catch(() => []),
     stuckOrders().catch(() => [] as StuckSummary[]),
-    prisma.refund.count({ where: { status: 'PENDING' } }).catch(() => 0),
-    prisma.refund.findFirst({ where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }).catch(() => null),
+    prisma.refund.count({ where: { status: 'PENDING', order: { isTest: false } } }).catch(() => 0),
+    prisma.refund.findFirst({ where: { status: 'PENDING', order: { isTest: false } }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }).catch(() => null),
     prisma.googleReview.aggregate({ _max: { syncedAt: true }, _count: { _all: true } }).catch(() => ({ _max: { syncedAt: null as Date | null }, _count: { _all: 0 } })),
     prisma.reviewReply.count({ where: { state: 'FAILED', updatedAt: { gte: minsAgo(1440) } } }).catch(() => 0),
     prisma.supportTicket.groupBy({ by: ['status'], where: { status: { in: ['OPEN', 'IN_PROGRESS'] } }, _count: { _all: true } }).catch(() => []),

@@ -1,6 +1,6 @@
 import { prisma } from './db';
 import { OrderStatus, PaymentMethod } from '@prisma/client';
-import { ORDER_VALUE, orderValue, REVENUE_STATUS_FILTER } from './reports/revenue';
+import { ORDER_VALUE, orderValue, REVENUE_ORDER } from './reports/revenue';
 import { istStartOfDay, istEndOfDay, istDayKey, istHour, lastIstDayKeys } from '@/lib/ist';
 
 // Day boundaries are IST (restaurants run on IST; the server may not) — P1-8.
@@ -18,10 +18,10 @@ export async function dashboardKpis(branches: Branches) {
   const todayEnd = end();
   const [todayOrders, todayPaid, pending, activeDeliveries] = await Promise.all([
     // "Orders today" counts real orders only (same include-list as revenue).
-    prisma.order.count({ where: { branchId, placedAt: { gte: today, lte: todayEnd }, status: REVENUE_STATUS_FILTER } }),
+    prisma.order.count({ where: { branchId, placedAt: { gte: today, lte: todayEnd }, ...REVENUE_ORDER } }),
     prisma.order.aggregate({
       _sum: ORDER_VALUE,
-      where: { branchId, placedAt: { gte: today, lte: todayEnd }, status: REVENUE_STATUS_FILTER }
+      where: { branchId, placedAt: { gte: today, lte: todayEnd }, ...REVENUE_ORDER }
     }),
     prisma.order.count({ where: { branchId, status: { in: [OrderStatus.RECEIVED] } } }),
     prisma.order.count({ where: { branchId, status: OrderStatus.OUT_FOR_DELIVERY } })
@@ -37,7 +37,7 @@ export async function dashboardKpis(branches: Branches) {
 export async function salesSeries(branches: Branches, days = 14) {
   const keys = lastIstDayKeys(days);
   const rows = await prisma.order.findMany({
-    where: { branchId: inBranches(branches), placedAt: { gte: istStartOfDay(keys[0]) }, status: REVENUE_STATUS_FILTER },
+    where: { branchId: inBranches(branches), placedAt: { gte: istStartOfDay(keys[0]) }, ...REVENUE_ORDER },
     select: { placedAt: true, ...ORDER_VALUE }
   });
   const buckets = new Map<string, number>(keys.map((k) => [k, 0]));
@@ -49,7 +49,7 @@ export async function salesSeries(branches: Branches, days = 14) {
 }
 
 /** The last 30 days, like the other figures beside the lists. Free gifts were not sold. */
-const soldLately = (branchId: string | { in: string[] }) => ({ isFreebie: false, order: { branchId, placedAt: { gte: daysAgo(30) }, status: REVENUE_STATUS_FILTER } });
+const soldLately = (branchId: string | { in: string[] }) => ({ isFreebie: false, order: { branchId, placedAt: { gte: daysAgo(30) }, ...REVENUE_ORDER } });
 
 export async function bestSellers(branches: Branches, limit = 8) {
   const branchId = inBranches(branches);
@@ -82,7 +82,7 @@ export async function paymentMixToday(branches: Branches) {
     by: ['paymentMethod'],
     _sum: { total: true },
     _count: { _all: true },
-    where: { branchId, placedAt: { gte: today }, status: REVENUE_STATUS_FILTER }
+    where: { branchId, placedAt: { gte: today }, ...REVENUE_ORDER }
   });
   return rows.map((r) => ({ method: r.paymentMethod, count: r._count._all, revenue: Number(r._sum.total ?? 0) }));
 }
@@ -90,7 +90,7 @@ export async function paymentMixToday(branches: Branches) {
 export async function peakHours(branches: Branches) {
   const branchId = inBranches(branches);
   const rows = await prisma.order.findMany({
-    where: { branchId, placedAt: { gte: daysAgo(14) }, status: REVENUE_STATUS_FILTER },
+    where: { branchId, placedAt: { gte: daysAgo(14) }, ...REVENUE_ORDER },
     select: { placedAt: true }
   });
   const buckets = new Array(24).fill(0);
@@ -106,7 +106,7 @@ export async function riderPerformance(branches: Branches) {
     include: {
       user: true,
       assignments: {
-        where: { assignedAt: { gte: since } },
+        where: { assignedAt: { gte: since }, order: { isTest: false } },
         include: { order: { select: { deliveredAt: true, outForDeliveryAt: true } } }
       }
     }
@@ -137,7 +137,7 @@ export async function customerInsights(branches: Branches) {
     by: ['customerId'],
     _count: { _all: true },
     _sum: ORDER_VALUE,
-    where: { branchId, status: REVENUE_STATUS_FILTER }
+    where: { branchId, ...REVENUE_ORDER }
   });
   const totalOrders = rows.reduce((s, r) => s + r._count._all, 0);
   const repeatRate = rows.length ? rows.filter((r) => r._count._all > 1).length / rows.length : 0;

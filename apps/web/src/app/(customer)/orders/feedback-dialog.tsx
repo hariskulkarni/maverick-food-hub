@@ -418,6 +418,8 @@ function humanReason(reason: string): string {
       return '48-hour window has closed';
     case 'already_submitted':
       return 'feedback already submitted for this order';
+    case 'test_order':
+      return 'this was a test order';
     case 'not_owner':
       return 'you do not own this order';
     default:

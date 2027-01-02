@@ -12,9 +12,11 @@ export const dynamic = 'force-dynamic';
 export default async function PlatformCodPage() {
   await requireCapability('finance:read');
   const startOfToday = istStartOfDay();
+  const real = { order: { isTest: false } }; // nobody has to hand over the cash of a test order
 
   const [collections, riders, pendingAgg, collectedTodayAgg, mismatchCount] = await Promise.all([
     prisma.codCollection.findMany({
+      where: real,
       orderBy: { createdAt: 'desc' },
       include: {
         order: { select: { code: true, total: true } },
@@ -28,14 +30,14 @@ export default async function PlatformCodPage() {
       include: { user: { select: { name: true, phone: true } } }
     }),
     prisma.codCollection.aggregate({
-      where: { status: { in: ['PENDING_COLLECTION', 'PARTIAL_COLLECTED'] } },
+      where: { ...real, status: { in: ['PENDING_COLLECTION', 'PARTIAL_COLLECTED'] } },
       _sum: { amountToCollect: true }
     }),
     prisma.codCollection.aggregate({
-      where: { collectedAt: { gte: startOfToday }, status: { in: ['COLLECTED', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING', 'RECONCILED'] } },
+      where: { ...real, collectedAt: { gte: startOfToday }, status: { in: ['COLLECTED', 'PARTIAL_COLLECTED', 'DEPOSIT_PENDING', 'RECONCILED'] } },
       _sum: { amountCollected: true }
     }),
-    prisma.codCollection.count({ where: { status: 'MISMATCH' } })
+    prisma.codCollection.count({ where: { ...real, status: 'MISMATCH' } })
   ]);
 
   const kpi = {

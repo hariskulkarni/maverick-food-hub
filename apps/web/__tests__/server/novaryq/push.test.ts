@@ -208,6 +208,7 @@ describe('buildOrderPayload (§2.1)', () => {
 
 describe('enqueue hooks (transactional outbox)', () => {
   const tx = () => ({
+  order: { findFirst: vi.fn(async (): Promise<{ id: string } | null> => null) },
     novaryqLocationLink: { findUnique: vi.fn(async () => ({ restaurantId: 'r1' })) },
     novaryqOrderSync: { createMany: vi.fn(async () => ({ count: 1 })), updateMany: vi.fn(async () => ({ count: 1 })) },
   });
@@ -234,6 +235,13 @@ describe('enqueue hooks (transactional outbox)', () => {
     const t = tx();
     expect(await enqueueNovaryqPush(t as any, 'o1', 'b1')).toBe(true);
     expect(t.novaryqOrderSync.createMany).toHaveBeenCalledWith({ data: [{ orderId: 'o1', restaurantId: 'r1' }], skipDuplicates: true });
+  });
+
+  it('an order of payment test mode never reaches the till', async () => {
+    const t = tx();
+    t.order.findFirst.mockResolvedValueOnce({ id: 'o1' });
+    expect(await enqueueNovaryqPush(t as any, 'o1', 'b1')).toBe(false);
+    expect(t.novaryqOrderSync.createMany).not.toHaveBeenCalled();
   });
 
   it('cancel: a POS-voided order closes locally; otherwise CANCEL_PENDING, due now, attempts reset', async () => {

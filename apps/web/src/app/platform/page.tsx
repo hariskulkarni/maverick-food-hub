@@ -18,7 +18,8 @@ import {
 import { STATUS_LABELS, money } from '@/lib/utils';
 import { isCancelledStatus } from '@/lib/order-actions';
 import { PushToggle } from '@/components/push/push-toggle';
-import { REVENUE_STATUS_FILTER } from '@/server/reports/revenue';
+import { REVENUE_ORDER } from '@/server/reports/revenue';
+import { TestBadge } from '@/components/test-mode';
 
 export const metadata = { title: 'Platform · Dashboard' };
 export const dynamic = 'force-dynamic';
@@ -41,7 +42,6 @@ export default async function PlatformDashboard() {
   const thirtyDaysAgo = istStartOfDay(daysAgo(30));
 
   const REAL = { id: { not: PLATFORM_RESTAURANT_ID } }; // our own settings row is not a restaurant
-  const PAID = { status: REVENUE_STATUS_FILTER };
 
   const [
     restaurants, pendingRestaurants, suspendedRestaurants,
@@ -61,12 +61,12 @@ export default async function PlatformDashboard() {
     prisma.restaurant.count({ where: REAL }),
     prisma.restaurant.count({ where: { ...REAL, status: 'PENDING', approvedAt: null } }),
     prisma.restaurant.count({ where: { ...REAL, status: 'SUSPENDED' } }),
-    prisma.order.count({ where: PAID }),
-    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, where: PAID }),
-    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
-    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
-    prisma.order.count({ where: { ...PAID, placedAt: { gte: sevenDaysAgo } } }),
-    prisma.order.count({ where: { ...PAID, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
+    prisma.order.count({ where: REVENUE_ORDER }),
+    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, where: REVENUE_ORDER }),
+    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...REVENUE_ORDER, placedAt: { gte: sevenDaysAgo } } }),
+    !canSeeMoney ? null : prisma.order.aggregate({ _sum: { total: true }, _count: true, where: { ...REVENUE_ORDER, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
+    prisma.order.count({ where: { ...REVENUE_ORDER, placedAt: { gte: sevenDaysAgo } } }),
+    prisma.order.count({ where: { ...REVENUE_ORDER, placedAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: sevenDaysAgo } } }),
     prisma.user.count({ where: { ...EXISTING_ACCOUNT, role: 'CUSTOMER', createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } } }),
     prisma.riderProfile.count({ where: ONLINE_RIDER }),
@@ -80,12 +80,12 @@ export default async function PlatformDashboard() {
     }),
     // 30-day window grouped per-day for sparkline. Pulling raw rows is cheap at our volumes.
     prisma.order.findMany({
-      where: { ...PAID, placedAt: { gte: thirtyDaysAgo } },
+      where: { ...REVENUE_ORDER, placedAt: { gte: thirtyDaysAgo } },
       select: { placedAt: true, total: canSeeMoney }
     }),
     prisma.order.groupBy({
       by: ['branchId'],
-      where: { ...PAID, placedAt: { gte: thirtyDaysAgo } },
+      where: { ...REVENUE_ORDER, placedAt: { gte: thirtyDaysAgo } },
       _sum: { total: true },
       _count: true,
       orderBy: { _sum: { total: 'desc' } },
@@ -93,7 +93,7 @@ export default async function PlatformDashboard() {
     }),
     prisma.riderAssignment.groupBy({
       by: ['riderId'],
-      where: { status: 'DELIVERED', deliveredAt: { gte: thirtyDaysAgo } },
+      where: { status: 'DELIVERED', deliveredAt: { gte: thirtyDaysAgo }, order: { isTest: false } },
       _sum: { earningsAmt: true, tipAmt: true },
       _count: true,
       orderBy: { _sum: { earningsAmt: 'desc' } },
@@ -101,7 +101,7 @@ export default async function PlatformDashboard() {
     }),
     prisma.order.groupBy({
       by: ['status'],
-      where: { placedAt: { gte: thirtyDaysAgo } },
+      where: { isTest: false, placedAt: { gte: thirtyDaysAgo } },
       _count: true
     })
   ]);
@@ -371,6 +371,7 @@ export default async function PlatformDashboard() {
                     {o.branch.restaurant.logoUrl && <Image src={o.branch.restaurant.logoUrl} alt="" fill sizes="28px" className="object-cover" />}
                   </div>
                   <span className="font-mono text-xs">{o.code}</span>
+                  <TestBadge code={o.code} />
                   <span className="text-muted-foreground hidden sm:inline truncate flex-1">
                     {o.branch.restaurant.name} · {o.customer.name ?? o.customer.phone ?? 'guest'}
                   </span>

@@ -49,6 +49,7 @@ import type { ZoneOutline } from '@/lib/geo/zone-file';
 import { formatAgo, isStale, mergePolled, mergeSse, type FleetRider, type LastKnownRider, type WaitingOrder, type WaitingRider } from '@/lib/live-fleet';
 import { POOR_ACCURACY_M, SIGNAL_LABEL, signalState, sortRiders, type RiderSort, type SignalState } from '@/lib/rider-device';
 import { t } from '@/i18n/t';
+import { TestBadge } from '@/components/test-mode';
 
 /** A rider pin. Workflow status / leg are derived server-side (lib/live-fleet.ts). */
 export type RiderPosition = FleetRider;
@@ -911,7 +912,7 @@ export function LiveRiderFleetMap({
           <ul className="mt-1 max-h-64 divide-y overflow-y-auto">
             {waitingOrders.map((o) => (
               <li key={o.id} className="flex items-center justify-between gap-3 py-1">
-                <span className="min-w-0 truncate"><span className="font-mono">{o.code}</span> · {o.branchName}</span>
+                <span className="min-w-0 truncate"><span className="font-mono">{o.code}</span> <TestBadge code={o.code} /> · {o.branchName}</span>
                 <span className="flex shrink-0 gap-2">
                   {(o.pickup ?? o.drop) && <Button type="button" variant="outline" className="h-11" onClick={() => openOrder(o)}>Show</Button>}
                   {canAssign && <Button type="button" className="h-11" onClick={() => openAssign(o.id)}>Assign</Button>}

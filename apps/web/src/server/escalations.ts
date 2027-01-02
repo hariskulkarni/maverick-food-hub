@@ -97,9 +97,9 @@ export async function runEscalationScan(): Promise<{ created: number; checked: n
 
   await closeSettled(now);
 
-  // 1) PAYMENT_PENDING orders sitting too long
+  // 1) PAYMENT_PENDING orders sitting too long. No money is at risk on a test order.
   const stalePayments = await prisma.order.findMany({
-    where: { status: OrderStatus.PAYMENT_PENDING, placedAt: { lt: new Date(now.getTime() - T.paymentWebhook * 60_000) } },
+    where: { isTest: false, status: OrderStatus.PAYMENT_PENDING, placedAt: { lt: new Date(now.getTime() - T.paymentWebhook * 60_000) } },
     select: { id: true, code: true, placedAt: true }
   });
   checked += stalePayments.length;

@@ -9,6 +9,7 @@ import { PaymentMethod, FulfillmentType, type Order } from '@prisma/client';
 import { MAX_PER_DISH, PAYABLE_ORDER_STATUSES } from '@/lib/checkout-helpers';
 import { prisma } from '@/server/db';
 import { paymentProvider } from '@/server/payments';
+import { inTestMode } from '@/server/payments/mode';
 import { isOnlineMethod, startOnlinePayment, type OnlinePaymentSession } from '@/server/payments/online';
 import { log } from '@/server/log';
 import { parseOrJsonError } from '@/server/zod-helpers';
@@ -93,9 +94,10 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   // The total is no part of the stored value: after a lost answer and a new price, pressing again must still find the order.
-  const { clientRequestId, expectedTotal, testMode, ...body } = parsed;
-  // The cart is part of the stored value, so a changed cart is a new order even under the same id.
-  const requestKey = clientRequestId && `${clientRequestId}.${crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 32)}`;
+  const { clientRequestId, expectedTotal, testMode = false, ...body } = parsed;
+  // The cart is part of the stored value, so a changed cart is a new order even under the same id. So is the mode:
+  // a page loaded again after the switch must not get the test order back as its real one.
+  const requestKey = clientRequestId && `${clientRequestId}.${crypto.createHash('sha256').update(JSON.stringify(testMode ? { ...body, testMode } : body)).digest('hex').slice(0, 32)}`;
   const alreadyPlaced = async () =>
     requestKey
       ? prisma.order.findUnique({ where: { customerId_clientRequestId: { customerId: session.user.id, clientRequestId: requestKey } } })
@@ -104,7 +106,8 @@ export async function POST(req: NextRequest) {
   if (earlier) return repeat(earlier, body.paymentRail);
 
   // Refuse before the order exists and holds the customer's coupon, wallet and points. (Flavrly PG has its own check.)
-  if (isOnlineMethod(body.paymentMethod) && body.paymentRail !== 'youpi') {
+  // After a switch placeOrder says so itself, which helps more than "choose another way to pay".
+  if (isOnlineMethod(body.paymentMethod) && body.paymentRail !== 'youpi' && testMode === (await inTestMode())) {
     try {
       const branch = await prisma.branch.findUnique({ where: { id: body.branchId }, select: { restaurantId: true } });
       if (branch) await paymentProvider(branch.restaurantId);
@@ -129,7 +132,7 @@ export async function POST(req: NextRequest) {
       paymentMethod: body.paymentMethod,
       paymentRail: body.paymentRail,
       customerNotes: body.customerNotes,
-      expectTest: testMode ?? false,
+      expectTest: testMode,
       walletApply: body.walletApply,
       loyaltyApply: body.loyaltyApply,
       expectedTotal,

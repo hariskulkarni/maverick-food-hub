@@ -10,7 +10,8 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/server/auth';
-import { previewSignupBonusForUser } from '@/server/signup-bonus';
+import { inTestMode } from '@/server/payments/mode';
+import { computeBonusApply, previewSignupBonusForUser } from '@/server/signup-bonus';
 import { parseOrJsonError } from '@/server/zod-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
   const parsed = parseOrJsonError(Body, await req.json().catch(() => null));
   if (parsed instanceof Response) return parsed;
   const { cartSubtotal } = parsed;
-  const result = await previewSignupBonusForUser(session.user.id, cartSubtotal);
+  // A test order uses no signup bonus.
+  const result = (await inTestMode()) ? computeBonusApply(null, cartSubtotal) : await previewSignupBonusForUser(session.user.id, cartSubtotal);
   return Response.json(result);
 }
